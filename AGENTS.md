@@ -41,6 +41,14 @@ Before changing anything, read:
   owner asks a question, append it with the date, the question as asked and
   the answer given (with the files or evidence it rests on), as soon as it is
   answered. Commit it with the next piece of work.
+* **Note every answer down in a guide as well.** Each answer that tells a
+  user how to do something, or how OnlyBash behaves, also goes into a
+  user-facing guide: [`docs/guides/questions-answered.md`](docs/guides/questions-answered.md)
+  (one section per question, written as instructions for the current
+  version), or the topic guide it belongs to (`docs/config-guide.md`,
+  `docs/tui.md`, …). `ANSWERS.md` is the dated record; the guide is what
+  users read, so keep it up to date: when a fix changes an answer, update
+  the guide too.
 * **Respect budgets.** Every model call and tool call must update the resource
   meter and honour cancellation, deadline, token and cost limits.
 

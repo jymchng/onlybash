@@ -90,6 +90,12 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if opts.Background {
 		meta["background"] = "true"
 	}
+	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" {
+		meta[PromptUserKey] = "true" // its permission prompts reach the person
+	}
+	if d.parent.Metadata[NoApprovalQueueKey] == "true" {
+		meta[NoApprovalQueueKey] = "true"
+	}
 	// The child works under the parent's current permission mode, as
 	// Claude Code's subagents do.
 	childExec := child.Execution

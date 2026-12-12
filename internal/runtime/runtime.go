@@ -80,6 +80,11 @@ type Config struct {
 	// Ask, when set, offers the ask_user_question tool: it asks the user
 	// and blocks until they answer. Nil for runs nobody is watching.
 	Ask AskFunc
+	// PermissionAsk asks the person for a permission when Ask is nil: a
+	// subagent of an interactive conversation, which has no
+	// ask_user_question tool but whose permission prompts must still reach
+	// someone (otherwise they would wait in an approval queue).
+	PermissionAsk AskFunc
 	// Shells, when set, runs bash commands so they can move to the
 	// background (run_in_background, or ctrl+b through the API) and offers
 	// shell_output and kill_shell. Nil: bash runs and waits.

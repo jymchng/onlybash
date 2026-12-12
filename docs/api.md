@@ -242,6 +242,24 @@ Shells live in the server, per session, and stop when it does.
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
 
+Two task metadata keys decide who answers a permission request:
+
+* `prompt_user = "true"` is set by the server on a delegated child of an
+  interactive task (`interactive`) or of another `prompt_user` child. The
+  child still has no `ask_user_question` tool, but its permission prompts
+  are asked of the person: the question is recorded on the child's own task
+  as a `kind: question` approval with a `question.asked` event, the task
+  goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
+  denial) resumes it. The TUI finds these through its subagent poll and
+  shows them titled with the agent (`Bash command · @writer`).
+* `no_approval_queue = "true"` is set by the onlybash client (TUI and
+  print mode) and copied to every child. Such a task gets no approval gate:
+  an action that needs permission is asked of the person when someone can
+  be asked, and otherwise refused with the reason (auto mode's "blocked
+  because it could be destructive…", or "nobody can be asked here"), instead
+  of waiting in a queue that no onlybash command decides until the run's
+  time limit. API tasks without it keep the gate and their approval policy.
+
 ### Questions (`ask_user_question`)
 
 A task submitted with `metadata.interactive = "true"` (the TUI sets it; a

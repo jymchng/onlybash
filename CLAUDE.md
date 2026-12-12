@@ -16,4 +16,6 @@ Quick reminders:
 * Always log the owner's instructions in `REQUIREMENTS.md` (with status) and
   save progress (what was done, evidence, what is open) in `PROGRESS.md`.
 * Record every question the owner asks, and the answer given, in
-  `ANSWERS.md`.
+  `ANSWERS.md`, and note the answer down in a guide too
+  (`docs/guides/questions-answered.md` or the topic's guide), updating it when
+  a fix changes the answer.

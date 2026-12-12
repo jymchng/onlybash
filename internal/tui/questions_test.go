@@ -172,3 +172,38 @@ func TestPermissionPrompt(t *testing.T) {
 		t.Fatal("permission answer echoed as questions")
 	}
 }
+
+// A subagent's permission prompt (its question.asked, found by the agent
+// poll) opens in front of the user, titled with the agent; answering it
+// does not reopen it, and declining refuses that action without stopping
+// main's turn.
+func TestSubagentPermissionPromptShown(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 90, 30
+	m.startTurn()
+	m.taskID = "tsk_main"
+	ask := &core.Event{TaskID: "tsk_child", Type: "question.asked", Data: map[string]any{
+		"approval_id": "apr_1",
+		"questions": []any{map[string]any{"question": "Do you want to run rm -rf build?", "header": "Bash command",
+			"kind": "permission", "options": []any{map[string]any{"label": "Yes"}, map[string]any{"label": "No"}}}},
+	}}
+	entry := subagentEntry{TaskID: "tsk_child", Name: "scout", Background: true, State: core.TaskWaitingApproval, Asking: ask}
+	next, _ := m.Update(subagentsLoadedMsg{entries: []subagentEntry{entry}})
+	m = next.(model)
+	if m.question == nil || m.question.agent != "scout" || m.question.taskID != "tsk_child" {
+		t.Fatalf("prompt not opened for the subagent: %+v", m.question)
+	}
+	if v := m.View(); !strings.Contains(v, "Bash command · @scout") || !strings.Contains(v, "rm -rf build") {
+		t.Fatalf("prompt view:\n%s", v)
+	}
+	next, _ = m.Update(keyMsg("esc"))
+	m = next.(model)
+	if m.question != nil || !m.running {
+		t.Fatal("declining a subagent's prompt must keep main's turn running")
+	}
+	next, _ = m.Update(subagentsLoadedMsg{entries: []subagentEntry{entry}})
+	m = next.(model)
+	if m.question != nil {
+		t.Fatal("an answered prompt reopened before its answer event arrived")
+	}
+}

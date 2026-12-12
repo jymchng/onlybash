@@ -61,6 +61,9 @@ type model struct {
 	// metrics remembers the last drawn transcript height, so scrolling
 	// stops at the top (View has a value receiver, hence the pointer).
 	metrics *viewMetrics
+	// answeredApprovals are prompts already answered here (see
+	// openAgentQuestion).
+	answeredApprovals map[string]bool
 
 	running    bool
 	taskID     string
@@ -745,6 +748,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err == nil || len(msg.entries) > 0 {
 			m.mergeSubagents(msg.entries)
 		}
+		m.openAgentQuestion()
 		return m, m.wakeForAgents()
 
 	case agentPollMsg:

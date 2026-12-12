@@ -44,7 +44,10 @@ func projectDir(o Options) string {
 
 // taskMetadata is the metadata every submitted task carries.
 func taskMetadata(o Options) map[string]string {
-	md := map[string]string{}
+	// Nothing in this client decides queued approvals: what needs
+	// permission is asked here (the TUI) or refused with the reason (print
+	// mode), never parked in a queue.
+	md := map[string]string{"no_approval_queue": "true"}
 	if dir := projectDir(o); dir != "" {
 		md[projectDirKey] = dir
 	}

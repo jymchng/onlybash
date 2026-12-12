@@ -229,6 +229,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Events:            e.eventSink(ctx, task, session),
 		Skills:            runSkills,
 		Ask:               e.askUser(task, session, depth),
+		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task),
@@ -390,7 +391,7 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 
 func (e *Executor) approvalGate(task *core.Task) runtime.ApprovalGate {
 	policy := task.Execution.ApprovalPolicy
-	if policy == "" || policy == core.ApprovalNever {
+	if policy == "" || policy == core.ApprovalNever || task.Metadata[NoApprovalQueueKey] == "true" {
 		return nil
 	}
 	return func(ctx context.Context, t *core.Task, action, detail string) error {
@@ -672,6 +673,19 @@ func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core
 // is watching and can answer the agent's questions.
 const InteractiveKey = "interactive"
 
+// PromptUserKey marks a delegated child of an interactive conversation
+// ("true"): it gets no ask_user_question tool, but its permission prompts go
+// to the person, who sees them in the TUI (its subagent poll), instead of
+// waiting in an approval queue nobody watches.
+const PromptUserKey = "prompt_user"
+
+// NoApprovalQueueKey marks a task whose client never decides queued
+// approvals ("true"; the onlybash TUI and print mode set it, and children
+// inherit it). Its runs get no approval gate: what needs permission is asked
+// of the person when someone can be asked, and refused with the reason
+// otherwise, instead of waiting in a queue until the run's time limit.
+const NoApprovalQueueKey = "no_approval_queue"
+
 // askUser gives a run the ask_user_question tool when someone can answer:
 // an interactive client's own task, never a delegated child (as in Claude
 // Code, subagents cannot ask). The question is recorded as an approval of
@@ -682,6 +696,22 @@ func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) ru
 	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
 		return nil
 	}
+	return e.questionAsker(task, session)
+}
+
+// permissionAsk is how a delegated child of an interactive conversation asks
+// the person for a permission (see PromptUserKey). The question is recorded
+// on the child's own task, where the TUI finds it.
+func (e *Executor) permissionAsk(task *core.Task, session *core.Session, depth int) runtime.AskFunc {
+	if depth == 0 || task.Metadata[PromptUserKey] != "true" {
+		return nil
+	}
+	return e.questionAsker(task, session)
+}
+
+// questionAsker records questions as an approval on task, marks it waiting,
+// and blocks until they are answered or declined.
+func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime.AskFunc {
 	return func(ctx context.Context, questions []core.Question) (map[string]string, error) {
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),

@@ -39,13 +39,16 @@ import (
 // questionSheet is an open dialog.
 type questionSheet struct {
 	approvalID string
-	taskID     string
-	questions  []core.Question
-	tab        int // len(questions) is the review tab
-	cursor     []int
-	picked     []map[int]bool // chosen option indices; other row = len(options)
-	other      []string       // free text per question
-	reviewSel  int
+	// agent names the subagent asking ("" for main); its prompt is titled
+	// with it, and declining it does not stop main's turn.
+	agent     string
+	taskID    string
+	questions []core.Question
+	tab       int // len(questions) is the review tab
+	cursor    []int
+	picked    []map[int]bool // chosen option indices; other row = len(options)
+	other     []string       // free text per question
+	reviewSel int
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -62,7 +65,7 @@ func (m *model) openQuestions(ev *core.Event) {
 	if id == "" || json.Unmarshal(raw, &qs) != nil || len(qs) == 0 {
 		return
 	}
-	s := &questionSheet{approvalID: id, taskID: ev.TaskID, questions: qs,
+	s := &questionSheet{approvalID: id, taskID: ev.TaskID, questions: qs, agent: m.askingAgent(ev.TaskID),
 		cursor: make([]int, len(qs)), picked: make([]map[int]bool, len(qs)), other: make([]string, len(qs))}
 	for i := range qs {
 		s.picked[i] = map[int]bool{}
@@ -249,6 +252,7 @@ func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), m.contentWidth()))
+	m.markAnswered(s)
 	c, id, answers := m.opts.Client, s.approvalID, s.answers()
 	if c == nil {
 		return nil
@@ -265,7 +269,19 @@ func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
 	m.history = append(m.history, renderDeclined(m.styles, s.questions, m.contentWidth()))
+	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
+	if s.agent != "" {
+		// A subagent's prompt: refuse that action; main and the agent go on.
+		if c == nil {
+			return nil
+		}
+		return func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return questionAnsweredMsg{declined: true, err: c.DecideApproval(ctx, id, core.ApprovalDenied, "user")}
+		}
+	}
 	if taskID == "" {
 		taskID = m.taskID
 	}
@@ -294,8 +310,13 @@ func (m model) renderQuestionSheet(width int) string {
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
 	if s.single() && s.questions[0].Kind != "" {
-		// Permission and plan prompts are titled by what they are about.
-		b.WriteString("  " + st.bold.Render(s.questions[0].Header) + "\n\n")
+		// Permission and plan prompts are titled by what they are about,
+		// and by the agent that asks when it is not main.
+		title := st.bold.Render(s.questions[0].Header)
+		if s.agent != "" {
+			title += st.dim.Render(" · ") + st.cyan.Render("@"+s.agent)
+		}
+		b.WriteString("  " + title + "\n\n")
 	} else if s.single() {
 		b.WriteString("  " + st.bold.Render("Ask") + st.dim.Render(" · ") + s.questions[0].Header + "\n\n")
 	} else {
@@ -479,3 +500,56 @@ func wrapText(s string, width int) []string {
 
 // oneLine collapses a multi-line question for the transcript summary.
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// openAgentQuestion shows a subagent's pending permission prompt when no
+// other dialog is open. Subagents of an interactive conversation ask the
+// person (the server records the question on the agent's own task); the
+// subagent poll finds it, and this puts it in front of the user.
+func (m *model) openAgentQuestion() {
+	if m.question != nil || m.overlay != nil {
+		return
+	}
+	for _, e := range m.subagents {
+		if e.Asking == nil || !e.live() {
+			continue
+		}
+		id, _ := e.Asking.Data["approval_id"].(string)
+		if id == "" || m.answeredApprovals[id] {
+			continue
+		}
+		ev := *e.Asking
+		if ev.TaskID == "" {
+			ev.TaskID = e.activeTask()
+		}
+		m.openQuestions(&ev)
+		return
+	}
+}
+
+// askingAgent names the subagent whose task asks, or "" for main.
+func (m model) askingAgent(taskID string) string {
+	if taskID == "" || taskID == m.taskID {
+		return ""
+	}
+	for _, e := range m.subagents {
+		if e.TaskID == taskID || e.activeTask() == taskID {
+			if e.Name != "" {
+				return e.Name
+			}
+			return "agent"
+		}
+	}
+	return ""
+}
+
+// markAnswered remembers a prompt the user dealt with, so the poll does not
+// reopen it before the agent's question.answered event arrives.
+func (m *model) markAnswered(s *questionSheet) {
+	if s == nil || s.approvalID == "" {
+		return
+	}
+	if m.answeredApprovals == nil {
+		m.answeredApprovals = map[string]bool{}
+	}
+	m.answeredApprovals[s.approvalID] = true
+}

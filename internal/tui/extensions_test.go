@@ -83,8 +83,8 @@ func TestToolDisplayNamesAndMetadata(t *testing.T) {
 		t.Fatalf("metadata %v", md)
 	}
 	o.Workspace = ""
-	if taskMetadata(o) != nil {
-		t.Fatal("metadata without a workspace")
+	if md := taskMetadata(o); len(md) != 1 || md["no_approval_queue"] != "true" {
+		t.Fatalf("metadata without a workspace: %v", md)
 	}
 }
 

@@ -105,7 +105,9 @@ winning. Providers are data: an entry under `"providers"` with an `api`, a
 22 providers are built in — Anthropic, OpenAI, ChatGPT, Gemini, xAI, OpenRouter,
 Azure, Ollama, LM Studio, vLLM and more.
 
-**Guides:** [configuration](docs/configuration.md) ·
+**Guides:** [setup recipes](docs/config-guide.md) ·
+[questions answered](docs/guides/questions-answered.md) ·
+[configuration](docs/configuration.md) ·
 [local providers](docs/configuration.md#providers-are-settings) ·
 [adding a provider](docs/configuration.md#add-a-provider).
 

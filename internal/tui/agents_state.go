@@ -68,6 +68,9 @@ type subagentEntry struct {
 	ToolUses int
 	lastSeq  int64
 	seqTask  string
+	// Asking is the agent's open question.asked event (a permission
+	// prompt) until its question.answered arrives.
+	Asking *core.Event
 
 	// Resumed is the task id of a follow-up the operator sent from the agent
 	// view; while set, the row is live again.
@@ -171,6 +174,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 func (e *subagentEntry) carry(p subagentEntry) {
 	e.Activity, e.Tokens, e.ToolUses = p.Activity, p.Tokens, p.ToolUses
 	e.lastSeq, e.seqTask = p.lastSeq, p.seqTask
+	e.Asking = p.Asking
 	e.Resumed, e.ResumedAt, e.Dismissed = p.Resumed, p.ResumedAt, p.Dismissed
 	if e.Name == "" {
 		e.Name = p.Name
@@ -200,6 +204,10 @@ func (e *subagentEntry) absorbEvents(task string, evs []*core.Event) {
 			e.Activity = act
 		case "model.delta":
 			// Keep the last activity; streaming text is not an activity.
+		case "question.asked":
+			e.Asking = ev
+		case "question.answered":
+			e.Asking = nil
 		}
 		if n, ok := ev.Data["used_tokens"].(float64); ok && int64(n) > e.Tokens {
 			e.Tokens = int64(n)

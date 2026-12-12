@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Fixed: a subagent's permission request was parked in an approval queue nothing in OnlyBash shows or decides, so the agent hung up to its 1 h limit (and `onlybash -p` with it). Subagents of a TUI conversation now ask you: the prompt opens in the TUI titled with the agent (`Edit file · @writer`). Tasks from the onlybash client (TUI, `-p`) and their subagents no longer use the approval queue at all: what needs permission is asked, or refused with the reason when nobody can be asked.
+
+- **Agents always run in the background.** Every `Agent(…)`/`task` call returns at once (`Backgrounded agent`), so the conversation stays usable while subagents work; their answers arrive as task notifications and wake the main agent. `onlybash -p` and subagents wait for their own background agents before answering, so print-mode results still include them. `/goal` is not judged while background agents work (it made the model start duplicate agents).
+- TUI: the conversation scrolls with the mouse wheel and PgUp/PgDn (the TUI owns the screen, so the terminal's scrollback could not); scrolling stops at the top and bottom, and the view holds still while output arrives.
+
+- TUI: during a turn, commands that only show something or change a setting for the next turn (`/effort`, `/model`, `/help`, `/status`, `/context`, `/tasks`, `/btw`, …) run at once instead of waiting in the queue; queued prompts are one block set off from the transcript; the input bar hides its cursor while ↓ has the focus on the agent list; a narrow footer drops the cycling hint first so `← for agents` stays whole.
+- Website: `npm run build` (and `dev`, `typecheck`) generates `src/data/providers.json` from the CLI's provider registry, so a fresh Netlify build no longer fails on the missing file.
+
 - **Conversations survive daemon restarts.** The per-user daemon saves its agents, sessions, tasks and events to `~/.onlybash/daemon/state.json` and reloads them, so `onlybash --resume ID`, `--continue` and `/resume` work after `onlybash restart`, `onlybash update` or the idle exit (they answered 404 before). A turn cut off by the stop is marked failed with the reason.
 - Resuming a conversation uses the provider and model it started on, whatever the default is now: a conversation on an Anthropic gateway resumes there while you are signed in to ChatGPT with `"provider": "chatgpt"`. When that provider cannot be used any more (it was set only by environment variables), the error names it and the `config add-provider` command that saves it.
 - `onlybash config add-provider NAME --api … --base-url … [--auth none] [--key-env VAR] [--model ID] [--use]` defines a provider in one step and lists its models to prove it answers.
