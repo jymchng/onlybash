@@ -50,7 +50,7 @@ An agent can have many sessions. The session, not the agent, owns resources.
 
 ## 4. Execution
 
-`internal/runtime` runs the Freehand loop:
+`internal/runtime` runs the model loop:
 
 1. Build a short system prompt: workspace, tools, context management, remaining
    budget, approval policy. No plan, no prescribed steps.

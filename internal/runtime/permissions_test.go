@@ -247,3 +247,58 @@ func TestPermissionPromptTool(t *testing.T) {
 		t.Fatalf("results %v", results)
 	}
 }
+
+// A subagent of an interactive conversation has no Ask (no
+// ask_user_question tool) but a PermissionAsk: in auto mode a risky command
+// is refused like main's, never parked in the approval gate (where nobody
+// answered and the agent hung); in default mode the person is asked.
+func TestSubagentPermissionPrompts(t *testing.T) {
+	gated := false
+	tr := newTestRun(t,
+		toolTurn(call("c1", "bash", map[string]any{"command": "rm -rf /tmp/whatever"})),
+		textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}),
+	)
+	tr.cfg.Execution.ApprovalPolicy = core.ApprovalSensitive
+	tr.cfg.Approvals = func(context.Context, *core.Task, string, string) error {
+		gated = true
+		return nil
+	}
+	tr.cfg.PermissionAsk = func(context.Context, []core.Question) (map[string]string, error) {
+		t.Fatal("auto mode prompted")
+		return nil, nil
+	}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if res := toolResults(tr.script.requests[1]); gated || !strings.Contains(res[0], "Auto mode blocked") {
+		t.Fatalf("gated=%v result: %v", gated, res)
+	}
+
+	var asked []core.Question
+	tr = newTestRun(t,
+		toolTurn(call("c1", "bash", map[string]any{"command": "touch b.txt"})),
+		textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}),
+	)
+	tr.cfg.Execution.PermissionMode = core.PermManual
+	tr.cfg.Session = &core.Session{ID: "ses_sub"}
+	tr.cfg.Modes = runtime.NewModes()
+	tr.cfg.Approvals = func(context.Context, *core.Task, string, string) error {
+		t.Fatal("went to the approval gate instead of the person")
+		return nil
+	}
+	tr.cfg.PermissionAsk = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+		asked = append(asked, qs...)
+		return map[string]string{qs[0].Question: "Yes"}, nil
+	}
+	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || !exists(tr, "b.txt") {
+		t.Fatalf("asked %d, ran %v", len(asked), exists(tr, "b.txt"))
+	}
+	for _, s := range tr.script.requests[0].Tools {
+		if s.Name == "ask_user_question" {
+			t.Fatal("a subagent must not get ask_user_question")
+		}
+	}
+}

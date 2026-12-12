@@ -2,7 +2,7 @@
 
 OnlyBash is a Go implementation of **Autonomous Agent Infrastructure (AAI)**: an
 Agent API that standardises how agents are created, discovered, invoked and
-coordinated, wrapping a **Freehand** runtime that leaves strategy, tool use,
+coordinated, wrapping a **model-first** runtime that leaves strategy, tool use,
 timeouts and working-memory management to the model, while the infrastructure
 enforces sandboxing, budgets and audit.
 
@@ -11,7 +11,7 @@ enforces sandboxing, budgets and audit.
 
 The design follows three PRD documents that live in the project history:
 
-1. *The Bitter Lesson Comes to Agent Harnesses* — the Freehand harness.
+1. *The Bitter Lesson Comes to Agent Harnesses* — the minimal harness.
 2. *Autonomous Agent API* — the API + runtime + infrastructure layering.
 3. *Distributed Agent Session Fabric (DASF)* — session communication.
 
@@ -21,7 +21,7 @@ The design follows three PRD documents that live in the project history:
 ┌──────────────────────────────────────────────────────────────┐
 │  Agent API (chi)   /v1/agents /v1/tasks /v1/sessions ...      │
 ├──────────────────────────────────────────────────────────────┤
-│  Freehand runtime  model loop · Bash tool · transcript file   │
+│  Agent runtime     model loop · Bash tool · transcript file   │
 │                    resource meter · checkpoints               │
 ├──────────────────────────────────────────────────────────────┤
 │  Session Fabric    AMP envelope · registry · transports       │
@@ -42,7 +42,7 @@ durability. The model owns strategy. No layer prescribes a workflow.
 | --- | --- |
 | `internal/core` | Domain model: agent, session, task, states, AMP envelope. |
 | `internal/model` | Model provider abstraction (Anthropic, OpenAI-compatible, fake). |
-| `internal/runtime` | Freehand loop, Bash tool, workspace, transcript, meter, checkpoints. |
+| `internal/runtime` | Model loop, Bash tool, workspace, transcript, meter, checkpoints. |
 | `internal/sandbox` | Execution isolation: local process or Docker. |
 | `internal/fabric` | DASF: registry, transports, at-least-once routing, heartbeats. |
 | `internal/store` | Persistence interface + memory and PostgreSQL implementations. |
@@ -95,7 +95,7 @@ CREATED ─▶ ACCEPTED ─▶ RUNNING ─┬─▶ WAITING_FOR_APPROVAL ─┐
 `internal/core.TaskState.TransitionTo` is the single source of truth for legal
 edges; both the API and runtime validate through it.
 
-## Freehand loop
+## The model loop
 
 ```
 build system prompt (environment, tools, context, resources)

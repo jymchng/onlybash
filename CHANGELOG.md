@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Fixed: a subagent's permission request was parked in an approval queue nothing in OnlyBash shows or decides, so the agent hung up to its 1 h limit (and `onlybash -p` with it). Subagents of a TUI conversation now ask you: the prompt opens in the TUI titled with the agent (`Edit file · @writer`). Tasks from the onlybash client (TUI, `-p`) and their subagents no longer use the approval queue at all: what needs permission is asked, or refused with the reason when nobody can be asked.
+
 - **Agents always run in the background.** Every `Agent(…)`/`task` call returns at once (`Backgrounded agent`), so the conversation stays usable while subagents work; their answers arrive as task notifications and wake the main agent. `onlybash -p` and subagents wait for their own background agents before answering, so print-mode results still include them. `/goal` is not judged while background agents work (it made the model start duplicate agents).
 - TUI: the conversation scrolls with the mouse wheel and PgUp/PgDn (the TUI owns the screen, so the terminal's scrollback could not); scrolling stops at the top and bottom, and the view holds still while output arrives.
 
@@ -525,7 +527,7 @@ All notable changes to this project are documented here. The format follows
 
 - Agent API: agents, sessions, tasks, events (with SSE streaming), artifacts,
   approvals and fabric discovery endpoints.
-- Freehand runtime: minimal system prompt, general-purpose Bash tool, editable
+- Runtime: minimal system prompt, general-purpose Bash tool, editable
   `transcript.json`, resource meter, checkpointing and cancellation.
 - Model provider abstraction with Anthropic, OpenAI-compatible and scripted
   fake providers.

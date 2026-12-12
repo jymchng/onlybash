@@ -190,7 +190,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	// those with a reason; an approval policy of "always" (API agents)
 	// still goes through the approval gate.
 	policy := e.approvalPolicy(cfg)
-	if policy == core.ApprovalAlways || (sensitive && cfg.Ask == nil && cfg.Approvals != nil && policy != core.ApprovalNever) {
+	if policy == core.ApprovalAlways || (sensitive && permissionPrompt(cfg) == nil && cfg.Approvals != nil && policy != core.ApprovalNever) {
 		if err := e.gate(ctx, cfg, tool, detail); err != nil {
 			r := errorResult("action denied: %v. You may choose a different approach.", err)
 			return &r
@@ -225,7 +225,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	if name := promptToolName(cfg); name != "" {
 		return e.askPromptTool(ctx, cfg, name, class, tool, detail)
 	}
-	if cfg.Ask == nil {
+	if permissionPrompt(cfg) == nil {
 		// Nobody here can answer: the approval gate decides, if any.
 		if cfg.Approvals != nil {
 			if err := e.gate(ctx, cfg, tool, detail); err != nil {
@@ -238,7 +238,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		return &r
 	}
 	q, always := permissionQuestion(class, tool, detail, scope, cfg)
-	answers, err := cfg.Ask(ctx, []core.Question{q})
+	answers, err := permissionPrompt(cfg)(ctx, []core.Question{q})
 	if err != nil {
 		if errors.Is(err, ErrDeclined) {
 			return stopResult()
@@ -640,4 +640,14 @@ func claudeToolName(tool string) string {
 		return "WebSearch"
 	}
 	return tool
+}
+
+// permissionPrompt is who answers a permission prompt: the conversation's
+// person (Ask), or for a subagent of an interactive conversation the same
+// person through PermissionAsk; nil when nobody can be asked.
+func permissionPrompt(cfg *Config) AskFunc {
+	if cfg.Ask != nil {
+		return cfg.Ask
+	}
+	return cfg.PermissionAsk
 }

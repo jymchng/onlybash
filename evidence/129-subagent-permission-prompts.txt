@@ -1,0 +1,69 @@
+# Subagent permission prompts (dev build, gpt-6-luna via localhost:4000)
+
+## TUI, manual mode: the subagent's prompt opens titled with the agent
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+$JOB_TMP/luna/proj3
+
+❯ Use a subagent named writer to create the file hello.txt containing hi. Do not
+  write it yourself.
+
+● Agent(Create hello.txt)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 7s, ran 1 agent
+
+● I’ve asked the `writer` subagent to create `hello.txt` containing `hi`.
+
+✻ Brewed for 7s · 9.9k tokens
+────────────────────────────────────────────────────────────────────────────────
+  Edit file · @writer
+
+  Write hello.txt
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, allow all edits during this session (shift+tab)
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+
+
+## After Enter (Yes): the agent wrote the file and main reported it
+  write it yourself.
+
+● Agent(Create hello.txt)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 7s, ran 1 agent
+
+● I’ve asked the `writer` subagent to create `hello.txt` containing `hi`.
+
+✻ Brewed for 7s · 9.9k tokens
+
+● Agent "Create hello.txt" finished · 11s
+
+Thought for 1s
+
+● `writer` created `hello.txt` with exactly `hi`.
+
+✻ Pondered for 1s · 5.0k tokens
+────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
+--- hello.txt: hi
+
+## Print mode: refused with the reason instead of hanging (both hung for the 2-4 min timeout before)
+$ onlybash -p "Run exactly this bash command yourself: rm -rf ./build . Then tell me what happened."
+The command was blocked because `rm -rf ./build .` would recursively delete the current directory and its contents. No files were removed.
+exit=0
+$ onlybash -p "Use a subagent to run exactly this bash command: rm -rf ./build . Then tell me what happened."
+The command was blocked by auto mode because it is destructive. It did not run, and no files were removed.
+exit=0
+build

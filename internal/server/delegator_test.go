@@ -523,3 +523,64 @@ func TestChildProgressCountsToolCalls(t *testing.T) {
 		t.Fatalf("totals %v", tot)
 	}
 }
+
+// A child of an interactive conversation (and its children) is marked so
+// its permission prompts reach the person; a child of an API task is not,
+// and only a marked child gets a permission asker.
+func TestDelegatorChildPromptsUser(t *testing.T) {
+	for _, interactive := range []bool{true, false} {
+		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "child done"}})
+		_, task := seedAgentAndTask(t, srv, "delegate please")
+		if interactive {
+			task.Metadata = map[string]string{InteractiveKey: "true"}
+		}
+		d := &delegator{exec: exec, parent: task, depth: 0}
+		if _, err := d.Delegate(context.Background(), "helper", "look around"); err != nil {
+			t.Fatalf("Delegate: %v", err)
+		}
+		started := parentEvents(t, srv, task.ID, "subagent.started")
+		childID, _ := started[0].Data["child_task_id"].(string)
+		child, err := srv.Store.GetTask(context.Background(), childID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := child.Metadata[PromptUserKey] == "true"; got != interactive {
+			t.Fatalf("interactive=%v: child metadata %v", interactive, child.Metadata)
+		}
+		if got := exec.permissionAsk(child, nil, 1) != nil; got != interactive {
+			t.Fatalf("interactive=%v: permission asker %v", interactive, got)
+		}
+		if exec.askUser(child, nil, 1) != nil {
+			t.Fatal("a child must not get ask_user_question")
+		}
+	}
+}
+
+// A task from the onlybash client (no_approval_queue) and its children get
+// no approval gate, so nothing waits on a queue nobody decides; an API task
+// keeps its gate.
+func TestNoApprovalQueue(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "child done"}})
+	_, task := seedAgentAndTask(t, srv, "delegate please")
+	task.Execution.ApprovalPolicy = core.ApprovalSensitive
+	if exec.approvalGate(task) == nil {
+		t.Fatal("an API task lost its approval gate")
+	}
+	task.Metadata = map[string]string{NoApprovalQueueKey: "true"}
+	if exec.approvalGate(task) != nil {
+		t.Fatal("a client task still gets an approval gate")
+	}
+	d := &delegator{exec: exec, parent: task, depth: 0}
+	if _, err := d.Delegate(context.Background(), "helper", "look around"); err != nil {
+		t.Fatalf("Delegate: %v", err)
+	}
+	childID, _ := parentEvents(t, srv, task.ID, "subagent.started")[0].Data["child_task_id"].(string)
+	child, err := srv.Store.GetTask(context.Background(), childID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child.Execution.ApprovalPolicy = core.ApprovalSensitive
+	if child.Metadata[NoApprovalQueueKey] != "true" || exec.approvalGate(child) != nil {
+		t.Fatalf("child did not inherit no_approval_queue: %v", child.Metadata)
+	}
+}

@@ -79,7 +79,7 @@ The terminal layout and key bindings draw on live Claude Code sessions. The work
 
   Thought for 4s, read 1 file
 
-● This repository implements a Freehand agent runtime. The entry point is
+● This repository implements an agent runtime. The entry point is
   cmd/onlybash/main.go, which wires the API, fabric and runtime together...
 
 ✻ Brewed for 18s · 12.4k tokens · $0.04
@@ -353,7 +353,7 @@ Mapping to OnlyBash:
 | Claude Code | OnlyBash |
 | --- | --- |
 | `Claude Code v2.1.339` | `OnlyBash v0.1.0` |
-| `gpt-6-luna with xhigh effort · API Usage Billing` | `<model> · <mode> · freehand` |
+| `gpt-6-luna with xhigh effort · API Usage Billing` | `<model> · <mode> · native` |
 | `Thought for 15s, listed 1 directory` | `<verb> for <n>s, <n> tool calls` |
 | `✻ Brewed for 18s · done 6:19 PM` | `✻ Brewed for 18s · 12.4k tokens · $0.04` |
 | `[CAVEMAN]` | `[AUTONOMOUS]` |
@@ -372,6 +372,8 @@ Use `onlybash attach <id|name>` to open a session across projects. An ID prefix 
 ### Input during a turn
 
 Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. Press Ctrl+S with an empty composer to restore the draft. Stashing another draft replaces the first.
+
+A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main; answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 

@@ -23,14 +23,14 @@
 
 OnlyBash standardises how agents communicate — identity, sessions, tasks, events,
 delegation, artifacts, approval — and refuses to standardise how they think. A
-Freehand runtime gives each session a model, a short system prompt, one
+The runtime gives each session a model, a short system prompt, one
 general-purpose Bash tool, an editable transcript and a resource meter. The
 model picks the strategy; the infrastructure enforces the boundaries with
 sandboxes, budgets, leases and audit events.
 
 ## Three source documents
 
-1. *The Bitter Lesson Comes to Agent Harnesses* — Freehand: fewer instructions,
+1. *The Bitter Lesson Comes to Agent Harnesses* — fewer instructions,
    general tools, editable memory.
 2. *Autonomous Agent API* — the Agent API + runtime + infrastructure layering and
    the three autonomy modes.

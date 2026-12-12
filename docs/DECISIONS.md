@@ -30,7 +30,7 @@ concurrency cap; the interface (`TaskExecutor`) already allows that swap.
 
 ## ADR-003: Transcript is model-owned; checkpoints are infrastructure-owned
 
-**Context.** Freehand gives the model the ability to rewrite its own context.
+**Context.** The runtime gives the model the ability to rewrite its own context.
 
 **Decision.** `transcript.json` is writable by the model through the
 `transcript` tool. Checkpoints, task state and budgets never derive from it.

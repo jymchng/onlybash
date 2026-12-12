@@ -63,7 +63,7 @@ export default async function Image() {
               lineHeight: 1.35,
             }}
           >
-            An Agent API over a Freehand runtime, wired together by a distributed
+            An Agent API over a model-first runtime, wired together by a distributed
             session fabric.
           </div>
         </div>
@@ -76,7 +76,7 @@ export default async function Image() {
             color: "#6e6e73",
           }}
         >
-          {["Agent API", "Freehand runtime", "DASF", "MIT"].map((t) => (
+          {["Agent API", "Agent runtime", "DASF", "MIT"].map((t) => (
             <div
               key={t}
               style={{

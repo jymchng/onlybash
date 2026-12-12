@@ -5,7 +5,7 @@ human in a hurry) working in this repository.
 
 ## What this project is
 
-OnlyBash is an Agent API + Freehand runtime + distributed session fabric, written in
+OnlyBash is an Agent API + model-first runtime + distributed session fabric, written in
 Go. It is a working system, not a demo: handlers are strict, state transitions
 are validated, resources are bounded, and tests cover the failure modes.
 
@@ -18,7 +18,7 @@ Before changing anything, read:
 
 ## Ground rules
 
-* **Never prescribe workflow in the runtime.** The Freehand philosophy is the
+* **Never prescribe workflow in the runtime.** The minimal-harness philosophy is the
   product. If a change encodes "always do X then Y" in a system prompt or the
   loop, it is probably wrong. Constraints belong in budgets, sandboxes and
   approvals.
@@ -94,7 +94,7 @@ A change is done when:
 | Agent/task/session model | `internal/core/types.go` |
 | AMP envelope | `internal/core/message.go` |
 | State machine | `internal/core/types.go` (`TaskState`) |
-| Freehand loop | `internal/runtime/loop.go` |
+| Model loop | `internal/runtime/loop.go` |
 | System prompt | `internal/runtime/prompt.go` |
 | Tools | `internal/runtime/tools*.go` |
 | Skills (SKILL.md discovery) | `internal/skills/` |

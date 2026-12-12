@@ -7,7 +7,7 @@ Quick reminders:
 
 * Read `docs/ARCHITECTURE.md`, `docs/protocol.md`, `docs/api.md` and
   `docs/tui.md` before non-trivial changes.
-* The Freehand philosophy is the product: do not prescribe workflow in the
+* The minimal-harness philosophy is the product: do not prescribe workflow in the
   runtime; enforce limits in budgets, sandboxes and approvals.
 * `internal/core` owns the task state machine; validate through
   `TaskState.TransitionTo`.
