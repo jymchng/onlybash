@@ -40,7 +40,7 @@
 </p>
 
 The marketing site for **OnlyBash** — autonomous agent infrastructure in Go.
-An Agent API over a Freehand runtime, wired together by a distributed session
+An Agent API over a model-first runtime, wired together by a distributed session
 fabric.
 
 > **Keep it simple.** OnlyBash gives a model seven tools — **Bash**

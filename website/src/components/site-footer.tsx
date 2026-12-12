@@ -71,8 +71,9 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-muted">
-              Autonomous agent infrastructure in Go. An Agent API over a Freehand
-              runtime, wired together by a distributed session fabric.
+              Autonomous agent infrastructure in Go. An Agent API over a
+              model-first runtime, wired together by a distributed session
+              fabric.
             </p>
           </div>
 

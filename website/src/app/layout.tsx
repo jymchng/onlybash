@@ -26,7 +26,7 @@ const sora = Sora({
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://onlybash.dev";
 const title = "OnlyBash — Autonomous agent infrastructure in Go";
 const description =
-  "An Agent API over a Freehand runtime, wired together by a distributed session fabric. Standardise how agents communicate, not how they think or execute.";
+  "An Agent API over a model-first runtime, wired together by a distributed session fabric. Standardise how agents communicate, not how they think or execute.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s · OnlyBash",
   },
   description,
-  keywords: ["agents", "Go", "agent API", "Freehand", "sandbox", "LLM", "infrastructure"],
+  keywords: ["agents", "Go", "agent API", "agent runtime", "sandbox", "LLM", "infrastructure"],
   applicationName: "OnlyBash",
   authors: [{ name: "OnlyBash", url: "https://github.com/jymchng/onlybash" }],
   creator: "OnlyBash",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     title,
     description:
-      "An Agent API over a Freehand runtime, wired together by a distributed session fabric.",
+      "An Agent API over a model-first runtime, wired together by a distributed session fabric.",
     locale: "en_US",
     images: [
       {
@@ -70,7 +70,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title,
     description:
-      "An Agent API over a Freehand runtime, wired together by a distributed session fabric.",
+      "An Agent API over a model-first runtime, wired together by a distributed session fabric.",
     images: ["/opengraph-image"],
   },
   robots: {

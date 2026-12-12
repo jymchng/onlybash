@@ -79,7 +79,7 @@ The terminal layout and key bindings draw on live Claude Code sessions. The work
 
   Thought for 4s, read 1 file
 
-● This repository implements a Freehand agent runtime. The entry point is
+● This repository implements an agent runtime. The entry point is
   cmd/onlybash/main.go, which wires the API, fabric and runtime together...
 
 ✻ Brewed for 18s · 12.4k tokens · $0.04
@@ -228,7 +228,6 @@ fallback, no box drawing).
 | `Ctrl+L` | Clear the visible transcript (keeps server history). |
 | `Esc` | Close the slash menu or help; interrupt the running turn; while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Scroll history; navigate the slash menu while it is open. |
-| Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it), `ctrl+x` stops, enter opens. |
 | `Ctrl+O` | View the most recently spawned subagent. |
@@ -353,7 +352,7 @@ Mapping to OnlyBash:
 | Claude Code | OnlyBash |
 | --- | --- |
 | `Claude Code v2.1.339` | `OnlyBash v0.1.0` |
-| `gpt-6-luna with xhigh effort · API Usage Billing` | `<model> · <mode> · freehand` |
+| `gpt-6-luna with xhigh effort · API Usage Billing` | `<model> · <mode> · native` |
 | `Thought for 15s, listed 1 directory` | `<verb> for <n>s, <n> tool calls` |
 | `✻ Brewed for 18s · done 6:19 PM` | `✻ Brewed for 18s · 12.4k tokens · $0.04` |
 | `[CAVEMAN]` | `[AUTONOMOUS]` |
@@ -373,11 +372,7 @@ Use `onlybash attach <id|name>` to open a session across projects. An ID prefix 
 
 Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. Press Ctrl+S with an empty composer to restore the draft. Stashing another draft replaces the first.
 
-Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
-
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/mcp`, `/memory`, `/skills`, `/tasks`, `/doctor`, `/keybindings`, `/statusline`, `/theme`, `/color`, `/permissions`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/quit`. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. Up on an empty prompt brings the last queued item back for editing. Ctrl+X followed by Ctrl+S cancels the active server task and sends queued input when the task ends. The queue belongs to the open terminal client.
-
-When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
+Enter queues messages, slash commands and shell commands in order. Up on an empty prompt brings the last queued item back for editing. Ctrl+X followed by Ctrl+S cancels the active server task and sends queued input when the task ends. The queue belongs to the open terminal client.
 
 ### Standalone agent hub
 

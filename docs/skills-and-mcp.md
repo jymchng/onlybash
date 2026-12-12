@@ -4,7 +4,7 @@ OnlyBash supports Agent Skills and Model Context Protocol (MCP) servers the
 way Claude Code does, and reads Claude Code's own files, so a project set up
 for one works in the other.
 
-Both follow the Freehand rule: they add capabilities and say what exists;
+Both follow one rule: they add capabilities and say what exists;
 nothing in the runtime tells the model when to use them.
 
 ## Skills

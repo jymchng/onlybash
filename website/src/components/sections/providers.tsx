@@ -121,7 +121,14 @@ export function ProvidersSection() {
         </div>
         </Reveal>
 
-        <RevealGroup className="mt-10 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" stagger={0.04}>
+        {/* Keyed on the page and filter so the reveal re-runs: the group's
+            whileInView observer fires once, so items mounted later (page 2+)
+            would otherwise stay at opacity 0. */}
+        <RevealGroup
+          key={`${filter}:${query}:${currentPage}`}
+          className="mt-10 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          stagger={0.04}
+        >
           {pageItems.map((p) => (
             <RevealItem key={p.name}>
             <LiquidGlassCard
