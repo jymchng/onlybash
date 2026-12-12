@@ -339,3 +339,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 
 - P57: `internal/tui/app.go` `flushAnswer()` at `tool.start` and `turn.start` moves the streamed text into `m.history`; `m.scroll = 0` at a new turn; a "↓ N more lines below" line while scrolled up. `go test -race ./internal/tui` ok; live TUI capture in evidence/130 shows text → Bash → text → Bash → answer in order.
 - P58: `runtime.Options.FileTools` gates `read`/`write`/`edit` (code kept, tests run with it on); bash description and system prompt point file work at bash; `TestFileToolsHiddenFromModel` checks both settings and that neither prompt nor descriptions mention the tools. `go test -race ./internal/runtime` ok; `./internal/server` ok but for the known load-timing test `TestDelegatorConcurrentChildrenRunInParallel`. Live `-p`: tool list without file tools; notes.txt edited and hello.txt created through bash (evidence/130).
+
+## P59–P61 (2026-12-13): shell-count focus, bypass in the cycle, interrupt wording
+
+- P59: `renderFooter` drew the whole status line dim, so with `bgFocus` set only the cursor's absence showed focus. `footerRest` now draws the `shellsLabel` bold in reverse video while `BgFocus`. Evidence `evidence/131-footer-shell-focus.{txt,ansi}` (gpt-6-luna through localhost:4000).
+- P60: bypass was implemented (runtime `permit()` returns early in bypass) but `AllowBypass` was only set by launch flags. `cli_chat.go` now sets `AllowBypass: !noBypass`; `/permissions` prints the cycle. Evidence `evidence/132-bypass-permissions-live.txt`.
+- P61: `interrupt()` marker text. Evidence `evidence/133-interrupted-what-next.txt`.
+- Tests: `TestFooterHighlightsFocusedShells`, `TestPermissionsCommand`, `TestPermissionsCommandNamesBypass`, `TestInterruptAsksWhatNext`; `go test -race ./internal/tui ./cmd/onlybash` clean; full suite left to CI.

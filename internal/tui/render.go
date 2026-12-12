@@ -708,9 +708,25 @@ func renderFooter(o Options, fs footerState, width int) string {
 	}
 	// The mode is in its colour, the rest dim, as the reference.
 	if label, _ := permLabel(fs.Perm); fs.Hint == "" && strings.HasPrefix(line, "  "+label) {
-		return "  " + permStyle(fs.Perm).Render(label) + st.dim.Render(strings.TrimPrefix(line, "  "+label)) + "\n"
+		return "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
 	}
 	return st.dim.Render(line) + "\n"
+}
+
+// footerShellFocus highlights the focused shell count: the cursor leaves
+// the input while ↓ is on it, so this is what shows where focus went.
+var footerShellFocus = lipgloss.NewStyle().Reverse(true).Bold(true)
+
+// footerRest renders the status line after the mode label: dim, with the
+// shell count highlighted while ↓ has focused it.
+func footerRest(st styles, fs footerState, rest string) string {
+	if fs.BgFocus && fs.Shells > 0 {
+		seg := shellsLabel(fs.Shells, 0)
+		if i := strings.Index(rest, seg); i >= 0 {
+			return st.dim.Render(rest[:i]) + footerShellFocus.Render(seg) + st.dim.Render(rest[i+len(seg):])
+		}
+	}
+	return st.dim.Render(rest)
 }
 
 // permLabel is the footer's name for a permission mode, and whether the

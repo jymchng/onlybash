@@ -153,7 +153,9 @@ on it (the row shows `(ctrl+b to run in background)`; a passing `command
 moved to the background` notice confirms), reads `⎿  Running in the
 background (↓ to manage)` and keeps running after the turn. The footer counts
 them (`⏵⏵ auto mode on · 1 shell · … · ↓ to manage`) and the turn summary
-ends `· 1 shell still running`. `↓` then Enter opens the Background dialog:
+ends `· 1 shell still running`. `↓` focuses the count: the input's cursor
+hides and `1 shell` is drawn bold in reverse video, with `enter to view
+tasks` after it. Enter then opens the Background dialog:
 the list (`● command   running`, `Earlier in this session (N)`; `x` stops
 one) or, for a single shell, its page (Status, Runtime, Command, the last ten
 lines of Output in a box). When a shell ends the transcript shows `●
@@ -188,9 +190,11 @@ status footer.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → auto; `⏵⏵ bypass permissions on` joins the cycle only when started
-with `--dangerously-skip-permissions` (or `--permission-mode
-bypassPermissions`). `onlybash chat --permission-mode <mode>` picks the
+on` → `⏵⏵ bypass permissions on` (nothing asks; deny rules still refuse) →
+auto. Bypass is left out of the cycle only when the settings set
+`permissions.disableBypassPermissionsMode: "disable"`;
+`--dangerously-skip-permissions` starts in it. `/permissions` names the
+cycle on its `Mode:` line. `onlybash chat --permission-mode <mode>` picks the
 first one. A change reaches a running turn at its next tool call.
 
 **Permission prompt.** In the prompt box's place, as Claude Code's:

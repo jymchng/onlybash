@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,6 +272,16 @@ func (m *model) permissionsCommand(args string) {
 	}
 	mode, _ := permLabel(m.opts.Permission)
 	mode = strings.TrimSpace(strings.TrimLeft(mode, "⏵⏸ "))
+	// Name the modes shift+tab reaches, bypass included when allowed.
+	var modes []string
+	for p := core.PermAuto; ; {
+		w, _ := permLabel(p)
+		modes = append(modes, strings.TrimSuffix(strings.TrimSpace(strings.TrimLeft(w, "⏵⏸ ")), " on"))
+		if p = nextPerm(p, m.opts.AllowBypass); p == core.PermAuto {
+			break
+		}
+	}
+	mode += " (shift+tab to cycle: " + strings.Join(modes, " → ") + ")"
 	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
 		mode, list(allow), list(ask), list(deny))
 	if len(m.opts.AddDirs) > 0 {
