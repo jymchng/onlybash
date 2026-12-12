@@ -127,7 +127,7 @@ This is the heart. Requirements:
   save atomically (temp file + rename); the model may rewrite it via the
   `transcript` tool.
 * Tools (all dispatched from one registry, all JSON-schema'd):
-  `bash`, `read`, `write`, `edit`, `task` (delegate), `finish` (optional in
+  `bash`, `task` (delegate), `finish` (optional in
   guided mode only). Bash takes `command`, optional `timeout_seconds`, optional
   `background`.
 * The loop: model turn → execute tool calls → append results → meter → event →

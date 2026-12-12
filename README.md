@@ -76,8 +76,7 @@ Exactly these, plus any MCP servers you add:
 
 | Tool | Purpose |
 | --- | --- |
-| `bash`, `shell_output`, `kill_shell` | Run a command, read or stop a background one |
-| `read`, `write`, `edit` | Work with files in the workspace |
+| `bash`, `shell_output`, `kill_shell` | Run a command (and read, create and change files), read or stop a background one |
 | `transcript` | Edit the model's own working memory |
 | `task` | Delegate to a narrower child agent |
 | `send_message` | Message another session |

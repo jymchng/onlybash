@@ -32,6 +32,7 @@ type EngineImpl struct {
 	maxToolOutput    int
 	temperature      float64
 	maxTokensPerTurn int
+	fileTools        bool
 	delegator        Delegator
 
 	pauseMu  sync.Mutex
@@ -64,6 +65,7 @@ func NewEngine(opts Options) *EngineImpl {
 		maxToolOutput:    opts.MaxToolOutputBytes,
 		temperature:      opts.Temperature,
 		maxTokensPerTurn: opts.MaxTokensPerTurn,
+		fileTools:        opts.FileTools,
 	}
 	if e.maxToolOutput <= 0 {
 		e.maxToolOutput = 64 * 1024

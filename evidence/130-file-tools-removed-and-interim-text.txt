@@ -1,0 +1,53 @@
+# P57/P58 live checks (dev build, gpt-6-luna via localhost:4000)
+
+## -p: tools offered, and file work through bash
+$ onlybash -p --permission-mode bypassPermissions "List the names of every tool you have… change beta to gamma in notes.txt and create hello.txt containing hi"
+bash, transcript, auto_memory, task, send_message, web_fetch, web_search, shell_output, kill_shell
+
+Updated `notes.txt` (`beta` → `gamma`) and created `hello.txt` containing `hi`.
+$ cat notes.txt hello.txt
+alpha
+gamma
+hi
+
+## TUI: text written between tool calls stays in order and moves up with the conversation
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+$JOB_TMP/luna/ws-ft
+
+❯ First say one sentence about what you will do. Then run 'ls' with bash. Then say one sentence about what you
+  will do next, then run 'wc -l notes.txt'. Then give a final one-line answer.
+
+● I’ll inspect the workspace contents with `ls` first.
+
+● Bash(ls)
+  ⎿  hello.txt
+     notes.txt
+
+● Next, I’ll count the lines in `notes.txt`.
+
+● Bash(wc -l notes.txt)
+  ⎿  2 notes.txt
+Thought for 5s, listed 1 directory, ran 1 shell command
+
+● `notes.txt` contains 2 lines.
+
+✻ Brewed for 5s · 13.5k tokens
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

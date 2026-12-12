@@ -140,9 +140,6 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background` | Run a shell command in the workspace |
 | `shell_output` | `shell_id*`, `block`, `timeout_seconds` | Read a background shell's state and output |
 | `kill_shell` | `shell_id*` | Stop a background shell |
-| `read` | `path*`, `offset`, `limit` | Read a text file with line numbers |
-| `write` | `path*`, `content*` | Create or replace a file |
-| `edit` | `path*`, `old_string*`, `new_string*`, `replace_all` | Replace exact text in a file |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |
 | `auto_memory` | `content`, `version` | Read or save learned notes for this project |
 | `task` | `agent_id*`, `input*`, `description`, `wait`, `run_in_background`, `isolation` | Start a subagent and get its answer |
@@ -155,6 +152,8 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `finish` | `answer*` | End the run with an answer (guided mode) |
 | `structured_output` | the task's JSON Schema | Deliver the result in the required format and end the run (`--json-schema` only) |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
+
+The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
 Which tools a run gets depends on the session: `ask_user_question` and
 `exit_plan_mode` only when someone is watching, `skill` only when skills

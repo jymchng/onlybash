@@ -174,7 +174,7 @@ func newTestRun(t *testing.T, turns ...*model.Response) *testRun {
 	t.Helper()
 	workdir := t.TempDir()
 	tr := &testRun{
-		engine:  runtime.NewEngine(runtime.Options{}),
+		engine:  runtime.NewEngine(runtime.Options{FileTools: true}), // the file tools' code is still tested
 		script:  &fakeProvider{turns: turns},
 		exec:    &fakeExecutor{},
 		ckpts:   &checkpointStore{},
@@ -1397,6 +1397,33 @@ func TestRunAwaitsBackgroundAgents(t *testing.T) {
 			}
 		} else if res.Output != "asked a subagent" {
 			t.Fatalf("interactive: output %q", res.Output)
+		}
+	}
+}
+
+// read, write and edit are not offered to the model (the owner removed them
+// from its toolset); the engine option brings them back, so their code stays.
+func TestFileToolsHiddenFromModel(t *testing.T) {
+	t.Parallel()
+	for _, on := range []bool{false, true} {
+		run := newTestRun(t, textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}))
+		run.engine = runtime.NewEngine(runtime.Options{FileTools: on})
+		if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+			t.Fatal(err)
+		}
+		req := run.script.requests[0]
+		names := map[string]bool{}
+		for _, s := range req.Tools {
+			names[s.Name] = true
+			if !on && (strings.Contains(s.Description, "edit needs") || strings.Contains(s.Description, "with write")) {
+				t.Fatalf("%s's description still mentions read/edit: %s", s.Name, s.Description)
+			}
+		}
+		if names["read"] != on || names["edit"] != on || names["write"] != on || !names["bash"] {
+			t.Fatalf("FileTools=%v: tools %v", on, names)
+		}
+		if !on && (strings.Contains(req.System, "read over cat") || strings.Contains(req.System, "edit over sed") || strings.Contains(req.System, "Use write")) {
+			t.Fatal("system prompt still points the model at the file tools")
 		}
 	}
 }

@@ -308,7 +308,7 @@ The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
-through). `Read(…)` rules apply to the `read` tool, which is otherwise free.
+through). `Read(…)` and `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`); `Bash(…)` rules are the ones that bite.
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
