@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- **The agent no longer has `read`, `write` or `edit` tools.** It reads, creates and changes files with `bash` (`cat -n`, `sed -n`, a quoted heredoc, `sed -i`, a patch); the bash description and system prompt say so. The tools' code stays, behind `runtime.Options.FileTools` (off in the daemon; tests turn it on). `--tools Read`/`Write`/`Edit` and `Read(…)`/`Edit(…)` rules now name tools the model is not offered.
+- Fixed (TUI): text the model wrote before a tool call stayed in the live area at the bottom while tool rows scrolled past it, and the next call's text ran on into it (`…the living matrix.I found a focused CLI gap…`). Each piece of text now goes into the transcript in order, above the call that follows it, and moves up with the conversation. While scrolled up, a dim `↓ N more lines below · PgDn or scroll down to follow` line shows there is more; a new turn follows the conversation again.
+
 - Fixed: a subagent's permission request was parked in an approval queue nothing in OnlyBash shows or decides, so the agent hung up to its 1 h limit (and `onlybash -p` with it). Subagents of a TUI conversation now ask you: the prompt opens in the TUI titled with the agent (`Edit file · @writer`). Tasks from the onlybash client (TUI, `-p`) and their subagents no longer use the approval queue at all: what needs permission is asked, or refused with the reason when nobody can be asked.
 
 - **Agents always run in the background.** Every `Agent(…)`/`task` call returns at once (`Backgrounded agent`), so the conversation stays usable while subagents work; their answers arrive as task notifications and wake the main agent. `onlybash -p` and subagents wait for their own background agents before answering, so print-mode results still include them. `/goal` is not judged while background agents work (it made the model start duplicate agents).

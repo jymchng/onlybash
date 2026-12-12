@@ -10,7 +10,7 @@ package runtime
 
 const bashDescription = `Run a shell command in the workspace and return its exit code, output and duration.
 - Each call runs in a fresh /bin/sh -c in the workspace root: a cd or variable does not carry to the next call, so use paths from the root or cd inside the same command. Quote paths that contain spaces.
-- Use it for programs, builds, tests, git and searches (rg, grep, find). Do not use it to read, create or change files when read, write or edit can (no cat, sed -i, echo > file), and do not use echo to talk to the user.
+- It is your only way to work with files. Read them with cat -n, sed -n 'a,bp', head or tail (a large file in parts); create one or replace its content with a quoted heredoc (cat > path <<'EOF' … EOF); change part of one with sed -i, a patch or a short script, then check the result. Search with rg, grep and find. Do not use echo to talk to the user.
 - Chain commands that depend on each other with &&, and use ; only when a later command should run even if an earlier one fails. Independent commands can be separate calls in one message.
 - Output over the cap is cut: send long output to a file and read it in pieces.
 - For servers, watchers and slow builds set run_in_background rather than appending &. You are told when the command ends, so do not sleep or poll.
@@ -24,7 +24,7 @@ const readDescription = `Read a text file from the workspace, returned with line
 - It reads files only: list a folder or search contents with bash (ls, rg, grep). Binary files are refused.`
 
 const writeDescription = `Create a file, or replace an existing file's whole content.
-- Writing over a file replaces everything in it: read it before overwriting, and use edit to change part of a file.
+- Writing over a file replaces everything in it: read it (bash) before overwriting, and change only part of a file with bash instead.
 - Missing parent folders are created.
 - Create files only when the task needs them, and documentation files only when the user asks.`
 

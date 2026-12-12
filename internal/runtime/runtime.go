@@ -141,6 +141,10 @@ type Options struct {
 	Temperature float64
 	// MaxTokensPerTurn is the completion cap (default 8192).
 	MaxTokensPerTurn int
+	// FileTools offers the read, write and edit tools to the model. Off:
+	// the owner removed them from the toolset (the agent reads, creates and
+	// changes files with bash); their code stays, and tests use it.
+	FileTools bool
 }
 
 // Engine runs Freehand sessions.

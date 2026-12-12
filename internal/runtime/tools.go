@@ -204,9 +204,11 @@ func stringSchema(desc string) map[string]any {
 func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *toolRegistry {
 	r := newToolRegistry()
 	r.register(e.bashTool(cfg, ws))
-	r.register(e.readTool(cfg, ws))
-	r.register(e.writeTool(cfg, ws))
-	r.register(e.editTool(cfg, ws))
+	if e.fileTools { // off by default: the agent works on files with bash
+		r.register(e.readTool(cfg, ws))
+		r.register(e.writeTool(cfg, ws))
+		r.register(e.editTool(cfg, ws))
+	}
 	r.register(e.transcriptTool(cfg, tr))
 	if cfg.AutoMemory != nil {
 		r.register(e.autoMemoryTool(cfg))

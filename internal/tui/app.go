@@ -1066,6 +1066,7 @@ func (m *model) startTurn() {
 		m.lastTaskID = m.taskID
 	}
 	m.answer = ""
+	m.scroll = 0 // a new turn follows the conversation again
 	m.outChars = 0
 	m.tokens = 0
 	m.cost = 0
@@ -1238,6 +1239,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 	case "question.asked":
 		m.openQuestions(ev)
 	case "tool.start":
+		// Text the model wrote before this call goes into the transcript
+		// here, above the call, and moves up with the conversation.
+		m.flushAnswer()
 		name, _ := ev.Data["tool"].(string)
 		callID, _ := ev.Data["tool_call_id"].(string)
 		if name == "bash" && callID != "" {
@@ -1322,7 +1326,12 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.answer += text
 			m.outChars += len(text)
 		}
-	case "task.progress", "memory.updated", "turn.start":
+	case "turn.start":
+		// A new model call: the previous call's text is a block of its own
+		// (it used to run on into this one's: "…matrix.I found…").
+		m.flushAnswer()
+		m.readUsage(ev)
+	case "task.progress", "memory.updated":
 		m.readUsage(ev)
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
@@ -1683,6 +1692,11 @@ func (m model) bodyView(avail int, _ string) string {
 	if end-avail > 0 {
 		start = end - avail
 	}
+	if m.scroll > 0 && end < len(lines) && end-start > 1 {
+		// Scrolled up: say so, and how to follow the conversation again.
+		below := len(lines) - end
+		lines = append(append([]string{}, lines[:end-1]...), m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines"))))
+	}
 	visible := strings.Join(lines[start:end], "\n")
 	if n := len(lines[start:end]); n < avail {
 		visible += strings.Repeat("\n", avail-n)
@@ -2029,4 +2043,20 @@ func (m model) page() int {
 		avail = m.metrics.avail
 	}
 	return max(1, avail-2)
+}
+
+// flushAnswer moves the text streamed so far into the transcript as its own
+// block, so tool calls and later text follow it in order.
+func (m *model) flushAnswer() {
+	if strings.TrimSpace(m.answer) != "" {
+		m.history = append(m.history, RenderAssistant(m.opts, m.answer, m.contentWidth()))
+	}
+	m.answer = ""
+}
+
+func plural1(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

@@ -127,3 +127,9 @@ variables now fails with a message naming the `config add-provider` fix.
 ChatGPT itself answered HTTP 429 (the plan's usage limit), so only the
 routing to it was verified. Guide:
 `docs/guides/questions-answered.md#several-providers`.
+
+## 2026-12-12 — Which tools does the agent have, and should we keep them?
+
+**Asked:** "give me a full list of all tools and ask me if we should keep them".
+
+**Answer:** Always offered: `bash`, `transcript`, `write` (and `read`, `edit`, already being removed). Conditional: `task` (delegation available), `send_message` (messenger), `ask_user_question` and `exit_plan_mode` (interactive main conversation), `web_fetch`/`web_search` (unless web is off), `shell_output`/`kill_shell` (background shells), `skill` (skills exist), `auto_memory` (auto-memory on), `structured_output` (`--json-schema`), `finish` (guided mode), plus MCP tools from settings. **Decision:** remove `write` as well; keep all the others. Implemented in P58; guide: `docs/reference.md` (tool table).

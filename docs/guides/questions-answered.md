@@ -128,3 +128,9 @@ spinner above the prompt. A change to how main draws a transcript therefore
 shows up in subagent views too. `TestAgentViewMatchesMain` checks that both
 produce identical output. ctrl+b in the agent view moves the subagent's
 running shell to the background.
+
+## Which tools does the agent have?
+
+Built in, always: `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+
+There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset, so permission rules such as `Read(…)` or `Edit(…)` no longer match anything the model can call; write `Bash(…)` rules instead. Their code is kept (`runtime.Options.FileTools`).
