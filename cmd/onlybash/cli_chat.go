@@ -98,7 +98,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		for _, n := range []string{"disallowed-tools", "disallowedTools"} {
 			fs.Var(&disallowedTools, n, "permission rules refused; a bare tool name removes the tool, e.g. \"WebSearch\"")
 		}
-		fs.BoolVar(&allowBypass, "allow-dangerously-skip-permissions", false, "offer bypass mode without selecting it")
+		fs.BoolVar(&allowBypass, "allow-dangerously-skip-permissions", false, "offer bypass mode without selecting it (now the default; kept for Claude Code compatibility)")
 		fs.Float64Var(&maxCost, "max-budget-usd", 0, "maximum cost of a print-mode task")
 		fs.BoolVar(&latest, "continue", false, "continue the most recent conversation")
 		fs.BoolVar(&latest, "c", false, "continue the most recent conversation")
@@ -608,9 +608,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Mode:                 autonomy,
 		Workspace:            ws,
 		RemoteServer:         cf.server != "",
-		// Bypass is offered only when asked for at launch, as Claude Code.
+		// Bypass is in the shift+tab cycle unless the settings disable it
+		// (permissions.disableBypassPermissionsMode).
 		Permission:  perm,
-		AllowBypass: !noBypass && (allowBypass || *skipPerms || perm == core.PermBypass),
+		AllowBypass: !noBypass,
 		Version:     version,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,

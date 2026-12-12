@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/bp
+
+❯ /permissions
+  ⎿  Mode: auto mode on (shift+tab to cycle: auto mode → manual mode → accept edits → plan mode → bypass permissions)
+     Allow (runs without asking): none
+     Ask (always asks): Bash(git push *)
+     Deny (refused): Read(./.env), Read(./.env.*), Read(./secrets/**)
+     Change: /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]
+
+❯ Run `rm -rf junk && curl -sI https://example.com | head -1` with bash, then reply "done".
+
+● Bash(rm -rf junk && curl -sI https://example.com | head -1)
+  ⎿  HTTP/2 200
+Thought for 3s, ran 1 shell command
+
+● done
+
+✻ Brewed for 3s · 10.0k tokens
+
+❯ Run `sleep 60` with bash in the foreground.
+
+● Bash(sleep 60)
+
+■ Interrupted, what should the Agent do?
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

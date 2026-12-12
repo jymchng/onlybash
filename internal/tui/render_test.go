@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 func plainOpts() Options {
@@ -374,5 +377,24 @@ func TestFooterDropsCycleHintFirst(t *testing.T) {
 	}
 	if col, end := footerAgentsSpan(fs, 65); col < 0 || got[len(got)-len("← for agents"):] != "← for agents" || end-col != 12 {
 		t.Fatalf("span %d-%d", col, end)
+	}
+}
+
+// TestFooterHighlightsFocusedShells: ↓ onto "1 shell" hides the input's
+// cursor, so the count itself must show the focus (reverse video).
+func TestFooterHighlightsFocusedShells(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(prev)
+
+	o := Options{}
+	focused := renderFooter(o, footerState{Shells: 2, BgFocus: true}, 0)
+	want := footerShellFocus.Render("2 shells")
+	if !strings.Contains(focused, want) || !strings.Contains(want, "\x1b[") {
+		t.Fatalf("focused footer lacks highlighted count %q:\n%q", want, focused)
+	}
+	idle := renderFooter(o, footerState{Shells: 2}, 0)
+	if strings.Contains(idle, want) {
+		t.Fatalf("unfocused footer highlights the count:\n%q", idle)
 	}
 }

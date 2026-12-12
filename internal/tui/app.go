@@ -1088,7 +1088,7 @@ func (m *model) interrupt() {
 	m.running = false
 	m.interrupts++
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.yellow.Render("■ interrupted")+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
 }
 
 // applyMode persists a mode change best-effort. Failure is non-fatal because

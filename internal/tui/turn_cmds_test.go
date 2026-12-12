@@ -71,7 +71,8 @@ func TestPermissionsCommand(t *testing.T) {
 	m.width = 120
 	m.permissionsCommand("")
 	out := stripANSI(strings.Join(m.history, ""))
-	for _, want := range []string{"Allow (runs without asking): Bash(git *)", "Ask (always asks): Write", "Deny (refused): WebSearch"} {
+	for _, want := range []string{"Allow (runs without asking): Bash(git *)", "Ask (always asks): Write", "Deny (refused): WebSearch",
+		"Mode: auto mode on (shift+tab to cycle: auto mode → manual mode → accept edits → plan mode)"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %q in:\n%s", want, out)
 		}
@@ -302,5 +303,33 @@ func TestKeybindings(t *testing.T) {
 	m.keybindingsCommand()
 	if !strings.Contains(stripANSI(strings.Join(m.history, "")), "bind keys with a modifier") {
 		t.Fatal("plain character binding accepted")
+	}
+}
+
+// TestPermissionsCommandNamesBypass: with bypass allowed (the default),
+// /permissions shows it as the last stop of the shift+tab cycle.
+func TestPermissionsCommandNamesBypass(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("HOME", home)
+	o := plainOpts()
+	o.AllowBypass = true
+	m := newModel(o)
+	m.width = 120
+	m.permissionsCommand("")
+	out := stripANSI(strings.Join(m.history, ""))
+	if !strings.Contains(out, "plan mode → bypass permissions)") {
+		t.Fatalf("bypass missing from the cycle:\n%s", out)
+	}
+}
+
+// TestInterruptAsksWhatNext: esc leaves "■ Interrupted, what should the
+// Agent do?" in the transcript.
+func TestInterruptAsksWhatNext(t *testing.T) {
+	m := newModel(plainOpts())
+	m.running = true
+	m.interrupt()
+	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted, what should the Agent do?") {
+		t.Fatalf("interrupt marker:\n%s", out)
 	}
 }

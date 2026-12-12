@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Fixed (TUI): with `↓` on the footer's `N shell(s)` count the input's cursor hides, but nothing showed where focus had gone. The count is now drawn bold in reverse video while focused.
+- `⏵⏵ bypass permissions on` is in the shift+tab cycle by default (after plan mode): nothing asks for permission, deny rules still refuse. Before, it needed `--dangerously-skip-permissions` or `--allow-dangerously-skip-permissions`. `permissions.disableBypassPermissionsMode: "disable"` still removes it. `/permissions` lists the cycle on its `Mode:` line.
+- Esc on a running turn now leaves `■ Interrupted, what should the Agent do?` instead of `■ interrupted`.
 - **The agent no longer has `read`, `write` or `edit` tools.** It reads, creates and changes files with `bash` (`cat -n`, `sed -n`, a quoted heredoc, `sed -i`, a patch); the bash description and system prompt say so. The tools' code stays, behind `runtime.Options.FileTools` (off in the daemon; tests turn it on). `--tools Read`/`Write`/`Edit` and `Read(…)`/`Edit(…)` rules now name tools the model is not offered.
 - Fixed (TUI): text the model wrote before a tool call stayed in the live area at the bottom while tool rows scrolled past it, and the next call's text ran on into it (`…the living matrix.I found a focused CLI gap…`). Each piece of text now goes into the transcript in order, above the call that follows it, and moves up with the conversation. While scrolled up, a dim `↓ N more lines below · PgDn or scroll down to follow` line shows there is more; a new turn follows the conversation again.
 

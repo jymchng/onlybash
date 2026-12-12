@@ -51,7 +51,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--provider`, `--model` | Choose the provider and model for this conversation |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle |
-| `--allow-dangerously-skip-permissions` | Offer bypass mode in the cycle without selecting it |
+| `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
 | `--mode` | Autonomy mode: `guided`, `adaptive`, `autonomous` (default) |
 | `--max-budget-usd` | Cost limit of a print-mode task |
 | `--max-turns N` | With `-p`: the most model turns; a run that hits it ends with `error_max_turns` |
