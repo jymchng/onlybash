@@ -1,6 +1,6 @@
 export const HOME_MARKDOWN = `# OnlyBash — Autonomous agent infrastructure in Go
 
-An Agent API over a Freehand runtime, wired together by a distributed session
+An Agent API over a model-first runtime, wired together by a distributed session
 fabric.
 
 > Standardise how agents communicate, but do not standardise how they think or
@@ -24,7 +24,7 @@ The runtime exposes a short, fixed tool set (plus MCP tools when configured):
 | \`skill\` | Load a SKILL.md the project provides. |
 | \`finish\` | In guided mode, end the run with an answer. |
 
-## Freehand philosophy
+## Philosophy
 
 The runtime is deliberately minimal. Autonomy is bounded by infrastructure —
 CPU, workspace, network, budget and approvals — so the model owns strategy while
@@ -59,7 +59,7 @@ Infrastructure owns security and durability. The model owns strategy.
 ┌──────────────────────────────────────────────────────────────┐
 │  Agent API (chi)   /v1/agents /v1/tasks /v1/sessions ...      │
 ├──────────────────────────────────────────────────────────────┤
-│  Freehand runtime  model loop · Bash tool · transcript file   │
+│  Agent runtime     model loop · Bash tool · transcript file   │
 ├──────────────────────────────────────────────────────────────┤
 │  Session Fabric    AMP envelope · registry · transports       │
 ├──────────────────────────────────────────────────────────────┤

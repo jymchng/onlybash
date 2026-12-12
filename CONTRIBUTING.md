@@ -5,7 +5,7 @@ Thanks for helping. This project is small enough to keep the rules short.
 ## Before you start
 
 Read [AGENTS.md](AGENTS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-The Freehand philosophy is a design constraint, not decoration: harness changes
+The minimal-harness philosophy is a design constraint, not decoration: harness changes
 that prescribe workflow will be rejected.
 
 ## Workflow

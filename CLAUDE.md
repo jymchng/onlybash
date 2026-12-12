@@ -7,7 +7,7 @@ Quick reminders:
 
 * Read `docs/ARCHITECTURE.md`, `docs/protocol.md`, `docs/api.md` and
   `docs/tui.md` before non-trivial changes.
-* The Freehand philosophy is the product: do not prescribe workflow in the
+* The minimal-harness philosophy is the product: do not prescribe workflow in the
   runtime; enforce limits in budgets, sandboxes and approvals.
 * `internal/core` owns the task state machine; validate through
   `TaskState.TransitionTo`.
@@ -16,6 +16,4 @@ Quick reminders:
 * Always log the owner's instructions in `REQUIREMENTS.md` (with status) and
   save progress (what was done, evidence, what is open) in `PROGRESS.md`.
 * Record every question the owner asks, and the answer given, in
-  `ANSWERS.md`, and note the answer down in a guide too
-  (`docs/guides/questions-answered.md` or the topic's guide), updating it when
-  a fix changes the answer.
+  `ANSWERS.md`.
