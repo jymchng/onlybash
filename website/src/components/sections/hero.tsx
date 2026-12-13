@@ -7,6 +7,7 @@ import { GithubIcon } from "@/components/github-icon";
 import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
 import { TerminalDemo } from "@/components/terminal-demo";
 import { Typewriter } from "@/components/typewriter";
+import { GsapSheen } from "@/components/gsap-sheen";
 
 /**
  * The landing hero. Copy is deliberately short: the details live on /docs,
@@ -25,7 +26,10 @@ export function HeroSection() {
           >
             An agent with
             <br />
-            a shell. <span className="text-gradient">That&rsquo;s it.</span>
+            a shell.{" "}
+            <GsapSheen>
+              <span className="text-gradient">That&rsquo;s it.</span>
+            </GsapSheen>
           </motion.h1>
 
           <motion.p

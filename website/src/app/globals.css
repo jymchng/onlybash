@@ -230,3 +230,32 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* GSAP sheen overlay (additive headline treatment).
+   Kept in CSS rather than a React style prop: a style prop is re-applied on
+   every render and would overwrite the values GSAP writes inline. */
+.gsap-sheen {
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 80%
+  );
+  mix-blend-mode: overlay;
+  /* A CSS animation, not GSAP: the overlay sits inside framer-motion's
+     animated <h1>, and a JS tween there was started once and never ticked. */
+  animation: gsap-sheen-sweep 6.5s ease-in-out 1.2s infinite both;
+  will-change: transform, opacity;
+}
+
+@keyframes gsap-sheen-sweep {
+  0%   { transform: translateX(-130%); opacity: 0; }
+  6%   { opacity: 1; }
+  25%  { transform: translateX(130%); opacity: 1; }
+  27%  { opacity: 0; }
+  100% { transform: translateX(130%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gsap-sheen { animation: none; opacity: 0; }
+}
