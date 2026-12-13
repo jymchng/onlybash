@@ -155,29 +155,6 @@ onlybash mcp list
 onlybash skills
 ```
 
-## Development
-
-```sh
-make test     # go test -race ./...
-make lint     # go vet + gofmt check
-make build    # ./bin/onlybash
-make e2e      # end-to-end suite with a fake model
-```
-
-## Layout
-
-```
-cmd/onlybash      CLI controllers: TUI, server, auth, config, agent, task, session
-internal/runtime  Model loop, tools, workspace, meter
-internal/api      HTTP Agent API, SSE, auth
-internal/fabric   Session registry, transports, routing
-internal/sandbox  Local and Docker executors
-internal/store    Memory and PostgreSQL persistence
-internal/tui      Terminal client
-internal/model    OpenAI-compatible, Anthropic, ChatGPT Codex
-docs/             Architecture, API, protocol and TUI specs
-```
-
 ## Documentation
 
 [Architecture](docs/ARCHITECTURE.md) · [API](docs/api.md) ·
