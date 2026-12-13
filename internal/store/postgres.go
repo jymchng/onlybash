@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -341,6 +342,77 @@ func (p *Postgres) DeleteSession(ctx context.Context, id string) error {
 		return fmt.Errorf("session %s: %w", id, ErrNotFound)
 	}
 	return nil
+}
+
+// PurgeSession implements SessionStore in one transaction.
+func (p *Postgres) PurgeSession(ctx context.Context, id string) ([]string, error) {
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("purge session: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	sessions := map[string]bool{id: true}
+	tasks := map[string]bool{}
+	for grew := true; grew; {
+		grew = false
+		rows, err := tx.Query(ctx, `SELECT id, session_id, COALESCE(data->>'parent_task_id','') FROM tasks`)
+		if err != nil {
+			return nil, fmt.Errorf("purge session: tasks: %w", err)
+		}
+		for rows.Next() {
+			var tid, sid, parent string
+			if err := rows.Scan(&tid, &sid, &parent); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("purge session: scan: %w", err)
+			}
+			if !tasks[tid] && (sessions[sid] || (parent != "" && tasks[parent])) {
+				tasks[tid] = true
+				if sid != "" {
+					sessions[sid] = true
+				}
+				grew = true
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("purge session: tasks: %w", err)
+		}
+	}
+	sids, tids := keys(sessions), keys(tasks)
+	tag, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id = ANY($1)`, sids)
+	if err != nil {
+		return nil, fmt.Errorf("purge session: sessions: %w", err)
+	}
+	if tag.RowsAffected() == 0 && len(tids) == 0 {
+		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
+	}
+	for _, q := range []string{
+		`DELETE FROM events WHERE task_id = ANY($1)`,
+		`DELETE FROM artifacts WHERE task_id = ANY($1)`,
+		`DELETE FROM approvals WHERE task_id = ANY($1)`,
+		`DELETE FROM checkpoints WHERE task_id = ANY($1)`,
+		`DELETE FROM tasks WHERE id = ANY($1)`,
+	} {
+		if _, err := tx.Exec(ctx, q, tids); err != nil {
+			return nil, fmt.Errorf("purge session: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM checkpoints WHERE session_id = ANY($1)`, sids); err != nil {
+		return nil, fmt.Errorf("purge session: checkpoints: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("purge session: commit: %w", err)
+	}
+	return sids, nil
+}
+
+func keys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ListSessions returns sessions matching the filter ordered by creation time.

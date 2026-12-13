@@ -2,13 +2,17 @@ package tui
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -730,5 +734,78 @@ func TestHubSessionFollowUpRefreshesView(t *testing.T) {
 	m = update(t, m, agentViewMsg{key: "t_h", entries: reply, resumed: "t_f", done: &core.Task{State: core.TaskCompleted, FinishedAt: &fin}})
 	if e := m.viewedEntry(); e.live() || e.State != core.TaskCompleted {
 		t.Fatalf("follow-up finished: entry should settle, got %+v", e)
+	}
+}
+
+// TestHubCtrlXTwiceDeletesSession: the second ctrl+x deletes the session on
+// the daemon whatever its state (a running one, and a background session
+// with no task, were only hidden before), and a failed delete shows the
+// row again.
+func TestHubCtrlXTwiceDeletesSession(t *testing.T) {
+	var mu sync.Mutex
+	var deleted []string
+	fail := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/v1/sessions/") {
+			if fail {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			deleted = append(deleted, strings.TrimPrefix(r.URL.Path, "/v1/sessions/"))
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.width, m.height = 100, 40
+	rows := []hubSession{
+		{SessionID: "ses_run", Name: "a", TaskID: "t_run", State: core.TaskRunning},
+		{SessionID: "ses_bg", Name: "b", Background: true}, // no task: state ""
+	}
+	m = update(t, m, agentHubLoadedMsg{sessions: rows})
+	for _, want := range []string{"ses_run", "ses_bg"} {
+		for i, idx := range m.overlay.flat() {
+			if m.overlay.sessions[idx].SessionID == want {
+				m.overlay.sel = i
+			}
+		}
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+		m = next.(model)
+		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+		m = next.(model)
+		if cmd == nil {
+			t.Fatalf("%s: second ctrl+x sent no delete", want)
+		}
+		cmd()
+		mu.Lock()
+		got := append([]string(nil), deleted...)
+		mu.Unlock()
+		if len(got) == 0 || got[len(got)-1] != want {
+			t.Fatalf("deleted %v, want %s", got, want)
+		}
+	}
+	if len(m.overlay.flat()) != 0 {
+		t.Fatalf("rows left: %v", m.overlay.flat())
+	}
+
+	mu.Lock()
+	fail = true
+	mu.Unlock()
+	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_x", Name: "x", State: core.TaskCompleted}}, refresh: true})
+	m.overlay.sel = 0
+	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	m = next.(model)
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlX})
+	m = next.(model)
+	m = update(t, m, cmd())
+	if len(m.overlay.flat()) != 1 {
+		t.Fatal("a failed delete should show the row again")
 	}
 }

@@ -433,14 +433,16 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			if h.SessionID == "" || h.Current {
 				return nil
 			}
-			if o.removeID == h.SessionID && h.State.Terminal() {
+			if o.removeID == h.SessionID {
+				// The second press deletes it on the daemon: tasks, events,
+				// subagents and folder, whatever state it is in.
 				if o.removed == nil {
 					o.removed = map[string]bool{}
 				}
 				o.removed[h.SessionID] = true
 				o.sel = max(0, min(o.sel, len(flat)-2))
 				o.removeID = ""
-				return nil
+				return m.deleteSession(h.SessionID)
 			}
 			o.removeID = h.SessionID
 			if h.TaskID != "" && !h.State.Terminal() {
@@ -496,6 +498,22 @@ func (m *model) stopTask(taskID string) tea.Cmd {
 		defer cancel()
 		if err := c.CancelTask(ctx, taskID); err != nil {
 			return agentActionMsg{key: taskID, what: "stop", err: err}
+		}
+		return hubRefreshMsg{}
+	}
+}
+
+// deleteSession deletes a session on the daemon (hub ctrl+x twice).
+func (m *model) deleteSession(sessionID string) tea.Cmd {
+	c := m.opts.Client
+	if c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := c.DeleteSession(ctx, sessionID); err != nil && !client.IsNotFound(err) {
+			return agentActionMsg{key: sessionID, what: "delete", err: err}
 		}
 		return hubRefreshMsg{}
 	}

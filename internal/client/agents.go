@@ -330,6 +330,12 @@ func (c *Client) CloseSession(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/sessions/"+id+"/close", nil, nil)
 }
 
+// DeleteSession deletes a session completely: its tasks, events,
+// subagents and folder go with it.
+func (c *Client) DeleteSession(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/sessions/"+id, nil, nil)
+}
+
 // Transcript fetches the model-editable working memory.
 func (c *Client) Transcript(ctx context.Context, id string) (map[string]any, error) {
 	var out map[string]any
