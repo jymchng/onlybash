@@ -6,15 +6,46 @@
 
 <p align="center">
   <strong>Autonomous agent infrastructure in Go</strong><br>
-  An Agent API over a model-first runtime, wired together by a distributed session fabric.
+  An Agent API over a model-first runtime, wired together by a distributed session fabric.<br>
+  <a href="https://onlybash.uvwx.ai"><strong>onlybash.uvwx.ai</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/jymchng/onlybash/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/jymchng/onlybash/ci.yml?branch=main&label=CI"></a>
-  <a href="https://github.com/jymchng/onlybash/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jymchng/onlybash?label=release"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-1d1d1f"></a>
-  <img alt="Go" src="https://img.shields.io/badge/go-1.26%2B-00add8?logo=go&logoColor=white">
-  <a href="docs/"><img alt="Docs" src="https://img.shields.io/badge/docs-architecture_%C2%B7_api_%C2%B7_tui-6e6e73"></a>
+  <a href="https://github.com/jymchng/onlybash/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/jymchng/onlybash/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/jymchng/onlybash/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jymchng/onlybash?label=release&sort=semver&logo=github"></a>
+  <a href="https://github.com/jymchng/onlybash/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/jymchng/onlybash/main?logo=git&logoColor=white"></a>
+  <a href="https://github.com/jymchng/onlybash"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/m/jymchng/onlybash?label=commits/mo"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue?logo=apache"></a>
+  <a href="https://go.dev"><img alt="Go 1.26+" src="https://img.shields.io/badge/go-1.26%2B-00add8?logo=go&logoColor=white"></a>
+  <a href="https://goreportcard.com/report/github.com/jymchng/onlybash"><img alt="Go Report Card" src="https://goreportcard.com/badge/github.com/jymchng/onlybash"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/jymchng/onlybash/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/jymchng/onlybash?style=flat&logo=github&label=stars"></a>
+  <a href="https://github.com/jymchng/onlybash/network/members"><img alt="Forks" src="https://img.shields.io/github/forks/jymchng/onlybash?style=flat&logo=github&label=forks"></a>
+  <a href="https://github.com/jymchng/onlybash/issues"><img alt="Issues" src="https://img.shields.io/github/issues/jymchng/onlybash?logo=github&label=issues"></a>
+  <a href="https://github.com/jymchng/onlybash/pulls"><img alt="Pull requests" src="https://img.shields.io/github/issues-pr/jymchng/onlybash?logo=github&label=pulls"></a>
+  <a href="https://github.com/jymchng/onlybash/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/jymchng/onlybash?logo=github&label=contributors"></a>
+  <a href="https://github.com/jymchng/onlybash/blob/main/SECURITY.md"><img alt="Security policy" src="https://img.shields.io/badge/security-policy-1d1d1f"></a>
+</p>
+
+<p align="center">
+  <a href="https://onlybash.uvwx.ai"><img alt="Website" src="https://img.shields.io/badge/website-onlybash.uvwx.ai-1d1d1f?logo=googlechrome&logoColor=white"></a>
+  <a href="https://onlybash.uvwx.ai/docs"><img alt="Docs" src="https://img.shields.io/badge/docs-architecture_%C2%B7_api_%C2%B7_tui-6e6e73"></a>
+  <a href="https://onlybash.uvwx.ai/guides"><img alt="Guides" src="https://img.shields.io/badge/guides-providers_%C2%B7_config-6e6e73"></a>
+  <a href="https://onlybash.uvwx.ai/faq"><img alt="FAQ" src="https://img.shields.io/badge/FAQ-answers-6e6e73"></a>
+  <a href="https://onlybash.uvwx.ai/llms.txt"><img alt="llms.txt" src="https://img.shields.io/badge/llms.txt-machine_readable-6e6e73"></a>
+</p>
+
+<p align="center">
+  <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-linux_%C2%B7_macos_%C2%B7_windows-1d1d1f">
+  <img alt="Architectures: amd64, arm64" src="https://img.shields.io/badge/arch-amd64_%C2%B7_arm64-1d1d1f">
+  <a href="https://onlybash.uvwx.ai/#providers"><img alt="Providers: 21" src="https://img.shields.io/badge/providers-21-1d1d1f"></a>
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-supported-1d1d1f">
+  <img alt="Sandbox: local or Docker" src="https://img.shields.io/badge/sandbox-local_%C2%B7_docker-1d1d1f">
+  <img alt="Transport: memory or NATS" src="https://img.shields.io/badge/transport-memory_%C2%B7_nats-1d1d1f">
+  <a href="https://github.com/jymchng/onlybash/blob/main/CHANGELOG.md"><img alt="Semantic Versioning" src="https://img.shields.io/badge/semver-2.0.0-1d1d1f"></a>
+  <a href="https://github.com/jymchng/onlybash/blob/main/CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-1d1d1f"></a>
 </p>
 
 > Standardise how agents communicate, but do not standardise how they think or execute.
