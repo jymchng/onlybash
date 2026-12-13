@@ -820,8 +820,9 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 }
 
 // EditPermissionRule adds rule to permissions.<list> (allow, ask or deny)
-// of the settings file at path, or with add false removes it from all
-// three lists. It reports whether the file changed.
+// of the settings file at path, or with add false removes it from that list
+// (from all three when list is not one of them, e.g. "remove"). It reports
+// whether the file changed.
 func EditPermissionRule(path, list, rule string, add bool) (bool, error) {
 	changed := false
 	err := editSettingsAt(path, "permissions", func(raw map[string]any) {
@@ -830,7 +831,7 @@ func EditPermissionRule(path, list, rule string, add bool) (bool, error) {
 			perms = map[string]any{}
 		}
 		lists := []string{list}
-		if !add {
+		if !add && list != "allow" && list != "ask" && list != "deny" {
 			lists = []string{"allow", "ask", "deny"}
 		}
 		for _, l := range lists {

@@ -57,34 +57,47 @@ func (m *model) effortCommand(args string) {
 // from the next turn on (as --add-dir does).
 func (m *model) addDirCommand(args string) {
 	command := strings.TrimSpace("/add-dir " + args)
-	dir := strings.TrimSpace(args)
-	if dir == "" {
+	if strings.TrimSpace(args) == "" {
 		m.sessionReply(command, "Usage: /add-dir <path>", true)
 		return
 	}
+	abs, added, err := m.addDir(args)
+	switch {
+	case err != nil:
+		m.sessionReply(command, err.Error(), true)
+	case !added:
+		m.sessionReply(command, abs+" is already a working directory.", false)
+	default:
+		m.sessionReply(command, "Added "+abs+" as a working directory for this session.", false)
+	}
+}
+
+// addDir adds a working directory for this session (/add-dir, and
+// /permissions → Workspace → Add directory…). added is false when it
+// already was one.
+func (m *model) addDir(dir string) (abs string, added bool, err error) {
+	dir = strings.TrimSpace(dir)
 	if rest, ok := strings.CutPrefix(dir, "~/"); ok {
 		if home, err := os.UserHomeDir(); err == nil {
 			dir = filepath.Join(home, rest)
 		}
 	}
-	abs, err := filepath.Abs(dir)
+	abs, err = filepath.Abs(dir)
 	if err == nil {
 		if fi, serr := os.Stat(abs); serr != nil || !fi.IsDir() {
 			err = fmt.Errorf("%s is not a folder", dir)
 		}
 	}
 	if err != nil {
-		m.sessionReply(command, err.Error(), true)
-		return
+		return "", false, err
 	}
 	for _, d := range m.opts.AddDirs {
 		if d == abs {
-			m.sessionReply(command, abs+" is already a working directory.", false)
-			return
+			return abs, false, nil
 		}
 	}
 	m.opts.AddDirs = append(m.opts.AddDirs, abs)
-	m.sessionReply(command, "Added "+abs+" as a working directory for this session.", false)
+	return abs, true, nil
 }
 
 // copyCommand runs /copy [n]: the nth latest answer goes to the clipboard,
@@ -248,7 +261,14 @@ func (m *model) contextCommand() {
 // (--allowed-tools, --disallowed-tools, --settings), as Claude Code's
 // /permissions lists them.
 func (m *model) permissionsCommand(args string) {
-	if strings.TrimSpace(args) != "" {
+	switch strings.TrimSpace(args) {
+	case "":
+		// The dialog, as Claude Code's /permissions.
+		m.openPermissions()
+		return
+	case "list":
+		// The text summary below, with the mode cycle.
+	default:
 		m.editPermission(args)
 		return
 	}
@@ -282,7 +302,7 @@ func (m *model) permissionsCommand(args string) {
 		}
 	}
 	mode += " (shift+tab to cycle: " + strings.Join(modes, " → ") + ")"
-	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
+	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions (dialog) · /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
 		mode, list(allow), list(ask), list(deny))
 	if len(m.opts.AddDirs) > 0 {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")

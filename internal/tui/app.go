@@ -132,8 +132,10 @@ type model struct {
 	mainRemote, viewRemote            *core.SessionGoal
 	viewDrive                         *goalState
 	viewNotes                         []string
-	info                              *infoSheet // /status, /usage, /goal sheet
-	mcpPanel                          *mcpSheet  // the /mcp panel
+	info                              *infoSheet  // /status, /usage, /goal sheet
+	mcpPanel                          *mcpSheet   // the /mcp panel
+	permPanel                         *permSheet  // the /permissions dialog
+	permBlocks                        []permBlock // "Recently blocked" in /permissions
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
@@ -433,6 +435,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mcpPanel != nil {
 			return m, m.handleMCPKey(msg)
 		}
+		if m.permPanel != nil {
+			return m, m.handlePermissionsKey(msg)
+		}
 		if m.bgFocus {
 			switch msg.String() {
 			case "enter":
@@ -725,8 +730,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.startShell(command)
 			}
 			// A command typed with arguments ("/compact focus on X") closes
-			// the menu, so it is recognised here.
-			if name, args, ok := m.slashLine(text); ok && args != "" {
+			// the menu, so it is recognised here; so is one whose menu was
+			// closed (esc, a trailing space): it must never reach the model
+			// as a prompt.
+			if name, args, ok := m.slashLine(text); ok {
 				m.input.Reset()
 				m.pasteHead = nil
 				return m, m.execCommandArgs(name, args)
@@ -1394,6 +1401,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		failed := isErr || strings.HasPrefix(summary, "Error")
 		if i, ok := m.actIndex[callID]; ok && failed {
 			m.toolActs[i].Failed = true
+			if isPermBlock(summary) {
+				a := m.toolActs[i]
+				m.recordPermBlock(a.Name+"("+a.Command+")", summary)
+			}
 		}
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
@@ -1626,6 +1637,9 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.mcpPanel != nil {
 		// And the /mcp panel.
 		bottom.WriteString(m.renderMCPSheet(width))
+	} else if m.permPanel != nil {
+		// And the /permissions dialog.
+		bottom.WriteString(m.renderPermissionsSheet(width))
 	} else {
 		// Stack completed paste rows above the live input line.
 		inputRows := append([]string{}, m.pasteHead...)

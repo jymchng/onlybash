@@ -1,0 +1,114 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Permission rule scopes: where a rule is saved (Claude Code's names).
+const (
+	ScopeLocal   = "local"   // <project>/.onlybash/settings.local.json
+	ScopeProject = "project" // <project>/.onlybash/settings.json (committed)
+	ScopeUser    = "user"    // ~/.onlybash/settings.json
+	ScopeManaged = "managed" // the administrator's file; read-only here
+)
+
+// PermissionRule is one allow, ask or deny rule and the file it is in.
+type PermissionRule struct {
+	List  string // allow, ask or deny
+	Rule  string
+	Scope string
+	Path  string
+}
+
+// PermissionRules lists the rules that apply to a task in projectDir, in
+// the order TaskPermissions merges them, each with its file, so /permissions
+// can show and delete them. A committed project file's allow rules do not
+// apply (see TaskPermissions) and are not listed.
+func PermissionRules(projectDir string, sources []string) []PermissionRule {
+	use := func(s string) bool {
+		if len(sources) == 0 {
+			return true
+		}
+		for _, x := range sources {
+			if x == s {
+				return true
+			}
+		}
+		return false
+	}
+	var out []PermissionRule
+	seen := map[string]bool{}
+	add := func(scope, path string, lists ...string) {
+		s, err := readSettings(path)
+		if err != nil || s == nil || s.Permissions == nil {
+			return
+		}
+		p := s.Permissions
+		for _, l := range lists {
+			var rules []string
+			switch l {
+			case "allow":
+				rules = p.Allow
+			case "ask":
+				rules = p.Ask
+			case "deny":
+				rules = p.Deny
+			}
+			for _, r := range rules {
+				if key := l + "\x00" + r; !seen[key] {
+					seen[key] = true
+					out = append(out, PermissionRule{List: l, Rule: r, Scope: scope, Path: path})
+				}
+			}
+		}
+	}
+	if use(SourceUser) {
+		add(ScopeUser, SettingsPath(), "allow", "ask", "deny")
+	}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		if use(SourceProject) && !samePath(shared, SettingsPath()) {
+			add(ScopeProject, shared, "ask", "deny")
+		}
+		if use(SourceLocal) {
+			add(ScopeLocal, local, "allow", "ask", "deny")
+		}
+	}
+	add(ScopeManaged, ManagedSettingsPath(), "allow", "ask", "deny")
+	return out
+}
+
+// PermissionScopePath is the settings file a rule of scope is saved in.
+func PermissionScopePath(projectDir, scope string) string {
+	shared, local := projectSettingsPaths(projectDir)
+	switch scope {
+	case ScopeLocal:
+		return local
+	case ScopeProject:
+		return shared
+	case ScopeUser:
+		return SettingsPath()
+	}
+	return ""
+}
+
+// PermissionScopeLabel names a scope's file for the user.
+func PermissionScopeLabel(scope string) string {
+	switch scope {
+	case ScopeLocal:
+		return filepath.Join(ProjectDir, LocalSettingsFile)
+	case ScopeProject:
+		return filepath.Join(ProjectDir, SettingsFile)
+	case ScopeUser:
+		p := SettingsPath()
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if rest, ok := strings.CutPrefix(p, home+string(filepath.Separator)); ok {
+				return "~/" + rest
+			}
+		}
+		return p
+	}
+	return "managed settings"
+}

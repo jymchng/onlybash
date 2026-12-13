@@ -103,7 +103,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [file]` | Save the conversation as plain text in the current folder |
 | `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
-| `/permissions [allow\|ask\|deny\|remove <rule> [--user]]` | The permission mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
+| `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |

@@ -38,9 +38,24 @@ typing is never lost. The file is read at start and on `/keybindings`.
 before prompt n, putting it back in the input; files are not restored.
 `/resume` lists the project's other conversations and `/resume <n>` switches
 to one. `/diff` shows the uncommitted changes; `/init` asks for an AGENTS.md.
-`/permissions` lists the mode and the allow, ask and deny rules in effect;
-`/permissions allow|ask|deny <rule>` saves a rule to the project's
-`settings.local.json` (`--user` for user settings) and `remove` deletes one.
+`/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
+Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
+rules; ↓ moves into the list; Enter on `Add a new rule…` asks for the rule
+(a tool name, optionally with a specifier in parentheses) and then where to
+save it: project local settings (`.onlybash/settings.local.json`), project
+settings (`.onlybash/settings.json`, offered for ask and deny only, since a
+committed file's allow rules do not apply) or user settings. Enter on a rule
+offers to delete it (`No, cancel` first; rules from managed settings or
+`--allowed-tools`/`--disallowed-tools` cannot be deleted there). Workspace
+shows where the session started and adds or removes working directories for
+this session. Recently blocked lists the tool calls a rule or the sandbox
+refused in this conversation. Esc clears the search, then closes; what
+changed goes to the transcript (`⎿ Added allow rule …`), nothing when
+nothing did. Claude Code's Auto mode tab is left out: OnlyBash has no
+auto-mode classifier rules. `/permissions list` prints the mode, its
+shift+tab cycle and the rules as text; `/permissions allow|ask|deny <rule>`
+saves a rule to the project's `settings.local.json` (`--user` for user
+settings) and `remove` deletes one.
 `/context` draws the context in use against the autocompact threshold, by
 category (estimated from sizes, scaled to the provider's total).
 `/effort [level]` sets the reasoning effort of the next turns (`--effort`),
@@ -202,7 +217,7 @@ connected agents. shift+tab cycles Claude Code's permission modes: auto →
 on` → `⏵⏵ bypass permissions on` (nothing asks; deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
-`--dangerously-skip-permissions` starts in it. `/permissions` names the
+`--dangerously-skip-permissions` starts in it. `/permissions list` names the
 cycle on its `Mode:` line. `onlybash chat --permission-mode <mode>` picks the
 first one. A change reaches a running turn at its next tool call.
 

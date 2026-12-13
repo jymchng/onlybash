@@ -1,0 +1,173 @@
+# Claude Code 2.1.346 /permissions (2026-12-13, scratch dir with allow Bash(ls:*), ask Bash(git push:*), deny Bash(rm:*))
+## open
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(ls:*)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+## tabs (→)
+=== Right x1
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code will always ask for confirmation before using these tools.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(git push:*)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+=== Right x2
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code will always reject requests to use denied tools.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(rm:*)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+=== Right x3
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Extra rules for auto mode. Rules are plain sentences; new rules are saved to your user settings.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Soft allow          ✔ Built-in rules · 16 · on
+    Soft deny           ✔ Built-in rules · 72 · on
+    Hard deny           ✔ Built-in rules · 1 · on
+    Environment         Built-in default document · enter to edit
+                        Organization: None configured
+                        Primary use of Claude Code: software development
+                        Cloud provider(s): None configured
+                        Repository visibility: assume private unless the remote host and repo name ind…
+                        Internal sharing / snippet hosting: None configured — treat public paste/gist …
+                        … +16 lines
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+=== Right x4
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code can read files in the workspace, and make edits when auto-accept edits is on.
+  Started in:  /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/ccp2
+  ❯ Add directory…
+  ↓ to navigate · ←/→ to switch · esc to close
+=== Right x5
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  No recent blocks. Commands auto mode blocks will appear here.
+  ←/→ to switch · esc to close
+=== Right x6
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(ls:*)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+## ↓ then enter on Add a new rule…
+=== down
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(ls:*)
+  ↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close
+=== enter on rule
+  Add allow permission rule
+  Permission rules are a tool name, optionally followed by a specifier in parentheses.
+  Rule
+  >
+  e.g., WebFetch or Bash(ls *)
+  enter to continue · esc to cancel
+=== form (full)
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/.claude/jobs/2e9bfe87/tmp/ccp2
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Add allow permission rule
+  Permission rules are a tool name, optionally followed by a specifier in parentheses.
+  Rule
+  >
+  e.g., WebFetch or Bash(ls *)
+  enter to continue · esc to cancel
+=== typed
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/.claude/jobs/2e9bfe87/tmp/ccp2
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Add allow permission rule
+  Permission rules are a tool name, optionally followed by a specifier in parentheses.
+  Rule
+  > Bash(npm test)
+  e.g., WebFetch or Bash(ls *)
+  enter to continue · esc to cancel
+=== enter
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/.claude/jobs/2e9bfe87/tmp/ccp2
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Add allow permission rule
+    Bash(npm test)
+    The Bash command npm test
+  Where should this rule be saved?
+  ❯ 1. Project settings (local)  Saved in .claude/settings.local.json
+    2. Project settings          Checked in at .claude/settings.json
+    3. User settings             Saved in ~/.claude/settings.json
+  ↑/↓ to navigate · enter to select · esc to cancel
+## save, select, delete
+=== saved local
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(ls:*)
+    Bash(npm test)
+  ↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close
+=== on rule
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+    Add a new rule…
+    Bash(ls:*)
+  ❯ Bash(npm test)
+  ↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close
+=== enter on rule
+  Delete allow rule?
+    Bash(npm test)
+    The Bash command npm test
+    From project local settings
+  Claude Code stops applying this rule.
+    Yes, delete
+  ❯ No, cancel
+  enter to confirm · esc to cancel
+=== deleted
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code won't ask for these. Rules off in auto mode aren't listed.
+  ⌕ type to search
+    Add a new rule…
+  ❯ Bash(ls:*)
+  ↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close
+=== workspace
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code can read files in the workspace, and make edits when auto-accept edits is on.
+  Started in:  /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/ccp2
+  ❯ Add directory…
+  ←/→ to switch · enter to select · esc to close
+=== add directory
+  Add directory to workspace
+  Claude Code will be able to read files in this directory and make edits when auto-accept edits is on.
+  Directory path
+  > ../other-project
+  enter to add · esc to cancel
+=== esc
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+  Claude Code can read files in the workspace, and make edits when auto-accept edits is on.
+  Started in:  /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/ccp2
+  ❯ Add directory…
+  ←/→ to switch · enter to select · esc to close
+=== esc2
+  ⎿  Added allow rule Bash(npm test)
+     Deleted allow rule Bash(npm test)
+────────────────────────────────────────────────────────────────────────────────────────────── onlyBash main ─
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+## open + esc without changes
+ ▝▝   ▝▝   ~/.claude/jobs/2e9bfe87/tmp/ccp2
+❯ /permissions
+  ⎿  Added allow rule Bash(npm test)
+     Deleted allow rule Bash(npm test)
+────────────────────────────────────────────────────────────────────────────────────────────── onlyBash main ─
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
