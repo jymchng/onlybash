@@ -187,3 +187,17 @@ func TestConversationScrolls(t *testing.T) {
 		t.Fatal("cannot scroll below the bottom")
 	}
 }
+
+// TestRuneBurstIsTyped: letters read in one burst are text, never key
+// names ("end" used to jump to the line end and vanish).
+func TestRuneBurstIsTyped(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	for _, w := range []string{"Also ", "end", " your ", "up", " ", "enter"} {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(w)})
+		m = next.(model)
+	}
+	if got := m.input.Value(); got != "Also end your up enter" {
+		t.Fatalf("input %q", got)
+	}
+}

@@ -85,7 +85,10 @@ A change is done when:
 3. Public HTTP changes are reflected in `docs/api.md`.
 4. Wire-format changes are reflected in `docs/protocol.md`.
 5. No new dependency without a strong reason; prefer the standard library.
-6. `CHANGELOG.md` has an entry under *Unreleased*.
+6. `CHANGELOG.md` has an entry under *Unreleased*. Before `dev` is merged
+   into `main`, run `scripts/changelog-cut.sh` on `dev` and commit it, so the
+   entries become the section of the version CI tags next (one section per
+   release; CI publishes it as the release notes).
 
 ## Where things live
 

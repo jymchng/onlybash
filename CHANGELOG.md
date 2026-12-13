@@ -4,23 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+Each release has its own section. New entries go under
+[Unreleased]; `scripts/changelog-cut.sh` turns that section into the next
+release's when `dev` is merged into `main`, and CI publishes the section as
+the GitHub release notes.
+
 ## [Unreleased]
 
+## [0.8.72] - 2026-12-13
+
+- `↑` in the input recalls what you typed before in this project, newest first, across sessions (`~/.onlybash/history.jsonl`), as Claude Code; `↓` steps forward and back to the draft. The wheel and PgUp/PgDn scroll the conversation.
+- **Queued prompts reach the agent at the next tool boundary**, as in Claude Code, instead of waiting for the turn to end. A prompt typed during a turn is posted to the new `POST /v1/sessions/{id}/messages`. The run reads it after the current tool results and before the next model call, and cannot finish while messages wait. A `user.message` event places it in the conversation. Commands and shell lines still wait for the turn to end.
+- Fixed (TUI): words typed in one burst that are also key names (`end`, `up`, `down`, `home`, `enter`, …) were taken as those keys and lost, e.g. `Also end your reply` became `Also  your reply`. Multi-character input is now typed one character at a time.
+- TUI durations put a space between units, as Claude Code: `4m 58s`, `1h 2m` (were `4m58s`, `1h02m`).
+- `CHANGELOG.md` has one section per release, rebuilt from the tags (each entry under the first release that had it). `scripts/changelog-cut.sh` moves the *Unreleased* entries under the next version before `dev` is merged into `main`, and CI publishes that section as the GitHub release notes.
+## [0.8.71] - 2026-12-13
+
 - Fixed (agents hub): with the reply box open (space) or a session being renamed (ctrl+r), the hub's `❯ describe a task for a new session` bar still showed a cursor. Now only the reply or rename field does.
+
+## [0.8.70] - 2026-12-13
+
 - Fixed (agents hub): ctrl+x twice only hid the row in that one hub, and only for finished sessions. Running sessions and background sessions with no task never went, and hidden rows came back in the next hub or after a restart. The second ctrl+x now deletes the session on the daemon with the new `DELETE /v1/sessions/{id}`. That cancels its turns, then removes the session, its tasks, subagents, events, checkpoints, approvals and its folder. The `Store` interface gains `PurgeSession`.
+
+## [0.8.69] - 2026-12-13
+
 - Fixed (TUI): with `↓` on the footer's `N shell(s)` count the input's cursor hides, but nothing showed where focus had gone. The count is now drawn bold in reverse video while focused.
 - `⏵⏵ bypass permissions on` is in the shift+tab cycle by default (after plan mode): nothing asks for permission, deny rules still refuse. Before, it needed `--dangerously-skip-permissions` or `--allow-dangerously-skip-permissions`. `permissions.disableBypassPermissionsMode: "disable"` still removes it. `/permissions` lists the cycle on its `Mode:` line.
 - Esc on a running turn now leaves `■ Interrupted, what should the Agent do?` instead of `■ interrupted`.
+
+## [0.8.68] - 2026-12-12
+
 - **The agent no longer has `read`, `write` or `edit` tools.** It reads, creates and changes files with `bash` (`cat -n`, `sed -n`, a quoted heredoc, `sed -i`, a patch); the bash description and system prompt say so. The tools' code stays, behind `runtime.Options.FileTools` (off in the daemon; tests turn it on). `--tools Read`/`Write`/`Edit` and `Read(…)`/`Edit(…)` rules now name tools the model is not offered.
 - Fixed (TUI): text the model wrote before a tool call stayed in the live area at the bottom while tool rows scrolled past it, and the next call's text ran on into it (`…the living matrix.I found a focused CLI gap…`). Each piece of text now goes into the transcript in order, above the call that follows it, and moves up with the conversation. While scrolled up, a dim `↓ N more lines below · PgDn or scroll down to follow` line shows there is more; a new turn follows the conversation again.
 
+## [0.8.67] - 2026-12-12
+
 - Fixed: a subagent's permission request was parked in an approval queue nothing in OnlyBash shows or decides, so the agent hung up to its 1 h limit (and `onlybash -p` with it). Subagents of a TUI conversation now ask you: the prompt opens in the TUI titled with the agent (`Edit file · @writer`). Tasks from the onlybash client (TUI, `-p`) and their subagents no longer use the approval queue at all: what needs permission is asked, or refused with the reason when nobody can be asked.
+
+## [0.8.66] - 2026-12-12
 
 - **Agents always run in the background.** Every `Agent(…)`/`task` call returns at once (`Backgrounded agent`), so the conversation stays usable while subagents work; their answers arrive as task notifications and wake the main agent. `onlybash -p` and subagents wait for their own background agents before answering, so print-mode results still include them. `/goal` is not judged while background agents work (it made the model start duplicate agents).
 - TUI: the conversation scrolls with the mouse wheel and PgUp/PgDn (the TUI owns the screen, so the terminal's scrollback could not); scrolling stops at the top and bottom, and the view holds still while output arrives.
 
+## [0.8.64] - 2026-12-12
+
 - TUI: during a turn, commands that only show something or change a setting for the next turn (`/effort`, `/model`, `/help`, `/status`, `/context`, `/tasks`, `/btw`, …) run at once instead of waiting in the queue; queued prompts are one block set off from the transcript; the input bar hides its cursor while ↓ has the focus on the agent list; a narrow footer drops the cycling hint first so `← for agents` stays whole.
 - Website: `npm run build` (and `dev`, `typecheck`) generates `src/data/providers.json` from the CLI's provider registry, so a fresh Netlify build no longer fails on the missing file.
+
+## [0.8.61] - 2026-12-12
 
 - **Conversations survive daemon restarts.** The per-user daemon saves its agents, sessions, tasks and events to `~/.onlybash/daemon/state.json` and reloads them, so `onlybash --resume ID`, `--continue` and `/resume` work after `onlybash restart`, `onlybash update` or the idle exit (they answered 404 before). A turn cut off by the stop is marked failed with the reason.
 - Resuming a conversation uses the provider and model it started on, whatever the default is now: a conversation on an Anthropic gateway resumes there while you are signed in to ChatGPT with `"provider": "chatgpt"`. When that provider cannot be used any more (it was set only by environment variables), the error names it and the `config add-provider` command that saves it.
@@ -31,18 +62,28 @@ All notable changes to this project are documented here. The format follows
 - New guide: [docs/config-guide.md](docs/config-guide.md) (gateways, ChatGPT, several providers, per-project settings, checking and applying changes).
 - Fixed: `"auth": "none"` (or `"optional"`) on an `anthropic` provider was ignored, and the daemon started with no provider ("api key is required"); a keyless Anthropic-compatible gateway now works. Tasks failing with "no model provider configured" now say why.
 
+## [0.8.60] - 2026-12-12
+
 - The agent (subagent) view no longer has its own renderer: it replays the agent's recorded task events through the main conversation's event handling and drawing code, so it always looks exactly like main, including after future changes to main (`TestAgentViewMatchesMain` holds them byte-equal).
 - `task.completed` from the runtime now carries `elapsed_ms`, so turns are timed by the run, not by when a client saw the event.
+
+## [0.8.59] - 2026-12-12
+
 - The agent (subagent) view now draws the transcript exactly as the main conversation does: the `Thought for …` and `✻ … for … · tokens` lines around each finished turn, the call in flight with its ctrl+b hint (ctrl+b backgrounds the agent's shell), and the spinner and tip above the composer.
+
+## [0.8.58] - 2026-12-12
+
 - Fixed: `onlybash -p` hung forever when stdin was a pipe nobody wrote to (a harness, `sleep | onlybash -p …`). As in Claude Code, it now waits 3 s for the first byte, then warns and runs the prompt without stdin.
 - Fixed: a follow-up typed into a session opened from the agents hub ran, but the view never showed the prompt or the reply; it now refreshes until the follow-up ends, and the follow-up uses the conversation's execution settings.
+
+## [0.8.57] - 2026-12-12
+
 - `/plan`, `/color`, `/tasks`, `/reload-skills` and `/doctor`, as in Claude Code.
 - Fixed: a task started from the agents hub (or a reply sent there) ran without the conversation's execution settings (model, effort, budgets); a failed hub session showed "✗ Failed:" with no reason.
 - `/keybindings` and `~/.onlybash/keybindings.json`: rebind TUI keys to actions or other keys, or disable them with `"none"`.
 - **Website (`website/`).** A Next.js marketing site for OnlyBash: landing
   page, docs, contact (Telegram), terms and privacy, with light/dark themes,
   cpnui liquid-glass components, TanStack Query and per-page Markdown export.
-
 - The working line shows `(Ns · ↓ N tokens)` once output arrives (or after 10s), as Claude Code does, instead of a timer from 0s.
 - `/statusline` and the `statusLine` setting, as in Claude Code.
 - Fixed: `theme` and `statusLine` in settings were dropped as Claude
@@ -57,79 +98,94 @@ All notable changes to this project are documented here. The format follows
   rules, `defaultMode` and `additionalDirectories` come from
   `settings.local.json` or user settings.
 
+## [0.8.56] - 2026-12-12
+
 - `/permissions` lists the permission rules in effect.
-
 - `/context` shows a grid of the context in use, as in Claude Code.
-
 - Slash commands `/effort`, `/add-dir` and `/copy`, as in Claude Code.
 
+## [0.8.55] - 2026-12-12
+
 - `--permission-prompt-tool` lets an MCP tool answer permission prompts, as in Claude Code.
-
 - `--bare` runs a conversation in minimal mode, as in Claude Code.
-
 - `--debug[=FILTER]` and `--debug-file PATH` log API calls and events, as in Claude Code.
-
 - `--settings FILE|JSON` applies a model, provider and permission rules to one conversation.
 
-- `-w`/`--worktree [NAME]` starts the conversation in its own git worktree, as in Claude Code.
+## [0.8.54] - 2026-12-12
 
+- `-w`/`--worktree [NAME]` starts the conversation in its own git worktree, as in Claude Code.
 - `onlybash doctor` checks the installation, and `onlybash rm` takes a finished background session off the list, as in Claude Code.
 - Global flags after a session id (`onlybash logs ID --server URL`) are read correctly for `rm` and `logs`.
-
 - `--mcp-config` and `--strict-mcp-config` give a conversation its own MCP servers.
-
 - `--disable-slash-commands` turns off the command menu, slash commands and skills.
-
 - `--effort low|medium|high|xhigh|max` sets the reasoning effort sent to the provider.
-
 - `--fork-session` and `--no-session-persistence` work as in Claude Code.
-
 - `--tools`, `--include-partial-messages` and `--replay-user-messages` work as in Claude Code.
 
+## [0.8.53] - 2026-12-12
+
 - `--session-id UUID` starts a conversation under that id, refusing an invalid or used one as Claude Code does.
-
 - `--add-dir DIR` lets the file tools use another folder for the conversation, and the system prompt names the folders.
-
 - `onlybash -p --input-format stream-json --output-format stream-json --verbose` reads user messages from stdin, one per line, and runs each as a turn of the same session.
-
 - `onlybash -p --json-schema SCHEMA` returns a result matching the schema, delivered through a `structured_output` tool; JSON output carries `structured_output`, as in Claude Code.
-
 - `--fallback-model` names models to try when a turn's model is rate limited or failing; each switch emits a `model.fallback` event.
-
 - `--allowedTools` / `--disallowedTools` (also `--allowed-tools` / `--disallowed-tools`) add permission rules for a conversation. A deny rule naming a whole tool, from the flag or from settings, removes that tool from the model's list.
-
 - `--system-prompt`, `--append-system-prompt` and `--max-turns` work as Claude Code's; a run that hits the turn limit reports `error_max_turns` in JSON output.
-
 - `onlybash -p --output-format json|stream-json` (with `--verbose` for `stream-json`) prints Claude Code's result object or its event stream; a failed task prints an `is_error` result and exits 1. `task.completed` events now carry `input_tokens` and `output_tokens`.
+
+## [0.8.52] - 2026-12-12
 
 - A subagent worktree that cannot be created no longer leaves a stray branch behind or reports "branch already exists" instead of the real error.
 
+## [0.8.51] - 2026-12-12
+
 - `onlybash logs <id|name>` prints that session's recent conversation as plain text, as `claude logs` does; with no session it still prints the daemon log.
-
 - `/rename [name]`, `/export [file]` and `/background` work as Claude Code's: rename the conversation (a name is made from the first prompt when none is given), save it as plain text in the current folder, or send the session to the background and free the terminal.
-
 - The system prompt follows Claude Code's sections (system, doing tasks, care with actions, tool use, tone, environment) in OnlyBash's own words. It states the permission mode, platform, date, model and whether the workspace is a git repository, and lists each tool in one line. Every tool and parameter has a full Claude Code-style description. See `docs/prompts.md`.
+
+## [0.8.50] - 2026-12-12
 
 - Launch idle or working sessions with `--bg` or `--background`, and name conversations with `-n` or `--name`. Idle project sessions appear in the agents hub.
 
+## [0.8.49] - 2026-12-12
+
 - `onlybash attach <id|name>` opens an existing session across projects. Ctrl+Z detaches from its running task.
+
+## [0.8.48] - 2026-12-12
 
 - `NO_COLOR=1` keeps the interactive terminal client available with color disabled.
 
+## [0.8.47] - 2026-12-12
+
 - `/help` opens a tabbed sheet with shortcuts, built-in commands and discovered skills. Pressing `?` on an empty prompt shows shortcuts beneath the composer.
 
+## [0.8.46] - 2026-12-12
+
 - Choosing a model with `/model` saves the provider and model for future conversations.
+
+## [0.8.45] - 2026-12-12
 
 - `onlybash stop <session_id>` and `onlybash kill <session_id>` stop work in that session and retain its transcript for resume.
 - The ChatGPT model picker follows Codex account visibility and priority when listing models and choosing an automatic default.
 
+## [0.8.44] - 2026-12-12
+
 - Ctrl+S stashes the current conversation draft. Press it again on an empty prompt to restore the latest stash.
 
+## [0.8.43] - 2026-12-12
+
 - Long goal confirmations wrap underneath their text. A rate-limited goal explains the pause in the transcript and shows a retry prompt.
+
+## [0.8.42] - 2026-12-12
+
 - Positional prompts start a conversation. Use `-p` to print its result and supply additional input through stdin. The working indicator now animates when a turn starts after idle.
+
+## [0.8.41] - 2026-12-12
 
 - The agents hub supports double Ctrl+C to exit, session search, project grouping, pinning, group shortcuts, and multiline drafts with clear and restore.
 - The goal confirmation appears directly under the command. A terminal model error pauses the goal, and the goal sheet shows its condition and how to resume.
+
+## [0.8.40] - 2026-12-12
 
 ### Added
 
@@ -138,10 +194,18 @@ All notable changes to this project are documented here. The format follows
 - The terminal input cursor stays visible while you type or wait.
 - Queue messages and commands during a turn. Up edits queued input and Ctrl+X Ctrl+S interrupts the active task to send it.
 
+## [0.8.39] - 2026-12-12
+
+### Added
+
 - **Project memory.** Local runs load user and project Markdown instructions.
   The `/memory` panel opens those files in your editor and toggles auto memory.
   Tab focuses the auto-memory switch, Space toggles it, and the folder action opens the notes directory.
   Agents can save learned project notes for future sessions with `auto_memory`.
+
+## [0.8.37] - 2026-12-11
+
+### Added
 
 - **`onlybash config init`** writes a starter `~/.onlybash/settings.json`,
   only when there is none (mode 0600; `--print` shows it): good defaults,
@@ -173,73 +237,6 @@ All notable changes to this project are documented here. The format follows
 - **Prices from settings or the provider**: `modelPricing` (top level or per
   provider, USD per million tokens) or the prices `/models` publishes
   (OpenRouter style).
-- `scripts/cli-smoke.sh`: runs every CLI command once (settings, auth and
-  MCP writes in a throwaway home) and prints PASS/FAIL per command.
-- **Permission modes**, Claude Code's, enforced by the runtime: `auto`,
-  `manual`, `acceptEdits`, `plan` and `bypassPermissions`, cycled with
-  shift+tab (bypass only with `--dangerously-skip-permissions`). Manual
-  and accept-edits show Claude Code's permission prompt (Yes / Yes, and
-  don't ask again … / No); "No" or esc stops the turn. Plan mode is
-  read-only until the agent's plan is approved through the new
-  `exit_plan_mode` tool. Subagents inherit the mode. API:
-  `execution.permission_mode`, `PATCH /v1/sessions/{id}
-  {"permission_mode"}`, the `permission.mode` event and question `kind`.
-  `onlybash chat --permission-mode`.
-- **Background shells**, as Claude Code's: `bash` takes `run_in_background`
-  and `description`; `ctrl+b` moves a running command to the background;
-  new `shell_output` (with `block`) and `kill_shell` tools; the footer's
-  `· N shells · ↓ to manage`, the Background dialog (list, shell page with
-  output, `x` to stop), "· N shells still running" in the turn summary, and
-  `● Background command "…" completed` notices that start a turn so the
-  agent can react. API: `GET /v1/sessions/{id}/shells`, `GET
-  /v1/shells/{id}`, `POST /v1/shells/{id}/kill`, `POST
-  /v1/tasks/{id}/background`.
-
-- **`send_message`**, Claude Code's SendMessage: message your subagents,
-  the agent that spawned you, or another session on this machine. Without
-  `to` it lists recipients (busy or idle). A busy recipient reads the
-  message before its next model call; an idle one gets a new turn in its
-  session, which its TUI picks up and streams (the inbox). Messages say who
-  sent them and how to reply.
-- **Agents work in your project.** A run whose client sent its folder
-  (the TUI always does) works there, as Claude Code does, instead of an
-  empty session folder; its transcript and artifacts stay in the session
-  folder. `"projectWorkspace": false` restores the old isolation.
-- **Subagents work in git worktrees.** In a git repository each subagent
-  gets its own worktree (`.onlybash/worktrees/agent-…`, ignored by git) on
-  branch `onlybash/agent-…`, so parallel agents never collide. One left
-  unchanged is removed with its branch; otherwise the parent is told the
-  path and branch to merge. `task` takes `isolation: "worktree" | "none"`;
-  `"subagentWorktrees": false` turns the default off.
-- **Parallel and background subagents**, as Claude Code's Agent tool:
-  several `task` calls in one message run at once (results still in call
-  order); `run_in_background: true` (alias of `wait: false`) returns at
-  once. A background agent's answer reaches the parent as a
-  `<task-notification>`: before its next model call if it is still
-  working (a run that would end keeps going instead), or, when idle, the
-  TUI starts a turn for it, as for background shells.
-- **`web_fetch` and `web_search`**, Claude Code's WebFetch and WebSearch:
-  fetch a page (HTML to text, 15-minute cache, cross-host redirects
-  reported) and answer a prompt about it with the agent's model; search
-  with Brave (`BRAVE_API_KEY`), else Bing, else DuckDuckGo, with
-  allowed/blocked domains. They run in the server; `"webTools": false`
-  withholds them. See `docs/web-tools.md`.
-- **Agents hub**: `ctrl+r` renames a session in place and `space` opens a
-  reply box that sends the next turn without leaving the hub, as Claude
-  Code's. API: `PATCH /v1/sessions/{id}` `{"title":…}`; sessions carry
-  `title`. `/exit` joins `/quit`.
-- **`/goal`**, as Claude Code's: set a condition, the agent works toward
-  it, and after each turn the server checks it against the conversation
-  (`POST /v1/sessions/{id}/goal/check`); not met → the reason goes back and
-  the next turn starts; met → `✔ Goal achieved (… · N turns · N tokens)`.
-  `◎ /goal active (5s)` above the prompt; esc pauses; `/goal clear`.
-- **`/status`, `/config`, `/usage`**: Claude Code's tabbed Settings sheet
-  (Status, Config, Usage, Stats).
-- **`/mcp`** is Claude Code's MCP servers panel: grouped by scope, a page
-  per server with View tools, Approve / Deny / Disable, Reconnect.
-- **Start-up banner**: the block-letter ONLYBASH logo with "── THE
-  BASH-POWERED WORKSPACE ──" beneath it, then version · model and the
-  folder. Windows under 68 columns keep the small wordmark.
 
 ### Changed
 
@@ -249,8 +246,13 @@ All notable changes to this project are documented here. The format follows
   the first one unless settings name a model, and an unpriced model shows
   no cost. A request with no model fails with a message saying how to pick
   one. `docs/configuration.md` is rewritten around adding providers.
-- The footer no longer shows `ctx N%` or the cost, as Claude Code's: a
-  warning appears past 80% of the auto-compact window; `/usage` has both.
+
+## [0.8.36] - 2026-12-11
+
+### Added
+
+- `scripts/cli-smoke.sh`: runs every CLI command once (settings, auth and
+  MCP writes in a throwaway home) and prints PASS/FAIL per command.
 
 ### Fixed
 
@@ -262,13 +264,135 @@ All notable changes to this project are documented here. The format follows
 - `onlybash stop --help` and `restart --help` stopped or restarted the
   daemon; `status`, `restart`, `stop` and `logs` now print help.
 - `onlybash logs` starts at a whole line.
+
+## [0.8.35] - 2026-12-11
+
+### Added
+
+- **Permission modes**, Claude Code's, enforced by the runtime: `auto`,
+  `manual`, `acceptEdits`, `plan` and `bypassPermissions`, cycled with
+  shift+tab (bypass only with `--dangerously-skip-permissions`). Manual
+  and accept-edits show Claude Code's permission prompt (Yes / Yes, and
+  don't ask again … / No); "No" or esc stops the turn. Plan mode is
+  read-only until the agent's plan is approved through the new
+  `exit_plan_mode` tool. Subagents inherit the mode. API:
+  `execution.permission_mode`, `PATCH /v1/sessions/{id}
+  {"permission_mode"}`, the `permission.mode` event and question `kind`.
+  `onlybash chat --permission-mode`.
+
+## [0.8.34] - 2026-12-11
+
+### Added
+
+- **`send_message`**, Claude Code's SendMessage: message your subagents,
+  the agent that spawned you, or another session on this machine. Without
+  `to` it lists recipients (busy or idle). A busy recipient reads the
+  message before its next model call; an idle one gets a new turn in its
+  session, which its TUI picks up and streams (the inbox). Messages say who
+  sent them and how to reply.
+
+## [0.8.31] - 2026-12-11
+
+### Added
+
+- **Agents work in your project.** A run whose client sent its folder
+  (the TUI always does) works there, as Claude Code does, instead of an
+  empty session folder; its transcript and artifacts stay in the session
+  folder. `"projectWorkspace": false` restores the old isolation.
+- **Subagents work in git worktrees.** In a git repository each subagent
+  gets its own worktree (`.onlybash/worktrees/agent-…`, ignored by git) on
+  branch `onlybash/agent-…`, so parallel agents never collide. One left
+  unchanged is removed with its branch; otherwise the parent is told the
+  path and branch to merge. `task` takes `isolation: "worktree" | "none"`;
+  `"subagentWorktrees": false` turns the default off.
+
+## [0.8.30] - 2026-12-11
+
+### Added
+
+- **Parallel and background subagents**, as Claude Code's Agent tool:
+  several `task` calls in one message run at once (results still in call
+  order); `run_in_background: true` (alias of `wait: false`) returns at
+  once. A background agent's answer reaches the parent as a
+  `<task-notification>`: before its next model call if it is still
+  working (a run that would end keeps going instead), or, when idle, the
+  TUI starts a turn for it, as for background shells.
+
+## [0.8.29] - 2026-12-11
+
+### Added
+
+- **`web_fetch` and `web_search`**, Claude Code's WebFetch and WebSearch:
+  fetch a page (HTML to text, 15-minute cache, cross-host redirects
+  reported) and answer a prompt about it with the agent's model; search
+  with Brave (`BRAVE_API_KEY`), else Bing, else DuckDuckGo, with
+  allowed/blocked domains. They run in the server; `"webTools": false`
+  withholds them. See `docs/web-tools.md`.
+
+## [0.8.28] - 2026-12-11
+
+### Added
+
+- **Agents hub**: `ctrl+r` renames a session in place and `space` opens a
+  reply box that sends the next turn without leaving the hub, as Claude
+  Code's. API: `PATCH /v1/sessions/{id}` `{"title":…}`; sessions carry
+  `title`. `/exit` joins `/quit`.
+
+## [0.8.27] - 2026-12-11
+
+### Added
+
+- **`/goal`**, as Claude Code's: set a condition, the agent works toward
+  it, and after each turn the server checks it against the conversation
+  (`POST /v1/sessions/{id}/goal/check`); not met → the reason goes back and
+  the next turn starts; met → `✔ Goal achieved (… · N turns · N tokens)`.
+  `◎ /goal active (5s)` above the prompt; esc pauses; `/goal clear`.
+- **`/status`, `/config`, `/usage`**: Claude Code's tabbed Settings sheet
+  (Status, Config, Usage, Stats).
+- **`/mcp`** is Claude Code's MCP servers panel: grouped by scope, a page
+  per server with View tools, Approve / Deny / Disable, Reconnect.
+
+### Changed
+
+- The footer no longer shows `ctx N%` or the cost, as Claude Code's: a
+  warning appears past 80% of the auto-compact window; `/usage` has both.
+
+## [0.8.26] - 2026-12-11
+
+### Added
+
+- **Start-up banner**: the block-letter ONLYBASH logo with "── THE
+  BASH-POWERED WORKSPACE ──" beneath it, then version · model and the
+  folder. Windows under 68 columns keep the small wordmark.
+
+### Fixed
+
 - A subagent's transcript view now looks exactly like the main
   conversation: `● Bash(…)` headers for each tool call with their `⎿`
   result blocks beneath (output lines, `Error: Exit code N` in red),
   instead of bare `⎿` previews.
+
+## [0.8.25] - 2026-12-11
+
+### Added
+
+- **Background shells**, as Claude Code's: `bash` takes `run_in_background`
+  and `description`; `ctrl+b` moves a running command to the background;
+  new `shell_output` (with `block`) and `kill_shell` tools; the footer's
+  `· N shells · ↓ to manage`, the Background dialog (list, shell page with
+  output, `x` to stop), "· N shells still running" in the turn summary, and
+  `● Background command "…" completed` notices that start a turn so the
+  agent can react. API: `GET /v1/sessions/{id}/shells`, `GET
+  /v1/shells/{id}`, `POST /v1/shells/{id}/kill`, `POST
+  /v1/tasks/{id}/background`.
+
+### Fixed
+
 - Tool-call blocks no longer run together: the transcript layout puts one
   blank line before every `●` block (and `❯`, `✻`), whatever each renderer
   emits; the subagent view gets the same spacing.
+
+## [0.8.24] - 2026-12-11
 
 ### Changed
 
@@ -278,37 +402,7 @@ All notable changes to this project are documented here. The format follows
   project"). The runtime honours the overrides, which may also come from a
   project's Claude Code settings. `GET /v1/skills` reports each skill's `mode`.
 
-### Changed
-
-- **Tool rows follow Claude Code.** `● Bash(…)` headers are clipped to the
-  window with `…` instead of mid-command; the `⎿` block shows the command's
-  real output (first line, up to 12 more, stderr in red, `(No output)`,
-  `Error: Exit code N`) instead of `Command completed`; the turn summary
-  names what was done (`Thought for 8s, listed 1 directory, ran 3 shell
-  commands · 1 failed`).
-- **Agent rows are event-driven.** The session emits `subagent.progress` for
-  each tool call a child makes, and every `subagent.*` event carries the
-  spawning `tool_call_id`; the TUI draws `● Agent(…)` from those events, so
-  the row moves from `Initializing…` through the child's latest tool calls to
-  `Done (N tool uses · Xk tokens · Ns)` in place.
-
-
-### Fixed
-
-- A slash command typed with arguments (`/compact focus on X`, `/<skill>
-  args`) runs on the first Enter; the menu used to swallow it.
-
-- `/model` now changes the model the agent's turns use; requests used to
-  carry the provider's default model (e.g. `gpt-5`) whatever was picked.
-- The ChatGPT provider has no fixed default model: an agent created without
-  one gets the first model the account's `/models` catalogue lists (plans
-  differ; a free account offers only `codex-auto-review`).
-
-- A failed turn's error is wrapped to the screen in the TUI instead of being
-  cut off at the right edge.
-- ChatGPT (Codex) errors name the cause: a model outside the plan's catalogue
-  says so and points at `/model`; a refused session says to sign in again;
-  other errors show the endpoint's code and message instead of raw JSON.
+## [0.8.23] - 2026-12-11
 
 ### Added
 
@@ -319,6 +413,16 @@ All notable changes to this project are documented here. The format follows
   clients' tasks (`metadata.interactive`), never to subagents. API:
   `POST /v1/approvals/{id}/answer`, events `question.asked` /
   `question.answered`, approvals of `kind` `question`.
+
+## [0.8.22] - 2026-12-11
+
+### Fixed
+
+- A slash command typed with arguments (`/compact focus on X`, `/<skill>
+  args`) runs on the first Enter; the menu used to swallow it.
+
+### Added
+
 - **Skills**, as in Claude Code. `SKILL.md` directories under
   `~/.onlybash/skills`, `~/.claude/skills`, `<project>/.onlybash/skills` and
   `<project>/.claude/skills` are offered to the model through a `skill` tool
@@ -335,9 +439,33 @@ All notable changes to this project are documented here. The format follows
   and report them; the TUI notes failed servers at start-up.
 - Tasks accept `metadata.project_dir`; the TUI sends its working directory so
   the per-user daemon gives runs that project's skills and servers.
+
+## [0.8.21] - 2026-12-11
+
+### Changed
+
+- **Tool rows follow Claude Code.** `● Bash(…)` headers are clipped to the
+  window with `…` instead of mid-command; the `⎿` block shows the command's
+  real output (first line, up to 12 more, stderr in red, `(No output)`,
+  `Error: Exit code N`) instead of `Command completed`; the turn summary
+  names what was done (`Thought for 8s, listed 1 directory, ran 3 shell
+  commands · 1 failed`).
+- **Agent rows are event-driven.** The session emits `subagent.progress` for
+  each tool call a child makes, and every `subagent.*` event carries the
+  spawning `tool_call_id`; the TUI draws `● Agent(…)` from those events, so
+  the row moves from `Initializing…` through the child's latest tool calls to
+  `Done (N tool uses · Xk tokens · Ns)` in place.
+
+### Added
+
 - **Shell mode (`! <command>`).** `!` on an empty prompt switches the prompt
   to a magenta `!`; Enter runs the line in your shell, shows `! <command>`
   with its output, and passes the command and output to the model.
+
+## [0.8.20] - 2026-12-11
+
+### Added
+
 - **`/autocompact` slider.** `/autocompact` with no argument opens an
   "Auto-compact window" sheet modelled on Claude Code's: `←/→` move a `▲`
   along `auto · 100k … 1m`, Enter saves the threshold, Esc leaves it
@@ -351,6 +479,41 @@ All notable changes to this project are documented here. The format follows
 - **Prompt caching for every provider**: `cache_control` breakpoints
   (Anthropic, OpenRouter-style gateways), `prompt_cache_key` (OpenAI,
   ChatGPT), `x-grok-conv-id` (xAI). `DISABLE_PROMPT_CACHING` turns it off.
+
+## [0.8.16] - 2026-12-11
+
+### Fixed
+
+- `/model` now changes the model the agent's turns use; requests used to
+  carry the provider's default model (e.g. `gpt-5`) whatever was picked.
+- The ChatGPT provider has no fixed default model: an agent created without
+  one gets the first model the account's `/models` catalogue lists (plans
+  differ; a free account offers only `codex-auto-review`).
+
+### Changed
+
+- The header shows an `onlyBash` wordmark instead of the mascot, and only the
+  model (no mode or runtime). It is drawn at the window's width and follows
+  `/model`.
+- The footer no longer repeats the mode as an `[AUTONOMOUS]` chip.
+- The first ctrl+c shows `Press Ctrl-C again to exit` in the footer.
+- The agents hub follows Claude Code's layout: spacing between sections, a
+  description under each group, the moved-to-background notice and the
+  "different way to work" note above the prompt.
+
+## [0.8.15] - 2026-12-11
+
+### Fixed
+
+- A failed turn's error is wrapped to the screen in the TUI instead of being
+  cut off at the right edge.
+- ChatGPT (Codex) errors name the cause: a model outside the plan's catalogue
+  says so and points at `/model`; a refused session says to sign in again;
+  other errors show the endpoint's code and message instead of raw JSON.
+
+## [0.8.14] - 2026-12-11
+
+### Added
 
 - **Zero-setup start.** Bare `onlybash` opens the TUI. An installer
   (`curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh`)
@@ -394,15 +557,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- The header shows an `onlyBash` wordmark instead of the mascot, and only the
-  model (no mode or runtime). It is drawn at the window's width and follows
-  `/model`.
-- The footer no longer repeats the mode as an `[AUTONOMOUS]` chip.
-- The first ctrl+c shows `Press Ctrl-C again to exit` in the footer.
-- The agents hub follows Claude Code's layout: spacing between sections, a
-  description under each group, the moved-to-background notice and the
-  "different way to work" note above the prompt.
-
 - **Breaking for client commands:** with no `--server`, the CLI now uses the
   per-user daemon instead of `http://localhost:8080`. Pass
   `--server http://localhost:8080`, or set `ONLYBASH_SERVER` or settings
@@ -410,6 +564,8 @@ All notable changes to this project are documented here. The format follows
 - The default data directory is `~/.onlybash` instead of `./.onlybash`.
 - `ONLYBASH_PROVIDER` accepts any provider defined in settings; an unknown
   one fails with the list of known providers.
+
+## [0.8.13] - 2026-12-11
 
 ### Changed
 
@@ -423,6 +579,8 @@ All notable changes to this project are documented here. The format follows
   `onlybash.` prefix, ephemeral chat agents are `onlybash-cli`, and release
   archives are `onlybash_<version>_<os>_<arch>`. Captured evidence under
   `evidence/` and `research/` keeps the old name as recorded.
+
+## [0.8.12] - 2026-12-11
 
 ### Changed
 
@@ -458,9 +616,26 @@ All notable changes to this project are documented here. The format follows
 - The `task` tool accepts an optional `description`; child tasks carry
   `metadata.description` and `metadata.background`.
 
+## [0.8.7] - 2026-12-11
+
+### Added
+
 - `@` mentions in the chat input: a filtered menu of agents (by name or id) and
   workspace files (by relative path), with Enter completing the token. Ephemeral
   `evra-cli` agents and session-internal files are filtered out.
+
+## [0.8.3] - 2026-12-11
+
+### Fixed
+
+- Delegated child failures are no longer swallowed: a child that ends `FAILED`
+  returns an error carrying its error text to the parent instead of an empty
+  result, and a child that fails during setup now reports its outcome to the
+  waiting parent rather than leaving the `task` call blocked.
+
+## [0.8.0] - 2026-12-11
+
+### Added
 
 - **Subagent visibility.** `GET /v1/tasks/{task_id}/subagents` returns the
   child tasks a task spawned through the `task` tool (matched by
@@ -469,6 +644,11 @@ All notable changes to this project are documented here. The format follows
   gains `/subagents`, which lists the current task's children as state, agent
   id and the first line of input. TUI `task` tool calls now remember the
   delegated agent id from the event's `command` field.
+
+## [0.6.0] - 2026-12-11
+
+### Added
+
 - **Conversation memory.** `evra chat` now continues one session across turns
   instead of starting a fresh one per message, so the model keeps its
   transcript — including the tool calls and subagents it spawned. Task
@@ -481,6 +661,8 @@ All notable changes to this project are documented here. The format follows
   providers normalize usage so tokens reported as both prompt and cached are
   not billed twice.
 
+## [0.3.1] - 2026-12-11
+
 ### Added
 
 - Runtime subagent creation: the `task` tool delegates to another agent through
@@ -490,13 +672,7 @@ All notable changes to this project are documented here. The format follows
   `parent_task_id`, a depth cap of 4 and cancellation propagation. Children
   never inherit the parent's transcript or credentials.
 
-### Changed
-
-- `evra task watch` and the TUI share the Claude Code visual language: tool
-  lines with `⏺`, a dim `Thought for Ns, N tool calls` status line, `●` answers
-  and a `✻ <verb> for Ns` cost line.
-- The task executor owns terminal state transitions; the runtime only annotates
-  the task cursor.
+## [0.1.4] - 2026-12-10
 
 ### Fixed
 
@@ -509,18 +685,32 @@ All notable changes to this project are documented here. The format follows
   `budget exceeded` after one or two turns.
 - `evra task watch` prints token usage and spend in its cost line, matching the
   interactive client.
+
+## [0.1.2] - 2026-12-10
+
+### Fixed
+
 - `Config.Redacted` now redacts database credentials properly (it previously
   left the password in place when truncating at `@`).
 - A task cancelled during session setup ends `CANCELLED`, not `FAILED`.
-- Delegated child failures are no longer swallowed: a child that ends `FAILED`
-  returns an error carrying its error text to the parent instead of an empty
-  result, and a child that fails during setup now reports its outcome to the
-  waiting parent rather than leaving the `task` call blocked.
 - A provider failure now persists `FAILED` reliably instead of leaving the task
   `RUNNING`.
 - The executor's completion event carries `output`, so clients can render the
   answer from the stream.
 - Windows and macOS cross-builds work: process-group handling is build-tagged.
+
+## [0.1.0] - 2026-12-10
+
+### Changed
+
+- `evra task watch` and the TUI share the Claude Code visual language: tool
+  lines with `⏺`, a dim `Thought for Ns, N tool calls` status line, `●` answers
+  and a `✻ <verb> for Ns` cost line.
+- The task executor owns terminal state transitions; the runtime only annotates
+  the task cursor.
+
+### Fixed
+
 - Executor no longer cancels a task's run context when submission returns.
 - Task version tracking now mirrors the store's compare-and-swap result.
 - Sandbox root is the session workspace, keeping `memory/transcript.json`

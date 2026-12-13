@@ -263,7 +263,17 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	st.contextTokens = EstimateTokens(tr.Size())
 
 	result := &Result{}
+	if cfg.Shells != nil && cfg.Session != nil {
+		// What the user types from now on reaches this run at its next
+		// tool boundary (inbox.go).
+		cfg.Shells.OpenInbox(cfg.Session.ID)
+	}
 	finalize := func(err error) (*Result, error) {
+		if cfg.Shells != nil && cfg.Session != nil {
+			// Unread messages go back to the client, which sends them as
+			// the next turn (a finished run has none: see CloseInbox).
+			cfg.Shells.DropInbox(cfg.Session.ID)
+		}
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
 		result.Cost = st.meter.Cost()
@@ -426,6 +436,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Content: "Deliver the result by calling the " + structuredToolName + " tool with it as the parameters; a plain-text answer is not accepted."})
 			continue
 		}
+		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
+			// The user wrote while this last call ran: answer that before
+			// finishing, rather than leave it for another turn.
+			if msgs := cfg.Shells.CloseInbox(cfg.Session.ID); len(msgs) > 0 {
+				e.deliverUserMessages(&cfg, tr, msgs)
+				continue
+			}
+		}
 		if len(resp.Message.ToolCalls) == 0 {
 			result.Output = text
 			_ = tr.Save()
@@ -500,6 +518,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if stopErr == nil && !finished && cfg.Shells != nil && cfg.Session != nil {
 			if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
 				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
+			}
+			// Messages the user typed meanwhile: at the tool boundary, as
+			// Claude Code.
+			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID); len(msgs) > 0 {
+				e.deliverUserMessages(&cfg, tr, msgs)
 			}
 		}
 		if err := tr.Save(); err != nil {
@@ -1365,4 +1388,18 @@ func awaitsAgents(cfg *Config) bool {
 		return false
 	}
 	return cfg.Task.ParentTaskID != "" || cfg.Task.Metadata["await_background_agents"] == "true"
+}
+
+// deliverUserMessages adds messages typed mid-turn to the transcript and
+// tells clients they were read ("user.message"), so the TUI moves them from
+// its queue into the conversation at this point.
+func (e *EngineImpl) deliverUserMessages(cfg *Config, tr *Transcript, msgs []UserMessage) {
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(msgs), Timestamp: e.now(cfg)})
+	ids := make([]string, 0, len(msgs))
+	texts := make([]string, 0, len(msgs))
+	for _, m := range msgs {
+		ids = append(ids, m.ID)
+		texts = append(texts, m.Text)
+	}
+	e.emit(cfg, "user.message", map[string]any{"ids": ids, "texts": texts})
 }

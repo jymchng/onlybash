@@ -132,14 +132,24 @@ type model struct {
 	sessTools  map[string]int
 	// openTool is the call whose tool row waits for its ⎿ result; notices
 	// arriving meanwhile are held so they do not split the row from it.
-	openTool        string
-	heldNotices     []string
-	lastPlan        string          // the agent's latest plan (exit_plan_mode), for /plan
-	askCalls        map[string]bool // ask_user_question and exit_plan_mode call ids (no tool row: the dialog and its answer show instead)
-	provider        string          // the agent's provider, as /model shows it
-	polling         bool            // an agentPollMsg tick is scheduled
-	loading         bool            // a tree fetch is in flight
-	queued          []string
+	openTool    string
+	heldNotices []string
+	lastPlan    string          // the agent's latest plan (exit_plan_mode), for /plan
+	askCalls    map[string]bool // ask_user_question and exit_plan_mode call ids (no tool row: the dialog and its answer show instead)
+	provider    string          // the agent's provider, as /model shows it
+	polling     bool            // an agentPollMsg tick is scheduled
+	loading     bool            // a tree fetch is in flight
+	queued      []string
+	// inputHistory is what was typed before in this project (↑/↓);
+	// histPos is the entry shown (-1: none), histDraft the input it
+	// replaced. See input_history.go.
+	inputHistory []string
+	histPos      int
+	histDraft    string
+	// posted are prompts handed to the running turn (POST …/messages)
+	// that it has not read yet; they show with the queue.
+	posted          []postedMsg
+	postSeq         int
 	sendNow         bool
 	cancelRequested bool
 	compacting      bool
@@ -213,6 +223,8 @@ func newModel(o Options) model {
 	if km, err := loadKeybindings(); err == nil {
 		m.keymap = km
 	}
+	m.histPos = -1
+	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
@@ -223,6 +235,7 @@ func newModel(o Options) model {
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
 	if o.InitialPrompt != "" {
+		m.recordInput(o.InitialPrompt)
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else {
@@ -287,6 +300,19 @@ func (m model) refreshAgents() tea.Cmd {
 
 // Update implements tea.Model.
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
+		// Keys read in one burst (fast typing, a paste without bracketed
+		// paste) arrive as one message whose String() is the text: typed
+		// "end", "up" or "enter" then matched those keys' bindings and the
+		// word was lost. Feed the runes one at a time instead.
+		var cmds []tea.Cmd
+		var cur tea.Model = m
+		for _, r := range k.Runes {
+			next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			cur, cmds = next, append(cmds, cmd)
+		}
+		return cur, tea.Batch(cmds...)
+	}
 	// Scrolled up, the lines on screen stay put while output arrives
 	// below them (the offset counts from the bottom).
 	before := -1
@@ -304,6 +330,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			updated.scroll = max(1, min(updated.scroll+grew, updated.maxScroll()))
 		}
 	}
+	updated.reclaimPosted()
 	if updated.canDrainQueue() {
 		queuedCmd := updated.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
@@ -461,14 +488,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.viewAgent(m.subagents[n-1])
 			}
 		case "ctrl+x":
-			if len(m.queued) > 0 || len(m.panelRows()) > 0 {
+			if len(m.queued)+len(m.posted) > 0 || len(m.panelRows()) > 0 {
 				m.chordX = true
 				return m, nil
 			}
 		case "ctrl+s":
 			if m.chordX {
 				m.chordX = false
-				if m.running && len(m.queued) > 0 && !m.sendNow {
+				if m.running && len(m.queued)+len(m.posted) > 0 && !m.sendNow {
 					m.sendNow = true
 					return m, m.cancelForQueue()
 				}
@@ -546,6 +573,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			}
+			// ↑ recalls earlier input (Claude Code's history); with none,
+			// it scrolls. The wheel and PgUp scroll the conversation.
+			if m.historyUp() {
+				return m, nil
+			}
 			m.scrollBy(1)
 		case "pgup":
 			m.scrollBy(m.page())
@@ -554,6 +586,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollBy(-m.page())
 			return m, nil
 		case "down":
+			// While ↑ shows earlier input, ↓ steps back toward the draft.
+			if m.histPos >= 0 && !m.menuOpen && !m.mentionOpen && m.historyDown() {
+				return m, nil
+			}
 			// ↓ on an empty prompt focuses the background count first, as
 			// Claude Code's "↓ to manage".
 			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && m.scroll == 0 && !m.bgFocus && len(m.backgroundShells()) > 0 && !m.panelFocus {
@@ -605,6 +641,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						return m, nil
 					}
 					m.input.Reset()
+					m.recordInput(cmd.Name)
 					if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
 						m.enqueue(cmd.Name)
 						return m, nil
@@ -615,6 +652,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			text := m.composedInput()
+			if m.shellMode {
+				m.recordInput("!" + text)
+			} else {
+				m.recordInput(text)
+			}
 			if !m.shellMode && m.viewKey == "" && text == "/goal" {
 				m.input.Reset()
 				m.pasteHead = nil
@@ -634,7 +676,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.leaveShellMode()
 				}
 				m.enqueue(text)
-				return m, nil
+				return m, m.postToTurn(text)
 			}
 			// Shell mode, or a line pasted as "!cmd": run it locally.
 			if command, ok := m.shellLine(text); ok {
@@ -798,6 +840,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case agentActionMsg:
 		return m, m.applyAgentAction(msg)
+
+	case postResultMsg:
+		m.applyPostResult(msg)
+		return m, nil
 
 	case exitDisarmMsg:
 		if msg.at.Equal(m.exitArmed) {
@@ -1321,6 +1367,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyAgentRowEvent(ev)
 		m.applySubagentEvent(ev)
 		return m, tea.Batch(m.readEvent(), m.ensurePolling(), m.wakeForAgents())
+	case "user.message":
+		// The turn read prompts typed meanwhile, at a tool boundary: they
+		// join the conversation here.
+		m.applyUserMessage(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.answer += text
@@ -1633,13 +1683,13 @@ func (m model) conversationBody() string {
 	if m.running && m.answer != "" {
 		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
 	}
-	if len(m.queued) > 0 {
+	if len(m.queued) > 0 || len(m.posted) > 0 {
 		// The queue is one block after the transcript, set off by a blank
 		// line like every other block, its prompts together under one hint.
 		if body != "" && !strings.HasSuffix(body, "\n\n") {
 			body += "\n"
 		}
-		for _, text := range m.queued {
+		for _, text := range m.queuedTexts() {
 			body += strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())), "\n") + "\n"
 		}
 		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"

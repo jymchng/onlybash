@@ -128,6 +128,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -353,7 +354,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `tool.end`, `memory.updated`, `artifact.created`, `approval.required`,
 `task.checkpoint`, `task.completed`, `task.failed`, `task.cancelled`,
 `model.fallback`, `context.usage`,
-`subagent.started`, `subagent.progress`, `subagent.finished`.
+`subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`.
+
+`user.message` says the turn read messages posted to
+`/v1/sessions/{id}/messages`: `ids` and `texts`, in order.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and

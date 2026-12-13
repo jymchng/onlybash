@@ -87,6 +87,8 @@ type Shells struct {
 	seq     atomic.Int64
 	// keep is how long finished shells stay listed.
 	keep time.Duration
+	// inboxes hold what the user typed while a session's turn runs.
+	inboxes map[string]*inbox
 }
 
 // NewShells returns an empty registry.

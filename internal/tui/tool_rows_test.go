@@ -102,7 +102,7 @@ func TestAgentRowFollowsSessionEvents(t *testing.T) {
 	}})
 	step(core.Event{Type: "tool.end", Data: map[string]any{"tool": "task", "tool_call_id": "call_9", "summary": "Done"}})
 	v = view()
-	if !strings.Contains(v, "● Agent(Inspect repository files)\n  ⎿  Done (4 tool uses · 34.5k tokens · 1m02s)") {
+	if !strings.Contains(v, "● Agent(Inspect repository files)\n  ⎿  Done (4 tool uses · 34.5k tokens · 1m 2s)") {
 		t.Fatalf("finished row:\n%s", v)
 	}
 	if strings.Count(v, "Agent(") != 1 || strings.Contains(v, "⎿  Done\n") {

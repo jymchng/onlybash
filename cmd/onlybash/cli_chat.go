@@ -607,6 +607,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Provider:             effectiveProvider,
 		Mode:                 autonomy,
 		Workspace:            ws,
+		HistoryFile:          tui.HistoryPath(),
 		RemoteServer:         cf.server != "",
 		// Bypass is in the shift+tab cycle unless the settings disable it
 		// (permissions.disableBypassPermissionsMode).
