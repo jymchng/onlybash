@@ -253,7 +253,9 @@ onlybash run "Summarise README.md in three bullets"`}
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
                 A short, fixed tool set — plus MCP tools when you add servers.
-                Nothing else is wired into the runtime.
+                The agent edits files with bash; <code>read</code>,
+                <code>write</code> and <code>edit</code> exist but are off by
+                default.
               </p>
               <LiquidGlassCard className="mt-5 overflow-hidden p-0" sheen={false}>
                 <table className="w-full text-left text-sm">
@@ -268,9 +270,6 @@ onlybash run "Summarise README.md in three bullets"`}
                       ["bash", "Run a shell command now, or background it."],
                       ["shell_output", "Read output from a backgrounded command."],
                       ["kill_shell", "Stop a backgrounded command."],
-                      ["read", "Read a file in the workspace."],
-                      ["write", "Create or replace a file."],
-                      ["edit", "Change part of a file in place."],
                       ["transcript", "Edit the model's own working memory."],
                       ["task", "Delegate to a narrower child agent (subagent)."],
                       ["send_message", "Deliver a message to another session."],

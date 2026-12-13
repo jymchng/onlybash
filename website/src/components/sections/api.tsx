@@ -76,7 +76,7 @@ export function ApiSection() {
   const active = data?.providers.find((p) => p.name === activeName);
 
   return (
-    <section id="api" className="scroll-mt-28 px-4 py-20 sm:px-6">
+    <section id="api" className="scroll-mt-28 px-4 py-14 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Reveal>
         <SectionHeading
@@ -87,7 +87,7 @@ export function ApiSection() {
               <span className="text-gradient">identity and boundaries</span>
             </>
           }
-          description="Create an agent, submit a task, watch the SSE stream. An agent definition states identity and boundaries only — never a workflow. Every body is JSON; every error names its cause."
+          description="JSON over HTTP. Create an agent, submit a task, stream events."
         />
         </Reveal>
 
@@ -108,9 +108,6 @@ export function ApiSection() {
                   <Server className="size-4" />
                   GET /v1/models
                 </h3>
-                <p className="mt-1 text-xs text-muted">
-                  Fetched live from this site&rsquo;s route handler with TanStack Query.
-                </p>
               </div>
               <LiquidGlassButton
                 size="sm"
