@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.75] - 2026-12-13
+
 - Fixed: `/goal` while a goal was active said "No goal set" in any terminal other than the one that set it (`onlybash agents` → the session, `onlybash attach`, `--resume`). The goal lived only in that terminal's memory. It is now stored on the session (`goal` on `GET /v1/sessions/{id}`; `PUT`/`PATCH`/`DELETE /v1/sessions/{id}/goal`), so every terminal shows `◎ /goal active` and the `/goal` sheet, and `/goal clear` anywhere stops the loop in the terminal driving it at its next check.
 - `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal and drives it from there (check at turn end, next `Goal check: …` turn), instead of starting a hidden empty main conversation.
 - Fixed: `/goal clear` and `/goal <condition>` typed during a turn waited in the input queue behind the turn; they act at once, as Claude Code.
