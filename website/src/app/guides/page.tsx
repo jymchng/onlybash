@@ -7,6 +7,7 @@ import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/guides" },
   title: "Guides",
   description:
     "How to configure OnlyBash: settings layers, adding local or new providers, and connecting Anthropic, OpenAI and the rest.",
@@ -26,6 +27,7 @@ export default function GuidesPage() {
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading
+            as="h1"
             eyebrow="Guides"
             title={
               <>

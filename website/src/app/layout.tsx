@@ -6,6 +6,8 @@ import { Ambient } from "@/components/ambient";
 import { ThemeScript } from "@/components/theme-script";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
+import { StructuredData } from "@/components/structured-data";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,33 +25,41 @@ const sora = Sora({
   weight: ["400", "500", "600", "700"],
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://onlybash.dev";
-const title = "OnlyBash — Autonomous agent infrastructure in Go";
-const description =
-  "An Agent API over a model-first runtime, wired together by a distributed session fabric. Standardise how agents communicate, not how they think or execute.";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: title,
+    default: SITE_TITLE,
     template: "%s · OnlyBash",
   },
-  description,
-  keywords: ["agents", "Go", "agent API", "agent runtime", "sandbox", "LLM", "infrastructure"],
+  description: SITE_DESCRIPTION,
+  keywords: [
+    "agents",
+    "Go",
+    "autonomous agents",
+    "agent API",
+    "agent runtime",
+    "sandbox",
+    "LLM",
+    "infrastructure",
+    "Claude Code alternative",
+    "local LLM",
+    "Ollama",
+    "MCP",
+  ],
   applicationName: "OnlyBash",
   authors: [{ name: "OnlyBash", url: "https://github.com/jymchng/onlybash" }],
   creator: "OnlyBash",
   publisher: "OnlyBash",
   alternates: {
     canonical: "/",
+    types: { "text/markdown": `${SITE_URL}/api/markdown/home` },
   },
   openGraph: {
     type: "website",
     siteName: "OnlyBash",
-    url: siteUrl,
-    title,
-    description:
-      "An Agent API over a model-first runtime, wired together by a distributed session fabric.",
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     locale: "en_US",
     images: [
       {
@@ -68,11 +78,11 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title,
-    description:
-      "An Agent API over a model-first runtime, wired together by a distributed session fabric.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: ["/opengraph-image"],
   },
+  category: "technology",
   robots: {
     index: true,
     follow: true,
@@ -102,6 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <head>
         <ThemeScript />
+        <StructuredData />
       </head>
       <body className="min-h-full flex flex-col">
         <Ambient />

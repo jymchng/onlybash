@@ -4,6 +4,7 @@ import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy Policy",
   description:
     "What OnlyBash collects, why, where it is stored, and the choices you have. No analytics, no advertising, no selling of data.",
@@ -22,6 +23,7 @@ export default function PrivacyPage() {
     <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
       <div className="mx-auto max-w-3xl">
         <SectionHeading
+            as="h1"
           eyebrow={`Last updated ${updated}`}
           title={
             <>

@@ -44,12 +44,14 @@ export function TerminalDemo() {
         </div>
         <div className="scroll-thin px-4 py-4 sm:px-5">
           <div className="space-y-1.5 font-mono text-[11.5px] leading-6 sm:text-[12.5px]">
+            {/* Above the fold: animate on mount, not on scroll — an
+                IntersectionObserver here is a race that can leave the lines
+                invisible. */}
             {lines.map((line, i) => (
               <motion.p
                 key={i}
-                initial={{ opacity: 0, x: -6 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, margin: "-40px" }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 transition={{ delay: 0.05 * i, duration: 0.35 }}
                 className={toneClass[line.tone]}
               >
