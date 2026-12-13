@@ -3,9 +3,13 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -103,4 +107,115 @@ func (s *Server) checkGoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// maxGoalCondition bounds a /goal condition (it is sent to the model on
+// every check).
+const maxGoalCondition = 4000
+
+// decodeGoal reads and validates a goal body.
+func decodeGoal(w http.ResponseWriter, r *http.Request) (*core.SessionGoal, error) {
+	var in core.SessionGoal
+	if err := decodeJSON(w, r, &in); err != nil {
+		return nil, err
+	}
+	in.Condition = strings.TrimSpace(in.Condition)
+	switch {
+	case in.Condition == "":
+		return nil, errBadRequest("condition is required")
+	case len(in.Condition) > maxGoalCondition:
+		return nil, errBadRequest(fmt.Sprintf("condition must be at most %d bytes", maxGoalCondition))
+	case in.Turns < 0 || in.Tokens < 0:
+		return nil, errBadRequest("turns and tokens must not be negative")
+	}
+	switch in.Status {
+	case "":
+		in.Status = core.GoalActive
+	case core.GoalActive, core.GoalChecking, core.GoalPaused:
+	default:
+		return nil, errBadRequest("status must be active, checking or paused")
+	}
+	return &in, nil
+}
+
+// putGoal sets or replaces the session's goal (PUT /v1/sessions/{id}/goal).
+func (s *Server) putGoal(w http.ResponseWriter, r *http.Request) {
+	in, err := decodeGoal(w, r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	now := time.Now().UTC()
+	if in.SetAt.IsZero() {
+		in.SetAt = now
+	}
+	in.SetAt, in.UpdatedAt = in.SetAt.UTC(), now
+	sess, err := s.updateSessionGoal(r.Context(), pathID(r, "session_id"), func(*core.SessionGoal) (*core.SessionGoal, error) { return in, nil })
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sess.Goal)
+}
+
+// patchGoal updates the progress (status, turns, tokens) of the goal that is
+// stored now. It never recreates one: when the goal was cleared, or another
+// driver or condition replaced it, it answers 409 and the caller stops.
+func (s *Server) patchGoal(w http.ResponseWriter, r *http.Request) {
+	in, err := decodeGoal(w, r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	sess, err := s.updateSessionGoal(r.Context(), pathID(r, "session_id"), func(cur *core.SessionGoal) (*core.SessionGoal, error) {
+		if cur == nil || cur.Condition != in.Condition || cur.Driver != in.Driver {
+			return nil, &apiError{Status: http.StatusConflict, Code: "conflict", Message: "the session's goal was cleared or replaced"}
+		}
+		next := *cur
+		next.Status, next.Turns, next.Tokens, next.UpdatedAt = in.Status, in.Turns, in.Tokens, time.Now().UTC()
+		return &next, nil
+	})
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sess.Goal)
+}
+
+// deleteGoal clears the session's goal; clearing none is not an error.
+func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) {
+	clear := func(*core.SessionGoal) (*core.SessionGoal, error) { return nil, nil }
+	if _, err := s.updateSessionGoal(r.Context(), pathID(r, "session_id"), clear); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// updateSessionGoal replaces the session's goal with change(current),
+// retrying when a heartbeat bumps the version in between, so a change is
+// always decided on the goal it replaces.
+func (s *Server) updateSessionGoal(ctx context.Context, id string, change func(*core.SessionGoal) (*core.SessionGoal, error)) (*core.Session, error) {
+	for attempt := 0; ; attempt++ {
+		sess, err := s.deps.Store.GetSession(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		goal, err := change(sess.Goal)
+		if err != nil {
+			return nil, err
+		}
+		if goal == nil && sess.Goal == nil {
+			return sess, nil
+		}
+		sess.Goal = goal
+		err = s.deps.Store.UpdateSession(ctx, sess, sess.Version)
+		if err == nil {
+			sess.Version++
+			return sess, nil
+		}
+		if !errors.Is(err, store.ErrConflict) || attempt >= 3 {
+			return nil, err
+		}
+	}
 }

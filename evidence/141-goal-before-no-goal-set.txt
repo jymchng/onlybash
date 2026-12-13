@@ -1,0 +1,17 @@
+# Before (v0.8.74): terminal A set a goal; terminal B (onlybash agents → session) /goal said No goal set
+❯ Work toward this goal and stop when it is met: a file named two.txt exists containing hi, created only after
+  running sleep 25
+● Bash(sleep 25 && printf 'hi\n' > two.txt)
+  ⎿  (No output)
+Thought for 32s, ran 1 shell command
+● Created `two.txt` with `hi` after running `sleep 25`.
+✻ Pondered for 32s · 9.2k tokens
+❯ Work toward this goal and stop when it is met: a file named three.txt exists containing yes, created only
+  after running sleep 60
+● Bash(sleep 60 && printf 'yes\n' > three.txt)
+     (ctrl+b twice to run in background)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Goal
+  No goal set
+  /goal <condition> to set one
+  esc to close
