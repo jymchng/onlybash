@@ -122,7 +122,9 @@ export function ProvidersSection() {
         >
           {pageItems.map((p) => (
             <RevealItem key={p.name}>
+            <div data-parallax>
             <LiquidGlassCard
+              data-magnetic
               className="flex h-full flex-col p-3"
               tint={p.auth === "none" ? "blue" : "neutral"}
             >
@@ -165,6 +167,7 @@ export function ProvidersSection() {
               </div>
 
             </LiquidGlassCard>
+            </div>
             </RevealItem>
           ))}
         </RevealGroup>
