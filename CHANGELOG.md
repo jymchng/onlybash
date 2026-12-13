@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.76] - 2026-12-13
+
 - `/permissions` opens Claude Code's permissions dialog instead of printing a summary: tabs Recently blocked, Allow, Ask, Deny and Workspace; type to search; `Add a new rule…` asks for the rule and where to save it (project local, project for ask/deny, or user settings); Enter on a rule offers to delete it; Workspace adds or removes working directories; Recently blocked lists tool calls a rule or the sandbox refused. Closing writes what changed to the transcript. `/permissions list` keeps the text summary with the mode cycle.
 - Fixed: a slash command whose menu had closed (Esc, or a trailing space as in `/permissions `) was sent to the model as a prompt instead of running.
 - Deleting a rule from the dialog removes it from its own list only (allow, ask or deny); `/permissions remove` still removes it from all three.
