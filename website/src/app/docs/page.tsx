@@ -4,6 +4,8 @@ import { CodeBlock } from "@/components/code-block";
 import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
+import { DocsPager, type DocPage } from "@/components/docs-pager";
+
 
 export const metadata: Metadata = {
   alternates: { canonical: "/docs" },
@@ -155,65 +157,11 @@ const ampExample = `{
   "hops": 0
 }`;
 
-export default function DocsPage() {
-  return (
-    <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
-      <div className="mx-auto max-w-6xl">
-        <SectionHeading
-            as="h1"
-          eyebrow="Documentation"
-          title={
-            <>
-              Everything the <span className="text-gradient">API promises</span>, in
-              one place.
-            </>
-          }
-          description="A working reference for the CLI, the HTTP surface and the AMP wire format. The full specs live in docs/ in the repository."
-        />
-
-        <div className="mt-4">
-          <CopyMarkdownButton slug="docs" />
-        </div>
-
-        <div className="mt-8 grid gap-4 lg:grid-cols-[220px_1fr]">
-          <nav aria-label="Docs sections" className="lg:sticky lg:top-24 lg:self-start">
-            <LiquidGlassCard className="p-3" sheen={false}>
-              <ul className="space-y-1 text-sm">
-                {[
-                  ["#quickstart", "Quick start"],
-                  ["#tools", "Tools"],
-                  ["#cli", "CLI reference"],
-                  ["#flags", "Flags"],
-                  ["#slash", "Slash commands"],
-                  ["#env", "Environment"],
-                  ["#api", "HTTP API"],
-                  ["#amp", "AMP protocol"],
-                  ["#config", "Configuration"],
-                  ["/guides", "Guides ↗"],
-                ].map(([href, label]) => (
-                  <li key={href}>
-                    {href.startsWith("/") ? (
-                      <Link
-                        href={href}
-                        className="block rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
-                      >
-                        {label}
-                      </Link>
-                    ) : (
-                      <a
-                        href={href}
-                        className="block rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
-                      >
-                        {label}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </LiquidGlassCard>
-          </nav>
-
-          <div className="min-w-0 space-y-12">
+const pages: DocPage[] = [
+  {
+    id: "quickstart",
+    title: "Quick start",
+    body: (
             <section id="quickstart" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Quick start
@@ -229,24 +177,29 @@ export default function DocsPage() {
               <div className="mt-5 space-y-3">
                 <CodeBlock
                   code={`curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
-onlybash auth login chatgpt    # or: export ANTHROPIC_API_KEY=sk-ant-...
-onlybash                       # the TUI
-onlybash -p "list the Go files"  # one-shot, prints and exits
-onlybash --bg "run the test suite" &  # background session`}
+      onlybash auth login chatgpt    # or: export ANTHROPIC_API_KEY=sk-ant-...
+      onlybash                       # the TUI
+      onlybash -p "list the Go files"  # one-shot, prints and exits
+      onlybash --bg "run the test suite" &  # background session`}
                   label="terminal"
                   prompt="$"
                 />
                 <CodeBlock
                   code={`onlybash agent create --name research-agent --mode autonomous
-onlybash task submit --agent research-agent "Explain the CAP theorem"
-onlybash task watch tsk_...
-onlybash run "Summarise README.md in three bullets"`}
+      onlybash task submit --agent research-agent "Explain the CAP theorem"
+      onlybash task watch tsk_...
+      onlybash run "Summarise README.md in three bullets"`}
                   label="scripting the daemon"
                   prompt="$"
                 />
               </div>
             </section>
-
+    ),
+  },
+  {
+    id: "tools",
+    title: "Tools",
+    body: (
             <section id="tools" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Tools
@@ -291,7 +244,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 </table>
               </LiquidGlassCard>
             </section>
-
+    ),
+  },
+  {
+    id: "cli",
+    title: "CLI",
+    body: (
             <section id="cli" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 CLI reference
@@ -317,7 +275,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 </table>
               </LiquidGlassCard>
             </section>
-
+    ),
+  },
+  {
+    id: "flags",
+    title: "Flags",
+    body: (
             <section id="flags" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Flags
@@ -350,7 +313,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 </table>
               </LiquidGlassCard>
             </section>
-
+    ),
+  },
+  {
+    id: "slash",
+    title: "Slash commands",
+    body: (
             <section id="slash" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Slash commands
@@ -372,7 +340,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 ))}
               </div>
             </section>
-
+    ),
+  },
+  {
+    id: "env",
+    title: "Environment",
+    body: (
             <section id="env" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Environment
@@ -393,7 +366,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 ))}
               </div>
             </section>
-
+    ),
+  },
+  {
+    id: "api",
+    title: "HTTP API",
+    body: (
             <section id="api" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 HTTP API
@@ -405,7 +383,7 @@ onlybash run "Summarise README.md in three bullets"`}
                 is set, every request sends{" "}
                 <code className="font-mono text-foreground font-semibold">Authorization: Bearer</code>.
               </p>
-
+      
               <LiquidGlassCard className="mt-5 overflow-hidden p-0" sheen={false}>
                 <table className="w-full text-left text-sm">
                   <thead>
@@ -434,13 +412,18 @@ onlybash run "Summarise README.md in three bullets"`}
                   </tbody>
                 </table>
               </LiquidGlassCard>
-
+      
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
                 <CodeBlock code={agentExample} label="create an agent" />
                 <CodeBlock code={errorExample} label="error shape" />
               </div>
             </section>
-
+    ),
+  },
+  {
+    id: "amp",
+    title: "AMP",
+    body: (
             <section id="amp" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 AMP protocol
@@ -454,7 +437,12 @@ onlybash run "Summarise README.md in three bullets"`}
                 <CodeBlock code={ampExample} label="agent message protocol v1.0" />
               </div>
             </section>
-
+    ),
+  },
+  {
+    id: "config",
+    title: "Configuration",
+    body: (
             <section id="config" className="scroll-mt-28">
               <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
                 Configuration
@@ -490,22 +478,47 @@ onlybash run "Summarise README.md in three bullets"`}
                 <CodeBlock
                   label="settings.json"
                   code={`{
-  "provider": "gw",
-  "model": "gpt-6-luna",
-  "providers": {
-    "gw": {
+        "provider": "gw",
+        "model": "gpt-6-luna",
+        "providers": {
+          "gw": {
       "api": "openai",
       "baseUrl": "http://localhost:4000/v1",
       "apiKeyEnv": "GW_KEY",
       "discoverModels": true
-    }
-  }
-}`}
+          }
+        }
+      }`}
                   prompt=""
                 />
               </div>
             </section>
-          </div>
+    ),
+  },
+];
+
+export default function DocsPage() {
+  return (
+    <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
+      <div className="mx-auto max-w-6xl">
+        <SectionHeading
+            as="h1"
+          eyebrow="Documentation"
+          title={
+            <>
+              Everything the <span className="text-gradient">API promises</span>, in
+              one place.
+            </>
+          }
+          description="A working reference for the CLI, the HTTP surface and the AMP wire format. The full specs live in docs/ in the repository."
+        />
+
+        <div className="mt-4">
+          <CopyMarkdownButton slug="docs" />
+        </div>
+
+        <div className="mt-8">
+          <DocsPager pages={pages} />
         </div>
       </div>
     </div>
