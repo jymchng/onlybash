@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { providers as staticProviders, apiLabel } from "@/lib/providers";
+import { providers as staticProviders } from "@/lib/providers";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { SectionHeading } from "@/components/section-heading";
 import { cn } from "@/lib/utils";
@@ -75,20 +75,11 @@ export function ProvidersSection() {
   const pageItems = list.slice(currentPage * PER_PAGE, currentPage * PER_PAGE + PER_PAGE);
 
   return (
-    <section id="providers" className="scroll-mt-28 px-4 py-20 sm:px-6">
+    <section id="providers" className="scroll-mt-28 px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <Reveal>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeading
-            eyebrow="Providers"
-            title={
-              <>
-                {total} built-in providers.{" "}
-                <span className="text-gradient">Bring your own.</span>
-              </>
-            }
-            description="Each provider is an entry in settings.json with an api, a baseUrl and its key. Built-ins ship as data — add or override them the same way."
-          />
+          <SectionHeading title={<>{total} providers</>} />
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-full border border-[var(--glass-border-2)] bg-[var(--glass-bg)] p-1 backdrop-blur-xl">
               {filters.map((f) => (
@@ -132,13 +123,12 @@ export function ProvidersSection() {
           {pageItems.map((p) => (
             <RevealItem key={p.name}>
             <LiquidGlassCard
-              className="flex h-full flex-col p-4"
+              className="flex h-full flex-col p-3"
               tint={p.auth === "none" ? "blue" : "neutral"}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-medium text-foreground">{p.title}</h3>
-                  <p className="truncate font-mono text-[11px] text-muted/70">{p.name}</p>
                 </div>
                 <span
                   className={cn(
@@ -158,10 +148,8 @@ export function ProvidersSection() {
                 </span>
               </div>
 
-              <p className="mt-3 font-mono text-[10.5px] text-muted">{apiLabel(p.api as never)}</p>
-
               <div className="mt-3 flex flex-wrap gap-1">
-                {(p.models.length ? p.models : ["live discovery"]).slice(0, 4).map((m) => (
+                {p.models.slice(0, 4).map((m) => (
                   <span
                     key={m}
                     className="rounded-md border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-1.5 py-0.5 font-mono text-[10px] text-muted"
@@ -176,16 +164,6 @@ export function ProvidersSection() {
                 )}
               </div>
 
-              <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                <span className="truncate font-mono text-[10px] text-muted/70">
-                  {p.baseUrl ?? "custom baseUrl"}
-                </span>
-                <span className="shrink-0 font-mono text-[10px] text-muted">
-                  {p.auth === "chatgpt-oauth"
-                    ? "sign-in"
-                    : p.keyEnv[0] ?? (p.auth === "none" ? "—" : "key")}
-                </span>
-              </div>
             </LiquidGlassCard>
             </RevealItem>
           ))}

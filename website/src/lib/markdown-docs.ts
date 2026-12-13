@@ -40,11 +40,12 @@ onlybash run "Summarise README.md in three bullets"
 
 ## Tools
 
+The agent edits files with bash. \`read\`, \`write\` and \`edit\` exist but are off by default.
+
 | Tool | What it does |
 | --- | --- |
 | bash | Run a shell command now, or background it. |
 | shell_output / kill_shell | Read or stop a backgrounded command. |
-| read / write / edit | Read, create or change files in the workspace. |
 | transcript | Edit the model's own working memory. |
 | task | Delegate to a narrower child agent (subagent). |
 | send_message | Deliver a message to another session. |
