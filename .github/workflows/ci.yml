@@ -112,10 +112,26 @@ jobs:
           go-version: '1.26.x'
           cache: true
 
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        env:
+          NEXT: ${{ steps.nextver.outputs.next }}
+        run: |
+          set -euo pipefail
+          v="${NEXT#v}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v h="## [$v]" 'index($0, h)==1 {on=1; next} on && /^## / {exit} on' CHANGELOG.md > "$notes"
+          if grep -q '[^[:space:]]' "$notes"; then
+            echo "args=release --clean --release-notes $notes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CHANGELOG.md has no [$v] section (run scripts/changelog-cut.sh before merging into main); using the git log"
+            echo "args=release --clean" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
           version: '~> v2'
-          args: release --clean
+          args: ${{ steps.notes.outputs.args }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

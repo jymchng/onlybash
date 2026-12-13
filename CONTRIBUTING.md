@@ -21,8 +21,10 @@ that prescribe workflow will be rejected.
 
 4. Open a pull request against `dev`, not `main`. Describe the behaviour change
    and its trade-off.
-5. The maintainer merges `dev` → `main`. CI on `main` tags the next version and
-   publishes binaries.
+5. The maintainer runs `scripts/changelog-cut.sh` on `dev` (moving the
+   *Unreleased* entries under the next version's heading), commits it, and
+   merges `dev` → `main`. CI on `main` tags that version and publishes
+   binaries, with the version's `CHANGELOG.md` section as the release notes.
 
 ## Code standards
 
