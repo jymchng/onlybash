@@ -7,6 +7,7 @@ import {
   TERMS_MARKDOWN,
 } from "@/lib/markdown-legal";
 import { guides, guideToMarkdown } from "@/lib/guides";
+import { faqMarkdown } from "@/lib/markdown-faq";
 
 const PAGES: Record<string, string> = {
   home: HOME_MARKDOWN,
@@ -20,7 +21,11 @@ const GUIDE_PAGES = Object.fromEntries(
   guides.map((g) => [`guides-${g.slug}`, guideToMarkdown(g)]),
 );
 
-const ALL_PAGES: Record<string, string> = { ...PAGES, ...GUIDE_PAGES };
+const ALL_PAGES: Record<string, string> = {
+  ...PAGES,
+  ...GUIDE_PAGES,
+  faq: faqMarkdown(),
+};
 
 export function generateStaticParams() {
   return Object.keys(ALL_PAGES).map((slug) => ({ slug }));

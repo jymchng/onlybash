@@ -4,6 +4,7 @@ import { ProvidersSection } from "@/components/sections/providers";
 import { ApiSection } from "@/components/sections/api";
 import { InstallSection } from "@/components/sections/install";
 import { CtaSection } from "@/components/sections/cta";
+import { FaqSection } from "@/components/sections/faq";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export default function Home() {
@@ -20,6 +21,7 @@ export default function Home() {
         <div className="h-px w-full hairline" />
       </div>
       <InstallSection />
+      <FaqSection />
       <SimpleSection />
       <ProvidersSection />
       <ApiSection />

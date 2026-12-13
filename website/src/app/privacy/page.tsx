@@ -5,10 +5,11 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
-  title: "Privacy Policy",
+  title: "Privacy Policy — what OnlyBash collects",
   description:
     "What OnlyBash collects, why, where it is stored, and the choices you have. No analytics, no advertising, no selling of data.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Privacy Policy · OnlyBash",
     description:
       "What OnlyBash collects, why, where it is stored, and the choices you have.",

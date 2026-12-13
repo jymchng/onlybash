@@ -68,6 +68,20 @@ the owner states a new instruction** — it is the record of what the site must 
   each page has a “Copy as Markdown” control (plus a raw `.md` link).
 - **Open Graph / Twitter tags on every page**, with a generated OG image.
 
+## Answer engine optimisation (AEO)
+
+- `/llms.txt` (summary + links, llmstxt.org convention) and `/llms-full.txt`
+  (the whole site as Markdown).
+- `/faq` page and a landing-page FAQ section, both emitting `FAQPage` JSON-LD
+  generated from `src/lib/faq.ts`, so page and markup cannot drift.
+- Answers are written answer-first: a standalone one-or-two-sentence answer,
+  then detail.
+- Every page has a canonical, a 120-160 character description and a 50-60
+  character title. Guide pages use the “— OnlyBash guide” template.
+- Social card is `public/og-image.png`, 1200×630 (1.91:1) with the logo,
+  headline and CTA, with `og:image:alt`. Do **not** rely on the dynamic
+  opengraph-image route; it overrides the static card.
+
 ## Engineering
 
 - `npm run build`, `npm run lint` and `npx tsc --noEmit` must pass.

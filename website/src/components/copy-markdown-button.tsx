@@ -15,6 +15,7 @@ export type MarkdownSlug =
   | "contact"
   | "terms"
   | "privacy"
+  | "faq"
   | `guides-${string}`;
 
 export function CopyMarkdownButton({
