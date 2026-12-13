@@ -117,7 +117,7 @@ more (`… +N lines` past that), stderr in red; `(No output)` for silence and
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
 child's last three tool calls (`+N more tool uses`), then
-`⎿  Done (4 tool uses · 34.5k tokens · 1m02s)`, `Error: …` or `Stopped`.
+`⎿  Done (4 tool uses · 34.5k tokens · 1m 2s)`, `Error: …` or `Stopped`.
 
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
