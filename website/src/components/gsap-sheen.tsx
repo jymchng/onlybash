@@ -10,7 +10,10 @@
  */
 export function GsapSheen({ children }: { children: React.ReactNode }) {
   return (
-    <span className="relative inline-block">
+    // The wrapper clips the sweep. Without overflow-hidden here the overlay's
+    // translateX(130%) escaped the inline-block and widened the page on narrow
+    // screens (it overflowed by 197px at 390px wide).
+    <span className="relative inline-block max-w-full overflow-hidden align-baseline">
       {children}
       <span
         aria-hidden
