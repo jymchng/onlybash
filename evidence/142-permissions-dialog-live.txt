@@ -1,0 +1,64 @@
+# OnlyBash /permissions dialog, live (tmux 110x40); .onlybash/settings.local.json starts with deny Bash(rm:*)
+## open (Allow)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  OnlyBash won't ask for these.
+  ⌕ type to search
+  ❯ Add a new rule…
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+## where to save
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Add allow permission rule
+    Bash(npm test)
+    The Bash command npm test
+  Where should this rule be saved?
+  ❯ 1. Project settings (local)   Saved in .onlybash/settings.local.json
+    2. User settings              Saved in ~/.claude/jobs/2e9bfe87/tmp/h3/settings.json
+  ↑/↓ to navigate · enter to select · esc to cancel
+## saved
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  OnlyBash won't ask for these.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(npm test)
+  ↑/↓ to navigate · ←/→ to switch · / to search · enter to select · esc to close
+## delete?
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Delete allow rule?
+    Bash(npm test)
+    The Bash command npm test
+    From project local settings
+  OnlyBash stops applying this rule.
+    Yes, delete
+  ❯ No, cancel
+  enter to confirm · esc to cancel
+## Deny
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  OnlyBash will always reject requests to use denied tools.
+  ⌕ type to search
+  ❯ Add a new rule…
+    Bash(rm:*)
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+## Recently blocked (after Workspace)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  No recent blocks. Tool calls OnlyBash refuses will appear here.
+  ←/→ to switch · esc to close
+## Workspace
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Workspace
+  OnlyBash can read files in the workspace, and make edits when auto-accept edits is on.
+  Started in:  /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj2
+  ❯ Add directory…
+  ↓ to navigate · ←/→ to switch · esc to close
+## closed
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj2
+❯ /permissions
+  ⎿  Added allow rule Bash(npm test)
+     Deleted allow rule Bash(npm test)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

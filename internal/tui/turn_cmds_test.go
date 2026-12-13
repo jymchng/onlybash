@@ -69,7 +69,7 @@ func TestPermissionsCommand(t *testing.T) {
 	o.DisallowedTools = []string{"WebSearch"}
 	m := newModel(o)
 	m.width = 120
-	m.permissionsCommand("")
+	m.permissionsCommand("list")
 	out := stripANSI(strings.Join(m.history, ""))
 	for _, want := range []string{"Allow (runs without asking): Bash(git *)", "Ask (always asks): Write", "Deny (refused): WebSearch",
 		"Mode: auto mode on (shift+tab to cycle: auto mode → manual mode → accept edits → plan mode)"} {
@@ -316,7 +316,7 @@ func TestPermissionsCommandNamesBypass(t *testing.T) {
 	o.AllowBypass = true
 	m := newModel(o)
 	m.width = 120
-	m.permissionsCommand("")
+	m.permissionsCommand("list")
 	out := stripANSI(strings.Join(m.history, ""))
 	if !strings.Contains(out, "plan mode → bypass permissions)") {
 		t.Fatalf("bypass missing from the cycle:\n%s", out)

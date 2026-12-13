@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- `/permissions` opens Claude Code's permissions dialog instead of printing a summary: tabs Recently blocked, Allow, Ask, Deny and Workspace; type to search; `Add a new rule…` asks for the rule and where to save it (project local, project for ask/deny, or user settings); Enter on a rule offers to delete it; Workspace adds or removes working directories; Recently blocked lists tool calls a rule or the sandbox refused. Closing writes what changed to the transcript. `/permissions list` keeps the text summary with the mode cycle.
+- Fixed: a slash command whose menu had closed (Esc, or a trailing space as in `/permissions `) was sent to the model as a prompt instead of running.
+- Deleting a rule from the dialog removes it from its own list only (allow, ask or deny); `/permissions remove` still removes it from all three.
+
 ## [0.8.75] - 2026-12-13
 
 - Fixed: `/goal` while a goal was active said "No goal set" in any terminal other than the one that set it (`onlybash agents` → the session, `onlybash attach`, `--resume`). The goal lived only in that terminal's memory. It is now stored on the session (`goal` on `GET /v1/sessions/{id}`; `PUT`/`PATCH`/`DELETE /v1/sessions/{id}/goal`), so every terminal shows `◎ /goal active` and the `/goal` sheet, and `/goal clear` anywhere stops the loop in the terminal driving it at its next check.
