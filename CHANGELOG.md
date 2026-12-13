@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Queued prompts reach the agent at the next tool boundary**, as in Claude Code, instead of waiting for the turn to end. A prompt typed during a turn is posted to the new `POST /v1/sessions/{id}/messages`. The run reads it after the current tool results and before the next model call, and cannot finish while messages wait. A `user.message` event places it in the conversation. Commands and shell lines still wait for the turn to end.
+- Fixed (TUI): words typed in one burst that are also key names (`end`, `up`, `down`, `home`, `enter`, …) were taken as those keys and lost, e.g. `Also end your reply` became `Also  your reply`. Multi-character input is now typed one character at a time.
 - TUI durations put a space between units, as Claude Code: `4m 58s`, `1h 2m` (were `4m58s`, `1h02m`).
 - `CHANGELOG.md` has one section per release, rebuilt from the tags (each entry under the first release that had it). `scripts/changelog-cut.sh` moves the *Unreleased* entries under the next version before `dev` is merged into `main`, and CI publishes that section as the GitHub release notes.
 ## [0.8.71] - 2026-12-13

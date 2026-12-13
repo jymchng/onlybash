@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/qproj
+
+❯ Run `sleep 15; echo first` with bash in the foreground, then `echo second` with bash, then reply with one short
+  sentence.
+
+● Bash(sleep 15; echo first)
+     (ctrl+b twice to run in background)
+
+❯ Also your reply with the word BANANA.
+  ⎿  Queued · ctrl+x ctrl+s to send now
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Noodling… (10s)
+  ⎿  Tip: /loop runs a prompt on repeat, like checking a deploy or a PR
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

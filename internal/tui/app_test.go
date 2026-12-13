@@ -40,6 +40,11 @@ func keyMsg(s string) tea.KeyMsg {
 	case "ctrl+k":
 		return tea.KeyMsg{Type: tea.KeyCtrlK}
 	default:
+		// Named keys ("ctrl+b", "tab", "pgdown") are real key events, not
+		// text: Update types multi-rune text one rune at a time.
+		if k, ok := keyMsgFor(s); ok {
+			return k
+		}
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
 	}
 }

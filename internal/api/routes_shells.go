@@ -2,9 +2,11 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -16,7 +18,37 @@ type ShellList struct {
 // SetShells installs the background-shell registry the shell routes serve.
 func (s *Server) SetShells(r *runtime.Shells) { s.shells = r }
 
+// MessagePost is the POST /v1/sessions/{session_id}/messages body.
+type MessagePost struct {
+	// ID, when set, comes back in the user.message event that reports the
+	// message was read; a new one is made otherwise.
+	ID   string `json:"id,omitempty"`
+	Text string `json:"text"`
+}
+
 func (s *Server) mountShellRoutes(r chi.Router) {
+	// A message typed while a turn runs: the run reads it at its next tool
+	// boundary (user.message event). 409 when no turn is running; send it
+	// as a task then.
+	r.Post("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {
+		var body MessagePost
+		if err := decodeJSON(w, r, &body); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		if strings.TrimSpace(body.Text) == "" {
+			respondError(w, r, errBadRequest("text is required"))
+			return
+		}
+		if body.ID == "" {
+			body.ID = core.NewID("msg_")
+		}
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text}) {
+			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]string{"id": body.ID, "status": "queued"})
+	})
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}
 		if s.shells != nil {

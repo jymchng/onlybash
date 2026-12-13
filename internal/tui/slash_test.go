@@ -10,9 +10,7 @@ import (
 )
 
 // teaKeyMsg builds a rune key message for tests.
-func teaKeyMsg(r string) tea.KeyMsg {
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r)}
-}
+func teaKeyMsg(r string) tea.KeyMsg { return keyMsg(r) }
 
 func TestFilterSlashEmpty(t *testing.T) {
 	t.Parallel()

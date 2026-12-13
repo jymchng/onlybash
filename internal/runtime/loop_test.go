@@ -24,6 +24,8 @@ type fakeProvider struct {
 	turns    []*model.Response
 	err      error
 	requests []model.Request
+	// onCall, when set, runs as call n (from 0) is answered.
+	onCall func(n int)
 }
 
 func (f *fakeProvider) Name() string { return "fake" }
@@ -41,7 +43,11 @@ func (f *fakeProvider) Complete(ctx context.Context, req model.Request) (*model.
 	}
 	resp := f.turns[0]
 	f.turns = f.turns[1:]
+	n, hook := len(f.requests)-1, f.onCall
 	f.mu.Unlock()
+	if hook != nil {
+		hook(n)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

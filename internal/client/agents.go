@@ -330,6 +330,17 @@ func (c *Client) CloseSession(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/sessions/"+id+"/close", nil, nil)
 }
 
+// PostMessage hands text typed during a turn to the session's running turn,
+// which reads it at its next tool boundary. It reports false (no error)
+// when no turn is running: send the text as a task then.
+func (c *Client) PostMessage(ctx context.Context, sessionID, id, text string) (bool, error) {
+	err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/messages", map[string]string{"id": id, "text": text}, nil)
+	if IsConflict(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // DeleteSession deletes a session completely: its tasks, events,
 // subagents and folder go with it.
 func (c *Client) DeleteSession(ctx context.Context, id string) error {
