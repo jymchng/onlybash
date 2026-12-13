@@ -114,6 +114,15 @@ a `⎿` block with the command's real output: the first stdout line, up to 12
 more (`… +N lines` past that), stderr in red; `(No output)` for silence and
 `Error: Exit code N` for a failure.
 
+**Consecutive tool calls fold into one row.** When a call follows another with
+nothing between them (no text, prompt or agent row), as in Claude Code's
+collapsed groups, they become `● Ran 3 shell commands · 1 failed (ctrl+o to
+expand)` (the same verbs as the turn summary: read, listed, wrote, edited,
+ran, used) with the latest call under it (`⎿  Bash(ls /nope)`). The row grows
+in place as calls arrive. `ctrl+o` shows every call with its output and
+folds them back. When an agent row is newer than the groups, `ctrl+o` views
+that agent instead. A single call stays a normal row.
+
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
 child's last three tool calls (`+N more tool uses`), then

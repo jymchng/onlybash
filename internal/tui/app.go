@@ -140,6 +140,14 @@ type model struct {
 	polling     bool            // an agentPollMsg tick is scheduled
 	loading     bool            // a tree fetch is in flight
 	queued      []string
+	// Consecutive tool calls fold into groups (tool_groups.go); ctrl+o
+	// expands them when a group is newer than any agent row.
+	toolGroups     map[string]*toolGroup
+	toolGroupSeq   int
+	toolActsByCall map[string]*toolGroupAct
+	toolRun        toolRun
+	expandTools    bool
+	ctrlOTools     bool
 	// inputHistory is what was typed before in this project (↑/↓);
 	// histPos is the entry shown (-1: none), histDraft the input it
 	// replaced. See input_history.go.
@@ -483,7 +491,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "ctrl+o":
-			// View the most recently spawned agent.
+			// Expand or fold the tool groups when one is newer than any
+			// agent row; otherwise view the most recently spawned agent.
+			if m.ctrlOTools && len(m.toolGroups) > 0 {
+				m.expandTools = !m.expandTools
+				return m, nil
+			}
 			if n := len(m.subagents); n > 0 && m.viewKey == "" {
 				return m, m.viewAgent(m.subagents[n-1])
 			}
@@ -1321,11 +1334,13 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			desc := toolPreviewN(name, ev.Data, 200)
 			m.agentRows[callID] = &agentRow{CallID: callID, Description: desc, Started: time.Now()}
 			m.history = append(m.history, agentRowMarker(callID))
+			m.ctrlOTools = false // ctrl+o views this agent
 			break
 		}
-		// The header fills the window and ends in "…" when cut.
+		// The header fills the window and ends in "…" when cut; calls in a
+		// row fold into one group row (tool_groups.go).
 		avail := m.contentWidth() - len(toolDisplayName(name)) - 5
-		m.history = append(m.history, RenderTool(m.opts, name, toolPreviewN(name, ev.Data, max(10, avail))))
+		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, max(10, avail)))
 		m.openTool = callID
 	case "tool.end":
 		callID, _ := ev.Data["tool_call_id"].(string)
@@ -1353,11 +1368,13 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 		// The ⎿ block under the call, as the reference: the summary, then
 		// file previews or the command's output, stderr in red.
+		block := ""
 		if summary != "" {
 			detail := append(anyStrings(ev.Data["preview"]), anyStrings(ev.Data["output"])...)
 			more, _ := ev.Data["more"].(float64)
-			m.history = append(m.history, RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed))
+			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
+		m.endToolRow(callID, block, failed)
 		if callID == m.openTool {
 			m.flushNotices()
 		}
@@ -1672,7 +1689,7 @@ func (m model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
 	// the current model after /model.
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body = spaceBlocks(m.expandAgentRows(body))
+	body = spaceBlocks(m.expandToolGroups(m.expandAgentRows(body)))
 	if m.running && m.fgShell != "" {
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}

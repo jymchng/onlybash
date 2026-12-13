@@ -1,0 +1,34 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/gproj
+
+❯ Without writing any text between them, run these three bash commands one after another (separate calls):
+  `ls`, `wc -l f.txt`, `ls /nope`. Then reply with one short sentence.
+
+● Bash(ls)
+  ⎿  f.txt
+
+● Bash(wc -l f.txt)
+  ⎿  3 f.txt
+
+● Bash(ls /nope)
+  ⎿  Error: command denied by sandbox: path "/nope" outside workspace: command denied by sandbox policy
+Thought for 14s, listed 2 directories, ran 1 shell command · 1 failed
+
+● `ls` showed `f.txt`, `wc -l f.txt` returned 3, and `ls /nope` was blocked by the sandbox.
+
+✻ Brewed for 14s · 15.7k tokens
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

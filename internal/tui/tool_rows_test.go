@@ -49,7 +49,14 @@ func TestShellResultBlock(t *testing.T) {
 		"stderr": []any{"ls: cannot access '/nope': No such file or directory"},
 	}})
 	m = mm.(model)
-	out := strings.Join(m.history, "")
+	// Back to back, the two calls fold into one row naming them and the
+	// latest call; ctrl+o shows each with its output.
+	folded := m.expandToolGroups(strings.Join(m.history, ""))
+	if !strings.Contains(folded, "● Listed 2 directories · 1 failed (ctrl+o to expand)\n  ⎿  Bash(ls /nope)\n") || strings.Contains(folded, "maxdepth") {
+		t.Fatalf("folded:\n%s", folded)
+	}
+	m = update(t, m, keyMsg("ctrl+o"))
+	out := m.expandToolGroups(strings.Join(m.history, ""))
 	for _, want := range []string{
 		"● Bash(pwd && find . -maxdepth 2", "…)\n",
 		"  ⎿  1\n     2\n     3\n     … +9 lines\n",

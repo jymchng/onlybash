@@ -28,7 +28,8 @@ if [ -z "$entries" ]; then
 fi
 today=$(date -u +%F)
 awk -v v="$version" -v d="$today" '
-  /^## \[Unreleased\]/ && !done { print; print ""; print "## [" v "] - " d; done=1; next }
-  { print }
+  /^## \[Unreleased\]/ && !done { print; print ""; print "## [" v "] - " d; done=1; prev=""; next }
+  /^## / && prev != "" { print "" }
+  { print; prev=$0 }
 ' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 echo "CHANGELOG.md: [Unreleased] → [$version] - $today"

@@ -11,6 +11,7 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Consecutive tool calls fold into one row**, as Claude Code's collapsed groups: `● Ran 3 shell commands · 1 failed (ctrl+o to expand)` with the latest call under it, growing in place as calls arrive. `ctrl+o` expands every call with its output and folds them back; when an agent row is newer, `ctrl+o` still views that agent. Text, a prompt or an agent row between calls starts a new row.
 ## [0.8.72] - 2026-12-13
 
 - `↑` in the input recalls what you typed before in this project, newest first, across sessions (`~/.onlybash/history.jsonl`), as Claude Code; `↓` steps forward and back to the draft. The wheel and PgUp/PgDn scroll the conversation.
@@ -18,6 +19,7 @@ the GitHub release notes.
 - Fixed (TUI): words typed in one burst that are also key names (`end`, `up`, `down`, `home`, `enter`, …) were taken as those keys and lost, e.g. `Also end your reply` became `Also  your reply`. Multi-character input is now typed one character at a time.
 - TUI durations put a space between units, as Claude Code: `4m 58s`, `1h 2m` (were `4m58s`, `1h02m`).
 - `CHANGELOG.md` has one section per release, rebuilt from the tags (each entry under the first release that had it). `scripts/changelog-cut.sh` moves the *Unreleased* entries under the next version before `dev` is merged into `main`, and CI publishes that section as the GitHub release notes.
+
 ## [0.8.71] - 2026-12-13
 
 - Fixed (agents hub): with the reply box open (space) or a session being renamed (ctrl+r), the hub's `❯ describe a task for a new session` bar still showed a cursor. Now only the reply or rename field does.
