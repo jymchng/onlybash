@@ -1,7 +1,14 @@
-# OnlyBash
+<a id="onlybash"></a>
 
 <p align="center">
-  <img src="assets/logos/onlybash-mark.png" alt="OnlyBash" width="96" height="96">
+  <img src="assets/logos/onlybash-mark.png" alt="" width="96" height="96">
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/onlybash-wordmark-dark.png">
+    <img src="assets/logos/onlybash-wordmark-light.png" alt="OnlyBash" width="260">
+  </picture>
 </p>
 
 <p align="center">
