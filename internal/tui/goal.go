@@ -25,6 +25,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 type goalState struct {
@@ -35,6 +36,16 @@ type goalState struct {
 	checking    bool
 	rateLimited bool
 	paused      bool // interrupted: no automatic next turn
+	// acked: the session holds this goal (PUT succeeded), so finding it
+	// gone there means another terminal cleared it.
+	acked bool
+	// stored is the session the goal was first stored on (PUT); later
+	// changes are progress updates (PATCH).
+	stored string
+	// session and checkedTask: a goal driven on a viewed session (the
+	// agents hub) and the last of its turns already checked.
+	session     string
+	checkedTask string
 }
 
 type goalCheckedMsg struct {
@@ -42,6 +53,8 @@ type goalCheckedMsg struct {
 	turn int
 	res  *client.GoalCheck
 	err  error
+	// cleared: another terminal cleared or replaced the goal.
+	cleared bool
 }
 
 // goalPrompt is the first turn's prompt; goalContinue the next ones'.
@@ -64,10 +77,35 @@ func (m *model) goalCommand(args string) tea.Cmd {
 	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
 	switch {
 	case args == "":
+		// The sheet shows the goal stored on the session too, which
+		// another terminal may have set or cleared.
 		m.openInfo("Goal")
-		return nil
+		if m.viewKey != "" {
+			return m.fetchGoal(m.viewedSessionID())
+		}
+		return m.fetchGoal(m.sessionID)
+	case m.viewKey != "":
+		return m.viewGoalCommand(args, reply)
 	case args == "clear" || args == "off" || args == "stop":
 		m.history = append(m.history, command)
+		if m.goal == nil && m.mainRemote != nil {
+			// Set by another terminal: clearing it here stops that one's
+			// loop at its next check.
+			m.history = append(m.history, reply("Goal cleared: "+m.mainRemote.Condition))
+			m.mainRemote = nil
+			c, sid := m.opts.Client, m.sessionID
+			if c == nil || sid == "" {
+				return nil
+			}
+			return func() tea.Msg {
+				ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+				defer cancel()
+				if err := c.ClearSessionGoal(ctx, sid); err != nil {
+					return commandResultMsg{label: "goal", err: err}
+				}
+				return nil
+			}
+		}
 		if m.goal == nil {
 			m.history = append(m.history, reply("No goal set"))
 			return nil
@@ -76,6 +114,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		m.goal = nil
 		return nil
 	}
+	m.mainRemote = nil // replaced: its driver stops at its next check
 	m.history = append(m.history, command, reply("Goal set: "+args))
 	m.goal = &goalState{cond: args, set: time.Now()}
 	if m.running {
@@ -111,10 +150,13 @@ func (m *model) afterTurnGoal(err error) tea.Cmd {
 		return nil
 	}
 	g.checking = true
-	cond, turn := g.cond, m.turn
+	cond, turn, me, acked := g.cond, m.turn, m.clientID, g.acked
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
+		if !stillOurs(ctx, c, sid, me, cond, acked) {
+			return goalCheckedMsg{goal: g, turn: turn, cleared: true}
+		}
 		res, err := c.CheckGoal(ctx, sid, cond)
 		return goalCheckedMsg{goal: g, turn: turn, res: res, err: err}
 	}
@@ -122,11 +164,19 @@ func (m *model) afterTurnGoal(err error) tea.Cmd {
 
 // applyGoalCheck ends the goal or starts the next turn.
 func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
+	if msg.goal != nil && msg.goal == m.viewDrive {
+		return m.applyViewGoalCheck(msg)
+	}
 	g := m.goal
 	if g == nil || g.paused || msg.goal != nil && (msg.goal != g || msg.turn != m.turn) {
 		return nil // cleared, paused, replaced, or another turn started
 	}
 	g.checking = false
+	if msg.cleared {
+		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth()))+"\n\n")
+		m.forgetGoal(false)
+		return nil
+	}
 	if msg.err != nil {
 		g.paused = true
 		m.history = append(m.history, m.errorLine("goal check: "+msg.err.Error()))
@@ -149,15 +199,20 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // goalIndicator is "◎ /goal active (5s)", or nil text with no goal.
 func (m model) goalIndicator() string {
-	g := m.goal
-	if g == nil {
+	g, remote := m.shownGoal()
+	if g == nil && remote == nil {
 		return ""
 	}
-	state := g.status()
-	if g.paused {
+	state, set := "", time.Time{}
+	if g != nil {
+		state, set = g.status(), g.set
+	} else {
+		state, set = remote.Status, remote.SetAt
+	}
+	if state == core.GoalPaused {
 		return "◎ /goal " + state
 	}
-	return fmt.Sprintf("◎ /goal %s (%s)", state, shortDuration(time.Since(g.set).Round(time.Second)))
+	return fmt.Sprintf("◎ /goal %s (%s)", state, shortDuration(time.Since(set).Round(time.Second)))
 }
 
 func (g goalState) status() string {
@@ -172,7 +227,20 @@ func (g goalState) status() string {
 
 func (m model) goalTab(width int) []string {
 	st := m.styles
-	g := m.goal
+	g, remote := m.shownGoal()
+	if g == nil && remote != nil {
+		// Stored by another terminal, which runs its loop.
+		status := "running " + shortDuration(time.Since(remote.SetAt).Round(time.Second)) + " · driven by another terminal"
+		switch remote.Status {
+		case core.GoalPaused:
+			status = "Paused in another terminal"
+		case core.GoalChecking:
+			status = "Checking the goal condition (another terminal)"
+		}
+		lines := []string{st.dim.Render(status), ""}
+		lines = append(lines, strings.Split(wrap("Goal:  "+remote.Condition, max(1, width-4)), "\n")...)
+		return append(lines, "", st.dim.Render("/goal clear to stop this goal early"))
+	}
 	if g == nil {
 		return []string{st.dim.Render("No goal set"), st.dim.Render("/goal <condition> to set one")}
 	}

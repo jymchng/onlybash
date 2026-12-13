@@ -1,0 +1,82 @@
+# onlybash agents → Enter → /goal <condition>: the hub terminal drives the session's goal
+› Session ses_mxlboc3la26097e462a26357
+
+❯ Work toward this goal and stop when it is met: a file named five.txt exists containing yes, created only
+  after running sleep 40
+
+● Bash(sleep 40 && printf 'yes\n' > five.txt && test -f five.txt && cat five.txt)
+  ⎿  yes
+Thought for 45s, ran 1 shell command
+
+● Created `five.txt` containing `yes` after running `sleep 40`.
+
+✻ Brewed for 45s · 8.9k tokens
+
+❯ Work toward this goal and stop when it is met: a file named six.txt exists containing 6
+
+❯ /goal a file named six.txt exists containing 6
+  ⎿  Goal set: a file named six.txt exists containing 6
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+✽ Marinating…
+  ⎿  Tip: /loop runs a prompt on repeat, like checking a deploy or a PR
+                                                                                          ◎ /goal active (3s)
+──────────────────────────────────────────────────── Work toward this goal and stop when it is met: a file … ─
+❯ Message @onlybash-cli…
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to stop · ← 1 agent
+
+## achieved
+› Session ses_mxlboc3la26097e462a26357
+
+❯ Work toward this goal and stop when it is met: a file named five.txt exists containing yes, created only
+  after running sleep 40
+
+● Bash(sleep 40 && printf 'yes\n' > five.txt && test -f five.txt && cat five.txt)
+  ⎿  yes
+Thought for 45s, ran 1 shell command
+
+● Created `five.txt` containing `yes` after running `sleep 40`.
+
+✻ Brewed for 45s · 8.9k tokens
+
+❯ Work toward this goal and stop when it is met: a file named six.txt exists containing 6
+
+● Bash(printf '6\n' > six.txt && test -f six.txt && cat six.txt)
+  ⎿  6
+Thought for 4s, ran 1 shell command
+
+● Created `six.txt` containing `6`.
+
+✻ Pondered for 4s · 6.3k tokens
+
+❯ /goal a file named six.txt exists containing 6
+  ⎿  Goal set: a file named six.txt exists containing 6
+
+✔ Goal achieved (7s · 1 turn · 429 tokens)
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────── Work toward this goal and stop when it is met: a file … ─
+❯ Message @onlybash-cli…
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

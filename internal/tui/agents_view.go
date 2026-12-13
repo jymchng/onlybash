@@ -43,6 +43,10 @@ type agentViewMsg struct {
 	// width is the replay width they were loaded for.
 	tasks []replayTask
 	width int
+	// session and goal: the session's stored /goal, read with it.
+	session  string
+	goal     *core.SessionGoal
+	goalRead bool
 }
 
 // loadView fetches the viewed agent's session transcript.
@@ -83,10 +87,16 @@ func (m model) loadView() tea.Cmd {
 		if sessionID == "" {
 			return agentViewMsg{key: key} // not started yet
 		}
+		var goal *core.SessionGoal
+		goalRead := false
+		if s, err := c.GetSession(ctx, sessionID); err == nil {
+			goal, goalRead = s.Goal, true
+		}
 		// The session's recorded events, replayed through the main
 		// conversation's renderer.
 		if tasks, err := loadReplayTasks(ctx, c, sessionID, cur); err == nil && len(tasks) > 0 {
-			return agentViewMsg{key: key, resumed: resumed, done: done, tasks: tasks, width: width}
+			return agentViewMsg{key: key, resumed: resumed, done: done, tasks: tasks, width: width,
+				session: sessionID, goal: goal, goalRead: goalRead}
 		}
 		// No tasks (a session made another way): its transcript.
 		tr, err := c.Transcript(ctx, sessionID)
@@ -126,6 +136,7 @@ func (m model) agentViewBody(width int) string {
 	if v != nil && v.replay != nil && len(v.replay.order) > 0 {
 		// The main conversation's own renderer, fed the agent's events.
 		b.WriteString(v.replay.view(m).conversationBody())
+		b.WriteString(strings.Join(m.viewNotes, ""))
 		return b.String()
 	}
 	switch {
@@ -156,6 +167,7 @@ func (m model) agentViewBody(width int) string {
 	} else if e.State == core.TaskCancelled {
 		b.WriteString("\n" + st.yellow.Render("■ Stopped") + "\n")
 	}
+	b.WriteString(strings.Join(m.viewNotes, ""))
 	return b.String()
 }
 

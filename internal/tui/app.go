@@ -121,8 +121,19 @@ type model struct {
 	autoTurn       bool       // the running turn was started by a shell's end
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
-	info           *infoSheet // /status, /usage, /goal sheet
-	mcpPanel       *mcpSheet  // the /mcp panel
+	// Shared goals (goal_shared.go): clientID names this terminal as a
+	// driver; goalSynced/viewGoalSynced are what was last stored, and on
+	// which session; mainRemote/viewRemote are goals other terminals
+	// stored; viewDrive is a goal this terminal drives on a viewed session,
+	// whose notes go under that session's transcript.
+	clientID                          string
+	goalSynced, goalSyncedSID         string
+	viewGoalSynced, viewGoalSyncedSID string
+	mainRemote, viewRemote            *core.SessionGoal
+	viewDrive                         *goalState
+	viewNotes                         []string
+	info                              *infoSheet // /status, /usage, /goal sheet
+	mcpPanel                          *mcpSheet  // the /mcp panel
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
@@ -255,6 +266,7 @@ func newModel(o Options) model {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 	}
 	m.animScheduled = m.animationVisible()
+	m.clientID = newClientID()
 	return m
 }
 
@@ -280,7 +292,8 @@ func (m model) Init() tea.Cmd {
 		}, stripANSI(m.opts.SessionTitle)))
 	}
 	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine())
+		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
+		m.fetchGoal(m.sessionID)) // a resumed or attached session's goal
 }
 
 // agentsRefreshedMsg carries the live session count for the footer badge.
@@ -346,6 +359,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !updated.animScheduled && updated.animationVisible() {
 		updated.animScheduled = true
 		cmd = tea.Batch(cmd, updated.animTick())
+	}
+	if sync := updated.syncGoals(); sync != nil {
+		cmd = tea.Batch(cmd, sync)
 	}
 	return updated, cmd
 }
@@ -675,13 +691,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.recordInput(text)
 			}
-			if !m.shellMode && m.viewKey == "" && text == "/goal" {
+			if !m.shellMode && text == "/goal" {
 				m.input.Reset()
 				m.pasteHead = nil
 				return m, m.goalCommand("")
 			}
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
-				if name, args, ok := m.slashLine(text); ok && immediateCommand(name) {
+				// /goal acts at once too: clear or replace the goal
+				// during the turn, as Claude Code does.
+				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal") {
 					m.input.Reset()
 					m.pasteHead = nil
 					m.menuOpen = false
@@ -717,6 +735,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if e := m.viewedEntry(); e != nil && text != "" {
 				m.input.Reset()
 				m.pasteHead = nil
+				if g := m.viewDrive; g != nil && g.session == e.SessionID {
+					g.paused = false // a message resumes a paused goal
+				}
 				return m, m.sendToAgent(*e, text)
 			}
 			if text == "" || m.running {
@@ -741,6 +762,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case goalCheckedMsg:
 		return m, m.applyGoalCheck(msg)
+	case goalSyncedMsg:
+		m.applyGoalSynced(msg)
+		return m, nil
+	case goalRemoteMsg:
+		m.applyRemoteGoal(msg)
+		return m, nil
 
 	case shellsTickMsg:
 		m.shellPollArmed = false
@@ -844,6 +871,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 					m.view.replay.apply(msg.tasks)
 				}
+				if msg.goalRead {
+					m.applyRemoteGoal(goalRemoteMsg{session: msg.session, goal: msg.goal})
+				}
 				if e := m.viewEntry; msg.done != nil && e != nil && e.Resumed == msg.resumed {
 					e.Resumed = ""
 					e.State, e.Error = msg.done.State, msg.done.Error
@@ -852,6 +882,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						e.Finished = *msg.done.FinishedAt
 					}
 				}
+				return m, m.advanceViewGoal(msg.tasks)
 			}
 		}
 		return m, nil
@@ -1824,8 +1855,11 @@ func Run(ctx context.Context, opts Options) error {
 	)
 	final, err := p.Run()
 	if err == nil {
-		if fm, ok := final.(model); ok && fm.backgrounded != nil {
-			return fm.backgrounded
+		if fm, ok := final.(model); ok {
+			pauseGoalsOnExit(fm)
+			if fm.backgrounded != nil {
+				return fm.backgrounded
+			}
 		}
 	}
 	return err

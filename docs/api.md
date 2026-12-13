@@ -216,6 +216,26 @@ shown.","tokens":812}`. The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
 until it is met.
 
+The goal itself is stored on the session, so every terminal showing the
+session (`onlybash attach`, the agents hub, `--resume`) sees it and can clear
+it. `GET /v1/sessions/{session_id}` returns it as `goal` (absent when none):
+
+```json
+{"condition":"tests pass","status":"active|checking|paused","driver":"tui_3f9a…",
+ "turns":2,"tokens":18120,"set_at":"2026-12-13T04:29:09Z","updated_at":"2026-12-13T04:31:40Z"}
+```
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `PUT` | `/v1/sessions/{session_id}/goal` | Set or replace the goal. `condition` is required (at most 4000 bytes, trimmed); `status` defaults to `active`; `set_at` defaults to now. `200` with the stored goal. |
+| `PATCH` | `/v1/sessions/{session_id}/goal` | Update the progress (`status`, `turns`, `tokens`) of the stored goal. `409 conflict` when there is none or its `condition` or `driver` differs: it was cleared or replaced, and the caller stops. It never recreates a goal. |
+| `DELETE` | `/v1/sessions/{session_id}/goal` | Clear the goal. `204`, also when none was set. |
+
+`driver` names the client that runs the check-and-continue loop (the TUI
+that set the goal). It stores the goal once with `PUT`, then reports
+progress with `PATCH`, and before each check reads the session: a goal gone
+or replaced there means another terminal cleared it, and the loop stops.
+
 ## Background shells
 
 The `bash` tool takes Claude Code's `description` (5-10 words) and

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"github.com/jymchng/onlybash/internal/core"
 	"net/url"
 	"time"
 )
@@ -82,4 +83,21 @@ func (c *Client) CheckGoal(ctx context.Context, sessionID, goal string) (*GoalCh
 		return nil, err
 	}
 	return &out, nil
+}
+
+// SetSessionGoal stores the session's /goal (PUT /v1/sessions/{id}/goal).
+func (c *Client) SetSessionGoal(ctx context.Context, sessionID string, goal core.SessionGoal) error {
+	return c.do(ctx, "PUT", "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", goal, nil)
+}
+
+// ClearSessionGoal removes the session's /goal.
+func (c *Client) ClearSessionGoal(ctx context.Context, sessionID string) error {
+	return c.do(ctx, "DELETE", "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", nil, nil)
+}
+
+// UpdateSessionGoal updates the progress of the session's stored goal
+// (PATCH). It fails with a conflict (IsConflict) when the goal was cleared or
+// replaced, and never recreates one.
+func (c *Client) UpdateSessionGoal(ctx context.Context, sessionID string, goal core.SessionGoal) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+url.PathEscape(sessionID)+"/goal", goal, nil)
 }

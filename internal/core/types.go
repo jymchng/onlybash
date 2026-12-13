@@ -316,6 +316,29 @@ type Session struct {
 	Version      int64         `json:"version"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
+	// Goal is the session's /goal condition, so every terminal showing the
+	// session (attach, the agents hub, --resume) sees and can clear it.
+	Goal *SessionGoal `json:"goal,omitempty"`
+}
+
+// Goal statuses: the loop works toward it, checks it, or waits for a message.
+const (
+	GoalActive   = "active"
+	GoalChecking = "checking"
+	GoalPaused   = "paused"
+)
+
+// SessionGoal is a /goal set on a session. The client named by Driver runs
+// its check-and-continue loop; any client may read or clear it, and the
+// driver stops once it is cleared or replaced.
+type SessionGoal struct {
+	Condition string    `json:"condition"`
+	Status    string    `json:"status"`
+	Driver    string    `json:"driver,omitempty"`
+	Turns     int       `json:"turns,omitempty"`
+	Tokens    int64     `json:"tokens,omitempty"`
+	SetAt     time.Time `json:"set_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // IsAlive reports whether the session registration is still within its lease.

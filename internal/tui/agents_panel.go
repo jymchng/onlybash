@@ -431,6 +431,7 @@ func (m *model) viewRow(idx int) tea.Cmd {
 
 // viewMain returns to the main conversation.
 func (m *model) viewMain() {
+	m.leaveViewGoal()
 	m.viewKey = ""
 	m.viewEntry = nil
 	m.view = nil
@@ -442,6 +443,9 @@ func (m *model) viewMain() {
 
 // viewAgent shows an agent's session transcript in place of main's.
 func (m *model) viewAgent(e subagentEntry) tea.Cmd {
+	if m.viewedSessionID() != e.SessionID || e.SessionID == "" {
+		m.leaveViewGoal()
+	}
 	m.viewKey = e.TaskID
 	if m.viewKey == "" {
 		m.viewKey = "session:" + e.SessionID
