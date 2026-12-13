@@ -140,6 +140,12 @@ type model struct {
 	polling     bool            // an agentPollMsg tick is scheduled
 	loading     bool            // a tree fetch is in flight
 	queued      []string
+	// inputHistory is what was typed before in this project (↑/↓);
+	// histPos is the entry shown (-1: none), histDraft the input it
+	// replaced. See input_history.go.
+	inputHistory []string
+	histPos      int
+	histDraft    string
 	// posted are prompts handed to the running turn (POST …/messages)
 	// that it has not read yet; they show with the queue.
 	posted          []postedMsg
@@ -217,6 +223,8 @@ func newModel(o Options) model {
 	if km, err := loadKeybindings(); err == nil {
 		m.keymap = km
 	}
+	m.histPos = -1
+	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
@@ -227,6 +235,7 @@ func newModel(o Options) model {
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
 	if o.InitialPrompt != "" {
+		m.recordInput(o.InitialPrompt)
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else {
@@ -564,6 +573,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			}
+			// ↑ recalls earlier input (Claude Code's history); with none,
+			// it scrolls. The wheel and PgUp scroll the conversation.
+			if m.historyUp() {
+				return m, nil
+			}
 			m.scrollBy(1)
 		case "pgup":
 			m.scrollBy(m.page())
@@ -572,6 +586,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollBy(-m.page())
 			return m, nil
 		case "down":
+			// While ↑ shows earlier input, ↓ steps back toward the draft.
+			if m.histPos >= 0 && !m.menuOpen && !m.mentionOpen && m.historyDown() {
+				return m, nil
+			}
 			// ↓ on an empty prompt focuses the background count first, as
 			// Claude Code's "↓ to manage".
 			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && m.scroll == 0 && !m.bgFocus && len(m.backgroundShells()) > 0 && !m.panelFocus {
@@ -623,6 +641,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						return m, nil
 					}
 					m.input.Reset()
+					m.recordInput(cmd.Name)
 					if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
 						m.enqueue(cmd.Name)
 						return m, nil
@@ -633,6 +652,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			text := m.composedInput()
+			if m.shellMode {
+				m.recordInput("!" + text)
+			} else {
+				m.recordInput(text)
+			}
 			if !m.shellMode && m.viewKey == "" && text == "/goal" {
 				m.input.Reset()
 				m.pasteHead = nil

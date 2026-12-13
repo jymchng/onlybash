@@ -137,5 +137,5 @@ Newest additions are at the end of each section.
 | P65 | (2026-12-13) Maintain a CHANGELOG.md. | ✅ one section per release rebuilt from tags (178 entries, 59 releases, no line lost); `scripts/changelog-cut.sh`; CI release notes from the section; rule in AGENTS.md/CONTRIBUTING.md |
 | P66 | (2026-12-13) Queued messages must be sent at tool boundary. | ✅ session inbox (`runtime/inbox.go`), `POST /v1/sessions/{id}/messages`, `user.message`; TUI posts prompts typed mid-turn; tests `TestInboxAtToolBoundary`, `TestInboxKeepsTurnGoing`, `TestPostMessage`, `TestQueuedPromptGoesToRunningTurn`, `TestUnreadPromptsReturnWhenTurnEnds`; live via localhost:4000 (`evidence/136-*`) |
 | P67 | (2026-12-13) Durations `4m58s` → `4m 58s`. | ✅ `shortDuration`; test `TestShortDurationSpacesUnits` |
-| P68 | (2026-12-13) Pressing up on the input panel must show the user input history. | 🚧 |
+| P68 | (2026-12-13) Pressing up on the input panel must show the user input history. | ✅ `input_history.go` (per-project `~/.onlybash/history.jsonl`, ↑/↓ with draft); test `TestUpRecallsInputHistory`; live (`evidence/138-*`) |
 | P69 | (found 2026-12-13 while testing P66) Words typed in one burst that are key names (`end`, `up`, `enter`) were lost. | ✅ runes fed one at a time; test `TestRuneBurstIsTyped`; live (`evidence/137-rune-burst-typed.txt`) |
