@@ -1,0 +1,94 @@
+# onlybash agents → enter on onlybash-cli (v0.8.73+fix, tmux 100x30). Before: footer listed ◯ main + ● onlybash-cli; main was a new empty session.
+## hub
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Enter/→ to open · type a task to start a session · esc to exit
+
+  Needs input
+❯ ✗ onlybash-cli  Reply with just the word: pong                                                  1s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-6-luna · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+
+## opened
+› Session ses_mxlabijcfc3f68abdbbb33cc
+
+❯ Reply with just the word: pong
+
+✗ runtime: model turn 1: chatgpt: HTTP 429 usage_limit_reached: The usage limit has been reached
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+─────────────────────────────────────────────────────────────────── Reply with just the word: pong ─
+❯ Message @onlybash-cli…
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+
+## esc
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Enter/→ to open · type a task to start a session · esc to exit
+
+  Needs input
+❯ ✗ onlybash-cli  Reply with just the word: pong                                                  1s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-6-luna · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.74] - 2026-12-13
+
+- Fixed (agents hub): a session opened from `onlybash agents` showed two agents in the footer, `◯ main` and the session, and choosing `main` started a new, empty session. The opened session is now the conversation, as with `onlybash attach` and Claude Code: no `main` row, no duplicate row, `› Session <id>` instead of `› From main`, and Esc returns to the hub.
+
 ## [0.8.73] - 2026-12-13
 
 - **Consecutive tool calls fold into one row**, as Claude Code's collapsed groups: `● Ran 3 shell commands · 1 failed (ctrl+o to expand)` with the latest call under it, growing in place as calls arrive. `ctrl+o` expands every call with its output and folds them back; when an agent row is newer, `ctrl+o` still views that agent. Text, a prompt or an agent row between calls starts a new row.
