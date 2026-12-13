@@ -5,10 +5,11 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
-  title: "Terms of Service",
+  title: "Terms of Service — use, warranty and liability",
   description:
     "The terms governing use of OnlyBash and this website. Provided as-is, without warranty, with liability excluded to the maximum extent permitted by law.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Terms of Service · OnlyBash",
     description:
       "Provided as-is, without warranty, with liability excluded to the maximum extent permitted by law.",

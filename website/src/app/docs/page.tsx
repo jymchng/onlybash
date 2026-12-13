@@ -7,8 +7,8 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/docs" },
-  title: "Documentation",
-  description: "Quick start, CLI reference and HTTP API for OnlyBash.",
+  title: "Documentation — CLI, API and configuration",
+  description: "Quick start, the CLI and its flags, slash commands, environment variables, the HTTP Agent API, the AMP protocol and provider configuration for OnlyBash.",
 };
 
 const cli = [

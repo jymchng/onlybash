@@ -7,6 +7,7 @@ import { GithubIcon } from "@/components/github-icon";
 import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
 import { TerminalDemo } from "@/components/terminal-demo";
 import { Typewriter } from "@/components/typewriter";
+import { providers } from "@/lib/providers";
 
 export function HeroSection() {
   return (
@@ -88,7 +89,7 @@ export function HeroSection() {
             {[
               "Open source · Apache-2.0",
               "One Go binary",
-              "22 providers",
+              `${providers.length} providers`,
               "Local models, no key",
               "Linux · macOS · Windows",
             ].map((fact) => (

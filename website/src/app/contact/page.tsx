@@ -8,11 +8,12 @@ import { GithubIcon } from "@/components/github-icon";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
-  title: "Contact",
-  description: "Ask a question, report a problem or talk about deploying OnlyBash.",
+  title: "Contact the OnlyBash maintainers and team",
+  description: "Ask a question, report a bug or talk about deploying OnlyBash. Security disclosures are welcome and answered privately by the maintainers.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Contact · OnlyBash",
-    description: "Ask a question, report a problem or talk about deploying OnlyBash.",
+    description: "Ask a question, report a bug or talk about deploying OnlyBash. Security disclosures are welcome and answered privately by the maintainers.",
     type: "website",
   },
 };

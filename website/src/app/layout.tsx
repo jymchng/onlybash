@@ -63,16 +63,10 @@ export const metadata: Metadata = {
     locale: "en_US",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "OnlyBash — Autonomous agent infrastructure in Go",
-      },
-      {
-        url: "/onlybash-wordmark-dark.png",
-        width: 1982,
-        height: 528,
-        alt: "OnlyBash",
+        alt: "OnlyBash — an agent with a shell, autonomous agent infrastructure in Go",
       },
     ],
   },
@@ -80,7 +74,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ["/opengraph-image"],
+    images: ["/og-image.png"],
   },
   category: "technology",
   robots: {
