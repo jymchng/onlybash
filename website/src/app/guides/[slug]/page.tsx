@@ -22,14 +22,15 @@ export async function generateMetadata({
   if (!guide) return { title: "Guide not found" };
 
   return {
-    title: guide.title,
+    title: `${guide.title} — OnlyBash guide`,
     description: guide.description,
     alternates: {
       canonical: `/guides/${guide.slug}`,
       types: { "text/markdown": `/api/markdown/guides-${guide.slug}` },
     },
     openGraph: {
-      title: `${guide.title} · OnlyBash`,
+      title: `${guide.title} — OnlyBash guide`,
+      images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
       description: guide.description,
       type: "article",
       url: `/guides/${guide.slug}`,

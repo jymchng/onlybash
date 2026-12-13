@@ -12,7 +12,7 @@ export const SITE_NAME = "OnlyBash";
 export const SITE_TITLE = "OnlyBash — Autonomous agent infrastructure in Go";
 
 export const SITE_DESCRIPTION =
-  "An Agent API over a model-first runtime, wired together by a distributed session fabric. Standardise how agents communicate, not how they think or execute.";
+  "Open-source autonomous agent infrastructure in Go. An Agent API, a sandboxed runtime with a shell and budget, and a session fabric that spans machines.";
 
 /** Absolute URL for a path, for canonical links and the sitemap. */
 export function absoluteUrl(path = "/"): string {

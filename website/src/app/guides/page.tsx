@@ -8,10 +8,11 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/guides" },
-  title: "Guides",
+  title: "Guides — configuration and providers",
   description:
     "How to configure OnlyBash: settings layers, adding local or new providers, and connecting Anthropic, OpenAI and the rest.",
   openGraph: {
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Guides · OnlyBash",
     description:
       "Configuration management, local providers, new providers, and connecting Anthropic, OpenAI and the rest.",
