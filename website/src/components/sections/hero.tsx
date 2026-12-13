@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { GithubIcon } from "@/components/github-icon";
 import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
 import { TerminalDemo } from "@/components/terminal-demo";
@@ -77,6 +77,27 @@ export function HeroSection() {
               </LiquidGlassButton>
             </a>
           </motion.div>
+
+          {/* Facts a visitor can scan in one line. */}
+          <motion.ul
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+            className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-muted"
+          >
+            {[
+              "Open source · Apache-2.0",
+              "One Go binary",
+              "22 providers",
+              "Local models, no key",
+              "Linux · macOS · Windows",
+            ].map((fact) => (
+              <li key={fact} className="inline-flex items-center gap-1.5">
+                <Check aria-hidden className="size-3.5 text-foreground/60" />
+                {fact}
+              </li>
+            ))}
+          </motion.ul>
         </div>
 
         <motion.div

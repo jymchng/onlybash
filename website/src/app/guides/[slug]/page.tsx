@@ -6,6 +6,7 @@ import { guideBySlug, guides } from "@/lib/guides";
 import { GuideBody } from "@/components/guide-body";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 
 export function generateStaticParams() {
   return guides.map((g) => ({ slug: g.slug }));
@@ -23,10 +24,15 @@ export async function generateMetadata({
   return {
     title: guide.title,
     description: guide.description,
+    alternates: {
+      canonical: `/guides/${guide.slug}`,
+      types: { "text/markdown": `/api/markdown/guides-${guide.slug}` },
+    },
     openGraph: {
       title: `${guide.title} · OnlyBash`,
       description: guide.description,
       type: "article",
+      url: `/guides/${guide.slug}`,
     },
   };
 }
@@ -47,12 +53,13 @@ export default async function GuidePage({
   return (
     <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
       <div className="mx-auto max-w-3xl">
-        <Link
-          href="/guides"
-          className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" /> All guides
-        </Link>
+        <Breadcrumbs
+          items={[
+            { href: "/", label: "Home" },
+            { href: "/guides", label: "Guides" },
+            { href: `/guides/${guide.slug}`, label: guide.title },
+          ]}
+        />
 
         <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
           {guide.eyebrow}

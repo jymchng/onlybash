@@ -6,6 +6,7 @@ import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/docs" },
   title: "Documentation",
   description: "Quick start, CLI reference and HTTP API for OnlyBash.",
 };
@@ -159,6 +160,7 @@ export default function DocsPage() {
     <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
       <div className="mx-auto max-w-6xl">
         <SectionHeading
+            as="h1"
           eyebrow="Documentation"
           title={
             <>
