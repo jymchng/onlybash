@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Fixed (agents hub): with the reply box open (space) or a session being renamed (ctrl+r), the hub's `❯ describe a task for a new session` bar still showed a cursor. Now only the reply or rename field does.
 - Fixed (agents hub): ctrl+x twice only hid the row in that one hub, and only for finished sessions. Running sessions and background sessions with no task never went, and hidden rows came back in the next hub or after a restart. The second ctrl+x now deletes the session on the daemon with the new `DELETE /v1/sessions/{id}`. That cancels its turns, then removes the session, its tasks, subagents, events, checkpoints, approvals and its folder. The `Store` interface gains `PurgeSession`.
 - Fixed (TUI): with `↓` on the footer's `N shell(s)` count the input's cursor hides, but nothing showed where focus had gone. The count is now drawn bold in reverse video while focused.
 - `⏵⏵ bypass permissions on` is in the shift+tab cycle by default (after plan mode): nothing asks for permission, deny rules still refuse. Before, it needed `--dangerously-skip-permissions` or `--allow-dangerously-skip-permissions`. `permissions.disableBypassPermissionsMode: "disable"` still removes it. `/permissions` lists the cycle on its `Mode:` line.
