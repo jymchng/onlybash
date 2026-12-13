@@ -11,7 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.73] - 2026-12-13
+
 - **Consecutive tool calls fold into one row**, as Claude Code's collapsed groups: `● Ran 3 shell commands · 1 failed (ctrl+o to expand)` with the latest call under it, growing in place as calls arrive. `ctrl+o` expands every call with its output and folds them back; when an agent row is newer, `ctrl+o` still views that agent. Text, a prompt or an agent row between calls starts a new row.
+
 ## [0.8.72] - 2026-12-13
 
 - `↑` in the input recalls what you typed before in this project, newest first, across sessions (`~/.onlybash/history.jsonl`), as Claude Code; `↓` steps forward and back to the draft. The wheel and PgUp/PgDn scroll the conversation.
