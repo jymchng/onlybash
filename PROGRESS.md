@@ -353,3 +353,8 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Fix: `Store.PurgeSession` (memory and postgres: session, its tasks and their subagent tasks and sessions, events, artifacts, checkpoints, approvals), `DELETE /v1/sessions/{id}` (cancels live turns first, removes the session folders, prunes the fabric registry), `client.DeleteSession`, and the hub calls it on the second ctrl+x; a failed delete shows the row again with an error line.
 - Evidence: `evidence/134-hub-delete-session-live.txt` (3 sessions made with `-p` through localhost:4000 / gpt-6-luna, deleted in the hub, session folders 3 → 0), `evidence/134-hub-delete-after-restart.txt` (after `onlybash restart` the hub is empty; `state.json` has none of them).
 - Tests: `TestDeleteSessionPurges`, `TestDeleteSessionWithoutRecord`, `TestHubCtrlXTwiceDeletesSession`; targeted packages clean with `-race`; full suite left to CI.
+
+## P63 (2026-12-13): one cursor in the hub while replying
+
+- `renderAgentHub` always drew the reverse-video cursor on `❯ describe a task for a new session`, even when the reply box (or rename field) had focus. It now draws that bar dim with no cursor while `o.replying || o.renaming`.
+- Evidence `evidence/135-hub-reply-one-cursor.{txt,ansi}` (reply box shows `how are you█`; the hub bar has no `ESC[7m`). Test `TestHubReplyHidesInputCursor`.

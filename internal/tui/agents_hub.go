@@ -663,15 +663,19 @@ func (m model) renderAgentHub(width, height int) string {
 	}
 	rule := st.dim.Render(strings.Repeat("─", width))
 	bottom.WriteString(rule + "\n")
+	// The reply box or the rename field has the cursor: one cursor on screen.
+	inputBlurred := o.replying || o.renaming
 	if o.searching {
 		bottom.WriteString("⌕ n:" + o.query + "\n")
 	} else if o.input == "" {
 		placeholder := "describe a task for a new session"
 		cursor := lipgloss.NewStyle().Reverse(true).Render(placeholder[:1])
-		if st.plain {
-			cursor = placeholder[:1]
+		if st.plain || inputBlurred {
+			cursor = st.dim.Render(placeholder[:1])
 		}
 		bottom.WriteString(st.dim.Render("❯ ") + cursor + st.dim.Render(placeholder[1:]) + "\n")
+	} else if inputBlurred {
+		bottom.WriteString(st.dim.Render("❯ ") + o.input + "\n")
 	} else {
 		bottom.WriteString(selStyle.Render("❯ ") + o.input + lipgloss.NewStyle().Reverse(!st.plain).Render(" ") + "\n")
 	}

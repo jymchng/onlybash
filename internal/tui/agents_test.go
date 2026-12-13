@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -807,5 +808,34 @@ func TestHubCtrlXTwiceDeletesSession(t *testing.T) {
 	m = update(t, m, cmd())
 	if len(m.overlay.flat()) != 1 {
 		t.Fatal("a failed delete should show the row again")
+	}
+}
+
+// TestHubReplyHidesInputCursor: with the reply box open the cursor is in
+// it, so the hub's own "describe a task" bar shows none.
+func TestHubReplyHidesInputCursor(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(prev)
+	m := newModel(plainOpts())
+	m.styles, m.plain = newStyles(false), false
+	m.width, m.height = 100, 40
+	rows := []hubSession{{SessionID: "ses_a", Name: "a", TaskID: "t_a", State: core.TaskCompleted, Brief: "hi"}}
+	m = update(t, m, agentHubLoadedMsg{sessions: rows})
+	line := func() string {
+		for _, l := range strings.Split(m.View(), "\n") {
+			if strings.Contains(stripANSI(l), "escribe a task for a new session") {
+				return l
+			}
+		}
+		t.Fatal("no hub input line")
+		return ""
+	}
+	if !strings.Contains(line(), "\x1b[7m") {
+		t.Fatalf("focused hub input should show its cursor: %q", line())
+	}
+	m.overlay.replying = true
+	if l := line(); strings.Contains(l, "\x1b[7m") {
+		t.Fatalf("cursor left in the hub input while replying: %q", l)
 	}
 }
