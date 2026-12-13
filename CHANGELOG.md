@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.74] - 2026-12-13
+
 - Fixed (agents hub): a session opened from `onlybash agents` showed two agents in the footer, `◯ main` and the session, and choosing `main` started a new, empty session. The opened session is now the conversation, as with `onlybash attach` and Claude Code: no `main` row, no duplicate row, `› Session <id>` instead of `› From main`, and Esc returns to the hub.
 
 ## [0.8.73] - 2026-12-13
