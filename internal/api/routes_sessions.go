@@ -42,6 +42,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/sessions/{session_id}/heartbeat", s.heartbeatSession)
 	r.Post("/sessions/{session_id}/pause", s.pauseSession)
 	r.Post("/sessions/{session_id}/close", s.closeSession)
+	r.Delete("/sessions/{session_id}", s.deleteSession)
 	r.Get("/sessions/{session_id}/checkpoints", s.listCheckpoints)
 }
 
@@ -196,6 +197,44 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 	// fabric registry is what must stop routing to it.
 	pruneFromRegistry(s.deps.Fabric, r, id)
 	writeJSON(w, http.StatusOK, sess)
+}
+
+// deleteSession deletes a session completely: running turns (and their
+// subagents) are cancelled, then the session, its tasks, events,
+// checkpoints and approvals, its subagents' sessions and the sessions'
+// folders (transcript, scratch workspace, memory) are removed, so it is
+// gone from every list and cannot be resumed.
+func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
+	id := pathID(r, "session_id")
+	ctx := r.Context()
+	if all, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{}); err == nil {
+		owned := map[string]bool{}
+		for grew := true; grew; {
+			grew = false
+			for _, t := range all {
+				if !owned[t.ID] && (t.SessionID == id || (t.ParentTaskID != "" && owned[t.ParentTaskID])) {
+					owned[t.ID], grew = true, true
+				}
+			}
+		}
+		for _, t := range all {
+			if owned[t.ID] && !t.State.Terminal() && s.CancelTask != nil {
+				s.CancelTask(t.ID)
+			}
+		}
+	}
+	removed, err := s.deps.Store.PurgeSession(ctx, id)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	for _, sid := range removed {
+		pruneFromRegistry(s.deps.Fabric, r, sid)
+		if dir, err := s.transcriptDir(sid); err == nil && sid != "" {
+			_ = os.RemoveAll(filepath.Dir(dir))
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // pruneFromRegistry removes a session endpoint from the live routing index

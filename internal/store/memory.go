@@ -289,6 +289,71 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 	return nil
 }
 
+// PurgeSession implements SessionStore.
+func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sessions := map[string]bool{id: true}
+	tasks := map[string]bool{}
+	for grew := true; grew; {
+		grew = false
+		for tid, t := range m.tasks {
+			if !tasks[tid] && (sessions[t.SessionID] || (t.ParentTaskID != "" && tasks[t.ParentTaskID])) {
+				tasks[tid] = true
+				if t.SessionID != "" {
+					sessions[t.SessionID] = true
+				}
+				grew = true
+			}
+		}
+	}
+	_, found := m.sessions[id]
+	if !found && len(tasks) == 0 {
+		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
+	}
+	removed := make([]string, 0, len(sessions))
+	for sid := range sessions {
+		if _, ok := m.sessions[sid]; ok || sid == id {
+			removed = append(removed, sid)
+		}
+		delete(m.sessions, sid)
+	}
+	for tid := range tasks {
+		delete(m.tasks, tid)
+		delete(m.eventSeq, tid)
+	}
+	kept := m.events[:0]
+	for _, e := range m.events {
+		if !tasks[e.TaskID] && !(e.TaskID == "" && sessions[e.SessionID]) {
+			kept = append(kept, e)
+		}
+	}
+	for i := len(kept); i < len(m.events); i++ {
+		m.events[i] = nil
+	}
+	m.events = kept
+	for aid, a := range m.artifacts {
+		if tasks[a.TaskID] {
+			delete(m.artifacts, aid)
+		}
+	}
+	for cid, c := range m.checkpoints {
+		if sessions[c.SessionID] || tasks[c.TaskID] {
+			delete(m.checkpoints, cid)
+		}
+	}
+	for aid, a := range m.approvals {
+		if tasks[a.TaskID] {
+			delete(m.approvals, aid)
+		}
+	}
+	sort.Strings(removed)
+	return removed, nil
+}
+
 // ListSessions returns sessions matching the filter, ordered by creation time.
 func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Session, error) {
 	if err := ctx.Err(); err != nil {

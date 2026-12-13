@@ -73,6 +73,11 @@ type SessionStore interface {
 	UpdateSession(ctx context.Context, s *core.Session, expectedVersion int64) error
 	HeartbeatSession(ctx context.Context, id string, at time.Time, leaseTTL time.Duration) error
 	DeleteSession(ctx context.Context, id string) error
+	// PurgeSession deletes a session completely: its record, its tasks and
+	// their subagent tasks (with those subagents' sessions), and every
+	// event, artifact, checkpoint and approval of them. It returns the
+	// session ids removed, or ErrNotFound when nothing belonged to id.
+	PurgeSession(ctx context.Context, id string) ([]string, error)
 	ListSessions(ctx context.Context, f SessionFilter) ([]*core.Session, error)
 	// ExpireSessions marks sessions whose lease elapsed as offline, returning
 	// the IDs that were expired.

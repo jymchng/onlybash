@@ -126,6 +126,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
+| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 
 The per-user daemon saves agents, sessions, tasks and events to

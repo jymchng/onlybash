@@ -346,3 +346,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - P60: bypass was implemented (runtime `permit()` returns early in bypass) but `AllowBypass` was only set by launch flags. `cli_chat.go` now sets `AllowBypass: !noBypass`; `/permissions` prints the cycle. Evidence `evidence/132-bypass-permissions-live.txt`.
 - P61: `interrupt()` marker text. Evidence `evidence/133-interrupted-what-next.txt`.
 - Tests: `TestFooterHighlightsFocusedShells`, `TestPermissionsCommand`, `TestPermissionsCommandNamesBypass`, `TestInterruptAsksWhatNext`; `go test -race ./internal/tui ./cmd/onlybash` clean; full suite left to CI.
+
+## P62 (2026-12-13): hub ctrl+x twice deletes the session
+
+- Cause: the second ctrl+x only added the id to the client's `removed` set, and only when `h.State.Terminal()`. Running sessions, and background sessions without tasks (state `""`), were never removed, and nothing was deleted on the daemon, so rows returned in another hub or after a restart.
+- Fix: `Store.PurgeSession` (memory and postgres: session, its tasks and their subagent tasks and sessions, events, artifacts, checkpoints, approvals), `DELETE /v1/sessions/{id}` (cancels live turns first, removes the session folders, prunes the fabric registry), `client.DeleteSession`, and the hub calls it on the second ctrl+x; a failed delete shows the row again with an error line.
+- Evidence: `evidence/134-hub-delete-session-live.txt` (3 sessions made with `-p` through localhost:4000 / gpt-6-luna, deleted in the hub, session folders 3 → 0), `evidence/134-hub-delete-after-restart.txt` (after `onlybash restart` the hub is empty; `state.json` has none of them).
+- Tests: `TestDeleteSessionPurges`, `TestDeleteSessionWithoutRecord`, `TestHubCtrlXTwiceDeletesSession`; targeted packages clean with `-race`; full suite left to CI.

@@ -525,6 +525,13 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 	if msg.err != nil {
 		delete(m.stopRequested, msg.key)
+		if msg.what == "delete" {
+			// The session is still there: show its hub row again.
+			delete(m.hubPreferences.removed, msg.key)
+			if m.overlay != nil {
+				delete(m.overlay.removed, msg.key)
+			}
+		}
 		m.history = append(m.history, m.errorLine(msg.what+" failed: "+msg.err.Error()))
 		if m.view != nil && m.viewKey == msg.key {
 			m.view.err = msg.err
