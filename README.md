@@ -5,10 +5,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logos/onlybash-wordmark-dark.png">
-    <img src="assets/logos/onlybash-wordmark-light.png" alt="OnlyBash" width="260">
-  </picture>
+  <img src="assets/logos/onlybash-wordmark.png" alt="OnlyBash" width="340">
 </p>
 
 <p align="center">
