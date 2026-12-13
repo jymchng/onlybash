@@ -16,10 +16,12 @@
     "sync-providers": "node scripts/sync-providers.mjs"
   },
   "dependencies": {
+    "@gsap/react": "^2.1.2",
     "@tanstack/react-query": "^5.108.7",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.2",
+    "gsap": "^3.15.1",
     "lucide-react": "^1.90.0",
     "next": "16.5.1",
     "react": "19.3.1",

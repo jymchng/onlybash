@@ -44,12 +44,14 @@ export function SimpleSection() {
         >
           {tools.map((t) => (
             <RevealItem key={t.name}>
-              <LiquidGlassCard className="h-full p-4">
+              <div data-parallax>
+              <LiquidGlassCard data-magnetic className="h-full p-4">
                 <Glyph kind={t.glyph} />
                 <p className="mt-2 font-mono text-[13px] font-medium text-foreground">
                   {t.name}
                 </p>
               </LiquidGlassCard>
+              </div>
             </RevealItem>
           ))}
         </RevealGroup>
