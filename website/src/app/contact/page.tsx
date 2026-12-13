@@ -7,6 +7,7 @@ import { Mail, MessagesSquare } from "lucide-react";
 import { GithubIcon } from "@/components/github-icon";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/contact" },
   title: "Contact",
   description: "Ask a question, report a problem or talk about deploying OnlyBash.",
   openGraph: {
@@ -22,6 +23,7 @@ export default function ContactPage() {
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeading
+            as="h1"
             eyebrow="Contact"
             title={
               <>

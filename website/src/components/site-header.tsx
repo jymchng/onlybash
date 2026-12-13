@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
@@ -18,6 +19,7 @@ const links = [
 ];
 
 export function SiteHeader() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -65,7 +67,17 @@ export function SiteHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
+              aria-current={
+                !l.href.includes("#") && pathname.startsWith(l.href)
+                  ? "page"
+                  : undefined
+              }
+              className={cn(
+                "rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
+                !l.href.includes("#") && pathname.startsWith(l.href)
+                  ? "bg-foreground/[0.06] font-medium text-foreground"
+                  : "text-muted",
+              )}
             >
               {l.label}
             </Link>

@@ -4,6 +4,7 @@ import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of Service",
   description:
     "The terms governing use of OnlyBash and this website. Provided as-is, without warranty, with liability excluded to the maximum extent permitted by law.",
@@ -22,6 +23,7 @@ export default function TermsPage() {
     <div className="px-4 pb-24 pt-14 sm:px-6 sm:pt-20">
       <div className="mx-auto max-w-3xl">
         <SectionHeading
+            as="h1"
           eyebrow={`Last updated ${updated}`}
           title={
             <>
