@@ -23,7 +23,7 @@ export async function generateMetadata({
 
   return {
     title: `${guide.title} — OnlyBash guide`,
-    description: guide.description,
+    description: `${guide.description} A step-by-step guide with the settings to copy.`,
     alternates: {
       canonical: `/guides/${guide.slug}`,
       types: { "text/markdown": `/api/markdown/guides-${guide.slug}` },
