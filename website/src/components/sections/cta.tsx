@@ -12,12 +12,16 @@ export function CtaSection() {
           <LiquidGlassCard
             blur="lg"
             tint="rose"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-[2rem] px-6 py-8 sm:px-10"
+            className="rounded-[2rem] px-6 py-8 sm:px-10"
           >
-            <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.03em] text-foreground">
+            {/* The layout lives here, not on the card: LiquidGlassCard wraps
+                its children in a positioned div, so flex classes on the card
+                have no siblings to space. */}
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-12">
+            <h2 className="max-w-xl text-balance font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.03em] text-foreground">
               Give your agents a shell, not a workflow.
             </h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 lg:shrink-0">
               <Link href="/#install">
                 <LiquidGlassButton tone="accent">
                   Install <ArrowRight className="size-4" />
@@ -28,6 +32,7 @@ export function CtaSection() {
                   <BookOpen className="size-4" /> Guides
                 </LiquidGlassButton>
               </Link>
+            </div>
             </div>
           </LiquidGlassCard>
         </Reveal>
