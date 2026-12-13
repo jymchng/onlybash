@@ -551,6 +551,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if e.live() && e.TaskID != "" {
 					return m, m.stopAgent(*e)
 				}
+				if m.opts.AgentHub {
+					// `onlybash agents` has no main conversation to
+					// return to: back to the hub the session came from.
+					return m, m.openAgentHub()
+				}
 				m.viewMain()
 				return m, nil
 			}

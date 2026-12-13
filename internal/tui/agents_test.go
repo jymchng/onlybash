@@ -839,3 +839,39 @@ func TestHubReplyHidesInputCursor(t *testing.T) {
 		t.Fatalf("cursor left in the hub input while replying: %q", l)
 	}
 }
+
+// Under `onlybash agents` there is no main conversation: a session opened
+// from the hub is the conversation (as with attach), so the footer must not
+// list a `main` row that would only start a new, empty session.
+func TestAgentsCommandOpensOnlyTheSession(t *testing.T) {
+	t.Parallel()
+	o := plainOpts()
+	o.AgentHub = true
+	m := newModel(o)
+	m.width, m.height = 100, 40
+	rows := []hubSession{{SessionID: "ses_cli", TaskID: "tsk_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted}}
+	m = update(t, m, agentHubLoadedMsg{sessions: rows}, tea.KeyMsg{Type: tea.KeyEnter},
+		agentViewMsg{key: "tsk_cli", entries: []map[string]any{{"role": "assistant", "content": "cli transcript"}}})
+	if m.overlay != nil || m.viewKey != "tsk_cli" {
+		t.Fatalf("enter did not open the session: viewKey=%q", m.viewKey)
+	}
+	if rows := m.panelRows(); len(rows) != 0 {
+		t.Fatalf("panel rows = %d, want none (no main, no second copy of the session)", len(rows))
+	}
+	v := m.View()
+	if !strings.Contains(v, "cli transcript") || strings.Contains(v, "main") || strings.Contains(v, "↓ to manage") {
+		t.Fatalf("footer should show only the opened session:\n%s", v)
+	}
+	// Esc on the finished session goes back to the hub, never to a blank main.
+	m = update(t, m, keyMsg("esc"))
+	if m.viewKey != "tsk_cli" {
+		t.Fatal("esc dropped the session into an empty main conversation")
+	}
+
+	// Outside `onlybash agents`, main stays listed beside the viewed session.
+	n := agentModel()
+	n.viewAgent(subagentEntry{TaskID: "tsk_cli", SessionID: "ses_cli", AgentID: "agt_cli", Name: "onlybash-cli", State: core.TaskCompleted})
+	if rows := n.panelRows(); len(rows) != 2 || rows[0].entry != -1 {
+		t.Fatalf("chat panel rows = %+v, want main + session", rows)
+	}
+}

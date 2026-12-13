@@ -24,8 +24,16 @@ type panelRow struct {
 
 // panelRows lists the rows the panel shows: main, then live top-level agents
 // (with failed/stopped ones lingering briefly) and whichever agent is viewed.
+//
+// Under `onlybash agents` there is no main conversation: a session opened
+// from the hub is the conversation, as with `onlybash attach`, so neither a
+// `main` row (it would only start a new, empty session) nor a row for the
+// opened session itself is listed.
 func (m model) panelRows() []panelRow {
-	rows := []panelRow{{entry: -1}}
+	var rows []panelRow
+	if !m.opts.AgentHub {
+		rows = append(rows, panelRow{entry: -1})
+	}
 	now := time.Now()
 	for i, e := range m.subagents {
 		if e.Dismissed && e.TaskID != m.viewKey {
@@ -46,10 +54,10 @@ func (m model) panelRows() []panelRow {
 			rows = append(rows, panelRow{entry: i})
 		}
 	}
-	if m.viewEntry != nil && m.viewKey != "" && m.findEntry(m.viewKey) < 0 {
+	if m.viewEntry != nil && m.viewKey != "" && m.findEntry(m.viewKey) < 0 && !m.opts.AgentHub {
 		rows = append(rows, panelRow{entry: -2})
 	}
-	if len(rows) == 1 && m.viewKey == "" {
+	if len(rows) == 0 || (len(rows) == 1 && rows[0].entry == -1 && m.viewKey == "") {
 		return nil
 	}
 	return rows
@@ -167,11 +175,15 @@ func (m model) renderAgentPanel(width int) (string, []footerSpan) {
 		width = 80
 	}
 	// Window the agent rows around the selection so the panel stays compact
-	// with many agents; main is always first.
-	agents := rows[1:]
+	// with many agents; main, when listed, is always first.
+	head := 0
+	if rows[0].entry == -1 {
+		head = 1
+	}
+	agents := rows[head:]
 	start := 0
 	if len(agents) > maxPanelAgents {
-		sel := m.panelSel - 1
+		sel := m.panelSel - head
 		if sel >= maxPanelAgents {
 			start = sel - maxPanelAgents + 1
 		}
@@ -183,10 +195,10 @@ func (m model) renderAgentPanel(width int) (string, []footerSpan) {
 	if end-start > maxPanelAgents {
 		end = start + maxPanelAgents
 	}
-	visible := append([]panelRow{rows[0]}, agents[start:end]...)
+	visible := append(append([]panelRow{}, rows[:head]...), agents[start:end]...)
 	indexOf := func(k int) int {
-		if k == 0 {
-			return 0
+		if k < head {
+			return k
 		}
 		return start + k
 	}
