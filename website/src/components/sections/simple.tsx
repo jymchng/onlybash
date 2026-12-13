@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { Reveal, RevealGroup, RevealItem } from "@/components/reveal";
+import { Pager } from "@/components/pager";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { SectionHeading } from "@/components/section-heading";
 import {
@@ -126,7 +130,17 @@ function Glyph({ kind }: { kind: (typeof tools)[number]["glyph"] }) {
   }
 }
 
+const PER_PAGE = 6;
+
 export function SimpleSection() {
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(tools.length / PER_PAGE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageItems = tools.slice(
+    currentPage * PER_PAGE,
+    currentPage * PER_PAGE + PER_PAGE,
+  );
+
   return (
     <section id="tools" className="scroll-mt-28 px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-6xl">
@@ -142,11 +156,14 @@ export function SimpleSection() {
           />
         </Reveal>
 
+        {/* Keyed on the page so the reveal re-runs: the group's whileInView
+            observer fires once, so items mounted later would stay hidden. */}
         <RevealGroup
+          key={currentPage}
           className="mt-8 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
           stagger={0.04}
         >
-          {tools.map((t) => (
+          {pageItems.map((t) => (
             <RevealItem key={t.name}>
               <div data-parallax>
                 <LiquidGlassCard data-magnetic className="flex h-full flex-col p-4">
@@ -165,6 +182,15 @@ export function SimpleSection() {
             </RevealItem>
           ))}
         </RevealGroup>
+
+        <Pager
+          page={currentPage}
+          pageCount={pageCount}
+          onPage={setPage}
+          label="Tool pages"
+          total={tools.length}
+          noun="tools"
+        />
       </div>
     </section>
   );

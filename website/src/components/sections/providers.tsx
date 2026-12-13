@@ -6,7 +6,8 @@ import { providers as staticProviders } from "@/lib/providers";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { SectionHeading } from "@/components/section-heading";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { Pager } from "@/components/pager";
 import { Reveal, RevealGroup, RevealItem } from "@/components/reveal";
 
 interface ApiProvider {
@@ -172,56 +173,14 @@ export function ProvidersSection() {
           ))}
         </RevealGroup>
 
-        {list.length > PER_PAGE && (
-          <nav
-            aria-label="Provider pages"
-            className="mt-8 flex flex-wrap items-center justify-center gap-3"
-          >
-            <button
-              type="button"
-              onClick={() => setPage(Math.max(0, currentPage - 1))}
-              disabled={currentPage === 0}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3.5 py-2 text-xs text-foreground transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeft className="size-3.5" /> Previous
-            </button>
-
-            <div className="flex items-center gap-1">
-              {Array.from({ length: pageCount }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setPage(i)}
-                  aria-current={i === currentPage ? "page" : undefined}
-                  aria-label={`Page ${i + 1}`}
-                  className={cn(
-                    "grid size-8 place-items-center rounded-full font-mono text-xs transition-colors",
-                    i === currentPage
-                      ? "bg-foreground text-background"
-                      : "text-muted hover:bg-foreground/[0.05] hover:text-foreground",
-                  )}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setPage(Math.min(pageCount - 1, currentPage + 1))}
-              disabled={currentPage === pageCount - 1}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3.5 py-2 text-xs text-foreground transition-colors hover:bg-surface disabled:pointer-events-none disabled:opacity-40"
-            >
-              Next <ChevronRight className="size-3.5" />
-            </button>
-          </nav>
-        )}
-
-        {list.length > 0 && (
-          <p className="mt-3 text-center font-mono text-[11px] text-muted/70">
-            page {currentPage + 1} of {pageCount} · {list.length} shown
-          </p>
-        )}
+        <Pager
+          page={currentPage}
+          pageCount={pageCount}
+          onPage={setPage}
+          label="Provider pages"
+          total={list.length}
+          noun="shown"
+        />
 
         {list.length === 0 && (
           <p className="mt-10 text-center text-sm text-muted">
