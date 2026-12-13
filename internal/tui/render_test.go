@@ -89,7 +89,7 @@ func TestRenderStatus(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 	got = RenderStatus(plainOpts(), "Thought", 65*time.Second, 3)
-	if !strings.Contains(got, "1m05s") || !strings.Contains(got, "3 tool calls") {
+	if !strings.Contains(got, "1m 5s") || !strings.Contains(got, "3 tool calls") {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -396,5 +396,19 @@ func TestFooterHighlightsFocusedShells(t *testing.T) {
 	idle := renderFooter(o, footerState{Shells: 2}, 0)
 	if strings.Contains(idle, want) {
 		t.Fatalf("unfocused footer highlights the count:\n%q", idle)
+	}
+}
+
+// TestShortDurationSpacesUnits: "4m 58s", not "4m58s", as Claude Code.
+func TestShortDurationSpacesUnits(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		4 * time.Second:                "4s",
+		4*time.Minute + 58*time.Second: "4m 58s",
+		5 * time.Minute:                "5m 0s",
+		time.Hour + 2*time.Minute:      "1h 2m",
+	} {
+		if got := shortDuration(d); got != want {
+			t.Errorf("shortDuration(%v) = %q, want %q", d, got, want)
+		}
 	}
 }

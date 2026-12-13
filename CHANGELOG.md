@@ -11,6 +11,7 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- TUI durations put a space between units, as Claude Code: `4m 58s`, `1h 2m` (were `4m58s`, `1h02m`).
 - `CHANGELOG.md` has one section per release, rebuilt from the tags (each entry under the first release that had it). `scripts/changelog-cut.sh` moves the *Unreleased* entries under the next version before `dev` is merged into `main`, and CI publishes that section as the GitHub release notes.
 ## [0.8.71] - 2026-12-13
 

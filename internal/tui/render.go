@@ -841,7 +841,8 @@ func stripANSI(s string) string {
 // isFinalByte reports whether b terminates a CSI sequence.
 func isFinalByte(b byte) bool { return b >= 0x40 && b <= 0x7e }
 
-// shortDuration formats a duration compactly ("4s", "2m10s", "1h02m").
+// shortDuration formats a duration with a space between units, as Claude
+// Code: "4s", "4m 58s", "1h 2m".
 func shortDuration(d time.Duration) string {
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
@@ -849,11 +850,11 @@ func shortDuration(d time.Duration) string {
 	if d < time.Hour {
 		m := int(d.Minutes())
 		s := int(d.Seconds()) % 60
-		return fmt.Sprintf("%dm%02ds", m, s)
+		return fmt.Sprintf("%dm %ds", m, s)
 	}
 	h := int(d.Hours())
 	m := int(d.Minutes()) % 60
-	return fmt.Sprintf("%dh%02dm", h, m)
+	return fmt.Sprintf("%dh %dm", h, m)
 }
 
 // humanTokens formats a token count ("950", "12.4k", "1.2M").

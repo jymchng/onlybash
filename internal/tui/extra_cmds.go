@@ -160,7 +160,7 @@ func (m *model) tasksCommand() {
 		line := "shell " + s.ID + " · " + oneLine(label)
 		if s.State == "running" {
 			if !s.StartedAt.IsZero() {
-				line += " · running " + time.Since(s.StartedAt).Round(time.Second).String()
+				line += " · running " + shortDuration(time.Since(s.StartedAt))
 			}
 			running = append(running, line)
 		} else {
