@@ -11,8 +11,11 @@ version. You will get an acknowledgement within 72 hours.
 OnlyBash executes model-authored shell commands. The security boundary is the
 **executor and the budget**, not the prompt:
 
-* The default `local` executor confines commands to a per-session workspace
-  directory and rejects path escapes.
+* The default `local` executor runs a command in a per-session working directory
+  and does not confine the command's own file paths: a shell command can read
+  and write anything the daemon's user can. The working directory is confined to
+  the workspace unless the agent allows host filesystem access or the session is
+  in bypass permissions mode (which lifts that confinement too).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access inside the sandbox is disabled by default.

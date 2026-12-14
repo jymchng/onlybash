@@ -1,0 +1,70 @@
+package server
+
+import (
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/sandbox"
+)
+
+// runPermissionMode resolves the permission mode in force for a run, exactly
+// as the runtime resolves it (runtime.permissionMode + effectiveMode over the
+// config the executor builds):
+//   - the session's mode if one was set (shift+tab), else
+//   - the task's execution mode, else
+//   - permissions.defaultMode from the settings, else auto;
+//   - bypass/auto are downgraded to manual where the settings forbid them
+//     (disableBypassPermissionsMode / disableAutoMode) — this applies to every
+//     resolved mode, as effectiveMode does;
+//   - under --bare the settings files are ignored (no defaultMode, no
+//     disable flags), matching applyPermissionSettings' `if !bare` skip.
+func runPermissionMode(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
+	m := core.PermAuto
+	set := false
+	if session != nil && e != nil && e.srv != nil {
+		if sm, ok := e.srv.modes.Get(session.ID); ok && sm != "" {
+			m, set = sm, true
+		}
+	}
+	var defaultMode core.PermissionMode
+	noBypass, noAuto := false, false
+	if task != nil {
+		if !set && task.Execution.PermissionMode != "" {
+			m, set = task.Execution.PermissionMode, true
+		}
+		if task.Metadata["bare"] != "true" {
+			// applyPermissionSettings runs only without --bare; otherwise the
+			// default mode is auto and nothing is forbidden.
+			p := taskPermissionSettings(task)
+			if dm, ok := core.ParsePermissionMode(p.DefaultMode); ok && dm != "" {
+				defaultMode = dm
+			}
+			noBypass = p.DisableBypassPermissionsMode == "disable"
+			noAuto = p.DisableAutoMode == "disable"
+		}
+	}
+	if !set && defaultMode != "" {
+		m = defaultMode
+	}
+	if (m == core.PermBypass && noBypass) || (m == core.PermAuto && noAuto) {
+		return core.PermManual
+	}
+	return m
+}
+
+// sandboxPolicyFor builds the base sandbox policy for a run rooted at workdir.
+// Bypass permissions lifts the working-directory confinement along with the
+// command path scan, so AllowHostFS is forced true in that mode.
+func sandboxPolicyFor(agent *core.Agent, workdir string, mode core.PermissionMode) sandbox.Policy {
+	var sb core.SandboxConfig
+	if agent != nil {
+		sb = agent.Sandbox
+	}
+	hostFS := sb.AllowHostFS || mode == core.PermBypass
+	return sandbox.Policy{
+		Workspace:   workdir,
+		Network:     sb.Network,
+		AllowHostFS: hostFS,
+		PidsLimit:   sb.PidsLimit,
+		AllowedEnv:  sb.AllowedEnv,
+		Config:      sb,
+	}
+}

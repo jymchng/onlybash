@@ -84,9 +84,12 @@ func NewWorkspace(root, sessionID string) (*Workspace, error)
 ### sandbox
 
 * `Local` runs `/bin/sh -c` with `exec.CommandContext`, sets `Dir` inside the
-  workspace, uses a process group so timeouts kill children, caps output at
-  `MaxOutput` (truncate, set `Truncated`), and enforces the policy: absolute
-  paths outside the workspace are rejected unless `AllowHostFS`.
+  workspace, uses a process group so timeouts kill children and caps output at
+  `MaxOutput` (truncate, set `Truncated`). It no longer scans command arguments
+  for absolute paths outside the workspace — bash can read and write any host
+  path the daemon can. The working directory is still confined to the workspace
+  unless `AllowHostFS` (forced on in bypass permissions mode). `Docker` keeps
+  full workspace confinement.
 * `Docker` runs `docker run --rm -i -v <workspace>:/workspace -w /workspace`
   with `--cpus`, `--memory`, `--pids-limit`, and `--network none` when network
   is disabled. Returns an error at construction if `docker` is absent.
