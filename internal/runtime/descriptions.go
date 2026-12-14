@@ -37,6 +37,11 @@ const transcriptDescription = `Read or change your working memory, the transcrip
 - view reads it back; append adds a note; replace rewrites it with the entries you give; prune shrinks it to max_bytes.
 - Use it to keep what matters as the run grows: record decisions and findings, and prune or summarise what no longer matters. The runtime checkpoints its own state separately, so editing the transcript loses nothing the runtime needs.`
 
+const todoDescription = `Record and update the task list, the plan of record for the work.
+- Each call sends the full list, replacing the previous one: keep unstarted items pending, the one you are on in_progress, and finished ones completed. At most one item is in_progress at a time.
+- Give each item content in the imperative ("Run the tests") and, for the in_progress item, its activeForm in the present continuous ("Running the tests").
+- The user sees the list in their terminal, so it is how you show what you are doing and how far along you are. Use it for work with several steps; the list persists across turns.`
+
 const taskDescription = `Start a subagent on a self-contained task. It runs in the background: the call returns at once and its answer arrives as a task notification when it finishes.
 - agent_id names an existing agent (id or name), or gives a short name to a new subagent, which gets your model, tools, sandbox and permission mode.
 - The subagent does not see this conversation. Give it everything in input: the goal, the paths and findings it needs, the constraints, and what to report back.

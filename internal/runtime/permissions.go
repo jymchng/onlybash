@@ -638,6 +638,8 @@ func claudeToolName(tool string) string {
 		return "WebFetch"
 	case "web_search":
 		return "WebSearch"
+	case "todo_write":
+		return "TodoWrite"
 	}
 	return tool
 }

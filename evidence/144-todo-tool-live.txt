@@ -1,0 +1,38 @@
+# P56: todo_write tool with TUI progress, live via localhost:4000 / gpt-6-luna, 2026-12-14
+# onlybash chat, ONLYBASH_HOME=/tmp/obtodo-home, provider gw -> http://localhost:4000, project /tmp/obtodo-proj
+
+## 1. During the turn: the checklist above the composer, updating in place
+```
+Todos (1/3)
+■ Read main.go
+▸ Running go vet
+□ Write NOTES.md
+```
+
+## 2. Turn summary line gains '· N/M todos'
+```
+Thought for 1m 1s, listed 1 directory, ran 6 shell commands, used 5 tools · 3 failed · 3/3 todos
+```
+
+## 3. Persisted to <session>/memory/todo.json and carried into the next turn's prompt
+```json
+[
+  {
+    "content": "Read main.go",
+    "status": "completed"
+  },
+  {
+    "content": "Run go vet",
+    "status": "completed"
+  },
+  {
+    "content": "Write NOTES.md",
+    "status": "completed"
+  }
+]```
+# The next turn, asked to restate its todo list (no tool call), answered from the prompt's '## Task list':
+```
+● - [completed] Read main.go
+  - [completed] Run go vet
+  - [completed] Write NOTES.md
+```

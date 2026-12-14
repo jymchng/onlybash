@@ -143,6 +143,8 @@ func ruleCovers(name, tool string) bool {
 		return tool == "web_fetch"
 	case "WebSearch":
 		return tool == "web_search"
+	case "TodoWrite":
+		return tool == "todo_write"
 	}
 	return strings.EqualFold(name, tool)
 }
