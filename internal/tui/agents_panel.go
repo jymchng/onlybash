@@ -527,9 +527,14 @@ func (m *model) postToAgentTurn(sessionID, text string) tea.Cmd {
 			// No turn is running there after all: send it as a follow-up.
 			return agentFollowUpMsg{sessionID: sessionID, text: text}
 		}
-		return nil
+		// Posted: show it under the child's conversation as queued until its
+		// user.message event marks it read (parity with main).
+		return agentPostedMsg{sessionID: sessionID, id: id, text: text}
 	}
 }
+
+// agentPostedMsg confirms a prompt was queued on the viewed agent's turn.
+type agentPostedMsg struct{ sessionID, id, text string }
 
 // agentFollowUpMsg is a message the viewed subagent's turn could not take
 // mid-run; it becomes a follow-up task.

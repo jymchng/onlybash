@@ -46,8 +46,13 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.MachineID == "" {
 		t.Fatal("MachineID must not be empty")
 	}
-	if cfg.DefaultExecution.MaxBudgetUSD <= 0 {
-		t.Fatalf("default budget: %+v", cfg.DefaultExecution)
+	// No limit by default: every budget is unlimited (0) unless explicitly set.
+	d := cfg.DefaultExecution
+	if d.MaxBudgetUSD != 0 || d.MaxTokens != 0 || d.MaxTurns != 0 || d.MaxRuntimeSec != 0 {
+		t.Fatalf("default execution should be unlimited, got %+v", d)
+	}
+	if d.MaxToolOutput <= 0 {
+		t.Fatalf("per-tool output cap should stay set: %+v", d)
 	}
 }
 

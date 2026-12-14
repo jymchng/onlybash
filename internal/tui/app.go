@@ -901,6 +901,20 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						}
 					}
 					m.view.replay.apply(msg.tasks)
+					// A prompt the child's turn has now read appears in its
+					// conversation; drop it from the queued block (parity with
+					// main, where the user.message event does this).
+					var readIDs []string
+					for _, t := range msg.tasks {
+						for _, ev := range t.Events {
+							if ev.Type == "user.message" {
+								readIDs = append(readIDs, anyStrings(ev.Data["ids"])...)
+							}
+						}
+					}
+					if len(readIDs) > 0 {
+						m.clearAgentPending(readIDs)
+					}
 				}
 				if msg.goalRead {
 					m.applyRemoteGoal(goalRemoteMsg{session: msg.session, goal: msg.goal})
@@ -920,6 +934,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case agentActionMsg:
 		return m, m.applyAgentAction(msg)
+
+	case agentPostedMsg:
+		// A prompt was accepted by the viewed agent's running turn: show it
+		// as queued until the child's user.message event marks it read.
+		m.addAgentPending(msg.id, msg.text)
+		return m, nil
 
 	case agentFollowUpMsg:
 		// The viewed subagent's turn ended before it took a mid-turn

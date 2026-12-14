@@ -27,6 +27,11 @@ type agentView struct {
 	// replay draws the session with the main conversation's renderer
 	// (agents_replay.go); entries are the fallback when it has no tasks.
 	replay *agentReplay
+	// pending are prompts posted to this agent's running turn that it has
+	// not read yet (POST /v1/sessions/{id}/messages). They draw under the
+	// conversation with the same "Queued · ctrl+x ctrl+s to send now" block
+	// main shows, until the child's user.message event marks them read.
+	pending []postedMsg
 }
 
 // agentViewMsg carries a fetched transcript.
@@ -136,6 +141,9 @@ func (m model) agentViewBody(width int) string {
 	if v != nil && v.replay != nil && len(v.replay.order) > 0 {
 		// The main conversation's own renderer, fed the agent's events.
 		b.WriteString(v.replay.view(m).conversationBody())
+		// Prompts posted to the child's turn and not yet read draw under it,
+		// exactly as main draws its queue.
+		b.WriteString(m.renderAgentPending())
 		b.WriteString(strings.Join(m.viewNotes, ""))
 		return b.String()
 	}
