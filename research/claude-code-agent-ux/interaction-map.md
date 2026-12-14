@@ -75,6 +75,17 @@ are in `screenshots/` (`cc-*` for Claude Code, `evra-*` for EVRA,
   open · esc to return · ctrl+c twice to exit and end it"). Groups Needs input
   / Working / Completed with explanations, a new-session prompt, and the
   footer `? for shortcuts`. `?` (cc-23) shows the shortcut grid.
+* **A session opened from the hub is its own conversation, not a subagent of
+  `main`.** In the hub the operator's own session is the row `✻ current
+  session` (cc-22); opening any session enters *that* session's transcript.
+  It does not render `› From main` and it does not list a `main` row under
+  the transcript the way a subagent's view does (cc-08, cc-14: those are a
+  *child* subagent spawned by main, which does show `› From main` and the
+  `◯ main` row). Onlybash's `onlybash agents` matched this (P70), but the
+  **in-chat** hub (← in `onlybash`) still showed `› From main` and a `main`
+  row for a backgrounded session reopened from it — fixed in P80 by marking
+  the hub-opened entry (`subagentEntry.HubSession`) and applying the same
+  origin line and panel-row rules for it.
 
 ## EVRA equivalents (after implementation)
 

@@ -51,6 +51,19 @@ Before changing anything, read:
   the guide too.
 * **Respect budgets.** Every model call and tool call must update the resource
   meter and honour cancellation, deadline, token and cost limits.
+* **Record findings and discoveries about Claude Code.** Whenever you study
+  Claude Code — its TUI, CLI, behaviour, files, screenshots, error messages —
+  write down what you found (what it does, the exact text/behaviour, the
+  capture or reference) in the repository as soon as you learn it: in
+  `research/claude-code-agent-ux/` for TUI/agent behaviour, in
+  `research/claude-code-cli/` for CLI/print mode, or the relevant
+  `research/claude-code-settings/` for settings and env vars, and raw
+  captures under `research/claude-code-agent-ux/screenshots/` when you take
+  any. Findings are evidence
+  for parity decisions (P36; see `docs/tui.md`), so do not leave them only in
+  a conversation — write them down and commit them with the work. `ANSWERS.md`
+  gets the questions/answers, `PROGRESS.md` the outcome, and `research/` the
+  observation itself.
 
 ## Conventions
 

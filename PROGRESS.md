@@ -445,3 +445,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Updated `TestDefaultExecutionConfig`, `TestLoadDefaults`, `TestPrintBudgetPreservesAgentLimits` to the unlimited default.
 - Live (`evidence/148-no-default-limits.txt`, gpt-6-luna via localhost:4000): a normal main turn's `/v1/tasks/{id}` execution is `max_tokens/max_turns/max_runtime/max_budget = 0`.
 - Open: release pending.
+
+### 2026-12-14 — P80: a hub-opened session view is its own conversation (no From main / main row)
+
+- Owner: after backgrounding session A, then B, reopening A from the agents hub showed `› From main` on top and a `main` row in the footer — not Claude Code behaviour.
+- Cause: `agents_hub.go` builds a `subagentEntry` for a hub-opened session; `agentViewBody` chose `› Session` only when `e.TaskID == "" || m.opts.AgentHub`, and `panelRows` prepended the `main` row unless `m.opts.AgentHub`. A backgrounded session has a real TaskID, so in normal chat (`AgentHub=false`) it fell through to the subagent look. P70 fixed only the `onlybash agents` mode.
+- Fix: `subagentEntry.HubSession` (set only in the hub-open path); `agentViewBody` uses `› Session <id>` for it; `panelRows` treats it as a session view (no `main` row, no separate session row). A delegated subagent is unchanged (still `› From main`, `main` row).
+- Tests: `TestChatHubSessionOpensAsOwnConversation`, `TestPanelSubagentStillFromMain`; existing `TestAgentsCommandOpensOnlyTheSession` still passes.
+- Findings: recorded in `research/claude-code-agent-ux/interaction-map.md` (E5 note; evidence cc-08/cc-72). AGENTS.md gained the rule to record Claude Code findings in `research/`.

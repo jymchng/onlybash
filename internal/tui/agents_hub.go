@@ -469,7 +469,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		e := subagentEntry{
-			Directory: h.Directory, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), SessionID: h.SessionID,
+			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), SessionID: h.SessionID,
 			Brief: h.Brief, State: h.State, Started: h.Started, Finished: h.Finished, Error: h.Error,
 		}
 		if e.Name == "" {

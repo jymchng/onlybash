@@ -45,7 +45,11 @@ const (
 
 // subagentEntry is one delegated child task as the TUI knows it.
 type subagentEntry struct {
-	Directory    string // originating project for a session opened from the hub
+	Directory string // originating project for a session opened from the hub
+	// HubSession marks a conversation opened from the agents hub: it is its
+	// own session, not a subagent of "main", so the view shows "› Session
+	// <id>" (not "› From main") and the panel does not list a "main" row.
+	HubSession   bool
 	TaskID       string
 	ParentTaskID string
 	AgentID      string
