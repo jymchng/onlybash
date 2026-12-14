@@ -447,6 +447,8 @@ func toolDisplayName(name string) string {
 		return "Fetch"
 	case "send_message":
 		return "SendMessage"
+	case "todo_write":
+		return "TodoWrite"
 	case "web_search":
 		return "Web Search"
 	case "kill_shell":

@@ -183,6 +183,7 @@ type model struct {
 	errNext         int            // last error marker id handed out
 	expandedErrs    map[int]bool   // errors ctrl+o expanded in place
 	ctrlOErr        bool           // ctrl+o expands errors when one is newer than any tool group or agent
+	todos           []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	commandStart    time.Time
 	agents          int // live session count for the footer badge
 	stashedShell    bool
@@ -1178,6 +1179,7 @@ func (m *model) startTurn() {
 	m.toolNames = nil
 	m.toolActs = nil
 	m.actIndex = map[string]int{}
+	m.todos = nil // the agent re-records its list each turn
 	if m.taskID != "" {
 		m.lastTaskID = m.taskID
 	}
@@ -1462,6 +1464,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.readUsage(ev)
 	case "task.progress", "memory.updated":
 		m.readUsage(ev)
+	case "todo.updated":
+		m.applyTodo(ev)
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -1567,6 +1571,12 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		m.sessTools[a.Name]++
 	}
 	summary := TurnSummary(m.toolActs)
+	if done, total := m.todoCounts(); total > 0 {
+		if summary != "" {
+			summary += " · "
+		}
+		summary += fmt.Sprintf("%d/%d todos", done, total)
+	}
 	m.history = append(m.history,
 		RenderStatusSummary(m.opts, "Thought", elapsed, summary)+
 			RenderAssistant(m.opts, output, m.contentWidth())+
@@ -1734,6 +1744,9 @@ func (m model) layout() (string, []footerSpan) {
 	}
 	if m.viewKey == "" && m.animationVisible() {
 		status := m.liveView()
+		if block := RenderTodoBlock(m.opts, m.todos); block != "" {
+			status += block
+		}
 		spans = shiftSpans(spans, strings.Count(status, "\n"))
 		return m.layoutBottom(status+bottom.String(), spans)
 	}

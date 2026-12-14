@@ -371,10 +371,16 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 ## Event types
 
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
-`tool.end`, `memory.updated`, `artifact.created`, `approval.required`,
-`task.checkpoint`, `task.completed`, `task.failed`, `task.cancelled`,
-`model.fallback`, `context.usage`,
+`tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
+`approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
+`task.cancelled`, `model.fallback`, `context.usage`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`.
+
+`todo.updated` says the agent recorded a `todo_write` list. `todos` is the
+full list (`content`, `status` — `pending`, `in_progress` or `completed` —
+and `activeForm`), `count` and `completed` are totals, and `in_progress`
+names the current item. Each call replaces the list whole; clients draw it
+in place.
 
 `user.message` says the turn read messages posted to
 `/v1/sessions/{id}/messages`: `ids` and `texts`, in order.

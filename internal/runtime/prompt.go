@@ -49,6 +49,9 @@ type PromptContext struct {
 	// ExtraDirs are absolute folders outside the workspace the file tools
 	// may use (--add-dir, permissions.additionalDirectories).
 	ExtraDirs []string
+	// Todos is the task list the model last recorded (todo_write), carried
+	// from earlier turns so it survives a new turn or a compaction.
+	Todos []TodoItem
 }
 
 // BuildSystemPrompt renders the system prompt. Its sections follow the
@@ -138,6 +141,24 @@ func BuildSystemPrompt(p PromptContext) string {
 		fmt.Fprintf(&b, "%s is editable working memory, not operational state. You may append to it, replace it, or prune and summarise entries that no longer matter; the infrastructure checkpoints state independently.\n", p.TranscriptPath)
 	} else {
 		b.WriteString("The transcript is editable working memory. You may append to it, replace it, or prune and summarise it; the infrastructure checkpoints state independently.\n")
+	}
+	if len(p.Todos) > 0 {
+		b.WriteString("\n## Task list\n")
+		b.WriteString("Your current todo list, carried from earlier turns:\n")
+		for _, t := range p.Todos {
+			label := "pending"
+			switch t.Status {
+			case TodoInProgress:
+				label = "in progress"
+			case TodoCompleted:
+				label = "completed"
+			}
+			line := t.Content
+			if t.Status == TodoInProgress && t.ActiveForm != "" {
+				line = t.ActiveForm
+			}
+			fmt.Fprintf(&b, "- [%s] %s\n", label, line)
+		}
 	}
 
 	b.WriteString("\n## Budget\n")
