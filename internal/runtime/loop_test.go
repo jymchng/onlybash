@@ -1433,3 +1433,39 @@ func TestFileToolsHiddenFromModel(t *testing.T) {
 		}
 	}
 }
+
+// TestUnlimitedExecutionNoBudget: an Unlimited config never breaches tokens,
+// cost, turns or wall time, so a long subagent run is not cut off. The
+// executor's effectiveExecution also clears the default limits for it.
+func TestUnlimitedExecutionNoBudget(t *testing.T) {
+	t.Parallel()
+	start := time.Unix(1000, 0)
+	m := runtime.NewMeter(core.ExecutionConfig{Unlimited: true}, start)
+	// A huge usage, and a time far past any default 1h window.
+	if err := m.Add(model.Usage{InputTokens: 50_000_000, OutputTokens: 10_000_000}, model.Pricing{InputPerMTok: 100, OutputPerMTok: 100}, start.Add(48*time.Hour)); err != nil {
+		t.Fatalf("unlimited meter breached: %v", err)
+	}
+	for i := 0; i < 1000; i++ {
+		if err := m.ReserveTurn(); err != nil {
+			t.Fatalf("turn %d: unlimited meter capped turns: %v", i, err)
+		}
+	}
+}
+
+// TestEffectiveExecutionUnlimited: an Unlimited task config reaches the run's
+// effective execution with every limit cleared, even though Defaults and the
+// parent budget would otherwise refill them.
+func TestEffectiveExecutionUnlimited(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t, textTurn("done", model.Usage{}))
+	run.cfg.Task.Execution = core.ExecutionConfig{Unlimited: true, MaxTokens: 0, MaxTurns: 0, MaxRuntimeSec: 0, MaxBudgetUSD: 0}
+	run.cfg.Execution = core.ExecutionConfig{MaxTokens: 1_000_000, MaxTurns: 50, MaxRuntimeSec: 3600, MaxBudgetUSD: 100}
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	// The run must not have failed with a budget breach; a completed run is
+	// enough (the harness fails the run on ErrBudgetExceeded).
+	if run.cfg.Task.State != core.TaskCompleted {
+		t.Fatalf("state = %s", run.cfg.Task.State)
+	}
+}

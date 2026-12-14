@@ -286,10 +286,22 @@ func sortedKeys(m map[string]any) []string {
 }
 
 func writeBudget(b *strings.Builder, res core.Resources, approval string) {
-	limit := time.Duration(res.MaxRuntime) * time.Second
-	remaining := limit - time.Duration(res.ElapsedSec)*time.Second
-	fmt.Fprintf(b, "Remaining: %d tokens, $%.4f spend, %s wall time.\n",
-		res.MaxTokens-res.UsedTokens, res.MaxCost-res.UsedCost, formatDuration(remaining))
+	// A zero limit means unlimited (a delegated subagent carries no budget);
+	// never print a negative "remaining" that would tell the model it is out
+	// of budget and make it refuse work.
+	tokens := "unlimited"
+	if res.MaxTokens > 0 {
+		tokens = fmt.Sprintf("%d", res.MaxTokens-res.UsedTokens)
+	}
+	spend := "unlimited"
+	if res.MaxCost > 0 {
+		spend = fmt.Sprintf("$%.4f", res.MaxCost-res.UsedCost)
+	}
+	wall := "unlimited"
+	if res.MaxRuntime > 0 {
+		wall = formatDuration(time.Duration(res.MaxRuntime)*time.Second - time.Duration(res.ElapsedSec)*time.Second)
+	}
+	fmt.Fprintf(b, "Remaining: %s tokens, %s spend, %s wall time.\n", tokens, spend, wall)
 	switch approval {
 	case core.ApprovalAlways:
 		b.WriteString("Approval policy: always. Actions are submitted for human approval before they run; a denial returns a tool result explaining why, and you may choose another approach.\n")
@@ -298,8 +310,8 @@ func writeBudget(b *strings.Builder, res core.Resources, approval string) {
 	default:
 		b.WriteString("Approval policy: sensitive. Destructive commands (such as rm -rf or sudo), writes outside the workspace and network use when disabled are submitted for human approval. A denial returns a tool result explaining why, and you may choose another approach.\n")
 	}
-	if res.MaxCost > 0 {
-		fmt.Fprintf(b, "Hard limits: %d tokens, $%.2f, %s.\n", res.MaxTokens, res.MaxCost, formatDuration(limit))
+	if res.MaxCost > 0 && res.MaxTokens > 0 && res.MaxRuntime > 0 {
+		fmt.Fprintf(b, "Hard limits: %d tokens, $%.2f, %s.\n", res.MaxTokens, res.MaxCost, formatDuration(time.Duration(res.MaxRuntime)*time.Second))
 	}
 }
 

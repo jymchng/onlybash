@@ -268,3 +268,18 @@ func TestPromptListsExtraDirs(t *testing.T) {
 		t.Fatal("extra folder not stated")
 	}
 }
+
+// TestPromptUnlimitedBudget: a subagent with no budget shows "unlimited",
+// never a negative remainder that would make the model refuse to work.
+func TestPromptUnlimitedBudget(t *testing.T) {
+	t.Parallel()
+	ctx := promptContext(core.ModeAutonomous)
+	ctx.Budget = core.Resources{} // every limit 0 = unlimited
+	prompt := runtime.BuildSystemPrompt(ctx)
+	if !strings.Contains(prompt, "Remaining: unlimited tokens, unlimited spend, unlimited wall time.") {
+		t.Fatalf("unlimited budget not rendered as unlimited:\n%s", prompt)
+	}
+	if strings.Contains(prompt, "tokens, $0.0000") || strings.Contains(prompt, "Hard limits") {
+		t.Fatalf("unlimited budget leaked finite/negative wording:\n%s", prompt)
+	}
+}
