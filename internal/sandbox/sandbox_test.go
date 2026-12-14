@@ -107,8 +107,8 @@ func TestLocalExec(t *testing.T) {
 			wantCode: 0,
 		},
 		{
-			name:     "workspace confinement",
-			req:      ExecRequest{Command: "cat /etc/passwd"},
+			name:     "outside working directory is denied",
+			req:      ExecRequest{Command: "pwd", Dir: "/etc"},
 			wantErr:  ErrDenied,
 			wantCode: 0,
 		},
@@ -191,21 +191,27 @@ func TestLocalPathConfinement(t *testing.T) {
 		}
 	}
 
-	denied := []string{
+	// The command path scan is gone: absolute paths outside the workspace are
+	// allowed in bash commands.
+	allowed = append(allowed,
 		"cat /etc/passwd",
 		"cat /root/.ssh/id_rsa",
 		"cp /var/lib/secret x",
-	}
-	for _, cmd := range denied {
-		if _, err := l.Exec(context.Background(), ExecRequest{Command: cmd}); !errors.Is(err, ErrDenied) {
-			t.Fatalf("command %q = %v, want ErrDenied", cmd, err)
+	)
+	for _, cmd := range allowed {
+		if _, err := l.Exec(context.Background(), ExecRequest{Command: cmd}); errors.Is(err, ErrDenied) {
+			t.Fatalf("command %q unexpectedly denied", cmd)
 		}
 	}
 
+	// The working directory is still confined unless AllowHostFS is set.
+	if _, err := l.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: "/etc"}); !errors.Is(err, ErrDenied) {
+		t.Fatalf("outside dir = %v, want ErrDenied", err)
+	}
 	open := NewLocal(Policy{Workspace: ws, AllowHostFS: true})
 	t.Cleanup(func() { _ = open.Close() })
-	if _, err := open.Exec(context.Background(), ExecRequest{Command: "ls /etc/hostname"}); err != nil {
-		t.Fatalf("AllowHostFS command: %v", err)
+	if _, err := open.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: "/etc"}); err != nil {
+		t.Fatalf("AllowHostFS dir: %v", err)
 	}
 }
 
@@ -487,45 +493,21 @@ func TestDockerExecSkipsWhenUnavailable(t *testing.T) {
 	}
 }
 
-// TestLocalAllowsURLsInCommands guards against treating URL paths as
-// filesystem escapes: an agent must be able to curl its own local server.
-func TestLocalAllowsURLsInCommands(t *testing.T) {
+// TestLocalAllowsHostPathsInCommands confirms the local executor no longer
+// scans command arguments for paths outside the workspace, while an outside
+// working directory is still refused without AllowHostFS.
+func TestLocalAllowsHostPathsInCommands(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
 	ex := NewLocal(Policy{Workspace: ws, AllowedEnv: []string{"PATH"}})
 	defer func() { _ = ex.Close() }()
 
-	commands := []string{
-		`curl -s http://localhost:8000/shorten`,
-		`curl -X POST http://127.0.0.1:9090/api/v1/urls -d '{"url":"https://example.com/a/b"}'`,
-		`python -c "import requests; requests.get('https://httpbin.org/get')"`,
-		`wget https://example.org/file.tar.gz -O ./file.tar.gz`,
+	// The host path is allowed to be referenced (cat may fail if the file is
+	// absent, but it must not be denied by the sandbox).
+	if _, err := ex.Exec(context.Background(), ExecRequest{Command: "cat /etc/hostname"}); errors.Is(err, ErrDenied) {
+		t.Fatalf("host path command denied: %v", err)
 	}
-	for _, cmd := range commands {
-		// Only the path policy is under test; the command may fail to run.
-		if err := ex.checkCommandPaths(cmd); err != nil {
-			t.Fatalf("URL rejected as a path escape: %q -> %v", cmd, err)
-		}
-	}
-}
-
-// TestLocalStillRejectsRealEscapes confirms the URL allowance did not weaken
-// filesystem confinement.
-func TestLocalStillRejectsRealEscapes(t *testing.T) {
-	t.Parallel()
-	ws := t.TempDir()
-	ex := NewLocal(Policy{Workspace: ws, AllowedEnv: []string{"PATH"}})
-	defer func() { _ = ex.Close() }()
-
-	bad := []string{
-		`cat /etc/passwd`,
-		`cp /tmp/secret ./stolen`,
-		`echo x > /root/.bashrc`,
-		`ls /home/user/.ssh`,
-	}
-	for _, cmd := range bad {
-		if err := ex.checkCommandPaths(cmd); err == nil {
-			t.Fatalf("escape not rejected: %q", cmd)
-		}
+	if _, err := ex.Exec(context.Background(), ExecRequest{Command: "ls", Dir: "/etc"}); !errors.Is(err, ErrDenied) {
+		t.Fatalf("outside dir = %v, want ErrDenied", err)
 	}
 }

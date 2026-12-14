@@ -60,8 +60,10 @@ migrate.
 
 **Autonomy is bounded by infrastructure, not by prompting.** The model may pick
 tools, write scripts, choose timeouts and prune its transcript. It cannot exceed
-CPU/memory limits, escape the workspace, reach the network when disabled, or
-spend past its budget. Those are enforced by the executor and the meter.
+CPU/memory limits, reach the network when disabled, or spend past its budget.
+The Docker executor still confines paths to the workspace; the local executor
+no longer scans bash commands for host paths (only the working directory is
+confined, unless bypass permissions mode or `AllowHostFS` lifts it). Those are enforced by the executor and the meter.
 
 **Memory is not operational state.** `transcript.json` is model-editable working
 memory. Task state, permissions, checkpoints and artifact references live in the
@@ -123,7 +125,10 @@ The same external API serves all three; only the runtime's scaffolding differs.
 
 ## Security boundaries
 
-* Per-session workspace directory; no host filesystem by default.
+* Per-session workspace directory. The local executor confines the working
+  directory to it but does not scan bash command arguments for host paths;
+  bypass permissions mode lifts the directory confinement. The Docker executor
+  confines paths to the workspace.
 * Docker executor with CPU, memory and PID limits, network on/off.
 * Environment allow-list; no inherited credentials.
 * Token, cost, runtime and turn budgets enforced by the meter.

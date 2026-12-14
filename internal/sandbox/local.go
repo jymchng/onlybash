@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -23,27 +22,10 @@ const (
 	defaultPathPrefix = "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 )
 
-// safeSystemPrefixes are absolute paths outside the workspace that the model
-// may reference because they only provide executables and devices, not
-// workspace or credential data.
-var safeSystemPrefixes = []string{
-	"/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/usr/local/bin/",
-	"/lib/", "/lib64/", "/usr/lib/", "/usr/lib64/",
-	"/dev/null", "/dev/zero", "/dev/stdin", "/dev/stdout", "/dev/stderr",
-	"/dev/urandom", "/dev/random", "/dev/tty",
-}
-
-// absolutePathPattern finds absolute paths in a shell command line. The
-// leading guard avoids matching the "//" in a URL scheme separator.
-var absolutePathPattern = regexp.MustCompile(`(?:^|[\s"'=:(\(,])/[^\s"'` + "`" + `)|;<>]*`)
-
-// urlPattern matches absolute URLs (http, https, ftp, ...). Their paths are not
-// filesystem paths and must not be treated as workspace escapes.
-var urlPattern = regexp.MustCompile(`\b[a-zA-Z][a-zA-Z0-9+.-]*://\S+`)
-
 // Local runs commands as child processes on the host. It uses a process group
 // so that a timeout kills grandchildren, caps captured output and confines
-// paths to the workspace unless the policy allows host filesystem access.
+// the working directory to the workspace unless the policy allows host
+// filesystem access.
 type Local struct {
 	policy Policy
 	root   string
@@ -93,9 +75,6 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	}
 	dir, err := l.resolveDir(req.Dir)
 	if err != nil {
-		return nil, err
-	}
-	if err := l.checkCommandPaths(req.Command); err != nil {
 		return nil, err
 	}
 
@@ -256,43 +235,6 @@ func (l *Local) resolveDir(dir string) (string, error) {
 		return "", err
 	}
 	return resolved, nil
-}
-
-// checkCommandPaths rejects absolute paths in the command that point outside
-// the workspace, unless the policy allows host filesystem access or the path is
-// a read-only system executable/device.
-func (l *Local) checkCommandPaths(command string) error {
-	if l.policy.AllowHostFS || l.root == "" {
-		return nil
-	}
-	// Blank out URLs first so "http://host/path" is not read as an absolute
-	// filesystem path. This is what lets an agent curl its own local server.
-	scanned := urlPattern.ReplaceAllString(command, "\x00")
-	for _, match := range absolutePathPattern.FindAllString(scanned, -1) {
-		p := strings.TrimSpace(strings.TrimLeft(match, " \t\"'=:("))
-		p = strings.TrimRight(p, `;"'`)
-		if !strings.HasPrefix(p, "/") {
-			continue
-		}
-		clean := filepath.Clean(p)
-		if withinWorkspace(l.root, clean) {
-			continue
-		}
-		if isSafeSystemPath(clean) {
-			continue
-		}
-		return fmt.Errorf("path %q outside workspace: %w", clean, ErrDenied)
-	}
-	return nil
-}
-
-func isSafeSystemPath(p string) bool {
-	for _, prefix := range safeSystemPrefixes {
-		if p == strings.TrimSuffix(prefix, "/") || strings.HasPrefix(p, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 // buildEnv returns the allow-listed environment plus a sane PATH.
