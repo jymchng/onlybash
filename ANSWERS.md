@@ -169,3 +169,9 @@ routing to it was verified. Guide:
 **Asked:** "REMOVE ALL WHAT SO EVER FUCKING LIMITS AND BUDGET" — after a main-conversation run died with "budget exceeded: tokens 2112695/2000000", which is the default main-agent budget.
 
 **Answer:** The default execution config no longer caps anything — tokens, cost, turns and wall time are all unlimited (0), for the main agent and subagents alike; only the per-tool result cap (64 KiB) remains, because it bounds a single tool output rather than the run. A run without a budget still loads its memory files (fixed `memoryPromptLimit`). Caps are opt-in via `--max-turns`, `--max-budget-usd`, or execution limits in settings. Tests updated; live `evidence/148-no-default-limits.txt` shows a main turn's execution all zeros. Requirement P79.
+
+## 2026-12-14 — Reopening a backgrounded session from the hub (P80)
+
+**Asked:** after creating session A and backgrounding it, then session B and backgrounding it, going back to A from the hub showed `› From main` and a `main` row in the footer — not Claude Code behaviour.
+
+**Answer:** A session opened from the agents hub is its own conversation in Claude Code (no `› From main`, no `main` row); a subagent delegated by main is what shows `› From main`. OnlyBash fixed this for `onlybash agents` (P70) but not for the hub opened with `←` inside `onlybash`: a backgrounded session has a real task id, so it fell through to the subagent view. Hub-opened entries are now marked (`subagentEntry.HubSession`) and get the same origin line and panel rules; a delegated subagent still reads `› From main`. Tests `TestChatHubSessionOpensAsOwnConversation`, `TestPanelSubagentStillFromMain`. Requirement P80; finding in `research/claude-code-agent-ux/interaction-map.md`.

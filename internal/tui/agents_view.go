@@ -131,8 +131,8 @@ func (m model) agentViewBody(width int) string {
 	}
 	var b strings.Builder
 	origin := "› From main"
-	if e.TaskID == "" || m.opts.AgentHub {
-		// Opened from `onlybash agents`: the session is the conversation,
+	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
+		// Opened from the agents hub: the session is the conversation,
 		// it did not come from a main one.
 		origin = "› Session " + e.SessionID
 	}

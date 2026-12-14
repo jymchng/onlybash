@@ -986,3 +986,60 @@ func TestTypingToEndingSubagentFallsBack(t *testing.T) {
 		t.Fatalf("expected a follow-up task after 409, got %d", got)
 	}
 }
+
+// Opening a backgrounded session from the in-chat agents hub (←) shows it as
+// its own conversation — `› Session <id>` and no `main` row — exactly like
+// `onlybash agents`, not as a subagent of main.
+func TestChatHubSessionOpensAsOwnConversation(t *testing.T) {
+	t.Parallel()
+	m := agentModel() // AgentHub false: normal `onlybash` chat
+	m.width, m.height = 100, 40
+	rows := []hubSession{
+		{Current: true, SessionID: "ses_me", State: core.TaskCompleted},
+		{SessionID: "ses_a", TaskID: "t_a", AgentID: "agt_a", Name: "onlybash-cli", Directory: "/root/python_projects/agt", State: core.TaskCompleted, Brief: "session A"},
+		{SessionID: "ses_b", TaskID: "t_b", AgentID: "agt_b", Name: "onlybash-cli", Directory: "/root/python_projects/agt", State: core.TaskCompleted, Brief: "session B"},
+	}
+	m = update(t, m, agentHubLoadedMsg{sessions: rows})
+	for i, idx := range m.overlay.flat() {
+		if m.overlay.sessions[idx].SessionID == "ses_a" {
+			m.overlay.sel = i
+		}
+	}
+	m = update(t, m, keyMsg("enter"))
+	if m.viewKey != "t_a" {
+		t.Fatalf("enter did not open session A: viewKey=%q", m.viewKey)
+	}
+	if rows := m.panelRows(); len(rows) != 0 {
+		t.Fatalf("panel rows = %+v, want none (no main, no session row)", rows)
+	}
+	body := stripANSI(m.agentViewBody(m.width))
+	if !strings.HasPrefix(body, "› Session ses_a\n") {
+		t.Fatalf("origin = %q, want › Session ses_a", strings.SplitN(body, "\n", 2)[0])
+	}
+	view := stripANSI(m.View())
+	if strings.Contains(view, "From main") || strings.Contains(view, "◯ main") {
+		t.Fatalf("hub session shown as a subagent of main:\n%s", view)
+	}
+}
+
+// A real subagent (delegated child) viewed in the panel still reads
+// `› From main` with the `main` row, so the fix does not over-broaden.
+func TestPanelSubagentStillFromMain(t *testing.T) {
+	t.Parallel()
+	m := agentModel(running("t1", "alpha", "a"))
+	m.width, m.height = 100, 40
+	m = update(t, m, keyMsg("down"), keyMsg("down"), keyMsg("enter"))
+	if m.viewKey != "t1" {
+		t.Fatalf("enter did not view subagent: viewKey=%q", m.viewKey)
+	}
+	if e := m.viewedEntry(); e == nil || e.HubSession {
+		t.Fatalf("subagent wrongly marked HubSession: %+v", e)
+	}
+	if got := strings.SplitN(m.agentViewBody(m.width), "\n", 2)[0]; !strings.HasPrefix(got, "› From main") {
+		t.Fatalf("origin = %q, want › From main", got)
+	}
+	rows := m.panelRows()
+	if len(rows) != 2 || rows[0].entry != -1 {
+		t.Fatalf("panel rows = %+v, want main + subagent", rows)
+	}
+}
