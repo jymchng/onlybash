@@ -1738,8 +1738,54 @@ func (m model) layout() (string, []footerSpan) {
 			// input bar shows no cursor until ↑ or esc brings it back.
 			input.Blur()
 		}
-		inputRows = append(inputRows, input.View())
+		// The live input wraps onto as many rows as it needs; textinput's own
+		// View scrolls horizontally instead. The usable width per row is
+		// textinput's Width (the prompt glyph sits outside it), so the fit
+		// test matches exactly what textinput would show. A value that fits
+		// keeps textinput's view (it pads the row and draws the cursor); an
+		// overflowing one is folded here, keeping the cursor row visible when
+		// the terminal is too short for all the rows.
 		panel, panelSpans := m.renderAgentPanel(width)
+		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) {
+			inputRows = append(inputRows, input.View())
+		} else {
+			prompt := input.Prompt
+			if !m.plain {
+				prompt = input.PromptStyle.Render(prompt)
+			}
+			rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+			// Cap the wrapped rows to what the terminal height leaves after
+			// the fixed chrome: two rules, the footer (and the status line),
+			// any notes above the prompt, the live spinner/tip, the agent
+			// panel, and at least one transcript line.
+			overhead := 2 + 1 + 1 // rules + footer + body
+			if m.statusText != "" {
+				overhead++
+			}
+			if panel != "" {
+				overhead += strings.Count(panel, "\n")
+			}
+			live := ""
+			if m.viewKey == "" && m.animationVisible() {
+				live = m.liveView()
+				// The live block also carries the todo checklist when set.
+				live += RenderTodoBlock(m.opts, m.todos)
+			} else if s := m.agentLiveStatus(); s != "" {
+				live = s
+			}
+			if live != "" {
+				overhead += strings.Count(live, "\n")
+			}
+			overhead += len(m.pasteHead) // stacked paste rows above the live input
+			if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
+				overhead++ // the notes line above the prompt
+			}
+			maxRows := max(1, m.height-overhead)
+			if len(rows) > maxRows {
+				rows = windowRows(rows, cursorRow, maxRows)
+			}
+			inputRows = append(inputRows, rows...)
+		}
 		viewed := m.viewedEntry()
 		fs := footerState{
 			Mode:       m.opts.Mode,

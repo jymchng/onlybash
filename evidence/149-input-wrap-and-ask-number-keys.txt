@@ -1,0 +1,47 @@
+# P82: composer wraps long input; ask dialog number keys + free-text cursor (2026-12-14)
+# onlybash chat, gpt-6-luna via localhost:4000, ONLYBASH_HOME=/tmp/obwrap-home
+
+## 1. A prompt longer than the terminal wraps onto the next line (word-wrapped, indented under the text)
+# Width 50:
+```
+❯ this is a very long prompt that should wrap
+  onto the next line when it exceeds the width of
+  the terminal window
+```
+# Width 20, 17 chars: wraps to 16 + 1 (not clipped inside textinput's narrower viewport):
+```
+❯ aaaaaaaaaaaaaaaa
+  a
+```
+# Width 20, a long prompt: rows windowed to keep the cursor visible, the view stays within the 12-line terminal:
+```
+that should
+  wrap onto the
+  next line when
+  it exceeds the
+  width of the
+  terminal window
+  and keep going
+  for a while
+```
+# Moving the cursor left with arrows placed the reverse-video cursor on the right cell of the wrapped row.
+
+## 2. Ask dialog: pressing a number selects that numbered row; the free-text row's number only activates its cursor
+```
+  Ask · Color
+
+  Pick a color?
+
+    1. Red
+    2. Blue
+    3. Green
+  ❯ 4. Type something else█        <- "4" moved the cursor to the free-text row, cursor shown
+
+  ❯ 4. purple█                     <- typing then fills the free-text row
+```
+# Pressing "2" on a fresh dialog answered "Banana" (the 2nd option):
+```
+● Answered OnlyBash's questions:
+  ⎿  · Which fruit? → Banana
+● Banana
+```
