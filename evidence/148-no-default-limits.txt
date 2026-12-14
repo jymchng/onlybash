@@ -1,0 +1,25 @@
+# P79: remove ALL limits from the main agent (default), 2026-12-14
+# The owner's run died: "✗ budget exceeded: tokens 2112695/2000000" (the default main agent budget).
+# Live, gpt-6-luna via localhost:4000, ONLYBASH_HOME=/tmp/oblim-home.
+
+## A normal main-conversation turn's execution is now fully unlimited
+```
+GET /v1/tasks/<id> execution:
+{
+  "mode": "autonomous",
+  "max_runtime": 0,
+  "max_budget": 0,
+  "max_tokens": 0,
+  "max_turns": 0,
+  "max_tool_output": 65536,
+  "approval_policy": "sensitive",
+  "permission_mode": "auto"
+}
+```
+
+# DefaultExecutionConfig now returns 0 for max_runtime/max_budget/max_tokens/max_turns
+# (0 = unlimited everywhere: meter, loop deadline, budgetBreach). Only the per-tool
+# result cap (65536 bytes) remains, because it bounds one tool output, not the run.
+# A caller can still set a cap explicitly: --max-turns, --max-budget-usd, or execution
+# limits in settings. Unlimited runs also still load their memory files (memoryPromptLimit
+# falls back to the memory cap instead of 0).

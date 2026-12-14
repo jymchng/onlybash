@@ -61,8 +61,12 @@ func TestDefaultExecutionConfig(t *testing.T) {
 	if !c.Mode.Valid() {
 		t.Fatalf("default mode invalid: %s", c.Mode)
 	}
-	if c.MaxRuntimeSec <= 0 || c.MaxBudgetUSD <= 0 || c.MaxTokens <= 0 || c.MaxTurns <= 0 {
-		t.Fatalf("defaults must be positive: %+v", c)
+	// No limit by default (owner's rule): 0 means unlimited.
+	if c.MaxRuntimeSec != 0 || c.MaxBudgetUSD != 0 || c.MaxTokens != 0 || c.MaxTurns != 0 {
+		t.Fatalf("defaults should be unlimited: %+v", c)
+	}
+	if c.MaxToolOutput <= 0 {
+		t.Fatalf("per-tool output cap should stay set: %+v", c)
 	}
 	if c.ApprovalPolicy != ApprovalSensitive {
 		t.Fatalf("default approval policy: %s", c.ApprovalPolicy)

@@ -670,8 +670,15 @@ func inGitRepo(dir string) bool {
 	return false
 }
 
+// memoryPromptLimit bounds the instructions placed in the prompt. With no
+// token budget (unlimited run) it is the memory cap, not 0: the owner removed
+// default limits, and a run without a budget must still load its memory files.
 func memoryPromptLimit(exec core.ExecutionConfig, prompt string) int {
-	return max(0, min(memory.MaxPromptBytes, effectiveMaxInputBytes(exec)/2, effectiveMaxInputBytes(exec)-len(prompt)))
+	cap := effectiveMaxInputBytes(exec)
+	if cap <= 0 {
+		return memory.MaxPromptBytes
+	}
+	return max(0, min(memory.MaxPromptBytes, cap/2, cap-len(prompt)))
 }
 
 func (e *EngineImpl) systemPrompt(cfg *Config, st *runState, now time.Time) string {

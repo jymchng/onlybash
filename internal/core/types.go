@@ -206,14 +206,19 @@ func (m PermissionMode) Valid() bool {
 	return false
 }
 
-// DefaultExecutionConfig returns safe defaults for an agent.
+// DefaultExecutionConfig returns the defaults for an agent. The owner wants no
+// limit of any kind by default: tokens, cost, turns and wall time are all
+// unlimited (0 means unlimited throughout the meter and loop). A caller that
+// wants a cap sets it explicitly (--max-turns, --max-budget-usd, config
+// execution limits). The per-tool output cap stays, since it bounds a single
+// tool result rather than the run.
 func DefaultExecutionConfig() ExecutionConfig {
 	return ExecutionConfig{
 		Mode:           ModeAutonomous,
-		MaxRuntimeSec:  3600,
-		MaxBudgetUSD:   5,
-		MaxTokens:      2_000_000,
-		MaxTurns:       200,
+		MaxRuntimeSec:  0, // unlimited
+		MaxBudgetUSD:   0, // unlimited
+		MaxTokens:      0, // unlimited
+		MaxTurns:       0, // unlimited
 		MaxToolOutput:  64 * 1024,
 		ApprovalPolicy: ApprovalSensitive,
 	}
