@@ -207,3 +207,67 @@ func TestSubagentPermissionPromptShown(t *testing.T) {
 		t.Fatal("an answered prompt reopened before its answer event arrived")
 	}
 }
+
+// A number key on the dialog picks its numbered row: 1..N select an option
+// as Enter does; the free-text row's number moves the cursor there so typing
+// starts (digits typed on the free-text row are text, not picks).
+func TestQuestionNumberKeysSelectOptions(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	mm, _ := m.handleEvent(questionEvent(
+		q("Which UI library should we use?", "Library", false, "React", "Vue", "Svelte"),
+		q("Which features do you want?", "Features", true, "Auth", "Search", "Dark mode"),
+	))
+	m = mm.(model)
+	// "2" picks Vue on the first question and advances to Features.
+	m = pressKeys(t, m, keyRunes("2"))
+	if m.question == nil || m.question.tab != 1 || !m.question.picked[0][1] {
+		t.Fatalf("2 did not select Vue: %+v", m.question)
+	}
+	// "3" toggles the third feature (Dark mode) in multi-select.
+	m = pressKeys(t, m, keyRunes("3"))
+	if !m.question.picked[1][2] {
+		t.Fatalf("3 did not toggle Dark mode: %+v", m.question.picked[1])
+	}
+	// "4" is the free-text row: it only moves the cursor there; typing "4x"
+	// afterwards goes into the text (digits are text once the cursor is there).
+	m = pressKeys(t, m, keyRunes("4"), keyRunes("4x"))
+	if m.question.cursor[1] != 3 || m.question.other[1] != "4x" {
+		t.Fatalf("free-text row: cursor=%d other=%q", m.question.cursor[1], m.question.other[1])
+	}
+}
+
+// On the free-text row the typing cursor (█) shows even before any text is
+// typed, whenever that row is selected.
+func TestQuestionFreeTextShowsCursor(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	mm, _ := m.handleEvent(questionEvent(q("Name?", "Name", false, "Alpha", "Beta")))
+	m = mm.(model)
+	// Move down to the free-text row (row 3: Alpha, Beta, free text).
+	m = pressKeys(t, m, kDown, kDown)
+	if v := m.View(); !strings.Contains(v, "3. Type something else█") {
+		t.Fatalf("no cursor on the free-text row:\n%s", v)
+	}
+	m = pressKeys(t, m, keyRunes("Gam"))
+	if v := m.View(); !strings.Contains(v, "3. Gam█") {
+		t.Fatalf("cursor after typing:\n%s", v)
+	}
+}
+
+// A digit past the numbered rows (the unnumbered Next row in multi-select, or
+// anything beyond) is ignored — it never advances/submits.
+func TestQuestionDigitBeyondNumberedRowsIgnored(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	mm, _ := m.handleEvent(questionEvent(q("Features?", "F", true, "Auth", "Search", "Dark")))
+	m = mm.(model)
+	// Numbered rows: 1 Auth, 2 Search, 3 Dark, 4 Type something else; Next unnumbered.
+	m = pressKeys(t, m, keyRunes("5"))
+	if m.question == nil || m.question.tab != 0 || len(m.question.picked[0]) != 0 {
+		t.Fatalf("5 hit the unnumbered Next row: %+v", m.question)
+	}
+}

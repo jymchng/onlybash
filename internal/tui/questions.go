@@ -179,6 +179,25 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	q := s.questions[s.tab]
 	cur := s.cursor[s.tab]
 	otherRow := s.otherRow(s.tab)
+	// A number key picks its numbered row: an option is selected as with
+	// Enter, and the free-text row's number only moves the cursor there so
+	// typing starts (while the cursor is on that row, digits are text). The
+	// unnumbered Next row (multi-select) is not a number target.
+	if r, ok := questionNumber(msg); ok && cur != otherRow {
+		numbered := len(q.Options)
+		if otherRow >= 0 {
+			numbered++ // the free-text row is numbered too
+		}
+		if r < 0 || r >= numbered {
+			return nil // a number past the numbered rows: ignore
+		}
+		if r == otherRow {
+			s.cursor[s.tab] = r
+			return nil
+		}
+		s.cursor[s.tab] = r
+		return m.selectQuestionRow()
+	}
 	switch key {
 	case "up":
 		if cur > 0 {
@@ -201,22 +220,7 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	case "enter":
-		switch {
-		case q.MultiSelect && cur == otherRow+1: // Next
-			if s.advance() {
-				return m.submitAnswers()
-			}
-		case q.MultiSelect:
-			s.picked[s.tab][cur] = !s.picked[s.tab][cur]
-		case cur == otherRow && strings.TrimSpace(s.other[s.tab]) == "":
-			// Nothing typed yet: Enter waits for text.
-		default:
-			s.picked[s.tab] = map[int]bool{cur: true}
-			if s.advance() {
-				return m.submitAnswers()
-			}
-		}
-		return nil
+		return m.selectQuestionRow()
 	case " ":
 		if q.MultiSelect && cur != otherRow {
 			if cur < otherRow {
@@ -245,6 +249,46 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+// selectQuestionRow commits the current question row as Enter does: in
+// multi-select it toggles the option (Next advances); in single-select it
+// picks the row and advances (or submits), except on an empty free-text row,
+// where Enter waits for text.
+func (m *model) selectQuestionRow() tea.Cmd {
+	s := m.question
+	q := s.questions[s.tab]
+	cur := s.cursor[s.tab]
+	otherRow := s.otherRow(s.tab)
+	switch {
+	case q.MultiSelect && cur == otherRow+1: // Next
+		if s.advance() {
+			return m.submitAnswers()
+		}
+	case q.MultiSelect:
+		s.picked[s.tab][cur] = !s.picked[s.tab][cur]
+	case cur == otherRow && strings.TrimSpace(s.other[s.tab]) == "":
+		// Nothing typed yet: Enter waits for text.
+	default:
+		s.picked[s.tab] = map[int]bool{cur: true}
+		if s.advance() {
+			return m.submitAnswers()
+		}
+	}
+	return nil
+}
+
+// questionNumber reports the zero-based row a digit key names (1 → row 0),
+// for a single typed rune '1'..'9'. Paste and bracketed input are not keys.
+func questionNumber(msg tea.KeyMsg) (int, bool) {
+	if msg.Type != tea.KeyRunes || msg.Paste || len(msg.Runes) != 1 {
+		return 0, false
+	}
+	r := msg.Runes[0]
+	if r < '1' || r > '9' {
+		return 0, false
+	}
+	return int(r - '1'), true
 }
 
 // submitAnswers sends the answers and writes the transcript block.
@@ -406,9 +450,11 @@ func (m model) renderQuestionSheet(width int) string {
 	} else if otherText == "" {
 		otherText = "Type something else"
 		if cur == otherRow {
-			otherText = st.dim.Render(otherText)
+			// The typing cursor sits on the free-text row as soon as it is
+			// selected, even before anything is typed.
+			otherText = st.dim.Render(otherText) + "█"
 		}
-	} else if cur == otherRow && !m.plain {
+	} else if cur == otherRow {
 		otherText += "█"
 	}
 	if otherRow >= 0 {

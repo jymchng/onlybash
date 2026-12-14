@@ -187,8 +187,11 @@ the prompt box, as Claude Code's AskUserQuestion: a tab bar (`Ask  Library ✔
  Features   Submit`, or `Ask · Name` for one question), the question, numbered
 options with dim descriptions (`[ ]` / `[✔]` boxes when several may be
 chosen, then `Next`), and a last row, `Type something else`, that takes the
-user's own words. `↑/↓` move, `←/→` switch questions, `space` toggles, Enter
-picks; several questions end on a review tab (`Library:   React` …
+user's own words (the `█` cursor shows on it as soon as it is selected). `↑/↓`
+move, `←/→` switch questions, `space` toggles, Enter picks; a number key picks
+its numbered row — an option is selected as with Enter, while the free-text
+row's number only moves the cursor there so typing starts (digits typed there
+are text). Several questions end on a review tab (`Library:   React` …
 `Submit answers` / `Cancel`). The transcript then shows `● Answered
 OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
 (`● Declined to answer OnlyBash's questions:`) and ends the turn. The
@@ -229,9 +232,11 @@ through a set of playful verbs (`Brewed`, `Pondered`, `Noodled`, `Brewing`,
 `Marinating`, `Simmering`, `Cogitating`) followed by elapsed time, token usage
 and spend. Keep it quiet: one line, low contrast.
 
-**Input frame.** Two full-width `─` rules bracketing a single prompt line. The
+**Input frame.** Two full-width `─` rules bracketing the prompt line. The
 upper rule separates history from input; the lower rule separates input from the
-status footer.
+status footer. A prompt wider than the window wraps onto as many rows as it
+needs (word-wrapped, continuation rows indented under the text) with the cursor
+on the row and column it occupies.
 
 **Footer.** Dim, one line:
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
