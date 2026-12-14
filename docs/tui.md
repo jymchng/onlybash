@@ -152,6 +152,15 @@ pre-cut one.
 compacted · N → M tokens` are block openers like the turn summary: at column
 0, never indented under a tool row.
 
+**Todo list.** When the agent calls `todo_write`, the checklist is drawn above
+the composer (below the working spinner) and updates in place: `Todos (3/7)`
+then one row per item — `■` completed (dim), `▸` in progress (accent, showing
+the item's `activeForm`), `□` pending — with `… +N more` past six rows
+(keeping the in-progress item in view). The turn summary line gains
+`· 3/7 todos` when a list exists. The list is working memory, carried into
+the next turn's system prompt and the session's `todo.json`, never part of
+the transcript.
+
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
 child's last three tool calls (`+N more tool uses`), then
