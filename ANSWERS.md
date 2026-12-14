@@ -187,3 +187,9 @@ routing to it was verified. Guide:
 **Asked:** typing longer than the terminal width kept going on the same line instead of wrapping; and in the ask dialog, the typing cursor must show on the free-text ("Type something else") row when it is selected, and pressing 1–5 should select the option (5 just activates the cursor).
 
 **Answer:** The composer now word-wraps a long prompt onto as many rows as the window needs, continuation rows indented under the text, with the cursor on the right row and column (`internal/tui/input_wrap.go`; a value that fits still uses textinput's own view). In the ask dialog, digit keys pick the numbered row — an option is selected and submitted as with Enter, while the free-text row's number only moves the cursor there so typing starts (digits typed there are text), and the `█` cursor shows on the free-text row as soon as it is selected (`internal/tui/questions.go`). Tests `TestWrapInput*`, `TestTypingLongPromptWrapsInView`, `TestCursorLandsOnWrappedRow`, `TestQuestionNumberKeysSelectOptions`, `TestQuestionFreeTextShowsCursor`; live `evidence/149`. Requirement P82.
+
+## 2026-12-14 — Mouse escape fragments leaking into the input box (P83)
+
+**Asked:** scrolling up and down filled the input box with text like `;12;20M[<65;9;19M...`.
+
+**Answer:** Those fragments are SGR mouse reports (the wheel's `ESC [ < 64/65 ; col ; row M`). When a report is split across reads (common with a rapid scroll), bubbletea treated the short read as an event boundary — the lone ESC became the Escape key and the rest was typed into the composer. The TUI now wraps the terminal input in an escape-sequence reader that only hands bubbletea complete sequences, waiting briefly for the rest of a split CSI/SS3/OSC and never cutting one across a read boundary; the Esc key is still delivered promptly. Tests `TestEscapeReader*`, `TestSafeCut`, `TestCompleteEscape`; live `evidence/150`. Requirement P83.

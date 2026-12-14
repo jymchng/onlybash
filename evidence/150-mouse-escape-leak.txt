@@ -1,0 +1,24 @@
+# P83: mouse-wheel escape fragments no longer leak into the composer (2026-12-14)
+# Symptom (owner screenshot): scrolling up/down in onlybash filled the input box
+# with fragments like `;12;20M[<65;9;19M[<65;13;20M...`. Those are SGR mouse
+# reports (ESC [ < 64/65 ; col ; row M) split across reads: bubbletea treated a
+# short read as an event boundary, turned the lone ESC into an Escape key and
+# typed the rest as text.
+
+## Before (v0.8.95, tmux, width 80):
+# Incoming ESC then, 4ms later, `[<65;9;19M` leaked to the prompt:
+```
+❯ [<65;9;19M
+```
+
+## After (this build) — all three split shapes stay clean; scrolling works:
+```
+split ESC+tail:   ❯ Try "how does <filepath> work?"   (no leak)
+mid-seq split:    ❯ Try "how does <filepath> work?"   (no leak)
+30-report burst:  ❯ Try "how does <filepath> work?"   (no leak, 300 bytes > 256-byte buffer)
+wheel up:         scrolls the transcript (↓ 6 more lines below · PgDn ...)
+```
+# Fix: internal/tui/input_escape.go wraps the TTY input in an escapeReader that
+# only hands bubbletea whole escape sequences (waiting briefly for the rest of
+# a split CSI/SS3/OSC, with a short timeout for a lone ESC so the Esc key is
+# not delayed). Tests TestEscapeReader*.
