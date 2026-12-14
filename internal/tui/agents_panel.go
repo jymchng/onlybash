@@ -25,13 +25,15 @@ type panelRow struct {
 // panelRows lists the rows the panel shows: main, then live top-level agents
 // (with failed/stopped ones lingering briefly) and whichever agent is viewed.
 //
-// Under `onlybash agents` there is no main conversation: a session opened
-// from the hub is the conversation, as with `onlybash attach`, so neither a
-// `main` row (it would only start a new, empty session) nor a row for the
-// opened session itself is listed.
+// A session opened from the agents hub is its own conversation (whether via
+// `onlybash agents` or the in-chat hub): neither a `main` row (it would only
+// start a new, empty session) nor a row for the opened session itself is
+// listed. That way returning to a backgrounded session shows it like Claude
+// Code's, not as a subagent of `main`.
 func (m model) panelRows() []panelRow {
+	sessionView := m.opts.AgentHub || (m.viewEntry != nil && m.viewEntry.HubSession)
 	var rows []panelRow
-	if !m.opts.AgentHub {
+	if !sessionView {
 		rows = append(rows, panelRow{entry: -1})
 	}
 	now := time.Now()
@@ -50,11 +52,11 @@ func (m model) panelRows() []panelRow {
 			!e.Finished.IsZero() && now.Sub(e.Finished) < lingerFailed {
 			show = true
 		}
-		if show {
+		if show && !sessionView {
 			rows = append(rows, panelRow{entry: i})
 		}
 	}
-	if m.viewEntry != nil && m.viewKey != "" && m.findEntry(m.viewKey) < 0 && !m.opts.AgentHub {
+	if m.viewEntry != nil && m.viewKey != "" && m.findEntry(m.viewKey) < 0 && !sessionView {
 		rows = append(rows, panelRow{entry: -2})
 	}
 	if len(rows) == 0 || (len(rows) == 1 && rows[0].entry == -1 && m.viewKey == "") {
