@@ -163,3 +163,9 @@ routing to it was verified. Guide:
 **Asked:** messages to subagents are delivered but "the UI that says it gets queued doesn't show up"; asked for parity between the foreground agent and the subagent views.
 
 **Answer:** The agent view now shows a prompt posted to a still-running subagent with main's exact block — `❯ …` then `⎿  Queued · ctrl+x ctrl+s to send now` — and clears it when the child reads the message at its tool boundary, so the two views are identical (the delivery itself already worked; only the block was missing). Implemented in `internal/tui/agent_pending.go` (`addAgentPending`/`clearAgentPending`/`renderAgentPending`), wired through `agentPostedMsg`, and cleared from the child's `user.message` events. Tests `TestAgentPendingShowsThenClears`, `TestAgentViewBodyShowsPending`, plus an assertion in `TestTypingToLiveSubagentPostsToTurn`; live `evidence/147`. Requirement P78.
+
+## 2026-12-14 — Remove all default limits (P79)
+
+**Asked:** "REMOVE ALL WHAT SO EVER FUCKING LIMITS AND BUDGET" — after a main-conversation run died with "budget exceeded: tokens 2112695/2000000", which is the default main-agent budget.
+
+**Answer:** The default execution config no longer caps anything — tokens, cost, turns and wall time are all unlimited (0), for the main agent and subagents alike; only the per-tool result cap (64 KiB) remains, because it bounds a single tool output rather than the run. A run without a budget still loads its memory files (fixed `memoryPromptLimit`). Caps are opt-in via `--max-turns`, `--max-budget-usd`, or execution limits in settings. Tests updated; live `evidence/148-no-default-limits.txt` shows a main turn's execution all zeros. Requirement P79.

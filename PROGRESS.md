@@ -436,3 +436,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - The agent view is a replay of the child's recorded events; main's queued block is drawn from `m.posted`, which the replay model never fills. Added `agent_pending.go`: `addAgentPending`/`clearAgentPending`/`renderAgentPending`, backed by `agentView.pending`. `postToAgentTurn` now returns `agentPostedMsg` on success, whose handler records the prompt (as main's `posted` does); `agentViewBody` draws the block after the replay's conversation, in main's exact style; `agentViewMsg` clears pending ids found in the child's `user.message` events (the same trigger main's `applyUserMessage` uses).
 - Tests: `TestAgentPendingShowsThenClears`, `TestAgentViewBodyShowsPending`, and a queued-block assertion added to `TestTypingToLiveSubagentPostsToTurn`. `go build/vet/gofmt` clean; tui suite green.
 - Live (`evidence/147-subagent-queued-ui-parity.txt`, gpt-6-luna via localhost:4000): typed "also say DOVE after OWL" while the subagent's `sleep 40` ran; the view showed `❯ also say DOVE after OWL` / `⎿  Queued · ctrl+x ctrl+s to send now`; when the child read it at its tool boundary the block cleared and it answered `OWL DOVE`.
+
+### 2026-12-14 — P79: no limits on the main agent by default
+
+- Owner: "REMOVE ALL WHAT SO EVER FUCKING LIMITS AND BUDGET", after a main-conversation run died `budget exceeded: tokens 2112695/2000000` — the `DefaultExecutionConfig` caps (2M tokens / 200 turns / 3600s / $5).
+- `core.DefaultExecutionConfig` now returns 0 for `MaxTokens`, `MaxTurns`, `MaxRuntimeSec`, `MaxBudgetUSD` (0 = unlimited throughout: `BudgetMeter.Add`/`ReserveTurn`/`budgetBreach`, the run deadline, `Resources.Remaining`, `writeBudget`). The per-tool output cap stays (it bounds one result, not the run). `Unlimited` (P77) remains for subagents.
+- Fixed a regression the change exposed: `memoryPromptLimit` returned 0 for an unbudgeted run, so memory files stopped loading; it now falls back to `memory.MaxPromptBytes` (`TestMemoryAcrossProjectSessions` caught it).
+- Updated `TestDefaultExecutionConfig`, `TestLoadDefaults`, `TestPrintBudgetPreservesAgentLimits` to the unlimited default.
+- Live (`evidence/148-no-default-limits.txt`, gpt-6-luna via localhost:4000): a normal main turn's `/v1/tasks/{id}` execution is `max_tokens/max_turns/max_runtime/max_budget = 0`.
+- Open: release pending.

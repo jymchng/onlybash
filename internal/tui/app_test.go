@@ -305,15 +305,23 @@ func TestAnimationRestartsAfterAnIdlePrompt(t *testing.T) {
 
 func TestPrintBudgetPreservesAgentLimits(t *testing.T) {
 	opts := plainOpts()
-	opts.Execution = core.DefaultExecutionConfig()
+	opts.Execution = core.DefaultExecutionConfig() // unlimited by default
+	// --max-budget-usd applies: with no agent budget, the flag is the cap.
 	opts.MaxCost = 0.25
-	exec := opts.turnExecution()
-	if exec.MaxBudgetUSD != 0.25 || exec.MaxTokens != opts.Execution.MaxTokens || exec.MaxRuntimeSec != opts.Execution.MaxRuntimeSec {
-		t.Fatal(exec)
+	if exec := opts.turnExecution(); exec.MaxBudgetUSD != 0.25 {
+		t.Fatalf("print budget not applied: %+v", exec)
 	}
-	opts.MaxCost = opts.Execution.MaxBudgetUSD + 1
-	if opts.turnExecution().MaxBudgetUSD != opts.Execution.MaxBudgetUSD {
-		t.Fatal("increased configured agent budget")
+	// A tighter agent budget is preserved when one is set explicitly.
+	opts.Execution.MaxBudgetUSD = 0.10
+	opts.MaxCost = 5
+	if exec := opts.turnExecution(); exec.MaxBudgetUSD != 0.10 {
+		t.Fatalf("did not keep the tighter agent budget: %+v", exec)
+	}
+	// With no budget anywhere, the run stays unlimited.
+	opts.Execution.MaxBudgetUSD = 0
+	opts.MaxCost = 0
+	if exec := opts.turnExecution(); exec.MaxBudgetUSD != 0 {
+		t.Fatalf("unlimited run got a budget: %+v", exec)
 	}
 }
 
