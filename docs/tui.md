@@ -138,6 +138,20 @@ in place as calls arrive. `ctrl+o` shows every call with its output and
 folds them back. When an agent row is newer than the groups, `ctrl+o` views
 that agent instead. A single call stays a normal row.
 
+**Errors.** A failure starts a block at column 0 with a red `✗ ` and is
+wrapped with a two-space hanging indent. Short messages show whole; a long
+one (over 10 wrapped rows, as in Claude Code) is cut at 10 rows and ends in
+`…` on its own row and a dim `  (ctrl+o to expand)`. `ctrl+o` expands the
+newest folded error in place — the whole message, no hint — and folds it
+again on the next press. ctrl+o follows the newest foldable row: a folded
+error, then folded tool groups, then the latest agent. The provider error
+body bound is generous (8 kB) so expansion shows the real reason, not a
+pre-cut one.
+
+**Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
+compacted · N → M tokens` are block openers like the turn summary: at column
+0, never indented under a tool row.
+
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
 child's last three tool calls (`+N more tool uses`), then

@@ -1,4 +1,4 @@
-# Long provider errors fold to 10 rows and expand in place with ctrl+o (P50), 2026-12-13
+# Long provider errors fold to 10 rows and expand in place with ctrl+o (P73–P74), 2026-12-13
 # onlybash chat, ONLYBASH_HOME=/tmp/obhome, provider gw -> http://127.0.0.1:4999 (a stub that answers 400 with a ~2.5 kB message)
 # Before this change, a failure like this filled the transcript and the compaction rows were indented '  ✻'.
 
