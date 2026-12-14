@@ -78,19 +78,14 @@ func TestDelegatorSpawnsScopedChild(t *testing.T) {
 	if child.Labels["parent"] != parent.ID {
 		t.Fatalf("child parent label = %q, want %q", child.Labels["parent"], parent.ID)
 	}
-	// seedAgentAndTask sets MaxRuntimeSec=30; halving would fall below the
-	// floor, so the child gets the 60s floor. The other budgets halve cleanly.
-	if child.Execution.MaxRuntimeSec != 60 {
-		t.Fatalf("child max_runtime = %d, want 60", child.Execution.MaxRuntimeSec)
+	// A subagent carries no budget of its own: every limit is lifted so a
+	// long research task is never cut off mid-turn (owner's rule).
+	if !child.Execution.Unlimited {
+		t.Fatal("child execution should be Unlimited")
 	}
-	if child.Execution.MaxBudgetUSD != 2.5 {
-		t.Fatalf("child max_budget = %v, want 2.5", child.Execution.MaxBudgetUSD)
-	}
-	if child.Execution.MaxTokens != 1_000_000 {
-		t.Fatalf("child max_tokens = %d, want 1000000", child.Execution.MaxTokens)
-	}
-	if child.Execution.MaxTurns != 100 {
-		t.Fatalf("child max_turns = %d, want 100", child.Execution.MaxTurns)
+	if child.Execution.MaxRuntimeSec != 0 || child.Execution.MaxBudgetUSD != 0 ||
+		child.Execution.MaxTokens != 0 || child.Execution.MaxTurns != 0 {
+		t.Fatalf("child limits should all be 0 (unlimited): %+v", child.Execution)
 	}
 	if child.Model != parent.Model || child.Provider != parent.Provider {
 		t.Fatalf("child model/provider = %s/%s, want %s/%s",

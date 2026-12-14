@@ -1,0 +1,32 @@
+# P77: no budget on subagents; message a subagent mid-turn (2026-12-14)
+# Local live test, gpt-6-luna via localhost:4000, ONLYBASH_HOME=/tmp/obfix-home
+
+## 1. Subagent execution is unlimited (max_* all 0, unlimited:true), suggestion task COMPLETED
+```
+child task tsk_mxn5do4o... parent_task_id=tsk_mxn5dmr... execution:
+{
+  "mode": "autonomous",
+  "max_runtime": 0,
+  "max_budget": 0,
+  "max_tokens": 0,
+  "max_turns": 0,
+  "max_tool_output": 65536,
+  "approval_policy": "sensitive",
+  "permission_mode": "auto",
+  "unlimited": true
+}
+```
+
+## 2. A subagent runs bash (sleep 20) and replies ZEBRA — no budget complaint
+```
+● Agent "Run delayed shell reply" finished · 25s
+● The subagent finished and replied: `ZEBRA`.
+```
+
+## 3. Message a LIVE subagent mid-turn: typed during its sleep 35, delivered at the tool boundary, answered
+```
+❯ also say BANANA after PELICAN      <- typed while the subagent's sleep 35 was still running
+● PELICAN BANANA
+```
+# The message reached the running child turn (POST /v1/sessions/{child}/messages), not a new follow-up task;
+# the child read it at its next tool boundary, exactly as the main conversation does.

@@ -324,10 +324,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			_ = e.compactRun(runCtx, st, CompactAuto)
 		}
 		system := e.systemPrompt(&cfg, st, now())
-		if len(system) > effectiveMaxInputBytes(exec) {
+		if cap := effectiveMaxInputBytes(exec); cap > 0 && len(system) > cap {
 			// Emergency guard for tiny contexts; the model normally prunes its
 			// own memory via the transcript tool.
-			_ = tr.Prune(effectiveMaxInputBytes(exec) / 2)
+			_ = tr.Prune(cap / 2)
 			_ = tr.Save()
 			e.emit(&cfg, "memory.updated", map[string]any{"action": "auto_prune", "entries": tr.Len()})
 			system = e.systemPrompt(&cfg, st, now())
@@ -838,7 +838,17 @@ func effectiveExecution(cfg *Config) core.ExecutionConfig {
 		merge(cfg.Task.Execution)
 	}
 	merge(cfg.Execution)
-	if n, ok := envvar.Int("ONLYBASH_MAX_TURNS"); ok && n > 0 && (out.MaxTurns == 0 || n < out.MaxTurns) {
+	// Unlimited wins over every field: it clears all limits so a delegated
+	// subagent never inherits a budget. Do this after the defaults and merges
+	// so nothing refills them.
+	if cfg.Task != nil && cfg.Task.Execution.Unlimited {
+		out.Unlimited = true
+		out.MaxRuntimeSec = 0
+		out.MaxBudgetUSD = 0
+		out.MaxTokens = 0
+		out.MaxTurns = 0
+	}
+	if n, ok := envvar.Int("ONLYBASH_MAX_TURNS"); ok && n > 0 && !out.Unlimited && (out.MaxTurns == 0 || n < out.MaxTurns) {
 		out.MaxTurns = n // Claude Code's CLAUDE_CODE_MAX_TURNS
 	}
 	return out
