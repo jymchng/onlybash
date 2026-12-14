@@ -124,6 +124,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 // trailing spaces.
 func (m *model) exportText() string {
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
+	body, _ = m.expandErrors(body)
 	lines := strings.Split(stripANSI(body), "\n")
 	for i, l := range lines {
 		lines[i] = strings.TrimRightFunc(l, unicode.IsSpace)

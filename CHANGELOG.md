@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Long errors fold and expand with ctrl+o, like Claude Code.** A failed turn's message is drawn at column 0 with a red `✗ `, wrapped with a hanging indent, and — past ten rows — cut with `…` on its own row and a dim `  (ctrl+o to expand)`. `ctrl+o` expands the newest folded error in place and folds it again on the next press; it takes precedence over the tool-group and agent ctrl+o targets, which are each cleared when a newer foldable row appears. The provider error body bound rose from 512 B to 8 kB so expansion shows the whole reason instead of a pre-cut one. `TestLongErrorFolds`, `TestCtrlOTogglesFoldedError`, `TestShortErrorNotFolded`; live `evidence/143`.
+- Fixed: the `/compact` and auto-compaction rows (`✻ Compacting conversation…`, `✻ Conversation compacted · …`) were indented two spaces like a tool result; they are block openers and now sit at column 0 (`TestCompactionRowsAreNotIndented`).
+- Command failures (`/autocompact`, a failed `/compact`) now use the same `✗ ` row as turn failures rather than an indented `  ✗ `.
+
 ## [0.8.76] - 2026-12-13
 
 - `/permissions` opens Claude Code's permissions dialog instead of printing a summary: tabs Recently blocked, Allow, Ask, Deny and Workspace; type to search; `Add a new rule…` asks for the rule and where to save it (project local, project for ask/deny, or user settings); Enter on a rule offers to delete it; Workspace adds or removes working directories; Recently blocked lists tool calls a rule or the sandbox refused. Closing writes what changed to the transcript. `/permissions list` keeps the text summary with the mode cycle.

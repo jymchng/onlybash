@@ -54,6 +54,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.loadSkills(true)
 	case "/clear":
 		m.history = m.history[:0]
+		m.resetErrors()
 		m.scroll = 0
 		m.history = append(m.history, headerMarker)
 		return nil
@@ -176,7 +177,7 @@ func (m *model) compactCommand(args string) tea.Cmd {
 	m.compacting = true
 	c, sessionID := m.opts.Client, m.sessionID
 	m.commandStart = time.Now()
-	m.history = append(m.history, m.styles.dim.Render("  ✻ Compacting conversation…")+"\n")
+	m.history = append(m.history, m.styles.dim.Render("✻ Compacting conversation…")+"\n")
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -214,7 +215,7 @@ func (m *model) autocompactCommand(args string) {
 		}
 	}
 	if err != nil {
-		m.history = append(m.history, m.styles.red.Render("  ✗ "+err.Error())+"\n\n")
+		m.history = append(m.history, m.errorLine(err.Error()))
 		return
 	}
 	state := "off"

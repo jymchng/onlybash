@@ -1,0 +1,79 @@
+# Long provider errors fold to 10 rows and expand in place with ctrl+o (P73–P74), 2026-12-13
+# onlybash chat, ONLYBASH_HOME=/tmp/obhome, provider gw -> http://127.0.0.1:4999 (a stub that answers 400 with a ~2.5 kB message)
+# Before this change, a failure like this filled the transcript and the compaction rows were indented '  ✻'.
+
+## Folded (after the failed turn)
+```
+                ── THE BASH-POWERED WORKSPACE ──
+OnlyBash v0.8.48-108-gdec8f7e-dirty · gpt-6-luna
+/tmp/obproj
+❯ say hi
+✗ runtime: model turn 1: anthropic: status 400:
+  {"type":"error","error":{"type":"invalid_request_error","message":"model gpt-6-luna is not available for
+  this account: the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is
+  temporarily overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with
+  body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned
+  503 Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}.
+  the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is temporarily
+  overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with body
+  {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned 503
+  Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the
+…
+  (ctrl+o to expand)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+```
+
+## Expanded (ctrl+o pressed)
+```
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+                ── THE BASH-POWERED WORKSPACE ──
+OnlyBash v0.8.48-108-gdec8f7e-dirty · gpt-6-luna
+/tmp/obproj
+❯ say hi
+✗ runtime: model turn 1: anthropic: status 400:
+  {"type":"error","error":{"type":"invalid_request_error","message":"model gpt-6-luna is not available for
+  this account: the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is
+  temporarily overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with
+  body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned
+  503 Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}.
+  the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is temporarily
+  overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with body
+  {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned 503
+  Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the
+  upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is temporarily
+  overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with body
+  {\"error\":\"the model is temporarily overloaded, please retry later\"}. request id
+  req_0123456789abcdef0123456789abcdef"}}: invalid request
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+```
+
+## The goal's own case: a failed /compact (onlybash chat, stub returns 400 to the compact request)
+# '✻ Compacting conversation…' is at column 0; the compact failure folds like any error.
+```
+✻ Compacting conversation…
+✗ internal: compact: anthropic: status 400:
+  {"type":"error","error":{"type":"invalid_request_error","message":"model gpt-6-luna is not available for
+  this account: the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is
+  temporarily overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with
+  body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned
+  503 Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}.
+  the upstream provider returned 503 Service Unavailable with body {\"error\":\"the model is temporarily
+  overloaded, please retry later\"}. the upstream provider returned 503 Service Unavailable with body
+  {\"error\":\"the model is temporarily overloaded, please retry later\"}. the upstream provider returned 503
+  Service Unavailable with body {\"error\":\"the model is temporarily overloaded, please retry later\"}. the
+…
+  (ctrl+o to expand)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+```

@@ -71,6 +71,7 @@ func (m *model) startToolRow(callID, name, command, preview string) {
 		m.history = append(m.history[:r.lastStart], toolGroupMarker(id))
 		r.group, r.last = id, nil
 		m.ctrlOTools = true
+		m.ctrlOErr = false
 	default:
 		m.history = append(m.history, act.head)
 		r.last, r.lastStart, r.group = act, len(m.history)-1, ""

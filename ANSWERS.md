@@ -133,3 +133,9 @@ routing to it was verified. Guide:
 **Asked:** "give me a full list of all tools and ask me if we should keep them".
 
 **Answer:** Always offered: `bash`, `transcript`, `write` (and `read`, `edit`, already being removed). Conditional: `task` (delegation available), `send_message` (messenger), `ask_user_question` and `exit_plan_mode` (interactive main conversation), `web_fetch`/`web_search` (unless web is off), `shell_output`/`kill_shell` (background shells), `skill` (skills exist), `auto_memory` (auto-memory on), `structured_output` (`--json-schema`), `finish` (guided mode), plus MCP tools from settings. **Decision:** remove `write` as well; keep all the others. Implemented in P58; guide: `docs/reference.md` (tool table).
+
+## 2026-12-13 — Compaction indentation and foldable errors
+
+**Asked:** "Compaction must not be indented… no tool call renders must be indented, indentation is reserved for outputs from that tool call"; then "Make error messages truncated but still expandable with Ctrl+o, just like how it looks like Claude Code".
+
+**Answer:** The compaction rows were rendered with two leading spaces as if they were a `⎿` tool output; they are block openers and now start at column 0. Claude Code was studied live (its transcript cuts a long API error to ten wrapped rows, then `…` / `(ctrl+o to expand)`, and ctrl+o redraws it whole): OnlyBash now does the same — `✗ ` at column 0, hanging indent, fold past ten rows, ctrl+o expands (and refolds) the newest folded error in place, with precedence over the tool-group and agent targets. The provider error body bound rose from 512 B to 8 kB so expansion shows the whole reason. Evidence `evidence/143-long-errors-fold-and-expand.txt`; tests `TestCompactionRowsAreNotIndented`, `TestLongErrorFolds`, `TestCtrlOTogglesFoldedError`, `TestShortErrorNotFolded`. Requirements P73–P74.
