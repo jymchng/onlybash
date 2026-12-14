@@ -29,6 +29,9 @@ const mcpUsage = `Usage (as Claude Code's "claude mcp"):
   onlybash mcp remove [-s SCOPE] NAME        Remove a server
   onlybash mcp approve NAME                  Approve a project (.mcp.json) server for this project
   onlybash mcp deny NAME                     Refuse a project server
+  onlybash mcp login NAME                    Sign in (OAuth) to a remote server that needs a user's consent
+  onlybash mcp logout NAME                   Forget a server's stored OAuth token
+  onlybash mcp status [-t auth]              Show each server's health and auth state (no secrets)
 
 Flags for add (before NAME; everything after NAME belongs to the server):
   -s, --scope local|project|user   local (default): ./.onlybash/settings.local.json, just you, this project
@@ -82,6 +85,31 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[args[0]]
 		fmt.Fprintf(stdout, "%s project MCP server %q for %s\n", verb, args[1], wd)
 		return exitOK
+	case "login":
+		if len(args) < 2 {
+			fmt.Fprintln(stderr, "usage: onlybash mcp login [--paste] NAME")
+			return exitUsage
+		}
+		paste := false
+		var name string
+		for _, a := range args[1:] {
+			if a == "--paste" || a == "--headless" {
+				paste = true
+			} else {
+				name = a
+			}
+		}
+		if name == "" {
+			fmt.Fprintln(stderr, "usage: onlybash mcp login [--paste] NAME")
+			return exitUsage
+		}
+		return mcpLogin(wd, name, paste, stdout, stderr)
+	case "logout":
+		if len(args) != 2 {
+			fmt.Fprintln(stderr, "usage: onlybash mcp logout NAME")
+			return exitUsage
+		}
+		return mcpLogout(wd, args[1], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "onlybash mcp: unknown command %q\n\n%s\n", args[0], mcpUsage)
 	return exitUsage
@@ -122,14 +150,21 @@ func mcpList(wd string, stdout, stderr io.Writer) int {
 func describeState(s mcp.Status) string {
 	switch s.State {
 	case mcp.StateConnected:
+		label := fmt.Sprintf("✔ connected · %d %s", len(s.Tools), "tools")
 		if len(s.Tools) == 1 {
-			return "✔ connected · 1 tool"
+			label = "✔ connected · 1 tool"
 		}
-		return fmt.Sprintf("✔ connected · %d tools", len(s.Tools))
+		if s.OAuth {
+			label += " · oauth"
+		}
+		return label
 	case mcp.StateNeedsApproval:
 		return "needs approval (onlybash mcp approve " + s.Name + ")"
 	case mcp.StateDisabled:
 		return "disabled"
+	}
+	if s.OAuth && !s.SignedIn {
+		return "✘ sign-in required: onlybash mcp login " + s.Name
 	}
 	return "✘ failed: " + s.Error
 }
@@ -396,4 +431,100 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	return exitOK
+}
+
+// mcpLogin runs the browser OAuth flow for a server configured with
+// "auth": "oauth" and stores its token. The token is never printed. With
+// paste it works headless: it prints the URL, and the user pastes back the
+// redirected URL.
+func mcpLogin(wd, name string, paste bool, stdout, stderr io.Writer) int {
+	entries, err := config.MCPEntries(wd)
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash mcp:", err)
+		return exitError
+	}
+	var entry *mcp.Entry
+	for i := range entries {
+		if entries[i].Name == name {
+			entry = &entries[i]
+		}
+	}
+	if entry == nil {
+		fmt.Fprintf(stderr, "onlybash mcp: no server named %q\n", name)
+		return exitError
+	}
+	if !entry.Config.OAuthEnabled() {
+		fmt.Fprintf(stderr, "onlybash mcp: %q does not use OAuth; set \"auth\": \"oauth\" in its config\n", name)
+		return exitError
+	}
+	cfg := entry.Config
+	if cfg.OAuth != nil {
+		// Honoured but not required; NewTokenSource/Login read it.
+	}
+	home := config.Home()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	if paste {
+		p, err := mcp.BeginHeadless(ctx, name, cfg.URL, oauthCfg(cfg))
+		if err != nil {
+			fmt.Fprintln(stderr, "onlybash mcp:", err)
+			return exitError
+		}
+		fmt.Fprintf(stdout, "Open this URL in a browser (on any machine), sign in, then paste the address it redirects to:\n\n  %s\n\n", p.AuthorizeURL)
+		fmt.Fprint(stdout, "Redirected address: ")
+		var redirect string
+		if _, err := fmt.Fscanln(os.Stdin, &redirect); err != nil || strings.TrimSpace(redirect) == "" {
+			fmt.Fprintln(stderr, "\nonlybash mcp: no address pasted")
+			return exitError
+		}
+		tok, err := mcp.FinishHeadless(ctx, home, name, p, redirect)
+		if err != nil {
+			fmt.Fprintln(stderr, "onlybash mcp:", err)
+			return exitError
+		}
+		fmt.Fprintf(stdout, "Signed in to %q.\n", name)
+		_ = tok
+		return exitOK
+	}
+	fmt.Fprintf(stdout, "Opening the browser to sign in to %q…\n", name)
+	tok, err := mcp.Login(ctx, home, name, oauthCfg(cfg), cfg.URL, func(u string) {
+		fmt.Fprintf(stdout, "If the browser did not open, visit:\n  %s\n", u)
+		_ = openBrowser(u)
+	})
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash mcp:", err)
+		return exitError
+	}
+	if tok.Scope != "" {
+		fmt.Fprintf(stdout, "Signed in to %q (scopes: %s).\n", name, tok.Scope)
+	} else {
+		fmt.Fprintf(stdout, "Signed in to %q.\n", name)
+	}
+	return exitOK
+}
+
+func mcpLogout(wd, name string, stdout, stderr io.Writer) int {
+	if _, err := config.MCPEntries(wd); err != nil {
+		fmt.Fprintln(stderr, "onlybash mcp:", err)
+		return exitError
+	}
+	ok, err := mcp.Logout(config.Home(), name)
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash mcp:", err)
+		return exitError
+	}
+	if !ok {
+		fmt.Fprintf(stdout, "No stored token for %q.\n", name)
+		return exitOK
+	}
+	fmt.Fprintf(stdout, "Signed out of %q.\n", name)
+	return exitOK
+}
+
+// oauthCfg extracts a server's OAuthConfig, nil-safe.
+func oauthCfg(cfg mcp.ServerConfig) mcp.OAuthConfig {
+	if cfg.OAuth != nil {
+		return *cfg.OAuth
+	}
+	return mcp.OAuthConfig{}
 }

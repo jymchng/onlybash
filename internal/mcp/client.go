@@ -138,6 +138,16 @@ type Client struct {
 // Connect starts or dials a server and performs the initialize handshake.
 // dir is the working directory of a stdio server ("" = inherit).
 func Connect(ctx context.Context, cfg ServerConfig, dir, clientVersion string) (*Client, error) {
+	return ConnectWithToken(ctx, cfg, dir, clientVersion, nil)
+}
+
+// TokenSource supplies a bearer access token for an OAuth server, refreshing
+// it or returning ErrSignInAgain as needed (see NewTokenSource).
+type TokenSource func(ctx context.Context) (string, error)
+
+// ConnectWithToken is Connect, with a token source for an OAuth server. A
+// nil source means the server's static headers (if any) are used.
+func ConnectWithToken(ctx context.Context, cfg ServerConfig, dir, clientVersion string, token TokenSource) (*Client, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -147,9 +157,18 @@ func Connect(ctx context.Context, cfg ServerConfig, dir, clientVersion string) (
 	case TypeStdio:
 		t, err = startStdio(cfg, dir)
 	case TypeHTTP:
-		t = newHTTP(cfg)
+		h := newHTTP(cfg)
+		if token != nil {
+			h.token = token
+		}
+		t = h
 	case TypeSSE:
-		return nil, errors.New(`the legacy SSE transport is not supported; use "type": "http" (Streamable HTTP)`)
+		var sse *sseTransport
+		sse, err = newSSE(cfg)
+		if err == nil && token != nil {
+			sse.token = token
+		}
+		t = sse
 	}
 	if err != nil {
 		return nil, err
@@ -434,6 +453,10 @@ type httpTransport struct {
 	url     string
 	headers map[string]string
 	client  *http.Client
+	// token, when set, supplies a bearer access token for each request
+	// (OAuth); it decides the header, so a stale static Authorization is not
+	// sent alongside.
+	token func(ctx context.Context) (string, error)
 
 	mu       sync.Mutex
 	session  string
@@ -442,6 +465,38 @@ type httpTransport struct {
 
 func newHTTP(cfg ServerConfig) *httpTransport {
 	return &httpTransport{url: cfg.URL, headers: cfg.Headers, client: &http.Client{}}
+}
+
+// authHeader returns the Authorization value to send: the OAuth bearer
+// token when present, else the static header ("" means send none).
+func (t *httpTransport) authHeader(ctx context.Context) (string, error) {
+	if t.token != nil {
+		tok, err := t.token(ctx)
+		if err != nil {
+			return "", err
+		}
+		if tok != "" {
+			return "Bearer " + tok, nil
+		}
+	}
+	return t.headers["Authorization"], nil
+}
+
+func (t *httpTransport) applyHeaders(ctx context.Context, req *http.Request) error {
+	for k, v := range t.headers {
+		if strings.EqualFold(k, "Authorization") {
+			continue // decided by authHeader, so OAuth wins over a static token
+		}
+		req.Header.Set(k, v)
+	}
+	auth, err := t.authHeader(ctx)
+	if err != nil {
+		return err
+	}
+	if auth != "" {
+		req.Header.Set("Authorization", auth)
+	}
+	return nil
 }
 
 func (t *httpTransport) setProtocol(v string) {
@@ -461,8 +516,8 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	for k, v := range t.headers {
-		req.Header.Set(k, v)
+	if err := t.applyHeaders(ctx, req); err != nil {
+		return nil, err
 	}
 	t.mu.Lock()
 	if t.session != "" {
@@ -485,8 +540,11 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 		resp.Body.Close()
 		msg := strings.TrimSpace(string(b))
-		if resp.StatusCode == http.StatusUnauthorized {
-			return nil, fmt.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" (%s)", msg)
+		switch {
+		case resp.StatusCode == http.StatusUnauthorized && t.token != nil:
+			return nil, fmt.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
+		case resp.StatusCode == http.StatusUnauthorized:
+			return nil, fmt.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
 		}
 		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, msg)
 	}
@@ -567,9 +625,7 @@ func (t *httpTransport) close() error {
 		return nil
 	}
 	req.Header.Set("Mcp-Session-Id", session)
-	for k, v := range t.headers {
-		req.Header.Set(k, v)
-	}
+	_ = t.applyHeaders(ctx, req)
 	if resp, err := t.client.Do(req); err == nil {
 		resp.Body.Close()
 	}

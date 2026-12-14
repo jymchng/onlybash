@@ -95,6 +95,20 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	return mcp.Merge(local, project, userServers, approval, source), nil
 }
 
+// MCPEntry returns the merged config for one server by name.
+func MCPEntry(projectDir, name string) (mcp.ServerConfig, bool) {
+	entries, err := MCPEntries(projectDir)
+	if err != nil {
+		return mcp.ServerConfig{}, false
+	}
+	for _, e := range entries {
+		if e.Name == name {
+			return e.Config, true
+		}
+	}
+	return mcp.ServerConfig{}, false
+}
+
 // SetMCPServer adds (cfg non-nil) or removes an MCP server in a scope:
 // user writes ~/.onlybash/settings.json, local writes the project's
 // settings.local.json, project writes the project's .mcp.json.

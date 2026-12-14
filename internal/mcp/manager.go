@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
@@ -34,6 +36,10 @@ type Status struct {
 	Tools     []string `json:"tools,omitempty"`
 	Server    string   `json:"server_info,omitempty"`
 	Source    string   `json:"source,omitempty"`
+	// OAuth reports that the server signs in with OAuth; SignedIn reports
+	// that a token is stored. Neither ever carries the token itself.
+	OAuth    bool `json:"oauth,omitempty"`
+	SignedIn bool `json:"signed_in,omitempty"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -66,6 +72,9 @@ type Manager struct {
 	Timeout time.Duration
 	// Lookup resolves ${VAR}; nil uses the process environment.
 	Lookup func(string) (string, bool)
+	// Home is the OnlyBash home, where mcp-auth.json (OAuth tokens) lives;
+	// empty uses config.Home().
+	Home string
 
 	mu    sync.Mutex
 	conns map[string]*conn
@@ -105,6 +114,10 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source}
+		if e.Config.OAuthEnabled() {
+			st.OAuth = true
+			st.SignedIn = serverHasToken(m.home(), e.Name)
+		}
 		switch {
 		case e.Config.Disabled:
 			st.State = StateDisabled
@@ -190,7 +203,15 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	cctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
-	client, err := Connect(cctx, cfg, dir, m.ClientVersion)
+	var token TokenSource
+	if cfg.OAuthEnabled() {
+		var oauthCfg OAuthConfig
+		if cfg.OAuth != nil {
+			oauthCfg = *cfg.OAuth
+		}
+		token = NewTokenSource(cctx, m.home(), e.Name, oauthCfg, cfg.URL)
+	}
+	client, err := ConnectWithToken(cctx, cfg, dir, m.ClientVersion, token)
 	if err == nil {
 		var tools []Tool
 		tools, err = client.ListTools(cctx)
@@ -203,6 +224,9 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
+	}
+	if errors.Is(err, ErrSignInAgain) {
+		err = fmt.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err
@@ -256,4 +280,26 @@ func target(c ServerConfig) string {
 		return s
 	}
 	return c.URL
+}
+
+// home is where OAuth tokens live; empty falls back to the OnlyBash home.
+func (m *Manager) home() string {
+	if m.Home != "" {
+		return m.Home
+	}
+	return onlybashHome()
+}
+
+// onlybashHome is the OnlyBash home for token storage, honouring the same
+// environment overrides as config.Home (which this package cannot import).
+func onlybashHome() string {
+	for _, k := range []string{"ONLYBASH_HOME", "ONLYBASH_CONFIG_DIR"} {
+		if h := os.Getenv(k); h != "" {
+			return h
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".onlybash")
+	}
+	return ".onlybash"
 }
