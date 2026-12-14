@@ -258,13 +258,21 @@ func renderMCPList(st styles, list *client.MCPList, width int) string {
 		var state string
 		switch s.State {
 		case mcp.StateConnected:
-			state = st.green.Render("✔ connected") + st.dim.Render(" · "+plural(len(s.Tools), "tool", "tools"))
+			label := plural(len(s.Tools), "tool", "tools")
+			if s.OAuth {
+				label += " · oauth"
+			}
+			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:
 			state = st.yellow.Render("needs approval") + st.dim.Render(" · /mcp approve "+s.Name)
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
 		default:
-			state = st.red.Render(truncate("✘ failed: "+s.Error, max(10, width-nameW-20)))
+			if s.OAuth && !s.SignedIn {
+				state = st.yellow.Render("sign-in required") + st.dim.Render(" · onlybash mcp login "+s.Name)
+			} else {
+				state = st.red.Render(truncate("✘ failed: "+s.Error, max(10, width-nameW-20)))
+			}
 		}
 		b.WriteString("  " + name + "  " + st.dim.Render(fmt.Sprintf("%-7s", s.Scope)) + "  " + state + "\n")
 	}

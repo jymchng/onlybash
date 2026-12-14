@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -247,5 +248,93 @@ func TestParseConfigArg(t *testing.T) {
 	}
 	if _, err := ParseConfigArg(`{"bad":1}`, dir); err == nil || !strings.Contains(err.Error(), "mcpServers") {
 		t.Fatalf("bad: %v", err)
+	}
+}
+
+// TestLegacySSEServer: the 2024-11-05 HTTP+SSE transport — a GET event
+// stream advertising an "endpoint", then POSTs whose responses return on the
+// stream.
+func TestLegacySSEServer(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	subs := map[chan message]bool{}
+	send := func(m message) {
+		mu.Lock()
+		defer mu.Unlock()
+		for ch := range subs {
+			select {
+			case ch <- m:
+			default:
+			}
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/sse":
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				http.Error(w, "no", http.StatusUnauthorized)
+				return
+			}
+			fl, _ := w.(http.Flusher)
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.WriteHeader(http.StatusOK)
+			ch := make(chan message, 8)
+			mu.Lock()
+			subs[ch] = true
+			mu.Unlock()
+			defer func() { mu.Lock(); delete(subs, ch); mu.Unlock() }()
+			fmt.Fprintf(w, "event: endpoint\ndata: /messages\n\n")
+			fl.Flush()
+			for {
+				select {
+				case m := <-ch:
+					b, _ := json.Marshal(m)
+					fmt.Fprintf(w, "event: message\ndata: %s\n\n", b)
+					fl.Flush()
+				case <-r.Context().Done():
+					return
+				}
+			}
+		case r.Method == http.MethodPost && r.URL.Path == "/messages":
+			if r.Header.Get("Authorization") != "Bearer tok" {
+				http.Error(w, "no", http.StatusUnauthorized)
+				return
+			}
+			var req struct {
+				ID     json.RawMessage `json:"id"`
+				Method string          `json:"method"`
+				Params json.RawMessage `json:"params"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			if len(req.ID) == 0 {
+				w.WriteHeader(http.StatusAccepted)
+				return
+			}
+			res, rerr := handle(req.Method, req.Params)
+			m := message{JSONRPC: "2.0", ID: req.ID}
+			if rerr != nil {
+				m.Error = rerr
+			} else {
+				b, _ := json.Marshal(res)
+				m.Result = b
+			}
+			w.WriteHeader(http.StatusAccepted)
+			go send(m) // delivered on the event stream
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	m := &Manager{ClientVersion: "test", Timeout: 5 * time.Second, Lookup: func(k string) (string, bool) { return map[string]string{"TOK": "tok"}[k], k == "TOK" }}
+	defer m.Close()
+	e := Entry{Name: "legacy", Config: ServerConfig{Type: "sse", URL: srv.URL + "/sse", Headers: map[string]string{"Authorization": "Bearer ${TOK}"}}}
+	tools, st := m.Tools(context.Background(), []Entry{e}, "")
+	if st[0].State != StateConnected || len(tools) != 2 {
+		t.Fatalf("status %+v tools %d", st, len(tools))
+	}
+	res, err := tools[0].Call(context.Background(), json.RawMessage(`{"text":"legacy"}`))
+	if err != nil || res.Text() != "echo: legacy" {
+		t.Fatalf("call %+v %v", res, err)
 	}
 }

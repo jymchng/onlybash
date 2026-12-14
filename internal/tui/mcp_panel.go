@@ -20,6 +20,9 @@ package tui
 // server, Back.
 
 import (
+	"context"
+	"time"
+
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -91,6 +94,13 @@ func mcpActions(s mcp.Status) []string {
 	if len(s.Tools) > 0 {
 		acts = append(acts, "View tools")
 	}
+	if s.OAuth {
+		if s.SignedIn {
+			acts = append(acts, "Sign out")
+		} else {
+			acts = append(acts, "Sign in")
+		}
+	}
 	if s.Scope == mcp.ScopeProject {
 		switch s.State {
 		case mcp.StateNeedsApproval:
@@ -138,6 +148,10 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				p.tools = true
 			case "Back":
 				p.page = ""
+			case "Sign in":
+				return m.mcpSignIn(s)
+			case "Sign out":
+				return m.mcpSignOut(s)
 			case "Reconnect":
 				p.loading = true
 				return m.loadMCP(true, false)
@@ -181,11 +195,18 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 func mcpStateCell(st styles, s mcp.Status) (glyph, text string) {
 	switch s.State {
 	case mcp.StateConnected:
-		return st.green.Render("✔"), plural(len(s.Tools), "tool", "tools")
+		label := plural(len(s.Tools), "tool", "tools")
+		if s.OAuth {
+			label += " · oauth"
+		}
+		return st.green.Render("✔"), label
 	case mcp.StateNeedsApproval:
 		return st.yellow.Render("⚠"), "needs approval"
 	case mcp.StateDisabled:
 		return st.dim.Render("◯"), "disabled"
+	}
+	if s.OAuth && !s.SignedIn {
+		return st.yellow.Render("⚠"), "sign-in required"
 	}
 	return st.red.Render("✘"), "failed"
 }
@@ -271,6 +292,13 @@ func (m model) renderMCPPage(s mcp.Status, width int) string {
 		{"Status", status},
 		{"Scope", string(s.Scope)},
 	}
+	if s.OAuth {
+		auth := st.yellow.Render("sign-in required") + st.dim.Render(" · run: onlybash mcp login "+s.Name)
+		if s.SignedIn {
+			auth = st.green.Render("✔ signed in")
+		}
+		rows = append(rows, [2]string{"Auth", auth})
+	}
 	if s.Source != "" {
 		rows = append(rows, [2]string{"Config", s.Source})
 	}
@@ -298,4 +326,45 @@ func (m model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · enter to select · esc to go back") + "\n")
 	return b.String()
+}
+
+// mcpAuthMsg reports a finished MCP sign-in or sign-out in the TUI process.
+type mcpAuthMsg struct {
+	name   string
+	signIn bool
+	scope  string
+	err    error
+}
+
+// mcpSignIn runs the OAuth browser flow in the TUI process (the daemon has no
+// browser), so the operator approves in their own browser; then it reloads the
+// server's state.
+func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
+	cfg, ok := config.MCPEntry(projectDir(m.opts), s.Name)
+	if !ok {
+		m.mcpPanel.err = "server config not found"
+		return nil
+	}
+	home := config.Home()
+	var oauthCfg mcp.OAuthConfig
+	if cfg.OAuth != nil {
+		oauthCfg = *cfg.OAuth
+	}
+	url := cfg.URL
+	m.mcpPanel.loading = true
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		tok, err := mcp.Login(ctx, home, s.Name, oauthCfg, url, func(u string) { _ = openInBrowser(u) })
+		return mcpAuthMsg{name: s.Name, signIn: true, scope: tok.Scope, err: err}
+	}
+}
+
+// mcpSignOut forgets a server's stored OAuth token and reloads its state.
+func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
+	home := config.Home()
+	return func() tea.Msg {
+		_, err := mcp.Logout(home, s.Name)
+		return mcpAuthMsg{name: s.Name, signIn: false, err: err}
+	}
 }

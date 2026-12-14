@@ -92,8 +92,18 @@ type ServerConfig struct {
 	Env     map[string]string `json:"env,omitempty"`
 	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
+	// Auth is "oauth" for a server that takes a user's OAuth (browser sign-in,
+	// token stored in mcp-auth.json); empty means static Headers only.
+	Auth string `json:"auth,omitempty"`
+	// OAuth configures the sign-in when Auth is "oauth" (all optional).
+	OAuth *OAuthConfig `json:"oauth,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
+}
+
+// OAuthEnabled reports whether the server uses OAuth.
+func (c ServerConfig) OAuthEnabled() bool {
+	return strings.EqualFold(strings.TrimSpace(c.Auth), "oauth")
 }
 
 // Transport resolves Type.

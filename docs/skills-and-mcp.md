@@ -85,8 +85,11 @@ Servers are configured in Claude Code's format:
   (in its own process group, stopped with the daemon). It runs in the project
   directory, with your environment plus `env`.
 * `"type": "http"` / `url` / `headers`: a **Streamable HTTP** server (JSON or
-  SSE responses, `Mcp-Session-Id` sessions). The legacy `sse` transport is not
-  supported.
+  SSE responses, `Mcp-Session-Id` sessions).
+* `"type": "sse"` / `url`: the legacy **HTTP+SSE** transport (MCP 2024-11-05):
+  a `GET` event stream advertising a message `endpoint`, then `POST`s whose
+  responses return on the stream. Several servers still use it; new ones use
+  `http`.
 * `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
   variable without a default is reported instead of being sent empty.
 * `"disabled": true` keeps an entry without starting it.
@@ -121,6 +124,40 @@ of the result under it. A call is submitted for approval when the approval
 policy is `always`; under the default `sensitive` policy, configuring the
 server is the consent.
 
+### Signing in with OAuth
+
+Remote servers that need a user's consent (GitHub's hosted MCP, Linear, Sentry,
+…) authenticate with OAuth 2.1 + PKCE. Set `"auth": "oauth"` on the entry
+instead of a static `Authorization` header:
+
+```json
+{"mcpServers": {
+  "linear": {"type": "http", "url": "https://mcp.linear.app/sse", "auth": "oauth"}
+}}
+```
+
+The first connection (or `onlybash mcp login linear`) discovers the server's
+authorization server (RFC 9728 + RFC 8414), registers a client (dynamic
+registration, or a fixed `auth.clientId`), opens the browser to authorize with
+PKCE, receives the code on a loopback redirect, exchanges it, and stores the
+token in `~/.onlybash/mcp-auth.json` (mode **0600**). The token is scoped to its
+server and never reused for another. It is refreshed silently when it nears
+expiry; a refresh the server rejects asks you to sign in again (`onlybash mcp
+login NAME`, or `/mcp` → Sign in) rather than failing quietly. The daemon
+refreshes on its own but cannot open a browser, so a fresh sign-in runs in your
+terminal or the TUI. Tokens are never logged, printed by `onlybash mcp get`, or
+shown by `/mcp`.
+
+Optional fields under `auth`-adjacent `"oauth"`: `"clientId"` (skip
+registration), `"scopes": ["read", "write"]`, and `"authorizeUrl"`,
+`"tokenUrl"`, `"registrationUrl"` to override discovery for a server whose
+metadata is missing.
+
+**Headless.** On a machine without a browser (`onlybash mcp login --paste
+NAME`), OnlyBash prints the authorization URL; open it on any device, sign in,
+and paste back the address the browser was redirected to. The code and state
+are checked, then the token is stored as above.
+
 **Managing servers.**
 
 ```sh
@@ -131,6 +168,8 @@ onlybash mcp add-json docs '{"type":"http","url":"https://docs.example/mcp"}'
 onlybash mcp list        # scope and live health of every server
 onlybash mcp get github  # configuration and tool names
 onlybash mcp approve db  # approve a project server here
+onlybash mcp login github   # OAuth sign-in (--paste for a headless machine)
+onlybash mcp logout github  # forget a stored OAuth token
 onlybash mcp remove files
 ```
 

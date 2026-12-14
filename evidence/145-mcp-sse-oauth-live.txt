@@ -1,0 +1,37 @@
+# P75-roadmap (issue #54): MCP legacy SSE + OAuth, live against local stubs, 2026-12-14
+# Stub MCP server on 127.0.0.1:18099: legacy SSE (/sse advertising /messages, requiring Bearer) + OAuth AS (discovery, dynamic registration, PKCE authorize/token)
+
+## 1. Legacy SSE with static bearer header
+```
+$ onlybash mcp list   # type sse, headers Authorization: Bearer good
+legacy  user  http://127.0.0.1:18099/sse  ✔ connected · 1 tool
+```
+
+## 2. Headless OAuth login (--paste): prints URL, takes back the redirect
+```
+$ onlybash mcp login --paste remote
+Open this URL ... sign in, then paste the address it redirects to:
+  http://127.0.0.1:18099/authorize?client_id=stub-client&code_challenge=...&resource=http%3A%2F%2F127.0.0.1%3A18099%2Fsse&state=...
+Redirected address: http://127.0.0.1:33418/callback?code=good-code&state=...
+Signed in to "remote".
+```
+
+## 3. Token stored 0600, refresh token present, listing sends it over SSE
+```
+600 /tmp/mcphome/mcp-auth.json
+$ onlybash mcp list
+remote  user  http://127.0.0.1:18099/sse  ✔ connected · 1 tool · oauth
+```
+
+## 4. The token never prints: mcp get shows config only
+```
+remote (user scope)
+  {
+    "type": "sse",
+    "url": "http://127.0.0.1:18099/sse",
+    "auth": "oauth"
+  }
+  Status: ✔ connected · 1 tool · oauth
+    mcp__remote__ping
+```
+# No 'tok-1' appears in any of the above output except inside the 0600 file.

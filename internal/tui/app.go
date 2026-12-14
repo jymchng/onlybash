@@ -1029,6 +1029,23 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyMCP(msg)
 		return m, nil
 
+	case mcpAuthMsg:
+		if m.mcpPanel != nil {
+			m.mcpPanel.loading = false
+			if msg.err != nil {
+				m.mcpPanel.err = "mcp: " + msg.err.Error()
+			} else {
+				verb := "Signed out of"
+				if msg.signIn {
+					verb = "Signed in to"
+				}
+				m.mcpPanel.err = ""
+				m.mcpPanel.page = ""
+				m.toast, m.toastUntil = verb+" "+msg.name, time.Now().Add(4*time.Second)
+			}
+		}
+		return m, m.loadMCP(true, false)
+
 	case sideAnswerMsg:
 		text, failed := msg.text, msg.err != nil
 		if failed {
