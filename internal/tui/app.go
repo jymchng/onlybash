@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -1992,11 +1993,18 @@ func Run(ctx context.Context, opts Options) error {
 
 	// Alternate screen: the TUI owns the viewport and restores the operator's
 	// scrollback on exit, as the reference does.
-	p := tea.NewProgram(newModel(opts),
+	programOpts := []tea.ProgramOption{
 		tea.WithContext(ctx),
 		tea.WithAltScreen(),
 		tea.WithMouseCellMotion(),
-	)
+	}
+	// Keep escape sequences (mouse reports) whole across reads: a split
+	// sequence would otherwise leak its tail into the composer as text.
+	if in, cleanup, ok := inputEscapeOptions(os.Stdin); ok {
+		defer cleanup()
+		programOpts = append(programOpts, tea.WithInput(in))
+	}
+	p := tea.NewProgram(newModel(opts), programOpts...)
 	final, err := p.Run()
 	if err == nil {
 		if fm, ok := final.(model); ok {
