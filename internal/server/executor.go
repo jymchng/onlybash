@@ -180,7 +180,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
 	}
-	executor, err := e.executorFor(agent, workdir)
+	mode := runPermissionMode(e, task, session)
+	executor, err := e.executorFor(agent, workdir, mode)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -533,18 +534,12 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 }
 
 // executorFor builds the sandbox for a run rooted at workdir.
-func (e *Executor) executorFor(agent *core.Agent, workdir string) (sandbox.Executor, error) {
+func (e *Executor) executorFor(agent *core.Agent, workdir string, mode core.PermissionMode) (sandbox.Executor, error) {
 	sb := agent.Sandbox
-	policy := sandbox.Policy{
-		Workspace:   workdir,
-		Network:     sb.Network || e.srv.Config.SandboxNet,
-		AllowHostFS: sb.AllowHostFS,
-		CPULimit:    firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs),
-		MemoryLimit: firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory),
-		PidsLimit:   sb.PidsLimit,
-		AllowedEnv:  sb.AllowedEnv,
-		Config:      sb,
-	}
+	policy := sandboxPolicyFor(agent, workdir, mode)
+	policy.Network = policy.Network || e.srv.Config.SandboxNet
+	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
+	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
 	switch name {
 	case "docker":

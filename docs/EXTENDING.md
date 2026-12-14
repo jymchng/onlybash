@@ -76,8 +76,10 @@ health, streaming) better than the data plane.
 ## Add an executor
 
 Implement `sandbox.Executor` (`Name`, `Exec`, `WriteFile`, `ReadFile`, `Close`).
-A new executor should enforce the same `Policy`: workspace confinement, network
-switch, CPU/memory/PID limits, environment allow-list. If it cannot enforce a
+A new executor should enforce the same `Policy`: working-directory confinement
+(`AllowHostFS` lifts it; the local executor no longer scans command arguments,
+the Docker executor confines the whole filesystem), network switch,
+CPU/memory/PID limits, environment allow-list. If it cannot enforce a
 policy field, it must return an error at construction rather than silently
 ignoring it.
 

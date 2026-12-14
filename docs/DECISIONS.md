@@ -64,9 +64,12 @@ implementation cannot drift from the contract without failing the shared tests.
 
 **Context.** The model runs arbitrary shell commands.
 
-**Decision.** The executor — not the system prompt — enforces workspace
-confinement, network, and resource limits. Approval gates are advisory only
-after the executor's hard checks.
+**Decision.** The executor — not the system prompt — enforces working-directory
+confinement, network, and resource limits. The local executor no longer scans
+bash command arguments for host paths (owner decision, P81: "remove all
+limits"); its working-directory confinement is lifted in bypass permissions
+mode. The Docker executor still confines the whole filesystem. Approval gates
+are advisory only after the executor's hard checks.
 
 **Consequences.** Autonomy stays high and dangerous actions remain bounded even
 if the model ignores instructions.

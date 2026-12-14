@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -265,5 +266,88 @@ func TestExecutorNoSessionPersistence(t *testing.T) {
 			t.Fatalf("session %s kept (err %v)", got.SessionID, err)
 		}
 		time.Sleep(25 * time.Millisecond)
+	}
+}
+
+func TestSandboxPolicyForBypassLiftsHostFS(t *testing.T) {
+	t.Parallel()
+	agent := &core.Agent{Sandbox: core.SandboxConfig{Executor: "local"}}
+	if p := sandboxPolicyFor(agent, "/ws", core.PermAuto); p.AllowHostFS {
+		t.Fatal("auto mode unexpectedly allows host FS")
+	}
+	if p := sandboxPolicyFor(agent, "/ws", core.PermManual); p.AllowHostFS {
+		t.Fatal("manual mode unexpectedly allows host FS")
+	}
+	if p := sandboxPolicyFor(agent, "/ws", core.PermBypass); !p.AllowHostFS {
+		t.Fatal("bypass mode did not lift host FS")
+	}
+	openAgent := &core.Agent{Sandbox: core.SandboxConfig{AllowHostFS: true}}
+	if p := sandboxPolicyFor(openAgent, "/ws", core.PermAuto); !p.AllowHostFS {
+		t.Fatal("agent AllowHostFS not honoured")
+	}
+	if p := sandboxPolicyFor(agent, "/ws", core.PermBypass); p.Workspace != "/ws" {
+		t.Fatalf("workspace = %q", p.Workspace)
+	}
+}
+
+func TestRunPermissionModeResolution(t *testing.T) {
+	t.Parallel()
+	srv, exec := executorHarness(t, nil)
+	sess := &core.Session{ID: "ses_mode"}
+	task := &core.Task{Execution: core.ExecutionConfig{PermissionMode: core.PermManual}}
+
+	if got := runPermissionMode(exec, task, sess); got != core.PermManual {
+		t.Fatalf("task mode = %q, want manual", got)
+	}
+	srv.modes.Set(sess.ID, core.PermBypass)
+	if got := runPermissionMode(exec, task, sess); got != core.PermBypass {
+		t.Fatalf("session mode = %q, want bypass", got)
+	}
+	if got := runPermissionMode(exec, &core.Task{}, &core.Session{ID: "ses_none"}); got != core.PermAuto {
+		t.Fatalf("default mode = %q, want auto", got)
+	}
+}
+
+// TestRunPermissionModeDowngradesAndBare: the executor's sandbox mode matches
+// the runtime's effectiveMode — disableBypassPermissionsMode/disableAutoMode
+// downgrade to manual for EVERY resolved mode (session, task, default), and
+// --bare ignores the settings files entirely.
+func TestRunPermissionModeDowngradesAndBare(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	// Settings forbid bypass and auto.
+	if err := os.MkdirAll(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "settings.json"),
+		[]byte(`{"permissions":{"disableBypassPermissionsMode":"disable","disableAutoMode":"disable","defaultMode":"bypassPermissions"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv, exec := executorHarness(t, nil)
+	sess := &core.Session{ID: "ses_dg"}
+
+	// A bypass task mode is downgraded to manual.
+	bypassTask := &core.Task{Execution: core.ExecutionConfig{PermissionMode: core.PermBypass}}
+	if got := runPermissionMode(exec, bypassTask, sess); got != core.PermManual {
+		t.Fatalf("bypass task under disable = %q, want manual", got)
+	}
+	// A session bypass (set out of band, e.g. PATCH) is downgraded too.
+	srv.modes.Set(sess.ID, core.PermBypass)
+	if got := runPermissionMode(exec, bypassTask, sess); got != core.PermManual {
+		t.Fatalf("bypass session under disable = %q, want manual", got)
+	}
+	// defaultMode is bypass here and must be downgraded to manual as well.
+	if got := runPermissionMode(exec, &core.Task{}, &core.Session{ID: "ses_other"}); got != core.PermManual {
+		t.Fatalf("default bypass under disable = %q, want manual", got)
+	}
+	// --bare ignores the settings files: defaultMode is not read, so auto.
+	bareTask := &core.Task{Metadata: map[string]string{"bare": "true"}}
+	if got := runPermissionMode(exec, bareTask, &core.Session{ID: "ses_bare"}); got != core.PermAuto {
+		t.Fatalf("bare = %q, want auto (settings ignored)", got)
+	}
+	// disableAutoMode downgrades an explicit auto task/session mode to manual.
+	autoTask := &core.Task{Execution: core.ExecutionConfig{PermissionMode: core.PermAuto}}
+	if got := runPermissionMode(exec, autoTask, &core.Session{ID: "ses_auto"}); got != core.PermManual {
+		t.Fatalf("auto task under disableAutoMode = %q, want manual", got)
 	}
 }
