@@ -929,6 +929,10 @@ func TestTypingToLiveSubagentPostsToTurn(t *testing.T) {
 	if len(gotSubmitted) != 0 {
 		t.Fatalf("should not start a follow-up task, got %v", gotSubmitted)
 	}
+	// Parity with main: the accepted prompt shows as queued in the agent view.
+	if body := stripANSI(m.renderAgentPending()); !strings.Contains(body, "please also check the tests") || !strings.Contains(body, "Queued") {
+		t.Fatalf("queued block missing in the agent view:\n%s", body)
+	}
 }
 
 // A 409 from POST …/messages (the child's turn ended first) falls back to a

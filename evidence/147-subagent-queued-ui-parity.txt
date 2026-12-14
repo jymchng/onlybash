@@ -1,0 +1,21 @@
+# P78: a message to a live subagent shows the same Queued block as main (2026-12-14)
+# onlybash chat, gpt-6-luna via localhost:4000, ONLYBASH_HOME=/tmp/obq-home
+
+## 1. Typed while the subagent's sleep 40 is still running — the Queued block appears in the agent view
+```
+● Bash(sleep 40)
+     (ctrl+b twice to run in background)
+❯ also say DOVE after OWL
+  ⎿  Queued · ctrl+x ctrl+s to send now
+✶ Marinating… (37s)
+```
+
+## 2. The child reads it at its tool boundary: the block clears and the prompt joins its conversation
+```
+❯ Run bash: sleep 40; then reply OWL. Then answer.
+● Bash(sleep 40)
+  ⎿  (No output)
+❯ also say DOVE after OWL
+Thought for 44s, ran 1 shell command
+● OWL DOVE
+```
