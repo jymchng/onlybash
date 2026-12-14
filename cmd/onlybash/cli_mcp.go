@@ -37,7 +37,7 @@ Flags for add (before NAME; everything after NAME belongs to the server):
   -s, --scope local|project|user   local (default): ./.onlybash/settings.local.json, just you, this project
                                    project: ./.mcp.json, shared with the team (and with Claude Code)
                                    user: ~/.onlybash/settings.json, you, every project
-  -t, --transport stdio|http       default stdio, or http when the target is a URL
+  -t, --transport stdio|http|sse   default stdio, or http when the target is a URL; sse for a legacy HTTP+SSE server
   -e, --env KEY=VALUE              environment for a stdio server (repeatable)
   -H, --header "Name: value"       header for an http server (repeatable)
 
