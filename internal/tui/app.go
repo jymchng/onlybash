@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -177,6 +179,10 @@ type model struct {
 	chordX          bool // ctrl+x pressed, awaiting ctrl+k
 	stopRequested   map[string]bool
 	files           []string
+	errTexts        map[int]string // error marker id → the message it stands for
+	errNext         int            // last error marker id handed out
+	expandedErrs    map[int]bool   // errors ctrl+o expanded in place
+	ctrlOErr        bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	commandStart    time.Time
 	agents          int // live session count for the footer badge
 	stashedShell    bool
@@ -232,6 +238,8 @@ func newModel(o Options) model {
 
 		agentNames:    map[string]string{},
 		stopRequested: map[string]bool{},
+		errTexts:      map[int]string{},
+		expandedErrs:  map[int]bool{},
 		provider:      o.Provider,
 	}
 	// Animation state: seed the verb and tip so the working view is complete
@@ -501,6 +509,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		case "ctrl+l":
 			m.history = m.history[:0]
+			m.resetErrors()
 			m.scroll = 0
 		case "tab":
 			// Tab completes the highlighted slash command.
@@ -512,8 +521,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		case "ctrl+o":
-			// Expand or fold the tool groups when one is newer than any
-			// agent row; otherwise view the most recently spawned agent.
+			// As in Claude Code, ctrl+o expands the newest foldable row.
+			// Precedence mirrors ctrlOTools/ctrlOErr, each cleared when a
+			// newer foldable row appears: a folded error, then folded tool
+			// groups, then the most recently spawned agent.
+			if m.ctrlOErr && m.toggleFoldedError() {
+				return m, nil
+			}
 			if m.ctrlOTools && len(m.toolGroups) > 0 {
 				m.expandTools = !m.expandTools
 				return m, nil
@@ -998,7 +1012,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.compacting = false
 		m.ctxPercent = 0
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
-			"  ✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
+			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
 		return m, nil
 
@@ -1084,7 +1098,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.compacting = false
 		}
 		if msg.err != nil {
-			m.history = append(m.history, m.styles.red.Render("  ✗ "+msg.err.Error())+"\n\n")
+			m.history = append(m.history, m.errorLine(msg.err.Error()))
 			return m, nil
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
@@ -1378,6 +1392,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.agentRows[callID] = &agentRow{CallID: callID, Description: desc, Started: time.Now()}
 			m.history = append(m.history, agentRowMarker(callID))
 			m.ctrlOTools = false // ctrl+o views this agent
+			m.ctrlOErr = false
 			break
 		}
 		// The header fills the window and ends in "…" when cut; calls in a
@@ -1739,7 +1754,9 @@ func (m model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
 	// the current model after /model.
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body = spaceBlocks(m.expandToolGroups(m.expandAgentRows(body)))
+	body = m.expandToolGroups(m.expandAgentRows(body))
+	body, _ = m.expandErrors(body)
+	body = spaceBlocks(body)
 	if m.running && m.fgShell != "" {
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
@@ -2025,19 +2042,114 @@ func nextMode(m core.AutonomyMode) core.AutonomyMode {
 	return core.ModeAutonomous
 }
 
-// errorLine renders a failure for the transcript, wrapped to the screen with
-// a hanging indent so the whole reason stays readable (a long provider error
-// used to run off the right edge).
-func (m model) errorLine(text string) string {
+// toggleFoldedError expands the newest error still folded, or folds it again
+// when it is the newest expanded one, and reports that it acted, as ctrl+o
+// toggles a folded row in Claude Code.
+func (m *model) toggleFoldedError() bool {
+	if n := len(m.errTexts); n > 0 && m.expandedErrs[m.errNext] {
+		m.expandedErrs[m.errNext] = false
+		return true
+	}
+	for id := m.errNext; id >= 1; id-- {
+		text, ok := m.errTexts[id]
+		if !ok || m.expandedErrs[id] {
+			continue
+		}
+		if len(m.foldedErrorLines(text)) <= errorFoldLines {
+			continue // fully shown already: nothing to expand
+		}
+		if m.expandedErrs == nil {
+			m.expandedErrs = map[int]bool{}
+		}
+		m.expandedErrs[id] = true
+		return true
+	}
+	return false
+}
+
+// errorLine records a failure for the transcript. As in Claude Code, a long
+// message is drawn wrapped to the screen, cut to errorFoldLines lines, and
+// ends in an ellipsis and "  (ctrl+o to expand)"; ctrl+o redraws it whole.
+// The message is kept in errTexts so the view can render it at the window's
+// current width and switch between the two forms.
+func (m *model) errorLine(text string) string {
+	m.errNext++
+	m.errTexts[m.errNext] = strings.TrimSpace(text)
+	m.ctrlOErr = true // ctrl+o expands this error
+	m.ctrlOTools = false
+	return errMarker(m.errNext)
+}
+
+// errMarker stands in the transcript for an error row drawn at view time.
+func errMarker(id int) string { return "\x00err:" + strconv.Itoa(id) + "\x00" }
+
+// resetErrors drops the recorded errors and their expansion state, when the
+// transcript they appeared in is cleared.
+func (m *model) resetErrors() {
+	m.errTexts = map[int]string{}
+	m.expandedErrs = map[int]bool{}
+	m.errNext = 0
+	m.ctrlOErr = false
+}
+
+var errMarkerRE = regexp.MustCompile("\x00err:([0-9]+)\x00")
+
+// errorFoldLines is the most rows a long error takes before ctrl+o expands
+// it, as in Claude Code's transcript (ten wrapped rows).
+const errorFoldLines = 10
+
+// renderError draws one error from its message: wrapped with a hanging
+// indent, the shortest messages whole, longer ones folded to errorFoldLines
+// rows with a "…" and the expand hint until expanded.
+func (m model) renderError(id int, text string) string {
 	w := m.contentWidth()
 	if w <= 0 {
 		w = 80
 	}
-	lines := strings.Split(wrapPrompt(strings.TrimSpace(text), w), "\n")
-	for i, l := range lines {
-		lines[i] = m.styles.red.Render(l)
+	lines := strings.Split(wrapPrompt(text, w), "\n")
+	expanded := m.expandedErrs[id]
+	shown := lines
+	if !expanded && len(lines) > errorFoldLines {
+		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
-	return m.styles.red.Render("✗ ") + strings.Join(lines, "\n") + "\n\n"
+	var b strings.Builder
+	b.WriteString(m.styles.red.Render("✗ "))
+	for i, l := range shown {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		b.WriteString(m.styles.red.Render(l))
+	}
+	if len(lines) > errorFoldLines && !expanded {
+		b.WriteString("\n" + m.styles.dim.Render("  (ctrl+o to expand)"))
+	}
+	return b.String() + "\n\n"
+}
+
+// expandErrors draws every error marker in body and, for ctrl+o, reports
+// whether any error was long enough to expand.
+func (m model) expandErrors(body string) (string, bool) {
+	if !strings.Contains(body, "\x00err:") {
+		return body, false
+	}
+	expandable := false
+	out := errMarkerRE.ReplaceAllStringFunc(body, func(s string) string {
+		id, _ := strconv.Atoi(errMarkerRE.FindStringSubmatch(s)[1])
+		if !m.expandedErrs[id] && len(m.foldedErrorLines(m.errTexts[id])) > errorFoldLines {
+			expandable = true
+		}
+		return m.renderError(id, m.errTexts[id])
+	})
+	return out, expandable
+}
+
+// foldedErrorLines is an error's wrapped rows at the window's width.
+func (m model) foldedErrorLines(text string) []string {
+	w := m.contentWidth()
+	if w <= 0 {
+		w = 80
+	}
+	return strings.Split(wrapPrompt(text, w), "\n")
 }
 
 // exitWindow is how long a first ctrl+c stays armed.

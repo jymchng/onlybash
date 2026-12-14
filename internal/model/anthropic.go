@@ -356,8 +356,11 @@ func sleepBackoff(ctx context.Context, d int) {
 	}
 }
 
+// truncateForError bounds a provider's error body, which can be arbitrarily
+// large. The bound is generous so the transcript can show the whole reason:
+// the TUI folds it to a few rows and ctrl+o expands it.
 func truncateForError(s string) string {
-	const max = 512
+	const max = 8192
 	if len(s) > max {
 		return s[:max] + "..."
 	}
