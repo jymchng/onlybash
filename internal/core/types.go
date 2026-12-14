@@ -11,6 +11,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -156,6 +157,10 @@ type ExecutionConfig struct {
 	// PermissionMode is Claude Code's permission mode for the run (empty:
 	// auto). See PermissionMode.
 	PermissionMode PermissionMode `json:"permission_mode,omitempty" yaml:"permission_mode,omitempty"`
+	// Unlimited removes every limit (tokens, cost, turns, wall time). A
+	// delegated subagent runs unlimited so a long research task is never cut
+	// off mid-turn by an inherited budget.
+	Unlimited bool `json:"unlimited,omitempty" yaml:"unlimited,omitempty"`
 }
 
 // PermissionMode decides which actions run without asking, as Claude
@@ -280,11 +285,23 @@ type Resources struct {
 	ElapsedSec int64     `json:"elapsed_sec"`
 }
 
-// Remaining reports the remaining budget values.
+// Remaining reports the remaining budget values. A zero limit is unlimited:
+// it reports the maximum (math.MaxInt64, +Inf cost) rather than a negative
+// remainder, so a run with no budget never looks exhausted.
 func (r Resources) Remaining(now time.Time) (tokens int64, cost float64, runtime time.Duration) {
-	tokens = r.MaxTokens - r.UsedTokens
-	cost = r.MaxCost - r.UsedCost
-	if r.StartedAt.IsZero() {
+	if r.MaxTokens > 0 {
+		tokens = r.MaxTokens - r.UsedTokens
+	} else {
+		tokens = math.MaxInt64
+	}
+	if r.MaxCost > 0 {
+		cost = r.MaxCost - r.UsedCost
+	} else {
+		cost = math.Inf(1)
+	}
+	if r.MaxRuntime <= 0 {
+		runtime = time.Duration(math.MaxInt64)
+	} else if r.StartedAt.IsZero() {
 		runtime = time.Duration(r.MaxRuntime) * time.Second
 	} else {
 		runtime = r.StartedAt.Add(time.Duration(r.MaxRuntime) * time.Second).Sub(now)

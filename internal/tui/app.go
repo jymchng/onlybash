@@ -760,6 +760,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if g := m.viewDrive; g != nil && g.session == e.SessionID {
 					g.paused = false // a message resumes a paused goal
 				}
+				// A subagent that is still working takes the message at its
+				// next tool boundary, exactly as the main conversation does:
+				// post it to the child's running turn. Only when nothing is
+				// running there does it become a new follow-up task.
+				if e.live() && e.SessionID != "" {
+					if cmd := m.postToAgentTurn(e.SessionID, text); cmd != nil {
+						return m, cmd
+					}
+				}
 				return m, m.sendToAgent(*e, text)
 			}
 			if text == "" || m.running {
@@ -911,6 +920,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case agentActionMsg:
 		return m, m.applyAgentAction(msg)
+
+	case agentFollowUpMsg:
+		// The viewed subagent's turn ended before it took a mid-turn
+		// message: send it as a follow-up, as typing at an idle agent does.
+		if e := m.viewedEntry(); e != nil && e.SessionID == msg.sessionID {
+			return m, m.sendToAgent(*e, msg.text)
+		}
+		return m, nil
 
 	case postResultMsg:
 		m.applyPostResult(msg)

@@ -875,3 +875,110 @@ func TestAgentsCommandOpensOnlyTheSession(t *testing.T) {
 		t.Fatalf("chat panel rows = %+v, want main + session", rows)
 	}
 }
+
+// Typing while a live subagent is viewed posts to its running turn
+// (POST /v1/sessions/{id}/messages) — the same mid-turn delivery the main
+// conversation gets — instead of starting a new follow-up task.
+func TestTypingToLiveSubagentPostsToTurn(t *testing.T) {
+	var mu sync.Mutex
+	var posted []string
+	var submitted []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/messages"):
+			posted = append(posted, strings.TrimPrefix(r.URL.Path, "/v1/sessions/"))
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"status":"queued"}`))
+		case r.Method == "POST" && strings.Contains(r.URL.Path, "/tasks"):
+			submitted = append(submitted, r.URL.Path)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"task_id":"t_new","agent_id":"agt_kid","state":"ACCEPTED"}`))
+		default:
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.width, m.height = 100, 40
+	// A live child with a session id, viewed.
+	e := running("kid", "kid", "research")
+	e.SessionID = "ses_kid"
+	m.subagents = []subagentEntry{e}
+	m.viewKey = "kid"
+	m.viewEntry = &m.subagents[0]
+	m = update(t, m, keyMsg("please also check the tests"))
+	next, cmd := m.Update(keyMsg("enter"))
+	m = next.(model)
+	if cmd != nil {
+		if msg := cmd(); msg != nil {
+			next, _ = m.Update(msg)
+			m = next.(model)
+		}
+	}
+	mu.Lock()
+	gotPosted, gotSubmitted := append([]string(nil), posted...), append([]string(nil), submitted...)
+	mu.Unlock()
+	if len(gotPosted) != 1 || gotPosted[0] != "ses_kid/messages" {
+		t.Fatalf("expected a post to ses_kid, got %v", gotPosted)
+	}
+	if len(gotSubmitted) != 0 {
+		t.Fatalf("should not start a follow-up task, got %v", gotSubmitted)
+	}
+}
+
+// A 409 from POST …/messages (the child's turn ended first) falls back to a
+// follow-up task, so a message is never lost.
+func TestTypingToEndingSubagentFallsBack(t *testing.T) {
+	var mu sync.Mutex
+	var submitted int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/messages") {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":"no turn is running"}`))
+			return
+		}
+		if r.Method == "POST" && strings.Contains(r.URL.Path, "/tasks") {
+			submitted++
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"task_id":"t_new","agent_id":"agt_kid","state":"ACCEPTED"}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer srv.Close()
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.width, m.height = 100, 40
+	e := running("kid", "kid", "research")
+	e.SessionID = "ses_kid"
+	m.subagents = []subagentEntry{e}
+	m.viewKey = "kid"
+	m.viewEntry = &m.subagents[0]
+	m = update(t, m, keyMsg("are you done"))
+	next, cmd := m.Update(keyMsg("enter"))
+	m = next.(model)
+	if cmd != nil {
+		if msg := cmd(); msg != nil {
+			next, cmd2 := m.Update(msg)
+			m = next.(model)
+			if cmd2 != nil {
+				cmd2()
+			}
+		}
+	}
+	mu.Lock()
+	got := submitted
+	mu.Unlock()
+	if got != 1 {
+		t.Fatalf("expected a follow-up task after 409, got %d", got)
+	}
+}

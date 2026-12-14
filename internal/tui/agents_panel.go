@@ -508,6 +508,33 @@ func (m *model) stopAll() tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// postToAgentTurn hands a prompt typed while a subagent is working to its
+// running turn, which reads it at the next tool boundary — exactly as the
+// main conversation does (postToTurn). The prompt shows in the agent view at
+// once and rejoins the input if the child turn ends before taking it (409).
+func (m *model) postToAgentTurn(sessionID, text string) tea.Cmd {
+	c := m.opts.Client
+	if c == nil || sessionID == "" || strings.TrimSpace(text) == "" {
+		return nil
+	}
+	m.postSeq++
+	id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		ok, err := c.PostMessage(ctx, sessionID, id, text)
+		if err != nil || !ok {
+			// No turn is running there after all: send it as a follow-up.
+			return agentFollowUpMsg{sessionID: sessionID, text: text}
+		}
+		return nil
+	}
+}
+
+// agentFollowUpMsg is a message the viewed subagent's turn could not take
+// mid-run; it becomes a follow-up task.
+type agentFollowUpMsg struct{ sessionID, text string }
+
 // sendToAgent continues the viewed agent's session with a follow-up, which
 // resumes it with its full history.
 func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {

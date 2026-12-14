@@ -268,32 +268,23 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	return child, nil
 }
 
-// childExecution derives a tighter execution config for a child: half the
-// parent's budget floors at safe minimums, so delegation can never widen the
-// parent's blast radius.
+// childExecution derives a child's execution config from the parent's. A
+// subagent carries no budget of its own (owner's rule): tokens, cost, turns
+// and wall time are unlimited, so a large research task never dies mid-turn
+// with "budget exceeded". It keeps the parent's mode, tool-output cap and
+// approval policy; permission is set by the caller to the parent's mode.
 func childExecution(p core.ExecutionConfig, input string) core.ExecutionConfig {
-	child := p
-	if child.MaxRuntimeSec > 60 {
-		child.MaxRuntimeSec /= 2
-	} else {
-		child.MaxRuntimeSec = 60
+	return core.ExecutionConfig{
+		Mode:           p.Mode,
+		MaxRuntimeSec:  0, // unlimited
+		MaxBudgetUSD:   0, // unlimited
+		MaxTokens:      0, // unlimited
+		MaxTurns:       0, // unlimited
+		MaxToolOutput:  p.MaxToolOutput,
+		ApprovalPolicy: p.ApprovalPolicy,
+		PermissionMode: p.PermissionMode,
+		Unlimited:      true,
 	}
-	if child.MaxBudgetUSD > 0.5 {
-		child.MaxBudgetUSD /= 2
-	} else {
-		child.MaxBudgetUSD = 0.5
-	}
-	if child.MaxTokens > 200_000 {
-		child.MaxTokens /= 2
-	} else {
-		child.MaxTokens = 200_000
-	}
-	if child.MaxTurns > 20 {
-		child.MaxTurns /= 2
-	} else {
-		child.MaxTurns = 20
-	}
-	return child
 }
 
 func nowPtr() *time.Time { t := core.Now(); return &t }
