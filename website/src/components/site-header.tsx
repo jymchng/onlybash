@@ -12,9 +12,9 @@ import { REPO_URL } from "@/lib/site";
 
 const links = [
   { href: "/#install", label: "Install" },
-  { href: "/#simple", label: "Tools" },
+  { href: "/#tools", label: "Tools" },
   { href: "/#providers", label: "Providers" },
-  { href: "/#api", label: "API" },
+  { href: "/docs#api", label: "API" },
   { href: "/docs", label: "Docs" },
   { href: "/guides", label: "Guides" },
   { href: "/faq", label: "FAQ" },
