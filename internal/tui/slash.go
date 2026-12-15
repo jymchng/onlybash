@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -14,7 +15,10 @@ type slashCommand struct {
 	Description string
 	// Skill marks a skill's command (sent to the model as the turn).
 	Skill bool
-	// Hint is a skill's argument hint; selecting it fills the prompt.
+	// Hint is the command's argument hint (a skill's argument-hint
+	// frontmatter, or a builtin's syntax). It shows dim after the prompt
+	// once the command name is complete and a space is typed, and completing
+	// a skill that takes arguments leaves a space for them.
 	Hint string
 }
 
@@ -23,39 +27,39 @@ type slashCommand struct {
 var slashCommands = []slashCommand{
 	{Name: "/help", Description: "Show Keyboard Shortcuts and Usage"},
 	{Name: "/model", Description: "Choose a Provider and Model"},
-	{Name: "/compact", Description: "Summarise the Conversation to Free Context"},
-	{Name: "/goal", Description: "Set a Goal OnlyBash Checks Before Stopping"},
+	{Name: "/compact", Description: "Summarise the Conversation to Free Context", Hint: "[instructions]"},
+	{Name: "/goal", Description: "Set a Goal OnlyBash Checks Before Stopping", Hint: "[<condition> | clear]"},
 	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
 	{Name: "/usage", Description: "Show Context and Session Usage"},
 	{Name: "/config", Description: "Show the Effective Settings"},
-	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing"},
-	{Name: "/mcp", Description: "Manage MCP Servers"},
+	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
+	{Name: "/mcp", Description: "Manage MCP Servers", Hint: "[approve|deny NAME]"},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/skills", Description: "List Available Skills"},
 	{Name: "/clear", Description: "Clear the Visible Transcript"},
-	{Name: "/rename", Description: "Rename the Current Conversation"},
-	{Name: "/export", Description: "Save the Conversation to a Text File"},
+	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
+	{Name: "/export", Description: "Save the Conversation to a Text File", Hint: "[filename]"},
 	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal"},
-	{Name: "/effort", Description: "Set the Model's Effort Level"},
+	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},
-	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation"},
+	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
 	{Name: "/recap", Description: "Recap Where This Conversation Stands"},
-	{Name: "/plan", Description: "Turn On Plan Mode or View the Plan"},
+	{Name: "/plan", Description: "Turn On Plan Mode or View the Plan", Hint: "[description]"},
 	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents"},
 	{Name: "/reload-skills", Description: "Pick Up Skills Added or Changed on Disk"},
 	{Name: "/doctor", Description: "Check the Installation and Settings"},
-	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session"},
+	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
-	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer"},
-	{Name: "/theme", Description: "Change the Colour Theme"},
-	{Name: "/rewind", Description: "Rewind the Conversation to Before an Earlier Prompt"},
-	{Name: "/resume", Description: "Resume Another Conversation From This Project"},
-	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There"},
+	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer", Hint: "[command]"},
+	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
+	{Name: "/rewind", Description: "Rewind the Conversation to Before an Earlier Prompt", Hint: "[n]"},
+	{Name: "/resume", Description: "Resume Another Conversation From This Project", Hint: "[session ID or search term]"},
+	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There", Hint: "[name]"},
 	{Name: "/diff", Description: "Show the Uncommitted Changes"},
 	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
-	{Name: "/permissions", Description: "Show the Permission Rules in Effect"},
-	{Name: "/add-dir", Description: "Add a Working Directory"},
-	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)"},
+	{Name: "/permissions", Description: "Show the Permission Rules in Effect", Hint: "[allow|ask|deny <rule>]"},
+	{Name: "/add-dir", Description: "Add a Working Directory", Hint: "<path>"},
+	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)", Hint: "[n]"},
 	{Name: "/exit", Description: "Exit OnlyBash"},
 	{Name: "/quit", Description: "Exit OnlyBash"},
 }
@@ -171,4 +175,96 @@ func (m *model) slashLine(text string) (name, args string, ok bool) {
 		return "", "", false
 	}
 	return parseSlashLine(text, m.skillCmds...)
+}
+
+// slashToken finds the /command token the caret is in, wherever in the
+// prompt it sits: a slash that opens a word (at the start of the draft or
+// right after whitespace) with no whitespace between it and the caret.
+// Positions are rune offsets, as textinput reports them. A slash inside a
+// path or URL (src/agt, https://…) never fires, and neither does one
+// followed by a space (a / b): neither is a command being typed.
+func slashToken(value string, pos int) (query string, start, end int, ok bool) {
+	r := []rune(value)
+	pos = max(0, min(pos, len(r)))
+	if pos <= 0 {
+		return "", 0, 0, false
+	}
+	slash := -1
+	for i := pos - 1; i >= 0; i-- {
+		if r[i] == '/' {
+			slash = i
+			break
+		}
+	}
+	if slash < 0 {
+		return "", 0, 0, false
+	}
+	if slash > 0 && !unicode.IsSpace(r[slash-1]) {
+		return "", 0, 0, false
+	}
+	for _, c := range r[slash+1 : pos] {
+		if unicode.IsSpace(c) {
+			return "", 0, 0, false
+		}
+	}
+	end = pos
+	for end < len(r) && !unicode.IsSpace(r[end]) {
+		end++
+	}
+	return string(r[slash+1 : pos]), slash, end, true
+}
+
+// acceptSlashToken replaces the /token at [start,end) with a command name,
+// leaving the rest of the prompt untouched. Completing a command that is the
+// whole draft adds one trailing space so the next keystroke is its argument
+// (and its argument hint shows); a command inside a sentence does not, because
+// what follows is already the rest of the sentence.
+func acceptSlashToken(value string, start, end int, name string, addSpace bool) (string, int) {
+	r := []rune(value)
+	start = max(0, min(start, len(r)))
+	end = max(start, min(end, len(r)))
+	nameRunes := []rune(name)
+	out := make([]rune, 0, len(r)-(end-start)+len(nameRunes)+1)
+	out = append(out, r[:start]...)
+	out = append(out, nameRunes...)
+	caret := len(out)
+	out = append(out, r[end:]...)
+	if addSpace && start == 0 && end >= len(r) {
+		out = append(out, ' ')
+		caret++
+	}
+	return string(out), caret
+}
+
+// menuFilter is the filter the slash menu renders for the token under the
+// caret (with its leading slash, which filterSlash strips).
+func (m model) menuFilter() string {
+	if q, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok {
+		return "/" + q
+	}
+	return m.input.Value()
+}
+
+// commandArgumentHint is the dim hint shown after the prompt when the input
+// is exactly one completed command name followed by a space: its syntax,
+// from a skill's argument-hint frontmatter or a builtin's table. It describes
+// what comes next, so it disappears as soon as an argument is typed.
+func (m model) commandArgumentHint() string {
+	if m.opts.DisableSlashCommands || m.shellMode || m.menuOpen || m.mentionOpen || len(m.pasteHead) > 0 {
+		return ""
+	}
+	v := m.input.Value()
+	if !strings.HasSuffix(v, " ") && !strings.HasSuffix(v, "\t") {
+		return ""
+	}
+	name := strings.TrimRight(v, " \t")
+	if name == "" || strings.ContainsAny(name, " \t\n") {
+		return ""
+	}
+	for _, c := range append(append([]slashCommand{}, slashCommands...), m.skillCmds...) {
+		if c.Name == name {
+			return c.Hint
+		}
+	}
+	return ""
 }

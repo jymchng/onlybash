@@ -292,12 +292,12 @@ fallback, no box drawing).
 | `Ctrl+O` | View the most recently spawned subagent. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command. |
-| `/` | Open the slash-command menu (filters as you type). |
+| `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab`, or `Enter` when the command is not finished). |
 | `@` | Open the mention menu: agents by name/id, workspace files by path. Enter completes. |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
-| `/<skill> [args]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. |
+| `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 
 ## Agents

@@ -1,0 +1,46 @@
+Slash-command pickup mid-prompt and argument hints — evidence for P88
+
+Probed Claude Code 2.1.347 in tmux (/tmp/cc-hint-probe):
+  $ echo '/goal /st' typed at the Claude Code prompt
+  ❯ /goal /status +5          ← inline completion after the token; Tab accepts `/goal /status`
+  → /goal /mod ghosts `/model`; `hi /st` completes to `hi /status` keeping `hi `
+  → `src/agt/tui` (slash inside a path) opens no menu
+  $ /goal<space>
+  ❯ /goal  [<condition> | clear]
+  $ /goal c
+  ❯ /goal c                  ← hint clears once an argument is typed
+  $ /probe2<space>           (project skill with argument-hint: "[env] [--force]")
+  ❯ /probe2  [env] [--force]
+  $ /probe<space>            (skill with $ARGUMENTS but no argument-hint)
+  ❯ /probe                   ← no hint
+  Builtin hints observed: /help [command], /compact <optional custom summarization instructions>,
+  /config [key=value], /autocompact [auto|<tokens>], /mcp [reconnect|enable|disable (<server>|all)],
+  /rename [name], /export [filename], /background [prompt],
+  /effort [low|medium|high|xhigh|max|auto|ultracode [on|off]], /context [all], /btw [question],
+  /plan [open|<description>], /doctor [prompt-audit [<path>]],
+  /color [red|blue|green|yellow|purple|orange|pink|cyan|default],
+  /resume [session ID or search term], /branch [name], /add-dir <path>;
+  none for /status /usage /skills /recap /tasks /keybindings /statusline /theme /rewind /diff /init /permissions /copy /reload-skills /exit.
+
+OnlyBash (go test ./internal/tui -run 'TestSlashToken|TestAcceptSlashToken|TestGoalNested|TestMidPrompt|TestSlashInsidePath|TestArgumentHint|TestMenuAccept|TestSkillWithoutHint' -count=1 -v):
+  --- PASS: TestSlashTokenFindsCommandAnywhere
+  --- PASS: TestAcceptSlashTokenReplacesOnlyTheToken
+  --- PASS: TestGoalNestedCommandPickup
+      /goal /st opens the menu on the token after the space, first match /status,
+      Tab completes to "/goal /status" and closes the menu.
+  --- PASS: TestMidPromptSlashCompletionKeepsPrompt
+      "hi /st" Tab -> "hi /status" (the sentence around the token survives).
+  --- PASS: TestSlashInsidePathDoesNotOpenMenu
+  --- PASS: TestArgumentHintForBuiltin
+      view shows "❯ /goal  [<condition> | clear]"; clears on "/goal c".
+  --- PASS: TestArgumentHintForSkill
+      completing /dep -> "❯ /deploy  [env]"; clears on "/deploy staging".
+  --- PASS: TestMenuAcceptKeepsArgumentCommandsOpen
+      /go + Enter -> "/goal " (hint shows, no run); /hel + Enter opens /help.
+  --- PASS: TestSkillWithoutHintStillRunsOnEnter
+      /review without argument-hint runs on the completing Enter.
+
+Files: internal/tui/slash.go (slashToken, acceptSlashToken, menuFilter,
+commandArgumentHint, builtin Hint table), internal/tui/app.go (Tab/Enter/nav
+use the token; menu tracks the token under the caret; hint rendered after the
+prompt), internal/tui/paste.go, internal/tui/slash_hints_test.go.

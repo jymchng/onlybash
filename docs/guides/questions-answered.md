@@ -138,3 +138,9 @@ There is no `read`, `write` or `edit` tool: they were taken out of the model's t
 ### What does ctrl+x ctrl+s do while a tool is running?
 
 It sends the queued prompts into the running turn without cancelling it. The prompts are posted to the turn (`POST /v1/sessions/{id}/messages`) and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`), so the command keeps running and the turn reads your message at its next tool boundary. Slash commands and `!` shell lines still wait for the turn to end. Use Esc or ctrl+c to stop the turn itself.
+
+### How do slash commands complete inside a sentence or after `/goal`?
+
+Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab` (or `Enter` when the name is not exact) replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
+
+After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.

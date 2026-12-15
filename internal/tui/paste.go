@@ -58,7 +58,8 @@ func (m *model) toggleDraftStash() {
 		m.input.SetValue(tail)
 		m.input.SetCursor(m.stashCursor)
 		m.stashedDraft = nil
-		m.menuOpen = !m.opts.DisableSlashCommands && strings.HasPrefix(tail, "/") && !strings.Contains(tail, " ")
+		_, _, _, tok := slashToken(tail, m.input.Position())
+		m.menuOpen = tok && !m.opts.DisableSlashCommands && !m.shellMode
 		_, m.mentionOpen = activeMention(tail)
 		m.menuSel, m.mentionSel = 0, 0
 		if m.stashedShell {

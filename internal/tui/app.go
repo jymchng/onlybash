@@ -511,11 +511,16 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.resetErrors()
 			m.scroll = 0
 		case "tab":
-			// Tab completes the highlighted slash command.
+			// Tab completes the highlighted slash command, replacing only the
+			// /token the caret is in (mid-prompt completion, as Claude Code).
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.input.Value(), m.menuSel, m.skillCmds...); ok {
-					m.input.SetValue(cmd.Name)
-					m.input.CursorEnd()
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
+						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
+						m.input.SetValue(val)
+						m.input.SetCursor(caret)
+						m.menuOpen = false
+					}
 					return m, nil
 				}
 			}
@@ -668,7 +673,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.menuOpen {
-				if m.menuSel < len(filterSlash(m.input.Value(), m.skillCmds...))-1 {
+				if m.menuSel < len(filterSlash(m.menuFilter(), m.skillCmds...))-1 {
 					m.menuSel++
 				}
 				return m, nil
@@ -686,21 +691,47 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.input.Value(), m.menuSel, m.skillCmds...); ok {
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
+					trimmed := strings.TrimSpace(m.input.Value())
+					whole := start == 0 && end == len([]rune(m.input.Value()))
+					exact := whole && cmd.Name == trimmed
+					if exact {
+						m.menuOpen = false
+						if cmd.Skill && cmd.Hint != "" {
+							// A skill that takes arguments: let the user type them.
+							m.input.SetValue(cmd.Name + " ")
+							m.input.CursorEnd()
+							return m, nil
+						}
+						m.input.Reset()
+						m.recordInput(cmd.Name)
+						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
+							m.enqueue(cmd.Name)
+							return m, nil
+						}
+						return m, m.execCommand(cmd.Name)
+					}
+					// Not exact: accept the highlighted command, replacing only
+					// the /token under the caret. Mid-prompt the rest of the
+					// sentence survives; a whole-draft command with an argument
+					// hint keeps a trailing space for its arguments.
+					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
+					m.input.SetValue(val)
+					m.input.SetCursor(caret)
 					m.menuOpen = false
-					if cmd.Skill && cmd.Hint != "" {
-						// A skill that takes arguments: let the user type them.
-						m.input.SetValue(cmd.Name + " ")
-						m.input.CursorEnd()
-						return m, nil
+					if whole && cmd.Hint == "" {
+						// A command with no arguments runs as soon as its name
+						// is complete.
+						m.input.Reset()
+						m.recordInput(cmd.Name)
+						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
+							m.enqueue(cmd.Name)
+							return m, nil
+						}
+						return m, m.execCommand(cmd.Name)
 					}
-					m.input.Reset()
-					m.recordInput(cmd.Name)
-					if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-						m.enqueue(cmd.Name)
-						return m, nil
-					}
-					return m, m.execCommand(cmd.Name)
+					return m, nil
 				}
 				m.menuOpen = false
 				return m, nil
@@ -1230,20 +1261,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	} else {
 		m.mentionOpen = false
 	}
-	// The command menu tracks any input that starts with "/", so it also opens
-	// when the field was not already empty.
-	if v := strings.TrimSpace(m.input.Value()); !m.opts.DisableSlashCommands && strings.HasPrefix(v, "/") && !strings.Contains(v, " ") {
+	// The command menu tracks the /token under the caret, wherever it is in
+	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
+	// Claude Code completes commands mid-prompt. A slash inside a path or URL
+	// does not open it.
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.opts.DisableSlashCommands && !m.shellMode {
 		if !m.menuOpen {
 			m.menuSel = 0
 		}
 		m.menuOpen = true
-	} else if m.menuOpen && (!strings.HasPrefix(strings.TrimSpace(m.input.Value()), "/") || strings.Contains(m.input.Value(), " ")) {
-		// The menu completes command names: a space starts the arguments
-		// ("/compact focus on X", "/deploy staging"), so Enter submits.
+	} else {
 		m.menuOpen = false
-	} else if m.menuOpen {
+	}
+	if m.menuOpen {
 		// Keep the selection in range as the list filters.
-		if n := len(filterSlash(m.input.Value(), m.skillCmds...)); n > 0 && m.menuSel >= n {
+		if n := len(filterSlash(m.menuFilter(), m.skillCmds...)); n > 0 && m.menuSel >= n {
 			m.menuSel = n - 1
 		}
 	}
@@ -1740,7 +1772,7 @@ func (m model) layout() (string, []footerSpan) {
 	}
 	// The command menu renders above the upper rule, as in the reference.
 	if m.menuOpen {
-		if menu := slashMenu(m.input.Value(), m.menuSel, width, m.styles, m.skillCmds...); menu != "" {
+		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}
@@ -1798,7 +1830,25 @@ func (m model) layout() (string, []footerSpan) {
 		// overflowing one is folded here, keeping the cursor row visible when
 		// the terminal is too short for all the rows.
 		panel, panelSpans := m.renderAgentPanel(width)
-		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) {
+		hint := m.commandArgumentHint()
+		appendHint := func(rows []string) []string {
+			if hint == "" || len(rows) == 0 {
+				return rows
+			}
+			// The argument hint (a skill's argument-hint or a builtin's
+			// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
+			last := len(rows) - 1
+			sep := ""
+			if m.plain {
+				sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+			}
+			room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
+			if room > 1 {
+				rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+			}
+			return rows
+		}
+		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
 			inputRows = append(inputRows, input.View())
 		} else {
 			prompt := input.Prompt
@@ -1806,6 +1856,7 @@ func (m model) layout() (string, []footerSpan) {
 				prompt = input.PromptStyle.Render(prompt)
 			}
 			rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+			rows = appendHint(rows)
 			// Cap the wrapped rows to what the terminal height leaves after
 			// the fixed chrome: two rules, the footer (and the status line),
 			// any notes above the prompt, the live spinner/tip, the agent
