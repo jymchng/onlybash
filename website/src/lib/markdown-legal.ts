@@ -9,7 +9,7 @@ The contact form asks for your **name**, **email**, **subject** and
 **message**, and sends it to the maintainers. Submissions are delivered to a
 private inbox; see the [Privacy Policy](/privacy) for how they are handled.
 
-Form: https://onlybash.dev/contact
+Form: https://onlybash.uvwx.ai/contact, or email hi@uvwx.ai
 
 ## Before you write
 
@@ -127,8 +127,8 @@ fiduciary or employment relationship between you and the Providers.
 
 ## 10. Contact
 
-Questions about these Terms? Use the contact form:
-https://onlybash.dev/contact
+Questions about these Terms? Use the contact form at
+https://onlybash.uvwx.ai/contact or email hi@uvwx.ai.
 
 ---
 
@@ -195,7 +195,7 @@ any time.
 Depending on where you live, you may have the right to access, correct, or
 delete the personal data we hold about you, to object to or restrict
 processing, and to withdraw consent. To exercise any of these, use the contact
-form: https://onlybash.dev/contact. We aim to respond within a reasonable
+form: https://onlybash.uvwx.ai/contact. We aim to respond within a reasonable
 period.
 
 ## 8. Security
@@ -218,7 +218,7 @@ by the "last updated" date above.
 ## 11. Contact
 
 Privacy questions or requests: use the contact form with "privacy" in the
-subject — https://onlybash.dev/contact
+subject at https://onlybash.uvwx.ai/contact, or email hi@uvwx.ai.
 
 ---
 

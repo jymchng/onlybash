@@ -125,7 +125,7 @@ export function ContactForm() {
                 maxLength={320}
                 required
                 className={cn(fieldClass, errors.email && "border-red-500/60")}
-                placeholder="ada@example.com"
+                placeholder="you@example.com"
                 aria-invalid={Boolean(errors.email)}
               />
             </Field>

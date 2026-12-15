@@ -136,7 +136,7 @@ and any OpenAI-compatible endpoint.
 ## Install
 
 \`\`\`sh
-curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 onlybash auth login chatgpt      # or: export ANTHROPIC_API_KEY=sk-ant-...
 onlybash                          # the TUI
 onlybash -p "list the Go files"   # print one answer and exit

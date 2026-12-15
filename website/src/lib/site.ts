@@ -9,6 +9,19 @@ export const SITE_URL = (
 
 export const SITE_NAME = "OnlyBash";
 
+/** The one contact address for the project. */
+export const CONTACT_EMAIL = "hi@uvwx.ai";
+
+/**
+ * The installer's canonical location, in the repository. The short URL
+ * https://onlybash.uvwx.ai/install.sh redirects here (src/app/install.sh).
+ */
+export const INSTALL_SCRIPT_URL =
+  "https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh";
+
+/** The one-line install command shown everywhere on the site. */
+export const INSTALL_COMMAND = `curl -fsSL ${SITE_URL}/install.sh | sh`;
+
 export const SITE_TITLE = "OnlyBash — Autonomous agent infrastructure in Go";
 
 /** The search-result snippet: 120-160 characters. */

@@ -31,6 +31,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "Company",
     links: [
       { href: "/contact", label: "Contact" },
+      { href: "mailto:hi@uvwx.ai", label: "hi@uvwx.ai", external: true },
       { href: "/terms", label: "Terms of Service" },
       { href: "/privacy", label: "Privacy Policy" },
     ],

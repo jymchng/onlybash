@@ -391,7 +391,7 @@ onlybash update            # downloads the latest release, verifies checksums.tx
 or re-run the installer:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
 
 ## Project memory
