@@ -492,15 +492,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.running {
-				if len(m.queued) > 0 {
-					if m.sendNow {
-						return m, nil
-					}
-					m.sendNow = true
-					return m, m.cancelForQueue()
-				}
-				m.interrupt()
-				return m, nil
+				// ctrl+c stops the turn, on the server as well; queued
+				// input then goes as the next turn. (ctrl+x ctrl+s is the
+				// explicit "cancel and send the queue now".)
+				return m, m.interrupt()
 			}
 			// As in Claude Code: the first ctrl+c arms exit and says so in
 			// the footer; a second one within exitWindow quits.
@@ -597,15 +592,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.running {
-				if len(m.queued) > 0 {
-					if m.sendNow {
-						return m, nil
-					}
-					m.sendNow = true
-					return m, m.cancelForQueue()
-				}
-				m.interrupt()
-				return m, nil
+				// esc stops the turn, on the server too; the queue goes
+				// after it, as when main's turn is interrupted.
+				return m, m.interrupt()
 			}
 		case "up":
 			if len(m.queued) > 0 && m.composedInput() == "" {
@@ -1047,6 +1036,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.history = append(m.history, m.errorLine(msg.err.Error()))
 		}
 		return m, nil
+	case interruptFailMsg:
+		// The local view already says interrupted; telling the operator the
+		// server could not stop it keeps the two from diverging silently.
+		m.history = append(m.history, m.errorLine("could not stop the turn on the server: "+msg.err.Error()))
+		return m, nil
 	case compactDoneMsg:
 		m.compacting = false
 		m.ctxPercent = 0
@@ -1248,8 +1242,12 @@ func (m *model) startTurn() {
 	m.turn++
 }
 
-// interrupt cancels the running turn.
-func (m *model) interrupt() {
+// interrupt cancels the running turn, on the server too. Closing the
+// stream alone only stopped this terminal watching: the task kept running
+// (and spending tokens) on the daemon, so a reattach showed it still at
+// work and the transcript never read "cancelled". The task is cancelled
+// through the API, which records the cancellation for every terminal.
+func (m *model) interrupt() tea.Cmd {
 	if m.stream != nil {
 		m.stream.Close()
 	}
@@ -1258,11 +1256,26 @@ func (m *model) interrupt() {
 	}
 	m.stream = nil
 	m.cancel = nil
+	taskID, c := m.taskID, m.opts.Client
 	m.running = false
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
+	if taskID == "" || c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		if err := c.CancelTask(ctx, taskID); err != nil && !client.IsConflict(err) {
+			return interruptFailMsg{err: err}
+		}
+		return nil
+	}
 }
+
+// interruptFailMsg reports that the server could not cancel the turn.
+type interruptFailMsg struct{ err error }
 
 // applyMode persists a mode change best-effort. Failure is non-fatal because
 // the local mode still governs the next turn's request.

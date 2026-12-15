@@ -382,7 +382,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		for _, s := range sessions {
-			if !indexed[s.ID] && inScope(s.Workspace) && (s.Background || all && s.Workspace != "") {
+			// A session with no top-level task here is still a conversation:
+			// list background and named ones so every session is reachable,
+			// not only those whose tasks ran in this directory.
+			if !indexed[s.ID] && (s.Background || all && s.Workspace != "" || s.Title != "" && inScope(s.Workspace)) {
 				rows = append(rows, agentSessionRow{SessionID: s.ID, AgentID: s.AgentID, Name: s.Title})
 			}
 		}

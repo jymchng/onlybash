@@ -37,8 +37,14 @@ func (m model) panelRows() []panelRow {
 		rows = append(rows, panelRow{entry: -1})
 	}
 	now := time.Now()
+	roots := m.rootTaskIDs()
 	for i, e := range m.subagents {
 		if e.Dismissed && e.TaskID != m.viewKey {
+			continue
+		}
+		// Only the agents of the conversation on screen: main's own
+		// subagents, or the viewed hub session's.
+		if !m.subagentInScope(e, roots) {
 			continue
 		}
 		viewed := m.viewKey != "" && m.viewKey == e.TaskID
@@ -52,7 +58,7 @@ func (m model) panelRows() []panelRow {
 			!e.Finished.IsZero() && now.Sub(e.Finished) < lingerFailed {
 			show = true
 		}
-		if show && !sessionView {
+		if show {
 			rows = append(rows, panelRow{entry: i})
 		}
 	}
@@ -63,6 +69,36 @@ func (m model) panelRows() []panelRow {
 		return nil
 	}
 	return rows
+}
+
+// subagentInScope reports whether e is a descendant of one of roots (the
+// tasks of the conversation on screen). Rows the event stream reported
+// without a parent (or from an older snapshot) belong to the main view.
+func (m model) subagentInScope(e subagentEntry, roots []string) bool {
+	sessionView := m.viewEntry != nil && m.viewEntry.HubSession
+	if e.ParentTaskID == "" {
+		return !sessionView
+	}
+	if len(roots) == 0 {
+		return !sessionView
+	}
+	parent := func(id string) string {
+		for _, x := range m.subagents {
+			if x.TaskID == id {
+				return x.ParentTaskID
+			}
+		}
+		return ""
+	}
+	for p, depth := e.ParentTaskID, 0; p != "" && depth < maxTreeDepth; depth++ {
+		for _, r := range roots {
+			if p == r {
+				return true
+			}
+		}
+		p = parent(p)
+	}
+	return false
 }
 
 // findEntry returns the index of the entry with task id key, or -1.

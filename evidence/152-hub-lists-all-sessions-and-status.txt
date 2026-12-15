@@ -1,0 +1,40 @@
+=== P84: every session is reachable from the agents hub; /status names the session on screen
+
+--- two task-less sessions (created via the API: titles 'Named Not Background' and 'Named Empty', 0 tasks each) now list in the hub
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /tmp/obh-named
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   10 awaiting input
+
+  Enter/→ to open · type a task to start a session · esc to exit
+
+  Needs input
+❯ ◯ Named Not Background                                                                                             59s
+  ◯ Named Empty                                                                                                   1m 32s
+  ✔ e_bg  Use the bash tool to run sleep 600 and wait for it, then reply the single word finished.                10m 8s
+  ✔ slow5  Use the bash tool to run sleep 400, then reply with the single word finished.                          6m 44s
+
+--- enter opens one as its own conversation
+› Session ses_mxojtcb6bf8d7229c0d37a89
+❯ Message @Named Not Background…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 10 agents
+
+
+--- /status in it names that session, its kind and directory, not the main conversation's
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_mxojtcb6bf8d7229c0d37a89
+  Session kind:     background job · attached
+  cwd:              /tmp/obh-named
+  Server:           http://127.0.0.1:36883
+  Agent:            agt_mxo3r7518446e0d14b8ea78c
+  Model:            gpt-6-luna
+  Mode:             autonomous
+  MCP servers:      none · /mcp
+  Skills:           157 · /skills
+  Setting sources:  User settings
+
+  ←/→ to switch · esc to close
+

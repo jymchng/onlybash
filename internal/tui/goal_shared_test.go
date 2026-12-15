@@ -2,6 +2,7 @@ package tui
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -300,5 +301,71 @@ func TestGoalProgressWaitsForStore(t *testing.T) {
 	m = run(t, m, put)
 	if m.syncGoals() == nil {
 		t.Fatal("progress not sent after the store")
+	}
+}
+
+// A new goal on a viewed session must not carry the previous goal's
+// "Goal achieved" / "not met" lines: they are about the old condition, and
+// they stayed pinned under the transcript while the new goal ran (seen
+// live: "✔ Goal achieved" above a fresh "◎ /goal active").
+func TestNewGoalClearsPreviousNotes(t *testing.T) {
+	t.Parallel()
+	d, c := newGoalDaemon(t)
+	m := goalModel(c, true)
+	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_h", TaskID: "tsk_1", AgentID: "agt_h", Name: "cli", State: core.TaskCompleted}}}, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.viewKey == "" {
+		t.Fatal("no session viewed")
+	}
+	m.viewNotes = []string{"✔ Goal achieved (2h 5m · 1 turn · 214.0k tokens)\n\n"}
+	m.viewDrive = nil
+	// The first goal's turn is done; setting a new one starts its own notes.
+	m, _ = m.goalCommandCmd("second condition")
+	notes := strings.Join(m.viewNotes, "")
+	if strings.Contains(notes, "Goal achieved") {
+		t.Fatalf("the previous goal's note carried over:\n%s", notes)
+	}
+	if !strings.Contains(notes, "/goal second condition") || !strings.Contains(notes, "Goal set: second condition") {
+		t.Fatalf("the new goal's notes are missing:\n%s", notes)
+	}
+	_ = d
+}
+
+// Esc and ctrl+c stop a turn on the server, not only in this terminal; the
+// queue than runs as the next turn instead of cancelling the turn to "send
+// now" as ctrl+c used to.
+func TestCtrlCWithQueueStopsTurnAndKeepsQueue(t *testing.T) {
+	t.Parallel()
+	var cancelled []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/cancel") {
+			cancelled = append(cancelled, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/tasks/"), "/cancel"))
+			_, _ = io.WriteString(w, `{}`)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.running, m.taskID, m.sessionID = true, "tsk_live", "ses_live"
+	m.queued = []string{"next question"}
+	next, cmd := m.update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	m = next.(model)
+	if !m.running && m.sendNow {
+		t.Fatal("ctrl+c with a queue should not switch to send-now")
+	}
+	if cmd == nil {
+		t.Fatal("ctrl+c did not stop the turn")
+	}
+	cmd()
+	if len(cancelled) != 1 || cancelled[0] != "tsk_live" {
+		t.Fatalf("cancel requests: %v", cancelled)
+	}
+	if len(m.queued) != 1 {
+		t.Fatalf("queue lost: %q", m.queued)
 	}
 }

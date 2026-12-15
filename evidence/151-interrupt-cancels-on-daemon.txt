@@ -1,0 +1,57 @@
+=== P84 evidence: esc on a running turn cancels the task on the daemon
+
+--- before esc
+$ GET /v1/tasks/tsk_mxojmimd2822652ffedfd6e2
+state: RUNNING finished_at: None
+
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 8 agents
+
+
+--- press esc
+
+--- after esc
+$ GET /v1/tasks/tsk_mxojmimd2822652ffedfd6e2
+state: CANCELLED finished_at: 2026-12-15T10:13:05.386Z
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 8 agents
+
+
+--- transcript after esc (■ Interrupted, no esc-to-interrupt in the footer)
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/obh-live2
+
+❯ Use the bash tool to run sleep 900 and wait for it, then reply the single word finished.
+
+● Bash(sleep 900)
+
+■ Interrupted, what should the Agent do?
+
+
+
+
+--- reattach (onlybash -c) in the same directory: the turn reads stopped, not still running
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/tmp/obh-live2
+
+❯ Use the bash tool to run sleep 900 and wait for it, then reply the single word
+  finished.
+
+● Bash(sleep 900)
+  ⎿  Error: command interrupted: context canceled
+
+
+
