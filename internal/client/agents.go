@@ -490,3 +490,10 @@ func (c *Client) SetSessionBackground(ctx context.Context, id string, background
 func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"permission_mode": mode}, nil)
 }
+
+// SetSessionModel stores the model and provider a session runs on for its
+// future turns (the TUI's /model session-only choice). An empty model or
+// provider falls back to the session's agent.
+func (c *Client) SetSessionModel(ctx context.Context, id, model, provider string) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"model": model, "provider": provider}, nil)
+}

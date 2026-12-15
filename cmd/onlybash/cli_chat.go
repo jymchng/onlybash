@@ -323,13 +323,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	defer cancel()
 	// Zero setup: with no server named, the TUI uses the per-user daemon
 	// (started on demand), so every `onlybash` of this user shares it.
+	warning := ""
 	if cf.server == "" && command != "attach" && !(command == "agents" && cf.json) {
 		cfg, err := config.Load()
 		if err != nil {
 			return fail(stderr, err)
 		}
 		if !cfg.Configured(cfg.Provider) {
-			return fail(stderr, errNoCredentials(cfg))
+			// A warning, not a blocker: the TUI may still be used to pick
+			// another provider with /model, and the daemon serves every
+			// other endpoint. The error is what a turn reports if the
+			// provider stays unusable.
+			warning = providerNotReadyWarning(cfg)
 		}
 	}
 	c := newAPIClient(cf)
@@ -478,6 +483,14 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	} else if background {
 		return fail(stderr, err)
 	}
+	// A resumed or attached session keeps its own /model choice, which may
+	// differ from its agent's and the launch defaults.
+	if sessionID != "" {
+		if sess, err := c.GetSession(ctx, sessionID); err == nil {
+			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
+			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
+		}
+	}
 
 	if newSessionID != "" {
 		if !uuidPattern.MatchString(newSessionID) {
@@ -617,6 +630,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Permission:  perm,
 		AllowBypass: !noBypass,
 		Version:     version,
+		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,
 	}

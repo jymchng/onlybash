@@ -98,7 +98,7 @@ func TestRejectedModelSelectionPreservesDefault(t *testing.T) {
 	defer srv.Close()
 	m := pickerModel(t)
 	m.opts.Client = client.New(srv.URL)
-	result := m.setModel("different", "rejected")().(modelSetMsg)
+	result := m.setModel("different", "rejected", modelScopeDefault)().(modelSetMsg)
 	after, err := os.ReadFile(config.SettingsPath())
 	if err != nil || result.err == nil || string(after) != string(before) {
 		t.Fatalf("rejected selection changed settings: %v, %v", result.err, err)

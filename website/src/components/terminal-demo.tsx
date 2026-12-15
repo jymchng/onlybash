@@ -15,7 +15,7 @@ export function TerminalDemo() {
         width={1520}
         height={800}
         priority
-        className="w-full rounded-[1.3rem]"
+        className="h-auto w-full rounded-[1.3rem]"
       />
     </LiquidGlassCard>
   );

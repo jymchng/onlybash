@@ -20,6 +20,7 @@ import (
 // sessionCreate is the request body for POST /v1/agents/{id}/sessions.
 type sessionCreate struct {
 	Model        string   `json:"model"`
+	Provider     string   `json:"provider"`
 	Capabilities []string `json:"capabilities"`
 	Workspace    string   `json:"workspace"`
 }
@@ -79,7 +80,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		MachineID: machine,
 		Runtime:   core.RuntimeFreehand,
 		Model:     firstNonEmpty(in.Model, agent.Model),
-		Provider:  agent.Provider,
+		Provider:  firstNonEmpty(in.Provider, agent.Provider),
 		Status:    core.SessionRunning,
 		Resources: core.Resources{
 			MaxTokens:  agent.Execution.MaxTokens,
@@ -365,21 +366,38 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, payload)
 }
 
-// patchSession renames a session: {"title":"…"} ("" clears it).
+// patchSession changes a session: {"title":"…"} ("" clears it),
+// {"background":true}, {"permission_mode":"plan"} or {"model":"…",
+// "provider":"…"} (the per-session /model choice; "" falls back to the
+// agent's).
 func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "session_id")
 	var in struct {
 		Title          *string              `json:"title"`
 		Background     *bool                `json:"background"`
 		PermissionMode *core.PermissionMode `json:"permission_mode"`
+		Model          *string              `json:"model"`
+		Provider       *string              `json:"provider"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	if in.Title == nil && in.Background == nil && in.PermissionMode == nil {
-		respondError(w, r, errBadRequest("title, background or permission_mode is required"))
+	if in.Title == nil && in.Background == nil && in.PermissionMode == nil && in.Model == nil && in.Provider == nil {
+		respondError(w, r, errBadRequest("title, background, permission_mode, model or provider is required"))
 		return
+	}
+	if in.Model != nil {
+		*in.Model = strings.TrimSpace(*in.Model)
+	}
+	if in.Provider != nil {
+		*in.Provider = strings.TrimSpace(*in.Provider)
+		if *in.Provider != "" && s.deps.Config != nil {
+			if _, _, ok := s.deps.Config.LookupProvider(*in.Provider); !ok {
+				respondError(w, r, errBadRequest("provider "+*in.Provider+" is not defined; see `onlybash config providers`"))
+				return
+			}
+		}
 	}
 	if in.PermissionMode != nil {
 		m, ok := core.ParsePermissionMode(string(*in.PermissionMode))
@@ -403,7 +421,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			respondError(w, r, err)
 			return
 		}
-		if in.Title == nil && in.Background == nil {
+		if in.Title == nil && in.Background == nil && in.Model == nil && in.Provider == nil {
 			s.modes.Set(id, *in.PermissionMode)
 			writeJSON(w, http.StatusOK, sess)
 			return
@@ -413,6 +431,12 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		}
 		if in.Background != nil {
 			sess.Background = *in.Background
+		}
+		if in.Model != nil {
+			sess.Model = *in.Model
+		}
+		if in.Provider != nil {
+			sess.Provider = *in.Provider
 		}
 		err = s.deps.Store.UpdateSession(r.Context(), sess, sess.Version)
 		if err == nil {

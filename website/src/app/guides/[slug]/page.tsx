@@ -62,17 +62,14 @@ export default async function GuidePage({
           ]}
         />
 
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-          {guide.eyebrow}
-        </p>
-        <h1 className="mt-2 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+        <h1 className="mt-6 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
           {guide.title}
         </h1>
-        <p className="mt-3 text-base leading-7 text-muted">{guide.description}</p>
+        <p className="mt-3 max-w-2xl text-base leading-7 text-muted">{guide.description}</p>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1 text-[11px] text-muted/80">
-            <Clock className="size-3" /> {guide.minutes} min read
+          <span className="inline-flex items-center gap-1 text-xs text-muted">
+            <Clock aria-hidden className="size-3.5" /> {guide.minutes} min read
           </span>
           <CopyMarkdownButton slug={`guides-${guide.slug}`} />
         </div>
@@ -89,7 +86,7 @@ export default async function GuidePage({
               <LiquidGlassCard className="flex h-full items-center gap-3 p-4">
                 <ArrowLeft className="size-4 text-muted" />
                 <span>
-                  <span className="block text-[10px] uppercase tracking-[0.14em] text-muted/70">
+                  <span className="block text-[11px] font-medium text-muted">
                     Previous
                   </span>
                   <span className="text-sm text-foreground">{prev.title}</span>
@@ -103,7 +100,7 @@ export default async function GuidePage({
             <Link href={`/guides/${next.slug}`}>
               <LiquidGlassCard className="flex h-full items-center gap-3 p-4 text-right">
                 <span>
-                  <span className="block text-[10px] uppercase tracking-[0.14em] text-muted/70">
+                  <span className="block text-[11px] font-medium text-muted">
                     Next
                   </span>
                   <span className="text-sm text-foreground">{next.title}</span>

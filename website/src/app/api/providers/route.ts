@@ -11,6 +11,7 @@ export function GET() {
         title: p.title,
         api: p.api,
         baseUrl: p.baseUrl ?? null,
+        local: Boolean(p.local),
         auth: p.auth ?? "key",
         keyEnv: p.apiKeyEnv ?? [],
         models: p.models ?? [],

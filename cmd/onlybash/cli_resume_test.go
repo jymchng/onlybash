@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -177,5 +178,14 @@ func TestAgentsJSONListsNamedSessionsWithoutTasks(t *testing.T) {
 	// session and this directory's unnamed, task-less session do not.
 	if len(rows) != 1 || rows[0].SessionID != "ses_named" || rows[0].Name != "Named Empty" {
 		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+// An unready active provider warns instead of blocking the launch: the TUI can
+// still be opened to pick another provider with /model.
+func TestUnreadyProviderIsAWarningNotABlocker(t *testing.T) {
+	w := providerNotReadyWarning(&config.Config{Provider: "opencode"})
+	if !strings.Contains(w, "opencode") || !strings.Contains(w, "not ready") || !strings.Contains(w, "/model") {
+		t.Fatalf("warning = %q", w)
 	}
 }

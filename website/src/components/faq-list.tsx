@@ -39,7 +39,7 @@ export function FaqList({
           className="group rounded-2xl border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-5 py-4 backdrop-blur-xl"
           open={i === 0}
         >
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-left">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-left">
             <h3 className="text-[15px] font-medium text-foreground">{f.q}</h3>
             <ChevronDown
               aria-hidden
@@ -48,7 +48,7 @@ export function FaqList({
           </summary>
           <p className="mt-3 text-[14px] leading-7 text-muted">{f.a}</p>
           {f.detail?.map((d) => (
-            <p key={d} className="mt-2 text-[13.5px] leading-6 text-muted/85">
+            <p key={d} className="mt-2 text-[14px] leading-7 text-muted">
               {d}
             </p>
           ))}

@@ -260,6 +260,9 @@ func newModel(o Options) model {
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
 	}
+	if o.Warning != "" {
+		m.history = append(m.history, m.styles.yellow.Render("⚠ "+o.Warning)+"\n\n")
+	}
 	if o.ResumeTask != "" {
 		m.startTurn()
 		m.taskID = o.ResumeTask
@@ -952,8 +955,16 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case modelCatalogMsg:
 		if m.picker != nil {
 			m.picker.loading, m.picker.catalog, m.picker.err = false, msg.catalog, msg.err
+			if msg.currentModel != "" {
+				m.picker.currentModel = msg.currentModel
+				m.picker.currentProvider = msg.currentProvider
+			}
+			curProvider, curModel := m.picker.currentProvider, m.picker.currentModel
+			if curModel == "" {
+				curProvider, curModel = m.provider, m.opts.Model
+			}
 			for i, r := range m.selectableRows() {
-				if r.provider.Name == m.provider && r.model == m.opts.Model {
+				if r.provider.Name == curProvider && r.model == curModel {
 					m.picker.sel = i
 				}
 			}
@@ -968,9 +979,31 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.picker = nil
-		m.opts.Model, m.provider = msg.model, msg.provider
-		m.history = append(m.history, m.styles.dim.Render(
-			fmt.Sprintf("  ⎿  Set model to %s (%s)", msg.model, msg.provider))+"\n\n")
+		// A short notification, not a transcript line: the switch shows above
+		// the prompt for a few seconds and the conversation stays clean.
+		notice := fmt.Sprintf("Set model to %s (%s)", msg.model, msg.provider)
+		if msg.scope == modelScopeSession {
+			notice += " · this session only"
+		} else {
+			notice += " · default for new sessions"
+		}
+		m.toast, m.toastUntil = notice, time.Now().Add(4*time.Second)
+		// The conversation the picker targeted: the main one updates its
+		// labels; a viewed session's entry takes the new model (so /status
+		// and the next /model see it).
+		mainTarget := msg.target == "" || msg.target == m.sessionID
+		if mainTarget {
+			m.opts.Model, m.provider = msg.model, msg.provider
+		} else {
+			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
+				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
+			}
+			for i := range m.subagents {
+				if m.subagents[i].SessionID == msg.target && m.subagents[i].HubSession {
+					m.subagents[i].Model, m.subagents[i].Provider = msg.model, msg.provider
+				}
+			}
+		}
 		if msg.saveErr != nil {
 			m.history = append(m.history, m.errorLine("Could not save the default for new conversations: "+msg.saveErr.Error()))
 		}
@@ -2044,6 +2077,9 @@ func runPlain(ctx context.Context, opts Options) error {
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
 		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
+		if opts.Warning != "" {
+			fmt.Fprintln(out, "⚠ "+opts.Warning)
+		}
 		if text == "" {
 			var err error
 			text, err = readAllStrings()

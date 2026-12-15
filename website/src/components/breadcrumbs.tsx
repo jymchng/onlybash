@@ -31,11 +31,14 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
           return (
             <li key={c.href} className="flex items-center gap-1">
               {last ? (
-                <span aria-current="page" className="text-foreground/70">
+                <span aria-current="page" className="font-medium text-foreground">
                   {c.label}
                 </span>
               ) : (
-                <Link href={c.href} className="transition-colors hover:text-foreground">
+                <Link
+                  href={c.href}
+                  className="inline-flex items-center py-1 transition-colors hover:text-foreground"
+                >
                   {c.label}
                 </Link>
               )}

@@ -90,7 +90,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | Command | What it does |
 |---|---|
 | `/help` | Shortcuts, commands and custom commands in tabs |
-| `/model` | Choose a provider and model; the choice is kept for new conversations |
+| `/model` | Choose a provider and model: Enter saves the default for new sessions and applies it here; Tab/ctrl+s applies to this session only |
 | `/compact [instructions]` | Summarise the conversation to free context |
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |

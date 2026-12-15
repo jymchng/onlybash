@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
-import { CONTACT_EMAIL, CONTACT_EMAIL_URL } from "@/lib/site";
+import { CONTACT_EMAIL, CONTACT_EMAIL_URL, LICENSE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description:
     "The terms governing use of OnlyBash and this website. Provided as-is, without warranty, with liability excluded to the maximum extent permitted by law.",
   openGraph: {
+    url: "/terms",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Terms of Service · OnlyBash",
     description:
@@ -26,13 +27,12 @@ export default function TermsPage() {
       <div className="mx-auto max-w-3xl">
         <SectionHeading
             as="h1"
-          eyebrow={`Last updated ${updated}`}
           title={
             <>
-              Terms of <span className="text-gradient">Service</span>
+              Terms of <span className="text-headline-muted">Service</span>
             </>
           }
-          description="These terms govern your access to and use of the OnlyBash software, website and related services. By using them, you agree to these terms."
+          description={`Last updated ${updated}. These terms govern your access to and use of the OnlyBash software, website and related services. By using them, you agree to these terms.`}
         />
 
         <div className="mt-4">
@@ -161,9 +161,10 @@ export default function TermsPage() {
                 7. License
               </h2>
               <p className="mt-2">
-                The Software is open source and licensed under the MIT License. In
-                the event of a conflict between these Terms and the MIT License
-                regarding use of the Software itself, the MIT License governs.
+                The Software is open source and licensed under the {LICENSE_NAME}{" "}
+                License. In the event of a conflict between these Terms and the{" "}
+                {LICENSE_NAME} License regarding use of the Software itself, the{" "}
+                {LICENSE_NAME} License governs.
               </p>
             </section>
 
@@ -213,7 +214,7 @@ export default function TermsPage() {
               </p>
             </section>
 
-            <p className="border-t border-[var(--glass-border-2)] pt-6 text-xs text-muted/80">
+            <p className="border-t border-[var(--glass-border-2)] pt-6 text-xs text-muted">
               This document is provided for informational purposes and is not legal
               advice. Consult a qualified attorney for advice about your particular
               situation.

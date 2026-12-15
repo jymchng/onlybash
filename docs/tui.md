@@ -11,7 +11,7 @@ onlybash --resume
 git diff --cached | onlybash -p "Write a one-line summary"
 ```
 
-Use `/model` to change the current agent and remember that provider and model for new conversations. Resuming a conversation reuses its existing agent.
+Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
 
 With `-p`, the prompt argument comes first and piped text follows on a new line. The final assistant text goes to stdout. A failed turn returns a nonzero exit status. Use `--max-budget-usd` with a positive amount to cap the cost of a print-mode task.
 
@@ -344,7 +344,7 @@ Commands manage the active session, client settings or local project files:
 | Command | Action |
 | --- | --- |
 | `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
-| `/model` | Choose a provider and model: every provider from `GET /v1/models` with its models underneath, ready providers first; type to filter, Enter switches this session's agent, Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. |
+| `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, ready providers first, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. |
 | `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`. Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |

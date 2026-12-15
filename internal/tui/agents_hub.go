@@ -51,6 +51,8 @@ type hubSession struct {
 	SessionID  string
 	Directory  string
 	AgentID    string
+	Model      string
+	Provider   string
 	Name       string
 	TaskID     string // newest top-level task in the session
 	State      core.TaskState
@@ -123,6 +125,7 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 			titles[s.ID] = s.Title
 			if h := bySession[s.ID]; h != nil {
 				h.Background = s.Background
+				h.Model, h.Provider = s.Model, s.Provider
 				continue
 			}
 			// A session with no top-level task in this directory is still a
@@ -132,7 +135,7 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 			inScope := directory == "" || s.Workspace == directory ||
 				strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))
 			if s.Background || (s.Title != "" && inScope) {
-				bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Current: s.ID == current, Started: s.CreatedAt}
+				bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Current: s.ID == current, Started: s.CreatedAt}
 				order = append(order, s.ID)
 			}
 		}
@@ -477,6 +480,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		e := subagentEntry{
 			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), SessionID: h.SessionID,
+			Model: h.Model, Provider: h.Provider,
 			Brief: h.Brief, State: h.State, Started: h.Started, Finished: h.Finished, Error: h.Error,
 		}
 		if e.Name == "" {

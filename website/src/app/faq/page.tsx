@@ -25,10 +25,9 @@ export default function FaqPage() {
       <div className="mx-auto max-w-3xl">
         <SectionHeading
           as="h1"
-          eyebrow="Answers"
           title={
             <>
-              Frequently asked <span className="text-gradient">questions</span>
+              Frequently asked <span className="text-headline-muted">questions</span>
             </>
           }
           description="Short, direct answers about what OnlyBash is and how to run it. Each answer stands on its own."
@@ -38,7 +37,7 @@ export default function FaqPage() {
           <CopyMarkdownButton slug="faq" />
           <a
             href="/llms.txt"
-            className="text-xs text-muted underline decoration-foreground/25 underline-offset-2 transition-colors hover:text-foreground"
+            className="inline-flex h-10 items-center text-xs text-muted underline decoration-foreground/25 underline-offset-2 transition-colors hover:text-foreground"
           >
             llms.txt
           </a>

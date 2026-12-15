@@ -10,8 +10,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import { REPO_URL } from "@/lib/site";
 
+// The Install button already covers the install anchor, so the nav does not
+// repeat it.
 const links = [
-  { href: "/#install", label: "Install" },
   { href: "/#tools", label: "Tools" },
   { href: "/#providers", label: "Providers" },
   { href: "/docs#api", label: "API" },
@@ -59,12 +60,12 @@ export function SiteHeader() {
             priority
             className="hidden size-[30px] rounded-lg dark:block"
           />
-          <span className="hidden font-[family-name:var(--font-display)] text-[18px] font-semibold tracking-[-0.025em] text-foreground sm:block">
+          <span className="font-[family-name:var(--font-display)] text-[18px] font-semibold tracking-[-0.025em] text-foreground">
             only<span className="text-muted">Bash</span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -75,7 +76,7 @@ export function SiteHeader() {
                   : undefined
               }
               className={cn(
-                "rounded-full px-3 py-1.5 text-sm transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
+                "inline-flex h-9 items-center rounded-full px-3 text-sm transition-colors hover:bg-foreground/[0.05] hover:text-foreground",
                 !l.href.includes("#") && pathname.startsWith(l.href)
                   ? "bg-foreground/[0.06] font-medium text-foreground"
                   : "text-muted",
@@ -86,13 +87,13 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           <ThemeToggle />
           <a
             href={REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:text-foreground"
+            className="inline-flex h-9 items-center rounded-full px-3 text-sm text-muted transition-colors hover:text-foreground"
           >
             GitHub
           </a>
@@ -103,7 +104,7 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <ThemeToggle />
           <button
             type="button"
@@ -118,14 +119,14 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-[var(--glass-border-2)] bg-[var(--glass-bg-3)] p-3 backdrop-blur-2xl md:hidden">
+        <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-[var(--glass-border-2)] bg-[var(--glass-bg-3)] p-3 backdrop-blur-2xl lg:hidden">
           <nav className="flex flex-col" aria-label="Mobile">
             {links.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-foreground/[0.05] hover:text-foreground"
+                className="flex h-11 items-center rounded-xl px-3 text-sm text-muted hover:bg-foreground/[0.05] hover:text-foreground"
               >
                 {l.label}
               </Link>
@@ -134,7 +135,7 @@ export function SiteHeader() {
               href={REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-foreground/[0.05] hover:text-foreground"
+              className="flex h-11 items-center rounded-xl px-3 text-sm text-muted hover:bg-foreground/[0.05] hover:text-foreground"
             >
               GitHub
             </a>

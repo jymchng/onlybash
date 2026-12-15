@@ -245,12 +245,21 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	if perr != nil {
 		return nil, fmt.Errorf("resolve parent agent: %w", perr)
 	}
+	// A child inherits the parent conversation's model, including a /model
+	// choice stored on the session, so switching the session switches its
+	// subagents too.
+	modelName, providerName := parent.Model, parent.Provider
+	if d.parent.SessionID != "" {
+		if sess, serr := d.exec.srv.Store.GetSession(ctx, d.parent.SessionID); serr == nil {
+			modelName, providerName = effectiveModel(sess, parent)
+		}
+	}
 	child := &core.Agent{
 		ID:           core.NewID(core.PrefixAgent),
 		Name:         agentRef,
 		Description:  fmt.Sprintf("Subagent spawned by %s (%s)", parent.Name, d.parent.ID),
-		Model:        subagentModel(parent.Model),
-		Provider:     parent.Provider,
+		Model:        subagentModel(modelName),
+		Provider:     providerName,
 		Runtime:      core.RuntimeFreehand,
 		Capabilities: parent.Capabilities,
 		Execution:    childExecution(parent.Execution, input),

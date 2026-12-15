@@ -1,4 +1,4 @@
-import { INSTALL_URL, REPO_URL } from "./site";
+import { INSTALL_URL, REPO_URL, LICENSE_NAME } from "./site";
 
 export const DOCS_MARKDOWN = `# OnlyBash documentation
 
@@ -190,5 +190,5 @@ override them in \`settings.json\`.
 
 ---
 
-MIT licensed · ${REPO_URL}
+${LICENSE_NAME} licensed · ${REPO_URL}
 `;

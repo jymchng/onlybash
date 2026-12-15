@@ -204,8 +204,13 @@ operate on the session transcript.
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 `{"permission_mode":"plan"}` changes the session's permission mode
-(shift+tab); a running turn follows it from its next tool call. Either field
-may be sent; neither is `400`, an unknown mode `400`.
+(shift+tab); a running turn follows it from its next tool call.
+`{"model":"gpt-6-luna","provider":"gw"}` stores the model and provider the
+session's future turns run on (the TUI's `/model` choice); an empty string
+falls back to the session's agent. The session's stored model wins over its
+agent's for its turns, compaction and goal checks, so it survives reattach and
+a daemon restart. Any of these fields may be sent; none is `400`, an unknown
+mode or unknown provider is `400`.
 
 ## Goals (`/goal`)
 

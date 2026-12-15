@@ -165,6 +165,19 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	// The session's own model wins over its agent's: /model's session-only
+	// choice is stored on the session (PATCH /v1/sessions/{id}) so a switch
+	// applies to this conversation only and survives reattach and restart.
+	if session.Model != "" || session.Provider != "" || agent.Model == "" {
+		a := *agent
+		if session.Model != "" {
+			a.Model = session.Model
+		}
+		if session.Provider != "" {
+			a.Provider = session.Provider
+		}
+		agent = &a
+	}
 	if agent.Model == "" && s.providers != nil {
 		a := *agent
 		a.Model = s.providers.DefaultModel(ctx, agent.Provider)
@@ -562,6 +575,24 @@ func (c *checkpointAdapter) Latest(ctx context.Context, sessionID string) (*core
 	return c.st.LatestCheckpoint(ctx, sessionID)
 }
 
+// effectiveModel is the model and provider a session runs on: the session's
+// own stored choice when set (PATCH /v1/sessions/{id} from /model), else its
+// agent's.
+func effectiveModel(sess *core.Session, agent *core.Agent) (modelID, provider string) {
+	if agent != nil {
+		modelID, provider = agent.Model, agent.Provider
+	}
+	if sess != nil {
+		if sess.Model != "" {
+			modelID = sess.Model
+		}
+		if sess.Provider != "" {
+			provider = sess.Provider
+		}
+	}
+	return modelID, provider
+}
+
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {
@@ -594,11 +625,11 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
-	modelName := agent.Model
+	modelName, providerName := effectiveModel(session, agent)
 	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, agent.Provider)
+		modelName = s.providers.DefaultModel(ctx, providerName)
 	}
-	provider, err := s.providerFor(agent.Provider)
+	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err
 	}
@@ -625,11 +656,11 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err != nil {
 		return nil, err
 	}
-	modelName := agent.Model
+	modelName, providerName := effectiveModel(session, agent)
 	if modelName == "" && s.providers != nil {
-		modelName = s.providers.DefaultModel(ctx, agent.Provider)
+		modelName = s.providers.DefaultModel(ctx, providerName)
 	}
-	provider, err := s.providerFor(agent.Provider)
+	provider, err := s.providerFor(providerName)
 	if err != nil {
 		return nil, err
 	}

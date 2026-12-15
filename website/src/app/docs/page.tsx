@@ -12,6 +12,14 @@ export const metadata: Metadata = {
   alternates: { canonical: "/docs" },
   title: "Documentation — CLI, API and configuration",
   description: "Quick start, the CLI and its flags, slash commands, environment variables, the HTTP Agent API, the AMP protocol and provider configuration for OnlyBash.",
+  openGraph: {
+    url: "/docs",
+    title: "Documentation · OnlyBash",
+    description:
+      "The CLI and its flags, slash commands, environment variables, the HTTP Agent API, the AMP protocol and configuration.",
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
+    type: "article",
+  },
 };
 
 const cli = [
@@ -402,7 +410,7 @@ const pages: DocPage[] = [
                             {m}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-foreground/85">
+                        <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-foreground">
                           {p}
                         </td>
                         <td className="hidden px-4 py-2.5 text-[12.5px] text-muted sm:table-cell">
@@ -504,10 +512,9 @@ export default function DocsPage() {
       <div className="mx-auto max-w-6xl">
         <SectionHeading
             as="h1"
-          eyebrow="Documentation"
           title={
             <>
-              Everything the <span className="text-gradient">API promises</span>, in
+              Everything the <span className="text-headline-muted">API promises</span>, in
               one place.
             </>
           }

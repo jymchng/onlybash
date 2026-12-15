@@ -55,16 +55,20 @@ type subagentEntry struct {
 	AgentID      string
 	Name         string
 	SessionID    string
-	State        core.TaskState
-	Brief        string // description, or the first line of the input
-	Input        string
-	Error        string
-	Background   bool
-	Depth        int // 0 = direct child of a main-conversation turn
-	Descendants  int
-	Created      time.Time
-	Started      time.Time
-	Finished     time.Time
+	// Model and Provider are the session's stored model and provider (its
+	// /model choice), when the server reported them.
+	Model       string
+	Provider    string
+	State       core.TaskState
+	Brief       string // description, or the first line of the input
+	Input       string
+	Error       string
+	Background  bool
+	Depth       int // 0 = direct child of a main-conversation turn
+	Descendants int
+	Created     time.Time
+	Started     time.Time
+	Finished    time.Time
 
 	// Live activity, accumulated from the child's event stream.
 	Activity string

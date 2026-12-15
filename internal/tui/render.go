@@ -85,6 +85,9 @@ type Options struct {
 	Plain bool
 	// Out is where rendered output goes.
 	Out io.Writer
+	// Warning is a launch-time warning shown in the conversation (e.g. the
+	// active provider has no key); it warns, it does not block.
+	Warning string
 }
 
 // isTTY reports whether f is a terminal.
