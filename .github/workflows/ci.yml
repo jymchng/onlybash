@@ -159,3 +159,17 @@ jobs:
       - name: Check internal links and anchors
         working-directory: website
         run: npm run links
+
+  model-gate:
+    name: Model gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - name: /model end-to-end gate
+        run: ./scripts/model-gate.sh

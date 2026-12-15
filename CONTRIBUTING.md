@@ -13,10 +13,11 @@ that prescribe workflow will be rejected.
 1. Branch from `dev`: `feat/<slug>`, `fix/<slug>` or `chore/<slug>`.
 2. Keep commits focused and conventional (`feat:`, `fix:`, `docs:`, `test:`,
    `chore:`, `refactor:`). The release version is derived from them.
-3. Run the gate before pushing:
+3. Run the gate before pushing (`make lint test e2e gate`; the `gate` target is
+   the `/model` end-to-end gate, `scripts/model-gate.sh`):
 
    ```sh
-   make lint test e2e
+   make lint test e2e gate
    ```
 
 4. Open a pull request against `dev`, not `main`. Describe the behaviour change

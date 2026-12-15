@@ -60,8 +60,13 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 ## Local gate before pushing
 
 ```sh
-make lint test e2e
+make lint test e2e gate
 ```
+
+`make gate` (`scripts/model-gate.sh`) is the `/model` end-to-end gate: it runs
+the `TestModelGate*` tests (real server, stub model endpoint, the TUI's own
+key handling) and fails unless every one of them ran and passed. CI runs it
+in the `Model gate` job.
 
 ## Agent orchestration notes
 
@@ -69,6 +74,6 @@ make lint test e2e
   `EnterWorktree`) rooted at a `feat/*` branch. Agents commit to their own
   branch and never touch `dev` or `main`.
 * The orchestrator is the only writer to `dev` and `main`.
-* Run `make lint test e2e` before merging any branch into `dev`.
+* Run `make lint test e2e gate` before merging any branch into `dev`.
 * After `dev` → `main` merges and CI is green, the tag job pushes `vA.B.C`;
   `release.yml` then publishes binaries.

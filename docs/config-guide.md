@@ -185,7 +185,7 @@ and the key.
 
 | You see | Do |
 |---|---|
-| `provider "x" is not ready` | `onlybash config check`: it says what is missing (key, base URL). |
+| `provider "x" is not ready` (a launch warning, not a blocker) | `onlybash config check`: it says what is missing (key, base URL). Or pick another provider with `/model`. |
 | `no model provider configured: …` | The daemon started without a usable provider; the message says why. Fix it, then `onlybash restart`. |
 | `this conversation runs on provider "x", which the daemon cannot use…` | Save that provider (`onlybash config add-provider x …`) and `onlybash restart`. |
 | Settings changes have no effect | `onlybash restart`. `config set` tells you when the daemon is running. |

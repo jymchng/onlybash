@@ -3,7 +3,7 @@ BIN     ?= ./bin/onlybash
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: all build test lint vet fmt e2e run tidy clean install
+.PHONY: all build test lint vet fmt e2e gate run tidy clean install
 
 all: lint test build
 
@@ -19,6 +19,9 @@ test:
 
 e2e:
 	$(GO) test -race -count=1 -tags e2e ./test/e2e/...
+
+gate:
+	./scripts/model-gate.sh
 
 lint: vet
 	@out=$$(gofmt -l . 2>/dev/null | grep -v '^vendor/' || true); \

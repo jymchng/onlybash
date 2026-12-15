@@ -193,6 +193,12 @@ func (m model) statusTab() []string {
 	if len(sources) == 0 {
 		sources = []string{"defaults only"}
 	}
+	// The model the conversation on screen runs on: a viewed session keeps
+	// its own /model choice, which is not the launch default.
+	shownModel := o.Model
+	if e := m.viewedEntry(); e != nil && e.Model != "" {
+		shownModel = e.Model
+	}
 	rows := [][2]string{
 		{"Version", versionLabel(o.Version)},
 		{"Session ID", session},
@@ -200,7 +206,7 @@ func (m model) statusTab() []string {
 		{"cwd", cwd},
 		{"Server", server},
 		{"Agent", agentID},
-		{"Model", o.Model},
+		{"Model", shownModel},
 		{"Mode", mode},
 		{"MCP servers", mcpSummary(m.mcpStatus)},
 		{"Skills", fmt.Sprintf("%d · /skills", len(m.skillList))},

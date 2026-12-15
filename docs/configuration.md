@@ -309,9 +309,14 @@ id or a prefix ending in `*`. Empty or absent allows every model.
 `/model` in the TUI lists every provider with its models underneath: providers
 that are ready first, each one's live model list (when `discoverModels` is on)
 or its `models`. Providers that still need a key or a sign-in are collapsed to
-one line saying what they need. Type to filter, Enter to switch. Switching
-changes this session's agent (`PATCH /v1/agents/{id}` with `provider` and
-`model`); the daemon builds and caches one client per provider.
+one line saying what they need. Type to filter, ↑/↓ to select. Enter saves the
+provider and model as the default for new sessions (user settings) and applies
+them to the conversation on screen; Tab switches the scope to this session
+only (or ctrl+s applies to this session only at once), which stores the choice
+on the session (`PATCH /v1/sessions/{id}` with `provider` and `model`) without
+changing the default. A session's stored model wins over its agent's for its
+turns (and survives reattach and restart); the daemon builds and caches one
+client per provider.
 
 ## Signing in and keys: `onlybash auth`
 
@@ -338,7 +343,7 @@ Requests then go to `chatgpt.com/backend-api/codex/responses` with
 `store:false`. The access token refreshes itself; a dead refresh token asks you
 to sign in again.
 
-For ChatGPT subscriptions, `/model` uses the signed-in account’s live Codex catalog. It shows selectable models in provider priority order. Before you choose a model, a new conversation uses the highest-ranked visible model unless you set an explicit default. Selecting a model in `/model` saves its provider and model together in your user settings for future conversations. Explicit launch flags and higher-priority settings still apply. Two accounts can see different choices.
+For ChatGPT subscriptions, `/model` uses the signed-in account’s live Codex catalog. It shows selectable models in provider priority order. Before you choose a model, a new conversation uses the highest-ranked visible model unless you set an explicit default. Enter in `/model` saves its provider and model together in your user settings for future conversations; Tab (or ctrl+s) applies it to this session only without changing the default. Explicit launch flags and higher-priority settings still apply. Two accounts can see different choices.
 
 ## The per-user daemon
 

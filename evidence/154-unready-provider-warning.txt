@@ -1,0 +1,16 @@
+== onlybash launched with provider opencode and no OPENCODE_API_KEY: it opens (no exit) with a warning
+OnlyBash v0.1.0-dev · deepseek-v4.1-flash-free
+⚠ provider "opencode" is not ready (no API key or sign-in) — launched anyway; use /model to pick another, or see `onlyba
+❯ Try "how does <filepath> work?"
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+== session remains usable: the turn reports the provider's own error, the TUI is still up
+⚠ provider "opencode" is not ready (no API key or sign-in) — launched anyway; use /model to pick another, or see `onlyba
+❯ hello
+✗ runtime: model turn 1: openai: status 429: rate limited
+❯ Try "how does <filepath> work?"
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -2,8 +2,9 @@ package tui
 
 // The /model picker: every provider from the server's catalog (settings-
 // driven; see internal/config/defaults/providers.json) with its models
-// listed underneath. Choosing one switches this session's agent to that
-// provider and model.
+// listed underneath. Enter saves the choice as the default for new sessions
+// and applies it to the conversation on screen; tab (or ctrl+s) applies it
+// to this session only, without changing the default.
 
 import (
 	"context"
@@ -26,7 +27,25 @@ type modelPicker struct {
 	sel     int
 	filter  string
 	status  string // last action's result, e.g. an error
+	// targetSession is the conversation /model acts on (the viewed session,
+	// or the launch session); empty before the first turn. targetAgent is the
+	// launch agent that backs a conversation with no session row yet.
+	targetSession string
+	targetAgent   string
+	// currentProvider and currentModel are what that conversation runs on
+	// now, read from the server (the cursor starts there and it is marked).
+	currentProvider string
+	currentModel    string
+	// sessionOnly is the scope toggle: tab flips it, and Enter then applies
+	// to this session only instead of saving the default.
+	sessionOnly bool
 }
+
+// Scope values carried by modelSetMsg (the picker's two actions).
+const (
+	modelScopeDefault = "default" // save for new sessions and use here
+	modelScopeSession = "session" // this session only
+)
 
 // pickerRow is one line: a provider header (model == "") or a model.
 type pickerRow struct {
@@ -37,24 +56,68 @@ type pickerRow struct {
 type modelCatalogMsg struct {
 	catalog *client.ModelCatalog
 	err     error
+	// currentProvider and currentModel are the target conversation's model
+	// as the server reports it now; empty uses the TUI's launch defaults.
+	currentProvider string
+	currentModel    string
 }
 
 type modelSetMsg struct {
 	provider, model string
-	saveErr         error
-	err             error
+	// scope is modelScopeDefault or modelScopeSession.
+	scope string
+	// target is the session that was changed ("" before its first turn).
+	target  string
+	saveErr error
+	err     error
 }
 
-// openModelPicker starts /model.
+// openModelPicker starts /model. It targets the conversation on screen: a
+// session opened from the agents hub, else this terminal's session. Its
+// current model is read from the server when the catalog loads, so /model
+// never shows the launch defaults for another conversation.
 func (m *model) openModelPicker() tea.Cmd {
-	m.picker = &modelPicker{loading: true}
+	p := &modelPicker{loading: true, targetAgent: m.opts.AgentID,
+		currentProvider: m.provider, currentModel: m.opts.Model}
+	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
+		p.targetSession = e.SessionID
+		if e.AgentID != "" {
+			p.targetAgent = e.AgentID
+		}
+		if e.Model != "" {
+			p.currentModel = e.Model
+		}
+		if e.Provider != "" {
+			p.currentProvider = e.Provider
+		}
+	} else if m.sessionID != "" {
+		p.targetSession = m.sessionID
+	}
+	m.picker = p
 	m.panelFocus = false
 	c := m.opts.Client
+	if c == nil {
+		p.loading = false
+		p.err = fmt.Errorf("no API client configured")
+		return nil
+	}
+	targetSession, targetAgent := p.targetSession, p.targetAgent
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		cat, err := c.ListModels(ctx)
-		return modelCatalogMsg{catalog: cat, err: err}
+		msg := modelCatalogMsg{catalog: cat, err: err}
+		if targetSession != "" {
+			if s, serr := c.GetSession(ctx, targetSession); serr == nil {
+				msg.currentProvider, msg.currentModel = s.Provider, s.Model
+			}
+		}
+		if msg.currentModel == "" && targetAgent != "" {
+			if ag, aerr := c.GetAgent(ctx, targetAgent); aerr == nil {
+				msg.currentProvider, msg.currentModel = ag.Provider, ag.Model
+			}
+		}
+		return msg
 	}
 }
 
@@ -113,11 +176,18 @@ func (m model) selectableRows() []pickerRow {
 }
 
 // handlePickerKey drives the picker: type to filter, ↑/↓ to move, enter to
-// choose, esc to clear the filter or close.
+// apply, tab to switch the scope (default for new sessions / this session
+// only), ctrl+s to apply to this session only, esc to clear the filter or
+// close.
 func (m *model) handlePickerKey(msg tea.KeyMsg) tea.Cmd {
 	p := m.picker
 	rows := m.selectableRows()
 	switch msg.Type {
+	case tea.KeyTab:
+		p.sessionOnly = !p.sessionOnly
+		return nil
+	case tea.KeyCtrlS:
+		return m.applyPickerRow(rows, modelScopeSession)
 	case tea.KeyEsc:
 		if p.filter != "" {
 			p.filter, p.sel = "", 0
@@ -155,17 +225,27 @@ func (m *model) handlePickerKey(msg tea.KeyMsg) tea.Cmd {
 		p.sel = 0
 		return nil
 	case tea.KeyEnter:
-		if p.sel >= len(rows) {
-			return nil
+		scope := modelScopeDefault
+		if p.sessionOnly {
+			scope = modelScopeSession
 		}
-		r := rows[p.sel]
-		if !r.provider.Configured {
-			p.status = providerHint(r.provider)
-			return nil
-		}
-		return m.setModel(r.provider.Name, r.model)
+		return m.applyPickerRow(rows, scope)
 	}
 	return nil
+}
+
+// applyPickerRow switches the highlighted model at scope.
+func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
+	p := m.picker
+	if p == nil || p.sel >= len(rows) {
+		return nil
+	}
+	r := rows[p.sel]
+	if !r.provider.Configured {
+		p.status = providerHint(r.provider)
+		return nil
+	}
+	return m.setModel(r.provider.Name, r.model, scope)
 }
 
 // providerHint says what an unconfigured provider needs.
@@ -183,17 +263,67 @@ func providerHint(p *client.ProviderModels) string {
 	return fmt.Sprintf("Configure %s in ~/.onlybash/settings.json (providers.%s)", p.Title, p.Name)
 }
 
-// setModel switches this session's agent.
-func (m *model) setModel(provider, modelID string) tea.Cmd {
-	c, agentID := m.opts.Client, m.opts.AgentID
+// setModel switches the conversation on screen to provider/modelID.
+//
+// scope "session" stores the choice on the session only (this conversation;
+// nothing else changes). scope "default" also saves it as the default for new
+// sessions (user settings) and updates this launch's agent so sessions started
+// from this terminal inherit it. A network switch never writes settings: a
+// rejected choice leaves the previous default untouched.
+func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
+	c := m.opts.Client
+	targetSession, targetAgent := "", m.opts.AgentID
+	if m.picker != nil {
+		targetSession = m.picker.targetSession
+		if m.picker.targetAgent != "" {
+			targetAgent = m.picker.targetAgent
+		}
+	}
+	launchAgent := m.opts.AgentID
 	return func() tea.Msg {
+		result := modelSetMsg{provider: provider, model: modelID, scope: scope, target: targetSession}
+		if c == nil {
+			result.err = fmt.Errorf("no API client configured")
+			return result
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		_, err := c.UpdateAgent(ctx, agentID, client.AgentUpdate{Model: &modelID, Provider: &provider})
-		result := modelSetMsg{provider: provider, model: modelID, err: err}
-		if err == nil {
-			result.saveErr = config.SetModelSelection(provider, modelID)
+		patchAgent := func(agentID string) error {
+			if agentID == "" {
+				return nil
+			}
+			_, err := c.UpdateAgent(ctx, agentID, client.AgentUpdate{Model: &modelID, Provider: &provider})
+			return err
 		}
+		if scope == modelScopeSession {
+			// This conversation only: the session row when it exists, else
+			// the launch agent (the pending conversation's first turn).
+			if targetSession != "" {
+				result.err = c.SetSessionModel(ctx, targetSession, modelID, provider)
+			} else {
+				result.err = patchAgent(targetAgent)
+			}
+			return result
+		}
+		// Default for new sessions: this launch's agent first (so a failure
+		// leaves nothing half-saved), then the conversation on screen, then
+		// the settings file.
+		if err := patchAgent(launchAgent); err != nil {
+			result.err = err
+			return result
+		}
+		if targetSession != "" {
+			if err := c.SetSessionModel(ctx, targetSession, modelID, provider); err != nil {
+				result.err = err
+				return result
+			}
+		} else if targetAgent != launchAgent {
+			if err := patchAgent(targetAgent); err != nil {
+				result.err = err
+				return result
+			}
+		}
+		result.saveErr = config.SetModelSelection(provider, modelID)
 		return result
 	}
 }
@@ -207,8 +337,17 @@ func (m model) renderModelPicker(width, height int) string {
 	p := m.picker
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
+	curProvider, curModel := firstNonEmptyStr(m.provider, "?"), m.opts.Model
+	if p != nil {
+		if p.currentProvider != "" {
+			curProvider = p.currentProvider
+		}
+		if p.currentModel != "" {
+			curModel = p.currentModel
+		}
+	}
 	b.WriteString("  " + st.bold.Render("Select model") + "  " +
-		st.dim.Render("current: "+firstNonEmptyStr(m.provider, "?")+" · "+m.opts.Model) + "\n")
+		st.dim.Render("current: "+curProvider+" · "+curModel) + "\n")
 	filter := p.filter
 	if filter == "" {
 		filter = st.dim.Render("type to filter providers and models")
@@ -249,7 +388,7 @@ func (m model) renderModelPicker(width, height int) string {
 				continue
 			}
 			mark := ""
-			if r.provider.Name == m.provider && r.model == m.opts.Model {
+			if r.provider.Name == curProvider && r.model == curModel {
 				mark = st.green.Render(" ✔")
 			}
 			label := fitWidth(r.model, width-8)
@@ -271,7 +410,12 @@ func (m model) renderModelPicker(width, height int) string {
 	if p.status != "" {
 		b.WriteString("  " + st.yellow.Render(p.status) + "\n")
 	}
-	b.WriteString("  " + st.dim.Render("↑/↓ to select · enter to use · type to filter · esc to close") + "\n")
+	scope := "default for new sessions"
+	if p.sessionOnly {
+		scope = "this session only"
+	}
+	b.WriteString("  " + st.accent.Render("Scope: "+scope) + st.dim.Render(" · tab to change") + "\n")
+	b.WriteString("  " + st.dim.Render("↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close") + "\n")
 	return b.String()
 }
 

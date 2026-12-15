@@ -1,0 +1,81 @@
+== 1. fresh launch on the saved default (alpha); first turn
+OnlyBash v0.1.0-dev · alpha
+❯ hello
+● stub reply from alpha
+✻ Brewed for 0s · 7 tokens
+❯ Try "how does <filepath> work?"
+stub saw: alpha 
+
+== 2. /model: current alpha; filter beta; tab -> this session only
+  Select model  current: stub · alpha
+  ⌕ beta
+  ❯ beta
+  Scope: this session only · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close
+
+== 3. enter applies to this session only (short notification, not a transcript line)
+                                                                           Set model to beta (stub) · this session only
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+== 4. next turn runs on beta; default unchanged (alpha)
+❯ session-turn
+● stub reply from beta
+✻ Pondered for 0s · 7 tokens
+stub saw: alpha beta 
+settings.json default: stub alpha
+
+== 5. reopening /model shows the session's current model beta selected
+  Select model  current: stub · beta
+  ❯ beta ✔
+  Scope: default for new sessions · tab to change
+
+== 6. /model again, Esc after tab back to default; Enter saves the default for new sessions
+  Select model  current: stub · beta
+  ⌕ alpha
+  ❯ alpha
+  Scope: default for new sessions · tab to change
+✻ Pondered for 0s · 7 tokens
+                                                                   Set model to alpha (stub) · default for new sessions
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+settings.json default: stub alpha
+
+== 7. save beta as the default for new sessions (Enter, default scope)
+✻ Pondered for 0s · 7 tokens
+                                                                    Set model to beta (stub) · default for new sessions
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+settings.json default: stub beta
+
+== 8. a fresh launch inherits the default (header beta) and its turn runs beta
+OnlyBash v0.1.0-dev · beta
+❯ fresh-turn
+● stub reply from beta
+✻ Brewed for 0s · 7 tokens
+stub saw: alpha beta beta 
+
+== 9. hub session: created by another agent on alpha, viewed from the hub; /model session-only
+==    switches THAT session (the live bug: it used to patch the launch agent).
+hub:
+  ❯ ✻ current session  main-turn                                     0s
+    ◯ second work                                                     1s
+opened:    › Session ses_mxoou...   ❯ Message @second work…
+/model:    Select model  current: stub · alpha
+  filter beta, tab, enter:
+           Set model to beta (stub) · this session only
+next turn in the viewed session:  ❯ hub-turn
+  ● stub reply from beta
+second work session: beta stub      (GET /v1/sessions/<id>)
+its agent:           alpha stub     (GET /v1/agents/<id>, untouched)
+stub saw (models):   alpha beta
+settings default:    stub alpha
+esc back to main:    ❯ main-again
+  ● stub reply from alpha
+stub saw (models):   alpha beta alpha
