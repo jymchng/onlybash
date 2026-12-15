@@ -44,3 +44,12 @@ Files: internal/tui/slash.go (slashToken, acceptSlashToken, menuFilter,
 commandArgumentHint, builtin Hint table), internal/tui/app.go (Tab/Enter/nav
 use the token; menu tracks the token under the caret; hint rendered after the
 prompt), internal/tui/paste.go, internal/tui/slash_hints_test.go.
+
+Live TUI check (/tmp/onlybash-sendnow, tmux 120x34):
+  typed `/goal /st` -> menu opened on the token after the space:
+    ❯ /status                   Show Version, Session, Model and Connections
+      /statusline               Set a Command Whose Output Shows Under the Footer
+      ...
+    ❯ /goal /st
+  pressed Tab -> `❯ /goal /status`
+  typed `/goal ` -> composer showed `❯ /goal  [<condition> | clear]`
