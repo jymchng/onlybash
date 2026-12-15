@@ -8,6 +8,12 @@ package tui
 
 import "strings"
 
+// hasAgentPending reports whether the viewed agent has prompts its turn has
+// not read yet.
+func (m model) hasAgentPending() bool {
+	return m.view != nil && len(m.view.pending) > 0
+}
+
 // addAgentPending records a prompt posted to the viewed agent's turn.
 func (m *model) addAgentPending(id, text string) {
 	if m.view == nil {

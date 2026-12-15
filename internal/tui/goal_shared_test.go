@@ -355,8 +355,8 @@ func TestCtrlCWithQueueStopsTurnAndKeepsQueue(t *testing.T) {
 	m.queued = []string{"next question"}
 	next, cmd := m.update(tea.KeyMsg{Type: tea.KeyCtrlC})
 	m = next.(model)
-	if !m.running && m.sendNow {
-		t.Fatal("ctrl+c with a queue should not switch to send-now")
+	if m.running || m.steerPending {
+		t.Fatal("ctrl+c with a queue should stop the turn, not switch to send-now")
 	}
 	if cmd == nil {
 		t.Fatal("ctrl+c did not stop the turn")

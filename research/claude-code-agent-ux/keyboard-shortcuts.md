@@ -48,3 +48,17 @@ taken from the documentation and not pressed during the study.
 
 No new binding conflicts with an existing EVRA key. `ctrl+s` (the old
 "open next subagent") was removed in favour of the panel.
+
+## Send now
+
+| Context | Key | Effect |
+| --- | --- | --- |
+| Main, turn running | `Ctrl+X Ctrl+S` (or `Ctrl+Enter`) | Send queued prompts into the running turn at its next tool boundary: prompts are posted to the turn's inbox and a foreground shell moves to the background; the turn and shell are not cancelled (`2.1.281`+; docs study, not pressed live) |
+| Agent view, agent working | `Ctrl+X Ctrl+S` | Same for that agent's turn; its running command moves to the background (`2.1.286`) |
+
+## Slash completion and argument hints
+
+| Context | Key | Effect |
+| --- | --- | --- |
+| Composer, `/` opening a word anywhere | `Tab` / `Right` (on ghost) | Accept the highlighted command, replacing only the `/token`; mid-prompt keeps the words around it (COMP-15; probed 2.1.347) |
+| Whole-draft command name + space | — | Dim argument hint follows the prompt (`/goal  [<condition> | clear]`, `/deploy  [env]`); clears on the first argument character (COMP-16; probed 2.1.347) |

@@ -1,0 +1,30 @@
+Send now (ctrl+x ctrl+s) steers the running turn — live evidence for P87
+
+Run: isolated daemon + TUI (/tmp/onlybash-sendnow, ONLYBASH_HOME=/tmp/ob-sendnow-home),
+scripted OpenAI-compatible stub on :4100 whose first call starts a long foreground
+shell (`sleep 600`) and whose second call answers USE_BUN_SEEN if the prompt "use bun"
+reached it. TUI in tmux (120x34), /tmp/ob-sendnow-ws.
+
+1. Submitted "start the slow thing"; the model ran Bash(sleep 600) and the TUI showed:
+   ❯ start the slow thing
+   ● Bash(sleep 600)
+        (ctrl+b twice to run in background)
+
+2. Queued "use bun" during the shell:
+   ❯ use bun
+     ⎿  Queued · ctrl+x ctrl+s to send now
+
+3. Pressed ctrl+x then ctrl+s. Screen after:
+   ❯ start the slow thing
+   ● Bash(sleep 600)
+     ⎿  Running in the background (↓ to manage)
+   ❯ use bun
+   Thought for 22s, ran 1 shell command
+   ● USE_BUN_SEEN
+   ✻ Brewed for 22s · 14 tokens · 1 shell still running
+     ⏵⏵ auto mode on · 1 shell · ← for agents · ↓ to manage
+
+No "■ cancelled", no "command interrupted": the shell moved to the background and kept
+running (shell still listed after the turn), the turn completed, and the same turn's
+next model call received "use bun" (the stub answered USE_BUN_SEEN). Matches
+TestSendNowToolBoundaryLive and the other TestSendNow* tests.

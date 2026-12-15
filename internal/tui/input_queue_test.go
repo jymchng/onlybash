@@ -1,7 +1,10 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -9,49 +12,70 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
 func TestQueuedCommandAndMessage(t *testing.T) {
-	m := newModel(plainOpts())
+	postedCh := make(chan string, 4)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/sessions/ses_original/messages", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Text string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		postedCh <- body.Text
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"status":"queued"}`))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	o := plainOpts()
+	o.Client = client.New(srv.URL)
+	m := newModel(o)
+	m.width, m.height = 100, 40
 	m.startTurn()
-	m.taskID = "tsk_original"
+	m.taskID, m.sessionID = "tsk_original", "ses_original"
 	m.history = append(m.history, "● earlier answer\n")
-	// /clear rewrites the conversation, so it waits for the turn.
-	for _, key := range []string{"/clear", "enter", "follow up", "enter"} {
-		next, _ := m.Update(keyMsg(key))
-		m = next.(model)
-	}
-	if len(m.queued) != 2 || m.queued[0] != "/clear" || m.queued[1] != "follow up" {
-		t.Fatalf("queue %q", m.queued)
-	}
+	// /clear rewrites the conversation, so it waits for the turn; the prompt
+	// after it is edited from the queue and posted to the running turn.
+	m.queued = []string{"/clear", "follow up"}
 	next, _ := m.Update(keyMsg("up"))
 	m = next.(model)
 	if m.input.Value() != "follow up" || len(m.queued) != 1 {
 		t.Fatalf("edit queue %q, draft %q", m.queued, m.input.Value())
 	}
-	next, _ = m.Update(keyMsg("enter"))
+	next, cmd := m.Update(keyMsg("enter"))
 	m = next.(model)
-	next, _ = m.Update(keyMsg("ctrl+x"))
-	next, _ = next.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
-	m = next.(model)
-	if !m.sendNow || !m.running || len(m.queued) != 2 {
-		t.Fatal("send-now must wait for the active task to finish")
+	if cmd != nil {
+		m = run(t, m, cmd)
 	}
-	next, _ = m.Update(eventMsg{ev: &core.Event{TaskID: m.taskID, SessionID: "ses_original", Type: "task.cancelled"}})
-	m = next.(model)
-	if m.sessionID != "ses_original" || m.running || len(m.queued) != 1 {
-		t.Fatalf("first queued command was not dispatched, pending %q", m.queued)
+	if len(m.posted) != 1 || m.posted[0].text != "follow up" || len(m.queued) != 1 || m.queued[0] != "/clear" {
+		t.Fatalf("posted %v queued %q", m.posted, m.queued)
 	}
-	if strings.Contains(strings.Join(m.history, ""), "earlier answer") {
-		t.Fatal("queued /clear did not run")
+	select {
+	case got := <-postedCh:
+		if got != "follow up" {
+			t.Fatalf("posted %q", got)
+		}
+	default:
+		t.Fatal("the prompt was not posted to the running turn")
 	}
-	next, _ = m.Update(keyMsg("esc"))
+	if m.running == false {
+		t.Fatal("posting a prompt must not stop the turn")
+	}
+	id := m.posted[0].id
+	next, _ = m.Update(eventMsg{ev: &core.Event{TaskID: m.taskID, SessionID: "ses_original", Type: "user.message",
+		Data: map[string]any{"ids": []any{id}, "texts": []any{"follow up"}}}})
 	m = next.(model)
-	next, _ = m.Update(advanceQueue{})
+	if len(m.posted) != 0 || !strings.Contains(stripANSI(strings.Join(m.history, "")), "follow up") {
+		t.Fatalf("read prompt not in conversation: posted %v", m.posted)
+	}
+	// The turn ends: the queued /clear now runs.
+	m.finishTurn(&core.Event{Type: "task.completed"}, &client.TaskResult{TaskID: "tsk_original", Output: "done"}, nil)
+	next, _ = m.Update(animTickMsg{})
 	m = next.(model)
-	if !m.running || len(m.queued) != 0 || !strings.Contains(strings.Join(m.history, ""), "follow up") {
-		t.Fatal("follow-up missing")
+	if m.running || len(m.queued) != 0 || strings.Contains(strings.Join(m.history, ""), "earlier answer") {
+		t.Fatalf("queued /clear did not run after the turn: running=%v queue=%q", m.running, m.queued)
 	}
 }
 
