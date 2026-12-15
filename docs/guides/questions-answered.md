@@ -134,3 +134,7 @@ running shell to the background.
 Built in, always: `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
 There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset, so permission rules such as `Read(…)` or `Edit(…)` no longer match anything the model can call; write `Bash(…)` rules instead. Their code is kept (`runtime.Options.FileTools`).
+
+### What does ctrl+x ctrl+s do while a tool is running?
+
+It sends the queued prompts into the running turn without cancelling it. The prompts are posted to the turn (`POST /v1/sessions/{id}/messages`) and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`), so the command keeps running and the turn reads your message at its next tool boundary. Slash commands and `!` shell lines still wait for the turn to end. Use Esc or ctrl+c to stop the turn itself.

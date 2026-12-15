@@ -98,3 +98,9 @@ are in `screenshots/` (`cc-*` for Claude Code, `evra-*` for EVRA,
 | E3 narrow and stop | evra-11 (x stop), evra-12 (70x30) |
 | E4 `/tasks` | evra-08 |
 | E5 hub | evra-13 (old hub, live sessions), evra-14 (rebuilt hub, new-session prompt) |
+
+## Send now (Ctrl+X Ctrl+S / Ctrl+Enter)
+
+* **Observed in the composer-keys changelog study** (`claude-code-parity/docs/research/tui/source-notes/claude-code-composer-keys-changelog-extract.md`, §3): `2.1.275` added the send-now key; `2.1.281` changed send now to **move running tools to the background instead of cancelling the turn**; `2.1.286` moves a subagent view's running command to the background and moves a skill's own shell command to the background instead of ending it; `2.1.292` / `2.1.319` fixed send now ending background agents (they keep running); `2.1.312` added clicking the hint to send. Only queued prompts are steered; slash commands still run when the turn ends (`2.287`).
+* **Behaviour to match:** queued prompts reach the running turn at its next tool-round boundary; a foreground shell/child command the turn is waiting on moves to the background (the tool result then reports it backgrounded, the shell keeps running), and the turn itself is never cancelled. The TUI still shows the queued block (`❯ …` / `⎿ Queued · ctrl+x ctrl+s to send now`) until the turn reads the prompts (`user.message`).
+* **OnlyBash implementation:** `internal/tui/input_queue.go` `sendQueuedNow` / `takeSteerable` post each steerable queued prompt to `POST /v1/sessions/{id}/messages`, then `POST /v1/tasks/{id}/background` for the foreground shell; `CancelTask` is never called. Same in an agent view (`backgroundAgentShell`). Tests `TestSendNowSteersWithoutCancelling`, `TestSendNowKeepsCommandsQueued`, `TestSendNowBeforeSessionKnown`, `TestSendNowInAgentViewBackgroundsChild`, `TestSendNowToolBoundaryLive`.
