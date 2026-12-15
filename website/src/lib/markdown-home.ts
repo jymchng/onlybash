@@ -1,4 +1,5 @@
-import { INSTALL_URL, REPO_URL } from "./site";
+import { INSTALL_URL, REPO_URL, LICENSE_NAME } from "./site";
+import { providers } from "./providers";
 
 export const HOME_MARKDOWN = `# OnlyBash — Autonomous agent infrastructure in Go
 
@@ -113,7 +114,7 @@ CREATED ─▶ ACCEPTED ─▶ RUNNING ─┬─▶ WAITING_FOR_APPROVAL ─┐
 
 ## Providers
 
-21 built-in providers, each a data entry in \`settings.json\`:
+${providers.length} built-in providers, each a data entry in \`settings.json\`:
 
 Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen, Command Code, Google
 Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Together AI, Fireworks AI,
@@ -161,5 +162,5 @@ In the TUI: \`/model\`, \`/effort\`, \`/theme\`, \`/statusline\`, \`/keybindings
 
 ---
 
-MIT licensed · ${REPO_URL}
+${LICENSE_NAME} licensed · ${REPO_URL}
 `;

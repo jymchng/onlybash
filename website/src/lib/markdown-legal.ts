@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, REPO_ISSUES_URL, REPO_SECURITY_URL, REPO_URL, SITE_URL } from "./site";
+import { CONTACT_EMAIL, REPO_ISSUES_URL, REPO_SECURITY_URL, REPO_URL, SITE_URL, LICENSE_NAME } from "./site";
 
 export const CONTACT_MARKDOWN = `# Contact OnlyBash
 
@@ -30,7 +30,7 @@ ${REPO_SECURITY_URL}
 
 ---
 
-MIT licensed · ${REPO_URL}
+${LICENSE_NAME} licensed · ${REPO_URL}
 `;
 
 export const TERMS_MARKDOWN = `# Terms of Service
@@ -112,9 +112,9 @@ their content, availability, outputs or practices.
 
 ## 7. License
 
-The Software is open source and licensed under the MIT License. In the event of
-a conflict between these Terms and the MIT License regarding use of the
-Software itself, the MIT License governs.
+The Software is open source and licensed under the ${LICENSE_NAME} License. In the event of
+a conflict between these Terms and the ${LICENSE_NAME} License regarding use of the
+Software itself, the ${LICENSE_NAME} License governs.
 
 ## 8. Changes to these terms
 

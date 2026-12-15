@@ -36,18 +36,26 @@ function Inline({ text }: { text: string }) {
   );
 }
 
+/**
+ * Callouts are told apart by weight, not hue: the palette is black, white,
+ * silver and grey, so a warning is the solid surface with a heavier border and
+ * the icon carries the difference.
+ */
 const calloutStyle = {
   note: {
     icon: Info,
     wrap: "border-[var(--glass-border-2)] bg-[var(--glass-bg)]",
+    label: "Note",
   },
   warn: {
     icon: AlertTriangle,
-    wrap: "border-amber-500/25 bg-amber-500/[0.06]",
+    wrap: "border-[var(--foreground)]/25 bg-[var(--surface-alt)]",
+    label: "Important",
   },
   tip: {
     icon: Lightbulb,
     wrap: "border-[var(--glass-border-3)] bg-[var(--glass-bg-3)]",
+    label: "Tip",
   },
 } as const;
 
@@ -127,7 +135,7 @@ export function GuideBody({ blocks }: { blocks: GuideBlock[] }) {
                 )}
               >
                 {b.items.map((item) => (
-                  <li key={item} className="pl-1 marker:text-muted/60">
+                  <li key={item} className="pl-1 marker:text-muted">
                     <Inline text={item} />
                   </li>
                 ))}
@@ -137,12 +145,15 @@ export function GuideBody({ blocks }: { blocks: GuideBlock[] }) {
             const s = calloutStyle[b.tone];
             return (
               <div key={i} className={cn("flex gap-3 rounded-2xl border p-4", s.wrap)}>
-                <s.icon className="mt-0.5 size-4 shrink-0 text-foreground/70" />
-                <div>
-                  {b.title && (
-                    <p className="text-sm font-medium text-foreground">{b.title}</p>
-                  )}
-                  <p className="mt-1 text-[13.5px] leading-6 text-muted">
+                <s.icon
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-foreground"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">
+                    {b.title ?? s.label}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-foreground">
                     <Inline text={b.text} />
                   </p>
                 </div>

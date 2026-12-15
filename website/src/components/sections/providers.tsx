@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { providers as staticProviders } from "@/lib/providers";
+import { providers as staticProviders, type Provider } from "@/lib/providers";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { SectionHeading } from "@/components/section-heading";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ interface ApiProvider {
   title: string;
   api: string;
   baseUrl: string | null;
+  local: boolean;
   auth: string;
   keyEnv: string[];
   models: string[];
@@ -25,6 +26,34 @@ type Filter = (typeof filters)[number];
 
 const PER_PAGE = 6;
 
+/**
+ * The static registry and the API describe the same provider with different
+ * field names, so SSR (static list) and the live list render identically.
+ */
+function normalize(p: ApiProvider | Provider): ApiProvider {
+  return {
+    name: p.name,
+    title: p.title,
+    api: p.api,
+    baseUrl: p.baseUrl ?? null,
+    local: Boolean(p.local) || p.auth === "none",
+    auth: p.auth ?? "key",
+    keyEnv: "keyEnv" in p ? p.keyEnv : (p.apiKeyEnv ?? []),
+    models: p.models ?? [],
+  };
+}
+
+/** "https://api.openai.com/v1" -> "api.openai.com/v1" */
+function hostOf(baseUrl: string | null): string | null {
+  if (!baseUrl) return null;
+  try {
+    const url = new URL(baseUrl);
+    return url.host + (url.pathname === "/" ? "" : url.pathname);
+  } catch {
+    return baseUrl;
+  }
+}
+
 export function ProvidersSection() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -32,7 +61,7 @@ export function ProvidersSection() {
   // Filter/search changes reset the page at the source, not in an effect.
   const [lastFilter, setLastFilter] = useState<{ filter: Filter; query: string }>({ filter: "all", query: "" });
 
-  const { data } = useQuery<{ providers: ApiProvider[] }>({
+  const { data, isPending, isError, refetch } = useQuery<{ providers: ApiProvider[] }>({
     queryKey: ["providers"],
     queryFn: async () => {
       const res = await fetch("/api/providers");
@@ -42,18 +71,11 @@ export function ProvidersSection() {
   });
 
   const list = useMemo(() => {
-    const source = data?.providers ?? [];
+    const source = (data?.providers ?? staticProviders).map(normalize);
     return source
-      .map((p) => ({
-        ...p,
-        auth: p.auth,
-        api: p.api,
-        keyEnv: p.keyEnv,
-        models: p.models,
-      }))
       .filter((p) => {
-        if (filter === "local" && p.auth !== "none") return false;
-        if (filter === "hosted" && p.auth === "none") return false;
+        if (filter === "local" && !p.local) return false;
+        if (filter === "hosted" && p.local) return false;
         if (!query) return true;
         const q = query.toLowerCase();
         return (
@@ -64,7 +86,9 @@ export function ProvidersSection() {
       });
   }, [data, filter, query]);
 
-  const total = data?.providers.length ?? staticProviders.length;
+  // Before the first response the static list is shown, so the section never
+  // renders empty; the heading count follows whichever list is on screen.
+  const total = (data?.providers ?? staticProviders).length;
 
   if (lastFilter.filter !== filter || lastFilter.query !== query) {
     setLastFilter({ filter, query });
@@ -80,7 +104,7 @@ export function ProvidersSection() {
       <div className="mx-auto max-w-6xl">
         <Reveal>
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <SectionHeading title={<>{total} providers</>} />
+          <SectionHeading title={<span className="tnum">{total} providers</span>} />
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex rounded-full border border-[var(--glass-border-2)] bg-[var(--glass-bg)] p-1 backdrop-blur-xl">
               {filters.map((f) => (
@@ -90,7 +114,7 @@ export function ProvidersSection() {
                   onClick={() => setFilter(f)}
                   aria-pressed={filter === f}
                   className={cn(
-                    "rounded-full px-3 py-1 text-xs capitalize transition-colors",
+                    "h-8 rounded-full px-3 text-xs capitalize transition-colors",
                     filter === f
                       ? "bg-foreground text-background"
                       : "text-muted hover:text-foreground",
@@ -100,13 +124,14 @@ export function ProvidersSection() {
                 </button>
               ))}
             </div>
-            <label className="flex items-center gap-2 rounded-full border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-3 py-1.5 backdrop-blur-xl">
-              <Search className="size-3.5 text-muted/70" />
+            <label className="flex h-10 items-center gap-2 rounded-full border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-3 backdrop-blur-xl">
+              <Search aria-hidden className="size-3.5 text-muted" />
+              <span className="sr-only">Filter providers</span>
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter providers or models…"
-                className="w-44 bg-transparent text-xs text-foreground outline-none placeholder:text-muted/70"
+                placeholder="Filter providers…"
+                className="w-40 bg-transparent text-xs text-foreground outline-none placeholder:text-muted"
               />
             </label>
           </div>
@@ -126,47 +151,37 @@ export function ProvidersSection() {
             <div data-parallax>
             <LiquidGlassCard
               data-magnetic
-              className="flex h-full flex-col p-3"
-              tint={p.auth === "none" ? "blue" : "neutral"}
+              className="flex h-full flex-col p-4"
+              tint={p.local ? "blue" : "neutral"}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-medium text-foreground">{p.title}</h3>
+                  <p className="truncate font-mono text-[11px] text-muted">{p.name}</p>
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 text-[10px]",
-                    p.auth === "none"
-                      ? "border-[var(--glass-border-2)] bg-surface-alt text-foreground/85"
+                    "shrink-0 rounded-full border px-2 py-0.5 text-[11px]",
+                    p.local
+                      ? "border-[var(--glass-border-2)] bg-surface-alt text-foreground"
                       : p.auth === "chatgpt-oauth"
-                        ? "border-black bg-foreground text-background"
+                        ? "border-transparent bg-foreground text-background"
                         : "border-[var(--glass-border-2)] bg-[var(--glass-bg)] text-muted",
                   )}
                 >
-                  {p.auth === "none"
+                  {p.local
                     ? "local"
                     : p.auth === "chatgpt-oauth"
-                      ? "oauth"
-                      : "key"}
+                      ? "sign-in"
+                      : p.keyEnv.length
+                        ? "key"
+                        : "endpoint"}
                 </span>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1">
-                {p.models.slice(0, 4).map((m) => (
-                  <span
-                    key={m}
-                    className="rounded-md border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-1.5 py-0.5 font-mono text-[10px] text-muted"
-                  >
-                    {m}
-                  </span>
-                ))}
-                {p.models.length > 4 && (
-                  <span className="rounded-md border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-1.5 py-0.5 font-mono text-[10px] text-muted/70">
-                    +{p.models.length - 4}
-                  </span>
-                )}
-              </div>
-
+              <p className="mt-auto truncate pt-4 font-mono text-[11px] text-muted">
+                {p.keyEnv[0] ?? hostOf(p.baseUrl) ?? "set a baseUrl"}
+              </p>
             </LiquidGlassCard>
             </div>
             </RevealItem>
@@ -180,9 +195,22 @@ export function ProvidersSection() {
           label="Provider pages"
         />
 
-        {list.length === 0 && (
+        {isError && (
           <p className="mt-10 text-center text-sm text-muted">
-            No providers match “{query}”.
+            The live provider list is unavailable.{" "}
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="text-foreground underline decoration-foreground/30 underline-offset-2"
+            >
+              Try again
+            </button>
+          </p>
+        )}
+
+        {!isPending && !isError && list.length === 0 && (
+          <p className="mt-10 text-center text-sm text-muted">
+            No providers match {query ? `“${query}”` : `the ${filter} filter`}.
           </p>
         )}
       </div>

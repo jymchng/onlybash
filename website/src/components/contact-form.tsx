@@ -26,7 +26,7 @@ const empty: ContactFormValues = {
 };
 
 const fieldClass =
-  "w-full rounded-xl border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted/70 focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10";
+  "w-full rounded-xl border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3.5 py-2.5 text-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-foreground/40 focus:ring-2 focus:ring-foreground/10";
 
 async function submitContact(values: ContactFormValues): Promise<{ ok: boolean }> {
   const res = await fetch("/api/contact", {
@@ -99,6 +99,7 @@ export function ContactForm() {
         </div>
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-4">
+          <p className="text-xs text-muted">All fields are required.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Name" error={errors.name} htmlFor="contact-name">
               <input
@@ -111,6 +112,7 @@ export function ContactForm() {
                 required
                 className={cn(fieldClass, errors.name && "border-red-500/60")}
                 placeholder="Ada Lovelace"
+                aria-describedby={errors.name ? "contact-name-error" : undefined}
                 aria-invalid={Boolean(errors.name)}
               />
             </Field>
@@ -126,6 +128,7 @@ export function ContactForm() {
                 required
                 className={cn(fieldClass, errors.email && "border-red-500/60")}
                 placeholder="you@example.com"
+                aria-describedby={errors.email ? "contact-email-error" : undefined}
                 aria-invalid={Boolean(errors.email)}
               />
             </Field>
@@ -141,6 +144,7 @@ export function ContactForm() {
               required
               className={cn(fieldClass, errors.subject && "border-red-500/60")}
               placeholder="Deployment question"
+              aria-describedby={errors.subject ? "contact-subject-error" : undefined}
               aria-invalid={Boolean(errors.subject)}
             />
           </Field>
@@ -160,14 +164,16 @@ export function ContactForm() {
                 errors.message && "border-red-500/60",
               )}
               placeholder="How can we help?"
+              aria-describedby={errors.message ? "contact-message-error" : undefined}
               aria-invalid={Boolean(errors.message)}
             />
-            <span className="mt-1 block text-right font-mono text-[10px] text-muted/70">
+            <span className="mt-1 block text-right font-mono text-[11px] text-muted">
               {remaining} left
             </span>
           </Field>
 
-          {/* Honeypot — visually hidden, never focusable. */}
+          {/* Honeypot. Moved off-screen rather than display:none, which some
+              bots skip, and kept out of the tab order and the a11y tree. */}
           <div aria-hidden className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden">
             <label htmlFor="contact-website">Website</label>
             <input
@@ -181,14 +187,14 @@ export function ContactForm() {
           </div>
 
           {mutation.isError && !Object.keys(errors).length && (
-            <p className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
               <AlertCircle className="size-3.5 shrink-0" />
               Something went wrong sending the message. Please try again.
             </p>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="max-w-xs text-[11px] leading-5 text-muted/80">
+            <p className="max-w-xs text-xs leading-5 text-muted">
               By sending you agree to our{" "}
               <a href="/terms" className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground">
                 Terms
@@ -229,14 +235,18 @@ function Field({
     <div>
       <label
         htmlFor={htmlFor}
-        className="mb-1.5 block text-xs font-medium text-foreground/80"
+        className="mb-1.5 block text-xs font-medium text-foreground"
       >
         {label}
       </label>
       {children}
       {error && (
-        <span className="mt-1 flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400">
-          <AlertCircle className="size-3" /> {error}
+        <span
+          id={`${htmlFor}-error`}
+          role="alert"
+          className="mt-1 flex items-center gap-1 text-xs text-red-600 dark:text-red-400"
+        >
+          <AlertCircle aria-hidden className="size-3" /> {error}
         </span>
       )}
     </div>

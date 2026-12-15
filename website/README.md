@@ -5,7 +5,7 @@
   <a href="https://github.com/jymchng/onlybash/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/jymchng/onlybash?style=flat&logo=github&label=stars"></a>
   <a href="https://github.com/jymchng/onlybash/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/jymchng/onlybash?style=flat&logo=github&label=forks"></a>
   <a href="https://github.com/jymchng/onlybash/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/jymchng/onlybash?style=flat&logo=github&label=issues"></a>
-  <a href="https://github.com/jymchng/onlybash/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1d1d1f"></a>
+  <a href="https://github.com/jymchng/onlybash/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-1d1d1f"></a>
   <a href="https://github.com/jymchng/onlybash/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/jymchng/onlybash?style=flat&label=last%20commit"></a>
 </p>
 
@@ -43,17 +43,19 @@ The marketing site for **OnlyBash** — autonomous agent infrastructure in Go.
 An Agent API over a model-first runtime, wired together by a distributed session
 fabric.
 
-> **Keep it simple.** OnlyBash gives a model seven tools — **Bash**
-> (run now / background), **Subagent**, **Agent**, **AskUserQuestion**,
-> **SendMessage**, **WebSearch**, **WebFetch** — plus a sandbox, a budget and a
-> transcript.
+> **Keep it simple.** OnlyBash gives a model a shell and a short tool set —
+> **bash** (run now / background), **task** (subagent), **send_message**,
+> **ask_user_question**, **web_search**, **web_fetch** and the rest — plus a
+> sandbox, a metered budget and an editable transcript.
 
 ## Pages
 
 | Route | What it is |
 | --- | --- |
-| `/` | Landing page: hero, install, seven tools, providers (paginated), API, CTA |
-| `/docs` | CLI reference, environment, HTTP API, AMP protocol, configuration |
+| `/` | Landing page: headline, install, tools (paginated), providers (paginated), CTA |
+| `/docs` | CLI reference, environment, HTTP API, AMP protocol, configuration (paginated) |
+| `/guides` | Configuration, local providers, new providers, hosted providers |
+| `/faq` | Answer-first questions, also at /llms.txt |
 | `/contact` | Contact form (**name, email, subject, message**) → Telegram |
 | `/terms` | Terms of Service (liability disclaimed to the maximum extent) |
 | `/privacy` | Privacy Policy |
@@ -93,7 +95,7 @@ npm run shots      # page screenshots + overflow audit → ./screenshots
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Canonical origin used in metadata/OG (default `https://onlybash.dev`) |
+| `NEXT_PUBLIC_SITE_URL` | Canonical origin used in metadata/OG (default `https://onlybash.uvwx.ai`) |
 | `CORS_ORIGIN` | `Access-Control-Allow-Origin` for `/api/*` (default `*`) |
 | `TELEGRAM_BOT_TOKEN` | Bot token used by `POST /api/contact` |
 | `TELEGRAM_CHAT_ID` | Chat that receives contact messages |
@@ -118,7 +120,8 @@ All `/api/*` responses send `Access-Control-Allow-Origin: *`.
 
 ## Design notes
 
-- **Palette:** white, black, silver and grey, Apple-style. No accent hues.
+- **Palette:** white, black, silver and grey, Apple-style. No accent hues; the
+  headline's second clause is the same ink one step lighter, not a gradient.
 - **Logos:** the uploaded `assets/logos/` mark, rendered as a theme-aware
   silhouette (graphite on light, near-white on dark), with the wordmark set in
   type at small sizes for legibility.
@@ -139,4 +142,4 @@ must be updated whenever a new instruction is given.
 
 ## License
 
-MIT — see [the repository license](../LICENSE).
+Apache-2.0 — see [the repository license](../LICENSE).
