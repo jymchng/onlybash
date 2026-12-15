@@ -1,4 +1,11 @@
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import {
+  LICENSE_URL,
+  REPO_RELEASES_URL,
+  REPO_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/site";
 
 /**
  * JSON-LD for rich results: the site (WebSite), the project (SoftwareApplication,
@@ -23,7 +30,7 @@ export function StructuredData() {
         name: SITE_NAME,
         url: SITE_URL,
         logo: `${SITE_URL}/onlybash-mark-light.png`,
-        sameAs: ["https://github.com/jymchng/onlybash"],
+        sameAs: [REPO_URL],
       },
       {
         "@type": "SoftwareApplication",
@@ -32,10 +39,10 @@ export function StructuredData() {
         operatingSystem: "Linux, macOS, Windows",
         description: SITE_DESCRIPTION,
         url: SITE_URL,
-        downloadUrl: "https://github.com/jymchng/onlybash/releases",
-        codeRepository: "https://github.com/jymchng/onlybash",
+        downloadUrl: REPO_RELEASES_URL,
+        codeRepository: REPO_URL,
         programmingLanguage: "Go",
-        license: "https://www.apache.org/licenses/LICENSE-2.0",
+        license: LICENSE_URL,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         author: { "@id": `${SITE_URL}/#org` },
       },

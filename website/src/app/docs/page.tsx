@@ -5,6 +5,7 @@ import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { DocsPager, type DocPage } from "@/components/docs-pager";
+import { INSTALL_COMMAND } from "@/lib/site";
 
 
 export const metadata: Metadata = {
@@ -176,7 +177,7 @@ const pages: DocPage[] = [
               </p>
               <div className="mt-5 space-y-3">
                 <CodeBlock
-                  code={`curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
+                  code={`${INSTALL_COMMAND}
       onlybash auth login chatgpt    # or: export ANTHROPIC_API_KEY=sk-ant-...
       onlybash                       # the TUI
       onlybash -p "list the Go files"  # one-shot, prints and exits

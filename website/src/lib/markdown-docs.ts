@@ -1,3 +1,5 @@
+import { INSTALL_URL, REPO_URL } from "./site";
+
 export const DOCS_MARKDOWN = `# OnlyBash documentation
 
 A working reference for the CLI, the HTTP surface and the AMP wire format. The
@@ -6,7 +8,7 @@ full specs live in \`docs/\` in the repository.
 ## Quick start
 
 \`\`\`sh
-curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
+curl -fsSL ${INSTALL_URL} | sh
 onlybash auth login chatgpt   # or: export ANTHROPIC_API_KEY=sk-ant-...
 onlybash
 \`\`\`
@@ -188,5 +190,5 @@ override them in \`settings.json\`.
 
 ---
 
-MIT licensed · https://github.com/jymchng/onlybash
+MIT licensed · ${REPO_URL}
 `;

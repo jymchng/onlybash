@@ -8,6 +8,7 @@ import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
 import { TerminalDemo } from "@/components/terminal-demo";
 import { Typewriter } from "@/components/typewriter";
 import { GsapSheen } from "@/components/gsap-sheen";
+import { REPO_URL } from "@/lib/site";
 
 /**
  * The landing hero. Copy is deliberately short: the details live on /docs,
@@ -57,7 +58,7 @@ export function HeroSection() {
               </LiquidGlassButton>
             </Link>
             <a
-              href="https://github.com/jymchng/onlybash"
+              href={REPO_URL}
               target="_blank"
               rel="noreferrer"
             >
