@@ -359,7 +359,7 @@ func TestAttachedCtrlZDetachesFromRunningTask(t *testing.T) {
 	m.cancel = func() { closed = true }
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlZ})
 	m = next.(model)
-	if cmd == nil || !closed || !m.running || m.cancelRequested || m.interrupts != 0 {
+	if cmd == nil || !closed || !m.running || m.steerPending || m.interrupts != 0 {
 		t.Fatal("detach should close only the client stream")
 	}
 	if _, ok := cmd().(tea.QuitMsg); !ok {

@@ -17,7 +17,7 @@ is the skill's to use.
 ---
 name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
 description: Write release notes from the git log. Use when asked for a changelog or release notes.
-argument-hint: "[version]"     # optional: shown after /release-notes in the menu
+argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
 allowed-tools: Bash, Read      # optional, informational
 disable-model-invocation: true # optional: only the user can run it (/release-notes)
 user-invocable: false          # optional: only the model can load it

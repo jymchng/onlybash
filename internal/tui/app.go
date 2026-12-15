@@ -172,42 +172,41 @@ type model struct {
 	histDraft    string
 	// posted are prompts handed to the running turn (POST …/messages)
 	// that it has not read yet; they show with the queue.
-	posted          []postedMsg
-	postSeq         int
-	sendNow         bool
-	cancelRequested bool
-	compacting      bool
-	chordX          bool // ctrl+x pressed, awaiting ctrl+k
-	stopRequested   map[string]bool
-	files           []string
-	errTexts        map[int]string // error marker id → the message it stands for
-	errNext         int            // last error marker id handed out
-	expandedErrs    map[int]bool   // errors ctrl+o expanded in place
-	ctrlOErr        bool           // ctrl+o expands errors when one is newer than any tool group or agent
-	todos           []todoItem     // the agent's todo list (todo.updated), drawn above the composer
-	commandStart    time.Time
-	agents          int // live session count for the footer badge
-	stashedShell    bool
-	stashedDraft    []string
-	stashCursor     int
-	pasteHead       []string           // completed lines of a multi-line paste
-	sessionID       string             // conversation session, reused across turns
-	pendingTitle    string             // /rename before the session existed
-	answers         []string           // each turn's final answer, for /copy
-	ctxUsed         int                // context tokens of the last model call, for /context
-	ctxLimit        int                // the autocompact threshold it is measured against
-	ctxParts        map[string]int     // estimated tokens by category, for /context
-	statusText      string             // the statusLine command's last output
-	outChars        int                // model output this turn, for the working line's ↓ tokens
-	keymap          map[string]string  // keybindings.json: key → key it stands for, or "none"
-	backgrounded    *BackgroundedError // set by /background; Run returns it
-	skillList       []skills.Skill     // this project's skills (extensions.go)
-	skillCmds       []slashCommand     // their slash-menu rows
-	mcpStatus       []mcp.Status       // MCP servers, as last fetched
-	shellMode       bool               // "!" typed on an empty prompt; see shell.go
-	shellRunning    bool               // a shell-mode command is running
-	shellCancel     context.CancelFunc // stops it
-	ctxPercent      int                // context used, as a share of the auto-compact threshold
+	posted        []postedMsg
+	postSeq       int
+	steerPending  bool // ctrl+x ctrl+s pressed before the turn's ids were known
+	compacting    bool
+	chordX        bool // ctrl+x pressed, awaiting ctrl+k
+	stopRequested map[string]bool
+	files         []string
+	errTexts      map[int]string // error marker id → the message it stands for
+	errNext       int            // last error marker id handed out
+	expandedErrs  map[int]bool   // errors ctrl+o expanded in place
+	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
+	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
+	commandStart  time.Time
+	agents        int // live session count for the footer badge
+	stashedShell  bool
+	stashedDraft  []string
+	stashCursor   int
+	pasteHead     []string           // completed lines of a multi-line paste
+	sessionID     string             // conversation session, reused across turns
+	pendingTitle  string             // /rename before the session existed
+	answers       []string           // each turn's final answer, for /copy
+	ctxUsed       int                // context tokens of the last model call, for /context
+	ctxLimit      int                // the autocompact threshold it is measured against
+	ctxParts      map[string]int     // estimated tokens by category, for /context
+	statusText    string             // the statusLine command's last output
+	outChars      int                // model output this turn, for the working line's ↓ tokens
+	keymap        map[string]string  // keybindings.json: key → key it stands for, or "none"
+	backgrounded  *BackgroundedError // set by /background; Run returns it
+	skillList     []skills.Skill     // this project's skills (extensions.go)
+	skillCmds     []slashCommand     // their slash-menu rows
+	mcpStatus     []mcp.Status       // MCP servers, as last fetched
+	shellMode     bool               // "!" typed on an empty prompt; see shell.go
+	shellRunning  bool               // a shell-mode command is running
+	shellCancel   context.CancelFunc // stops it
+	ctxPercent    int                // context used, as a share of the auto-compact threshold
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -496,8 +495,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.running {
 				// ctrl+c stops the turn, on the server as well; queued
-				// input then goes as the next turn. (ctrl+x ctrl+s is the
-				// explicit "cancel and send the queue now".)
+				// input then goes as the next turn. (ctrl+x ctrl+s sends
+				// the queue into the running turn without cancelling it.)
 				return m, m.interrupt()
 			}
 			// As in Claude Code: the first ctrl+c arms exit and says so in
@@ -512,11 +511,16 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.resetErrors()
 			m.scroll = 0
 		case "tab":
-			// Tab completes the highlighted slash command.
+			// Tab completes the highlighted slash command, replacing only the
+			// /token the caret is in (mid-prompt completion, as Claude Code).
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.input.Value(), m.menuSel, m.skillCmds...); ok {
-					m.input.SetValue(cmd.Name)
-					m.input.CursorEnd()
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					if _, start, end, tok := slashToken(m.input.Value(), m.input.Position()); tok {
+						val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
+						m.input.SetValue(val)
+						m.input.SetCursor(caret)
+						m.menuOpen = false
+					}
 					return m, nil
 				}
 			}
@@ -536,16 +540,24 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.viewAgent(m.subagents[n-1])
 			}
 		case "ctrl+x":
-			if len(m.queued)+len(m.posted) > 0 || len(m.panelRows()) > 0 {
+			if len(m.queued)+len(m.posted) > 0 || m.hasAgentPending() || len(m.panelRows()) > 0 {
 				m.chordX = true
 				return m, nil
 			}
 		case "ctrl+s":
 			if m.chordX {
 				m.chordX = false
-				if m.running && len(m.queued)+len(m.posted) > 0 && !m.sendNow {
-					m.sendNow = true
-					return m, m.cancelForQueue()
+				if m.viewKey != "" {
+					// Viewing an agent: its queued prompts were already posted
+					// to the child's turn; move the child's running command
+					// to the background so it reads them right away.
+					if cmd, ok := m.backgroundAgentShell(); ok {
+						return m, cmd
+					}
+					return m, nil
+				}
+				if m.running && len(m.queued)+len(m.posted) > 0 {
+					return m, m.sendQueuedNow()
 				}
 				return m, nil
 			}
@@ -661,7 +673,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.menuOpen {
-				if m.menuSel < len(filterSlash(m.input.Value(), m.skillCmds...))-1 {
+				if m.menuSel < len(filterSlash(m.menuFilter(), m.skillCmds...))-1 {
 					m.menuSel++
 				}
 				return m, nil
@@ -679,21 +691,47 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			if m.menuOpen {
-				if cmd, ok := selectedSlash(m.input.Value(), m.menuSel, m.skillCmds...); ok {
+				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
+					trimmed := strings.TrimSpace(m.input.Value())
+					whole := start == 0 && end == len([]rune(m.input.Value()))
+					exact := whole && cmd.Name == trimmed
+					if exact {
+						m.menuOpen = false
+						if cmd.Skill && cmd.Hint != "" {
+							// A skill that takes arguments: let the user type them.
+							m.input.SetValue(cmd.Name + " ")
+							m.input.CursorEnd()
+							return m, nil
+						}
+						m.input.Reset()
+						m.recordInput(cmd.Name)
+						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
+							m.enqueue(cmd.Name)
+							return m, nil
+						}
+						return m, m.execCommand(cmd.Name)
+					}
+					// Not exact: accept the highlighted command, replacing only
+					// the /token under the caret. Mid-prompt the rest of the
+					// sentence survives; a whole-draft command with an argument
+					// hint keeps a trailing space for its arguments.
+					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
+					m.input.SetValue(val)
+					m.input.SetCursor(caret)
 					m.menuOpen = false
-					if cmd.Skill && cmd.Hint != "" {
-						// A skill that takes arguments: let the user type them.
-						m.input.SetValue(cmd.Name + " ")
-						m.input.CursorEnd()
-						return m, nil
+					if whole && cmd.Hint == "" {
+						// A command with no arguments runs as soon as its name
+						// is complete.
+						m.input.Reset()
+						m.recordInput(cmd.Name)
+						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
+							m.enqueue(cmd.Name)
+							return m, nil
+						}
+						return m, m.execCommand(cmd.Name)
 					}
-					m.input.Reset()
-					m.recordInput(cmd.Name)
-					if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-						m.enqueue(cmd.Name)
-						return m, nil
-					}
-					return m, m.execCommand(cmd.Name)
+					return m, nil
 				}
 				m.menuOpen = false
 				return m, nil
@@ -820,7 +858,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.taskID = msg.taskID
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
-		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.cancelForQueue())
+		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
 
 	case inboxTickMsg:
 		return m, tea.Batch(m.checkInbox(), scheduleInbox())
@@ -845,8 +883,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.pendingTitle = ""
 				return m, m.saveTitle(m.sessionID, t)
 			}
-			if m.sendNow {
-				return m, m.cancelForQueue()
+			if cmd := m.steerIfPending(); cmd != nil {
+				return m, cmd
 			}
 		}
 		return m, nil
@@ -1062,11 +1100,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.finishTurn(msg.final, msg.res, msg.err)
 		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine())
 
-	case queueCancelError:
-		if msg.task == m.taskID && m.running {
-			m.sendNow = false
-			m.cancelRequested = false
-			m.history = append(m.history, m.errorLine(msg.err.Error()))
+	case postResultsMsg:
+		// Put refused posts back in queue order (each prepends itself).
+		for i := len(msg.results) - 1; i >= 0; i-- {
+			m.applyPostResult(msg.results[i])
 		}
 		return m, nil
 	case interruptFailMsg:
@@ -1224,20 +1261,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	} else {
 		m.mentionOpen = false
 	}
-	// The command menu tracks any input that starts with "/", so it also opens
-	// when the field was not already empty.
-	if v := strings.TrimSpace(m.input.Value()); !m.opts.DisableSlashCommands && strings.HasPrefix(v, "/") && !strings.Contains(v, " ") {
+	// The command menu tracks the /token under the caret, wherever it is in
+	// the prompt (/goal /st in the middle of a goal, hi /st in a sentence), as
+	// Claude Code completes commands mid-prompt. A slash inside a path or URL
+	// does not open it.
+	if _, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok && !m.opts.DisableSlashCommands && !m.shellMode {
 		if !m.menuOpen {
 			m.menuSel = 0
 		}
 		m.menuOpen = true
-	} else if m.menuOpen && (!strings.HasPrefix(strings.TrimSpace(m.input.Value()), "/") || strings.Contains(m.input.Value(), " ")) {
-		// The menu completes command names: a space starts the arguments
-		// ("/compact focus on X", "/deploy staging"), so Enter submits.
+	} else {
 		m.menuOpen = false
-	} else if m.menuOpen {
+	}
+	if m.menuOpen {
 		// Keep the selection in range as the list filters.
-		if n := len(filterSlash(m.input.Value(), m.skillCmds...)); n > 0 && m.menuSel >= n {
+		if n := len(filterSlash(m.menuFilter(), m.skillCmds...)); n > 0 && m.menuSel >= n {
 			m.menuSel = n - 1
 		}
 	}
@@ -1251,8 +1289,7 @@ func (m *model) startTurn() {
 		m.goal.checking = false
 		m.goal.rateLimited = false
 	}
-	m.sendNow = false
-	m.cancelRequested = false
+	m.steerPending = false
 	m.started = time.Now()
 	m.animFrame = 0
 	m.verb = randomVerb()
@@ -1735,7 +1772,7 @@ func (m model) layout() (string, []footerSpan) {
 	}
 	// The command menu renders above the upper rule, as in the reference.
 	if m.menuOpen {
-		if menu := slashMenu(m.input.Value(), m.menuSel, width, m.styles, m.skillCmds...); menu != "" {
+		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}
@@ -1793,7 +1830,25 @@ func (m model) layout() (string, []footerSpan) {
 		// overflowing one is folded here, keeping the cursor row visible when
 		// the terminal is too short for all the rows.
 		panel, panelSpans := m.renderAgentPanel(width)
-		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) {
+		hint := m.commandArgumentHint()
+		appendHint := func(rows []string) []string {
+			if hint == "" || len(rows) == 0 {
+				return rows
+			}
+			// The argument hint (a skill's argument-hint or a builtin's
+			// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
+			last := len(rows) - 1
+			sep := ""
+			if m.plain {
+				sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+			}
+			room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
+			if room > 1 {
+				rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+			}
+			return rows
+		}
+		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
 			inputRows = append(inputRows, input.View())
 		} else {
 			prompt := input.Prompt
@@ -1801,6 +1856,7 @@ func (m model) layout() (string, []footerSpan) {
 				prompt = input.PromptStyle.Render(prompt)
 			}
 			rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+			rows = appendHint(rows)
 			// Cap the wrapped rows to what the terminal height leaves after
 			// the fixed chrome: two rules, the footer (and the status line),
 			// any notes above the prompt, the live spinner/tip, the agent

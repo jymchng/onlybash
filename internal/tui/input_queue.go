@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,26 +44,97 @@ var immediateCommands = map[string]bool{
 
 func immediateCommand(name string) bool { return immediateCommands[name] }
 
-type queueCancelError struct {
-	task string
-	err  error
-}
-
-// Cancel the server task and let its terminal event release the queue.
-func (m *model) cancelForQueue() tea.Cmd {
-	if m.cancelRequested || !m.sendNow || m.taskID == "" || m.sessionID == "" || m.opts.Client == nil {
+// sendQueuedNow is Claude Code's "send now" chord (ctrl+x ctrl+s): it
+// delivers the queued prompts to the running turn at its next tool boundary,
+// without cancelling the turn or the tool it is waiting on. Prompts that can
+// go to the turn are posted to the session's inbox (POST /v1/sessions/{id}/messages),
+// where the running turn reads them; a foreground shell the turn waits on is
+// moved to the background (POST /v1/tasks/{id}/background) once the posts are
+// accepted, so the tool result is "manually backgrounded" (the shell keeps
+// running) and the boundary comes right away. Slash commands and ! shell lines
+// still wait for the turn to end, as in Claude Code.
+func (m *model) sendQueuedNow() tea.Cmd {
+	if !m.running || m.compacting {
 		return nil
 	}
-	m.cancelRequested = true
-	id, c := m.taskID, m.opts.Client
-	return func() tea.Msg {
+	if m.opts.Client == nil || m.sessionID == "" || m.taskID == "" {
+		// The turn's task and session ids arrive with turnStartedMsg and
+		// sessionLearnedMsg: steer then, once the inbox can be reached.
+		m.steerPending = true
+		return nil
+	}
+	m.steerPending = false
+	posts := m.takeSteerable()
+	if len(m.posted) == 0 {
+		// Only slash commands or ! lines wait: leave the running tool alone.
+		return nil
+	}
+	c, sid, taskID := m.opts.Client, m.sessionID, m.taskID
+	bg := m.fgShell != ""
+	if bg {
+		m.fgShell = ""
+		m.toast, m.toastUntil = "command moved to the background", time.Now().Add(3*time.Second)
+	}
+	cmd := func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
-		if err := c.CancelTask(ctx, id); err != nil {
-			return queueCancelError{id, err}
+		var out postResultsMsg
+		for _, p := range posts {
+			ok, err := c.PostMessage(ctx, sid, p.id, p.text)
+			out.results = append(out.results, postResultMsg{id: p.id, ok: ok && err == nil})
 		}
+		if bg {
+			// After the posts, so the running turn has the messages waiting
+			// when its tool returns.
+			_, _ = c.BackgroundTask(ctx, taskID)
+		}
+		return out
+	}
+	if bg {
+		return tea.Batch(cmd, m.pollShells(), m.scheduleShellPoll())
+	}
+	return cmd
+}
+
+// steerIfPending finishes a send-now that arrived before the turn's task or
+// session was known (turnStartedMsg, sessionLearnedMsg).
+func (m *model) steerIfPending() tea.Cmd {
+	if !m.steerPending {
 		return nil
 	}
+	if !m.running {
+		m.steerPending = false
+		return nil
+	}
+	return m.sendQueuedNow()
+}
+
+// takeSteerable moves every queued prompt that can reach the running turn
+// from queued to posted, in queue order. Slash commands, ! shell lines and
+// prompts while compacting stay queued for after the turn.
+func (m *model) takeSteerable() []postedMsg {
+	var posts []postedMsg
+	keep := make([]string, 0, len(m.queued))
+	for _, text := range m.queued {
+		if strings.HasPrefix(text, "!") {
+			keep = append(keep, text)
+			continue
+		}
+		if _, _, ok := m.slashLine(text); ok {
+			keep = append(keep, text)
+			continue
+		}
+		m.postSeq++
+		id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
+		// before is how many local queued items precede it, so the merged
+		// block keeps the operator's order when commands stay behind.
+		p := postedMsg{id: id, text: text, before: len(keep)}
+		m.posted = append(m.posted, p)
+		posts = append(posts, p)
+	}
+	m.queued = keep
+	m.queuePlaceholder()
+	return posts
 }
 
 func (m model) canDrainQueue() bool {
@@ -94,15 +166,23 @@ func (m *model) dispatchQueued() tea.Cmd {
 }
 
 // postedMsg is a prompt handed to the running turn, awaiting its
-// user.message event.
+// user.message event. before is how many local queued prompts preceded it,
+// so the queued block and any unread prompts restored to the queue keep
+// the operator's order.
 type postedMsg struct {
 	id, text string
+	before   int
 }
 
 // postResultMsg reports whether the running turn took a posted prompt.
 type postResultMsg struct {
 	id string
 	ok bool
+}
+
+// postResultsMsg carries the outcomes of a send-now's posts, in queue order.
+type postResultsMsg struct {
+	results []postResultMsg
 }
 
 // postToTurn hands the prompt just queued to the running turn, which reads
@@ -123,7 +203,7 @@ func (m *model) postToTurn(text string) tea.Cmd {
 	m.queued = m.queued[:n-1]
 	m.postSeq++
 	id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
-	m.posted = append(m.posted, postedMsg{id: id, text: text})
+	m.posted = append(m.posted, postedMsg{id: id, text: text, before: len(m.queued)})
 	m.queuePlaceholder()
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -141,7 +221,8 @@ func (m *model) applyPostResult(msg postResultMsg) {
 	for i, p := range m.posted {
 		if p.id == msg.id {
 			m.posted = append(m.posted[:i:i], m.posted[i+1:]...)
-			m.queued = append([]string{p.text}, m.queued...)
+			at := min(max(p.before, 0), len(m.queued))
+			m.queued = append(m.queued[:at:at], append([]string{p.text}, m.queued[at:]...)...)
 			m.queuePlaceholder()
 			return
 		}
@@ -172,26 +253,46 @@ func (m *model) applyUserMessage(ev *core.Event) {
 	m.queuePlaceholder()
 }
 
-// reclaimPosted returns prompts an ended turn never read to the front of
-// the queue, which sends them as the next turn (the daemon dropped them).
+// reclaimPosted returns prompts an ended turn never read to the queue in
+// their original order, so they go as the next turns (the daemon dropped
+// them).
 func (m *model) reclaimPosted() {
 	if m.running || len(m.posted) == 0 {
 		return
 	}
-	texts := make([]string, 0, len(m.posted)+len(m.queued))
-	for _, p := range m.posted {
-		texts = append(texts, p.text)
+	if len(m.queued) == 0 {
+		for _, p := range m.posted {
+			m.queued = append(m.queued, p.text)
+		}
+	} else {
+		m.queued = m.queuedTexts()
 	}
-	m.queued = append(texts, m.queued...)
 	m.posted = nil
 	m.queuePlaceholder()
 }
 
-// queuedTexts is what the queue block shows: posted prompts, then queued.
-func (m model) queuedTexts() []string {
-	out := make([]string, 0, len(m.posted)+len(m.queued))
-	for _, p := range m.posted {
-		out = append(out, p.text)
+// mergeQueued lists posted prompts and local queued prompts in the order the
+// operator entered them: posted prompts carry the count of local items that
+// preceded them.
+func (m model) mergeQueued() []string {
+	posted := append([]postedMsg(nil), m.posted...)
+	sort.SliceStable(posted, func(i, j int) bool { return posted[i].before < posted[j].before })
+	out := make([]string, 0, len(posted)+len(m.queued))
+	pi := 0
+	for i := 0; i <= len(m.queued); i++ {
+		for pi < len(posted) && posted[pi].before <= i {
+			out = append(out, posted[pi].text)
+			pi++
+		}
+		if i < len(m.queued) {
+			out = append(out, m.queued[i])
+		}
 	}
-	return append(out, m.queued...)
+	for ; pi < len(posted); pi++ {
+		out = append(out, posted[pi].text)
+	}
+	return out
 }
+
+// queuedTexts is what the queue block shows, in entry order.
+func (m model) queuedTexts() []string { return m.mergeQueued() }
