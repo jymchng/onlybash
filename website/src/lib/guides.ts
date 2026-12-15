@@ -1,3 +1,5 @@
+import { REPO_URL } from "./site";
+
 export type GuideBlock =
   | { kind: "p"; text: string }
   | { kind: "h2"; text: string }
@@ -634,6 +636,6 @@ export function guideToMarkdown(guide: Guide): string {
     }
   }
 
-  out.push("---", "", "MIT licensed · https://github.com/jymchng/onlybash");
+  out.push("---", "", `MIT licensed · ${REPO_URL}`);
   return out.join("\n");
 }

@@ -8,12 +8,13 @@ import { Menu, X } from "lucide-react";
 import { LiquidGlassButton } from "@/components/ui/liquid-glass-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
+import { REPO_URL } from "@/lib/site";
 
 const links = [
   { href: "/#install", label: "Install" },
-  { href: "/#simple", label: "Tools" },
+  { href: "/#tools", label: "Tools" },
   { href: "/#providers", label: "Providers" },
-  { href: "/#api", label: "API" },
+  { href: "/docs#api", label: "API" },
   { href: "/docs", label: "Docs" },
   { href: "/guides", label: "Guides" },
   { href: "/faq", label: "FAQ" },
@@ -88,7 +89,7 @@ export function SiteHeader() {
         <div className="hidden items-center gap-2 md:flex">
           <ThemeToggle />
           <a
-            href="https://github.com/jymchng/onlybash"
+            href={REPO_URL}
             target="_blank"
             rel="noreferrer"
             className="rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:text-foreground"
@@ -130,7 +131,7 @@ export function SiteHeader() {
               </Link>
             ))}
             <a
-              href="https://github.com/jymchng/onlybash"
+              href={REPO_URL}
               target="_blank"
               rel="noreferrer"
               className="rounded-xl px-3 py-2.5 text-sm text-muted hover:bg-foreground/[0.05] hover:text-foreground"

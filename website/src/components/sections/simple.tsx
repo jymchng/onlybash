@@ -188,8 +188,6 @@ export function SimpleSection() {
           pageCount={pageCount}
           onPage={setPage}
           label="Tool pages"
-          total={tools.length}
-          noun="tools"
         />
       </div>
     </section>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
+import { CONTACT_EMAIL, CONTACT_EMAIL_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/terms" },
@@ -200,6 +201,13 @@ export default function TermsPage() {
                   className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
                 >
                   Contact us
+                </a>{" "}
+                or email{" "}
+                <a
+                  href={CONTACT_EMAIL_URL}
+                  className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
+                >
+                  {CONTACT_EMAIL}
                 </a>
                 .
               </p>

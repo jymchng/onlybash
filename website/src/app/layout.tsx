@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SITE_DESCRIPTION, SITE_OG_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import { StructuredData } from "@/components/structured-data";
+import { REPO_URL } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
     "MCP",
   ],
   applicationName: "OnlyBash",
-  authors: [{ name: "OnlyBash", url: "https://github.com/jymchng/onlybash" }],
+  authors: [{ name: "OnlyBash", url: REPO_URL }],
   creator: "OnlyBash",
   publisher: "OnlyBash",
   alternates: {

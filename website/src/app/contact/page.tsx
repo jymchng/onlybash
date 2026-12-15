@@ -5,6 +5,7 @@ import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { Mail, MessagesSquare } from "lucide-react";
 import { GithubIcon } from "@/components/github-icon";
+import { CONTACT_EMAIL, CONTACT_EMAIL_URL, REPO_ISSUES_URL, REPO_SECURITY_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/contact" },
@@ -45,6 +46,16 @@ export default function ContactPage() {
                 <Mail className="size-4" /> Before you write
               </div>
               <p className="mt-2 text-[13px] leading-6 text-muted">
+                Prefer email? Write to{" "}
+                <a
+                  href={CONTACT_EMAIL_URL}
+                  className="text-foreground underline decoration-foreground/30 underline-offset-2"
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                .
+              </p>
+              <p className="mt-2 text-[13px] leading-6 text-muted">
                 For reproducible bugs, include your OS, the output of{" "}
                 <code className="rounded bg-foreground/[0.06] px-1 py-0.5 font-mono text-[11px]">
                   onlybash version
@@ -59,7 +70,7 @@ export default function ContactPage() {
               <p className="mt-2 text-[13px] leading-6 text-muted">
                 Public bugs belong on GitHub.{" "}
                 <a
-                  href="https://github.com/jymchng/onlybash/issues"
+                  href={REPO_ISSUES_URL}
                   target="_blank"
                   rel="noreferrer"
                   className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
@@ -77,7 +88,7 @@ export default function ContactPage() {
                 Report vulnerabilities privately via the contact form with
                 &ldquo;security&rdquo; in the subject. See{" "}
                 <a
-                  href="https://github.com/jymchng/onlybash/blob/main/SECURITY.md"
+                  href={REPO_SECURITY_URL}
                   target="_blank"
                   rel="noreferrer"
                   className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"

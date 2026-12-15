@@ -1,3 +1,5 @@
+import { INSTALL_URL, REPO_URL } from "./site";
+
 export const HOME_MARKDOWN = `# OnlyBash — Autonomous agent infrastructure in Go
 
 An Agent API over a model-first runtime, wired together by a distributed session
@@ -136,7 +138,7 @@ and any OpenAI-compatible endpoint.
 ## Install
 
 \`\`\`sh
-curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+curl -fsSL ${INSTALL_URL} | sh
 onlybash auth login chatgpt      # or: export ANTHROPIC_API_KEY=sk-ant-...
 onlybash                          # the TUI
 onlybash -p "list the Go files"   # print one answer and exit
@@ -159,5 +161,5 @@ In the TUI: \`/model\`, \`/effort\`, \`/theme\`, \`/statusline\`, \`/keybindings
 
 ---
 
-MIT licensed · https://github.com/jymchng/onlybash
+MIT licensed · ${REPO_URL}
 `;

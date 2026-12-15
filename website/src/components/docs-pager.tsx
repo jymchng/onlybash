@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,9 +21,29 @@ export function DocsPager({ pages }: { pages: DocPage[] }) {
   const [index, setIndex] = useState(0);
   const page = pages[index];
 
+  // A hash on the URL (/docs#api) selects the page it names, so deep links
+  // such as the header's "API" still land on the right section.
+  useEffect(() => {
+    function sync() {
+      const hash = window.location.hash.replace(/^#/, "");
+      if (!hash) return;
+      const at = pages.findIndex((p) => p.id === hash);
+      if (at >= 0) setIndex(at);
+      window.requestAnimationFrame(() =>
+        document.getElementById("docs-top")?.scrollIntoView({ behavior: "smooth" }),
+      );
+    }
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [pages]);
+
   function go(next: number) {
-    setIndex(Math.max(0, Math.min(pages.length - 1, next)));
+    const bounded = Math.max(0, Math.min(pages.length - 1, next));
+    setIndex(bounded);
     if (typeof window !== "undefined") {
+      // Keep the URL shareable and consistent with the visible page.
+      window.history.replaceState(null, "", `#${pages[bounded].id}`);
       document.getElementById("docs-top")?.scrollIntoView({ behavior: "smooth" });
     }
   }

@@ -1,5 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
+import {
+  CONTACT_EMAIL,
+  CONTACT_EMAIL_URL,
+  REPO_CHANGELOG_URL,
+  REPO_LICENSE_URL,
+  REPO_RELEASES_URL,
+  REPO_URL,
+} from "@/lib/site";
 
 interface FooterLink {
   href: string;
@@ -11,9 +19,9 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { href: "/#simple", label: "Tools" },
+      { href: "/#tools", label: "Tools" },
       { href: "/#providers", label: "Providers" },
-      { href: "/#api", label: "Agent API" },
+      { href: "/docs#api", label: "Agent API" },
       { href: "/#install", label: "Install" },
     ],
   },
@@ -31,6 +39,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
     title: "Company",
     links: [
       { href: "/contact", label: "Contact" },
+      { href: CONTACT_EMAIL_URL, label: CONTACT_EMAIL, external: true },
       { href: "/terms", label: "Terms of Service" },
       { href: "/privacy", label: "Privacy Policy" },
     ],
@@ -38,10 +47,10 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Project",
     links: [
-      { href: "https://github.com/jymchng/onlybash", label: "GitHub", external: true },
-      { href: "https://github.com/jymchng/onlybash/releases", label: "Releases", external: true },
-      { href: "https://github.com/jymchng/onlybash/blob/main/CHANGELOG.md", label: "Changelog", external: true },
-      { href: "https://github.com/jymchng/onlybash/blob/main/LICENSE", label: "License", external: true },
+      { href: REPO_URL, label: "GitHub", external: true },
+      { href: REPO_RELEASES_URL, label: "Releases", external: true },
+      { href: REPO_CHANGELOG_URL, label: "Changelog", external: true },
+      { href: REPO_LICENSE_URL, label: "License", external: true },
     ],
   },
 ];
