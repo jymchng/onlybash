@@ -1,3 +1,5 @@
+import { REPO_URL } from "./site";
+
 import { faqs, ONE_LINER } from "@/lib/faq";
 
 /** The FAQ page as Markdown, generated from the same source as the page. */
@@ -24,6 +26,6 @@ export function faqMarkdown(): string {
     body,
     "---",
     "",
-    "MIT licensed · https://github.com/jymchng/onlybash",
+    `MIT licensed · ${REPO_URL}`,
   ].join("\n");
 }

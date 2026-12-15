@@ -5,6 +5,7 @@ import { guides } from "@/lib/guides";
 import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
+import { REPO_CONFIG_DOC_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/guides" },
@@ -73,7 +74,7 @@ export default function GuidesPage() {
             </Link>{" "}
             and in{" "}
             <a
-              href="https://github.com/jymchng/onlybash/blob/main/docs/configuration.md"
+              href={REPO_CONFIG_DOC_URL}
               target="_blank"
               rel="noreferrer"
               className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"

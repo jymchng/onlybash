@@ -1,7 +1,13 @@
 import { guides } from "@/lib/guides";
 import { faqs, ONE_LINER } from "@/lib/faq";
 import { providers } from "@/lib/providers";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import {
+  INSTALL_URL,
+  REPO_URL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/site";
 
 /**
  * /llms.txt — the convention (llmstxt.org) answer engines and coding
@@ -28,8 +34,8 @@ ${SITE_DESCRIPTION}
 - Language: Go (1.26+)
 - Licence: Apache-2.0
 - Binaries: Linux, macOS, Windows on amd64 and arm64
-- Install: curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
-- Repository: https://github.com/jymchng/onlybash
+- Install: curl -fsSL ${INSTALL_URL} | sh
+- Repository: ${REPO_URL}
 - Documentation: ${SITE_URL}/docs
 - Built-in providers: ${providers.length} (Anthropic, OpenAI, ChatGPT, Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Azure, Ollama, LM Studio and more)
 - Local models: no API key required (Ollama, LM Studio, vLLM, llama.cpp)

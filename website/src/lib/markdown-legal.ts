@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL, REPO_ISSUES_URL, REPO_SECURITY_URL, REPO_URL, SITE_URL } from "./site";
+
 export const CONTACT_MARKDOWN = `# Contact OnlyBash
 
 Bug reports, deployment questions, security disclosures or a hello — send a
@@ -9,7 +11,7 @@ The contact form asks for your **name**, **email**, **subject** and
 **message**, and sends it to the maintainers. Submissions are delivered to a
 private inbox; see the [Privacy Policy](/privacy) for how they are handled.
 
-Form: https://onlybash.uvwx.ai/contact, or email hi@uvwx.ai
+Form: ${SITE_URL}/contact, or email ${CONTACT_EMAIL}
 
 ## Before you write
 
@@ -18,17 +20,17 @@ the provider you used.
 
 ## Issues and discussions
 
-Public bugs belong on GitHub: https://github.com/jymchng/onlybash/issues
+Public bugs belong on GitHub: ${REPO_ISSUES_URL}
 
 ## Security
 
 Report vulnerabilities privately via the contact form with "security" in the
 subject. See SECURITY.md:
-https://github.com/jymchng/onlybash/blob/main/SECURITY.md
+${REPO_SECURITY_URL}
 
 ---
 
-MIT licensed · https://github.com/jymchng/onlybash
+MIT licensed · ${REPO_URL}
 `;
 
 export const TERMS_MARKDOWN = `# Terms of Service
@@ -128,7 +130,7 @@ fiduciary or employment relationship between you and the Providers.
 ## 10. Contact
 
 Questions about these Terms? Use the contact form at
-https://onlybash.uvwx.ai/contact or email hi@uvwx.ai.
+${SITE_URL}/contact or email ${CONTACT_EMAIL}.
 
 ---
 
@@ -195,7 +197,7 @@ any time.
 Depending on where you live, you may have the right to access, correct, or
 delete the personal data we hold about you, to object to or restrict
 processing, and to withdraw consent. To exercise any of these, use the contact
-form: https://onlybash.uvwx.ai/contact. We aim to respond within a reasonable
+form: ${SITE_URL}/contact. We aim to respond within a reasonable
 period.
 
 ## 8. Security
@@ -218,7 +220,7 @@ by the "last updated" date above.
 ## 11. Contact
 
 Privacy questions or requests: use the contact form with "privacy" in the
-subject at https://onlybash.uvwx.ai/contact, or email hi@uvwx.ai.
+subject at ${SITE_URL}/contact, or email ${CONTACT_EMAIL}.
 
 ---
 
