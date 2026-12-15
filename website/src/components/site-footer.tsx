@@ -19,9 +19,9 @@ const columns: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { href: "/#simple", label: "Tools" },
+      { href: "/#tools", label: "Tools" },
       { href: "/#providers", label: "Providers" },
-      { href: "/#api", label: "Agent API" },
+      { href: "/docs#api", label: "Agent API" },
       { href: "/#install", label: "Install" },
     ],
   },

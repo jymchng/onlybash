@@ -13,7 +13,8 @@
     "shots": "node scripts/shots.mjs",
     "pretypecheck": "node scripts/sync-providers.mjs",
     "typecheck": "tsc --noEmit",
-    "sync-providers": "node scripts/sync-providers.mjs"
+    "sync-providers": "node scripts/sync-providers.mjs",
+    "links": "node scripts/check-links.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
