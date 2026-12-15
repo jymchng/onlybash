@@ -28,8 +28,8 @@ export function CtaSection() {
                 </LiquidGlassButton>
               </Link>
               <Link href="/guides">
-                <LiquidGlassButton>
-                  <BookOpen className="size-4" /> Guides
+                <LiquidGlassButton aria-label="Guides" title="Guides">
+                  <BookOpen className="size-4" />
                 </LiquidGlassButton>
               </Link>
             </div>

@@ -178,8 +178,6 @@ export function ProvidersSection() {
           pageCount={pageCount}
           onPage={setPage}
           label="Provider pages"
-          total={list.length}
-          noun="shown"
         />
 
         {list.length === 0 && (
