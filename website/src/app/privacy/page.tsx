@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description:
     "What OnlyBash collects, why, where it is stored, and the choices you have. No analytics, no advertising, no selling of data.",
   openGraph: {
+    url: "/privacy",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "OnlyBash — an agent with a shell" }],
     title: "Privacy Policy · OnlyBash",
     description:
@@ -26,13 +27,12 @@ export default function PrivacyPage() {
       <div className="mx-auto max-w-3xl">
         <SectionHeading
             as="h1"
-          eyebrow={`Last updated ${updated}`}
           title={
             <>
-              Privacy <span className="text-gradient">Policy</span>
+              Privacy <span className="text-headline-muted">Policy</span>
             </>
           }
-          description="The short version: we collect only what you send us through the contact form, we do not run analytics or advertising, and we never sell your data."
+          description={`Last updated ${updated}. The short version: we collect only what you send us through the contact form, we do not run analytics or advertising, and we never sell your data.`}
         />
 
         <div className="mt-4">
@@ -198,7 +198,7 @@ export default function PrivacyPage() {
               </p>
             </section>
 
-            <p className="border-t border-[var(--glass-border-2)] pt-6 text-xs text-muted/80">
+            <p className="border-t border-[var(--glass-border-2)] pt-6 text-xs text-muted">
               This document is provided for informational purposes and is not legal
               advice. Consult a qualified attorney for advice about your particular
               situation.

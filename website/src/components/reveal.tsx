@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 /**
  * Scroll reveals.
  *
+ * Only the transform animates: content is never at opacity 0, so a reader with
+ * JavaScript disabled, a failed hydration or a crawler still sees every word.
  * Reduced motion is handled globally by <MotionConfig reducedMotion="user">
- * (see query-provider.tsx), and the transition below is opacity-only on the
- * y axis, so a device with reduced motion enabled still ends fully visible
- * — nothing is left hidden. Branching on useReducedMotion() during render
+ * (see query-provider.tsx); branching on useReducedMotion() during render
  * would hydrate against different markup, so we never do.
  */
 
@@ -28,8 +28,8 @@ export function Reveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ y }}
+      whileInView={{ y: 0 }}
       viewport={{ once, margin: "-40px", amount: 0 }}
       transition={{ duration: 0.6, delay, ease: [0.16, 1, 0.3, 1] }}
       className={cn(className)}
@@ -39,7 +39,7 @@ export function Reveal({
   );
 }
 
-/** Staggered container: children fade up one after another. */
+/** Staggered container: children settle one after another. */
 export function RevealGroup({
   children,
   className,
@@ -75,12 +75,8 @@ export function RevealItem({
   return (
     <motion.div
       variants={{
-        hidden: { opacity: 0, y: 20 },
-        show: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] },
-        },
+        hidden: { y: 20 },
+        show: { y: 0, transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } },
       }}
       className={className}
     >

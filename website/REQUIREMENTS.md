@@ -45,10 +45,22 @@ the owner states a new instruction** — it is the record of what the site must 
 - **Keep it simple** applies to the design too: few sections, generous space.
 - **Nothing may exceed the viewport width at any breakpoint** (verified at
   1440 / 820 / 390 / 320 px, both themes).
+- **No gradient text and no kicker/eyebrow labels above headings.** The second
+  clause of a headline is the same ink in `--headline-muted`, not a gradient;
+  a heading carries its section on its own.
+- **One focus ring, selection colour, caret and scrollbar from the palette**
+  (see `:focus-visible` in `globals.css`) — no browser defaults.
+- **Content is visible without JavaScript.** Reveals animate transform only;
+  nothing is rendered at `opacity: 0`, so a failed hydration or a crawler still
+  reads the page.
+- **Every control is at least 24 CSS px tall** (pager dots, chips, header and
+  footer links) and body/secondary text is at least 4.5:1 in both themes.
 
 ## Pages & features
 
-- `/` — landing page with CTAs, ordered Hero → Install → Tools → Providers → API → CTA.
+- `/` — landing page with CTAs, ordered Hero → Install → FAQ pointer → Tools →
+  Providers → CTA. Tools render as a registry list (not a card grid) and are
+  paginated; the API reference lives on `/docs`.
 - `/docs` — CLI, environment, HTTP API, AMP protocol, configuration.
 - `/guides` — task-focused guides, each also at `/guides/<slug>` and as
   Markdown at `/api/markdown/guides-<slug>`:

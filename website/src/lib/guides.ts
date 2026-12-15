@@ -1,4 +1,4 @@
-import { REPO_URL } from "./site";
+import { LICENSE_NAME, REPO_URL } from "./site";
 
 export type GuideBlock =
   | { kind: "p"; text: string }
@@ -12,7 +12,6 @@ export type GuideBlock =
 export interface Guide {
   slug: string;
   title: string;
-  eyebrow: string;
   description: string;
   minutes: number;
   blocks: GuideBlock[];
@@ -27,7 +26,6 @@ export const guides: Guide[] = [
   {
     slug: "configuration",
     title: "Configuration management",
-    eyebrow: "Guide",
     description:
       "Where OnlyBash keeps settings, how the layers resolve, and how to edit them from the CLI.",
     minutes: 6,
@@ -160,7 +158,6 @@ onlybash config path                 # where the user file is`,
   {
     slug: "local-provider",
     title: "Add a local provider",
-    eyebrow: "Guide",
     description:
       "Point OnlyBash at Ollama, LM Studio, vLLM or llama.cpp on your own machine — no API key, no cloud.",
     minutes: 4,
@@ -286,7 +283,6 @@ onlybash config providers              # box: READY yes, first of /models`,
   {
     slug: "new-provider",
     title: "Add a new provider",
-    eyebrow: "Guide",
     description:
       "Describe a hosted or self-hosted API as a settings entry: wire protocol, base URL, key, model discovery.",
     minutes: 6,
@@ -443,7 +439,6 @@ onlybash -p "say hello"       # one-shot smoke test`,
   {
     slug: "connect-provider",
     title: "Connect Anthropic, OpenAI and the rest",
-    eyebrow: "Guide",
     description:
       "Sign in or supply a key for the built-in providers: Anthropic, OpenAI, ChatGPT, Gemini, OpenRouter, Azure and others.",
     minutes: 5,
@@ -636,6 +631,6 @@ export function guideToMarkdown(guide: Guide): string {
     }
   }
 
-  out.push("---", "", `MIT licensed · ${REPO_URL}`);
+  out.push("---", "", `${LICENSE_NAME} licensed · ${REPO_URL}`);
   return out.join("\n");
 }

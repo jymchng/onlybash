@@ -12,9 +12,9 @@ export function FaqSection() {
           <LiquidGlassCard className="flex flex-wrap items-center justify-between gap-3 p-5">
             <Link
               href="/faq"
-              className="inline-flex items-center gap-1.5 text-sm text-foreground"
+              className="inline-flex h-11 items-center gap-1.5 text-sm text-foreground"
             >
-              Questions? Read the FAQ <ArrowRight className="size-3.5" />
+              Questions? Read the FAQ <ArrowRight aria-hidden className="size-3.5" />
             </Link>
           </LiquidGlassCard>
         </Reveal>
