@@ -62,8 +62,8 @@ export function HeroSection() {
               target="_blank"
               rel="noreferrer"
             >
-              <LiquidGlassButton size="lg">
-                <GithubIcon className="size-4" /> GitHub
+              <LiquidGlassButton size="lg" aria-label="GitHub repository" title="GitHub">
+                <GithubIcon className="size-4" />
               </LiquidGlassButton>
             </a>
           </motion.div>
