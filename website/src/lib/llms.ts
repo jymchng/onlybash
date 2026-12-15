@@ -28,7 +28,7 @@ ${SITE_DESCRIPTION}
 - Language: Go (1.26+)
 - Licence: Apache-2.0
 - Binaries: Linux, macOS, Windows on amd64 and arm64
-- Install: curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+- Install: curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 - Repository: https://github.com/jymchng/onlybash
 - Documentation: ${SITE_URL}/docs
 - Built-in providers: ${providers.length} (Anthropic, OpenAI, ChatGPT, Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Azure, Ollama, LM Studio and more)

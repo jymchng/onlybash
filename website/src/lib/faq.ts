@@ -61,7 +61,7 @@ export const faqs: QA[] = [
     q: "How do I install OnlyBash?",
     a: "Run the installer script, or use go install with Go 1.26 or newer.",
     detail: [
-      "curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh downloads the latest release, verifies it against checksums.txt and installs to ~/.local/bin. From source: go install github.com/jymchng/onlybash/cmd/onlybash@latest. Update later with onlybash update.",
+      "curl -fsSL https://onlybash.uvwx.ai/install.sh | sh downloads the latest release, verifies it against checksums.txt and installs to ~/.local/bin. From source: go install github.com/jymchng/onlybash/cmd/onlybash@latest. Update later with onlybash update.",
     ],
   },
   {

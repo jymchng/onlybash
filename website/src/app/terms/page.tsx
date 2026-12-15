@@ -200,6 +200,13 @@ export default function TermsPage() {
                   className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
                 >
                   Contact us
+                </a>{" "}
+                or email{" "}
+                <a
+                  href="mailto:hi@uvwx.ai"
+                  className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
+                >
+                  hi@uvwx.ai
                 </a>
                 .
               </p>

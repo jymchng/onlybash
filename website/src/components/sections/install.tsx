@@ -1,8 +1,8 @@
 import { CodeBlock } from "@/components/code-block";
 import { Reveal } from "@/components/reveal";
+import { INSTALL_COMMAND } from "@/lib/site";
 
-const install =
-  "curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh";
+const install = INSTALL_COMMAND;
 
 export function InstallSection() {
   return (

@@ -61,7 +61,7 @@ infrastructure — the executor, the meter and approvals — not by prompting.
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
 
 The installer downloads the latest [release](https://github.com/jymchng/onlybash/releases)
