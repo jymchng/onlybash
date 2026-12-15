@@ -3,7 +3,7 @@ import { guides, guideToMarkdown } from "@/lib/guides";
 import { faqs, ONE_LINER } from "@/lib/faq";
 import { HOME_MARKDOWN } from "@/lib/markdown-home";
 import { DOCS_MARKDOWN } from "@/lib/markdown-docs";
-import { SITE_URL } from "@/lib/site";
+import { REPO_URL, SITE_URL } from "@/lib/site";
 
 /**
  * /llms-full.txt — the whole site in one Markdown file, for a model with a
@@ -16,7 +16,7 @@ function llmsFull(): string {
     `> ${ONE_LINER}`,
     ``,
     `Canonical: ${SITE_URL}`,
-    `Repository: https://github.com/jymchng/onlybash`,
+    `Repository: ${REPO_URL}`,
     ``,
     `---`,
     ``,
