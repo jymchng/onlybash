@@ -186,7 +186,14 @@ export default function PrivacyPage() {
                 >
                   use the contact form
                 </a>{" "}
-                with &ldquo;privacy&rdquo; in the subject.
+                with &ldquo;privacy&rdquo; in the subject, or email{" "}
+                <a
+                  href="mailto:hi@uvwx.ai"
+                  className="underline decoration-foreground/30 underline-offset-2 hover:text-foreground"
+                >
+                  hi@uvwx.ai
+                </a>
+                .
               </p>
             </section>
 

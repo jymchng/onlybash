@@ -49,3 +49,10 @@
   to = "https://github.com/jymchng/onlybash/pulls"
   status = 301
   force = true
+
+# The installer lives in the repository; this short URL redirects to it.
+[[redirects]]
+  from = "/install.sh"
+  to = "https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh"
+  status = 302
+  force = true

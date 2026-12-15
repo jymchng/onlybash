@@ -1,7 +1,7 @@
 #!/bin/sh
 # OnlyBash installer.
 #
-#   curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+#   curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 #
 # Downloads the latest release for this OS/arch from GitHub, verifies it
 # against the release's checksums.txt, and installs `onlybash` into

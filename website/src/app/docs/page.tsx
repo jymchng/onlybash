@@ -176,7 +176,7 @@ const pages: DocPage[] = [
               </p>
               <div className="mt-5 space-y-3">
                 <CodeBlock
-                  code={`curl -fsSL https://raw.githubusercontent.com/jymchng/onlybash/main/install.sh | sh
+                  code={`curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
       onlybash auth login chatgpt    # or: export ANTHROPIC_API_KEY=sk-ant-...
       onlybash                       # the TUI
       onlybash -p "list the Go files"  # one-shot, prints and exits
