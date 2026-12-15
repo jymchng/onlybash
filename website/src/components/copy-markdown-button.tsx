@@ -46,7 +46,7 @@ export function CopyMarkdownButton({
       <button
         type="button"
         onClick={copy}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs text-foreground/85 shadow-[0_1px_2px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-colors hover:border-foreground/25 hover:text-foreground"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-colors hover:border-foreground/25 hover:text-foreground"
       >
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
         {copied ? "Copied Markdown" : "Copy as Markdown"}

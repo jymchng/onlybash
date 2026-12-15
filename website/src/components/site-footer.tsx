@@ -3,8 +3,9 @@ import Image from "next/image";
 import {
   CONTACT_EMAIL,
   CONTACT_EMAIL_URL,
+  LICENSE_NAME,
+  LICENSE_URL,
   REPO_CHANGELOG_URL,
-  REPO_LICENSE_URL,
   REPO_RELEASES_URL,
   REPO_URL,
 } from "@/lib/site";
@@ -50,7 +51,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
       { href: REPO_URL, label: "GitHub", external: true },
       { href: REPO_RELEASES_URL, label: "Releases", external: true },
       { href: REPO_CHANGELOG_URL, label: "Changelog", external: true },
-      { href: REPO_LICENSE_URL, label: "License", external: true },
+      { href: LICENSE_URL, label: `License (${LICENSE_NAME})`, external: true },
     ],
   },
 ];
@@ -61,7 +62,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-6xl">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div>
-            <Link href="/" className="inline-flex items-center gap-3">
+            <Link href="/" className="inline-flex h-11 items-center gap-3">
               <Image
                 src="/onlybash-mark-light.png"
                 alt=""
@@ -100,14 +101,14 @@ export function SiteFooter() {
                         href={l.href}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-sm text-muted transition-colors hover:text-foreground"
+                        className="inline-flex h-9 items-center text-sm text-muted transition-colors hover:text-foreground"
                       >
                         {l.label}
                       </a>
                     ) : (
                       <Link
                         href={l.href}
-                        className="text-sm text-muted transition-colors hover:text-foreground"
+                        className="inline-flex h-9 items-center text-sm text-muted transition-colors hover:text-foreground"
                       >
                         {l.label}
                       </Link>
@@ -124,7 +125,7 @@ export function SiteFooter() {
             Standardise how agents communicate, but do not standardise how they think
             or execute.
           </p>
-          <p className="font-mono">MIT licensed · Built in Go</p>
+          <p className="font-mono">{LICENSE_NAME} licensed · Built in Go</p>
         </div>
       </div>
     </footer>

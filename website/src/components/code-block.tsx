@@ -58,7 +58,7 @@ export function CodeBlock({
         <code className="font-mono">
           {code.split("\n").map((line, i) => (
             <span key={i} className="block">
-              <span className="select-none pr-3 text-[var(--code-line)]">{i + 1}</span>
+              <span className="tnum select-none pr-3 text-[var(--code-line)]">{i + 1}</span>
               <span className="text-[var(--code-fg)]">
                 {prompt && line.startsWith(prompt) ? (
                   <>

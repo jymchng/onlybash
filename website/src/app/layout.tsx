@@ -71,10 +71,11 @@ export const metadata: Metadata = {
       },
     ],
   },
+  // twitter.title and twitter.description are left to each page: Next.js
+  // falls back to that page's own title and description, so a shared card
+  // does not overwrite every page's headline.
   twitter: {
     card: "summary_large_image",
-    title: SITE_TITLE,
-    description: SITE_OG_DESCRIPTION,
     images: ["/og-image.png"],
   },
   category: "technology",

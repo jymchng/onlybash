@@ -1,4 +1,4 @@
-import { REPO_URL } from "./site";
+import { REPO_URL, LICENSE_NAME } from "./site";
 
 import { faqs, ONE_LINER } from "@/lib/faq";
 
@@ -26,6 +26,6 @@ export function faqMarkdown(): string {
     body,
     "---",
     "",
-    `MIT licensed · ${REPO_URL}`,
+    `${LICENSE_NAME} licensed · ${REPO_URL}`,
   ].join("\n");
 }

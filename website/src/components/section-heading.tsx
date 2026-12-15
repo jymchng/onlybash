@@ -6,16 +6,17 @@ import { cn } from "@/lib/utils";
  * `as="h1"` renders the document's single top-level heading (every page needs
  * exactly one); the default is a section `h2`. The styling is identical, so a
  * page's main heading can be an h1 without looking different.
+ *
+ * There is no kicker above the heading: the heading and its description carry
+ * the section on their own, and an uppercase label would only repeat them.
  */
 export function SectionHeading({
-  eyebrow,
   title,
   description,
   align = "left",
   className,
   as = "h2",
 }: {
-  eyebrow?: string;
   title: React.ReactNode;
   description?: React.ReactNode;
   align?: "left" | "center";
@@ -32,13 +33,7 @@ export function SectionHeading({
         className,
       )}
     >
-      {eyebrow && (
-        <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-          <span className="size-1 rounded-full bg-foreground" />
-          {eyebrow}
-        </p>
-      )}
-      <Heading className="mt-3 font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
+      <Heading className="text-balance font-[family-name:var(--font-display)] text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl">
         {title}
       </Heading>
       {description && (

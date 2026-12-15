@@ -1,4 +1,5 @@
 import { INSTALL_URL, REPO_GO_MODULE } from "./site";
+import { providers } from "./providers";
 
 /**
  * Answer-engine content: the questions people actually ask about OnlyBash,
@@ -47,7 +48,7 @@ export const faqs: QA[] = [
   },
   {
     q: "Which model providers does OnlyBash support?",
-    a: "Twenty-two are built in, including Anthropic, OpenAI, the ChatGPT subscription, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Azure OpenAI, Ollama and LM Studio.",
+    a: `${providers.length} are built in, including Anthropic, OpenAI, the ChatGPT subscription, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Azure OpenAI, Ollama and LM Studio.`,
     detail: [
       "Providers are data, not code: each is an entry in settings.json under providers, with an api (openai, anthropic or codex), a baseUrl and a key. You can add or override any of them, or disable one you do not use.",
     ],
