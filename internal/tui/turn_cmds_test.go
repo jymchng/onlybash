@@ -3,7 +3,11 @@ package tui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -331,5 +335,39 @@ func TestInterruptAsksWhatNext(t *testing.T) {
 	m.interrupt()
 	if out := stripANSI(strings.Join(m.history, "")); !strings.Contains(out, "■ Interrupted, what should the Agent do?") {
 		t.Fatalf("interrupt marker:\n%s", out)
+	}
+}
+
+// TestInterruptCancelsOnServer: stopping a turn must cancel the task on the
+// daemon, not only close this terminal's stream. Closing the stream alone
+// left the task RUNNING (and spending tokens) while the screen said
+// "Interrupted", so a reattach showed it still at work and ctrl+c looked
+// like it had only detached.
+func TestInterruptCancelsOnServer(t *testing.T) {
+	var cancelled []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/tasks/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/cancel") && r.Method == http.MethodPost {
+			cancelled = append(cancelled, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/tasks/"), "/cancel"))
+			_, _ = io.WriteString(w, `{}`)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	m := newModel(plainOpts())
+	m.opts.Client = client.New(srv.URL)
+	m.running, m.taskID = true, "tsk_live"
+	cmd := m.interrupt()
+	if cmd == nil {
+		t.Fatal("interrupt did not ask the server to cancel the turn")
+	}
+	if _, ok := cmd().(interruptFailMsg); ok {
+		t.Fatal("cancel request failed")
+	}
+	if len(cancelled) != 1 || cancelled[0] != "tsk_live" {
+		t.Fatalf("cancel requests: %v", cancelled)
 	}
 }

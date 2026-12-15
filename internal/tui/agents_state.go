@@ -239,8 +239,26 @@ func agentPollTick() tea.Cmd {
 	return tea.Tick(agentPollInterval, func(time.Time) tea.Msg { return agentPollMsg{} })
 }
 
-// rootTaskIDs are the main-conversation tasks whose children are tracked.
+// rootTaskIDs are the tasks whose children are tracked: the main
+// conversation's, or — while a session opened from the agents hub is on
+// screen — that session's tasks, so its subagents show in the panel just as
+// main's do.
 func (m model) rootTaskIDs() []string {
+	if e := m.viewedEntry(); e != nil && e.HubSession {
+		var ids []string
+		if m.view != nil && m.view.replay != nil {
+			for _, id := range m.view.replay.order {
+				ids = append(ids, id)
+			}
+		}
+		if e.TaskID != "" && !containsString(ids, e.TaskID) {
+			ids = append(ids, e.TaskID)
+		}
+		if len(ids) > 6 {
+			ids = ids[len(ids)-6:]
+		}
+		return ids
+	}
 	roots := append([]string{}, m.rootTasks...)
 	if len(roots) == 0 {
 		if m.taskID != "" {
@@ -253,6 +271,15 @@ func (m model) rootTaskIDs() []string {
 		roots = roots[len(roots)-6:]
 	}
 	return roots
+}
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
 }
 
 // loadSubagents fetches the agent tree under the tracked roots. It runs off

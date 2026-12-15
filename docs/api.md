@@ -156,7 +156,7 @@ settings, onlybash restart)`.
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream. |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
-| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. |
+| `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task, or `404` if unknown. |

@@ -164,7 +164,19 @@ func (m model) statusTab() []string {
 	if o.Client != nil {
 		server = o.Client.BaseURL()
 	}
-	session := m.sessionID
+	// The conversation on screen: a session opened from the agents hub is
+	// its own, so /status names it (and its directory and agent), not the
+	// main conversation's.
+	session, agentID, kind := m.sessionID, o.AgentID, "interactive"
+	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
+		session, agentID = e.SessionID, e.AgentID
+		if e.Directory != "" {
+			cwd = e.Directory
+		}
+		if e.HubSession || m.opts.AgentHub {
+			kind = "background job · attached"
+		}
+	}
 	if session == "" {
 		session = "(starts with the first message)"
 	}
@@ -184,18 +196,20 @@ func (m model) statusTab() []string {
 	rows := [][2]string{
 		{"Version", versionLabel(o.Version)},
 		{"Session ID", session},
-		{"Session kind", "interactive"},
+		{"Session kind", kind},
 		{"cwd", cwd},
 		{"Server", server},
-		{"Agent", o.AgentID},
+		{"Agent", agentID},
 		{"Model", o.Model},
 		{"Mode", mode},
 		{"MCP servers", mcpSummary(m.mcpStatus)},
 		{"Skills", fmt.Sprintf("%d · /skills", len(m.skillList))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
-	if m.goal != nil {
-		rows = append(rows, [2]string{"Goal", m.goal.cond})
+	if g, remote := m.shownGoal(); g != nil {
+		rows = append(rows, [2]string{"Goal", g.cond})
+	} else if remote != nil {
+		rows = append(rows, [2]string{"Goal", remote.Condition})
 	}
 	return m.kv(rows)
 }

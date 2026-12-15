@@ -226,8 +226,8 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 	e := m.viewedEntry()
 	sid := m.viewedSessionID()
 	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
-	m.goalViewNote(command)
 	if args == "clear" || args == "off" || args == "stop" {
+		m.goalViewNote(command)
 		local, remote := m.shownGoal()
 		switch {
 		case local != nil:
@@ -261,6 +261,10 @@ func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd 
 		m.viewDrive = nil
 	}
 	m.viewRemote = nil
+	// A new goal starts its own transcript notes: the previous goal's
+	// "✔ Goal achieved" / "not met" lines do not carry over.
+	m.viewNotes = nil
+	m.goalViewNote(command)
 	m.goalViewNote(reply("Goal set: " + args))
 	g := &goalState{cond: args, set: time.Now(), session: sid}
 	m.viewDrive = g

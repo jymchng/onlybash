@@ -123,8 +123,15 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 			titles[s.ID] = s.Title
 			if h := bySession[s.ID]; h != nil {
 				h.Background = s.Background
+				continue
 			}
-			if s.Background && bySession[s.ID] == nil && (directory == "" || s.Workspace == directory || strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))) {
+			// A session with no top-level task in this directory is still a
+			// conversation the operator can open: named ones (ctrl+r, --name)
+			// and background ones are listed, so every session is reachable
+			// from the hub rather than only those that ran here.
+			inScope := directory == "" || s.Workspace == directory ||
+				strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))
+			if s.Background || (s.Title != "" && inScope) {
 				bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Current: s.ID == current, Started: s.CreatedAt}
 				order = append(order, s.ID)
 			}

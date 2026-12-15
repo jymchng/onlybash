@@ -146,3 +146,36 @@ func TestPrintAndBackgroundConflict(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 }
+
+// A named session with no top-level task in this directory is still a
+// conversation the operator can open; `agents --json` used to omit it (and
+// the hub inherited the gap), so it could not be attached at all.
+func TestAgentsJSONListsNamedSessionsWithoutTasks(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/tasks":
+			fmt.Fprint(w, `{"tasks":[]}`)
+		case "/v1/sessions":
+			fmt.Fprint(w, `{"sessions":[
+				{"session_id":"ses_named","title":"Named Empty","workspace":"/a"},
+				{"session_id":"ses_other","title":"Elsewhere","workspace":"/b"},
+				{"session_id":"ses_anon","workspace":"/a"}]}`)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	var out, stderr bytes.Buffer
+	if code := runCLI([]string{"agents", "--json", "--server", server.URL, "--cwd", "/a"}, &out, &stderr); code != 0 {
+		t.Fatalf("agents exited %d: %s", code, stderr.String())
+	}
+	var rows []agentSessionRow
+	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
+		t.Fatalf("agents returned %s (%v)", out.String(), err)
+	}
+	// The named session in this directory lists; another directory's named
+	// session and this directory's unnamed, task-less session do not.
+	if len(rows) != 1 || rows[0].SessionID != "ses_named" || rows[0].Name != "Named Empty" {
+		t.Fatalf("rows = %+v", rows)
+	}
+}
