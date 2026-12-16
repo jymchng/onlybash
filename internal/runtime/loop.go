@@ -271,6 +271,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.Shells.OpenInbox(cfg.Session.ID)
 	}
 	finalize := func(err error) (*Result, error) {
+		if serr := tr.Save(); serr != nil && err == nil {
+			err = fmt.Errorf("runtime: save transcript: %w", serr)
+		}
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
