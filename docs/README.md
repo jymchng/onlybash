@@ -18,6 +18,7 @@
 | [DECISIONS.md](DECISIONS.md) | You are asking "why was it built this way?". |
 | [BRANCHING.md](BRANCHING.md) | You are integrating work or cutting a release. |
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | You are implementing a package and need the contract. |
+| [prds/](prds/README.md) | You are planning performance work: the study (PRD-000) and PRDs 001–007 for a faster TUI. |
 
 ## The idea in one paragraph
 

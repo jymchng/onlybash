@@ -549,3 +549,20 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - `website/README.md`: dropped the “Slogan” badges line and the “**Keep it simple.**” lead-in (badge + description kept).
 - `website/REQUIREMENTS.md`: recorded the removal (no slogan; no “What each tool does” link) and reworded the design note.
 - Verified: `npm ci`, `npm run build`, `npm run lint`, `npx tsc --noEmit` clean; served the built site and confirmed `/`, `/docs`, `/faq`, `/guides`, `/api/markdown/home` contain neither phrase nor a `href="/docs#tools"` link; `npm run links` → 272 internal links across 22 pages all resolve.
+
+### 2026-12-16 — P91: performance study and PRDs for a much faster TUI
+
+- Owner (verbatim, `/goal`): "Write as many PRDs as you require, study the architecture of this repository, the code quality and any performance related matters, write PRDs to implement a much performant coding agent TUI."
+- **Study** (`docs/prds/000-performance-study.md`): read the TUI render/update paths (`app.go` `View`/`layout`/`conversationBody`/`bodyView`/`bodyLines`, `agents_state.go` polling, `agents_view.go`/`agents_replay.go`, `mention.go`, `render.go`), SSE (`internal/api/stream.go`), store (`internal/store/memory.go`, `memory_persist.go`, `postgres.go`), runtime (`loop.go`, `compact.go`, `transcript.go`, `tools_task.go`) and providers (`internal/model/`). Findings F1–F10 ordered by impact.
+- **Baseline measurements** (`evidence/158-performance-probe-baseline.txt`, temporary benchmarks, `-race` off, shared 8-vCPU host): TUI `View` 120x40 plain — 50 blocks 9–18 ms / 6,142 allocs, 200 blocks 41–53 ms / 24,142 allocs, 1,000 blocks 161–220 ms / 9.8 MB / 120,143 allocs; scrolled `Update` 1,000 blocks 290–371 ms / 19 MB; `Memory.ListEvents` at 100k events 1.37–1.64 ms; `Memory.Save` at 10k events ~153–190 ms / ~4.9 MB; `Transcript.Size()` and `Save()` at 1,000 entries 97–170 ms and 136–325 ms. `model` is 12,608 bytes; 82 `m.history =` sites; 20 per-call `newStyles` sites; 250 ms SSE poll; 1.2 s TUI agent poll; 2 s inbox poll; 1 s shell poll.
+- **PRDs written** in `docs/prds/`:
+  - `000-performance-study.md` — architecture/code-quality/performance study and ordered PRD map.
+  - `001-incremental-tui-rendering.md` — block cache with stable mutation sequence, marker expansion at block production, line-span index, separate streaming tail; target < 2 ms and < 100 KB/View at 1,000 blocks.
+  - `002-push-events-and-adaptive-polling.md` — store `WaitEvents` long-poll/wakeup, `/v1/events/stream` task/session notifications for the TUI, adaptive fallback for older daemons, stop idle polling.
+  - `003-store-indexing-and-persistence.md` — per-task event index (binary search + limit before clone), task/session index maps, `ListSubagents`/idempotency lookup, slim/paginated list payloads, incremental autosave and event retention.
+  - `004-runtime-transcript-and-context-cost.md` — O(1) `Size()` from cached entry JSON, O(n) `Prune`, async coalesced saves with sync durability at terminal points, cached prompt/context breakdown, no deep copies in `transcriptMessages`.
+  - `005-true-token-streaming.md` — optional `StreamingProvider.CompleteStream` for Anthropic/Codex/OpenAI, runtime emits `model.delta` as text arrives, coalesced chunks, unchanged event type.
+  - `006-ui-responsiveness-and-off-main-work.md` — move workspace scans off the UI goroutine, cache styles per theme, shrink value-copied `model`, batch multi-rune key bursts.
+  - `007-benchmarks-and-regression-gates.md` — committed benchmark suites, budget tests, CI benchmark smoke, documented budgets.
+- Docs updated: `docs/README.md` links the PRDs; `CHANGELOG.md` [Unreleased]; `REQUIREMENTS.md` P91.
+- Open: implementation of PRD-001…007 (not started; no production code changed); performance probe benchmarks were temporary and removed (committed suites are PRD-007).
