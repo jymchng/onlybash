@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.105] - 2026-12-16
+
 - **Website: removed “What each tool does” and the “Keep it simple.” slogan.** The landing-page tool list no longer links to `/docs#tools`, and the hero, `website/README.md` and badge no longer carry the slogan (P90).
 
 ## [0.8.104] - 2026-12-16
