@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Store indexes, slim listings and cached autosave (PRD-003).** The in-memory store now keeps per-task event, per-session/parent task, and agent-session indexes, an idempotency-key lookup and a per-record JSON cache for saving: `ListEvents` on 100k events went from ~25.7 ms to ~11 µs, `ListTasks` with session filter from ~1.2 ms to ~212 µs, and a second save after one new event no longer re-encodes 10,000 events. `/v1/tasks/{id}/subagents` and idempotent replay use the indexes; Postgres gains idempotent `parent_task_id`/`idempotency_key` columns and indexes. `GET /v1/tasks` and `GET /v1/sessions` accept `slim=true`, `GET /v1/sessions` accepts `project_dir=` and `count=true`. Tests `TestMemoryIndexesMatchBruteForce`, `TestSlimAndCountListings`.
+
 ## [0.8.106] - 2026-12-16
 
 - **Performance study and PRDs for a faster TUI (P91).** Added `docs/prds/000-performance-study.md` (architecture, code-quality and performance findings with baseline measurements in `evidence/158-performance-probe-baseline.txt`) and PRDs 001–007 covering incremental/cached transcript rendering, push events with adaptive polling, indexed store and incremental autosave, transcript byte accounting and bounded persistence, true token streaming, off-main-thread UI work with cached styles, and benchmark/regression gates. No runtime behaviour changed yet.

@@ -126,11 +126,30 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]*core.Session, 0, len(sessions))
 	now := core.Now()
+	project := r.URL.Query().Get("project_dir")
+	prefix := ""
+	if project != "" {
+		prefix = strings.TrimSuffix(project, string(filepath.Separator)) + string(filepath.Separator)
+	}
 	for _, sess := range sessions {
 		if f.AliveOnly && !sess.IsAlive(now) {
 			continue
 		}
+		if project != "" && sess.Workspace != project && !strings.HasPrefix(sess.Workspace, prefix) {
+			continue
+		}
 		out = append(out, sess)
+	}
+	if boolQuery(r, "count", false) {
+		writeJSON(w, http.StatusOK, map[string]int{"count": len(out)})
+		return
+	}
+	if boolQuery(r, "slim", false) {
+		for _, sess := range out {
+			sess.Endpoint = core.Endpoint{}
+			sess.Capabilities = nil
+			sess.Resources = core.Resources{}
+		}
 	}
 	list(w, "sessions", out)
 }
@@ -211,18 +230,11 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "session_id")
 	ctx := r.Context()
-	if all, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{}); err == nil {
-		owned := map[string]bool{}
-		for grew := true; grew; {
-			grew = false
-			for _, t := range all {
-				if !owned[t.ID] && (t.SessionID == id || (t.ParentTaskID != "" && owned[t.ParentTaskID])) {
-					owned[t.ID], grew = true, true
-				}
-			}
-		}
-		for _, t := range all {
-			if owned[t.ID] && !t.State.Terminal() && s.CancelTask != nil {
+	// Collect the session's tasks and their descendants through the store's
+	// parent/session indexes rather than scanning every task.
+	if owned, err := s.sessionTaskTree(ctx, id); err == nil {
+		for _, t := range owned {
+			if !t.State.Terminal() && s.CancelTask != nil {
 				s.CancelTask(t.ID)
 			}
 		}
@@ -452,4 +464,41 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// sessionTaskTree returns the session's tasks and their subagent descendants.
+// It asks the store for each session and then each task's children, so a
+// store with parent indexes does not scan unrelated tasks.
+func (s *Server) sessionTaskTree(ctx context.Context, sessionID string) ([]*core.Task, error) {
+	roots, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*core.Task, 0, len(roots))
+	queue := append([]*core.Task(nil), roots...)
+	seen := make(map[string]bool, len(roots))
+	for _, t := range roots {
+		seen[t.ID] = true
+	}
+	for len(queue) > 0 {
+		t := queue[0]
+		queue = queue[1:]
+		out = append(out, t)
+		var kids []*core.Task
+		if ss, ok := s.deps.Store.(store.SubagentStore); ok {
+			kids, err = ss.ListSubagents(ctx, t.ID, 0)
+		} else {
+			kids, err = s.deps.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: t.ID})
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, k := range kids {
+			if !seen[k.ID] {
+				seen[k.ID] = true
+				queue = append(queue, k)
+			}
+		}
+	}
+	return out, nil
 }

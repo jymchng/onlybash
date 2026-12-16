@@ -30,7 +30,9 @@ type TaskFilter struct {
 	AgentID   string
 	SessionID string
 	State     core.TaskState
-	Limit     int
+	// ParentTaskID narrows to subagent tasks spawned by this task.
+	ParentTaskID string
+	Limit        int
 }
 
 // SessionFilter narrows session listing.
@@ -82,6 +84,19 @@ type SessionStore interface {
 	// ExpireSessions marks sessions whose lease elapsed as offline, returning
 	// the IDs that were expired.
 	ExpireSessions(ctx context.Context, now time.Time) ([]string, error)
+}
+
+// SubagentStore is an optional TaskStore extension for listing a task's
+// direct children without scanning every task. Stores that do not implement
+// it are handled by a fallback list scan.
+type SubagentStore interface {
+	ListSubagents(ctx context.Context, parentTaskID string, limit int) ([]*core.Task, error)
+}
+
+// TaskLookupStore is an optional TaskStore extension for O(1) idempotent
+// replay lookup. Stores that do not implement it fall back to ListTasks.
+type TaskLookupStore interface {
+	FindTaskByIdempotencyKey(ctx context.Context, key string) (*core.Task, error)
 }
 
 // TaskStore manages tasks and their state machine.
