@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.106] - 2026-12-16
+
 - **Performance study and PRDs for a faster TUI (P91).** Added `docs/prds/000-performance-study.md` (architecture, code-quality and performance findings with baseline measurements in `evidence/158-performance-probe-baseline.txt`) and PRDs 001–007 covering incremental/cached transcript rendering, push events with adaptive polling, indexed store and incremental autosave, transcript byte accounting and bounded persistence, true token streaming, off-main-thread UI work with cached styles, and benchmark/regression gates. No runtime behaviour changed yet.
 
 ## [0.8.105] - 2026-12-16
