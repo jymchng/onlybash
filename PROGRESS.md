@@ -540,3 +540,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - **Live check** against an isolated daemon (`/tmp/onlybash-p89`, `ONLYBASH_HOME=/tmp/ob-p89-home`) with the local gateway and a stdio MCP stub (`/tmp/mcp-stub.py`): see `evidence/157-command-mention-picker.txt`.
 - Docs: `docs/tui.md` (`@` and `Tab` rows), `CHANGELOG.md` [Unreleased].
 - Open: none.
+
+### 2026-12-16 — P90: removed “What each tool does” and the “Keep it simple.” slogan from the website
+
+- Owner (verbatim): "Remove: What each tool does from onlybash.uvwx.ai" and mid-turn "Remove: Keep it simple."
+- `website/src/components/sections/simple.tsx`: removed the “What each tool does” link (and its `<p>`) under the paginated tool list; the stale comment mentioning `/docs#tools` updated. The `/docs#tools` section itself is unchanged.
+- `website/src/components/sections/hero.tsx`: removed the `<p>Keep it simple.</p>` microcopy under the hero buttons.
+- `website/README.md`: dropped the “Slogan” badges line and the “**Keep it simple.**” lead-in (badge + description kept).
+- `website/REQUIREMENTS.md`: recorded the removal (no slogan; no “What each tool does” link) and reworded the design note.
+- Verified: `npm ci`, `npm run build`, `npm run lint`, `npx tsc --noEmit` clean; served the built site and confirmed `/`, `/docs`, `/faq`, `/guides`, `/api/markdown/home` contain neither phrase nor a `href="/docs#tools"` link; `npm run links` → 272 internal links across 22 pages all resolve.
