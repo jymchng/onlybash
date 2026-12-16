@@ -167,6 +167,7 @@ type runState struct {
 	turn         int
 	lastStep     string
 	instructions string
+	gitRepo      bool
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
@@ -225,6 +226,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		meter:     NewMeter(exec, startedAt),
 		tools:     e.buildTools(&cfg, ws, tr),
 		callerCtx: callerCtx,
+		gitRepo:   inGitRepo(ws.Workspace),
 	}
 	if len(cfg.MemoryFiles) > 0 {
 		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
@@ -328,7 +330,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// Emergency guard for tiny contexts; the model normally prunes its
 			// own memory via the transcript tool.
 			_ = tr.Prune(cap / 2)
-			_ = tr.Save()
+			tr.SaveAsync()
 			e.emit(&cfg, "memory.updated", map[string]any{"action": "auto_prune", "entries": tr.Len()})
 			system = e.systemPrompt(&cfg, st, now())
 		}
@@ -337,7 +339,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// and a provider client is shared by every agent on it.
 			Model:       agentModel(&cfg),
 			System:      system,
-			Messages:    transcriptMessages(tr),
+			Messages:    tr.ModelMessages(),
 			Tools:       st.tools.schemas(),
 			MaxTokens:   outputCap(&cfg, e.maxTokensPerTurn),
 			Temperature: e.temperature,
@@ -349,7 +351,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// Too long for the model: compact once and retry the turn.
 			if cerr := e.compactRun(runCtx, st, CompactOverflow); cerr == nil {
 				req.System = e.systemPrompt(&cfg, st, now())
-				req.Messages = transcriptMessages(tr)
+				req.Messages = tr.ModelMessages()
 				resp, err = completeCapped(runCtx, cfg.Provider, &req)
 			}
 		}
@@ -394,10 +396,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		} else {
 			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + len(resp.Message.Content))
 		}
+		toolBytes, mcpBytes := st.tools.schemaBytes()
+		// The runtime's breakdown is the request as sent: system prompt,
+		// messages and tools. Providers report the actual billed total.
 		e.emit(&cfg, "context.usage", map[string]any{
 			"context_tokens":     st.contextTokens,
 			"autocompact_tokens": cfg.AutoCompactTokens,
-			"breakdown":          contextBreakdown(&req),
+			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes(), toolBytes, mcpBytes),
 		})
 
 		text := resp.Message.Content
@@ -446,7 +451,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		if len(resp.Message.ToolCalls) == 0 {
 			result.Output = text
-			_ = tr.Save()
+			if err := tr.Save(); err != nil {
+				return finalize(fmt.Errorf("runtime: save transcript: %w", err))
+			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, text, "")
 			e.emit(&cfg, "task.completed", completionPayload(st, text))
@@ -525,9 +532,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				e.deliverUserMessages(&cfg, tr, msgs)
 			}
 		}
-		if err := tr.Save(); err != nil {
-			return finalize(fmt.Errorf("runtime: save transcript: %w", err))
-		}
+		tr.SaveAsync()
 		if stopErr != nil {
 			return finalize(stopErr)
 		}
@@ -539,6 +544,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
 		}
 		if finished {
+			if err := tr.Save(); err != nil {
+				return finalize(fmt.Errorf("runtime: save transcript: %w", err))
+			}
 			_ = e.checkpoint(runCtx, st, "completed")
 			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
 			e.emit(&cfg, "task.completed", completionPayload(st, result.Output))
@@ -616,10 +624,10 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		Budget:         st.meter.Snapshot(now),
 		PermissionMode: effectiveMode(cfg),
 		Model:          agentModel(cfg),
-		GitRepo:        inGitRepo(st.ws.Workspace),
+		GitRepo:        st.gitRepo,
 		Now:            now,
 		ExtraDirs:      cfg.ExtraDirs,
-		Todos:          loadTodos(todoPath(st.ws)),
+		Todos:          st.ws.Todos(),
 	})
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and
@@ -882,23 +890,6 @@ func (e *EngineImpl) transitionTask(cfg *Config, next core.TaskState, output, er
 	if errMsg != "" && next == core.TaskFailed {
 		t.Error = errMsg
 	}
-}
-
-// transcriptMessages converts transcript entries into model messages.
-func transcriptMessages(tr *Transcript) []model.Message {
-	entries := tr.Entries()
-	msgs := make([]model.Message, 0, len(entries))
-	for _, entry := range entries {
-		msg := model.Message{
-			Role:       entry.Role,
-			Content:    entry.Content,
-			ToolCalls:  entry.ToolCalls,
-			ToolCallID: entry.ToolCallID,
-			Name:       entry.Name,
-		}
-		msgs = append(msgs, msg)
-	}
-	return msgs
 }
 
 // resultSummary renders a one-line outcome for a tool call, mirroring the

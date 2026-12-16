@@ -566,3 +566,16 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - `007-benchmarks-and-regression-gates.md` — committed benchmark suites, budget tests, CI benchmark smoke, documented budgets.
 - Docs updated: `docs/README.md` links the PRDs; `CHANGELOG.md` [Unreleased]; `REQUIREMENTS.md` P91.
 - Open: implementation of PRD-001…007 (not started; no production code changed); performance probe benchmarks were temporary and removed (committed suites are PRD-007).
+
+### 2026-12-16 — PRD-004: Transcript byte accounting, cached context costs and coalesced saves
+
+- Implemented `docs/prds/004-runtime-transcript-and-context-cost.md`:
+  - `internal/runtime/transcript.go`: per-entry indented JSON cache (`entryJSON`), O(1) `Size()`/`MessageBytes()`, O(n) `Prune` (entry-size subtraction, single-entry binary search), `ModelMessages()` without deep copies, `SaveAsync()` with coalescing background writer drained by `Save()`, per-transcript write lock so concurrent children persist in parallel.
+  - `internal/runtime/tools.go`: tool registry caches schema JSON sizes (`schemaBytes`), used by `context.usage` breakdown without per-turn marshal.
+  - `internal/runtime/compact.go`: `contextBreakdown` takes cached byte counts; removed per-turn `json.Marshal` of schemas/calls.
+  - `internal/runtime/workspace.go`: `Workspace` caches `todo.json` (`Todos`/`SetTodos`); `todoTool` updates the cache; `baseSystemPrompt` uses cached `GitRepo` (computed once per run from `openRun`), so a turn does no `inGitRepo` stat walk or `todo.json` read.
+  - `internal/runtime/loop.go`: uses `tr.ModelMessages()`, cached `contextBreakdown`, async saves after tool batches and auto-prune, synchronous saves at prompt start and completion/finished durability points; `context.usage` uses the request's actual system prompt length.
+- Tests: `TestTranscriptSizeMatchesMarshal` (cached size/payload byte-identical to `json.MarshalIndent`; after appends, prune, replace), `TestTranscriptConcurrentAppendSize`, `TestTranscriptSaveAsyncCoalescesAndDrains`; targeted `go test -race ./internal/runtime ./internal/server ./internal/tui ./internal/api ./cmd/onlybash` green.
+- Benchmarks (temporary probe, 1,000 entries): `Transcript.Size()` 203 ns/op, 0 allocs (was 97–170 ms); `Transcript.Prune` 24.9 µs/op (was O(n²) marshals); `ModelMessages` 307 µs/op, 1 alloc (no per-entry cloning).
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-004 status → implemented.
+- Open: none for PRD-004.

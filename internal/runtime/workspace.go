@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,6 +27,39 @@ type Workspace struct {
 	Artifact string
 	// Memory is the directory for model-editable working memory.
 	Memory string
+	// todos caches the checklist the todo_write tool last saved, so the
+	// system prompt does not read todo.json from disk on every turn.
+	todosMu     sync.Mutex
+	todos       []TodoItem
+	todosLoaded bool
+}
+
+// Todos returns the run's todo list, loaded from memory/todo.json once.
+func (w *Workspace) Todos() []TodoItem {
+	w.todosMu.Lock()
+	defer w.todosMu.Unlock()
+	if !w.todosLoaded {
+		w.todos = loadTodos(todoPath(w))
+		w.todosLoaded = true
+	}
+	return cloneTodos(w.todos)
+}
+
+// SetTodos replaces the cached list after todo_write saved it.
+func (w *Workspace) SetTodos(todos []TodoItem) {
+	w.todosMu.Lock()
+	defer w.todosMu.Unlock()
+	w.todos = cloneTodos(todos)
+	w.todosLoaded = true
+}
+
+func cloneTodos(in []TodoItem) []TodoItem {
+	if in == nil {
+		return nil
+	}
+	out := make([]TodoItem, len(in))
+	copy(out, in)
+	return out
 }
 
 // NewWorkspace creates the session directory tree and returns its layout.

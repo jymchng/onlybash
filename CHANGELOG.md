@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Runtime performance: O(1) transcript size accounting, O(n) pruning, cached context costs and coalesced saves (PRD-004).** `Transcript.Size()` now returns a cached encoded size (1,000 entries: 97–170 ms → ~200 ns) and `Prune` no longer re-marshals the whole transcript per entry. `ModelMessages` avoids deep-copying entries; tool-schema JSON sizes and the todo/git facts in the system prompt are cached per run instead of re-marshalled/re-read each turn; transcript saves after tool batches coalesce in a background writer, drained synchronously at completion cues (prompt start, finish, completion). Tests `TestTranscriptSizeMatchesMarshal`, `TestTranscriptConcurrentAppendSize`, `TestTranscriptSaveAsyncCoalescesAndDrains`; benchmark baseline in `docs/prds/000-performance-study.md`.
+
 ## [0.8.106] - 2026-12-16
 
 - **Performance study and PRDs for a faster TUI (P91).** Added `docs/prds/000-performance-study.md` (architecture, code-quality and performance findings with baseline measurements in `evidence/158-performance-probe-baseline.txt`) and PRDs 001–007 covering incremental/cached transcript rendering, push events with adaptive polling, indexed store and incremental autosave, transcript byte accounting and bounded persistence, true token streaming, off-main-thread UI work with cached styles, and benchmark/regression gates. No runtime behaviour changed yet.
