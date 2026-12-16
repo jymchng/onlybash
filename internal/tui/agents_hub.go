@@ -87,7 +87,7 @@ type agentHubLoadedMsg struct {
 
 // fetchHubSessions groups top-level tasks by session, newest task first.
 func fetchHubSessions(ctx context.Context, c *client.Client, current string, names map[string]string, directory string) ([]hubSession, error) {
-	tasks, err := c.ListTasks(ctx, nil)
+	tasks, err := c.ListTasks(ctx, map[string]string{"slim": "true"})
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 		}
 	}
 	titles := map[string]string{}
-	if sessions, err := c.ListSessions(ctx, nil); err == nil {
+	if sessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"}); err == nil {
 		for _, s := range sessions {
 			titles[s.ID] = s.Title
 			if h := bySession[s.ID]; h != nil {

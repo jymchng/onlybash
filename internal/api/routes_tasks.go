@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -173,6 +174,13 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, error) {
+	if l, ok := s.deps.Store.(store.TaskLookupStore); ok {
+		t, err := l.FindTaskByIdempotencyKey(ctx, key)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, fmt.Errorf("%w: idempotent task", store.ErrNotFound)
+		}
+		return t, err
+	}
 	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{})
 	if err != nil {
 		return nil, err
@@ -187,10 +195,11 @@ func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, err
 
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	f := store.TaskFilter{
-		AgentID:   r.URL.Query().Get("agent_id"),
-		SessionID: r.URL.Query().Get("session_id"),
-		State:     core.TaskState(r.URL.Query().Get("state")),
-		Limit:     intQuery(r, "limit", 0),
+		AgentID:      r.URL.Query().Get("agent_id"),
+		SessionID:    r.URL.Query().Get("session_id"),
+		State:        core.TaskState(r.URL.Query().Get("state")),
+		ParentTaskID: r.URL.Query().Get("parent_task_id"),
+		Limit:        intQuery(r, "limit", 0),
 	}
 	tasks, err := s.deps.Store.ListTasks(r.Context(), f)
 	if err != nil {
@@ -199,6 +208,11 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	if tasks == nil {
 		tasks = []*core.Task{}
+	}
+	if boolQuery(r, "slim", false) {
+		for _, t := range tasks {
+			t.Result = ""
+		}
 	}
 	list(w, "tasks", tasks)
 }
@@ -312,24 +326,29 @@ func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {
 }
 
 // listTaskSubagents returns the child tasks a task spawned through the `task`
-// tool. The store has no parent filter, so the handler scans the task list and
-// keeps those whose ParentTaskID matches; the parent must exist (404 otherwise).
+// tool. Stores that implement store.SubagentStore answer from a parent index;
+// others use the ParentTaskID filter (which also scans, but only for stores
+// without indexes). The parent must exist (404 otherwise).
 func (s *Server) listTaskSubagents(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
 	if _, err := s.deps.Store.GetTask(r.Context(), id); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	all, err := s.deps.Store.ListTasks(r.Context(), store.TaskFilter{})
+	limit := intQuery(r, "limit", 0)
+	var subs []*core.Task
+	var err error
+	if ss, ok := s.deps.Store.(store.SubagentStore); ok {
+		subs, err = ss.ListSubagents(r.Context(), id, limit)
+	} else {
+		subs, err = s.deps.Store.ListTasks(r.Context(), store.TaskFilter{ParentTaskID: id, Limit: limit})
+	}
 	if err != nil {
 		respondError(w, r, err)
 		return
 	}
-	subs := make([]*core.Task, 0)
-	for _, t := range all {
-		if t.ParentTaskID == id {
-			subs = append(subs, t)
-		}
+	if subs == nil {
+		subs = []*core.Task{}
 	}
 	list(w, "subagents", subs)
 }

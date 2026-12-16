@@ -37,7 +37,7 @@ func (m model) checkInbox() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sid})
+		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sid, "slim": "true"})
 		if err != nil {
 			return nil
 		}

@@ -50,17 +50,25 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
 
 CREATE TABLE IF NOT EXISTS tasks (
-	id            text PRIMARY KEY,
-	agent_id      text NOT NULL DEFAULT '',
-	session_id    text NOT NULL DEFAULT '',
-	state         text NOT NULL DEFAULT '',
-	created_at    timestamptz NOT NULL,
-	version       bigint NOT NULL DEFAULT 0,
-	data          jsonb NOT NULL
+	id              text PRIMARY KEY,
+	agent_id        text NOT NULL DEFAULT '',
+	session_id      text NOT NULL DEFAULT '',
+	parent_task_id  text NOT NULL DEFAULT '',
+	idempotency_key text NOT NULL DEFAULT '',
+	state           text NOT NULL DEFAULT '',
+	created_at      timestamptz NOT NULL,
+	version         bigint NOT NULL DEFAULT 0,
+	data            jsonb NOT NULL
 );
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS parent_task_id text NOT NULL DEFAULT '';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS idempotency_key text NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS tasks_agent_idx ON tasks (agent_id);
 CREATE INDEX IF NOT EXISTS tasks_session_idx ON tasks (session_id);
 CREATE INDEX IF NOT EXISTS tasks_state_idx ON tasks (state);
+CREATE INDEX IF NOT EXISTS tasks_parent_idx ON tasks (parent_task_id);
+CREATE INDEX IF NOT EXISTS tasks_idem_key_idx ON tasks (idempotency_key) WHERE idempotency_key <> '';
+CREATE INDEX IF NOT EXISTS tasks_session_created_idx ON tasks (session_id, created_at, id);
+CREATE INDEX IF NOT EXISTS sessions_created_idx ON sessions (created_at, id);
 
 CREATE TABLE IF NOT EXISTS events (
 	id       text PRIMARY KEY,
@@ -513,9 +521,9 @@ func (p *Postgres) CreateTask(ctx context.Context, t *core.Task) error {
 		return fmt.Errorf("create task: encode: %w", err)
 	}
 	tag, err := p.pool.Exec(ctx,
-		`INSERT INTO tasks (id, agent_id, session_id, state, created_at, version, data)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
-		t.ID, t.AgentID, t.SessionID, string(t.State), t.CreatedAt, t.Version, data)
+		`INSERT INTO tasks (id, agent_id, session_id, parent_task_id, idempotency_key, state, created_at, version, data)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+		t.ID, t.AgentID, t.SessionID, t.ParentTaskID, t.IdempotencyKey, string(t.State), t.CreatedAt, t.Version, data)
 	if err != nil {
 		return fmt.Errorf("create task: %w", err)
 	}
@@ -552,9 +560,9 @@ func (p *Postgres) CompareAndSwapTask(ctx context.Context, t *core.Task, expecte
 		return fmt.Errorf("compare-and-swap task: encode: %w", err)
 	}
 	tag, err := p.pool.Exec(ctx,
-		`UPDATE tasks SET data=$1, state=$2, session_id=$3, version=$4
-		 WHERE id=$5 AND state=$6 AND version=$7`,
-		data, string(next.State), next.SessionID, next.Version, next.ID, string(expectedState), expectedVersion)
+		`UPDATE tasks SET data=$1, state=$2, session_id=$3, parent_task_id=$4, idempotency_key=$5, version=$6
+		 WHERE id=$7 AND state=$8 AND version=$9`,
+		data, string(next.State), next.SessionID, next.ParentTaskID, next.IdempotencyKey, next.Version, next.ID, string(expectedState), expectedVersion)
 	if err != nil {
 		return fmt.Errorf("compare-and-swap task: %w", err)
 	}
@@ -576,9 +584,9 @@ func (p *Postgres) UpdateTask(ctx context.Context, t *core.Task, expectedVersion
 		return fmt.Errorf("update task: encode: %w", err)
 	}
 	tag, err := p.pool.Exec(ctx,
-		`UPDATE tasks SET data=$1, agent_id=$2, session_id=$3, state=$4, version=$5
-		 WHERE id=$6 AND version=$7`,
-		data, next.AgentID, next.SessionID, string(next.State), next.Version, next.ID, expectedVersion)
+		`UPDATE tasks SET data=$1, agent_id=$2, session_id=$3, parent_task_id=$4, idempotency_key=$5, state=$6, version=$7
+		 WHERE id=$8 AND version=$9`,
+		data, next.AgentID, next.SessionID, next.ParentTaskID, next.IdempotencyKey, string(next.State), next.Version, next.ID, expectedVersion)
 	if err != nil {
 		return fmt.Errorf("update task: %w", err)
 	}
@@ -595,9 +603,10 @@ func (p *Postgres) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, e
 		 WHERE ($1::text = '' OR agent_id = $1::text)
 		   AND ($2::text = '' OR session_id = $2::text)
 		   AND ($3::text = '' OR state = $3::text)
+		   AND ($4::text = '' OR parent_task_id = $4::text)
 		 ORDER BY created_at ASC, id ASC
-		 LIMIT $4::bigint`,
-		f.AgentID, f.SessionID, string(f.State), limitOrAll(f.Limit))
+		 LIMIT $5::bigint`,
+		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
@@ -615,6 +624,27 @@ func (p *Postgres) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, e
 		out = append(out, &t)
 	}
 	return out, rows.Err()
+}
+
+// ListSubagents implements SubagentStore: child tasks of parentTaskID in
+// creation order.
+func (p *Postgres) ListSubagents(ctx context.Context, parentTaskID string, limit int) ([]*core.Task, error) {
+	return p.ListTasks(ctx, TaskFilter{ParentTaskID: parentTaskID, Limit: limit})
+}
+
+// FindTaskByIdempotencyKey implements TaskLookupStore in O(1) via the
+// idempotency_key index.
+func (p *Postgres) FindTaskByIdempotencyKey(ctx context.Context, key string) (*core.Task, error) {
+	var data []byte
+	err := p.pool.QueryRow(ctx, `SELECT data FROM tasks WHERE idempotency_key=$1 AND idempotency_key <> '' LIMIT 1`, key).Scan(&data)
+	if err != nil {
+		return nil, notFoundOr("idempotent task", err)
+	}
+	var t core.Task
+	if err := json.Unmarshal(data, &t); err != nil {
+		return nil, fmt.Errorf("find task by idempotency key: decode: %w", err)
+	}
+	return &t, nil
 }
 
 // AppendEvent records an event, assigning a per-task sequence number.
