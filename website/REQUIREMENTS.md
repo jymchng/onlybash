@@ -6,8 +6,12 @@ the owner states a new instruction** — it is the record of what the site must 
 ## Product & content
 
 - Marketing site for OnlyBash, in `./website/`.
-- **Slogan: “Keep it simple.”** OnlyBash has a short, fixed tool set — do not
-  inflate the list. Runtime tools (as of the 2026-12-12 upgrade):
+- **No slogan.** (2026-12-16) The owner asked to remove “Keep it simple.” from
+  the site (hero microcopy and the README), and to remove the “What each tool
+  does” link under the landing-page tools list. Neither appears on the site or
+  in its Markdown exports.
+- OnlyBash has a short, fixed tool set — do not inflate the list. Runtime tools
+  (as of the 2026-12-12 upgrade):
   `bash`, `shell_output`, `kill_shell`, `read`, `write`, `edit`, `transcript`,
   `task`, `send_message`, `ask_user_question`, `exit_plan_mode`, `web_fetch`,
   `web_search`, `skill`, `finish` (guided), plus MCP tools when configured.
@@ -42,7 +46,7 @@ the owner states a new instruction** — it is the record of what the site must 
 - Motion: cpnui `agentic-motion-*` glyphs (heartbeat, tool orbit, trace path,
   token shimmer), cpnui-style reveal and the Typewriter; respect
   `prefers-reduced-motion`.
-- **Keep it simple** applies to the design too: few sections, generous space.
+- Few sections, generous space: the site stays deliberately small.
 - **Nothing may exceed the viewport width at any breakpoint** (verified at
   1440 / 820 / 390 / 320 px, both themes).
 - **No gradient text and no kicker/eyebrow labels above headings.** The second
