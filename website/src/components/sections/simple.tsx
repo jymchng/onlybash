@@ -15,8 +15,7 @@ import {
 /**
  * Every tool an OnlyBash agent can have, taken from
  * internal/runtime/tools.go. Some are conditional; the `when` field says so,
- * so a reader knows why their agent may not show one. What each tool does is
- * one page away on /docs#tools.
+ * so a reader knows why their agent may not show one.
  */
 const tools = [
   { name: "bash", when: "always", glyph: "bash" },
@@ -105,15 +104,6 @@ export function SimpleSection() {
           onPage={setPage}
           label="Tool pages"
         />
-
-        <p className="mt-2 text-center">
-          <a
-            href="/docs#tools"
-            className="inline-flex h-10 items-center text-xs text-foreground underline decoration-foreground/30 underline-offset-2"
-          >
-            What each tool does
-          </a>
-        </p>
       </div>
     </section>
   );

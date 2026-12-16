@@ -67,8 +67,6 @@ export function HeroSection() {
               </LiquidGlassButton>
             </a>
           </motion.div>
-
-          <p className="mt-8 text-sm text-muted">Keep it simple.</p>
         </div>
 
         <motion.div

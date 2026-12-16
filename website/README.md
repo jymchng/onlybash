@@ -34,7 +34,6 @@
   <a href="https://www.npmjs.com"><img alt="npm" src="https://img.shields.io/badge/npm-10-cb3837?logo=npm&logoColor=white"></a>
   <a href="https://vercel.com"><img alt="Deploy on Vercel" src="https://img.shields.io/badge/deploy-Vercel-000000?logo=vercel&logoColor=white"></a>
   <a href="https://playwright.dev"><img alt="Playwright" src="https://img.shields.io/badge/tested_with-Playwright-2ead33?logo=playwright&logoColor=white"></a>
-  <img alt="Slogan" src="https://img.shields.io/badge/slogan-keep_it_simple-1d1d1f">
   <a href="./REQUIREMENTS.md"><img alt="Requirements" src="https://img.shields.io/badge/requirements-recorded-6e6e73"></a>
   <a href="https://github.com/jymchng/onlybash/pulls"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-ff69b4?logo=github"></a>
 </p>
@@ -43,7 +42,7 @@ The marketing site for **OnlyBash** — autonomous agent infrastructure in Go.
 An Agent API over a model-first runtime, wired together by a distributed session
 fabric.
 
-> **Keep it simple.** OnlyBash gives a model a shell and a short tool set —
+> OnlyBash gives a model a shell and a short tool set —
 > **bash** (run now / background), **task** (subagent), **send_message**,
 > **ask_user_question**, **web_search**, **web_fetch** and the rest — plus a
 > sandbox, a metered budget and an editable transcript.
