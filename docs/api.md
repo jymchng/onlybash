@@ -118,7 +118,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=`). |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter. |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -151,7 +151,7 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&limit=`). |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&limit=&slim=`). `slim=true` omits `result`; `parent_task_id` narrows to a task's subagents. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream. |
@@ -159,7 +159,7 @@ settings, onlybash restart)`.
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
-| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task, or `404` if unknown. |
+| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=`), or `404` if unknown. Answered from the store's parent index where available. |
 
 The `task` tool takes `agent_id`, `input`, an optional `description` (a 3-5
 word label shown to the operator) and an optional `wait` (default `true`). A

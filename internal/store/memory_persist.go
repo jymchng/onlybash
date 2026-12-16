@@ -9,6 +9,7 @@ package store
 // under ~/.onlybash/sessions; this keeps the records that point at them.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,20 @@ type memorySnapshot struct {
 	EventSeq    map[string]int64   `json:"event_seq"`
 	Artifacts   []*core.Artifact   `json:"artifacts"`
 	Checkpoints []*core.Checkpoint `json:"checkpoints"`
+}
+
+// rawSnapshot is the encoded form built from cached per-record JSON. It
+// marshals to exactly the memorySnapshot layout.
+type rawSnapshot struct {
+	Version     int               `json:"version"`
+	SavedAt     time.Time         `json:"saved_at"`
+	Agents      []json.RawMessage `json:"agents"`
+	Sessions    []json.RawMessage `json:"sessions"`
+	Tasks       []json.RawMessage `json:"tasks"`
+	Events      []json.RawMessage `json:"events"`
+	EventSeq    map[string]int64  `json:"event_seq"`
+	Artifacts   []json.RawMessage `json:"artifacts"`
+	Checkpoints []json.RawMessage `json:"checkpoints"`
 }
 
 // interruptedError is the error of a task that was running when the daemon
@@ -104,6 +119,8 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, c := range snap.Checkpoints {
 		m.checkpoints[c.ID] = c
 	}
+	m.rebuildIndexesLocked()
+	m.encodeCache = make(map[string]json.RawMessage)
 	m.saved = m.fingerprintLocked()
 }
 
@@ -138,39 +155,155 @@ func (m *Memory) Save() error {
 		return nil
 	}
 	terminal := make(map[string]bool, len(m.tasks))
-	snap := memorySnapshot{Version: snapshotVersion, SavedAt: time.Now().UTC(), EventSeq: make(map[string]int64, len(m.eventSeq))}
+	// Copy the record pointer sets under the lock; records are replaced, not
+	// mutated, so encoding them after the unlock is safe. Encoded JSON is
+	// cached per record version, so an autosave after a few event appends
+	// only marshals those events, not the whole store.
+	agents := make([]*core.Agent, 0, len(m.agents))
 	for _, a := range m.agents {
-		snap.Agents = append(snap.Agents, a)
+		agents = append(agents, a)
 	}
+	sessions := make([]*core.Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		snap.Sessions = append(snap.Sessions, s)
+		sessions = append(sessions, s)
 	}
+	tasks := make([]*core.Task, 0, len(m.tasks))
 	for _, t := range m.tasks {
-		snap.Tasks = append(snap.Tasks, t)
+		tasks = append(tasks, t)
 		terminal[t.ID] = t.State.Terminal()
 	}
+	events := make([]*core.Event, 0, len(m.events))
 	for _, e := range m.events {
 		// A finished task's streamed text is in its result; the deltas
 		// only drew the live answer.
 		if e.Type == "model.delta" && terminal[e.TaskID] {
 			continue
 		}
-		snap.Events = append(snap.Events, e)
+		events = append(events, e)
 	}
-	for k, v := range m.eventSeq {
-		snap.EventSeq[k] = v
-	}
+	artifacts := make([]*core.Artifact, 0, len(m.artifacts))
 	for _, a := range m.artifacts {
-		snap.Artifacts = append(snap.Artifacts, a)
+		artifacts = append(artifacts, a)
 	}
+	checkpoints := make([]*core.Checkpoint, 0, len(m.checkpoints))
 	for _, c := range m.checkpoints {
-		snap.Checkpoints = append(snap.Checkpoints, c)
+		checkpoints = append(checkpoints, c)
 	}
-	data, err := json.Marshal(snap)
+	eventSeq := make(map[string]int64, len(m.eventSeq))
+	for k, v := range m.eventSeq {
+		eventSeq[k] = v
+	}
 	m.mu.RUnlock()
+
+	m.encodeMu.Lock()
+	cache := m.encodeCache
+	if cache == nil {
+		cache = make(map[string]json.RawMessage)
+	}
+	next := make(map[string]json.RawMessage, len(agents)+len(sessions)+len(tasks)+len(events)+16)
+	enc := func(key string, v any) (json.RawMessage, error) {
+		if raw, ok := cache[key]; ok {
+			next[key] = raw
+			return raw, nil
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		next[key] = raw
+		return raw, nil
+	}
+	var buf bytes.Buffer
+	buf.WriteString(`{"version":1,"saved_at":`)
+	savedAt, err := json.Marshal(time.Now().UTC())
 	if err != nil {
+		m.encodeMu.Unlock()
 		return err
 	}
+	buf.Write(savedAt)
+	writeArray := func(name string, raws []json.RawMessage) {
+		buf.WriteString(`,"`)
+		buf.WriteString(name)
+		buf.WriteString(`":[`)
+		for i, raw := range raws {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			buf.Write(raw)
+		}
+		buf.WriteByte(']')
+	}
+	var raws []json.RawMessage
+	for _, a := range agents {
+		raw, e := enc("a:"+a.ID+":"+itoa(a.Version), a)
+		if e != nil {
+			m.encodeMu.Unlock()
+			return e
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("agents", raws)
+	raws = raws[:0]
+	for _, se := range sessions {
+		raw, e := enc("s:"+se.ID+":"+itoa(se.Version), se)
+		if e != nil {
+			m.encodeMu.Unlock()
+			return e
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("sessions", raws)
+	raws = raws[:0]
+	for _, t := range tasks {
+		raw, e := enc("t:"+t.ID+":"+itoa(t.Version), t)
+		if e != nil {
+			m.encodeMu.Unlock()
+			return e
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("tasks", raws)
+	raws = raws[:0]
+	for _, e := range events {
+		raw, e2 := enc("e:"+e.ID+":"+itoa(e.Seq), e)
+		if e2 != nil {
+			m.encodeMu.Unlock()
+			return e2
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("events", raws)
+	buf.WriteString(`,"event_seq":`)
+	seqJSON, err := json.Marshal(eventSeq)
+	if err != nil {
+		m.encodeMu.Unlock()
+		return err
+	}
+	buf.Write(seqJSON)
+	raws = raws[:0]
+	for _, a := range artifacts {
+		raw, e := json.Marshal(a)
+		if e != nil {
+			m.encodeMu.Unlock()
+			return e
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("artifacts", raws)
+	raws = raws[:0]
+	for _, c := range checkpoints {
+		raw, e := json.Marshal(c)
+		if e != nil {
+			m.encodeMu.Unlock()
+			return e
+		}
+		raws = append(raws, raw)
+	}
+	writeArray("checkpoints", raws)
+	buf.WriteByte('}')
+	m.encodeCache = next
+	m.encodeMu.Unlock()
+	data := buf.Bytes()
 	if err := writeFileAtomic(m.path, data); err != nil {
 		return err
 	}
@@ -178,6 +311,28 @@ func (m *Memory) Save() error {
 	m.saved = print
 	m.mu.Unlock()
 	return nil
+}
+
+func itoa(v int64) string {
+	if v == 0 {
+		return "0"
+	}
+	var buf [20]byte
+	i := len(buf)
+	neg := v < 0
+	if neg {
+		v = -v
+	}
+	for v > 0 {
+		i--
+		buf[i] = byte('0' + v%10)
+		v /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
 }
 
 // StartAutosave saves the store every interval while it changes, until ctx

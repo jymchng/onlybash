@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"sync"
@@ -17,15 +18,23 @@ import (
 type Memory struct {
 	mu sync.RWMutex
 
-	agents      map[string]*core.Agent
-	sessions    map[string]*core.Session
-	tasks       map[string]*core.Task
-	events      []*core.Event
-	eventSeq    map[string]int64
-	artifacts   map[string]*core.Artifact
-	checkpoints map[string]*core.Checkpoint
-	approvals   map[string]*core.Approval
-	idempotency map[string]time.Time
+	agents   map[string]*core.Agent
+	sessions map[string]*core.Session
+	tasks    map[string]*core.Task
+	events   []*core.Event
+	// Indexes: eventsByTask is per-task ordered by Seq, tasksBySession and
+	// tasksByParent narrow ListTasks, taskByKey answers idempotent replay in
+	// O(1), sessionsByAgent narrows ListSessions.
+	eventsByTask    map[string][]*core.Event
+	tasksBySession  map[string]map[string]bool
+	tasksByParent   map[string]map[string]bool
+	taskByKey       map[string]string
+	sessionsByAgent map[string]map[string]bool
+	eventSeq        map[string]int64
+	artifacts       map[string]*core.Artifact
+	checkpoints     map[string]*core.Checkpoint
+	approvals       map[string]*core.Approval
+	idempotency     map[string]time.Time
 
 	closed bool
 
@@ -34,6 +43,10 @@ type Memory struct {
 	path  string
 	saved string
 	save  sync.Mutex
+
+	// encodeMu guards encodeCache, the per-record JSON cache used by Save.
+	encodeMu    sync.Mutex
+	encodeCache map[string]json.RawMessage
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -72,6 +85,114 @@ func (m *Memory) initLocked() {
 	}
 	if m.idempotency == nil {
 		m.idempotency = make(map[string]time.Time)
+	}
+	if m.eventsByTask == nil {
+		m.eventsByTask = make(map[string][]*core.Event)
+	}
+	if m.tasksBySession == nil {
+		m.tasksBySession = make(map[string]map[string]bool)
+	}
+	if m.tasksByParent == nil {
+		m.tasksByParent = make(map[string]map[string]bool)
+	}
+	if m.taskByKey == nil {
+		m.taskByKey = make(map[string]string)
+	}
+	if m.sessionsByAgent == nil {
+		m.sessionsByAgent = make(map[string]map[string]bool)
+	}
+	if m.encodeCache == nil {
+		m.encodeCache = make(map[string]json.RawMessage)
+	}
+}
+
+// invalidateEncodeLocked drops cached encoded JSON for one record prefix so
+// a concurrent Save cannot keep an old version forever. Hold mu.
+func (m *Memory) invalidateEncodeLocked(prefix string) {
+	m.encodeMu.Lock()
+	for k := range m.encodeCache {
+		if len(k) >= len(prefix) && k[:len(prefix)] == prefix {
+			delete(m.encodeCache, k)
+		}
+	}
+	m.encodeMu.Unlock()
+}
+
+// indexEventLocked adds an event to its per-task slice. Events arrive in
+// non-decreasing Seq order per task, so the slice stays sorted.
+func (m *Memory) indexEventLocked(e *core.Event) {
+	m.initLocked()
+	m.eventsByTask[e.TaskID] = append(m.eventsByTask[e.TaskID], e)
+}
+
+// indexTaskLocked records a task's secondary index entries (session, parent,
+// idempotency key). Call after m.tasks[id] is set.
+func (m *Memory) indexTaskLocked(t *core.Task) {
+	m.initLocked()
+	if t.SessionID != "" {
+		set := m.tasksBySession[t.SessionID]
+		if set == nil {
+			set = make(map[string]bool)
+			m.tasksBySession[t.SessionID] = set
+		}
+		set[t.ID] = true
+	}
+	if t.ParentTaskID != "" {
+		set := m.tasksByParent[t.ParentTaskID]
+		if set == nil {
+			set = make(map[string]bool)
+			m.tasksByParent[t.ParentTaskID] = set
+		}
+		set[t.ID] = true
+	}
+	if t.IdempotencyKey != "" {
+		if old, ok := m.taskByKey[t.IdempotencyKey]; !ok || old == t.ID {
+			m.taskByKey[t.IdempotencyKey] = t.ID
+		}
+	}
+}
+
+func (m *Memory) unindexTaskLocked(t *core.Task) {
+	if t == nil {
+		return
+	}
+	if t.SessionID != "" {
+		delete(m.tasksBySession[t.SessionID], t.ID)
+	}
+	if t.ParentTaskID != "" {
+		delete(m.tasksByParent[t.ParentTaskID], t.ID)
+	}
+	if t.IdempotencyKey != "" && m.taskByKey[t.IdempotencyKey] == t.ID {
+		delete(m.taskByKey, t.IdempotencyKey)
+	}
+}
+
+func (m *Memory) indexSessionLocked(s *core.Session) {
+	m.initLocked()
+	if s.AgentID != "" {
+		set := m.sessionsByAgent[s.AgentID]
+		if set == nil {
+			set = make(map[string]bool)
+			m.sessionsByAgent[s.AgentID] = set
+		}
+		set[s.ID] = true
+	}
+}
+
+func (m *Memory) rebuildIndexesLocked() {
+	m.eventsByTask = make(map[string][]*core.Event)
+	for _, e := range m.events {
+		m.indexEventLocked(e)
+	}
+	m.tasksBySession = make(map[string]map[string]bool)
+	m.tasksByParent = make(map[string]map[string]bool)
+	m.taskByKey = make(map[string]string)
+	for _, t := range m.tasks {
+		m.indexTaskLocked(t)
+	}
+	m.sessionsByAgent = make(map[string]map[string]bool)
+	for _, s := range m.sessions {
+		m.indexSessionLocked(s)
 	}
 }
 
@@ -117,6 +238,7 @@ func (m *Memory) CreateAgent(ctx context.Context, a *core.Agent) error {
 		return fmt.Errorf("agent %s already exists: %w", a.ID, ErrConflict)
 	}
 	m.agents[a.ID] = cloneAgent(a)
+	m.invalidateEncodeLocked("a:" + a.ID + ":")
 	return nil
 }
 
@@ -154,6 +276,7 @@ func (m *Memory) UpdateAgent(ctx context.Context, a *core.Agent, expectedVersion
 	next := cloneAgent(a)
 	next.Version = expectedVersion + 1
 	m.agents[a.ID] = next
+	m.invalidateEncodeLocked("a:" + a.ID + ":")
 	return nil
 }
 
@@ -168,6 +291,7 @@ func (m *Memory) DeleteAgent(ctx context.Context, id string) error {
 		return fmt.Errorf("agent %s: %w", id, ErrNotFound)
 	}
 	delete(m.agents, id)
+	m.invalidateEncodeLocked("a:" + id + ":")
 	return nil
 }
 
@@ -215,6 +339,8 @@ func (m *Memory) CreateSession(ctx context.Context, s *core.Session) error {
 		return fmt.Errorf("session %s already exists: %w", s.ID, ErrConflict)
 	}
 	m.sessions[s.ID] = cloneSession(s)
+	m.indexSessionLocked(m.sessions[s.ID])
+	m.invalidateEncodeLocked("s:" + s.ID + ":")
 	return nil
 }
 
@@ -252,6 +378,8 @@ func (m *Memory) UpdateSession(ctx context.Context, s *core.Session, expectedVer
 	next := cloneSession(s)
 	next.Version = expectedVersion + 1
 	m.sessions[s.ID] = next
+	m.indexSessionLocked(next)
+	m.invalidateEncodeLocked("s:" + s.ID + ":")
 	return nil
 }
 
@@ -272,6 +400,8 @@ func (m *Memory) HeartbeatSession(ctx context.Context, id string, at time.Time, 
 	next.UpdatedAt = at
 	next.Version++
 	m.sessions[id] = next
+	m.indexSessionLocked(next)
+	m.invalidateEncodeLocked("s:" + id + ":")
 	return nil
 }
 
@@ -282,10 +412,13 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.sessions[id]; !ok {
+	if s, ok := m.sessions[id]; !ok {
 		return fmt.Errorf("session %s: %w", id, ErrNotFound)
+	} else if s.AgentID != "" {
+		delete(m.sessionsByAgent[s.AgentID], id)
 	}
 	delete(m.sessions, id)
+	m.invalidateEncodeLocked("s:" + id + ":")
 	return nil
 }
 
@@ -350,6 +483,10 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			delete(m.approvals, aid)
 		}
 	}
+	m.rebuildIndexesLocked()
+	m.encodeMu.Lock()
+	m.encodeCache = make(map[string]json.RawMessage)
+	m.encodeMu.Unlock()
 	sort.Strings(removed)
 	return removed, nil
 }
@@ -362,8 +499,21 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 	now := time.Now().UTC()
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make([]*core.Session, 0, len(m.sessions))
-	for _, s := range m.sessions {
+	var candidates []*core.Session
+	if f.AgentID != "" {
+		for id := range m.sessionsByAgent[f.AgentID] {
+			if s, ok := m.sessions[id]; ok {
+				candidates = append(candidates, s)
+			}
+		}
+	} else {
+		candidates = make([]*core.Session, 0, len(m.sessions))
+		for _, s := range m.sessions {
+			candidates = append(candidates, s)
+		}
+	}
+	out := make([]*core.Session, 0, len(candidates))
+	for _, s := range candidates {
 		if f.AgentID != "" && s.AgentID != f.AgentID {
 			continue
 		}
@@ -408,6 +558,8 @@ func (m *Memory) ExpireSessions(ctx context.Context, now time.Time) ([]string, e
 		next.UpdatedAt = now
 		next.Version++
 		m.sessions[id] = next
+		m.indexSessionLocked(next)
+		m.invalidateEncodeLocked("s:" + id + ":")
 		expired = append(expired, id)
 	}
 	sort.Strings(expired)
@@ -432,6 +584,8 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 		return fmt.Errorf("task %s already exists: %w", t.ID, ErrConflict)
 	}
 	m.tasks[t.ID] = cloneTask(t)
+	m.indexTaskLocked(m.tasks[t.ID])
+	m.invalidateEncodeLocked("t:" + t.ID + ":")
 	return nil
 }
 
@@ -471,7 +625,10 @@ func (m *Memory) CompareAndSwapTask(ctx context.Context, t *core.Task, expectedS
 	}
 	next := cloneTask(t)
 	next.Version = expectedVersion + 1
+	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
+	m.indexTaskLocked(next)
+	m.invalidateEncodeLocked("t:" + t.ID + ":")
 	return nil
 }
 
@@ -494,7 +651,10 @@ func (m *Memory) UpdateTask(ctx context.Context, t *core.Task, expectedVersion i
 	}
 	next := cloneTask(t)
 	next.Version = expectedVersion + 1
+	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
+	m.indexTaskLocked(next)
+	m.invalidateEncodeLocked("t:" + t.ID + ":")
 	return nil
 }
 
@@ -505,12 +665,35 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make([]*core.Task, 0, len(m.tasks))
-	for _, t := range m.tasks {
+	var candidates []*core.Task
+	switch {
+	case f.ParentTaskID != "":
+		for id := range m.tasksByParent[f.ParentTaskID] {
+			if t, ok := m.tasks[id]; ok {
+				candidates = append(candidates, t)
+			}
+		}
+	case f.SessionID != "":
+		for id := range m.tasksBySession[f.SessionID] {
+			if t, ok := m.tasks[id]; ok {
+				candidates = append(candidates, t)
+			}
+		}
+	default:
+		candidates = make([]*core.Task, 0, len(m.tasks))
+		for _, t := range m.tasks {
+			candidates = append(candidates, t)
+		}
+	}
+	out := make([]*core.Task, 0, len(candidates))
+	for _, t := range candidates {
 		if f.AgentID != "" && t.AgentID != f.AgentID {
 			continue
 		}
 		if f.SessionID != "" && t.SessionID != f.SessionID {
+			continue
+		}
+		if f.ParentTaskID != "" && t.ParentTaskID != f.ParentTaskID {
 			continue
 		}
 		if f.State != "" && t.State != f.State {
@@ -550,6 +733,7 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 	cp.Seq = next
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
+	m.indexEventLocked(cp)
 	return nil
 }
 
@@ -560,16 +744,18 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make([]*core.Event, 0)
-	for _, e := range m.events {
-		if e.TaskID != taskID || e.Seq <= afterSeq {
-			continue
-		}
-		out = append(out, cloneEvent(e))
+	all := m.eventsByTask[taskID]
+	i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
+	if i == len(all) {
+		return []*core.Event{}, nil
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+	end := len(all)
+	if limit > 0 && end-i > limit {
+		end = i + limit
+	}
+	out := make([]*core.Event, 0, end-i)
+	for _, e := range all[i:end] {
+		out = append(out, cloneEvent(e))
 	}
 	return out, nil
 }
@@ -811,6 +997,30 @@ func (m *Memory) ClaimIdempotency(ctx context.Context, key string, ttl time.Dura
 	}
 	m.idempotency[key] = now.Add(ttl)
 	return true, nil
+}
+
+// ListSubagents implements SubagentStore: child tasks of parentTaskID in
+// creation order, without scanning unrelated tasks.
+func (m *Memory) ListSubagents(ctx context.Context, parentTaskID string, limit int) ([]*core.Task, error) {
+	return m.ListTasks(ctx, TaskFilter{ParentTaskID: parentTaskID, Limit: limit})
+}
+
+// FindTaskByIdempotencyKey implements TaskLookupStore in O(1).
+func (m *Memory) FindTaskByIdempotencyKey(ctx context.Context, key string) (*core.Task, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	id, ok := m.taskByKey[key]
+	if !ok {
+		return nil, fmt.Errorf("idempotent task: %w", ErrNotFound)
+	}
+	t, ok := m.tasks[id]
+	if !ok {
+		return nil, fmt.Errorf("idempotent task: %w", ErrNotFound)
+	}
+	return cloneTask(t), nil
 }
 
 // ErrInvalidArgument is returned when a store operation receives a nil or

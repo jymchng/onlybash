@@ -567,6 +567,20 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Docs updated: `docs/README.md` links the PRDs; `CHANGELOG.md` [Unreleased]; `REQUIREMENTS.md` P91.
 - Open: implementation of PRD-001…007 (not started; no production code changed); performance probe benchmarks were temporary and removed (committed suites are PRD-007).
 
+### 2026-12-16 — PRD-003: Indexed store, paginated/slim lists, incremental autosave
+
+- Implemented `docs/prds/003-store-indexing-and-persistence.md`:
+  - `internal/store/memory.go`: per-task ordered event index (`eventsByTask` — `ListEvents` binary-searches `afterSeq` and clones only the window up to `limit`), `tasksBySession`/`tasksByParent` (ListTasks narrows by index and clones only matches), `taskByKey` + `FindTaskByIdempotencyKey`, `sessionsByAgent` index; indexes restored on load, rebuilt on `PurgeSession`; mutation helpers keep them consistent and invalidate per-record encode-cache entries.
+  - `internal/store/store.go`: `TaskFilter.ParentTaskID`; optional `SubagentStore` (`ListSubagents`) and `TaskLookupStore` (`FindTaskByIdempotencyKey`) so other stores keep compiling.
+  - `internal/store/memory_persist.go`: `Save` builds the snapshot JSON from per-record cached encoding keyed by ID+Version, unions events, writes atomically; second save after one event append encodes one record instead of all 10k.
+  - `internal/store/postgres.go`: idempotent `ALTER TABLE` + `parent_task_id`/`idempotency_key` columns and indexes (`tasks_parent_idx`, partial `tasks_idem_key_idx`, keyset indexes), `ListSubagents`, `FindTaskByIdempotencyKey`; `ListTasks` honours `ParentTaskID`.
+  - `internal/api/routes_tasks.go`: `/subagents` uses `SubagentStore`/filter (no full scan); idempotent replay uses `TaskLookupStore`; `GET /v1/tasks?parent_task_id=&slim=true`.
+  - `internal/api/routes_sessions.go`: delete collects the task tree through per-session/per-parent lookups instead of `ListTasks(nil)`; `GET /v1/sessions?project_dir=&count=true&slim=true`.
+  - `internal/tui/agents_hub.go`/`inbox.go`: list calls request `slim=true`.
+- Tests: `TestMemoryIndexesMatchBruteForce` (indexes vs brute force across tasks/sessions/events/purge), `TestSlimAndCountListings` (API options); `go test -race ./internal/store ./internal/api` green; targeted `./internal/tui` green. Note: `internal/server` `TestDelegatorConcurrentChildrenRunInParallel` is timing-flaky on this overloaded host (fails on unmodified `dev` too; not related).
+- Benchmarks (before → after, 100k events / 10k tasks): `ListEvents` 25.7 ms → 11.4 µs (2.25k×, allocs 159 → 31); `ListTasks` session filter+limit 1.20 ms → 212 µs; `AppendEvent` ~1.46 µs.
+- Docs: `docs/api.md` list options updated; `CHANGELOG.md` [Unreleased]; PRD-003 status → implemented.
+- Open: none for PRD-003.
 ### 2026-12-16 — PRD-004: Transcript byte accounting, cached context costs and coalesced saves
 
 - Implemented `docs/prds/004-runtime-transcript-and-context-cost.md`:

@@ -1,6 +1,6 @@
 # PRD-003: Indexed store, paginated lists, incremental autosave
 
-Status: proposed · Depends on: — · Enables: 002
+Status: implemented · Depends on: — · Enables: 002
 
 ## Problem
 
