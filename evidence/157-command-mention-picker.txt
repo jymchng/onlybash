@@ -1,0 +1,58 @@
+`/<command> @<mention>` opens the mention picker; files, repositories and MCP servers are matched — live evidence for P89
+
+Claude Code 2.1.347 probed in tmux (/tmp/cc-mprobe, a git repo workspace):
+  $ /compact @  -> mention popup after the command's space:
+      + main.go
+      + README.md
+      + .git/
+      + sub/
+      * claude (agent)
+      * claude-code-guide (agent)
+      ...
+  $ /goal @     -> the same mention popup after /goal (command stays in front).
+
+OnlyBash live run:
+  Build: go build -o /tmp/onlybash-p89 ./cmd/onlybash
+  Isolated daemon: ONLYBASH_HOME=/tmp/ob-p89-home, workspace /tmp/ob-p89-ws
+    (git repo with nested git repos api/ and webapp/, README.md,
+     settings.json with gateway provider + mcpServers.github = python3 /tmp/mcp-stub.py)
+  GET /v1/mcp -> github: state connected, tools [create_issue, list_prs]
+  TUI in tmux (120x40) via /tmp/ob-p89-home/run-tui.sh
+
+1. Typed `/goal @` — the mention picker opened right after the command and listed
+   repositories, the MCP server, and workspace files:
+     ❯ @ob-p89-ws          repository · /tmp/ob-p89-ws
+       @api                repository · /tmp/ob-p89-ws/api
+       @webapp             repository · /tmp/ob-p89-ws/webapp
+       @github             MCP server · connected · 2 tools
+       @README.md          file
+       @api/main.go        file
+       @webapp/index.html  file
+     ❯ /goal @
+2. Typed `web` — filtered to the repository and its file:
+     ❯ @webapp             repository · /tmp/ob-p89-ws/webapp
+       @webapp/index.html  file
+     ❯ /goal @web
+3. Pressed Enter — accepted only the repository token:
+     ❯ /goal @webapp
+4. Typed `/goal @git` and pressed Tab — accepted the MCP server:
+     ❯ /goal @github
+5. Typed `/compact @main` and pressed Enter — accepted the workspace file:
+     ❯ /compact @api/main.go
+6. Typed `hi @` — the same picker opens mid-sentence; `a@b` opens nothing (email).
+
+Automated tests (go test ./internal/tui -count=1 -run 'TestMention|TestCommandThen|TestWorkspaceRepos' -v):
+=== RUN   TestMentionTargetsIncludeRepositoriesAndMCPServers
+=== RUN   TestCommandThenMentionOpensPicker
+--- PASS: TestCommandThenMentionOpensPicker (0.00s)
+=== RUN   TestWorkspaceRepos
+--- PASS: TestMentionTargetsIncludeRepositoriesAndMCPServers (0.00s)
+--- PASS: TestWorkspaceRepos (0.00s)
+PASS
+ok  	github.com/jymchng/onlybash/internal/tui	0.184s
+
+Files: internal/tui/mention.go (workspaceRepos, isRepoRoot, nearestRepoRoot,
+repoMentionName; MCP server and repository rows in mentionTargets),
+internal/tui/app.go (Tab accepts a mention; repos refreshed on agentsLoadedMsg),
+internal/tui/turn_cmds.go (repos refreshed by /add-dir),
+internal/tui/mention_picker_test.go.

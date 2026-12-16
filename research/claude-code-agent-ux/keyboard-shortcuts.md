@@ -62,3 +62,6 @@ No new binding conflicts with an existing EVRA key. `ctrl+s` (the old
 | --- | --- | --- |
 | Composer, `/` opening a word anywhere | `Tab` / `Right` (on ghost) | Accept the highlighted command, replacing only the `/token`; mid-prompt keeps the words around it (COMP-15; probed 2.1.347) |
 | Whole-draft command name + space | — | Dim argument hint follows the prompt (`/goal  [<condition> | clear]`, `/deploy  [env]`); clears on the first argument character (COMP-16; probed 2.1.347) |
+
+| Composer | `/compact @`, `/goal @` | mention picker after a command; `@` then filter, `Enter` / `Tab` accept | O (2.1.347 probe) |
+| Composer | `Tab` | also accepts the highlighted `@` mention | O |
