@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -114,9 +113,6 @@ func Compact(ctx context.Context, p model.Provider, modelName string, tr *Transc
 		content += continueDirective
 	}
 	if err := tr.Replace([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}); err != nil {
-		return nil, err
-	}
-	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("compact: save transcript: %w", err)
 	}
 	res.TokensAfter = EstimateTokens(tr.Size())
@@ -197,29 +193,14 @@ func isContextOverflow(err error) bool {
 
 // contextBreakdown estimates, from their size, how the request's context
 // splits into the system prompt, built-in tools, MCP tools and messages
-// (for /context; providers report only the total).
-func contextBreakdown(req *model.Request) map[string]int {
-	tools, mcpTools := 0, 0
-	for _, t := range req.Tools {
-		b, _ := json.Marshal(t)
-		if strings.HasPrefix(t.Name, "mcp__") {
-			mcpTools += len(b)
-		} else {
-			tools += len(b)
-		}
-	}
-	messages := 0
-	for _, m := range req.Messages {
-		messages += len(m.Content)
-		for _, c := range m.ToolCalls {
-			b, _ := json.Marshal(c)
-			messages += len(b)
-		}
-	}
+// (for /context; providers report only the total). Sizes are cached by the
+// caller: the system prompt length, transcript.MessageBytes() and the
+// pre-marshalled tool schema bytes.
+func contextBreakdown(systemBytes, messagesBytes, toolBytes, mcpToolBytes int) map[string]int {
 	return map[string]int{
-		"system_prompt": EstimateTokens(len(req.System)),
-		"tools":         EstimateTokens(tools),
-		"mcp_tools":     EstimateTokens(mcpTools),
-		"messages":      EstimateTokens(messages),
+		"system_prompt": EstimateTokens(systemBytes),
+		"tools":         EstimateTokens(toolBytes),
+		"mcp_tools":     EstimateTokens(mcpToolBytes),
+		"messages":      EstimateTokens(messagesBytes),
 	}
 }

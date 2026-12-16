@@ -109,10 +109,13 @@ type tool struct {
 type toolRegistry struct {
 	tools map[string]tool
 	order []string
+	// schemaLen caches each registered schema's JSON-encoded byte size, so
+	// context accounting never re-marshals tools per turn.
+	schemaLen map[string]int
 }
 
 func newToolRegistry() *toolRegistry {
-	return &toolRegistry{tools: make(map[string]tool)}
+	return &toolRegistry{tools: make(map[string]tool), schemaLen: make(map[string]int)}
 }
 
 func (r *toolRegistry) register(t tool) {
@@ -120,6 +123,11 @@ func (r *toolRegistry) register(t tool) {
 		r.order = append(r.order, t.schema.Name)
 	}
 	r.tools[t.schema.Name] = t
+	if b, err := json.Marshal(t.schema); err == nil {
+		r.schemaLen[t.schema.Name] = len(b)
+	} else {
+		delete(r.schemaLen, t.schema.Name)
+	}
 }
 
 // pin moves name to the front of the schema order, so a small model sees the
@@ -141,6 +149,7 @@ func (r *toolRegistry) pin(name string) {
 // remove drops a tool, so the model never sees it.
 func (r *toolRegistry) remove(name string) {
 	delete(r.tools, name)
+	delete(r.schemaLen, name)
 	for i, n := range r.order {
 		if n == name {
 			r.order = append(r.order[:i], r.order[i+1:]...)
@@ -155,6 +164,23 @@ func (r *toolRegistry) has(name string) bool {
 }
 
 // schemas returns tool schemas in registration order.
+// schemaBytes returns the total JSON-encoded bytes of built-in and MCP tool
+// schemas (names beginning "mcp__"), cached from registration.
+func (r *toolRegistry) schemaBytes() (tools, mcpTools int) {
+	for _, name := range r.order {
+		if _, ok := r.tools[name]; !ok {
+			continue
+		}
+		n := r.schemaLen[name]
+		if strings.HasPrefix(name, "mcp__") {
+			mcpTools += n
+		} else {
+			tools += n
+		}
+	}
+	return tools, mcpTools
+}
+
 func (r *toolRegistry) schemas() []model.ToolSchema {
 	out := make([]model.ToolSchema, 0, len(r.order))
 	for _, name := range r.order {
