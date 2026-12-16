@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.104] - 2026-12-16
+
 - **`/<command> @<mention>` opens the mention picker, and files, repositories and MCP servers can be matched (P89).** Typing `@` after a slash command (`/goal @repo`, `/compact @main.go`) — or anywhere in a sentence — opens the picker; `Enter` or `Tab` inserts `@token `. Alongside agents and workspace files, the picker now lists git repositories (the workspace's own repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, with same-named repositories disambiguated as `@parent/name`) and the configured MCP servers with their live state and tool count. Tests `TestMentionTargetsIncludeRepositoriesAndMCPServers`, `TestCommandThenMentionOpensPicker`, `TestWorkspaceRepos`; live probe of Claude Code 2.1.347 (`/compact @`, `/goal @`) in `evidence/157-command-mention-picker.txt`.
 
 ## [0.8.103] - 2026-12-15
