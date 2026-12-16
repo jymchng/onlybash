@@ -3,9 +3,13 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // ssePollInterval is how often the stream polls the store for new events.
@@ -44,6 +48,10 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if notifier, ok := s.deps.Store.(store.EventNotifier); ok {
+		s.streamWithNotifier(ctx, w, flusher, taskID, lastSeq, notifier)
+		return
+	}
 	poll := time.NewTicker(ssePollInterval)
 	defer poll.Stop()
 	ping := time.NewTicker(ssePingInterval)
@@ -64,6 +72,95 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 			}
 			if current.State.Terminal() {
 				// Drain any final events appended between polls.
+				s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+				flusher.Flush()
+				return
+			}
+		}
+	}
+}
+
+// streamWithNotifier pushes events without polling: WaitEvents blocks until
+// an event is appended for the task (or ctx ends). Keep-alive pings are
+// written by the same goroutine while waiting. A terminal task state ends
+// the stream.
+func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, taskID string, lastSeq int64, notifier store.EventNotifier) {
+	ping := time.NewTicker(ssePingInterval)
+	defer ping.Stop()
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		type waitResult struct {
+			evs []*core.Event
+			err error
+		}
+		waitCtx, cancel := context.WithCancel(ctx)
+		done := make(chan waitResult, 1)
+		go func() {
+			evs, err := notifier.WaitEvents(waitCtx, taskID, lastSeq, 0)
+			done <- waitResult{evs: evs, err: err}
+		}()
+		var res waitResult
+		waiting := true
+		for waiting {
+			select {
+			case <-ctx.Done():
+				cancel()
+				return
+			case <-ping.C:
+				fmt.Fprint(w, ": ping\n\n")
+				flusher.Flush()
+			case res = <-done:
+				waiting = false
+			}
+		}
+		cancel()
+		if res.err != nil {
+			if errors.Is(res.err, store.ErrNoEventWait) {
+				s.streamPollFallback(ctx, w, flusher, taskID, lastSeq)
+			}
+			return
+		}
+		for _, ev := range res.evs {
+			b, merr := json.Marshal(ev)
+			if merr != nil {
+				continue
+			}
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			lastSeq = ev.Seq
+		}
+		if len(res.evs) > 0 {
+			flusher.Flush()
+		}
+		current, err := s.deps.Store.GetTask(ctx, taskID)
+		if err != nil {
+			return
+		}
+		if current.State.Terminal() {
+			s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+			flusher.Flush()
+			return
+		}
+	}
+}
+
+// streamPollFallback is the legacy polling loop, used when the store cannot
+// notify.
+func (s *Server) streamPollFallback(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, taskID string, lastSeq int64) {
+	poll := time.NewTicker(ssePollInterval)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-poll.C:
+			lastSeq = s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+			current, err := s.deps.Store.GetTask(ctx, taskID)
+			if err != nil {
+				return
+			}
+			if current.State.Terminal() {
 				s.replayEvents(ctx, w, flusher, taskID, lastSeq)
 				flusher.Flush()
 				return

@@ -1,6 +1,6 @@
 # PRD-002: Push event delivery and adaptive polling
 
-Status: proposed · Depends on: 003 (store event indexes) · Enables: 005
+Status: implemented · Depends on: 003 (store event indexes) · Enables: 005
 
 ## Problem
 

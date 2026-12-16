@@ -155,6 +155,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModes(s.modes)
 	exec := s.NewExecutor()
 	s.executor = exec
+	// Wire the executor's change notifications into the API hub so
+	// /v1/events/stream subscribers see task/session changes.
+	exec.onChange = func(n api.Notification) { apiSrv.PublishNotification(n) }
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.SetSessionCompactor(exec.CompactSession)

@@ -58,6 +58,114 @@ func (c *Client) send(req *http.Request, out any) error {
 	return nil
 }
 
+// Notification is a lightweight change notice from GET /v1/events/stream.
+type Notification struct {
+	Type      string `json:"type"`
+	TaskID    string `json:"task_id,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+	State     string `json:"state,omitempty"`
+	Seq       int64  `json:"seq,omitempty"`
+	At        string `json:"at,omitempty"`
+}
+
+// NotificationStream is a live stream of change notifications.
+type NotificationStream struct {
+	Notifications chan Notification
+	Errs          chan error
+	Done          chan struct{}
+	Status        int // HTTP status code (200 on success, 404 when unsupported)
+	resp          *http.Response
+	cancel        context.CancelFunc
+	// Cancel is set by the opener when it wants to be able to stop the
+	// underlying context (used by Close).
+	Cancel context.CancelFunc
+}
+
+// Close terminates the stream.
+func (s *NotificationStream) Close() {
+	if s.Cancel != nil {
+		s.Cancel()
+	}
+	if s.cancel != nil {
+		s.cancel()
+	}
+	if s.resp != nil {
+		_ = s.resp.Body.Close()
+	}
+}
+
+// StreamNotifications opens the change-notification stream
+// (GET /v1/events/stream). A 404 returns a stream with Status 404 and no
+// error so callers can fall back to polling older daemons.
+func (c *Client) StreamNotifications(ctx context.Context, filter map[string]string) (*NotificationStream, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	req, err := http.NewRequestWithContext(ctx, "GET", c.base+"/v1/events/stream"+query(filter), nil)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	hc := *c.http
+	hc.Timeout = 0
+	resp, err := hc.Do(req)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		resp.Body.Close()
+		cancel()
+		return &NotificationStream{
+			Notifications: make(chan Notification),
+			Errs:          make(chan error, 1),
+			Done:          make(chan struct{}),
+			Status:        http.StatusNotFound,
+		}, nil
+	}
+	if resp.StatusCode >= 400 {
+		defer resp.Body.Close()
+		cancel()
+		return nil, decodeError(resp)
+	}
+	s := &NotificationStream{
+		Notifications: make(chan Notification, 32),
+		Errs:          make(chan error, 1),
+		Done:          make(chan struct{}),
+		Status:        resp.StatusCode,
+		resp:          resp,
+		cancel:        cancel,
+	}
+	go s.pump()
+	return s, nil
+}
+
+func (s *NotificationStream) pump() {
+	defer close(s.Done)
+	defer close(s.Notifications)
+	defer close(s.Errs)
+	sc := bufio.NewScanner(s.resp.Body)
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	for sc.Scan() {
+		line := sc.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+		var n Notification
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &n); err != nil {
+			s.Errs <- fmt.Errorf("decode notification: %w", err)
+			return
+		}
+		s.Notifications <- n
+	}
+	if err := sc.Err(); err != nil && !strings.Contains(err.Error(), "context canceled") {
+		s.Errs <- err
+	}
+}
+
 // EventStream is a live stream of task events.
 type EventStream struct {
 	// Events receives decoded events until the stream closes.
