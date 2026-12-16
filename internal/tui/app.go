@@ -179,6 +179,7 @@ type model struct {
 	chordX        bool // ctrl+x pressed, awaiting ctrl+k
 	stopRequested map[string]bool
 	files         []string
+	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
 	errTexts      map[int]string // error marker id → the message it stands for
 	errNext       int            // last error marker id handed out
 	expandedErrs  map[int]bool   // errors ctrl+o expanded in place
@@ -524,6 +525,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 			}
+			// Tab also accepts the highlighted @mention, as in Claude Code:
+			// the picker works after a command (/goal @repo) and mid-prompt.
+			if m.mentionOpen {
+				if token, ok := m.selectedMention(); ok {
+					m.input.SetValue(applyMention(m.input.Value(), token))
+					m.input.CursorEnd()
+					m.mentionOpen = false
+					m.mentionSel = 0
+					return m, nil
+				}
+			}
 		case "ctrl+o":
 			// As in Claude Code, ctrl+o expands the newest foldable row.
 			// Precedence mirrors ctrlOTools/ctrlOErr, each cleared when a
@@ -683,6 +695,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.mentionOpen {
 				if token, ok := m.selectedMention(); ok {
 					m.input.SetValue(applyMention(m.input.Value(), token))
+					m.input.CursorEnd()
 					m.mentionOpen = false
 					m.mentionSel = 0
 					return m, nil
@@ -1076,6 +1089,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case agentsLoadedMsg:
 		m.knownAgents = msg.agents
 		m.files = workspaceFiles(m.opts.Workspace, 200)
+		m.repos = workspaceRepos(m.opts.Workspace, m.opts.AddDirs, 20)
 		return m, nil
 
 	case agentsRefreshedMsg:
@@ -1250,11 +1264,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
-	// The @ menu tracks an in-progress mention token.
+	// The @ menu tracks an in-progress mention token — alone, in a sentence,
+	// or after a command (/goal @repo): the mention opens the picker and the
+	// rows are agents, repositories, MCP servers and workspace files.
 	if m.running {
 		m.mentionOpen = false
 	} else if tok, ok := activeMention(m.input.Value()); ok {
+		wasOpen := m.mentionOpen
 		m.mentionOpen = true
+		if !wasOpen {
+			m.mentionSel = 0
+		}
 		if n := len(m.mentionTargets(tok)); n > 0 && m.mentionSel >= n {
 			m.mentionSel = n - 1
 		}
