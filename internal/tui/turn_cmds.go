@@ -97,6 +97,7 @@ func (m *model) addDir(dir string) (abs string, added bool, err error) {
 		}
 	}
 	m.opts.AddDirs = append(m.opts.AddDirs, abs)
+	m.repos = workspaceRepos(m.opts.Workspace, m.opts.AddDirs, 20)
 	return abs, true, nil
 }
 

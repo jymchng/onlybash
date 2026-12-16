@@ -12,27 +12,33 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// mention is one @-addressable target. Agents are the durable identities; files
-// are resolved against the workspace so a prompt can name either.
+// mention is one @-addressable target. Agents are the durable identities,
+// repositories are the git repositories this session knows, MCP servers are the
+// configured servers, and files are resolved against the workspace: a prompt
+// can name any of them after a command or in a sentence (e.g. "/goal @main.go").
 type mention struct {
-	// Token is what gets inserted into the input, e.g. "@agt_123" or
-	// "@main.go".
+	// Token is what gets inserted into the input, e.g. "@agt_123", "@main.go",
+	// "@onlybash" or "@github".
 	Token       string
 	Description string
-	// Kind is "agent" or "file".
+	// Kind is "agent", "file", "repository" or "mcp".
 	Kind string
 }
 
-// mentionTargets returns the candidates for a filter. Agents come from the API;
-// files are the workspace listing. A failure on either side is silent — the
-// menu simply shows what it could resolve.
+// mentionTargets returns the candidates for a filter. Agents come from the API,
+// repositories from the session's workspace and working directories, MCP
+// servers from the last GET /v1/mcp, and files are the workspace listing. A
+// failure on any side is silent — the menu simply shows what it could resolve.
 func (m model) mentionTargets(filter string) []mention {
 	f := strings.ToLower(strings.TrimPrefix(filter, "@"))
 	var out []mention
 
 	// Ephemeral CLI agents are noise: every turn that omits --agent creates
 	// one, so they would flood the menu with identical rows.
-	seenToken := make(map[string]bool, len(m.knownAgents))
+	seenToken := make(map[string]bool, len(m.knownAgents)+len(m.repos)+len(m.mcpStatus)+len(m.files))
+	matches := func(name string) bool {
+		return f == "" || strings.Contains(strings.ToLower(name), f)
+	}
 	for _, a := range m.knownAgents {
 		if strings.HasPrefix(a.Name, "onlybash-cli") {
 			continue
@@ -45,7 +51,7 @@ func (m model) mentionTargets(filter string) []mention {
 			continue
 		}
 		seenToken[token] = true
-		if f != "" && !strings.Contains(strings.ToLower(token), f) {
+		if !matches(token) {
 			continue
 		}
 		out = append(out, mention{
@@ -55,13 +61,53 @@ func (m model) mentionTargets(filter string) []mention {
 		})
 	}
 
+	// Repositories: the workspace's repository, nested repositories and the
+	// working directories' repositories. The token is the repository name.
+	for _, root := range m.repos {
+		name := repoMentionName(root, m.repos)
+		token := "@" + name
+		if seenToken[token] {
+			continue
+		}
+		seenToken[token] = true
+		if !matches(token) {
+			continue
+		}
+		out = append(out, mention{Token: token, Description: "repository · " + root, Kind: "repository"})
+	}
+
+	// MCP servers: every configured server, with its state (connected,
+	// failed, needs approval, disabled) and tool count when known.
+	for _, srv := range m.mcpStatus {
+		token := "@" + srv.Name
+		if seenToken[token] {
+			continue
+		}
+		seenToken[token] = true
+		if !matches(token) {
+			continue
+		}
+		desc := "MCP server"
+		if srv.State != "" {
+			desc += " · " + srv.State
+		}
+		if len(srv.Tools) > 0 {
+			desc += " · " + plural(len(srv.Tools), "tool", "tools")
+		}
+		out = append(out, mention{Token: token, Description: desc, Kind: "mcp"})
+	}
+
 	for _, path := range m.files {
 		// Session internals are not things an operator mentions.
 		if strings.HasPrefix(path, "data/") || strings.HasSuffix(path, ".log") {
 			continue
 		}
 		token := "@" + path
-		if f != "" && !strings.Contains(strings.ToLower(path), f) {
+		if seenToken[token] {
+			continue
+		}
+		seenToken[token] = true
+		if !matches(path) {
 			continue
 		}
 		out = append(out, mention{Token: token, Description: "file", Kind: "file"})
@@ -150,6 +196,119 @@ func (m model) loadMentionSources() tea.Cmd {
 		}
 		return out
 	}
+}
+
+// workspaceRepos lists the git repositories relevant to the session, as
+// absolute root paths: the workspace's own repository (the nearest ancestor
+// holding .git, so a worktree or a subdirectory resolves to its root), every
+// direct child directory of the workspace that is a repository (a workspace
+// holding several checkouts), and each working directory's repository.
+// Duplicates are dropped and the list is bounded.
+func workspaceRepos(workspace string, addDirs []string, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	add := func(root string) {
+		if root == "" || len(out) >= limit {
+			return
+		}
+		root = filepath.Clean(root)
+		if seen[root] {
+			return
+		}
+		seen[root] = true
+		out = append(out, root)
+	}
+	if workspace != "" {
+		if abs, err := filepath.Abs(workspace); err == nil {
+			add(nearestRepoRoot(abs))
+			if entries, err := os.ReadDir(abs); err == nil {
+				var children []string
+				for _, e := range entries {
+					if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+						continue
+					}
+					if isRepoRoot(filepath.Join(abs, e.Name())) {
+						children = append(children, filepath.Join(abs, e.Name()))
+					}
+				}
+				sort.Strings(children)
+				for _, child := range children {
+					add(child)
+				}
+			}
+		}
+	}
+	var dirs []string
+	for _, d := range addDirs {
+		if abs, err := filepath.Abs(d); err == nil {
+			dirs = append(dirs, abs)
+		}
+	}
+	sort.Strings(dirs)
+	for _, d := range dirs {
+		add(nearestRepoRoot(d))
+	}
+	return out
+}
+
+// isRepoRoot reports whether dir is a git repository root: a .git directory or
+// a .git file (a linked worktree's pointer to its git dir).
+func isRepoRoot(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, ".git"))
+	return err == nil
+}
+
+// nearestRepoRoot walks up from dir to the nearest directory holding .git.
+func nearestRepoRoot(dir string) string {
+	for cur := filepath.Clean(dir); ; {
+		if isRepoRoot(cur) {
+			return cur
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return ""
+		}
+		cur = parent
+	}
+}
+
+// repoMentionName is the @token name of a repository root: its base name, or
+// enough of its path to tell two repositories with the same base name apart.
+func repoMentionName(root string, roots []string) string {
+	base := filepath.Base(root)
+	unique := true
+	for _, other := range roots {
+		if other != root && filepath.Base(other) == base {
+			unique = false
+			break
+		}
+	}
+	if unique {
+		return base
+	}
+	// Disambiguate with the parent directory (and further up when needed).
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(root)), "/")
+	for n := 2; n <= len(parts); n++ {
+		name := strings.Join(parts[len(parts)-n:], "/")
+		dup := false
+		for _, other := range roots {
+			if other == root {
+				continue
+			}
+			op := strings.Split(filepath.ToSlash(filepath.Clean(other)), "/")
+			if len(op) >= n && strings.Join(op[len(op)-n:], "/") == name {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			return name
+		}
+	}
+	return strings.TrimPrefix(filepath.ToSlash(filepath.Clean(root)), "/")
 }
 
 // workspaceFiles lists the files an operator can mention, as workspace-relative
