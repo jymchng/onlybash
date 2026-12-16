@@ -581,3 +581,14 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Benchmarks (before → after, 100k events / 10k tasks): `ListEvents` 25.7 ms → 11.4 µs (2.25k×, allocs 159 → 31); `ListTasks` session filter+limit 1.20 ms → 212 µs; `AppendEvent` ~1.46 µs.
 - Docs: `docs/api.md` list options updated; `CHANGELOG.md` [Unreleased]; PRD-003 status → implemented.
 - Open: none for PRD-003.
+
+### 2026-12-16 — PRD-001: Incremental, cached transcript rendering
+
+- Implemented `docs/prds/001-incremental-tui-rendering.md`:
+  - `internal/tui/render_cache.go`: per-history-entry render cache (`renderCache` on `model.rc`) holding each static block's `spaceBlocks`'d text and split lines plus boundary flags (block opener, blank tail, trailing newline). Static entries (no NUL marker) are laid out once; marker entries (header, tool groups, agent rows, folded errors) are expanded per render. The flattened history line list is cached keyed by width/plain/expandTools + a hash of the expanded dynamic blocks, so unrelated frames reuse it. `cachedHistoryBody`, `legacyHistoryBody` fallback for unterminated-block layouts, and `conversationLines` (history lines + exact tail concatenation for live shell/answer/queue) implemented.
+  - `internal/tui/app.go`: `conversationBody` uses the cached history body; `bodyView` and `bodyLines` slice `conversationLines()` directly instead of joining and re-splitting the full transcript each frame; `renderCache` added to `model`.
+  - Fallback: an unterminated entry followed by more entries still takes the legacy joined-body path, keeping byte-identical output.
+- Tests: `TestRenderCacheMatchesLegacy` (byte parity vs legacy full joined-body render across append/edit/width/tool-group expand/collapse/error fold-expand/streaming tail/truncate), `TestConversationLinesWithQueueAndTail`; full `go test ./internal/tui` and targeted `-race ./internal/tui` green.
+- Benchmarks (temporary probe, plain 120x40; view works on a 1,000-block transcript): baseline `View` 1,000 blocks 77.7 ms / 9 alloc-heavy? → now 0.15 ms steady state after cache warm-up, 57 allocs, 16 KB/op (baseline 30,132 allocs, 2.84 MB); 200 blocks 1.63 ms / 6,132 allocs → 0.095 ms / 57 allocs; scrolled `Update+View` 1,000 blocks 97.5 ms / 30,171 allocs → 0.24 ms / 89 allocs; styled `View` 1,000 blocks steady state 0.52 ms / 670 allocs / 55.7 KB (one-time cache build 8.0 ms excluded).
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-001 status → implemented.
+- Open: none for PRD-001.

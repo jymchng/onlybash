@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Incremental cached transcript rendering (PRD-001).** `View()` at 1,000 blocks dropped from ~78 ms/row-rebuild and 30k allocs to ~0.15 ms and ~57 allocs in steady state (styled: ~0.52 ms), and scrolled `Update+View` from ~98 ms to ~0.24 ms. Static history blocks keep their spaced line layout cached per entry; only marker blocks (header, tool groups, agent rows, folded errors) re-expand. `bodyView`/`bodyLines` slice the cached flat lines instead of re-joining and re-splitting the transcript, with a legacy fallback for unterminated-block layouts. Tests `TestRenderCacheMatchesLegacy`, `TestConversationLinesWithQueueAndTail`.
+
 - **Store indexes, slim listings and cached autosave (PRD-003).** The in-memory store now keeps per-task event, per-session/parent task, and agent-session indexes, an idempotency-key lookup and a per-record JSON cache for saving: `ListEvents` on 100k events went from ~25.7 ms to ~11 µs, `ListTasks` with session filter from ~1.2 ms to ~212 µs, and a second save after one new event no longer re-encodes 10,000 events. `/v1/tasks/{id}/subagents` and idempotent replay use the indexes; Postgres gains idempotent `parent_task_id`/`idempotency_key` columns and indexes. `GET /v1/tasks` and `GET /v1/sessions` accept `slim=true`, `GET /v1/sessions` accepts `project_dir=` and `count=true`. Tests `TestMemoryIndexesMatchBruteForce`, `TestSlimAndCountListings`.
 
 ## [0.8.106] - 2026-12-16
