@@ -1,5 +1,13 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Website guide navigation — 2026-12-17
+
+- Created worktree `worktree/guides-next-align` from local `dev` (`e62e0e5`).
+- Updated the guide pager cards to content width (`w-fit`) and removed both arrow icons at the owner's follow-up.
+- Dev server: `http://127.0.0.1:3000` (background process `prc_f118cdcc1acb87310736b218`); `GET /guides/configuration` returned HTTP 200 and rendered the guide.
+
+
+
 The target: a coding harness with few tools, Claude Code's slash commands,
 permission modes and prompts. ✅ done · 🚧 in progress · ⏳ queued.
 Requirement ids refer to [REQUIREMENTS.md](REQUIREMENTS.md).

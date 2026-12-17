@@ -29,6 +29,9 @@ the owner states a new instruction** — it is the record of what the site must 
   tools or settings change, update the site (docs page and Markdown exports) in
   the same change.
 
+- On individual `/guides/[slug]` pages, keep the **Next** navigation card right-aligned; keep both navigation cards content-width (no stretching) and label them `<` and `>` instead of Previous/Next. (2026-12-17)
+
+
 ## Stack
 
 - Next.js (App Router, `src/`), TypeScript, Tailwind CSS, TanStack Query.
