@@ -51,8 +51,8 @@ fabric.
 
 | Route | What it is |
 | --- | --- |
-| `/` | Landing page: headline, install, tools (paginated), providers (paginated), CTA |
-| `/docs` | CLI reference, environment, HTTP API, AMP protocol, configuration (paginated) |
+| `/` | Landing page: headline, terminal capture gallery, install, tools (paginated), providers (paginated), CTA |
+| `/docs` | Terminal replay and screenshot gallery (`/docs#terminal`, 12 scenes), CLI reference, environment, HTTP API, AMP protocol, configuration (paginated) |
 | `/guides` | Configuration, local providers, new providers, hosted providers |
 | `/faq` | Answer-first questions, also at /llms.txt |
 | `/contact` | Contact form (**name, email, subject, message**) → Telegram |
@@ -67,6 +67,7 @@ Every page has OG/Twitter tags and can be copied as Markdown:
 - **Next.js 16** (App Router, `src/`), **React 19**, **TypeScript**
 - **Tailwind CSS 4** with CSS-variable theming (light + dark)
 - **TanStack Query** for the provider list and the contact form
+- **xterm.js** (`@xterm/xterm`) replays the captured TUI frames on `/docs#terminal`
 - **framer-motion** + **cpnui** (`liquid-glass-*`, `agentic-motion-*`) for UI
 - **Playwright** for screenshot and layout verification
 
@@ -88,7 +89,16 @@ npm run build      # production build
 npm run lint       # eslint, zero warnings allowed
 npm run typecheck  # tsc --noEmit
 npm run shots      # page screenshots + overflow audit → ./screenshots
+npm run tui-frames # curate evidence/*.ansi → src/data/tui-frames.json
+npm run tui-shots  # render those frames with xterm.js → public/tui/*.png + src/data/tui-shots.json
 ```
+
+The terminal captures are generated from `evidence/*.ansi` (curated by
+`scripts/extract-tui-frames.mjs`, sanitised to neutral paths, IDs and palette)
+and rendered pixel-for-pixel through xterm.js at 952×584 by
+`scripts/make-tui-shots.mjs`. `npm run dev`, `npm run build` and
+`npm run typecheck` re-run the frames extraction first; re-run `npm run tui-shots`
+after editing the scene list so the committed PNGs and `tui-shots.json` match.
 
 ## Configuration
 

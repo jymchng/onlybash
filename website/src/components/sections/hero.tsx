@@ -73,6 +73,7 @@ export function HeroSection() {
           initial={{ y: 24 }}
           animate={{ y: 0 }}
           transition={{ duration: 0.7, delay: 0.15 }}
+          className="min-w-0 max-w-full"
         >
           <TerminalDemo />
         </motion.div>

@@ -59,13 +59,40 @@ the owner states a new instruction** — it is the record of what the site must 
   reads the page.
 - **Every control is at least 24 CSS px tall** (pager dots, chips, header and
   footer links) and body/secondary text is at least 4.5:1 in both themes.
+- **Long pagination stays in one row.** The previous/next controls remain fixed
+  around a compact, centered dots pill; when all page dots do not fit, the pill
+  scrolls horizontally instead of wrapping a control onto another line or
+  widening the page.
+- **The pager's center pill must stay compact and centered between the arrows.**
+  (2026-12-17) The owner clarified: “The middle bar of the page nagivate must be
+  tight, right now it extends such that < ... > takes up the full width.” Keep
+  the dot pill shrink-wrapped when it fits, with only the dots strip scrolling
+  when it cannot.
 
 ## Pages & features
 
 - `/` — landing page with CTAs, ordered Hero → Install → FAQ pointer → Tools →
   Providers → CTA. Tools render as a registry list (not a card grid) and are
   paginated; the API reference lives on `/docs`.
-- `/docs` — CLI, environment, HTTP API, AMP protocol, configuration.
+- `/docs` — terminal showcase (`/docs#terminal`: live xterm.js replay of the
+  captured frames plus a screenshot gallery), CLI, environment, HTTP API, AMP
+  protocol, configuration.
+- **More real screenshots of OnlyBash, using xterm.js.** (2026-12-16, verbatim:
+  “Work on the version that is deployed on: https://onlybash.uvwx.ai/ , add
+  more screenshots of onlybash using xterm.js etc.”) The landing hero is an
+  image gallery of real captures, and `/docs#terminal` adds a live xterm.js
+  replay with per-interaction scenes and frame stepping/playback. Frames are
+  curated from `evidence/*.ansi` by `scripts/extract-tui-frames.mjs`; paths are
+  neutralised (`/home/dev/…`), session/agent/task IDs become `ses_…` etc., local
+  ports become `127.0.0.1:PORT`, and the TUI's 256-colour palette is mapped to
+  the neutral 16-colour theme (no accent hues). PNGs are rendered through real
+  xterm.js at 952×584 (2×) by `scripts/make-tui-shots.mjs` into `public/tui/`
+  with `src/data/tui-shots.json`; re-run `npm run tui-shots` whenever scenes
+  change. No-JS/SSR readers get the poster screenshot plus an `sr-only`
+  transcript of every frame; playback stops under `prefers-reduced-motion`.
+- **No Goal scene.** (2026-12-16) The owner asked to remove Goal from docs;
+  omit the Goal interaction from `/docs#terminal` and its Markdown export and
+  do not show it in the hero gallery.
 - `/guides` — task-focused guides, each also at `/guides/<slug>` and as
   Markdown at `/api/markdown/guides-<slug>`:
   - **configuration management** (settings files, layers, CLI editing)
@@ -108,7 +135,13 @@ the owner states a new instruction** — it is the record of what the site must 
   `"*.*.*.*"`), which matches every hostname/IP **without naming this
   machine’s IP**. Extra hosts may be supplied via `DEV_ORIGINS`.
 - **Do not hard-code this machine’s IP address** anywhere in the repo.
-- Screenshots are review artifacts and must stay in `website/screenshots/`.
+- **Screenshots for review are separate from shipped terminal captures.** Page
+  review screenshots stay in `website/screenshots/`; the committed xterm.js
+  renders live in `website/public/tui/` and are generated (never hand-edited)
+  by `npm run tui-frames && npm run tui-shots`.
+- **Terminal captures are sanitised.** No machine user name, session directory
+  id, non-loopback IP, local port, or real session/agent/task ID; no non-neutral
+  ANSI colour. `scripts/extract-tui-frames.mjs` fails the build if any slips in.
 - Keep `README.md` badges in sync with the stack.
 - Screenshots for review are written to `website/screenshots/` by
   `npm run shots` (Playwright: all pages × light/dark × desktop/mobile, captured

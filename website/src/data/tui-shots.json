@@ -1,0 +1,144 @@
+{
+  "width": 952,
+  "height": 584,
+  "shots": [
+    {
+      "file": "/tui/subagents-0.png",
+      "scene": "subagents",
+      "frame": 0,
+      "label": "Parallel run"
+    },
+    {
+      "file": "/tui/ask-0.png",
+      "scene": "ask",
+      "frame": 0,
+      "label": "Question"
+    },
+    {
+      "file": "/tui/ask-1.png",
+      "scene": "ask",
+      "frame": 1,
+      "label": "Review"
+    },
+    {
+      "file": "/tui/ask-2.png",
+      "scene": "ask",
+      "frame": 2,
+      "label": "Answered"
+    },
+    {
+      "file": "/tui/permissions-0.png",
+      "scene": "permissions",
+      "frame": 0,
+      "label": "Approval prompt"
+    },
+    {
+      "file": "/tui/permissions-1.png",
+      "scene": "permissions",
+      "frame": 1,
+      "label": "Declined"
+    },
+    {
+      "file": "/tui/plan-0.png",
+      "scene": "plan",
+      "frame": 0,
+      "label": "Plan review"
+    },
+    {
+      "file": "/tui/plan-1.png",
+      "scene": "plan",
+      "frame": 1,
+      "label": "Approved"
+    },
+    {
+      "file": "/tui/models-0.png",
+      "scene": "models",
+      "frame": 0,
+      "label": "Picker"
+    },
+    {
+      "file": "/tui/models-1.png",
+      "scene": "models",
+      "frame": 1,
+      "label": "Switched"
+    },
+    {
+      "file": "/tui/skills-0.png",
+      "scene": "skills",
+      "frame": 0,
+      "label": "Skills panel"
+    },
+    {
+      "file": "/tui/mcp-0.png",
+      "scene": "mcp",
+      "frame": 0,
+      "label": "MCP panel"
+    },
+    {
+      "file": "/tui/web-0.png",
+      "scene": "web",
+      "frame": 0,
+      "label": "Search results"
+    },
+    {
+      "file": "/tui/web-1.png",
+      "scene": "web",
+      "frame": 1,
+      "label": "Fetch and answer"
+    },
+    {
+      "file": "/tui/shells-0.png",
+      "scene": "shells",
+      "frame": 0,
+      "label": "Foreground hint"
+    },
+    {
+      "file": "/tui/shells-1.png",
+      "scene": "shells",
+      "frame": 1,
+      "label": "Moved to background"
+    },
+    {
+      "file": "/tui/shells-2.png",
+      "scene": "shells",
+      "frame": 2,
+      "label": "Shell panel"
+    },
+    {
+      "file": "/tui/messages-0.png",
+      "scene": "messages",
+      "frame": 0,
+      "label": "Message a session"
+    },
+    {
+      "file": "/tui/messages-1.png",
+      "scene": "messages",
+      "frame": 1,
+      "label": "Reply received"
+    },
+    {
+      "file": "/tui/status-0.png",
+      "scene": "status",
+      "frame": 0,
+      "label": "Status panel"
+    },
+    {
+      "file": "/tui/status-1.png",
+      "scene": "status",
+      "frame": 1,
+      "label": "Usage panel"
+    },
+    {
+      "file": "/tui/hub-0.png",
+      "scene": "hub",
+      "frame": 0,
+      "label": "Agents hub"
+    },
+    {
+      "file": "/tui/hub-1.png",
+      "scene": "hub",
+      "frame": 1,
+      "label": "Reply composer"
+    }
+  ]
+}
