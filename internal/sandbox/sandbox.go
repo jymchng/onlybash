@@ -15,6 +15,11 @@ import (
 // ErrDenied is returned when a command violates the sandbox policy.
 var ErrDenied = errors.New("command denied by sandbox policy")
 
+// ErrUnavailable means the executor could not run the command at all (for
+// the docker backend: the daemon is unreachable), as opposed to the command
+// running and failing.
+var ErrUnavailable = errors.New("executor unavailable")
+
 // ExecRequest describes one command to execute.
 type ExecRequest struct {
 	Command    string // shell command line (passed to /bin/sh -c)
