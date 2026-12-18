@@ -321,23 +321,28 @@ type Session struct {
 	Background bool   `json:"background,omitempty"` // kept in the agents hub between turns
 	// Title names the session in the hub (ctrl+r renames it); empty uses
 	// the agent's name.
-	Title        string        `json:"title,omitempty"`
-	MachineID    string        `json:"machine_id"`
-	RuntimeID    string        `json:"runtime_id,omitempty"`
-	Runtime      string        `json:"runtime"`
-	Model        string        `json:"model"`
-	Provider     string        `json:"provider"`
-	Status       SessionStatus `json:"status"`
-	Endpoint     Endpoint      `json:"endpoint"`
-	Resources    Resources     `json:"resources"`
-	Workspace    string        `json:"workspace,omitempty"`
-	MemoryRef    string        `json:"memory_ref,omitempty"`
-	Capabilities []string      `json:"capabilities,omitempty"`
-	LeaseExpiry  time.Time     `json:"lease_expiry"`
-	HeartbeatAt  time.Time     `json:"last_heartbeat"`
-	Version      int64         `json:"version"`
-	CreatedAt    time.Time     `json:"created_at"`
-	UpdatedAt    time.Time     `json:"updated_at"`
+	Title     string `json:"title,omitempty"`
+	MachineID string `json:"machine_id"`
+	RuntimeID string `json:"runtime_id,omitempty"`
+	Runtime   string `json:"runtime"`
+	Model     string `json:"model"`
+	Provider  string `json:"provider"`
+	// PermissionMode is the session's current permission mode as the API
+	// reports it (GET /v1/sessions/{id}): the live mode set with PATCH, else
+	// the latest top-level turn's. It is filled at read time, so a terminal
+	// that attaches keeps the mode the session ran with.
+	PermissionMode PermissionMode `json:"permission_mode,omitempty"`
+	Status         SessionStatus  `json:"status"`
+	Endpoint       Endpoint       `json:"endpoint"`
+	Resources      Resources      `json:"resources"`
+	Workspace      string         `json:"workspace,omitempty"`
+	MemoryRef      string         `json:"memory_ref,omitempty"`
+	Capabilities   []string       `json:"capabilities,omitempty"`
+	LeaseExpiry    time.Time      `json:"lease_expiry"`
+	HeartbeatAt    time.Time      `json:"last_heartbeat"`
+	Version        int64          `json:"version"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
 	// Goal is the session's /goal condition, so every terminal showing the
 	// session (attach, the agents hub, --resume) sees and can clear it.
 	Goal *SessionGoal `json:"goal,omitempty"`

@@ -40,6 +40,8 @@ var immediateCommands = map[string]bool{
 	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
 	"/quit": true, "/exit": true,
+	// /background frees the terminal and leaves the turn running.
+	"/background": true, "/bg": true,
 }
 
 func immediateCommand(name string) bool { return immediateCommands[name] }

@@ -403,6 +403,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "%s --all requires --json", command)
 	}
 	var sessionID, activeTask, attachedName string
+	resumedBackground := false
 	var entries []map[string]any
 	if latest || resume {
 		var selected *core.Session
@@ -437,6 +438,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		sessionID, *agent = selected.ID, selected.AgentID
+		// -c / --resume on a background session attaches to it, exactly as
+		// `onlybash attach` does: ctrl+z (or ctrl+c twice) detaches and the
+		// session keeps running in the daemon.
+		resumedBackground = selected.Background && command != "attach" && !background
+		if resumedBackground && attachedName == "" {
+			attachedName = selected.Title
+		}
 		if background {
 			if name == "" {
 				name = selected.Title
@@ -489,6 +497,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if sess, err := c.GetSession(ctx, sessionID); err == nil {
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
+			// It keeps its permission mode too (bypass stays bypass after a
+			// detach and reattach), unless a flag on this command names one.
+			if m := sess.PermissionMode; m != "" && !flagVisited(fs, "permission-mode") && !*skipPerms && !(noBypass && m == core.PermBypass) {
+				perm = m
+			}
 		}
 	}
 
@@ -584,7 +597,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 
 	opts := tui.Options{
 		ResumeTask:           activeTask,
-		Attached:             command == "attach",
+		Attached:             command == "attach" || resumedBackground,
 		SessionTitle:         attachedName,
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
@@ -650,7 +663,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		return fail(stderr, err)
 	}
-	if command == "attach" {
+	if command == "attach" || resumedBackground {
 		fmt.Fprintln(stdout, attachmentLabel(sessionID, attachedName))
 	}
 	return exitOK
@@ -801,4 +814,15 @@ func (l *stringList) String() string { return strings.Join(*l, " ") }
 func (l *stringList) Set(v string) error {
 	*l = append(*l, v)
 	return nil
+}
+
+// flagVisited reports whether the command line set the named flag.
+func flagVisited(fs *flag.FlagSet, name string) bool {
+	given := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			given = true
+		}
+	})
+	return given
 }

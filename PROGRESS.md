@@ -622,3 +622,14 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - **Records reconciled:** P92 is 12 interactions / 23 frames after Goal removal; removed duplicate P93/P94 requirement rows. P93/P95 describe the compact centered pager.
 - **Verified:** `npm run lint`, `npx tsc --noEmit`, `npm run links` (272 internal links across 22 pages), and `npm run build` pass. `git diff --check` passes. Dev server responds at `http://0.0.0.0:3000` for owner preview.
 - **Open:** owner review/approval of preview; no commit or push until approval.
+
+### 2026-12-18 — P96–P99: `-c` attaches, permission mode kept, slash Enter fills, stream retries
+
+- **P96** `cmd/onlybash/cli_chat.go`: `-c`/`--resume` on a `Background` session sets `tui.Options.Attached`; `internal/tui/app.go`: ctrl+c while an attached session runs arms a detach (`detachArmed`), the second closes the stream and quits without `CancelTask`; `internal/tui/input_queue.go`: `/background`, `/bg` are immediate.
+- **P97** `internal/api/routes_sessions.go` `sessionPermissionMode` fills `core.Session.PermissionMode` on GET; CLI adopts it for attach/-c/--resume unless a permission flag is given; `internal/tui/view_permission.go`: hub views load the session's mode, `pushPermission` targets the viewed session, `viewMain` restores the main mode.
+- **P98** `internal/tui/app.go`: slash-menu Enter only completes `/<command> `.
+- **P99** `internal/model`: `ErrTransient`, `retryTransient` (5 attempts, 0.5s→8s), Anthropic `send` and Codex `send` wrapped; `api_error`/`overloaded_error` events, read errors and early end are transient.
+- Evidence: isolated daemon + stub OpenAI endpoint (60s turns), tmux: `evidence/159-continue-attaches-background-session.txt` (bypass footer after `-c`, detach hint, task `RUNNING` after detach, hub view shows bypass), `evidence/160-slash-enter-fills-command.txt`.
+- Verified: `go build ./... && go vet ./... && go test -race ./...` clean except `internal/sandbox` `TestDockerExecSkipsWhenUnavailable`, which needs a Docker daemon this user cannot reach (passes in CI).
+- Open: none.
+

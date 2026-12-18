@@ -202,8 +202,8 @@ func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	if view := stripANSI(m.View()); !strings.Contains(view, "❯ /goal  [<condition> | clear]") {
 		t.Fatalf("hint missing after completing with Enter:\n%s", view)
 	}
-	// A command with no hint and the whole draft runs at that Enter, as
-	// before: /help opens its sheet.
+	// A command with no hint completes too ("/help "): Enter never runs a
+	// command from the menu; the second Enter does.
 	m = newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
 	for _, ch := range "/hel" {
@@ -212,13 +212,18 @@ func TestMenuAcceptKeepsArgumentCommandsOpen(t *testing.T) {
 	}
 	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = mm.(model)
+	if m.info != nil || m.input.Value() != "/help " {
+		t.Fatalf("the completing Enter must only fill \"/help \": input %q, sheet open %v", m.input.Value(), m.info != nil)
+	}
+	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = mm.(model)
 	if m.info == nil {
-		t.Fatalf("/help did not open on the completing Enter (input %q)", m.input.Value())
+		t.Fatalf("/help did not open on the second Enter (input %q)", m.input.Value())
 	}
 }
 
-// /<skill> with no argument-hint still completes and runs on Enter, as
-// before; one with a hint leaves its space and shows the hint.
+// /<skill> with no argument-hint completes to "/review " on Enter and runs
+// on the second Enter.
 func TestSkillWithoutHintStillRunsOnEnter(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
@@ -230,6 +235,11 @@ func TestSkillWithoutHintStillRunsOnEnter(t *testing.T) {
 		m = mm.(model)
 	}
 	mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = mm.(model)
+	if m.input.Value() != "/review " || m.running {
+		t.Fatalf("the completing Enter must only fill \"/review \": input %q running %v", m.input.Value(), m.running)
+	}
+	mm, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m = mm.(model)
 	if m.input.Value() != "" || !m.running {
 		t.Fatalf("skill without a hint should run on the completing Enter: input %q running %v", m.input.Value(), m.running)

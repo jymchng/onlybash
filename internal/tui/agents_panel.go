@@ -470,6 +470,7 @@ func (m *model) viewRow(idx int) tea.Cmd {
 // viewMain returns to the main conversation.
 func (m *model) viewMain() {
 	m.leaveViewGoal()
+	m.restoreMainPermission()
 	m.viewKey = ""
 	m.viewEntry = nil
 	m.view = nil
@@ -500,7 +501,7 @@ func (m *model) viewAgent(e subagentEntry) tea.Cmd {
 			m.selectRow(i)
 		}
 	}
-	return tea.Batch(m.loadView(), m.ensurePolling())
+	return tea.Batch(m.loadView(), m.ensurePolling(), m.loadViewPermission(e.SessionID))
 }
 
 // syncPlaceholder sets the prompt placeholder for the current view.
