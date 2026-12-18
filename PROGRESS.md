@@ -654,4 +654,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: isolated daemon + stub OpenAI endpoint (60s turns), tmux: `evidence/159-continue-attaches-background-session.txt` (bypass footer after `-c`, detach hint, task `RUNNING` after detach, hub view shows bypass), `evidence/160-slash-enter-fills-command.txt`.
 - Verified: `go build ./... && go vet ./... && go test -race ./...` clean except `internal/sandbox` `TestDockerExecSkipsWhenUnavailable`, which needs a Docker daemon this user cannot reach (passes in CI).
 - Open: none.
-
+- **P100** (found during live verification): PRD-002 made the agent poll, the reconciliation tick and debounced notifications call `loadHub(false)` (opens the hub); bisected `910788a` OK → `7f5deba` broken. Restored `loadHub(true)` in `internal/tui/app.go` and `internal/tui/notes.go`; `TestBackgroundRefreshesNeverOpenTheHub`; `evidence/161`.
