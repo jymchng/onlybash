@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -213,33 +214,53 @@ func TestDelegatorCancelledContext(t *testing.T) {
 // delegations from serialized ones without depending on machine speed.
 type slowProvider struct {
 	delay time.Duration
+	// inFlight and peak count concurrent Complete calls.
+	inFlight, peak atomic.Int32
+	// gate, when set, holds each call until that many are in flight (or
+	// delay passes), so overlap is observed without timing assumptions.
+	gate int32
 }
 
 func (p *slowProvider) Name() string { return "slow" }
 
 func (p *slowProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
-	select {
-	case <-time.After(p.delay):
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	n := p.inFlight.Add(1)
+	defer p.inFlight.Add(-1)
+	for {
+		old := p.peak.Load()
+		if n <= old || p.peak.CompareAndSwap(old, n) {
+			break
+		}
 	}
-	return &model.Response{
+	done := &model.Response{
 		Message:    model.Message{Role: model.RoleAssistant, Content: "child done"},
 		StopReason: "end_turn",
-	}, nil
+	}
+	limit := time.After(p.delay)
+	// Gated: answer as soon as gate calls overlapped; otherwise after delay.
+	for p.gate == 0 || p.peak.Load() < p.gate {
+		select {
+		case <-limit:
+			return done, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	return done, nil
 }
 
 // TestDelegatorConcurrentChildrenRunInParallel proves that N concurrent
 // Delegate calls each get their own run and do not serialize behind a shared
-// lock. Five children need five model turns of 400ms; serialized that is at
-// least 2s, while parallel completion lands near 400-800ms even under -race.
-// The bound is deliberately loose (1.2s) so scheduling noise cannot flake it
-// while a real serialization (2s+) still fails.
+// lock: the provider holds every call until all five are in flight at once
+// (or 10s pass), and the peak concurrency must be five. It used to bound the
+// wall time (1.2s against a 2s serial floor), which flaked on loaded runners.
 func TestDelegatorConcurrentChildrenRunInParallel(t *testing.T) {
 	srv, exec := executorHarness(t, nil)
-	const perTurn = 400 * time.Millisecond
+	const perTurn = 10 * time.Second // only reached if the calls serialize
 	const children = 5
-	srv.Provider = &slowProvider{delay: perTurn}
+	prov := &slowProvider{delay: perTurn, gate: children}
+	srv.Provider = prov
 	_, task := seedAgentAndTask(t, srv, "delegate please")
 
 	start := time.Now()
@@ -265,12 +286,10 @@ func TestDelegatorConcurrentChildrenRunInParallel(t *testing.T) {
 	for err := range errs {
 		t.Fatalf("delegate: %v", err)
 	}
-	elapsed := time.Since(start)
-	if elapsed >= 1200*time.Millisecond {
-		t.Fatalf("%d concurrent children took %v; they are serializing (serial would be >= %v)",
-			children, elapsed, children*perTurn)
+	if peak := prov.peak.Load(); peak != children {
+		t.Fatalf("at most %d of %d children's model calls ran at once; they are serializing", peak, children)
 	}
-	t.Logf("%d concurrent children finished in %v (serial floor %v)", children, elapsed, children*perTurn)
+	t.Logf("%d concurrent children finished in %v", children, time.Since(start))
 
 	// Each delegation spawned its own scoped child and left it linked to the
 	// parent, so parallelism did not collapse the children into one agent.

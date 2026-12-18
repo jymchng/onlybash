@@ -687,3 +687,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Docs: `docs/OPERATIONS.md` "Performance budgets", `CONTRIBUTING.md` "Performance", CHANGELOG, PRD-007 implemented. Evidence `evidence/163-performance-benchmarks-after.txt`.
 - Open: none. All performance PRDs (001–007) implemented.
 
+### 2026-12-18 — P101: clean full test suite (docker unreachable daemon, deterministic delegator test)
+
+- `internal/sandbox/docker.go`: `dockerDaemonUnreachable` reads the CLI's error line on a non-zero exit with no stdout; `Exec` returns `docker executor: <line>: executor unavailable` (`ErrUnavailable`, `sandbox.go`). `docker_unreachable_test.go` uses a fake docker CLI (both daemon messages → `ErrUnavailable`; a container command exiting 2 keeps exit code 2). Mutation (check disabled) → test fails.
+- `internal/server/delegator_test.go`: `slowProvider` records peak concurrent calls and, gated, answers once all children overlap; the test asserts peak == 5. Mutation (provider serialized by a mutex) → "at most 1 of 5 … serializing".
+- Verified: `go build ./... && go vet ./... && go test -race -count=1 ./...` — every package ok (docker live test skips: socket not accessible to this user).
+- Open: none.
+
