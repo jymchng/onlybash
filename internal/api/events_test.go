@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -74,11 +75,11 @@ func TestStreamEventsPush(t *testing.T) {
 // EventNotifier so the legacy poll path can also be exercised.
 type countingStore struct {
 	*store.Memory
-	listEvents int
+	listEvents atomic.Int64
 }
 
 func (c *countingStore) ListEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
-	c.listEvents++
+	c.listEvents.Add(1)
 	return c.Memory.ListEvents(ctx, taskID, afterSeq, limit)
 }
 
@@ -114,9 +115,9 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	time.Sleep(50 * time.Millisecond)
-	before := cs.listEvents
+	before := cs.listEvents.Load()
 	time.Sleep(400 * time.Millisecond)
-	if after := cs.listEvents; after != before {
+	if after := cs.listEvents.Load(); after != before {
 		t.Fatalf("notifier stream polled ListEvents %d times while idle", after-before)
 	}
 	// Push an event and check it arrives promptly.
