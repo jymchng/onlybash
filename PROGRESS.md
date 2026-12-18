@@ -663,3 +663,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `evidence/162-token-streaming-live.txt` (text grows word by word mid-turn). Mutation checks: runtime ignoring `StreamingProvider` → `TestStreamedDeltasArriveBeforeTheCallReturns` fails; Anthropic not forwarding `text_delta` → `TestAnthropicCompleteStreamPassesTextDeltas` fails.
 - Open: none.
 
+- **P100** (found during live verification): PRD-002 made the agent poll, the reconciliation tick and debounced notifications call `loadHub(false)` (opens the hub); bisected `910788a` OK → `7f5deba` broken. Restored `loadHub(true)` in `internal/tui/app.go` and `internal/tui/notes.go`; `TestBackgroundRefreshesNeverOpenTheHub`; `evidence/161`.

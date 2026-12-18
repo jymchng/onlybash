@@ -65,10 +65,10 @@ func (m *model) applyDebouncedNote() tea.Cmd {
 			cmds = append(cmds, m.loadView())
 		}
 	} else {
-		cmds = append(cmds, m.loadHub(false))
+		cmds = append(cmds, m.loadHub(true))
 	}
 	if m.overlay != nil {
-		cmds = append(cmds, m.loadHub(false))
+		cmds = append(cmds, m.loadHub(true))
 	}
 	return tea.Batch(cmds...)
 }

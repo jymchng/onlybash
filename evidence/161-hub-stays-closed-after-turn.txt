@@ -1,0 +1,9 @@
+# 161 — the agents hub no longer opens by itself when a turn ends
+Isolated daemon, stub model. Bisected: 910788a (PRD-001) fine, 7f5deba (PRD-002) opens the hub ~1s after every turn ('Your session moved to the background · enter/→ to open …').
+After the fix, 20s after the turn:
+  .
+✻ Brewed for 0s · 0 tokens
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

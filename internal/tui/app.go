@@ -960,7 +960,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.needsPolling() {
 			return m, nil
 		}
-		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(false)}
+		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
 		}
@@ -1020,7 +1020,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// close just after their tasks finish.
 			m.polling = false
 			if m.overlay != nil {
-				return m, m.loadHub(false)
+				return m, m.loadHub(true)
 			}
 			return m, m.loadHub(true)
 		}
@@ -1032,7 +1032,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmds := []tea.Cmd{next, m.loadSubagents()}
 		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
-			cmds = append(cmds, m.loadHub(false))
+			cmds = append(cmds, m.loadHub(true))
 		}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
