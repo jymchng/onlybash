@@ -349,13 +349,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Cache:       promptCache(&cfg),
 			Effort:      taskEffort(&cfg),
 		}
-		resp, err := completeCapped(runCtx, cfg.Provider, &req)
+		deltas := newDeltaStream(e, &cfg, st.turn)
+		resp, err := completeCapped(runCtx, cfg.Provider, &req, deltas)
 		if err != nil && isContextOverflow(err) && runCtx.Err() == nil {
 			// Too long for the model: compact once and retry the turn.
 			if cerr := e.compactRun(runCtx, st, CompactOverflow); cerr == nil {
 				req.System = e.systemPrompt(&cfg, st, now())
 				req.Messages = tr.ModelMessages()
-				resp, err = completeCapped(runCtx, cfg.Provider, &req)
+				deltas.restart()
+				resp, err = completeCapped(runCtx, cfg.Provider, &req, deltas)
 			}
 		}
 		if err != nil && runCtx.Err() == nil && !errors.Is(err, model.ErrInvalidRequest) && !errors.Is(err, model.ErrContextOverflow) {
@@ -367,12 +369,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				}
 				e.emit(&cfg, "model.fallback", map[string]any{"from": req.Model, "to": fb, "error": err.Error(), "turn": st.turn})
 				req.Model = fb
-				if resp, err = completeCapped(runCtx, cfg.Provider, &req); err == nil || runCtx.Err() != nil {
+				deltas.restart()
+				if resp, err = completeCapped(runCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
 					break
 				}
 			}
 		}
 		if err != nil {
+			deltas.flush() // text streamed before the failure, ahead of the failure events
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -409,7 +413,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		})
 
 		text := resp.Message.Content
-		e.emitDeltas(&cfg, text, st.turn)
+		// Streamed text was emitted as it arrived; finish sends what is
+		// left (all of it for a provider that does not stream).
+		deltas.finish(text)
 
 		assistant := TranscriptEntry{
 			Role:      model.RoleAssistant,
@@ -1189,15 +1195,26 @@ func capKey(p model.Provider, modelName string) string {
 
 // completeCapped sends req and, when the model rejects max_tokens as above
 // its limit, retries once at the limit the error names and remembers it.
-func completeCapped(ctx context.Context, p model.Provider, req *model.Request) (*model.Response, error) {
-	resp, err := p.Complete(ctx, *req)
+// A provider that streams passes text to deltas as it arrives (PRD-005);
+// deltas may be nil.
+func completeCapped(ctx context.Context, p model.Provider, req *model.Request, deltas *deltaStream) (*model.Response, error) {
+	call := func() (*model.Response, error) {
+		if sp, ok := p.(model.StreamingProvider); ok && deltas != nil {
+			return sp.CompleteStream(ctx, *req, deltas.handler())
+		}
+		return p.Complete(ctx, *req)
+	}
+	resp, err := call()
 	if err == nil || ctx.Err() != nil {
 		return resp, err
 	}
 	if n, ok := model.OutputCapFromError(err, req.MaxTokens); ok {
 		outputCaps.Store(capKey(p, req.Model), n)
 		req.MaxTokens = n
-		return p.Complete(ctx, *req)
+		if deltas != nil {
+			deltas.restart()
+		}
+		return call()
 	}
 	return resp, err
 }

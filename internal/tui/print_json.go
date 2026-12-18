@@ -157,6 +157,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 					"delta": map[string]any{"type": "text_delta", "text": s}})
 			}
 			text.WriteString(s)
+		case "model.restart":
+			// A broken stream was sent again: its text is streamed afresh.
+			text.Reset()
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

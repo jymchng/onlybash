@@ -44,7 +44,7 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 | delegation | `task.delegation.request`, `task.delegation.response`, `task.delegation.cancel` |
 | memory | `memory.updated` |
 | artifacts | `artifact.created`, `artifact.available` |
-| approval | `action.approval_required`, `action.approval_decision`; task events `question.asked` / `question.answered` for the `ask_user_question` tool, permission prompts (`kind:"permission"`) and plan approval (`kind:"plan"`); `permission.mode` when the run changes the session's permission mode (see `docs/api.md`, "Questions", "Permission modes") |
+| approval | `action.approval_required`, `action.approval_decision`; task events `question.asked` / `question.answered` for the `ask_user_question` tool, permission prompts (`kind:"permission"`) and plan approval (`kind:"plan"`); `model.restart` when a streamed model call is sent again (clients drop its streamed text); `permission.mode` when the run changes the session's permission mode, which `GET /v1/sessions/{id}` reports as `permission_mode` (see `docs/api.md`, "Questions", "Permission modes") |
 | health | `health.ping`, `health.pong` |
 
 ## Addressing and routing

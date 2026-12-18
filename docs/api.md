@@ -119,7 +119,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter. |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. |
@@ -321,6 +321,8 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 `PATCH /v1/sessions/{id}`) is Claude Code's permission mode, by OnlyBash's
 or Claude Code's name (`default` is `manual`). Empty is the settings'
 `permissions.defaultMode`, else `auto`; anything else is `400`.
+`GET /v1/sessions/{id}` reports the session's current mode as
+`permission_mode`, so a terminal that attaches keeps it.
 
 | Mode | File edits | Commands | Web / MCP |
 | --- | --- | --- | --- |
@@ -378,8 +380,18 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `context.usage`,
+`task.cancelled`, `model.fallback`, `model.restart`, `context.usage`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`.
+
+`model.delta` (`{"text","turn"}`) is emitted as the provider generates the
+text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
+ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms; a
+provider that does not stream gets its text in 96-byte events after the
+call. Concatenated, a turn's deltas equal the assistant text.
+`model.restart` (`{"turn"}`) says a broken stream is being sent again (or
+the turn retried or fell back to another model) after some of its text was
+streamed: clients drop that call's streamed text, and the retry streams it
+afresh.
 
 `todo.updated` says the agent recorded a `todo_write` list. `todos` is the
 full list (`content`, `status` — `pending`, `in_progress` or `completed` —
@@ -549,7 +561,26 @@ data: {"event_id":"evt_...","type":"task.completed","data":{"turns":3,"cost_usd"
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
-`task.cancelled`) or when the client disconnects.
+`task.cancelled`) or when the client disconnects. Events are pushed as they
+are appended (no polling interval); keep-alive `: ping` comments are written
+every 15 s while idle.
+
+## Change notifications (`GET /v1/events/stream`)
+
+A long-lived SSE stream of lightweight change notices, so clients refresh
+only what a change touched instead of polling list endpoints. Optional
+filters `?session_id=` and `?agent_id=` narrow the subscription.
+
+```
+data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_id":"agt_...","state":"RUNNING","seq":12,"at":"2026-12-16T12:00:00Z"}
+
+data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at":"..."}
+```
+
+Notices are hints: clients still fetch the task/session/subagent state they
+need. Slow consumers may miss a notice and should keep a slow
+reconciliation poll. Servers without this endpoint return `404`; older
+clients keep polling.
 
 ## Messages between agents (`send_message`)
 

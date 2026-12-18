@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -210,6 +211,41 @@ func withExtraBody(payload []byte) []byte {
 		return out
 	}
 	return payload
+}
+
+// streamRetryAttempts is how many times a request whose response stream
+// failed transiently (ErrTransient) is sent in all: ONLYBASH_MAX_RETRIES
+// retries after the first, else 5 attempts.
+func streamRetryAttempts() int {
+	if n, ok := envvar.Int("ONLYBASH_MAX_RETRIES"); ok {
+		return max(1, n+1)
+	}
+	return 5
+}
+
+// streamBackoff is the wait in milliseconds before stream retry n
+// (1-based): 0.5s, 1s, 2s, 4s, then 8s.
+var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
+
+// retryTransient runs one streamed request and sends it again, after a
+// backoff, while it fails with ErrTransient. Text a failed attempt streamed
+// is withdrawn (StreamHandler.Restart) before the retry, so it cannot
+// duplicate output. The last error is returned when attempts run out.
+func retryTransient(ctx context.Context, st *streamState, attempt func() (*Response, error)) (*Response, error) {
+	attempts := streamRetryAttempts()
+	for n := 1; ; n++ {
+		resp, err := attempt()
+		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
+			return resp, err
+		}
+		sleepBackoff(ctx, streamBackoff(n))
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		// Text the failed attempt already streamed is withdrawn first, so
+		// the retry's text does not repeat it.
+		st.restart()
+	}
 }
 
 // isRetryableStatus reports whether an HTTP status warrants a retry.

@@ -66,6 +66,26 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.
 
+## Performance budgets
+
+`go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`
+tests that guard the performance work of `docs/prds/001`–`006`. Bounds leave
+roughly 4× headroom over measured costs, and time bounds are 10× looser under
+`-race`; allocation bounds are exact. `-short` skips them.
+
+| Budget | Bound | Measured (evidence/163) | Guards |
+| --- | --- | --- | --- |
+| TUI `View`, 1,000 blocks, plain and styled | ≤ 2,000 allocs/op, ≤ 8 ms/op | 58 / 112 allocs, ~0.1–0.2 ms | PRD-001 render cache |
+| `store.ListEvents`, 100k events, window 10 | ≤ 100 µs/op | ~7–16 µs | PRD-003 indexes |
+| `Memory.Save`, 10k events, one new | ≤ 100 ms/op | ~30 ms | PRD-003 cached encoding |
+| `Transcript.Size`, 1,000 entries | ≤ 50 µs/op | ~60 ns | PRD-004 |
+| `Transcript.Prune`, 1,000 entries to half | ≤ 100 ms | ~20 µs | PRD-004 |
+| SSE delivery of an appended event | ≤ 200 ms (400 ms under `-race`) | push, ms | PRD-002 |
+
+Benchmarks (`go test -run '^$' -bench . -benchmem ./internal/...`) report
+the same workloads; CI runs a one-iteration benchmark smoke that never fails
+on timing. Before/after numbers: `evidence/158` (baseline) and `evidence/163`.
+
 ## Cleanup
 
 Closed sessions leave their workspace on disk for inspection. Reclaim space with

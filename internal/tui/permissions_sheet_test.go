@@ -50,7 +50,8 @@ func permModel(t *testing.T) model {
 	m := newModel(plainOpts())
 	m.width, m.height = 110, 40
 	m = typeText(t, m, "/permissions")
-	return update(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	// Enter completes "/permissions ", a second enter runs it.
+	return update(t, m, tea.KeyMsg{Type: tea.KeyEnter}, tea.KeyMsg{Type: tea.KeyEnter})
 }
 
 func readPerms(t *testing.T, path string) config.PermissionSettings {

@@ -44,6 +44,11 @@ type Memory struct {
 	saved string
 	save  sync.Mutex
 
+	// eventWait is signalled (closed and replaced) whenever an event is
+	// appended or a session/task is purged; WaitEvents waits on it instead
+	// of polling. Guarded by mu.
+	eventWait chan struct{}
+
 	// encodeMu guards encodeCache, the per-record JSON cache used by Save.
 	encodeMu    sync.Mutex
 	encodeCache map[string]json.RawMessage
@@ -103,6 +108,9 @@ func (m *Memory) initLocked() {
 	}
 	if m.encodeCache == nil {
 		m.encodeCache = make(map[string]json.RawMessage)
+	}
+	if m.eventWait == nil {
+		m.eventWait = make(chan struct{})
 	}
 }
 
@@ -734,7 +742,49 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
+	m.notifyEventWaitLocked()
 	return nil
+}
+
+// notifyEventWaitLocked wakes every WaitEvents waiter. Hold mu.
+func (m *Memory) notifyEventWaitLocked() {
+	if m.eventWait != nil {
+		close(m.eventWait)
+		m.eventWait = make(chan struct{})
+	}
+}
+
+// WaitEvents implements EventNotifier: it blocks until events after afterSeq
+// exist for taskID or ctx ends, with no polling.
+func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
+	for {
+		m.mu.RLock()
+		all := m.eventsByTask[taskID]
+		i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
+		if i < len(all) {
+			end := len(all)
+			if limit > 0 && end-i > limit {
+				end = i + limit
+			}
+			out := make([]*core.Event, 0, end-i)
+			for _, e := range all[i:end] {
+				out = append(out, cloneEvent(e))
+			}
+			m.mu.RUnlock()
+			return out, nil
+		}
+		wait := m.eventWait
+		m.mu.RUnlock()
+		if wait == nil {
+			// No notifier initialised yet; let the caller poll.
+			return nil, ErrNoEventWait
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-wait:
+		}
+	}
 }
 
 // ListEvents returns events for a task with Seq > afterSeq, ordered by Seq.

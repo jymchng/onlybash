@@ -101,11 +101,60 @@ type Provider interface {
 	Complete(ctx context.Context, req Request) (*Response, error)
 }
 
+// StreamHandler receives a streamed model call as it arrives. Text gets each
+// chunk of assistant text (never tool-call JSON) in order; Restart is called
+// when a broken stream is sent again after some text was already passed to
+// Text, so the receiver drops that text. Both run on the provider's
+// goroutine and must not block; either may be nil.
+type StreamHandler struct {
+	Text    func(delta string)
+	Restart func()
+}
+
+// StreamingProvider is a Provider that can pass text on as the model
+// produces it. CompleteStream returns the same Response Complete would;
+// Complete stays the fallback for providers without streaming.
+type StreamingProvider interface {
+	Provider
+	CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error)
+}
+
+// streamState tracks one streamed call across retries.
+type streamState struct {
+	h       StreamHandler
+	emitted bool
+}
+
+// text passes a delta on and remembers that something was shown.
+func (s *streamState) text(delta string) {
+	if s == nil || s.h.Text == nil || delta == "" {
+		return
+	}
+	s.emitted = true
+	s.h.Text(delta)
+}
+
+// restart tells the receiver to drop what an attempt that failed already
+// passed on, before the request is sent again.
+func (s *streamState) restart() {
+	if s == nil || !s.emitted {
+		return
+	}
+	s.emitted = false
+	if s.h.Restart != nil {
+		s.h.Restart()
+	}
+}
+
 // Common model errors.
 var (
 	ErrContextOverflow = errors.New("context window exceeded")
 	ErrRateLimited     = errors.New("rate limited")
 	ErrInvalidRequest  = errors.New("invalid request")
+	// ErrTransient marks a failure of the response stream itself (the
+	// connection reset mid-stream, an upstream api_error or overloaded
+	// event, a stream that ended early): the whole request is retried.
+	ErrTransient = errors.New("transient stream failure")
 )
 
 // Pricing lets the runtime account spend per provider/model. Values are USD

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"regexp"
 	"strconv"
@@ -50,10 +51,23 @@ type (
 	turnErrMsg struct{ err error }
 )
 
+// notifyOpenedMsg carries the opened notification stream.
+type notifyOpenedMsg struct {
+	stream *client.NotificationStream
+	err    error
+	off    bool // server does not support /v1/events/stream
+}
+
+// notifyEventMsg is one change notification.
+type notifyEventMsg struct{ note client.Notification }
+
+// notifyEndMsg reports the notification stream ending.
+type notifyEndMsg struct{ err error }
+
 // model is the Bubble Tea model for the chat client.
 type model struct {
 	opts   Options
-	styles styles
+	styles *styles
 	width  int
 	height int
 	plain  bool
@@ -64,6 +78,8 @@ type model struct {
 	// metrics remembers the last drawn transcript height, so scrolling
 	// stops at the top (View has a value receiver, hence the pointer).
 	metrics *viewMetrics
+	// rc caches each history entry's spaced line layout (PRD-001).
+	rc *renderCache
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -83,10 +99,26 @@ type model struct {
 	turn       int
 	interrupts int
 	exitArmed  time.Time // first ctrl+c on an idle prompt; see exitWindow
-	stream     *client.EventStream
-	cancel     context.CancelFunc
-	err        error
-	showHelp   bool
+	// detachArmed: the armed ctrl+c detaches an attached session's
+	// running turn instead of exiting an idle prompt.
+	detachArmed bool
+	// viewPermSaved is the main conversation's permission mode while a
+	// hub session (with its own mode) is on screen; see view_permission.go.
+	viewPermSaved core.PermissionMode
+	viewPermSet   bool
+	stream        *client.EventStream
+	cancel        context.CancelFunc
+	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
+	// until opened, and pushOff when the server does not support it.
+	notes             *client.NotificationStream
+	notesOff          bool
+	noteStart         time.Time
+	notePending       bool
+	noteDirtyTasks    bool
+	noteDirtySessions bool
+	noteDebounceArmed bool
+	err               error
+	showHelp          bool
 
 	// Slash command menu state.
 	menuOpen       bool
@@ -228,8 +260,12 @@ func newModel(o Options) model {
 	ti.CharLimit = 8192
 
 	plain := o.Plain || plainForced(o.Out)
+	if o.Workspace == "" && o.headerDir == "" {
+		o.headerDir, _ = os.Getwd()
+	}
 	m := model{
 		metrics:   &viewMetrics{},
+		rc:        &renderCache{},
 		launched:  time.Now(),
 		opts:      o,
 		sessionID: o.SessionID,
@@ -308,39 +344,69 @@ func (m model) Init() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID)) // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.openNotes()) // a resumed or attached session's goal
 }
 
-// agentsRefreshedMsg carries the live session count for the footer badge.
-type agentsRefreshedMsg struct {
-	count int
-	err   error
-}
-
-// refreshAgents fetches the number of live sessions. A failure silently keeps
-// the previous count — the badge is informational.
-func (m model) refreshAgents() tea.Cmd {
-	if m.opts.Client == nil {
+// openNotes subscribes to GET /v1/events/stream once. When the server is too
+// old (404) the TUI keeps its existing polling loops unchanged.
+func (m model) openNotes() tea.Cmd {
+	c := m.opts.Client
+	if c == nil || m.notes != nil || m.notesOff {
 		return nil
 	}
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		sessions, err := m.opts.Client.ListSessions(ctx, map[string]string{"alive": "true"})
+		ctx, cancel := context.WithCancel(context.Background())
+		stream, err := c.StreamNotifications(ctx, nil)
 		if err != nil {
-			return agentsRefreshedMsg{err: err}
+			cancel()
+			return notifyOpenedMsg{err: err}
 		}
-		return agentsRefreshedMsg{count: len(sessions)}
+		if stream.Status == http.StatusNotFound {
+			cancel()
+			return notifyOpenedMsg{off: true}
+		}
+		// Cancelling the stream's context closes the connection.
+		stream.Cancel = cancel
+		return notifyOpenedMsg{stream: stream}
+	}
+}
+
+// readNote waits for the next notification.
+func (m model) readNote() tea.Cmd {
+	s := m.notes
+	if s == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		select {
+		case n, ok := <-s.Notifications:
+			if !ok {
+				return notifyEndMsg{}
+			}
+			return notifyEventMsg{note: n}
+		case err := <-s.Errs:
+			return notifyEndMsg{err: err}
+		}
 	}
 }
 
 // Update implements tea.Model.
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.metrics != nil {
+		m.metrics.updates++
+	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
 		// "end", "up" or "enter" then matched those keys' bindings and the
-		// word was lost. Feed the runes one at a time instead.
+		// word was lost. When every rune would only be typed, the burst is
+		// inserted as text in this one Update (PRD-006); otherwise the runes
+		// are fed one at a time, each through the key bindings.
+		if m.burstIsText(k.Runes) {
+			typed := m
+			cmd := typed.typeText(k.Runes)
+			return m.finishUpdate(typed, cmd, -1)
+		}
 		var cmds []tea.Cmd
 		var cur tea.Model = m
 		for _, r := range k.Runes {
@@ -358,7 +424,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
-	updated := next.(model)
+	return m.finishUpdate(next.(model), cmd, before)
+}
+
+// finishUpdate is Update's common tail: it keeps a scrolled-up view in
+// place as the transcript changes (before is the line count measured
+// before the update, or -1), and drains the queue, arms the animation and
+// syncs goals for the updated model.
+func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
 	if before >= 0 && updated.scroll > 0 && updated.viewKey == m.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
@@ -493,6 +566,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.shellRunning {
 				m.interruptShell()
 				return m, nil
+			}
+			if m.running && m.opts.Attached && m.viewKey == "" {
+				// An attached session (onlybash attach, or -c / --resume on
+				// a background session) is detached by ctrl+c twice, not
+				// stopped: its turn keeps running in the daemon. Esc
+				// still interrupts it.
+				m.detachArmed = true
+				return m, m.confirmExit()
 			}
 			if m.running {
 				// ctrl+c stops the turn, on the server as well; queued
@@ -705,45 +786,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					// Enter on the slash menu never runs the command: it
+					// completes "/<command> " (with a space) so arguments can
+					// follow; a second enter runs it. Mid-prompt only the
+					// /token under the caret is replaced.
 					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
-					trimmed := strings.TrimSpace(m.input.Value())
-					whole := start == 0 && end == len([]rune(m.input.Value()))
-					exact := whole && cmd.Name == trimmed
-					if exact {
-						m.menuOpen = false
-						if cmd.Skill && cmd.Hint != "" {
-							// A skill that takes arguments: let the user type them.
-							m.input.SetValue(cmd.Name + " ")
-							m.input.CursorEnd()
-							return m, nil
-						}
-						m.input.Reset()
-						m.recordInput(cmd.Name)
-						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-							m.enqueue(cmd.Name)
-							return m, nil
-						}
-						return m, m.execCommand(cmd.Name)
-					}
-					// Not exact: accept the highlighted command, replacing only
-					// the /token under the caret. Mid-prompt the rest of the
-					// sentence survives; a whole-draft command with an argument
-					// hint keeps a trailing space for its arguments.
 					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 					m.input.SetValue(val)
 					m.input.SetCursor(caret)
 					m.menuOpen = false
-					if whole && cmd.Hint == "" {
-						// A command with no arguments runs as soon as its name
-						// is complete.
-						m.input.Reset()
-						m.recordInput(cmd.Name)
-						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-							m.enqueue(cmd.Name)
-							return m, nil
-						}
-						return m, m.execCommand(cmd.Name)
-					}
 					return m, nil
 				}
 				m.menuOpen = false
@@ -873,11 +924,58 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Capture the session id so later turns continue this conversation.
 		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
 
+	case notifyOpenedMsg:
+		if msg.off {
+			m.notesOff = true
+			return m, nil
+		}
+		if msg.err != nil {
+			m.notesOff = true
+			return m, nil
+		}
+		m.notes = msg.stream
+		m.noteStart = time.Now()
+		return m, m.readNote()
+
+	case notifyEventMsg:
+		return m, tea.Batch(m.handleNote(msg.note), m.readNote())
+
+	case notifyEndMsg:
+		// Reconnect after a pause; a dropped stream falls back to polling
+		// until it is back.
+		m.notes = nil
+		return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return notifyReconnectMsg{} })
+
+	case notifyReconnectMsg:
+		return m, m.openNotes()
+
+	case notifyDebounceMsg:
+		return m, m.applyDebouncedNote()
+
+	case notifyTickMsg:
+		// Reconciliation on the push path: refresh what is visible, slowly.
+		if !m.needsPolling() {
+			return m, nil
+		}
+		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+			cmds = append(cmds, m.loadView())
+		}
+		return m, tea.Batch(cmds...)
+
 	case inboxTickMsg:
+		if m.notes != nil {
+			// Push notifications cover the inbox; keep only a slow tick.
+			return m, m.scheduleInboxSlow()
+		}
 		return m, tea.Batch(m.checkInbox(), scheduleInbox())
 
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
+
+	case viewPermissionMsg:
+		m.applyViewPermission(msg)
+		return m, nil
 
 	case backgroundedMsg:
 		m.backgrounded = &BackgroundedError{SessionID: msg.sessionID, Title: msg.title}
@@ -918,9 +1016,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// One last count once everything settles; child sessions
 			// close just after their tasks finish.
 			m.polling = false
+			if m.overlay != nil {
+				return m, m.loadHub(true)
+			}
 			return m, m.loadHub(true)
 		}
-		cmds := []tea.Cmd{agentPollTick(), m.loadSubagents(), m.loadHub(true)}
+		next := agentPollTick()
+		if m.notes != nil && m.notes.Status == 200 {
+			// Push notifications drive refreshes; this is only the slow
+			// reconciliation tick, and it refreshes the hub only when open.
+			next = notifyPollTick()
+		}
+		cmds := []tea.Cmd{next, m.loadSubagents()}
+		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
+			cmds = append(cmds, m.loadHub(true))
+		}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
 		}
@@ -1000,6 +1110,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case exitDisarmMsg:
 		if msg.at.Equal(m.exitArmed) {
 			m.exitArmed = time.Time{}
+			m.detachArmed = false
 		}
 		return m, nil
 
@@ -1087,14 +1198,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.loadHub(true)
 
 	case agentsLoadedMsg:
+		// The command goroutine did the scans (PRD-006); Update only
+		// assigns. /add-dir since the scan already refreshed the
+		// repositories from the newer list, so a stale scan keeps them.
 		m.knownAgents = msg.agents
-		m.files = workspaceFiles(m.opts.Workspace, 200)
-		m.repos = workspaceRepos(m.opts.Workspace, m.opts.AddDirs, 20)
-		return m, nil
-
-	case agentsRefreshedMsg:
-		if msg.err == nil {
-			m.agents = msg.count
+		m.files = msg.files
+		if msg.addDirs == len(m.opts.AddDirs) {
+			m.repos = msg.repos
 		}
 		return m, nil
 
@@ -1264,6 +1374,57 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
+	m.syncMenus()
+	return m, cmd
+}
+
+// typeText inserts a burst of runes at the caret as typed text, in one
+// textinput update, then refreshes the menus as typing does. The runes go
+// in as a paste-flagged message so textinput's own bindings (whose String()
+// match would see "end" or "up") cannot fire on the text.
+func (m *model) typeText(runes []rune) tea.Cmd {
+	m.showHelp = false
+	m.chordX = false
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: runes, Paste: true})
+	m.syncMenus()
+	return cmd
+}
+
+// burstIsText reports whether a multi-rune key burst may be inserted as text
+// in one step with the same result as typing it rune by rune: no sheet,
+// panel or menu is taking keys, no rune is rebound in keybindings.json, and
+// it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
+func (m model) burstIsText(runes []rune) bool {
+	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
+		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
+		m.mcpPanel != nil || m.permPanel != nil {
+		return false
+	}
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen {
+		return false
+	}
+	// Only the first rune meets an empty prompt: every printable rune is
+	// inserted, so the prompt is not empty for the ones after it.
+	if (runes[0] == '!' || runes[0] == '?') && m.input.Value() == "" && len(m.pasteHead) == 0 {
+		return false
+	}
+	for _, r := range runes {
+		if r < ' ' || r == 0x7f {
+			return false // control runes take the per-key path
+		}
+		if len(m.keymap) > 0 {
+			if _, bound := m.keymap[string(r)]; bound {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// syncMenus opens or closes the @ and slash menus for the current input,
+// after the input changed.
+func (m *model) syncMenus() {
 	// The @ menu tracks an in-progress mention token — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
@@ -1299,7 +1460,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.menuSel = n - 1
 		}
 	}
-	return m, cmd
 }
 
 // startTurn resets per-turn counters.
@@ -1615,6 +1775,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.answer += text
 			m.outChars += len(text)
 		}
+	case "model.restart":
+		// The provider sent the call again after its stream broke: drop
+		// the text streamed so far; the retry streams it afresh.
+		m.answer = ""
 	case "turn.start":
 		// A new model call: the previous call's text is a block of its own
 		// (it used to run on into this one's: "…matrix.I found…").
@@ -1740,8 +1904,6 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 			RenderAssistant(m.opts, output, m.contentWidth())+
 			RenderCost(m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
 }
-
-// refreshAgentsCmd is a no-op placeholder retained for tests.
 
 func (m *model) closeStream() {
 	if m.openTool != "" || len(m.heldNotices) > 0 {
@@ -1946,7 +2108,11 @@ func (m model) layout() (string, []footerSpan) {
 			fs.Hint = m.styles.accent.Render("! for shell mode")
 		}
 		if !m.exitArmed.IsZero() {
-			fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to exit")
+			if m.detachArmed {
+				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
+			} else {
+				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to exit")
+			}
 		}
 		title := m.opts.SessionTitle
 		if viewed != nil {
@@ -1988,11 +2154,9 @@ func (m model) layout() (string, []footerSpan) {
 // here or in the event handling shows in both.
 func (m model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
-	// the current model after /model.
-	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body = m.expandToolGroups(m.expandAgentRows(body))
-	body, _ = m.expandErrors(body)
-	body = spaceBlocks(body)
+	// the current model after /model. Static blocks come from the render
+	// cache (PRD-001); marker blocks are expanded per render.
+	body, _ := m.cachedHistoryBody()
 	if m.running && m.fgShell != "" {
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
@@ -2039,13 +2203,17 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
+	var lines []string
 	var body string
 	if m.viewKey != "" {
-		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		body = m.agentViewSpaced(m.contentWidth())
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
+	} else if cl, ok := m.conversationLines(); ok {
+		lines = cl
 	} else {
 		body = m.conversationBody()
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
 	}
-	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
 	if avail < 1 {
 		avail = 1
 	}
@@ -2412,6 +2580,9 @@ const headerMarker = "\x00onlybash-header\x00"
 // running turn follows it at its next tool call.
 func (m model) pushPermission() tea.Cmd {
 	c, sid, p := m.opts.Client, m.sessionID, m.opts.Permission
+	if v := m.viewedSessionID(); v != "" {
+		sid = v // a session opened from the hub keeps its own mode
+	}
 	if c == nil || sid == "" {
 		return nil
 	}
@@ -2442,6 +2613,9 @@ func (m *model) flushNotices() {
 
 func (m *model) confirmExit() tea.Cmd {
 	if !m.exitArmed.IsZero() && time.Since(m.exitArmed) < exitWindow {
+		if m.detachArmed {
+			m.closeStream() // leave the server task running
+		}
 		return tea.Quit
 	}
 	m.exitArmed = time.Now()
@@ -2482,7 +2656,10 @@ func (m model) workingStatus(elapsed time.Duration) string {
 // so the timer also appears after this long.
 const workingQuiet = 10 * time.Second
 
-type viewMetrics struct{ avail int }
+type viewMetrics struct {
+	avail   int
+	updates int // Update calls on this model and its copies (tests, diagnostics)
+}
 
 // scrollLines is how far one mouse-wheel notch scrolls.
 const scrollLines = 3
@@ -2495,9 +2672,14 @@ func (m *model) scrollBy(n int) {
 
 // bodyLines counts the transcript's lines as drawn.
 func (m model) bodyLines() int {
+	if m.viewKey == "" {
+		if lines, ok := m.conversationLines(); ok {
+			return len(lines)
+		}
+	}
 	var body string
 	if m.viewKey != "" {
-		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		body = m.agentViewSpaced(m.contentWidth())
 	} else {
 		body = m.conversationBody()
 	}

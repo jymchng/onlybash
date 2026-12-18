@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"unicode/utf8"
 )
 
 // FakeTurn is one scripted completion. Err, when set, makes Complete return the
@@ -26,6 +27,42 @@ type Fake struct {
 	script   []FakeTurn
 	calls    int
 	requests []Request
+
+	// StreamChunk, when > 0, makes CompleteStream pass each turn's text on
+	// in chunks of this many bytes (UTF-8 safe) before returning.
+	StreamChunk int
+	// AfterStream, when set, runs after the chunks were passed on and
+	// before CompleteStream returns (tests observe that text arrived first).
+	AfterStream func()
+}
+
+// Compile-time assertion that Fake can stream.
+var _ StreamingProvider = (*Fake)(nil)
+
+// CompleteStream returns the next scripted turn, first passing its text to
+// h.Text in StreamChunk-sized pieces (the whole text when StreamChunk is 0).
+func (f *Fake) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	resp, err := f.Complete(ctx, req)
+	if err != nil || h.Text == nil {
+		return resp, err
+	}
+	text := resp.Message.Content
+	size := f.StreamChunk
+	if size <= 0 {
+		size = len(text)
+	}
+	for i := 0; i < len(text); {
+		end := min(i+size, len(text))
+		for end < len(text) && !utf8.RuneStart(text[end]) {
+			end++
+		}
+		h.Text(text[i:end])
+		i = end
+	}
+	if f.AfterStream != nil {
+		f.AfterStream()
+	}
+	return resp, nil
 }
 
 // Compile-time assertion that Fake satisfies Provider.

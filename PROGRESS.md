@@ -589,6 +589,17 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Benchmarks (before → after, 100k events / 10k tasks): `ListEvents` 25.7 ms → 11.4 µs (2.25k×, allocs 159 → 31); `ListTasks` session filter+limit 1.20 ms → 212 µs; `AppendEvent` ~1.46 µs.
 - Docs: `docs/api.md` list options updated; `CHANGELOG.md` [Unreleased]; PRD-003 status → implemented.
 - Open: none for PRD-003.
+
+### 2026-12-16 — PRD-001: Incremental, cached transcript rendering
+
+- Implemented `docs/prds/001-incremental-tui-rendering.md`:
+  - `internal/tui/render_cache.go`: per-history-entry render cache (`renderCache` on `model.rc`) holding each static block's `spaceBlocks`'d text and split lines plus boundary flags (block opener, blank tail, trailing newline). Static entries (no NUL marker) are laid out once; marker entries (header, tool groups, agent rows, folded errors) are expanded per render. The flattened history line list is cached keyed by width/plain/expandTools + a hash of the expanded dynamic blocks, so unrelated frames reuse it. `cachedHistoryBody`, `legacyHistoryBody` fallback for unterminated-block layouts, and `conversationLines` (history lines + exact tail concatenation for live shell/answer/queue) implemented.
+  - `internal/tui/app.go`: `conversationBody` uses the cached history body; `bodyView` and `bodyLines` slice `conversationLines()` directly instead of joining and re-splitting the full transcript each frame; `renderCache` added to `model`.
+  - Fallback: an unterminated entry followed by more entries still takes the legacy joined-body path, keeping byte-identical output.
+- Tests: `TestRenderCacheMatchesLegacy` (byte parity vs legacy full joined-body render across append/edit/width/tool-group expand/collapse/error fold-expand/streaming tail/truncate), `TestConversationLinesWithQueueAndTail`; full `go test ./internal/tui` and targeted `-race ./internal/tui` green.
+- Benchmarks (temporary probe, plain 120x40; view works on a 1,000-block transcript): baseline `View` 1,000 blocks 77.7 ms / 9 alloc-heavy? → now 0.15 ms steady state after cache warm-up, 57 allocs, 16 KB/op (baseline 30,132 allocs, 2.84 MB); 200 blocks 1.63 ms / 6,132 allocs → 0.095 ms / 57 allocs; scrolled `Update+View` 1,000 blocks 97.5 ms / 30,171 allocs → 0.24 ms / 89 allocs; styled `View` 1,000 blocks steady state 0.52 ms / 670 allocs / 55.7 KB (one-time cache build 8.0 ms excluded).
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-001 status → implemented.
+- Open: none for PRD-001.
 ### 2026-12-16 — PRD-004: Transcript byte accounting, cached context costs and coalesced saves
 
 - Implemented `docs/prds/004-runtime-transcript-and-context-cost.md`:
@@ -602,6 +613,17 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Docs: `CHANGELOG.md` [Unreleased]; PRD-004 status → implemented.
 - Open: none for PRD-004.
 
+### 2026-12-16 — PRD-002: Push event delivery and adaptive polling
+
+- Implemented `docs/prds/002-push-events-and-adaptive-polling.md`:
+  - `internal/store`: optional `EventNotifier` (`WaitEvents(ctx, taskID, afterSeq, limit)`) with `ErrNoEventWait`; `Memory.WaitEvents` blocks on a per-store broadcast channel signalled by `AppendEvent` and `PurgeSession`, so SSE no longer polls.
+  - `internal/api/stream.go`: `/v1/tasks/{id}/events/stream` uses `WaitEvents` when the store supports it (event push in microseconds, keep-alive pings while waiting, terminal check only on change); legacy 250 ms poll remains the fallback for stores without notifier.
+  - `internal/api/events.go`: `notificationHub` + `GET /v1/events/stream` SSE of `task.changed`/`session.changed` notices (`?session_id=&agent_id=` filters); `PublishNotification` hooks in task submit/cancel/resume and session create handlers; executor publishes on `recordEvent`, state transitions and session creation.
+  - `internal/client/stream.go`: `NotificationStream`/`StreamNotifications` (404 → unsupported marker for fallback).
+  - `internal/tui`: `notes.go` subscribes once to `/v1/events/stream` (opened from Init), debounces notices 100 ms and refreshes only visible surfaces (subagents/hub/view); on the push path `agentPollMsg` runs at the 15 s reconciliation cadence instead of 1.2 s and inbox at 30 s; hub/hub-refresh no longer polls on the fast tick; connection loss reconnects after 2 s; servers returning 404 keep the legacy loops.
+- Tests: `TestStreamEventsPush` (event delivered < 500 ms after append), `TestStreamWaitsWithoutPolling` (0 `ListEvents` while idle on notifier path), `TestNotificationsStream` (task.changed delivered after submit), `TestTUIHandlesNotificationsDebounced`, `TestTUIStopsFastPollingWhenIdleAndFallback`; targeted `go test ./internal/api ./internal/client ./internal/tui` green. (`TestDelegatorConcurrentChildrenRunInParallel` timing flake on overloaded host also fails on unmodified dev.)
+- Docs: `docs/api.md` documents `/v1/events/stream` and push SSE; `CHANGELOG.md` [Unreleased]; PRD-002 status → implemented.
+- Open: none for PRD-002.
 ### 2026-12-16 — P92: website terminal showcase — real screenshots replayed with xterm.js
 
 - Owner (verbatim): "Work on the version that is deployed on: https://onlybash.uvwx.ai/ , add more screenshots of onlybash using xterm.js etc."
@@ -622,3 +644,58 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - **Records reconciled:** P92 is 12 interactions / 23 frames after Goal removal; removed duplicate P93/P94 requirement rows. P93/P95 describe the compact centered pager.
 - **Verified:** `npm run lint`, `npx tsc --noEmit`, `npm run links` (272 internal links across 22 pages), and `npm run build` pass. `git diff --check` passes. Dev server responds at `http://0.0.0.0:3000` for owner preview.
 - **Open:** owner review/approval of preview; no commit or push until approval.
+
+### 2026-12-18 — PRD-006: Off-main-thread work, style cache and a leaner TUI model
+
+- Implemented `docs/prds/006-ui-responsiveness-and-off-main-work.md`:
+  - `internal/tui/mention.go`, `app.go`: `loadMentionSources` scans workspace files and repositories in its command goroutine and carries them in `agentsLoadedMsg` (`files`, `repos`, `addDirs`); `Update` only assigns them, keeping repositories `/add-dir` refreshed when the scan predates it.
+  - `internal/tui/render.go`, `theme.go`: `newStyles`/`stylesFor` return a cached, immutable `*styles` (one plain set; one per theme, built on first use in `themedCache`); renderers call `stylesFor(o)`; every `styles` parameter and `model.styles` is a pointer. `RenderHeader` uses `Options.headerDir` (working directory captured in `newModel`) instead of `os.Getwd` per frame.
+  - `internal/tui/app.go`: `model` 12,664 → 7,712 bytes (styles behind a pointer). Multi-rune `KeyRunes` bursts that `burstIsText` accepts are inserted by `typeText` in one Update (paste-flagged to textinput so its bindings cannot match words); others keep the per-rune path. `Update`'s tail is `finishUpdate`; the input-driven menu refresh is `syncMenus`. Removed dead `refreshAgents`/`agentsRefreshedMsg`.
+  - `internal/tui/agents_view.go`, `render.go`: `agentViewSpaced` joins the replay's cached spaced history with the spaced tail via `spaceJoin` (seam-only spacing, using the new `needsGap`); `bodyView`/`bodyLines` no longer run `spaceBlocks` over the agent view.
+- Tests (`internal/tui/ui_responsiveness_test.go`): `TestAgentsLoadedDoesNotWalk`, `TestAgentsLoadedKeepsNewerRepos`, `TestStylesAreCached` (0 allocs per `stylesFor`, keyed by theme), `TestRenderHeaderEmptyWorkspace`, `TestModelCopySize` (≤ 8 KiB), `TestRuneBurstOneUpdate` (20 runes, one Update), `TestRuneBurstKeepsKeyRunes`, `TestSpaceJoin`, `TestAgentViewSpacedOnce`; existing TUI tests unchanged and green (incl. `TestRuneBurstIsTyped`). Mutation checks: re-adding the walk in `Update` fails `TestAgentsLoadedDoesNotWalk`; disabling the burst fast path fails `TestRuneBurstOneUpdate` (21 Updates).
+- Benchmarks (`internal/tui/ui_responsiveness_bench_test.go`, 3000x × 3, before = origin/dev): 20-rune burst 555 allocs / 1.10 MB → 46 allocs / 17 KB; styled `RenderTool` 20 → 13 allocs; styled `RenderAssistant` 24 → 17; `RenderHeader` without workspace 21 → 17; idle styled `View` 133 → 112 allocs; plain `View` unchanged (58). Wall times on the shared host are noisy (burst ~16–30 ms → ~0.23–0.40 ms).
+- Verification: `go build ./...`, `go vet ./...`, gofmt clean; `go test -race -count=1 ./...` green except `internal/sandbox TestDockerExecSkipsWhenUnavailable` (Docker unreachable locally) and a load-induced `TestDelegatorConcurrentChildrenRunInParallel` timing failure that passes when re-run alone.
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-006 status → implemented.
+- Open: `/add-dir` still refreshes repositories synchronously (one `ReadDir` + stats, on an explicit command, not the hot path); refreshing mention sources on focus/workspace mtime change (PRD-006 design note) is not wired yet; `textinput.Model` stays a value field (moving it behind a pointer was not needed for the 8 KiB target).
+
+### 2026-12-18 — P96–P99: `-c` attaches, permission mode kept, slash Enter fills, stream retries
+
+- **P96** `cmd/onlybash/cli_chat.go`: `-c`/`--resume` on a `Background` session sets `tui.Options.Attached`; `internal/tui/app.go`: ctrl+c while an attached session runs arms a detach (`detachArmed`), the second closes the stream and quits without `CancelTask`; `internal/tui/input_queue.go`: `/background`, `/bg` are immediate.
+- **P97** `internal/api/routes_sessions.go` `sessionPermissionMode` fills `core.Session.PermissionMode` on GET; CLI adopts it for attach/-c/--resume unless a permission flag is given; `internal/tui/view_permission.go`: hub views load the session's mode, `pushPermission` targets the viewed session, `viewMain` restores the main mode.
+- **P98** `internal/tui/app.go`: slash-menu Enter only completes `/<command> `.
+- **P99** `internal/model`: `ErrTransient`, `retryTransient` (5 attempts, 0.5s→8s), Anthropic `send` and Codex `send` wrapped; `api_error`/`overloaded_error` events, read errors and early end are transient.
+- Evidence: isolated daemon + stub OpenAI endpoint (60s turns), tmux: `evidence/159-continue-attaches-background-session.txt` (bypass footer after `-c`, detach hint, task `RUNNING` after detach, hub view shows bypass), `evidence/160-slash-enter-fills-command.txt`.
+- Verified: `go build ./... && go vet ./... && go test -race ./...` clean except `internal/sandbox` `TestDockerExecSkipsWhenUnavailable`, which needs a Docker daemon this user cannot reach (passes in CI).
+- Open: none.
+
+### 2026-12-18 — PRD-005: True token streaming through providers
+
+- `internal/model`: `StreamHandler{Text, Restart}`, `StreamingProvider`, `streamState` (tracks emitted text across retries); `retryTransient` calls `Restart` before re-sending a stream that already passed text on. `Anthropic`/`Codex`/`OpenAI`/`Fake` implement `CompleteStream`; `Complete` = `CompleteStream` without a handler (OpenAI then sends exactly the old request). New `openai_stream.go` (chunk parser: content deltas, tool calls by index, usage chunk, `[DONE]`/finish, error chunks, early end → `ErrTransient`); 400 on a stream request → resend without streaming; JSON answer to a stream request → read whole, text passed once.
+- `internal/runtime/delta_stream.go`: per-call coalescer (96 B / 30 ms), `restart` → `model.restart`, `finish` reconciles streamed vs final text (no duplicates; tail or full re-send for non-streaming providers). `completeCapped` uses `CompleteStream` when available; overflow retry, fallback models and output-cap retry restart the stream; failures flush pending text first.
+- Clients: TUI drops `m.answer` on `model.restart`; `--print` stream-json resets its text buffer; store drops `model.restart` with deltas of finished tasks.
+- Evidence: `evidence/162-token-streaming-live.txt` (text grows word by word mid-turn). Mutation checks: runtime ignoring `StreamingProvider` → `TestStreamedDeltasArriveBeforeTheCallReturns` fails; Anthropic not forwarding `text_delta` → `TestAnthropicCompleteStreamPassesTextDeltas` fails.
+- Open: none.
+
+- **P100** (found during live verification): PRD-002 made the agent poll, the reconciliation tick and debounced notifications call `loadHub(false)` (opens the hub); bisected `910788a` OK → `7f5deba` broken. Restored `loadHub(true)` in `internal/tui/app.go` and `internal/tui/notes.go`; `TestBackgroundRefreshesNeverOpenTheHub`; `evidence/161`.
+
+### 2026-12-18 — PRD-007: Benchmarks, performance budgets and regression gates
+
+- Benchmarks: `internal/tui/perf_bench_test.go`, `internal/store/perf_bench_test.go`, `internal/runtime/perf_bench_internal_test.go`, `internal/model/stream_bench_test.go`, `internal/api/stream_bench_test.go` (workloads of `evidence/158`). `raceSlowdown` (build-tagged `race_on/off_bench_test.go`) scales time bounds ×10 under `-race`.
+- Budgets: `TestPerformanceBudgetView` (≤ 2,000 allocs, ≤ 8 ms at 1,000 blocks), `TestPerformanceBudgetStore` (ListEvents ≤ 100 µs; Save ≤ 100 ms — 50 ms in the PRD was too tight for a loaded host at ~30 ms), `TestPerformanceBudgetTranscript` (Size ≤ 50 µs, Prune ≤ 100 ms), `TestPerformanceBudgetStreamLatency` (≤ 200 ms). Skipped with `-short`.
+- Mutation checks: render cache disabled → View budget fails (55,142 allocs, 27.8 ms); `Transcript.Size` re-marshal → 4.39 ms/op fails.
+- CI: benchmark smoke step (`-benchtime=1x`, never fails on timing). `newTestAPI` takes `testing.TB` so benchmarks can use it.
+- Docs: `docs/OPERATIONS.md` "Performance budgets", `CONTRIBUTING.md` "Performance", CHANGELOG, PRD-007 implemented. Evidence `evidence/163-performance-benchmarks-after.txt`.
+- Open: none. All performance PRDs (001–007) implemented.
+
+### 2026-12-18 — P101: clean full test suite (docker unreachable daemon, deterministic delegator test)
+
+- `internal/sandbox/docker.go`: `dockerDaemonUnreachable` reads the CLI's error line on a non-zero exit with no stdout; `Exec` returns `docker executor: <line>: executor unavailable` (`ErrUnavailable`, `sandbox.go`). `docker_unreachable_test.go` uses a fake docker CLI (both daemon messages → `ErrUnavailable`; a container command exiting 2 keeps exit code 2). Mutation (check disabled) → test fails.
+- `internal/server/delegator_test.go`: `slowProvider` records peak concurrent calls and, gated, answers once all children overlap; the test asserts peak == 5. Mutation (provider serialized by a mutex) → "at most 1 of 5 … serializing".
+- Verified: `go build ./... && go vet ./... && go test -race -count=1 ./...` — every package ok (docker live test skips: socket not accessible to this user).
+- Open: none.
+
+### 2026-12-18 — SXH unfinished work: closed
+
+- Checked against `SXH_UNFINISHED_WORK_18DEC2026_0214.txt`: (1) PRDs written (#97, released v0.8.106); (2) all performance PRDs implemented — 004 #99, 003 #100, 001 #101, 002 #102, 006 #104, 005 #105, 007 #106 — and their worktrees removed after merge (`/tmp/ob-prd-001`, `/tmp/ob-prd-002` unregistered; directories owned by another user); (3) PRs merged once CI passed. Owner bugs P96–P99 (#103), regression P100 (#103), suite cleanup P101 (#107). No open PRs; `dev` CI green. PRD-000 status → complete.
+- Open: release `dev` → `main` (owner's call).
+

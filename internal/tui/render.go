@@ -88,6 +88,11 @@ type Options struct {
 	// Warning is a launch-time warning shown in the conversation (e.g. the
 	// active provider has no key); it warns, it does not block.
 	Warning string
+
+	// headerDir is the directory the header shows when Workspace is empty:
+	// the working directory captured once when the TUI model is built, so
+	// RenderHeader does not call os.Getwd on every frame (PRD-006).
+	headerDir string
 }
 
 // isTTY reports whether f is a terminal.
@@ -115,14 +120,26 @@ type styles struct {
 	bold   lipgloss.Style
 }
 
-func newStyles(plain bool) styles {
+// newStyles returns the shared, immutable style set for plain output or for
+// the active theme. Sets are built once per (plain, theme) and cached
+// (PRD-006): renderers call it on every block, so it must not construct
+// lipgloss styles. Callers must not modify the returned set.
+func newStyles(plain bool) *styles {
 	if plain {
-		noop := lipgloss.NewStyle()
-		return styles{plain: true, accent: noop, dim: noop, body: noop, cyan: noop,
-			green: noop, yellow: noop, red: noop, bold: noop}
+		return plainStyles
 	}
 	return themedStyles()
 }
+
+// stylesFor is the cached style set for o's plain flag.
+func stylesFor(o Options) *styles { return newStyles(o.Plain) }
+
+// plainStyles is the no-op style set used for plain output.
+var plainStyles = func() *styles {
+	noop := lipgloss.NewStyle()
+	return &styles{plain: true, accent: noop, dim: noop, body: noop, cyan: noop,
+		green: noop, yellow: noop, red: noop, bold: noop}
+}()
 
 // logoLines is the "onlyBash" wordmark: box-drawing letters, the capital B
 // in double lines.
@@ -164,7 +181,7 @@ func padLogo(line string) string {
 // RenderHeader renders the start-of-session block: logo, product + version,
 // a dim session-facts line, the workspace path and a trailing blank line.
 func RenderHeader(o Options, width int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	var b strings.Builder
 
 	product := "OnlyBash"
@@ -176,6 +193,10 @@ func RenderHeader(o Options, width int) string {
 
 	ws := o.Workspace
 	if ws == "" {
+		ws = o.headerDir
+	}
+	if ws == "" {
+		// Only one-shot callers outside the TUI model get here.
 		ws, _ = os.Getwd()
 	}
 
@@ -271,7 +292,7 @@ func wrapPrompt(text string, width int) string {
 }
 
 func RenderUserTurn(o Options, text string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	if o.Plain {
 		return "❯ " + text + "\n\n"
 	}
@@ -302,7 +323,7 @@ func plural(n int, one, many string) string {
 
 // RenderStatus renders the dim "what happened" line above an answer.
 func RenderStatus(o Options, verb string, elapsed time.Duration, toolCalls int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	line := fmt.Sprintf("%s for %s, %s", verb, shortDuration(elapsed), plural(toolCalls, "tool call", "tool calls"))
 	if o.Plain {
 		return line + "\n\n"
@@ -313,7 +334,7 @@ func RenderStatus(o Options, verb string, elapsed time.Duration, toolCalls int) 
 // RenderStatusSummary renders the dim status line with a precomputed summary,
 // e.g. RenderStatusSummary(o, "Thought", 4*time.Second, "read 1 file").
 func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	line := fmt.Sprintf("%s for %s", verb, shortDuration(elapsed))
 	if summary != "" {
 		line += ", " + summary
@@ -330,7 +351,7 @@ func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary 
 
 // RenderAssistant renders the assistant message body with a hanging indent.
 func RenderAssistant(o Options, text string, width int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	indent := "  "
 	body := wrap(text, width-len(indent))
 	var b strings.Builder
@@ -410,7 +431,7 @@ func previewOneLine(s string) string {
 // the captured reference: an accent bullet, the tool name and an argument
 // preview, e.g. "● Write(main.py)".
 func RenderTool(o Options, name, preview string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	call := toolDisplayName(name)
 	if preview != "" {
 		call += "(" + preview + ")"
@@ -476,7 +497,7 @@ func toolDisplayName(name string) string {
 // RenderToolResult renders a tool result line under its call, with the ⎿
 // connector used by the reference. Detail lines (if any) get a deeper indent.
 func RenderToolResult(o Options, line string, detail []string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	var b strings.Builder
 	if o.Plain {
 		b.WriteString("  ⎿  " + line + "\n")
@@ -495,7 +516,7 @@ func RenderToolResult(o Options, line string, detail []string) string {
 
 // RenderCost renders the dim per-turn summary line.
 func RenderCost(o Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
 		// Unpriced models (no modelPricing, no price in /models) show none.
@@ -542,7 +563,7 @@ func titledRule(o Options, width int, title string) string {
 
 // renderInputFrame renders the prompt box and footer.
 func renderInputFrame(o Options, lines []string, width int, fs footerState, title string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	if width <= 0 {
 		width = 80
 	}
@@ -706,7 +727,7 @@ func RenderFooter(o Options, mode core.AutonomyMode, ctxPercent int, cost float6
 // reference does on narrow terminals. The mode is part of that line
 // (⏵⏵ auto mode on / ⏸ adaptive …); there is no separate mode chip.
 func renderFooter(o Options, fs footerState, width int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	if fs.Mode == "" {
 		fs.Mode = core.ModeAutonomous
 	}
@@ -727,7 +748,7 @@ var footerShellFocus = lipgloss.NewStyle().Reverse(true).Bold(true)
 
 // footerRest renders the status line after the mode label: dim, with the
 // shell count highlighted while ↓ has focused it.
-func footerRest(st styles, fs footerState, rest string) string {
+func footerRest(st *styles, fs footerState, rest string) string {
 	if fs.BgFocus && fs.Shells > 0 {
 		seg := shellsLabel(fs.Shells, 0)
 		if i := strings.Index(rest, seg); i >= 0 {
@@ -792,7 +813,7 @@ func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
 
 // RenderEvent turns a streamed core.Event into a printable line.
 func RenderEvent(o Options, ev *core.Event) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	switch ev.Type {
 	case "tool.start":
 		tool, _ := ev.Data["tool"].(string)
@@ -932,16 +953,58 @@ func spaceBlocks(body string) string {
 	lines := strings.Split(body, "\n")
 	out := make([]string, 0, len(lines)+len(lines)/4)
 	for i, line := range lines {
-		if i > 0 && strings.TrimSpace(stripANSI(out[len(out)-1])) != "" {
-			plain := stripANSI(line)
-			for _, p := range blockOpeners {
-				if strings.HasPrefix(plain, p) {
-					out = append(out, "")
-					break
-				}
-			}
+		if i > 0 && needsGap(out[len(out)-1], line) {
+			out = append(out, "")
 		}
 		out = append(out, line)
 	}
 	return strings.Join(out, "\n")
+}
+
+// needsGap reports whether spaceBlocks puts a blank line between prev and
+// line: line opens a block and prev is not blank. The decision depends on
+// the two lines alone, so spaced pieces can be joined with spaceJoin.
+func needsGap(prev, line string) bool {
+	if strings.TrimSpace(stripANSI(prev)) == "" {
+		return false
+	}
+	plain := stripANSI(line)
+	for _, p := range blockOpeners {
+		if strings.HasPrefix(plain, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// spaceJoin concatenates two texts that are each already spaceBlocks'd and
+// returns what spaceBlocks(a+b) would: only the lines at the seam are
+// examined, so joining a spaced transcript with a short tail does not
+// rescan the transcript.
+func spaceJoin(a, b string) string {
+	if a == "" {
+		return b
+	}
+	if b == "" {
+		return a
+	}
+	i := strings.LastIndexByte(a, '\n')
+	if i == len(a)-1 {
+		prev := a[strings.LastIndexByte(a[:i], '\n')+1 : i]
+		first := b
+		if j := strings.IndexByte(b, '\n'); j >= 0 {
+			first = b[:j]
+		}
+		if needsGap(prev, first) {
+			return a + "\n" + b
+		}
+		return a + b
+	}
+	// a's unterminated last line runs into b's first line: re-space from
+	// the line before it.
+	start := 0
+	if i >= 0 {
+		start = strings.LastIndexByte(a[:i], '\n') + 1
+	}
+	return a[:start] + spaceBlocks(a[start:]+b)
 }

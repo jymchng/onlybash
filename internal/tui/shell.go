@@ -136,7 +136,7 @@ func (m *model) interruptShell() {
 
 // RenderShellCommand renders the echoed "! cmd" line.
 func RenderShellCommand(o Options, command string) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	lines := strings.Split(strings.TrimRight(command, "\n"), "\n")
 	var b strings.Builder
 	for i, l := range lines {
@@ -153,7 +153,7 @@ func RenderShellCommand(o Options, command string) string {
 // as the reference interleaves them, "(No output)" when both are empty, and
 // "… +N lines" past shellBlockLines. Lines are clipped to the width.
 func RenderShellOutput(o Options, d shellDoneMsg, width int) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	type line struct {
 		text string
 		err  bool

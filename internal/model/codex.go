@@ -82,6 +82,12 @@ type codexContent struct {
 
 // Complete performs one turn.
 func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
+	return c.CompleteStream(ctx, req, StreamHandler{})
+}
+
+// CompleteStream performs one Responses API turn, passing each output text
+// delta to h.Text as it arrives.
+func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	modelName := req.Model
 	if modelName == "" {
 		modelName = c.cfg.Model
@@ -121,6 +127,12 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chatgpt: encode request: %w", err)
 	}
+	st := &streamState{h: h}
+	return retryTransient(ctx, st, func() (*Response, error) { return c.send(ctx, payload, modelName, st) })
+}
+
+// send posts one Responses API request and reads its stream.
+func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *streamState) (*Response, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
@@ -142,7 +154,7 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 		}
 		return nil, codexHTTPError(resp.StatusCode, modelName, snippet)
 	}
-	return parseCodexStream(resp.Body, modelName)
+	return parseCodexStream(resp.Body, modelName, st)
 }
 
 func codexInput(msgs []Message) []codexItem {
@@ -172,7 +184,7 @@ func codexInput(msgs []Message) []codexItem {
 
 // parseCodexStream reads the SSE body (or a whole JSON response, if the body
 // turns out to be one) into a Response.
-func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
+func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response, error) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	peek, _ := br.Peek(1)
 	if len(peek) == 1 && peek[0] == '{' {
@@ -217,6 +229,7 @@ func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
 		switch ev.Type {
 		case "response.output_text.delta":
 			text.WriteString(ev.Delta)
+			st.text(ev.Delta)
 		case "response.output_item.done":
 			if ev.Item != nil && ev.Item.Type == "function_call" {
 				key := ev.Item.CallID
@@ -232,18 +245,21 @@ func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
 			if msg == "" {
 				msg = string(ev.Response)
 			}
+			if transientStreamMessage(msg) {
+				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)
+			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("chatgpt: read stream: %w", err)
+		return nil, fmt.Errorf("chatgpt: read stream: %w (%w)", err, ErrTransient)
 	}
 	var tc []ToolCall
 	for _, k := range order {
 		tc = append(tc, *calls[k])
 	}
 	if final == nil && text.Len() == 0 && len(tc) == 0 {
-		return nil, errors.New("chatgpt: the stream ended without a response")
+		return nil, fmt.Errorf("chatgpt: the stream ended without a response: %w", ErrTransient)
 	}
 	return codexFinal(final, modelName, text.String(), tc)
 }
@@ -427,4 +443,17 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s", status, code, truncateStr(msg, 600))
 	}
 	return fmt.Errorf("chatgpt: HTTP %d: %s", status, truncateStr(msg, 600))
+}
+
+// transientStreamMessage reports whether a stream's error event describes a
+// passing upstream failure (a reset connection, a broken upstream stream, a
+// server error) rather than a problem with the request.
+func transientStreamMessage(msg string) bool {
+	m := strings.ToLower(msg)
+	for _, hint := range []string{"connection reset", "stream error", "server_error", "internal error", "internal_error", "overloaded", "broken pipe", "unexpected eof", "timed out"} {
+		if strings.Contains(m, hint) {
+			return true
+		}
+	}
+	return false
 }

@@ -329,7 +329,7 @@ func TestHelpSheetNavigation(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 80, 32
 	m.skillCmds = []slashCommand{{Name: "/project-helper", Skill: true, Description: "Explain the project"}}
-	m = update(t, m, keyMsg("/help"), keyMsg("enter"))
+	m = update(t, m, keyMsg("/help"), keyMsg("enter"), keyMsg("enter"))
 	if !strings.Contains(m.View(), "Shortcuts") || !strings.Contains(m.View(), "Help") {
 		t.Fatal(m.View())
 	}

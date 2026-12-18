@@ -33,7 +33,7 @@ func inputFitsOnOneRow(value string, inputWidth int) bool {
 // prompt's width. The returned cursorRow is the index of the row holding the
 // cursor, for keeping it visible when the rows are windowed to the terminal
 // height.
-func wrapInput(value string, pos int, prompt string, usable int, focused bool, plain bool, st styles) (rows []string, cursorRow int) {
+func wrapInput(value string, pos int, prompt string, usable int, focused bool, plain bool, st *styles) (rows []string, cursorRow int) {
 	if usable < 1 {
 		usable = 1
 	}

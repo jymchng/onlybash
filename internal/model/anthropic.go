@@ -106,6 +106,12 @@ type anthropicResponse struct {
 
 // Complete performs one Messages API turn.
 func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error) {
+	return a.CompleteStream(ctx, req, StreamHandler{})
+}
+
+// CompleteStream performs one Messages API turn, passing each text_delta to
+// h.Text as it arrives.
+func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	body := a.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(a.cfg.Name)
@@ -119,7 +125,13 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 		return nil, fmt.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
+	st := &streamState{h: h}
+	return retryTransient(ctx, st, func() (*Response, error) { return a.send(ctx, url, payload, st) })
+}
 
+// send posts one Messages API request, retrying connection failures and
+// retryable statuses, and reads its response.
+func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *streamState) (*Response, error) {
 	client := streamClientOr(a.cfg.HTTPClient)
 	var resp *http.Response
 	for attempt := 1; ; attempt++ {
@@ -153,7 +165,7 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
-		out, err := readAnthropicStream(ctx, resp.Body)
+		out, err := readAnthropicStream(ctx, resp.Body, st)
 		if err != nil {
 			return nil, err
 		}

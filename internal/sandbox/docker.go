@@ -155,6 +155,11 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
 			result.ExitCode = exitErr.ExitCode()
+			if msg, down := dockerDaemonUnreachable(result.ExitCode, result.Stdout, result.Stderr); down {
+				// The container never ran: report the daemon, not a
+				// command that "exited 1".
+				return result, fmt.Errorf("docker executor: %s: %w", msg, ErrUnavailable)
+			}
 			return result, nil
 		}
 		return result, fmt.Errorf("run container: %w", err)
@@ -255,4 +260,29 @@ func (d *Docker) track(pid int, cmd *exec.Cmd) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.procs[pid] = cmd
+}
+
+// dockerDaemonUnreachable reports whether a failed `docker run` never reached
+// the daemon (no socket, permission denied, daemon not running), from the
+// CLI's own error line, so the failure is not mistaken for the command's.
+func dockerDaemonUnreachable(code int, stdout, stderr string) (string, bool) {
+	if code == 0 || strings.TrimSpace(stdout) != "" {
+		return "", false
+	}
+	line := strings.TrimSpace(stderr)
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	l := strings.ToLower(line)
+	for _, hint := range []string{
+		"cannot connect to the docker daemon",
+		"permission denied while trying to connect to the docker",
+		"error during connect",
+		"is the docker daemon running",
+	} {
+		if strings.Contains(l, hint) {
+			return line, true
+		}
+	}
+	return "", false
 }

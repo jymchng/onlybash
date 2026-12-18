@@ -1,6 +1,6 @@
 # PRD-007: Benchmarks, performance budgets and regression gates
 
-Status: proposed · Depends on: 001–006
+Status: implemented · Depends on: 001–006
 
 ## Problem
 

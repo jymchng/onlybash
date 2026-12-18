@@ -107,6 +107,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Fabric != nil {
 		_ = s.deps.Fabric.Registry().Register(r.Context(), sess, ttl)
 	}
+	s.PublishNotification(Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
 	writeJSON(w, http.StatusCreated, sess)
 }
 
@@ -162,7 +163,27 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	}
 	// Refresh the meter's wall-clock component for the response.
 	sess.Resources.ElapsedSec = int64(core.Now().Sub(sess.Resources.StartedAt).Seconds())
+	sess.PermissionMode = s.sessionPermissionMode(r.Context(), sess.ID)
 	writeJSON(w, http.StatusOK, sess)
+}
+
+// sessionPermissionMode is the mode a session runs with: the live mode set
+// with PATCH (shift+tab in a terminal), else the latest top-level turn's
+// execution mode; empty when neither is known.
+func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.PermissionMode {
+	if m, ok := s.modes.Get(id); ok && m != "" {
+		return m
+	}
+	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
+	if err != nil {
+		return ""
+	}
+	for i := len(tasks) - 1; i >= 0; i-- {
+		if t := tasks[i]; t.ParentTaskID == "" && t.Execution.PermissionMode != "" {
+			return t.Execution.PermissionMode
+		}
+	}
+	return ""
 }
 
 func (s *Server) heartbeatSession(w http.ResponseWriter, r *http.Request) {
