@@ -99,8 +99,15 @@ type model struct {
 	turn       int
 	interrupts int
 	exitArmed  time.Time // first ctrl+c on an idle prompt; see exitWindow
-	stream     *client.EventStream
-	cancel     context.CancelFunc
+	// detachArmed: the armed ctrl+c detaches an attached session's
+	// running turn instead of exiting an idle prompt.
+	detachArmed bool
+	// viewPermSaved is the main conversation's permission mode while a
+	// hub session (with its own mode) is on screen; see view_permission.go.
+	viewPermSaved core.PermissionMode
+	viewPermSet   bool
+	stream        *client.EventStream
+	cancel        context.CancelFunc
 	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
 	// until opened, and pushOff when the server does not support it.
 	notes             *client.NotificationStream
@@ -563,6 +570,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.interruptShell()
 				return m, nil
 			}
+			if m.running && m.opts.Attached && m.viewKey == "" {
+				// An attached session (onlybash attach, or -c / --resume on
+				// a background session) is detached by ctrl+c twice, not
+				// stopped: its turn keeps running in the daemon. Esc
+				// still interrupts it.
+				m.detachArmed = true
+				return m, m.confirmExit()
+			}
 			if m.running {
 				// ctrl+c stops the turn, on the server as well; queued
 				// input then goes as the next turn. (ctrl+x ctrl+s sends
@@ -774,45 +789,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
+					// Enter on the slash menu never runs the command: it
+					// completes "/<command> " (with a space) so arguments can
+					// follow; a second enter runs it. Mid-prompt only the
+					// /token under the caret is replaced.
 					_, start, end, _ := slashToken(m.input.Value(), m.input.Position())
-					trimmed := strings.TrimSpace(m.input.Value())
-					whole := start == 0 && end == len([]rune(m.input.Value()))
-					exact := whole && cmd.Name == trimmed
-					if exact {
-						m.menuOpen = false
-						if cmd.Skill && cmd.Hint != "" {
-							// A skill that takes arguments: let the user type them.
-							m.input.SetValue(cmd.Name + " ")
-							m.input.CursorEnd()
-							return m, nil
-						}
-						m.input.Reset()
-						m.recordInput(cmd.Name)
-						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-							m.enqueue(cmd.Name)
-							return m, nil
-						}
-						return m, m.execCommand(cmd.Name)
-					}
-					// Not exact: accept the highlighted command, replacing only
-					// the /token under the caret. Mid-prompt the rest of the
-					// sentence survives; a whole-draft command with an argument
-					// hint keeps a trailing space for its arguments.
 					val, caret := acceptSlashToken(m.input.Value(), start, end, cmd.Name, true)
 					m.input.SetValue(val)
 					m.input.SetCursor(caret)
 					m.menuOpen = false
-					if whole && cmd.Hint == "" {
-						// A command with no arguments runs as soon as its name
-						// is complete.
-						m.input.Reset()
-						m.recordInput(cmd.Name)
-						if (m.running || m.compacting) && cmd.Name != "/goal" && !immediateCommand(cmd.Name) {
-							m.enqueue(cmd.Name)
-							return m, nil
-						}
-						return m, m.execCommand(cmd.Name)
-					}
 					return m, nil
 				}
 				m.menuOpen = false
@@ -975,7 +960,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.needsPolling() {
 			return m, nil
 		}
-		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(false)}
+		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
 		}
@@ -990,6 +975,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
+
+	case viewPermissionMsg:
+		m.applyViewPermission(msg)
+		return m, nil
 
 	case backgroundedMsg:
 		m.backgrounded = &BackgroundedError{SessionID: msg.sessionID, Title: msg.title}
@@ -1031,7 +1020,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// close just after their tasks finish.
 			m.polling = false
 			if m.overlay != nil {
-				return m, m.loadHub(false)
+				return m, m.loadHub(true)
 			}
 			return m, m.loadHub(true)
 		}
@@ -1043,7 +1032,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		cmds := []tea.Cmd{next, m.loadSubagents()}
 		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
-			cmds = append(cmds, m.loadHub(false))
+			cmds = append(cmds, m.loadHub(true))
 		}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
@@ -1124,6 +1113,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case exitDisarmMsg:
 		if msg.at.Equal(m.exitArmed) {
 			m.exitArmed = time.Time{}
+			m.detachArmed = false
 		}
 		return m, nil
 
@@ -2070,7 +2060,11 @@ func (m model) layout() (string, []footerSpan) {
 			fs.Hint = m.styles.accent.Render("! for shell mode")
 		}
 		if !m.exitArmed.IsZero() {
-			fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to exit")
+			if m.detachArmed {
+				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
+			} else {
+				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to exit")
+			}
 		}
 		title := m.opts.SessionTitle
 		if viewed != nil {
@@ -2538,6 +2532,9 @@ const headerMarker = "\x00onlybash-header\x00"
 // running turn follows it at its next tool call.
 func (m model) pushPermission() tea.Cmd {
 	c, sid, p := m.opts.Client, m.sessionID, m.opts.Permission
+	if v := m.viewedSessionID(); v != "" {
+		sid = v // a session opened from the hub keeps its own mode
+	}
 	if c == nil || sid == "" {
 		return nil
 	}
@@ -2568,6 +2565,9 @@ func (m *model) flushNotices() {
 
 func (m *model) confirmExit() tea.Cmd {
 	if !m.exitArmed.IsZero() && time.Since(m.exitArmed) < exitWindow {
+		if m.detachArmed {
+			m.closeStream() // leave the server task running
+		}
 		return tea.Quit
 	}
 	m.exitArmed = time.Now()

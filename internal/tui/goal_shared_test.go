@@ -144,7 +144,7 @@ func TestGoalIsSharedAcrossTerminals(t *testing.T) {
 	if !strings.Contains(b.goalIndicator(), "◎ /goal active") {
 		t.Fatalf("indicator = %q", b.goalIndicator())
 	}
-	b = update(t, b, keyMsg("/"), keyMsg("g"), keyMsg("o"), keyMsg("a"), keyMsg("l"), tea.KeyMsg{Type: tea.KeyEnter})
+	b = update(t, b, keyMsg("/"), keyMsg("g"), keyMsg("o"), keyMsg("a"), keyMsg("l"), tea.KeyMsg{Type: tea.KeyEnter}, tea.KeyMsg{Type: tea.KeyEnter})
 	if b.info == nil || !strings.Contains(b.View(), "two.txt exists") || !strings.Contains(b.View(), "another terminal") {
 		t.Fatalf("/goal sheet does not show the session's goal:\n%s", b.View())
 	}

@@ -107,7 +107,7 @@ func TestImmediateCommandsWhileRunning(t *testing.T) {
 	if len(m.queued) != 0 || m.opts.Effort != "high" || !strings.Contains(strings.Join(m.history, ""), "Set effort level to high") {
 		t.Fatalf("/effort should apply at once: queued %q effort %q", m.queued, m.opts.Effort)
 	}
-	for _, key := range []string{"/help", "enter"} {
+	for _, key := range []string{"/help", "enter", "enter"} {
 		next, _ := m.Update(keyMsg(key))
 		m = next.(model)
 	}
@@ -116,7 +116,7 @@ func TestImmediateCommandsWhileRunning(t *testing.T) {
 	}
 	next, _ := m.Update(keyMsg("esc"))
 	m = next.(model)
-	for _, key := range []string{"/compact", "enter", "use more subagents", "enter"} {
+	for _, key := range []string{"/compact", "enter", "enter", "use more subagents", "enter"} {
 		next, _ := m.Update(keyMsg(key))
 		m = next.(model)
 	}

@@ -115,7 +115,7 @@ func TestGoalStatusDuringTurn(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 65, 30
 	m.goalCommand("study this repo")
-	m = update(t, m, keyMsg("/goal"), keyMsg("enter"))
+	m = update(t, m, keyMsg("/goal"), keyMsg("enter"), keyMsg("enter"))
 	if !m.running || m.info == nil || len(m.queued) > 0 || !strings.Contains(m.View(), "Goal active") {
 		t.Fatal(m.View())
 	}
