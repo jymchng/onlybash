@@ -41,6 +41,9 @@ jobs:
       - name: unit + integration tests
         run: go test -race -count=1 ./...
 
+      - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
+        run: go test -run '^$' -bench 'Benchmark(View1000|ListEvents|TranscriptSize|MemorySave|AnthropicStreamParse)$' -benchtime=1x -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model
+
       - name: e2e tests
         run: go test -race -count=1 -tags e2e ./test/e2e/...
 

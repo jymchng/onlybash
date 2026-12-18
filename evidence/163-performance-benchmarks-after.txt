@@ -1,0 +1,32 @@
+# 163 — PRD-007: committed benchmarks after PRD-001…006 (2026-12-18)
+Host: shared 8 vCPU (loaded); allocation counts are deterministic, wall times indicative.
+Before: evidence/158-performance-probe-baseline.txt (v0.8.105).
+
+Headline before → after:
+  TUI View, 1,000 blocks, plain:   160–220 ms, 120,143 allocs  →  ~0.1 ms, 58 allocs
+  TUI scrolled Update+View, 1,000: 290–371 ms, 240,210 allocs →  ~2 ms, 108 allocs
+  store ListEvents 100k, window 10: ~25.7 ms                   →  ~7–16 µs
+  Transcript.Size, 1,000 entries:   97–170 ms                   →  ~60 ns, 0 allocs
+
+Budget mutation checks (go test -run TestPerformanceBudget):
+  render cache disabled (historyFlatLines → fallback): plain View 55,142 allocs/op (budget 2,000), 27.8 ms/op (budget 8 ms) → FAIL
+  Transcript.Size re-marshals: 4.39 ms/op (budget 50 µs) → FAIL
+
+$ go test -run ^$ -bench ... -benchmem
+BenchmarkView50-8           	      50	     59000 ns/op	   12064 B/op	      58 allocs/op
+BenchmarkView200-8          	      50	     59584 ns/op	   12064 B/op	      58 allocs/op
+BenchmarkView1000-8         	      50	     95998 ns/op	   12064 B/op	      58 allocs/op
+BenchmarkView1000Styled-8   	      50	    222421 ns/op	   18368 B/op	     112 allocs/op
+BenchmarkScrolledUpdate-8   	      50	   2017462 ns/op	  271180 B/op	     108 allocs/op
+BenchmarkKeyRune-8          	      50	    143350 ns/op	   44848 B/op	      87 allocs/op
+BenchmarkListEvents-8    	      50	      6772 ns/op	    4560 B/op	      31 allocs/op
+BenchmarkAppendEvent-8   	      50	      1115 ns/op	     232 B/op	       3 allocs/op
+BenchmarkListTasks-8     	      50	   1360043 ns/op	   38320 B/op	     111 allocs/op
+BenchmarkMemorySave-8    	      50	  29822981 ns/op	 5155283 B/op	   10130 allocs/op
+BenchmarkAnthropicStreamParse-8   	      50	   5739008 ns/op	   8.40 MB/s	 1252914 B/op	    2455 allocs/op
+BenchmarkTranscriptSize-8       	      50	        72.46 ns/op	       0 B/op	       0 allocs/op
+BenchmarkTranscriptSave-8       	      50	   3355439 ns/op	  353475 B/op	      14 allocs/op
+BenchmarkTranscriptPrune-8      	      50	     21594 ns/op	       2 B/op	       0 allocs/op
+BenchmarkTranscriptMessages-8   	      50	    236520 ns/op	   90112 B/op	       1 allocs/op
+BenchmarkContextBreakdown-8     	      50	       273.4 ns/op	       0 B/op	       0 allocs/op
+BenchmarkStreamDelivery-8   	       5	   6421452 ns/op	  650563 B/op	    7868 allocs/op
