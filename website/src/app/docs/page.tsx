@@ -5,6 +5,9 @@ import { SectionHeading } from "@/components/section-heading";
 import { LiquidGlassCard } from "@/components/ui/liquid-glass-card";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
 import { DocsPager, type DocPage } from "@/components/docs-pager";
+import { TerminalReplay } from "@/components/terminal-replay";
+import { ImageGallery } from "@/components/ui/image-gallery";
+import { TUI_SCENES, shotFor } from "@/lib/tui";
 import { INSTALL_COMMAND } from "@/lib/site";
 
 
@@ -200,6 +203,45 @@ const pages: DocPage[] = [
       onlybash run "Summarise README.md in three bullets"`}
                   label="scripting the daemon"
                   prompt="$"
+                />
+              </div>
+            </section>
+    ),
+  },
+  {
+    id: "terminal",
+    title: "Terminal",
+    body: (
+            <section id="terminal" className="scroll-mt-28">
+              <h2 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-[-0.02em] text-foreground">
+                Terminal
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-muted">
+                Real captures from the TUI, replayed in your browser with
+                xterm.js. Pick an interaction, step through its frames, or play
+                them back. Each frame comes straight from the ANSI captures in{" "}
+                <code className="rounded bg-foreground/[0.06] px-1.5 py-0.5 font-mono text-[12px] text-foreground">
+                  evidence/
+                </code>{" "}
+                in the repository.
+              </p>
+              <div className="mt-5">
+                <TerminalReplay />
+              </div>
+              <div className="mt-8">
+                <p className="text-sm font-medium text-foreground">
+                  Every captured interaction
+                </p>
+                <p className="mt-1 max-w-xl text-[13px] leading-6 text-muted">
+                  The same frames as screenshots — swipe or use the arrows.
+                </p>
+                <ImageGallery
+                  className="mt-4"
+                  images={TUI_SCENES.map((scene) => ({
+                    src: shotFor(scene.id, scene.shot),
+                    alt: `${scene.alt} (${scene.title}.)`,
+                    label: scene.label,
+                  }))}
                 />
               </div>
             </section>

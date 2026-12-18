@@ -1,5 +1,13 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Website guide navigation — 2026-12-17
+
+- Created worktree `worktree/guides-next-align` from local `dev` (`e62e0e5`).
+- Updated the guide pager cards to content width (`w-fit`) and removed both arrow icons at the owner's follow-up.
+- Dev server: `http://127.0.0.1:3000` (background process `prc_f118cdcc1acb87310736b218`); `GET /guides/configuration` returned HTTP 200 and rendered the guide.
+
+
+
 The target: a coding harness with few tools, Claude Code's slash commands,
 permission modes and prompts. ✅ done · 🚧 in progress · ⏳ queued.
 Requirement ids refer to [REQUIREMENTS.md](REQUIREMENTS.md).
@@ -592,3 +600,36 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Benchmarks (temporary probe, plain 120x40; view works on a 1,000-block transcript): baseline `View` 1,000 blocks 77.7 ms / 9 alloc-heavy? → now 0.15 ms steady state after cache warm-up, 57 allocs, 16 KB/op (baseline 30,132 allocs, 2.84 MB); 200 blocks 1.63 ms / 6,132 allocs → 0.095 ms / 57 allocs; scrolled `Update+View` 1,000 blocks 97.5 ms / 30,171 allocs → 0.24 ms / 89 allocs; styled `View` 1,000 blocks steady state 0.52 ms / 670 allocs / 55.7 KB (one-time cache build 8.0 ms excluded).
 - Docs: `CHANGELOG.md` [Unreleased]; PRD-001 status → implemented.
 - Open: none for PRD-001.
+### 2026-12-16 — PRD-004: Transcript byte accounting, cached context costs and coalesced saves
+
+- Implemented `docs/prds/004-runtime-transcript-and-context-cost.md`:
+  - `internal/runtime/transcript.go`: per-entry indented JSON cache (`entryJSON`), O(1) `Size()`/`MessageBytes()`, O(n) `Prune` (entry-size subtraction, single-entry binary search), `ModelMessages()` without deep copies, `SaveAsync()` with coalescing background writer drained by `Save()`, per-transcript write lock so concurrent children persist in parallel.
+  - `internal/runtime/tools.go`: tool registry caches schema JSON sizes (`schemaBytes`), used by `context.usage` breakdown without per-turn marshal.
+  - `internal/runtime/compact.go`: `contextBreakdown` takes cached byte counts; removed per-turn `json.Marshal` of schemas/calls.
+  - `internal/runtime/workspace.go`: `Workspace` caches `todo.json` (`Todos`/`SetTodos`); `todoTool` updates the cache; `baseSystemPrompt` uses cached `GitRepo` (computed once per run from `openRun`), so a turn does no `inGitRepo` stat walk or `todo.json` read.
+  - `internal/runtime/loop.go`: uses `tr.ModelMessages()`, cached `contextBreakdown`, async saves after tool batches and auto-prune, synchronous saves at prompt start and completion/finished durability points; `context.usage` uses the request's actual system prompt length.
+- Tests: `TestTranscriptSizeMatchesMarshal` (cached size/payload byte-identical to `json.MarshalIndent`; after appends, prune, replace), `TestTranscriptConcurrentAppendSize`, `TestTranscriptSaveAsyncCoalescesAndDrains`; targeted `go test -race ./internal/runtime ./internal/server ./internal/tui ./internal/api ./cmd/onlybash` green.
+- Benchmarks (temporary probe, 1,000 entries): `Transcript.Size()` 203 ns/op, 0 allocs (was 97–170 ms); `Transcript.Prune` 24.9 µs/op (was O(n²) marshals); `ModelMessages` 307 µs/op, 1 alloc (no per-entry cloning).
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-004 status → implemented.
+- Open: none for PRD-004.
+
+### 2026-12-16 — P92: website terminal showcase — real screenshots replayed with xterm.js
+
+- Owner (verbatim): "Work on the version that is deployed on: https://onlybash.uvwx.ai/ , add more screenshots of onlybash using xterm.js etc."
+- **Hero gallery:** `website/src/components/terminal-demo.tsx` now renders `ImageGallery` over the curated scene shots (`website/src/components/ui/image-gallery.tsx`, adapted from cpnui's gallery: arrows, counter chip, thumbnail strip, `aria-pressed`/`sr-only` announcement), replacing the single `/terminal.png` image (removed).
+- **Live replay:** `website/src/components/terminal-replay.tsx` opens `@xterm/xterm` 6.0.0 in a client effect, writes each captured ANSI frame, and exposes scene tabs, previous/next frame, Play/Pause (stops under `prefers-reduced-motion`), a thumbnail strip, a poster screenshot fallback for SSR/no-JS and an `sr-only` plain-text transcript of every frame. `website/src/lib/xterm-theme.ts` supplies the neutral 16-colour theme and shared options/stage; `website/src/components/terminal-chrome.tsx` draws the window chrome.
+- **Data pipeline:** `website/scripts/extract-tui-frames.mjs` curates 12 scenes / 23 frames from tracked `evidence/*.ansi` files (Subagents, Ask, Permissions + declined, Plan, Models, Skills, MCP, Web search/fetch, Background shell, Messages, Status/Usage, Hub) and sanitises paths (`/home/dev/…`), session/agent/task IDs (`ses_…`), local ports (`127.0.0.1:PORT`) and the 256-colour palette into allowed neutral SGR sequences; it throws if any disallowed SGR, non-SGR escape, path, ID or IP remains. `website/scripts/make-tui-shots.mjs` renders each frame through real xterm.js in headless Chromium at 952×584 @2× to `website/public/tui/<scene>-<frame>.png` (23 PNGs) and writes `website/src/data/tui-shots.json`. `npm run dev`/`build`/`typecheck` re-run frame extraction; `npm run tui-frames` and `npm run tui-shots` are available directly.
+- **Alignment:** the live replay and renderer now share `XTERM_STAGE` (952×584) and `XTERM_OPTIONS.lineHeight` 1.6 (was 1.35 in the live replay, which made the live stage shorter than the screenshots); Playwright measurements confirm 19 rows fill the 584px stage exactly.
+- **Docs:** `/docs#terminal` section, `docs` Markdown export (`## Terminal` lists the 12 remaining interactions), `website/README.md` (route table, stack, scripts, pipeline note), `website/REQUIREMENTS.md` (owner instruction + capture-sanitisation rules), `REQUIREMENTS.md` P92–P94, this entry and `CHANGELOG.md` [Unreleased].
+- **Pager fix (P93):** `website/src/components/pager.tsx` keeps arrows in a single non-wrapping row and makes only the dots pill a horizontally scrollable, shrinkable region. At 390px/320px, both arrows stay visible on the same row, the first/last page dot are reachable by scrolling, and the document has zero horizontal overflow.
+- **Goal removal (P94):** removed the Goal capture from the scenes and Markdown showcase, regenerated 12 scenes / 23 frames and deleted stale `goal-*.png`. The `/goal` CLI/slash-command reference remains in the docs.
+- **Verified:** `npm run build`, `npm run lint`, `npx tsc --noEmit`, `npm run links` (272 internal links across 22 pages) pass after the pager fix and Goal removal. Browser checks at 320, 390, 768, 1024 and 1440 widths show a 42px-high one-row pager and zero page overflow; first and last dots are reachable. Chromium checks on `/docs#terminal` have zero console/page errors, zero horizontal overflow, 12 tabs, 12 gallery thumbnails, xterm rows update on tab/frame clicks, and playback steps/stops. Screenshots inspected: 23 PNGs at 1904×1168.
+- Open: deployed `https://onlybash.uvwx.ai` still serves the older build (updates on next `main` deploy from Netlify); dev server at `http://<this host>:3000` for review.
+
+### 2026-12-17 — P95: compact centered pager controls
+
+- Owner (verbatim): “The middle bar of the page nagivate must be tight, right now it extends such that < ... > takes up the full width.”
+- **Pager:** `website/src/components/pager.tsx` shrink-wraps the arrow + dot pill group and centers it. All dots remain directly selectable; at narrow widths the pill scrolls horizontally while arrows remain fixed on one row.
+- **Records reconciled:** P92 is 12 interactions / 23 frames after Goal removal; removed duplicate P93/P94 requirement rows. P93/P95 describe the compact centered pager.
+- **Verified:** `npm run lint`, `npx tsc --noEmit`, `npm run links` (272 internal links across 22 pages), and `npm run build` pass. `git diff --check` passes. Dev server responds at `http://0.0.0.0:3000` for owner preview.
+- **Open:** owner review/approval of preview; no commit or push until approval.

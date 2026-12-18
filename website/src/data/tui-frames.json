@@ -1,0 +1,621 @@
+{
+  "cols": 110,
+  "rows": 19,
+  "scenes": [
+    {
+      "id": "subagents",
+      "label": "Subagents",
+      "title": "Fan out into parallel subagents",
+      "caption": "Two subagents run at once; the footer lists each agent and its current tool.",
+      "alt": "OnlyBash terminal: two subagents run sleep commands in parallel, with agent rows in the footer.",
+      "shot": 0,
+      "evidence": [
+        "evidence/56-parallel-subagents-mid.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Parallel run",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mSpawn two subagents in one message, in parallel: one runs `sleep 20; echo A`, the other runs `sleep 20; echo",
+            "  B`. Then report both outputs.",
+            "",
+            "\u001b[97m● \u001b[39mAgent\u001b[90m(Run sleep echo A)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mBackgrounded agent (↓ to manage · ctrl+o to view)\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mAgent\u001b[90m(Run sleep echo B)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mBackgrounded agent (↓ to manage · ctrl+o to view)\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mAgent\u001b[90m(Collect output A)\u001b[39m",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents · ↓ to manage\u001b[39m",
+            "  \u001b[1m● main\u001b[0m",
+            "  \u001b[90m◯ agent_a  Bash(sleep 20; echo A)                                                                       20s\u001b[39m",
+            "  \u001b[90m◯ agent_b  Bash(sleep 20; echo B)                                                                       18s\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ask",
+      "label": "Ask",
+      "title": "Ask the human, then continue",
+      "caption": "ask_user_question opens a form, collects the answers and returns them to the model.",
+      "alt": "OnlyBash terminal: the agent asks which library and features to use, the answers are reviewed and submitted, and the agent replies React with Auth and Dark mode.",
+      "shot": 2,
+      "evidence": [
+        "evidence/36-ask-question-dialog.ansi",
+        "evidence/37-ask-review.ansi",
+        "evidence/38-ask-answered.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Question",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse the ask_user_question tool once with two questions: header \"Library\" (React, Vue, Svelte) and header",
+            "  \"Features\" multiSelect (Auth, Search, Dark mode). Then summarise my answers in one line.",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[1mAsk\u001b[0m \u001b[1;7m Library \u001b[0m  Features   Submit",
+            "",
+            "  Which library would you like?",
+            "",
+            "  \u001b[1m❯\u001b[39m \u001b[90m1. \u001b[1mReact\u001b[39m",
+            "       \u001b[90mUse React for the project.\u001b[39m",
+            "    \u001b[90m2. \u001b[39mVue",
+            "       \u001b[90mUse Vue for the project.\u001b[39m",
+            "    \u001b[90m3. \u001b[39mSvelte",
+            "       \u001b[90mUse Svelte for the project.\u001b[39m",
+            "    \u001b[90m4. \u001b[39mType something else",
+            "",
+            "  \u001b[90m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\u001b[39m"
+          ]
+        },
+        {
+          "label": "Review",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse the ask_user_question tool once with two questions: header \"Library\" (React, Vue, Svelte) and header",
+            "  \"Features\" multiSelect (Auth, Search, Dark mode). Then summarise my answers in one line.",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[1mAsk\u001b[0m  Library ✔   Features ✔  \u001b[1;7m Submit \u001b[0m",
+            "",
+            "  \u001b[1mLibrary:\u001b[0m   React",
+            "  \u001b[1mFeatures:\u001b[0m  Auth, Dark mode",
+            "",
+            "  \u001b[1m❯\u001b[39m \u001b[90m1. \u001b[1mSubmit answers\u001b[39m",
+            "    \u001b[90m2. \u001b[39mCancel",
+            "",
+            "  \u001b[90m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\u001b[39m"
+          ]
+        },
+        {
+          "label": "Answered",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse the ask_user_question tool once with two questions: header \"Library\" (React, Vue, Svelte) and header",
+            "  \"Features\" multiSelect (Auth, Search, Dark mode). Then summarise my answers in one line.",
+            "",
+            "\u001b[97m●\u001b[39m Answered OnlyBash's questions:",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90m· Which library would you like? → React\u001b[39m",
+            "     \u001b[90m· Which features should be included? → Auth, Dark mode\u001b[39m",
+            "",
+            "\u001b[90mThought for 19s\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mReact with Auth and Dark mode.",
+            "",
+            "\u001b[90m✻ Brewed for 19s · 6.9k tokens · $0.03\u001b[39m",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · ctx 0% · $0.03 · ← for agents\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "permissions",
+      "label": "Permissions",
+      "title": "Approve sensitive shell commands",
+      "caption": "A sensitive command pauses for approval: allow once, allow for this session, or decline.",
+      "alt": "OnlyBash terminal: a permission prompt asks whether to run touch c.txt, with Yes, don't ask again, and No options; declining stops the turn and explains what happened.",
+      "shot": 0,
+      "evidence": [
+        "evidence/64-permission-prompt.ansi",
+        "evidence/64-permission-declined.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Approval prompt",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mRun the shell command: touch c.txt",
+            "",
+            "\u001b[97m● \u001b[39mBash\u001b[90m(touch c.txt)\u001b[39m",
+            "     \u001b[90m(ctrl+b twice to run in background)\u001b[39m",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[1mBash command\u001b[0m",
+            "",
+            "  touch c.txt",
+            "",
+            "  Do you want to proceed?",
+            "",
+            "  \u001b[1m❯\u001b[39m \u001b[90m1. \u001b[1mYes\u001b[39m",
+            "    \u001b[90m2. \u001b[39mYes, and don't ask again for `touch` commands this session",
+            "    \u001b[90m3. \u001b[39mNo, and tell OnlyBash what to do differently (esc)",
+            "",
+            "  \u001b[90m↑/↓ to navigate · enter to submit · esc to cancel\u001b[39m"
+          ]
+        },
+        {
+          "label": "Declined",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mRun the shell command: touch d.txt",
+            "",
+            "\u001b[97m● \u001b[39mBash\u001b[90m(touch d.txt)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[39mInterrupted · What should OnlyBash do instead?\u001b[39m",
+            "\u001b[90mThought for 3s, ran 1 shell command · \u001b[39m1 failed\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mStopped: you declined a permission prompt. What should OnlyBash do instead?",
+            "",
+            "\u001b[90m✻ Brewed for 3s · 3.9k tokens · $0.01\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[97m⏸ manual mode on\u001b[90m · ? for shortcuts · ← for agents\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "label": "Plan",
+      "title": "Review a plan before edits",
+      "caption": "exit_plan_mode shows the plan and the choices; approving leaves plan mode and runs the edits.",
+      "alt": "OnlyBash terminal: Exit_plan_mode shows a plan to append bye to a.txt; after approval the agent edits the file and verifies both lines.",
+      "shot": 1,
+      "evidence": [
+        "evidence/65-plan-approval.ansi",
+        "evidence/65-plan-approved.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Plan review",
+          "lines": [
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[1mPlan\u001b[0m",
+            "",
+            "  Here is OnlyBash's plan:",
+            "",
+            "  - Append a new line containing `bye` to `a.txt`, preserving the existing `hi` line.",
+            "  - Re-read the file to verify it contains both lines.",
+            "",
+            "  Would you like to proceed?",
+            "",
+            "  \u001b[1m❯\u001b[39m \u001b[90m1. \u001b[1mYes, and auto-accept edits\u001b[39m",
+            "       \u001b[90mLeave plan mode; file edits run without asking\u001b[39m",
+            "    \u001b[90m2. \u001b[39mYes, and manually approve edits",
+            "       \u001b[90mLeave plan mode; each edit asks first\u001b[39m",
+            "    \u001b[90m3. \u001b[39mNo, keep planning",
+            "       \u001b[90mStay in plan mode\u001b[39m",
+            "    \u001b[90m4. \u001b[39mType something else",
+            "  \u001b[90m↑/↓ to navigate · enter to submit · esc to cancel\u001b[39m"
+          ]
+        },
+        {
+          "label": "Approved",
+          "lines": [
+            "\u001b[97m● \u001b[39mExit_plan_mode",
+            "",
+            "\u001b[97m●\u001b[39m User approved OnlyBash's plan \u001b[90m(Yes, and auto-accept edits)\u001b[39m",
+            "",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mCompleted\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mEdit\u001b[90m(a.txt)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mUpdated a.txt\u001b[39m",
+            "     \u001b[90m1 hi\u001b[39m",
+            "     \u001b[90m2 bye\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mRead\u001b[90m(a.txt)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mRead 2 lines from a.txt\u001b[39m",
+            "\u001b[90mThought for 15s, read 2 files, edited 1 file, used 1 tool\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mAdded `bye` as a new line in `a.txt`.",
+            "",
+            "\u001b[90m✻ Brewed for 15s · 20.5k tokens · $0.06\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "label": "Models",
+      "title": "Pick a provider or model",
+      "caption": "/model lists built-in providers, local servers and discovered models, ready or not configured.",
+      "alt": "OnlyBash terminal: /model lists my-local with acme-large-2 selected and other providers with their missing keys; after choosing acme-coder-3 the agent replies with that model.",
+      "shot": 0,
+      "evidence": [
+        "evidence/70-model-picker-discovered.ansi",
+        "evidence/71-chat-on-discovered-model.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Picker",
+          "lines": [
+            "\u001b[90m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔\u001b[0m",
+            "\u001b[39m  \u001b[1mSelect model\u001b[0m  \u001b[90mcurrent: my-local · acme-large-2\u001b[39m",
+            "  \u001b[97m⌕ \u001b[90mtype to filter providers and models\u001b[39m",
+            "  \u001b[1mMy local server\u001b[0m\u001b[90m (default)\u001b[39m  \u001b[90mmy-local\u001b[39m  \u001b[97m● ready\u001b[90m · 3 models\u001b[39m",
+            "  \u001b[97m❯ acme-large-2\u001b[97m ✔\u001b[39m",
+            "    acme-small-1",
+            "    acme-coder-3",
+            "  \u001b[1mAnthropic\u001b[0m  \u001b[90manthropic\u001b[39m  \u001b[90m○ needs $ANTHROPIC_API_KEY\u001b[39m",
+            "  \u001b[1mAzure OpenAI\u001b[0m  \u001b[90mazure\u001b[39m  \u001b[90m○ needs $AZURE_OPENAI_API_KEY\u001b[39m",
+            "  \u001b[1mCerebras\u001b[0m  \u001b[90mcerebras\u001b[39m  \u001b[90m○ needs $CEREBRAS_API_KEY\u001b[39m",
+            "  \u001b[1mChatGPT subscription\u001b[0m  \u001b[90mchatgpt\u001b[39m  \u001b[90m○ onlybash auth login chatgpt\u001b[39m",
+            "  \u001b[1mCommand Code\u001b[0m  \u001b[90mcommandcode\u001b[39m  \u001b[90m○ needs $COMMANDCODE_API_KEY\u001b[39m",
+            "  \u001b[1mDeepSeek\u001b[0m  \u001b[90mdeepseek\u001b[39m  \u001b[90m○ needs $DEEPSEEK_API_KEY\u001b[39m",
+            "  \u001b[1mFireworks AI\u001b[0m  \u001b[90mfireworks\u001b[39m  \u001b[90m○ needs $FIREWORKS_API_KEY\u001b[39m",
+            "  \u001b[1mGoogle Gemini\u001b[0m  \u001b[90mgemini\u001b[39m  \u001b[90m○ needs $GEMINI_API_KEY\u001b[39m",
+            "  \u001b[1mGroq\u001b[0m  \u001b[90mgroq\u001b[39m  \u001b[90m○ needs $GROQ_API_KEY\u001b[39m",
+            "  \u001b[90m↓ 7 more\u001b[39m",
+            "  \u001b[90m↑/↓ to select · enter to use · type to filter · esc to close\u001b[39m"
+          ]
+        },
+        {
+          "label": "Switched",
+          "lines": [
+            "\u001b[90m  ⎿  Set model to acme-coder-3 (my-local)\u001b[39m",
+            "",
+            "\u001b[97m❯ \u001b[39msay hello",
+            "",
+            "\u001b[90mThought for 0s\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mHello from acme-coder-3",
+            "",
+            "\u001b[90m✻ Brewed for 0s · 1.1k tokens\u001b[39m",
+            "",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[7mT\u001b[0m\u001b[90mry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[97m⏵⏵ auto mode on\u001b[90m (shift+tab to cycle) · ← for agents\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skills",
+      "label": "Skills",
+      "title": "Skills the project provides",
+      "caption": "/skills lists the SKILL.md files an agent can load, with their mode and token cost.",
+      "alt": "OnlyBash terminal: the Skills panel lists two project skills, hello and release-notes, with search and token cost.",
+      "shot": 0,
+      "evidence": [
+        "evidence/39-skills-panel.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Skills panel",
+          "lines": [
+            "\u001b[90m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔\u001b[0m",
+            "\u001b[39m  \u001b[1mSkills\u001b[0m",
+            "  \u001b[90m2 skills\u001b[39m",
+            "",
+            "  \u001b[90m⌕ Search skills…\u001b[39m",
+            "",
+            "    \u001b[97m✔\u001b[39m hello           \u001b[90mname-only · project · < 20 tokens\u001b[39m",
+            "  \u001b[1m❯\u001b[39m \u001b[97m✔\u001b[39m \u001b[1mrelease-notes\u001b[39m   \u001b[90mname-only · project · ~20 tokens\u001b[39m",
+            "",
+            "  \u001b[90m↑/↓ to navigate · space to change · / to search · t to sort · esc to close\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mcp",
+      "label": "MCP",
+      "title": "MCP servers",
+      "caption": "/mcp lists configured MCP servers and how to add one from the project or the CLI.",
+      "alt": "OnlyBash terminal: the MCP servers panel says no MCP servers are configured and shows how to add one.",
+      "shot": 0,
+      "evidence": [
+        "evidence/52-mcp-panel.ansi"
+      ],
+      "frames": [
+        {
+          "label": "MCP panel",
+          "lines": [
+            "\u001b[90m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔\u001b[0m",
+            "\u001b[39m  \u001b[1mMCP servers\u001b[0m",
+            "  \u001b[90m0 servers\u001b[39m",
+            "",
+            "  \u001b[90mNo MCP servers. Add one: onlybash mcp add NAME -- COMMAND, or a .mcp.json in the project.\u001b[39m",
+            "",
+            "  \u001b[90mLearn more: docs/skills-and-mcp.md\u001b[39m",
+            "",
+            "  \u001b[90m↑/↓ to navigate · enter to view · esc to close\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "label": "Web",
+      "title": "Search the web and fetch pages",
+      "caption": "web_search returns ranked results; web_fetch pulls a page and the model answers from it.",
+      "alt": "OnlyBash terminal: web_search returns three result titles and URLs, then web_search and web_fetch read the Go release notes and answer Go 1.27.0.",
+      "shot": 1,
+      "evidence": [
+        "evidence/55-web-search.ansi",
+        "evidence/54-web-tools.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Search results",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse web_search (once) for \"Go programming language latest release notes\" and list the top 3 result titles",
+            "  with URLs. Do not use bash.",
+            "",
+            "\u001b[97m● \u001b[39mWeb Search\u001b[90m(Go programming language latest release notes)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mDid 1 search · 10 results\u001b[39m",
+            "\u001b[90mThought for 4s, used 1 tool\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39m1. **Google** — https://www.google.com/",
+            "  2. **Google** — https://ipv4.google.com/?hl=fr",
+            "  3. **The Go Programming Language** — https://go.dev/",
+            "",
+            "\u001b[90m✻ Brewed for 4s · 6.6k tokens · $0.02\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[39m"
+          ]
+        },
+        {
+          "label": "Fetch and answer",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse web_search to find the Go release history page, then web_fetch https://go.dev/doc/devel/release with the",
+            "  prompt \"What is the newest Go version listed?\" and tell me the answer in one line. Do not use bash.",
+            "",
+            "\u001b[97m● \u001b[39mWeb Search\u001b[90m(Go release history page site:go.dev/doc/devel/release)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[39mError: search failed: duckduckgo: HTTP 202\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mWeb Search\u001b[90m(Go release history go.dev)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[39mError: search failed: duckduckgo: HTTP 202\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mFetch\u001b[90m(https://go.dev/doc/devel/release)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mReceived 88.4KB (200 OK)\u001b[39m",
+            "\u001b[90mThought for 9s, used 3 tools · \u001b[39m2 failed\u001b[39m",
+            "\u001b[97m● \u001b[39mThe newest Go version listed is **Go 1.27.0**.",
+            "",
+            "\u001b[90m✻ Brewed for 9s · 12.6k tokens · $0.04\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shells",
+      "label": "Background",
+      "title": "Move a shell to the background",
+      "caption": "Press ctrl+b twice to move a running command into the background, then open its shell panel to read output.",
+      "alt": "OnlyBash terminal: a foreground command shows the ctrl+b hint, moves to the background with a notice and two shells in the footer, and its shell panel shows status and output.",
+      "shot": 1,
+      "evidence": [
+        "evidence/43-bg-ctrl-b-hint.ansi",
+        "evidence/44-bg-ctrl-b-moved.ansi",
+        "evidence/42-bg-shell-page.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Foreground hint",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mRun `for i in $(seq 1 12); do echo tick $i; sleep 2; done` with bash in the FOREGROUND (description \"Print",
+            "  12 ticks\"). Then say what happened.",
+            "",
+            "\u001b[97m● \u001b[39mBash\u001b[90m(for i in $(seq 1 12); do echo tick $i; sleep 2; done)\u001b[39m",
+            "     \u001b[90m(ctrl+b twice to run in background)\u001b[39m",
+            "",
+            "\u001b[97m·\u001b[90m Brewing… (6s)\u001b[39m",
+            "\u001b[90m  ⎿  Tip: Say \"fan out subagents\" to run work in parallel\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[90mTry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on · 1 shell · esc to interrupt · ctx 0% · ← for agents · ↓ to manage\u001b[39m"
+          ]
+        },
+        {
+          "label": "Moved to background",
+          "lines": [
+            "\u001b[97m● \u001b[39mBash\u001b[90m(for i in $(seq 1 12); do echo tick $i; sleep 2; done)\u001b[39m",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mRunning in the background (↓ to manage)\u001b[39m",
+            "",
+            "\u001b[97m·\u001b[90m Brewing… (7s)\u001b[39m",
+            "\u001b[90m  ⎿  Tip: Say \"fan out subagents\" to run work in parallel\u001b[39m",
+            "                                                                              \u001b[90mcommand moved to the background\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[7mT\u001b[0m\u001b[90mry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on · 2 shells · esc to interrupt · ctx 0% · ← for agents · ↓ to manage\u001b[39m"
+          ]
+        },
+        {
+          "label": "Shell panel",
+          "lines": [
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[1mWait then print done\u001b[0m",
+            "  \u001b[90mshell\u001b[39m",
+            "",
+            "  \u001b[1mStatus:\u001b[0m   running",
+            "  \u001b[1mRuntime:\u001b[0m  10s",
+            "  \u001b[1mCommand:\u001b[0m  sleep 40; echo done",
+            "",
+            "  \u001b[1mOutput\u001b[0m",
+            "  \u001b[90mNo output yet\u001b[39m",
+            "",
+            "  \u001b[90m← to go back · x to stop · enter/space to close · esc to close\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "messages",
+      "label": "Messages",
+      "title": "Message another session",
+      "caption": "send_message lists recipients, sends to another session, and the reply arrives as a message from its agent.",
+      "alt": "OnlyBash terminal: send_message lists one recipient, sends a question to onlybash-cli and gets 51 back; a later message from onlybash-cli asks for 23 times 4, answered 92.",
+      "shot": 1,
+      "evidence": [
+        "evidence/63-sendmessage-smb.ansi",
+        "evidence/66-sendmessage-smb.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Message a session",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mUse send_message: first list who you can message, then send the most recent other session the question \"What",
+            "  is 17 times 3? Reply to me with the number.\" Then your turn.",
+            "",
+            "\u001b[97m● \u001b[39mSendMessage",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90m1 recipient\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39mSendMessage",
+            "  \u001b[90m⎿ \u001b[39m \u001b[90mMessage sent to onlybash-cli\u001b[39m",
+            "\u001b[90mThought for 10s, used 2 tools\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39m51",
+            "",
+            "\u001b[90m✻ Brewed for 10s · 15.2k tokens · $0.05\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[7mT\u001b[0m\u001b[90mry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents\u001b[39m"
+          ]
+        },
+        {
+          "label": "Reply received",
+          "lines": [
+            "\u001b[97m❯ \u001b[39mMessage from agent \"onlybash-cli\" (session ses_…). If it asks for an answer, reply",
+            "  with send_message to=\"ses_…\".",
+            "",
+            "  92",
+            "",
+            "\u001b[90mThought for 0s\u001b[39m",
+            "",
+            "\u001b[97m● \u001b[39m92",
+            "",
+            "\u001b[90m✻ Pondered for 0s · 3.6k tokens · $0.01\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m❯ \u001b[7mT\u001b[0m\u001b[90mry \"how does <filepath> work?\"\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[97m⏵⏵ auto mode on\u001b[90m (shift+tab to cycle) · ← for agents\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "label": "Status",
+      "title": "Inspect the session",
+      "caption": "/status summarises the version, session, agent and modes; /usage shows the context window and cost.",
+      "alt": "OnlyBash terminal: /status lists the version, session, agent and modes, and /usage shows the context window meter, session cost and durations.",
+      "shot": 0,
+      "evidence": [
+        "evidence/51-status.ansi",
+        "evidence/51-usage.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Status panel",
+          "lines": [
+            "\u001b[90m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔\u001b[0m",
+            "\u001b[39m  \u001b[1mSettings\u001b[0m  \u001b[1;7m Status \u001b[0m  Config   Usage   Stats",
+            "",
+            "  \u001b[1mVersion:\u001b[0m          v0.1.0-dev",
+            "  \u001b[1mSession ID:\u001b[0m       ses_…",
+            "  \u001b[1mSession kind:\u001b[0m     interactive",
+            "  \u001b[1mcwd:\u001b[0m              /home/dev/goalproj",
+            "  \u001b[1mServer:\u001b[0m           http://127.0.0.1:PORT",
+            "  \u001b[1mAgent:\u001b[0m            agt_…",
+            "  \u001b[1mModel:\u001b[0m            codex-auto-review",
+            "  \u001b[1mMode:\u001b[0m             autonomous",
+            "  \u001b[1mMCP servers:\u001b[0m      none · /mcp",
+            "  \u001b[1mSkills:\u001b[0m           0 · /skills",
+            "  \u001b[1mSetting sources:\u001b[0m  User settings",
+            "",
+            "  \u001b[90m←/→ to switch · esc to close\u001b[39m"
+          ]
+        },
+        {
+          "label": "Usage panel",
+          "lines": [
+            "\u001b[90m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔\u001b[0m",
+            "\u001b[39m  \u001b[1mSettings\u001b[0m   Status   Config  \u001b[1;7m Usage \u001b[0m  Stats",
+            "",
+            "  \u001b[1mContext window\u001b[0m",
+            "  \u001b[90m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\u001b[39m  0% used",
+            "  \u001b[90m/compact frees it · /autocompact sets when it happens by itself\u001b[39m",
+            "",
+            "  \u001b[1mSession\u001b[0m",
+            "  \u001b[1mEstimated cost:\u001b[0m         $0.0153",
+            "  \u001b[1mTotal duration (API):\u001b[0m   3s",
+            "  \u001b[1mTotal duration (wall):\u001b[0m  27s",
+            "  \u001b[1mTurns:\u001b[0m                  1",
+            "  \u001b[1mUsage:\u001b[0m                  4.9k tokens",
+            "",
+            "  \u001b[90m←/→ to switch · esc to close\u001b[39m"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "label": "Hub",
+      "title": "Reply from the agents hub",
+      "caption": "A session moved to the background waits in the agents hub; open it, reply, and return to a new session.",
+      "alt": "OnlyBash terminal: the agents hub lists a session awaiting input, opens a reply composer for onlybash-cli's question, and returns to the new-session prompt.",
+      "shot": 1,
+      "evidence": [
+        "evidence/135-hub-reply-one-cursor.ansi"
+      ],
+      "frames": [
+        {
+          "label": "Agents hub",
+          "lines": [
+            "\u001b[97m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   \u001b[1m\u001b[39mOnlyBash\u001b[0m \u001b[90mv0.1.0-dev\u001b[39m",
+            "\u001b[97m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  \u001b[90mNew sessions: gpt-6-luna · /home/dev/rcproj\u001b[39m",
+            "\u001b[97m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   \u001b[90m1 awaiting input\u001b[39m",
+            "",
+            "  \u001b[90mYour session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit\u001b[39m",
+            "",
+            "  \u001b[1mNeeds input\u001b[0m",
+            "  \u001b[39m✻\u001b[39m \u001b[1mcurrent session\u001b[0m  \u001b[90mrcproj\u001b[39m",
+            "",
+            "  \u001b[1mCompleted\u001b[0m",
+            "\u001b[39m❯\u001b[39m \u001b[97m✔\u001b[39m \u001b[1m\u001b[39monlybash-cli\u001b[0m  \u001b[90mReply with the single word one.\u001b[39m                                                           \u001b[90m3s"
+          ]
+        },
+        {
+          "label": "Reply composer",
+          "lines": [
+            "╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮",
+            "│\u001b[39m Reply with the single word one.                                                                            \u001b[90m│",
+            "│\u001b[39m \u001b[90m  waiting 9s\u001b[39m                                                                                               \u001b[90m│",
+            "│\u001b[39m                                                                                                            \u001b[90m│",
+            "│\u001b[39m ❯ how are you█                                                                                             \u001b[90m│",
+            "╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "❯ describe a task for a new session\u001b[39m",
+            "\u001b[90m──────────────────────────────────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+            "\u001b[39m  \u001b[90menter to send · esc to close · ctrl+x to stop\u001b[39m"
+          ]
+        }
+      ]
+    }
+  ]
+}

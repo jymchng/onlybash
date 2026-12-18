@@ -40,6 +40,23 @@ onlybash run "Summarise README.md in three bullets"
 | \`status\` | Show the per-user daemon (pid, version, uptime) |
 | \`update\` | Install the latest release (\`--check\` to only look) |
 
+## Terminal
+
+The TUI is captured frame by frame in \`evidence/*.ansi\` and replayed with xterm.js at /docs#terminal. Captured interactions:
+
+- **Subagents**: Two subagents run in parallel with per-agent rows in the footer.
+- **Ask**: ask_user_question opens a form, collects answers and returns them to the model.
+- **Permissions**: A sensitive command pauses for approval: allow once, session, or decline.
+- **Plan**: exit_plan_mode shows the plan and choices before edits run.
+- **Models**: /model lists providers and discovered models, ready or not configured.
+- **Skills**: /skills lists the SKILL.md files an agent can load.
+- **MCP**: /mcp lists configured MCP servers and how to add one.
+- **Web**: web_search returns ranked results; web_fetch reads a page and the model answers from it.
+- **Background**: ctrl+b twice moves a running shell to the background; its panel shows status and output.
+- **Messages**: send_message reaches another session, and its reply arrives as a message from that agent.
+- **Status**: /status summarises the session; /usage shows the context window, cost and durations.
+- **Hub**: the agents hub opens a background session awaiting input, replies, and returns to the new-session prompt.
+
 ## Tools
 
 The agent edits files with bash. \`read\`, \`write\` and \`edit\` exist but are off by default.

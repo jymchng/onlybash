@@ -1,6 +1,6 @@
 # PRD-004: Transcript byte accounting and bounded persistence
 
-Status: proposed · Depends on: — · Enables: 007
+Status: implemented · Depends on: — · Enables: 007
 
 ## Problem
 

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,6 +41,25 @@ type Transcript struct {
 	mu      sync.Mutex
 	path    string
 	entries []TranscriptEntry
+	// entryJSON caches each entry's indented JSON encoding at the exact
+	// position it takes inside transcriptFile ("    " prefix, two-space
+	// indent), so Size() is O(1) and Save() never re-marshals unchanged
+	// entries. entryBytes mirrors len(entryJSON[i]) and messageBytes is the
+	// context-accounting size (content + tool-call JSON) of all entries.
+	entryJSON    [][]byte
+	entryBytes   int
+	messageBytes int
+	size         int // encoded transcriptFile bytes; valid when sized
+	sized        bool
+
+	// Asynchronous coalescing writer for non-critical saves (PRD-004).
+	saveQ       sync.Mutex
+	saveCond    *sync.Cond
+	pendingSave []byte
+	hasPending  bool
+	saving      bool
+	saveErr     error
+	writeMu     sync.Mutex // serialises writes for this transcript
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -62,7 +82,7 @@ func (t *Transcript) Load() error {
 	}
 	data, err := os.ReadFile(t.path)
 	if errors.Is(err, os.ErrNotExist) {
-		t.entries = nil
+		t.resetCacheLocked(nil)
 		return nil
 	}
 	if err != nil {
@@ -72,10 +92,10 @@ func (t *Transcript) Load() error {
 	if err != nil {
 		// Keep the damaged file for inspection and start clean.
 		_ = os.WriteFile(t.path+".bak", data, 0o600)
-		t.entries = nil
+		t.resetCacheLocked(nil)
 		return nil
 	}
-	t.entries = entries
+	t.resetCacheLocked(entries)
 	return nil
 }
 
@@ -100,7 +120,13 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.entries = append(t.entries, cloneEntry(e))
+	e = cloneEntry(e)
+	t.entries = append(t.entries, e)
+	enc := encodeEntry(e)
+	t.entryJSON = append(t.entryJSON, enc)
+	t.entryBytes += len(enc)
+	t.messageBytes += encodeMessageBytes(e)
+	t.sized = false
 }
 
 // Entries returns a copy of every entry.
@@ -121,11 +147,29 @@ func (t *Transcript) Len() int {
 	return len(t.entries)
 }
 
+// ModelMessages converts the transcript to model messages without cloning
+// entries. Providers must treat the returned slices as read-only; the message
+// content strings are immutable and ToolCalls slices are shared with entries.
+func (t *Transcript) ModelMessages() []model.Message {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	msgs := make([]model.Message, 0, len(t.entries))
+	for _, e := range t.entries {
+		msgs = append(msgs, model.Message{
+			Role:       e.Role,
+			Content:    e.Content,
+			ToolCalls:  e.ToolCalls,
+			ToolCallID: e.ToolCallID,
+			Name:       e.Name,
+		})
+	}
+	return msgs
+}
+
 // Replace swaps the whole working memory for entries (model rewrite) and
 // persists the result.
 func (t *Transcript) Replace(entries []TranscriptEntry) error {
 	t.mu.Lock()
-	defer t.mu.Unlock()
 	cloned := make([]TranscriptEntry, len(entries))
 	for i, e := range entries {
 		if e.Timestamp.IsZero() {
@@ -133,29 +177,168 @@ func (t *Transcript) Replace(entries []TranscriptEntry) error {
 		}
 		cloned[i] = cloneEntry(e)
 	}
-	t.entries = cloned
-	return t.saveLocked()
+	t.resetCacheLocked(cloned)
+	payload, err := t.payloadLocked()
+	t.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if err := t.writeSerialized(payload); err != nil {
+		return err
+	}
+	return nil
 }
 
 // Save writes the transcript atomically: encode to a temporary file in the
 // same directory, fsync it, then rename it over the target.
 func (t *Transcript) Save() error {
+	if err := t.waitSaves(); err != nil {
+		return err
+	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.saveLocked()
-}
-
-func (t *Transcript) saveLocked() error {
-	if t.path == "" {
-		return nil
-	}
-	dir := filepath.Dir(t.path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create transcript dir: %w", err)
-	}
-	payload, err := t.marshalLocked()
+	payload, err := t.payloadLocked()
+	t.mu.Unlock()
 	if err != nil {
 		return err
+	}
+	return t.writeSerialized(payload)
+}
+
+// SaveAsync snapshots the transcript and writes it in the background. Bursts
+// coalesce to the newest snapshot. Call Save at a durability point; it waits
+// for any pending async write and returns its error.
+func (t *Transcript) SaveAsync() {
+	if t.path == "" {
+		return
+	}
+	t.mu.Lock()
+	payload, err := t.payloadLocked()
+	t.mu.Unlock()
+	if err != nil {
+		return
+	}
+	t.saveQ.Lock()
+	if t.saveCond == nil {
+		t.saveCond = sync.NewCond(&t.saveQ)
+	}
+	t.pendingSave, t.hasPending = payload, true
+	if !t.saving {
+		t.saving = true
+		go t.drainSaves()
+	}
+	t.saveQ.Unlock()
+}
+
+func (t *Transcript) drainSaves() {
+	for {
+		t.saveQ.Lock()
+		if !t.hasPending {
+			t.saving = false
+			t.saveCond.Broadcast()
+			t.saveQ.Unlock()
+			return
+		}
+		payload := t.pendingSave
+		t.pendingSave, t.hasPending = nil, false
+		t.saveQ.Unlock()
+		if err := t.writeSerialized(payload); err != nil {
+			t.saveQ.Lock()
+			t.saveErr = err
+			t.saving = false
+			t.saveCond.Broadcast()
+			t.saveQ.Unlock()
+			return
+		}
+	}
+}
+
+// waitSaves waits for the background writer to finish draining and returns
+// any error it recorded, clearing it.
+func (t *Transcript) waitSaves() error {
+	t.saveQ.Lock()
+	if t.saveCond == nil {
+		t.saveCond = sync.NewCond(&t.saveQ)
+	}
+	for t.saving {
+		t.saveCond.Wait()
+	}
+	err := t.saveErr
+	t.saveErr = nil
+	t.saveQ.Unlock()
+	return err
+}
+
+// writeSerialized serialises writes to the same transcript. Saves that
+// overlap (an async save draining while Save is called) are ordered; different
+// transcripts (concurrent sessions/children) write in parallel.
+func (t *Transcript) writeSerialized(payload []byte) error {
+	t.writeMu.Lock()
+	defer t.writeMu.Unlock()
+	return t.writePayload(payload)
+}
+
+// resetCacheLocked rebuilds the encoded-entry cache for a new entry slice.
+func (t *Transcript) resetCacheLocked(entries []TranscriptEntry) {
+	t.entries = entries
+	t.entryJSON = make([][]byte, len(entries))
+	t.entryBytes = 0
+	t.messageBytes = 0
+	for i, e := range entries {
+		enc := encodeEntry(e)
+		t.entryJSON[i] = enc
+		t.entryBytes += len(enc)
+		t.messageBytes += encodeMessageBytes(e)
+	}
+	t.sized = false
+}
+
+// encodeEntry renders one entry exactly as json.MarshalIndent would inside
+// the transcriptFile envelope: the array element prefix is four spaces and
+// the inner indent is two spaces.
+func encodeEntry(e TranscriptEntry) []byte {
+	b, err := json.MarshalIndent(e, "    ", "  ")
+	if err != nil {
+		// Entry fields are strings, slices and a time.Time; MarshalIndent
+		// cannot fail on them. Keep the fallback for safety.
+		return []byte("    {}")
+	}
+	// MarshalIndent does not prefix its first line; inside the array the
+	// element line carries the four-space array indent.
+	out := make([]byte, 0, len(b)+4)
+	out = append(out, "    "...)
+	out = append(out, b...)
+	return out
+}
+
+// encodeMessageBytes is the context-accounting size of the model message an
+// entry becomes: its content plus the JSON encoding of every tool call.
+func encodeMessageBytes(e TranscriptEntry) int {
+	n := len(e.Content)
+	for _, c := range e.ToolCalls {
+		b, err := json.Marshal(c)
+		if err == nil {
+			n += len(b)
+		}
+	}
+	return n
+}
+
+// writePayload writes payload to the transcript's path under the per-path
+// write lock. A temp file is written, fsynced and renamed atomically.
+func (t *Transcript) writePayload(payload []byte) error {
+	t.mu.Lock()
+	path := t.path
+	t.mu.Unlock()
+	return writeTranscriptFile(path, payload)
+}
+
+func writeTranscriptFile(path string, payload []byte) error {
+	if path == "" {
+		return nil
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("create transcript dir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".transcript-*.tmp")
 	if err != nil {
@@ -182,37 +365,82 @@ func (t *Transcript) saveLocked() error {
 		_ = os.Remove(tmpName)
 		return fmt.Errorf("chmod transcript: %w", err)
 	}
-	if err := os.Rename(tmpName, t.path); err != nil {
+	if err := os.Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
 		return fmt.Errorf("rename transcript: %w", err)
-	}
-	if d, err := os.Open(dir); err == nil {
-		_ = d.Sync()
-		_ = d.Close()
 	}
 	return nil
 }
 
-func (t *Transcript) marshalLocked() ([]byte, error) {
-	payload, err := json.MarshalIndent(transcriptFile{
-		Version: transcriptVersion,
-		Entries: t.entries,
-	}, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("encode transcript: %w", err)
+// encoded transcriptFile envelope bytes, split around the entry array.
+const (
+	transcriptHead  = "{\n  \"version\": 1,\n  \"entries\": "
+	transcriptNull  = "null\n}"
+	transcriptEmpty = "[]\n}"
+	transcriptOpen  = "[\n"
+	transcriptClose = "\n  ]\n}"
+	transcriptComma = ",\n"
+)
+
+// payloadLocked renders the encoded transcript from cached entry JSON. The
+// bytes are identical to json.MarshalIndent(transcriptFile{1, entries},"","  ").
+func (t *Transcript) payloadLocked() ([]byte, error) {
+	if t.entries == nil {
+		b := make([]byte, 0, len(transcriptHead)+len(transcriptNull))
+		b = append(b, transcriptHead...)
+		b = append(b, transcriptNull...)
+		return b, nil
 	}
-	return payload, nil
+	if len(t.entries) == 0 {
+		b := make([]byte, 0, len(transcriptHead)+len(transcriptEmpty))
+		b = append(b, transcriptHead...)
+		b = append(b, transcriptEmpty...)
+		return b, nil
+	}
+	n := len(transcriptHead) + len(transcriptOpen) + t.entryBytes +
+		len(transcriptComma)*(len(t.entries)-1) + len(transcriptClose)
+	b := bytes.NewBuffer(make([]byte, 0, n))
+	b.WriteString(transcriptHead)
+	b.WriteString(transcriptOpen)
+	for i, enc := range t.entryJSON {
+		if i > 0 {
+			b.WriteString(transcriptComma)
+		}
+		b.Write(enc)
+	}
+	b.WriteString(transcriptClose)
+	return b.Bytes(), nil
 }
 
-// Size reports the encoded size of the transcript in bytes.
+// Size reports the encoded size of the transcript in bytes. It is O(1) after
+// the first call: each entry's encoded size is cached when appended.
 func (t *Transcript) Size() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	payload, err := t.marshalLocked()
-	if err != nil {
-		return 0
+	if !t.sized {
+		t.size = t.computeSizeLocked()
+		t.sized = true
 	}
-	return len(payload)
+	return t.size
+}
+
+func (t *Transcript) computeSizeLocked() int {
+	if t.entries == nil {
+		return len(transcriptHead) + len(transcriptNull)
+	}
+	if len(t.entries) == 0 {
+		return len(transcriptHead) + len(transcriptEmpty)
+	}
+	return len(transcriptHead) + len(transcriptOpen) + t.entryBytes +
+		len(transcriptComma)*(len(t.entries)-1) + len(transcriptClose)
+}
+
+// MessageBytes is the cached context-accounting size (content plus tool-call
+// JSON) of all entries.
+func (t *Transcript) MessageBytes() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.messageBytes
 }
 
 // Prune drops the oldest entries until the encoded transcript fits within
@@ -227,34 +455,58 @@ func (t *Transcript) Prune(maxBytes int) error {
 	if len(t.entries) == 0 {
 		return nil
 	}
-	for len(t.entries) > 1 && t.sizeLocked() > maxBytes {
-		t.entries = t.entries[1:]
+	if !t.sized {
+		t.size = t.computeSizeLocked()
+		t.sized = true
 	}
-	if t.sizeLocked() <= maxBytes {
+	// Drop oldest entries while the encoded size stays above the bound.
+	// Each removal subtracts the cached encoded entry and separator; no
+	// entry is re-marshalled.
+	for len(t.entries) > 1 && t.size > maxBytes {
+		if len(t.entries) > 1 {
+			t.size -= len(t.entryJSON[0]) + len(transcriptComma)
+		} else {
+			t.size -= len(t.entryJSON[0])
+		}
+		t.entryBytes -= len(t.entryJSON[0])
+		t.messageBytes -= encodeMessageBytes(t.entries[0])
+		t.entries = t.entries[1:]
+		t.entryJSON = t.entryJSON[1:]
+	}
+	if t.size <= maxBytes {
 		return nil
 	}
-	// One entry remains and is too large. Find the byte prefix that fits.
+	// One entry remains and is too large. Find the byte prefix that fits by
+	// encoding only that entry at each binary-search step.
 	last := &t.entries[len(t.entries)-1]
-	lo, hi := 0, len(last.Content)
+	base := len(transcriptHead) + len(transcriptOpen) + len(transcriptClose)
+	// The encoded size with this entry's content is base + len(encoded).
+	// Cached entryBytes includes the old encoding; recompute from the entry.
+	encodeLast := func() []byte {
+		enc := encodeEntry(*last)
+		return enc
+	}
+	oldLen := len(t.entryJSON[len(t.entryJSON)-1])
+	oldContent := last.Content
+	lo, hi := 0, len(oldContent)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		last.Content = truncateBytes(last.Content, mid)
-		if t.sizeLocked() <= maxBytes {
+		last.Content = truncateBytes(oldContent, mid)
+		enc := encodeLast()
+		if base+len(enc) <= maxBytes {
 			lo = mid
 		} else {
 			hi = mid - 1
 		}
 	}
-	last.Content = truncateBytes(last.Content, lo)
+	last.Content = truncateBytes(oldContent, lo)
+	enc := encodeLast()
+	t.entryJSON[len(t.entryJSON)-1] = enc
+	t.entryBytes += len(enc) - oldLen
+	t.messageBytes += len(last.Content) - len(oldContent)
+	t.size = base + len(enc)
+	t.sized = true
 	return nil
-}
-
-func (t *Transcript) sizeLocked() int {
-	payload, err := t.marshalLocked()
-	if err != nil {
-		return 0
-	}
-	return len(payload)
 }
 
 // truncateBytes returns at most n bytes of s without splitting a UTF-8 rune.

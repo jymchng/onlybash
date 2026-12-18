@@ -187,6 +187,7 @@ func (e *EngineImpl) todoTool(cfg *Config, ws *Workspace) tool {
 			if err := saveTodos(todoPath(ws), args.Todos); err != nil {
 				return errorResult("cannot save the todo list: %v", err)
 			}
+			ws.SetTodos(args.Todos)
 			inProgress := ""
 			done := 0
 			for _, t := range args.Todos {
