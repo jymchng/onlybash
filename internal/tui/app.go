@@ -78,6 +78,8 @@ type model struct {
 	// metrics remembers the last drawn transcript height, so scrolling
 	// stops at the top (View has a value receiver, hence the pointer).
 	metrics *viewMetrics
+	// rc caches each history entry's spaced line layout (PRD-001).
+	rc *renderCache
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -253,6 +255,7 @@ func newModel(o Options) model {
 	plain := o.Plain || plainForced(o.Out)
 	m := model{
 		metrics:   &viewMetrics{},
+		rc:        &renderCache{},
 		launched:  time.Now(),
 		opts:      o,
 		sessionID: o.SessionID,
@@ -2109,11 +2112,9 @@ func (m model) layout() (string, []footerSpan) {
 // here or in the event handling shows in both.
 func (m model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
-	// the current model after /model.
-	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body = m.expandToolGroups(m.expandAgentRows(body))
-	body, _ = m.expandErrors(body)
-	body = spaceBlocks(body)
+	// the current model after /model. Static blocks come from the render
+	// cache (PRD-001); marker blocks are expanded per render.
+	body, _ := m.cachedHistoryBody()
 	if m.running && m.fgShell != "" {
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
@@ -2160,13 +2161,17 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
+	var lines []string
 	var body string
 	if m.viewKey != "" {
 		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
+	} else if cl, ok := m.conversationLines(); ok {
+		lines = cl
 	} else {
 		body = m.conversationBody()
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
 	}
-	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
 	if avail < 1 {
 		avail = 1
 	}
@@ -2616,6 +2621,11 @@ func (m *model) scrollBy(n int) {
 
 // bodyLines counts the transcript's lines as drawn.
 func (m model) bodyLines() int {
+	if m.viewKey == "" {
+		if lines, ok := m.conversationLines(); ok {
+			return len(lines)
+		}
+	}
 	var body string
 	if m.viewKey != "" {
 		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
