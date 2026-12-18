@@ -1729,6 +1729,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.answer += text
 			m.outChars += len(text)
 		}
+	case "model.restart":
+		// The provider sent the call again after its stream broke: drop
+		// the text streamed so far; the retry streams it afresh.
+		m.answer = ""
 	case "turn.start":
 		// A new model call: the previous call's text is a block of its own
 		// (it used to run on into this one's: "…matrix.I found…").

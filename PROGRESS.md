@@ -655,3 +655,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Verified: `go build ./... && go vet ./... && go test -race ./...` clean except `internal/sandbox` `TestDockerExecSkipsWhenUnavailable`, which needs a Docker daemon this user cannot reach (passes in CI).
 - Open: none.
 
+### 2026-12-18 — PRD-005: True token streaming through providers
+
+- `internal/model`: `StreamHandler{Text, Restart}`, `StreamingProvider`, `streamState` (tracks emitted text across retries); `retryTransient` calls `Restart` before re-sending a stream that already passed text on. `Anthropic`/`Codex`/`OpenAI`/`Fake` implement `CompleteStream`; `Complete` = `CompleteStream` without a handler (OpenAI then sends exactly the old request). New `openai_stream.go` (chunk parser: content deltas, tool calls by index, usage chunk, `[DONE]`/finish, error chunks, early end → `ErrTransient`); 400 on a stream request → resend without streaming; JSON answer to a stream request → read whole, text passed once.
+- `internal/runtime/delta_stream.go`: per-call coalescer (96 B / 30 ms), `restart` → `model.restart`, `finish` reconciles streamed vs final text (no duplicates; tail or full re-send for non-streaming providers). `completeCapped` uses `CompleteStream` when available; overflow retry, fallback models and output-cap retry restart the stream; failures flush pending text first.
+- Clients: TUI drops `m.answer` on `model.restart`; `--print` stream-json resets its text buffer; store drops `model.restart` with deltas of finished tasks.
+- Evidence: `evidence/162-token-streaming-live.txt` (text grows word by word mid-turn). Mutation checks: runtime ignoring `StreamingProvider` → `TestStreamedDeltasArriveBeforeTheCallReturns` fails; Anthropic not forwarding `text_delta` → `TestAnthropicCompleteStreamPassesTextDeltas` fails.
+- Open: none.
+

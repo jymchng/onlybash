@@ -1,0 +1,10 @@
+# 162 — PRD-005: model text streams into the TUI as it is generated
+Isolated daemon; stub OpenAI-compatible endpoint streaming one word every 0.4s (stream:true SSE). Captures 2s apart during one turn:
+
+● Streaming works: these words arrive one at a
+✽ Clauding… (3s · ↓ 11 tokens)
+-- +2s
+● Streaming works: these words arrive one at a time while the model is still
+✻ Clauding… (5s · ↓ 19 tokens)
+
+Before PRD-005 the whole answer appeared only after the model call returned (the runtime emitted model.delta in 96-byte chunks after completion).

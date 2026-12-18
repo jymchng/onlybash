@@ -60,7 +60,7 @@ type anthropicStreamEvent struct {
 
 // readAnthropicStream folds a Messages API event stream into the response
 // the non-streaming endpoint would have returned.
-func readAnthropicStream(ctx context.Context, body io.ReadCloser) (*anthropicResponse, error) {
+func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamState) (*anthropicResponse, error) {
 	idle := time.AfterFunc(streamIdleTimeout, func() { _ = body.Close() })
 	defer idle.Stop()
 
@@ -100,6 +100,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser) (*anthropicRes
 			switch ev.Delta.Type {
 			case "text_delta":
 				blocks[ev.Index].Text += ev.Delta.Text
+				st.text(ev.Delta.Text)
 			case "input_json_delta":
 				inputs[ev.Index].WriteString(ev.Delta.PartialJSON)
 			}

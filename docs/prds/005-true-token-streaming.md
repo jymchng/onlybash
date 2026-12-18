@@ -1,6 +1,11 @@
 # PRD-005: True token streaming through providers
 
-Status: proposed · Depends on: 002 (optional), 004 (beneficial)
+Status: implemented · Depends on: 002 (optional), 004 (beneficial)
+
+Implementation note: the hook is `CompleteStream(ctx, req, model.StreamHandler{Text, Restart})`
+instead of a bare `onText`, so a provider that sends a broken stream again
+(P99) can withdraw text it already streamed (`model.restart` event) rather
+than refusing to retry.
 
 ## Problem
 
