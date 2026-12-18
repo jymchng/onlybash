@@ -21,6 +21,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -236,11 +237,24 @@ type subagentsLoadedMsg struct {
 	err     error
 }
 
-// agentPollMsg paces the poll loop.
+// agentPollMsg paces the fallback poll loop (servers without push events
+// and the reconciliation safety poll while anything is live).
 type agentPollMsg struct{}
 
 func agentPollTick() tea.Cmd {
 	return tea.Tick(agentPollInterval, func(time.Time) tea.Msg { return agentPollMsg{} })
+}
+
+// notifyPollEvery is the slow reconciliation poll while a notification stream
+// is active: push notifications drive most refreshes, and this catches a
+// dropped connection or missed change.
+const notifyPollEvery = 15 * time.Second
+
+// notifyTickMsg paces the reconciliation poll on the push path.
+type notifyTickMsg struct{}
+
+func notifyPollTick() tea.Cmd {
+	return tea.Tick(notifyPollEvery, func(time.Time) tea.Msg { return notifyTickMsg{} })
 }
 
 // rootTaskIDs are the tasks whose children are tracked: the main
@@ -383,6 +397,11 @@ func (m *model) ensurePolling() tea.Cmd {
 		return nil
 	}
 	m.polling = true
+	// When push notifications are open, only the slow reconciliation tick
+	// runs; otherwise the legacy 1.2s poll drives refreshes.
+	if m.notes != nil && m.notes.Status == http.StatusOK {
+		return notifyPollTick()
+	}
 	return agentPollTick()
 }
 

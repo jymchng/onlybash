@@ -45,6 +45,7 @@ type Server struct {
 	shells     *runtime.Shells
 	modes      *runtime.Modes
 	goalCheck  GoalChecker
+	notes      *notificationHub
 }
 
 // TaskExecutor launches a task in a session. It must return promptly after

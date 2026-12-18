@@ -589,6 +589,17 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Benchmarks (before → after, 100k events / 10k tasks): `ListEvents` 25.7 ms → 11.4 µs (2.25k×, allocs 159 → 31); `ListTasks` session filter+limit 1.20 ms → 212 µs; `AppendEvent` ~1.46 µs.
 - Docs: `docs/api.md` list options updated; `CHANGELOG.md` [Unreleased]; PRD-003 status → implemented.
 - Open: none for PRD-003.
+
+### 2026-12-16 — PRD-001: Incremental, cached transcript rendering
+
+- Implemented `docs/prds/001-incremental-tui-rendering.md`:
+  - `internal/tui/render_cache.go`: per-history-entry render cache (`renderCache` on `model.rc`) holding each static block's `spaceBlocks`'d text and split lines plus boundary flags (block opener, blank tail, trailing newline). Static entries (no NUL marker) are laid out once; marker entries (header, tool groups, agent rows, folded errors) are expanded per render. The flattened history line list is cached keyed by width/plain/expandTools + a hash of the expanded dynamic blocks, so unrelated frames reuse it. `cachedHistoryBody`, `legacyHistoryBody` fallback for unterminated-block layouts, and `conversationLines` (history lines + exact tail concatenation for live shell/answer/queue) implemented.
+  - `internal/tui/app.go`: `conversationBody` uses the cached history body; `bodyView` and `bodyLines` slice `conversationLines()` directly instead of joining and re-splitting the full transcript each frame; `renderCache` added to `model`.
+  - Fallback: an unterminated entry followed by more entries still takes the legacy joined-body path, keeping byte-identical output.
+- Tests: `TestRenderCacheMatchesLegacy` (byte parity vs legacy full joined-body render across append/edit/width/tool-group expand/collapse/error fold-expand/streaming tail/truncate), `TestConversationLinesWithQueueAndTail`; full `go test ./internal/tui` and targeted `-race ./internal/tui` green.
+- Benchmarks (temporary probe, plain 120x40; view works on a 1,000-block transcript): baseline `View` 1,000 blocks 77.7 ms / 9 alloc-heavy? → now 0.15 ms steady state after cache warm-up, 57 allocs, 16 KB/op (baseline 30,132 allocs, 2.84 MB); 200 blocks 1.63 ms / 6,132 allocs → 0.095 ms / 57 allocs; scrolled `Update+View` 1,000 blocks 97.5 ms / 30,171 allocs → 0.24 ms / 89 allocs; styled `View` 1,000 blocks steady state 0.52 ms / 670 allocs / 55.7 KB (one-time cache build 8.0 ms excluded).
+- Docs: `CHANGELOG.md` [Unreleased]; PRD-001 status → implemented.
+- Open: none for PRD-001.
 ### 2026-12-16 — PRD-004: Transcript byte accounting, cached context costs and coalesced saves
 
 - Implemented `docs/prds/004-runtime-transcript-and-context-cost.md`:
@@ -602,6 +613,17 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Docs: `CHANGELOG.md` [Unreleased]; PRD-004 status → implemented.
 - Open: none for PRD-004.
 
+### 2026-12-16 — PRD-002: Push event delivery and adaptive polling
+
+- Implemented `docs/prds/002-push-events-and-adaptive-polling.md`:
+  - `internal/store`: optional `EventNotifier` (`WaitEvents(ctx, taskID, afterSeq, limit)`) with `ErrNoEventWait`; `Memory.WaitEvents` blocks on a per-store broadcast channel signalled by `AppendEvent` and `PurgeSession`, so SSE no longer polls.
+  - `internal/api/stream.go`: `/v1/tasks/{id}/events/stream` uses `WaitEvents` when the store supports it (event push in microseconds, keep-alive pings while waiting, terminal check only on change); legacy 250 ms poll remains the fallback for stores without notifier.
+  - `internal/api/events.go`: `notificationHub` + `GET /v1/events/stream` SSE of `task.changed`/`session.changed` notices (`?session_id=&agent_id=` filters); `PublishNotification` hooks in task submit/cancel/resume and session create handlers; executor publishes on `recordEvent`, state transitions and session creation.
+  - `internal/client/stream.go`: `NotificationStream`/`StreamNotifications` (404 → unsupported marker for fallback).
+  - `internal/tui`: `notes.go` subscribes once to `/v1/events/stream` (opened from Init), debounces notices 100 ms and refreshes only visible surfaces (subagents/hub/view); on the push path `agentPollMsg` runs at the 15 s reconciliation cadence instead of 1.2 s and inbox at 30 s; hub/hub-refresh no longer polls on the fast tick; connection loss reconnects after 2 s; servers returning 404 keep the legacy loops.
+- Tests: `TestStreamEventsPush` (event delivered < 500 ms after append), `TestStreamWaitsWithoutPolling` (0 `ListEvents` while idle on notifier path), `TestNotificationsStream` (task.changed delivered after submit), `TestTUIHandlesNotificationsDebounced`, `TestTUIStopsFastPollingWhenIdleAndFallback`; targeted `go test ./internal/api ./internal/client ./internal/tui` green. (`TestDelegatorConcurrentChildrenRunInParallel` timing flake on overloaded host also fails on unmodified dev.)
+- Docs: `docs/api.md` documents `/v1/events/stream` and push SSE; `CHANGELOG.md` [Unreleased]; PRD-002 status → implemented.
+- Open: none for PRD-002.
 ### 2026-12-16 — P92: website terminal showcase — real screenshots replayed with xterm.js
 
 - Owner (verbatim): "Work on the version that is deployed on: https://onlybash.uvwx.ai/ , add more screenshots of onlybash using xterm.js etc."

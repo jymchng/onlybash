@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"regexp"
 	"strconv"
@@ -50,6 +51,19 @@ type (
 	turnErrMsg struct{ err error }
 )
 
+// notifyOpenedMsg carries the opened notification stream.
+type notifyOpenedMsg struct {
+	stream *client.NotificationStream
+	err    error
+	off    bool // server does not support /v1/events/stream
+}
+
+// notifyEventMsg is one change notification.
+type notifyEventMsg struct{ note client.Notification }
+
+// notifyEndMsg reports the notification stream ending.
+type notifyEndMsg struct{ err error }
+
 // model is the Bubble Tea model for the chat client.
 type model struct {
 	opts   Options
@@ -64,6 +78,8 @@ type model struct {
 	// metrics remembers the last drawn transcript height, so scrolling
 	// stops at the top (View has a value receiver, hence the pointer).
 	metrics *viewMetrics
+	// rc caches each history entry's spaced line layout (PRD-001).
+	rc *renderCache
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -92,8 +108,17 @@ type model struct {
 	viewPermSet   bool
 	stream        *client.EventStream
 	cancel        context.CancelFunc
-	err           error
-	showHelp      bool
+	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
+	// until opened, and pushOff when the server does not support it.
+	notes             *client.NotificationStream
+	notesOff          bool
+	noteStart         time.Time
+	notePending       bool
+	noteDirtyTasks    bool
+	noteDirtySessions bool
+	noteDebounceArmed bool
+	err               error
+	showHelp          bool
 
 	// Slash command menu state.
 	menuOpen       bool
@@ -237,6 +262,7 @@ func newModel(o Options) model {
 	plain := o.Plain || plainForced(o.Out)
 	m := model{
 		metrics:   &viewMetrics{},
+		rc:        &renderCache{},
 		launched:  time.Now(),
 		opts:      o,
 		sessionID: o.SessionID,
@@ -315,7 +341,50 @@ func (m model) Init() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID)) // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.openNotes()) // a resumed or attached session's goal
+}
+
+// openNotes subscribes to GET /v1/events/stream once. When the server is too
+// old (404) the TUI keeps its existing polling loops unchanged.
+func (m model) openNotes() tea.Cmd {
+	c := m.opts.Client
+	if c == nil || m.notes != nil || m.notesOff {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithCancel(context.Background())
+		stream, err := c.StreamNotifications(ctx, nil)
+		if err != nil {
+			cancel()
+			return notifyOpenedMsg{err: err}
+		}
+		if stream.Status == http.StatusNotFound {
+			cancel()
+			return notifyOpenedMsg{off: true}
+		}
+		// Cancelling the stream's context closes the connection.
+		stream.Cancel = cancel
+		return notifyOpenedMsg{stream: stream}
+	}
+}
+
+// readNote waits for the next notification.
+func (m model) readNote() tea.Cmd {
+	s := m.notes
+	if s == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		select {
+		case n, ok := <-s.Notifications:
+			if !ok {
+				return notifyEndMsg{}
+			}
+			return notifyEventMsg{note: n}
+		case err := <-s.Errs:
+			return notifyEndMsg{err: err}
+		}
+	}
 }
 
 // agentsRefreshedMsg carries the live session count for the footer badge.
@@ -858,7 +927,50 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Capture the session id so later turns continue this conversation.
 		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
 
+	case notifyOpenedMsg:
+		if msg.off {
+			m.notesOff = true
+			return m, nil
+		}
+		if msg.err != nil {
+			m.notesOff = true
+			return m, nil
+		}
+		m.notes = msg.stream
+		m.noteStart = time.Now()
+		return m, m.readNote()
+
+	case notifyEventMsg:
+		return m, tea.Batch(m.handleNote(msg.note), m.readNote())
+
+	case notifyEndMsg:
+		// Reconnect after a pause; a dropped stream falls back to polling
+		// until it is back.
+		m.notes = nil
+		return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return notifyReconnectMsg{} })
+
+	case notifyReconnectMsg:
+		return m, m.openNotes()
+
+	case notifyDebounceMsg:
+		return m, m.applyDebouncedNote()
+
+	case notifyTickMsg:
+		// Reconciliation on the push path: refresh what is visible, slowly.
+		if !m.needsPolling() {
+			return m, nil
+		}
+		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(false)}
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+			cmds = append(cmds, m.loadView())
+		}
+		return m, tea.Batch(cmds...)
+
 	case inboxTickMsg:
+		if m.notes != nil {
+			// Push notifications cover the inbox; keep only a slow tick.
+			return m, m.scheduleInboxSlow()
+		}
 		return m, tea.Batch(m.checkInbox(), scheduleInbox())
 
 	case inboxMsg:
@@ -907,9 +1019,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// One last count once everything settles; child sessions
 			// close just after their tasks finish.
 			m.polling = false
+			if m.overlay != nil {
+				return m, m.loadHub(false)
+			}
 			return m, m.loadHub(true)
 		}
-		cmds := []tea.Cmd{agentPollTick(), m.loadSubagents(), m.loadHub(true)}
+		next := agentPollTick()
+		if m.notes != nil && m.notes.Status == 200 {
+			// Push notifications drive refreshes; this is only the slow
+			// reconciliation tick, and it refreshes the hub only when open.
+			next = notifyPollTick()
+		}
+		cmds := []tea.Cmd{next, m.loadSubagents()}
+		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
+			cmds = append(cmds, m.loadHub(false))
+		}
 		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
 			cmds = append(cmds, m.loadView())
 		}
@@ -1982,11 +2106,9 @@ func (m model) layout() (string, []footerSpan) {
 // here or in the event handling shows in both.
 func (m model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
-	// the current model after /model.
-	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body = m.expandToolGroups(m.expandAgentRows(body))
-	body, _ = m.expandErrors(body)
-	body = spaceBlocks(body)
+	// the current model after /model. Static blocks come from the render
+	// cache (PRD-001); marker blocks are expanded per render.
+	body, _ := m.cachedHistoryBody()
 	if m.running && m.fgShell != "" {
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
@@ -2033,13 +2155,17 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
+	var lines []string
 	var body string
 	if m.viewKey != "" {
 		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
+	} else if cl, ok := m.conversationLines(); ok {
+		lines = cl
 	} else {
 		body = m.conversationBody()
+		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
 	}
-	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
 	if avail < 1 {
 		avail = 1
 	}
@@ -2495,6 +2621,11 @@ func (m *model) scrollBy(n int) {
 
 // bodyLines counts the transcript's lines as drawn.
 func (m model) bodyLines() int {
+	if m.viewKey == "" {
+		if lines, ok := m.conversationLines(); ok {
+			return len(lines)
+		}
+	}
 	var body string
 	if m.viewKey != "" {
 		body = spaceBlocks(m.agentViewBody(m.contentWidth()))

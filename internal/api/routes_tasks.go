@@ -157,6 +157,7 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 
 	if s.Exec != nil {
 		// Launch asynchronously; the executor records its own state changes.
@@ -299,6 +300,7 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 	_ = s.deps.Store.AppendEvent(r.Context(), &core.Event{
 		ID: core.NewID(core.PrefixEvent), TaskID: id, Type: "task.cancelled", At: now,
 	})
+	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 	writeJSON(w, http.StatusOK, task)
 }
 
@@ -315,6 +317,7 @@ func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errConflict("task is already "+string(task.State)))
 		return
 	}
+	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 	if s.Exec != nil {
 		go func(tid string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)

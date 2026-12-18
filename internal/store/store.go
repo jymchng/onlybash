@@ -16,6 +16,9 @@ var (
 	ErrConflict         = errors.New("conflict: version mismatch or duplicate")
 	ErrLeaseExpired     = errors.New("lease expired")
 	ErrDuplicateIDemKey = errors.New("duplicate idempotency key")
+	// ErrNoEventWait is returned by a store whose event waiter is not
+	// available; callers fall back to polling.
+	ErrNoEventWait = errors.New("event wait unsupported")
 )
 
 // AgentFilter narrows agent listing.
@@ -108,6 +111,16 @@ type TaskStore interface {
 	CompareAndSwapTask(ctx context.Context, t *core.Task, expectedState core.TaskState, expectedVersion int64) error
 	UpdateTask(ctx context.Context, t *core.Task, expectedVersion int64) error
 	ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, error)
+}
+
+// EventNotifier is implemented by stores that can wake a waiter when a new
+// event is appended for a task, so live streams do not poll. Stores that do
+// not implement it are backed by ListEvents polling.
+type EventNotifier interface {
+	// WaitEvents blocks until an event with Seq > afterSeq exists for taskID
+	// (returning at least one) or ctx ends. It returns all events after
+	// afterSeq currently stored, up to limit (0 = all).
+	WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error)
 }
 
 // EventStore persists ordered task/session events.

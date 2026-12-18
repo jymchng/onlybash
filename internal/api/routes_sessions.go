@@ -107,6 +107,7 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Fabric != nil {
 		_ = s.deps.Fabric.Registry().Register(r.Context(), sess, ttl)
 	}
+	s.PublishNotification(Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
 	writeJSON(w, http.StatusCreated, sess)
 }
 
