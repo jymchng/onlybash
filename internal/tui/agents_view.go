@@ -122,7 +122,40 @@ func (m model) loadView() tea.Cmd {
 	}
 }
 
-// agentViewBody renders the viewed agent's conversation for the body area.
+// agentViewSpaced is agentViewBody with blocks spaced as spaceBlocks lays
+// them out, as the body area draws it. The replay's history comes spaced
+// from its render cache, so only the seams and the short live tail are
+// spaced here: the agent view takes one separator pass, like main
+// (PRD-006).
+func (m model) agentViewSpaced(width int) string {
+	e := m.viewedEntry()
+	if e == nil {
+		return ""
+	}
+	v := m.view
+	if v == nil || v.replay == nil || len(v.replay.order) == 0 {
+		return spaceBlocks(m.agentViewBody(width))
+	}
+	rv := v.replay.view(m)
+	hist, _ := rv.cachedHistoryBody()
+	tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+	return spaceJoin(spaceJoin(m.agentViewOrigin(*e), hist), spaceBlocks(tail))
+}
+
+// agentViewOrigin is the agent view's first line: where the conversation
+// came from.
+func (m model) agentViewOrigin(e subagentEntry) string {
+	origin := "› From main"
+	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
+		// Opened from the agents hub: the session is the conversation,
+		// it did not come from a main one.
+		origin = "› Session " + e.SessionID
+	}
+	return m.styles.dim.Render(origin) + "\n"
+}
+
+// agentViewBody renders the viewed agent's conversation for the body area,
+// before block spacing (agentViewSpaced).
 func (m model) agentViewBody(width int) string {
 	st := m.styles
 	e := m.viewedEntry()
@@ -130,13 +163,7 @@ func (m model) agentViewBody(width int) string {
 		return ""
 	}
 	var b strings.Builder
-	origin := "› From main"
-	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
-		// Opened from the agents hub: the session is the conversation,
-		// it did not come from a main one.
-		origin = "› Session " + e.SessionID
-	}
-	b.WriteString(st.dim.Render(origin) + "\n")
+	b.WriteString(m.agentViewOrigin(*e))
 	v := m.view
 	if v != nil && v.replay != nil && len(v.replay.order) > 0 {
 		// The main conversation's own renderer, fed the agent's events.
@@ -182,7 +209,7 @@ func (m model) agentViewBody(width int) string {
 // renderTranscriptEntries renders session transcript entries exactly as the
 // main conversation draws them live: ❯ prompt, ● Tool(args) for each call
 // with its ⎿ result block beneath, ● answer text.
-func renderTranscriptEntries(o Options, st styles, entries []map[string]any, width int) string {
+func renderTranscriptEntries(o Options, st *styles, entries []map[string]any, width int) string {
 	var b strings.Builder
 	names := map[string]string{} // tool call id → tool name
 	results := map[string]map[string]any{}
