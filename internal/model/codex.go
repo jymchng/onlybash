@@ -121,6 +121,11 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chatgpt: encode request: %w", err)
 	}
+	return retryTransient(ctx, func() (*Response, error) { return c.send(ctx, payload, modelName) })
+}
+
+// send posts one Responses API request and reads its stream.
+func (c *Codex) send(ctx context.Context, payload []byte, modelName string) (*Response, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
@@ -232,18 +237,21 @@ func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
 			if msg == "" {
 				msg = string(ev.Response)
 			}
+			if transientStreamMessage(msg) {
+				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)
+			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("chatgpt: read stream: %w", err)
+		return nil, fmt.Errorf("chatgpt: read stream: %w (%w)", err, ErrTransient)
 	}
 	var tc []ToolCall
 	for _, k := range order {
 		tc = append(tc, *calls[k])
 	}
 	if final == nil && text.Len() == 0 && len(tc) == 0 {
-		return nil, errors.New("chatgpt: the stream ended without a response")
+		return nil, fmt.Errorf("chatgpt: the stream ended without a response: %w", ErrTransient)
 	}
 	return codexFinal(final, modelName, text.String(), tc)
 }
@@ -427,4 +435,17 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s", status, code, truncateStr(msg, 600))
 	}
 	return fmt.Errorf("chatgpt: HTTP %d: %s", status, truncateStr(msg, 600))
+}
+
+// transientStreamMessage reports whether a stream's error event describes a
+// passing upstream failure (a reset connection, a broken upstream stream, a
+// server error) rather than a problem with the request.
+func transientStreamMessage(msg string) bool {
+	m := strings.ToLower(msg)
+	for _, hint := range []string{"connection reset", "stream error", "server_error", "internal error", "internal_error", "overloaded", "broken pipe", "unexpected eof", "timed out"} {
+		if strings.Contains(m, hint) {
+			return true
+		}
+	}
+	return false
 }

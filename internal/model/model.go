@@ -106,6 +106,10 @@ var (
 	ErrContextOverflow = errors.New("context window exceeded")
 	ErrRateLimited     = errors.New("rate limited")
 	ErrInvalidRequest  = errors.New("invalid request")
+	// ErrTransient marks a failure of the response stream itself (the
+	// connection reset mid-stream, an upstream api_error or overloaded
+	// event, a stream that ended early): the whole request is retried.
+	ErrTransient = errors.New("transient stream failure")
 )
 
 // Pricing lets the runtime account spend per provider/model. Values are USD

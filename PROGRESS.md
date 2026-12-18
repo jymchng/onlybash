@@ -658,3 +658,13 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Docs: `CHANGELOG.md` [Unreleased]; PRD-006 status → implemented.
 - Open: `/add-dir` still refreshes repositories synchronously (one `ReadDir` + stats, on an explicit command, not the hot path); refreshing mention sources on focus/workspace mtime change (PRD-006 design note) is not wired yet; `textinput.Model` stays a value field (moving it behind a pointer was not needed for the 8 KiB target).
 
+### 2026-12-18 — P96–P99: `-c` attaches, permission mode kept, slash Enter fills, stream retries
+
+- **P96** `cmd/onlybash/cli_chat.go`: `-c`/`--resume` on a `Background` session sets `tui.Options.Attached`; `internal/tui/app.go`: ctrl+c while an attached session runs arms a detach (`detachArmed`), the second closes the stream and quits without `CancelTask`; `internal/tui/input_queue.go`: `/background`, `/bg` are immediate.
+- **P97** `internal/api/routes_sessions.go` `sessionPermissionMode` fills `core.Session.PermissionMode` on GET; CLI adopts it for attach/-c/--resume unless a permission flag is given; `internal/tui/view_permission.go`: hub views load the session's mode, `pushPermission` targets the viewed session, `viewMain` restores the main mode.
+- **P98** `internal/tui/app.go`: slash-menu Enter only completes `/<command> `.
+- **P99** `internal/model`: `ErrTransient`, `retryTransient` (5 attempts, 0.5s→8s), Anthropic `send` and Codex `send` wrapped; `api_error`/`overloaded_error` events, read errors and early end are transient.
+- Evidence: isolated daemon + stub OpenAI endpoint (60s turns), tmux: `evidence/159-continue-attaches-background-session.txt` (bypass footer after `-c`, detach hint, task `RUNNING` after detach, hub view shows bypass), `evidence/160-slash-enter-fills-command.txt`.
+- Verified: `go build ./... && go vet ./... && go test -race ./...` clean except `internal/sandbox` `TestDockerExecSkipsWhenUnavailable`, which needs a Docker daemon this user cannot reach (passes in CI).
+- Open: none.
+- **P100** (found during live verification): PRD-002 made the agent poll, the reconciliation tick and debounced notifications call `loadHub(false)` (opens the hub); bisected `910788a` OK → `7f5deba` broken. Restored `loadHub(true)` in `internal/tui/app.go` and `internal/tui/notes.go`; `TestBackgroundRefreshesNeverOpenTheHub`; `evidence/161`.

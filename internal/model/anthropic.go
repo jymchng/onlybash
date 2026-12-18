@@ -119,7 +119,12 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 		return nil, fmt.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
+	return retryTransient(ctx, func() (*Response, error) { return a.send(ctx, url, payload) })
+}
 
+// send posts one Messages API request, retrying connection failures and
+// retryable statuses, and reads its response.
+func (a *Anthropic) send(ctx context.Context, url string, payload []byte) (*Response, error) {
 	client := streamClientOr(a.cfg.HTTPClient)
 	var resp *http.Response
 	for attempt := 1; ; attempt++ {

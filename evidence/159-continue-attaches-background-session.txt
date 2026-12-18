@@ -1,0 +1,20 @@
+# 159 — onlybash -c attaches to a background session; ctrl+c twice detaches; permission mode kept
+Isolated daemon (ONLYBASH_HOME under /var/tmp), stub OpenAI endpoint that holds each turn 60s.
+
+$ onlybash --bg --dangerously-skip-permissions "long job three"
+backgrounded · ses_mxsw5cviee28f8b575b16cb5
+$ onlybash -c   (footer)
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to interrupt · ← 2 agents
+ctrl+c →
+  Press Ctrl-C again to detach (the session keeps running) · esc to interrupt
+ctrl+c →
+Session ses_mxsw5cviee28f8b575b16cb5
+EXIT=0
+$ onlybash agents --json
+[{"session_id":"ses_mxsw5cviee28f8b575b16cb5",...,"state":"RUNNING","input":"long job three"}, ...]
+
+$ onlybash agents → select "long job three" → enter
+─────────────────────────────────────────────────────────────────────────────────────────────────────── long job three ─
+❯ Message @onlybash-cli…
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · esc to stop · ← 3 agents

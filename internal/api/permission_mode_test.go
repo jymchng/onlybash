@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"testing"
 
@@ -67,5 +68,42 @@ func TestSessionBackgroundBetweenTurns(t *testing.T) {
 		if got.Title != step.title || got.Background != step.background {
 			t.Fatalf("PATCH %v: got title %q and background %t", step.patch, got.Title, got.Background)
 		}
+	}
+}
+
+// GET /v1/sessions/{id} reports the session's permission mode, so a terminal
+// that attaches keeps it: the latest top-level turn's mode, overridden by a
+// live PATCH (shift+tab).
+func TestGetSessionReportsPermissionMode(t *testing.T) {
+	t.Parallel()
+	srv, mem := newTestAPI(t)
+	modes := runtime.NewModes()
+	srv.SetModes(modes)
+	h := srv.Handler()
+	agent := createTestAgent(t, h, "perm-get")
+	rec := doReq(t, h, "POST", "/v1/agents/"+agent.ID+"/sessions", map[string]any{}, nil)
+	var sess core.Session
+	decodeBody(t, rec, &sess)
+	get := func() core.PermissionMode {
+		t.Helper()
+		var got core.Session
+		decodeBody(t, doReq(t, h, "GET", "/v1/sessions/"+sess.ID, nil, nil), &got)
+		return got.PermissionMode
+	}
+	if m := get(); m != "" {
+		t.Fatalf("new session mode = %q, want empty", m)
+	}
+	now := core.Now()
+	task := &core.Task{ID: "tsk_perm", SessionID: sess.ID, AgentID: agent.ID, State: core.TaskRunning, Input: "x", CreatedAt: now, Version: 1}
+	task.Execution.PermissionMode = core.PermBypass
+	if err := mem.CreateTask(context.Background(), task); err != nil {
+		t.Fatal(err)
+	}
+	if m := get(); m != core.PermBypass {
+		t.Fatalf("mode from the turn = %q, want bypassPermissions", m)
+	}
+	doReq(t, h, "PATCH", "/v1/sessions/"+sess.ID, map[string]any{"permission_mode": "plan"}, nil)
+	if m := get(); m != core.PermPlan {
+		t.Fatalf("live mode = %q, want plan", m)
 	}
 }
