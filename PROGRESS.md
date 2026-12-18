@@ -694,3 +694,8 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Verified: `go build ./... && go vet ./... && go test -race -count=1 ./...` — every package ok (docker live test skips: socket not accessible to this user).
 - Open: none.
 
+### 2026-12-18 — SXH unfinished work: closed
+
+- Checked against `SXH_UNFINISHED_WORK_18DEC2026_0214.txt`: (1) PRDs written (#97, released v0.8.106); (2) all performance PRDs implemented — 004 #99, 003 #100, 001 #101, 002 #102, 006 #104, 005 #105, 007 #106 — and their worktrees removed after merge (`/tmp/ob-prd-001`, `/tmp/ob-prd-002` unregistered; directories owned by another user); (3) PRs merged once CI passed. Owner bugs P96–P99 (#103), regression P100 (#103), suite cleanup P101 (#107). No open PRs; `dev` CI green. PRD-000 status → complete.
+- Open: release `dev` → `main` (owner's call).
+

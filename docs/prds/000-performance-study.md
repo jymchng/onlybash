@@ -1,6 +1,6 @@
 # PRD-000: Architecture, code-quality and performance study
 
-Status: proposed · Date: 2026-12-16 · Baseline: v0.8.105 (`485160a`)
+Status: complete — PRD-001…007 implemented (#99–#106, 2026-12-18; after-numbers in `evidence/163`) · Date: 2026-12-16 · Baseline: v0.8.105 (`485160a`)
 
 This study backs the performance PRDs in this directory. It is read-only: no
 behaviour is changed by writing it. Measurements are in
