@@ -67,7 +67,7 @@ var slashCommands = []slashCommand{
 // slashMenu renders the filtered command list above the input rule, matching
 // the captured reference: the selected row carries the ❯ cursor, others are
 // indented, and the description sits in a second column.
-func slashMenu(filter string, selected int, width int, st styles, extra ...slashCommand) string {
+func slashMenu(filter string, selected int, width int, st *styles, extra ...slashCommand) string {
 	matches := filterSlash(filter, extra...)
 	if len(matches) == 0 {
 		return ""

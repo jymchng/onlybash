@@ -149,7 +149,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 }
 
 // renderShellNotice is the transcript line for an ended background shell.
-func renderShellNotice(st styles, s client.Shell) string {
+func renderShellNotice(st *styles, s client.Shell) string {
 	switch {
 	case s.State == "killed":
 		return st.yellow.Render("●") + fmt.Sprintf(" Task %q was stopped by the user", s.Title()) + "\n"

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -117,7 +118,7 @@ func (m model) mentionTargets(filter string) []mention {
 
 // mentionMenu renders the @-completion list above the input rule, using the same
 // two-column shape as the slash menu.
-func mentionMenu(matches []mention, selected int, width int, st styles) string {
+func mentionMenu(matches []mention, selected int, width int, st *styles) string {
 	if len(matches) == 0 {
 		return ""
 	}
@@ -164,8 +165,16 @@ func mentionMenu(matches []mention, selected int, width int, st styles) string {
 	return b.String()
 }
 
-// agentsLoadedMsg carries the agent list for @mentions.
-type agentsLoadedMsg struct{ agents []agentSummary }
+// agentsLoadedMsg carries the @mention sources: the agent list, and the
+// workspace files and repositories, which loadMentionSources scans in its
+// command goroutine so Update only assigns them (PRD-006). addDirs is how
+// many working directories the repository scan saw.
+type agentsLoadedMsg struct {
+	agents  []agentSummary
+	files   []string
+	repos   []string
+	addDirs int
+}
 
 // agentSummary is the subset of an agent the mention menu needs.
 type agentSummary struct {
@@ -175,11 +184,19 @@ type agentSummary struct {
 	Mode  string
 }
 
-// loadMentionSources fetches agents and workspace files for the @ menu.
+// loadMentionSources fetches agents and scans workspace files and
+// repositories for the @ menu. The filesystem walk runs here, off the UI
+// goroutine, never in Update.
 func (m model) loadMentionSources() tea.Cmd {
 	c := m.opts.Client
+	workspace := m.opts.Workspace
+	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
-		var out agentsLoadedMsg
+		out := agentsLoadedMsg{
+			files:   workspaceFiles(workspace, 200),
+			repos:   workspaceRepos(workspace, addDirs, 20),
+			addDirs: len(addDirs),
+		}
 		if c != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

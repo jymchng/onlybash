@@ -479,7 +479,7 @@ func (m model) renderQuestionSheet(width int) string {
 	return b.String()
 }
 
-func tabLabel(st styles, label string, active bool) string {
+func tabLabel(st *styles, label string, active bool) string {
 	if active {
 		return st.bold.Reverse(true).Render(" " + label + " ")
 	}
@@ -487,7 +487,7 @@ func tabLabel(st styles, label string, active bool) string {
 }
 
 // renderAnswered is the transcript block after the user answers.
-func renderAnswered(st styles, qs []core.Question, answers map[string]string, width int) string {
+func renderAnswered(st *styles, qs []core.Question, answers map[string]string, width int) string {
 	var b strings.Builder
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPermission {
 		// The tool row shows what ran; a "No" shows as its result.
@@ -508,7 +508,7 @@ func renderAnswered(st styles, qs []core.Question, answers map[string]string, wi
 }
 
 // renderDeclined is the transcript block after the user declines.
-func renderDeclined(st styles, qs []core.Question, width int) string {
+func renderDeclined(st *styles, qs []core.Question, width int) string {
 	var b strings.Builder
 	b.WriteString(st.accent.Render("●") + " Declined to answer OnlyBash's questions:\n")
 	for i, q := range qs {

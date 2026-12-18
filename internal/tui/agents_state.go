@@ -482,7 +482,7 @@ func (m *model) noteTransition(old, cur subagentEntry, now time.Time) {
 
 // renderAgentNotice renders the reference's completion line:
 // `● Agent "Count words" finished · 22s`.
-func renderAgentNotice(st styles, e subagentEntry, now time.Time) string {
+func renderAgentNotice(st *styles, e subagentEntry, now time.Time) string {
 	name := fmt.Sprintf("Agent %q", e.Brief)
 	dur := shortDuration(e.elapsed(now))
 	switch e.State {

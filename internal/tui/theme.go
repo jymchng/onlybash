@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// palette is a theme's colours for the styles newStyles builds.
+// palette is a theme's colours for the styles buildThemedStyles builds.
 type palette struct{ goal, accent, dim, cyan, green, yellow, red string }
 
 // themes are /theme's choices, named as Claude Code names its own.
@@ -44,10 +44,26 @@ func SetTheme(name string) bool {
 // themeName is the active theme's name.
 func themeName() string { return themes[activeTheme.Load()].name }
 
-func themedStyles() styles {
-	p := themes[activeTheme.Load()].p
+// themedCache holds each theme's style set, built on first use. Theme
+// palettes never change, so a set is valid for the process's lifetime;
+// switching theme (SetTheme) selects another slot.
+var themedCache = make([]atomic.Pointer[styles], len(themes))
+
+// themedStyles is the active theme's cached style set.
+func themedStyles() *styles {
+	i := activeTheme.Load()
+	if st := themedCache[i].Load(); st != nil {
+		return st
+	}
+	st := buildThemedStyles(themes[i].p)
+	themedCache[i].CompareAndSwap(nil, st)
+	return themedCache[i].Load()
+}
+
+// buildThemedStyles constructs a theme's style set.
+func buildThemedStyles(p palette) *styles {
 	fg := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
-	return styles{
+	return &styles{
 		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: lipgloss.NewStyle(),
 		cyan: fg(p.cyan), green: fg(p.green), yellow: fg(p.yellow), red: fg(p.red),
 		bold: lipgloss.NewStyle().Bold(true),

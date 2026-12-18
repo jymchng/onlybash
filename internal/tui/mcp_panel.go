@@ -192,7 +192,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func mcpStateCell(st styles, s mcp.Status) (glyph, text string) {
+func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	switch s.State {
 	case mcp.StateConnected:
 		label := plural(len(s.Tools), "tool", "tools")

@@ -117,7 +117,7 @@ func anyStrings(v any) []string {
 // RenderToolBlock renders a tool's ⎿ block: the summary line, then detail
 // lines (dim), error lines (red) and a "… +N lines" tail.
 func RenderToolBlock(o Options, summary string, detail, errs []string, more int, failed bool) string {
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	var b strings.Builder
 	head := st.dim.Render(summary)
 	if failed {

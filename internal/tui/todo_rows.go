@@ -58,7 +58,7 @@ func RenderTodoBlock(o Options, todos []todoItem) string {
 	if len(todos) == 0 {
 		return ""
 	}
-	st := newStyles(o.Plain)
+	st := stylesFor(o)
 	var b strings.Builder
 	done := 0
 	for _, t := range todos {
@@ -119,7 +119,7 @@ func todoGlyph(t todoItem) (glyph, label string) {
 
 // todoStyle colours a row by status: done dim, in progress accent, pending
 // dim.
-func todoStyle(st styles, t todoItem) lipgloss.Style {
+func todoStyle(st *styles, t todoItem) lipgloss.Style {
 	switch t.Status {
 	case "in_progress":
 		return st.accent

@@ -67,7 +67,7 @@ type notifyEndMsg struct{ err error }
 // model is the Bubble Tea model for the chat client.
 type model struct {
 	opts   Options
-	styles styles
+	styles *styles
 	width  int
 	height int
 	plain  bool
@@ -253,6 +253,9 @@ func newModel(o Options) model {
 	ti.CharLimit = 8192
 
 	plain := o.Plain || plainForced(o.Out)
+	if o.Workspace == "" && o.headerDir == "" {
+		o.headerDir, _ = os.Getwd()
+	}
 	m := model{
 		metrics:   &viewMetrics{},
 		rc:        &renderCache{},
@@ -380,36 +383,23 @@ func (m model) readNote() tea.Cmd {
 	}
 }
 
-// agentsRefreshedMsg carries the live session count for the footer badge.
-type agentsRefreshedMsg struct {
-	count int
-	err   error
-}
-
-// refreshAgents fetches the number of live sessions. A failure silently keeps
-// the previous count — the badge is informational.
-func (m model) refreshAgents() tea.Cmd {
-	if m.opts.Client == nil {
-		return nil
-	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		sessions, err := m.opts.Client.ListSessions(ctx, map[string]string{"alive": "true"})
-		if err != nil {
-			return agentsRefreshedMsg{err: err}
-		}
-		return agentsRefreshedMsg{count: len(sessions)}
-	}
-}
-
 // Update implements tea.Model.
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.metrics != nil {
+		m.metrics.updates++
+	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
 		// "end", "up" or "enter" then matched those keys' bindings and the
-		// word was lost. Feed the runes one at a time instead.
+		// word was lost. When every rune would only be typed, the burst is
+		// inserted as text in this one Update (PRD-006); otherwise the runes
+		// are fed one at a time, each through the key bindings.
+		if m.burstIsText(k.Runes) {
+			typed := m
+			cmd := typed.typeText(k.Runes)
+			return m.finishUpdate(typed, cmd, -1)
+		}
 		var cmds []tea.Cmd
 		var cur tea.Model = m
 		for _, r := range k.Runes {
@@ -427,7 +417,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
-	updated := next.(model)
+	return m.finishUpdate(next.(model), cmd, before)
+}
+
+// finishUpdate is Update's common tail: it keeps a scrolled-up view in
+// place as the transcript changes (before is the line count measured
+// before the update, or -1), and drains the queue, arms the animation and
+// syncs goals for the updated model.
+func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
 	if before >= 0 && updated.scroll > 0 && updated.viewKey == m.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
@@ -1211,14 +1208,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.loadHub(true)
 
 	case agentsLoadedMsg:
+		// The command goroutine did the scans (PRD-006); Update only
+		// assigns. /add-dir since the scan already refreshed the
+		// repositories from the newer list, so a stale scan keeps them.
 		m.knownAgents = msg.agents
-		m.files = workspaceFiles(m.opts.Workspace, 200)
-		m.repos = workspaceRepos(m.opts.Workspace, m.opts.AddDirs, 20)
-		return m, nil
-
-	case agentsRefreshedMsg:
-		if msg.err == nil {
-			m.agents = msg.count
+		m.files = msg.files
+		if msg.addDirs == len(m.opts.AddDirs) {
+			m.repos = msg.repos
 		}
 		return m, nil
 
@@ -1388,6 +1384,57 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
+	m.syncMenus()
+	return m, cmd
+}
+
+// typeText inserts a burst of runes at the caret as typed text, in one
+// textinput update, then refreshes the menus as typing does. The runes go
+// in as a paste-flagged message so textinput's own bindings (whose String()
+// match would see "end" or "up") cannot fire on the text.
+func (m *model) typeText(runes []rune) tea.Cmd {
+	m.showHelp = false
+	m.chordX = false
+	var cmd tea.Cmd
+	m.input, cmd = m.input.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: runes, Paste: true})
+	m.syncMenus()
+	return cmd
+}
+
+// burstIsText reports whether a multi-rune key burst may be inserted as text
+// in one step with the same result as typing it rune by rune: no sheet,
+// panel or menu is taking keys, no rune is rebound in keybindings.json, and
+// it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
+func (m model) burstIsText(runes []rune) bool {
+	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
+		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
+		m.mcpPanel != nil || m.permPanel != nil {
+		return false
+	}
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen {
+		return false
+	}
+	// Only the first rune meets an empty prompt: every printable rune is
+	// inserted, so the prompt is not empty for the ones after it.
+	if (runes[0] == '!' || runes[0] == '?') && m.input.Value() == "" && len(m.pasteHead) == 0 {
+		return false
+	}
+	for _, r := range runes {
+		if r < ' ' || r == 0x7f {
+			return false // control runes take the per-key path
+		}
+		if len(m.keymap) > 0 {
+			if _, bound := m.keymap[string(r)]; bound {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// syncMenus opens or closes the @ and slash menus for the current input,
+// after the input changed.
+func (m *model) syncMenus() {
 	// The @ menu tracks an in-progress mention token — alone, in a sentence,
 	// or after a command (/goal @repo): the mention opens the picker and the
 	// rows are agents, repositories, MCP servers and workspace files.
@@ -1423,7 +1470,6 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.menuSel = n - 1
 		}
 	}
-	return m, cmd
 }
 
 // startTurn resets per-turn counters.
@@ -1865,8 +1911,6 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 			RenderCost(m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
 }
 
-// refreshAgentsCmd is a no-op placeholder retained for tests.
-
 func (m *model) closeStream() {
 	if m.openTool != "" || len(m.heldNotices) > 0 {
 		m.flushNotices() // the turn is over: nothing more to wait for
@@ -2164,7 +2208,7 @@ func (m model) bodyView(avail int, _ string) string {
 	var lines []string
 	var body string
 	if m.viewKey != "" {
-		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		body = m.agentViewSpaced(m.contentWidth())
 		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
 	} else if cl, ok := m.conversationLines(); ok {
 		lines = cl
@@ -2608,7 +2652,10 @@ func (m model) workingStatus(elapsed time.Duration) string {
 // so the timer also appears after this long.
 const workingQuiet = 10 * time.Second
 
-type viewMetrics struct{ avail int }
+type viewMetrics struct {
+	avail   int
+	updates int // Update calls on this model and its copies (tests, diagnostics)
+}
 
 // scrollLines is how far one mouse-wheel notch scrolls.
 const scrollLines = 3
@@ -2628,7 +2675,7 @@ func (m model) bodyLines() int {
 	}
 	var body string
 	if m.viewKey != "" {
-		body = spaceBlocks(m.agentViewBody(m.contentWidth()))
+		body = m.agentViewSpaced(m.contentWidth())
 	} else {
 		body = m.conversationBody()
 	}
