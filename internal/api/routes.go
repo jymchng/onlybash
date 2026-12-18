@@ -10,7 +10,7 @@ import (
 
 // newServer builds the route table. It is extended by routes_*.go files.
 func newServer(deps Deps) *Server {
-	s := &Server{deps: deps}
+	s := &Server{deps: deps, notes: newNotificationHub()}
 
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
@@ -23,6 +23,7 @@ func newServer(deps Deps) *Server {
 			r.Use(s.requireAuth)
 		}
 		r.Get("/runtime/info", s.handleRuntimeInfo)
+		r.Get("/events/stream", s.streamNotifications)
 		s.mountRoutes(r)
 	})
 

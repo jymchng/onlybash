@@ -1,0 +1,126 @@
+package api
+
+// Lightweight task/session/agent change notifications (PRD-002).
+//
+// GET /v1/events/stream is an SSE notification stream: when a task or
+// session changes, subscribers get a small JSON notification instead of
+// polling list endpoints. Subscribers that prefer the older polling model
+// are unaffected. Notifications are hints; clients still fetch what they
+// need (GET /v1/tasks/{id}, /subagents, ...).
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// Notification is one change event on /v1/events/stream.
+type Notification struct {
+	Type      string `json:"type"` // task.changed, session.changed, agent.changed
+	TaskID    string `json:"task_id,omitempty"`
+	SessionID string `json:"session_id,omitempty"`
+	AgentID   string `json:"agent_id,omitempty"`
+	State     string `json:"state,omitempty"`
+	Seq       int64  `json:"seq,omitempty"`
+	At        string `json:"at,omitempty"`
+}
+
+// notificationHub fans change notifications out to stream subscribers.
+type notificationHub struct {
+	mu     sync.Mutex
+	subs   map[chan Notification]struct{}
+	closed bool
+}
+
+func newNotificationHub() *notificationHub {
+	return &notificationHub{subs: map[chan Notification]struct{}{}}
+}
+
+func (h *notificationHub) subscribe() chan Notification {
+	ch := make(chan Notification, 32)
+	h.mu.Lock()
+	h.subs[ch] = struct{}{}
+	h.mu.Unlock()
+	return ch
+}
+
+func (h *notificationHub) unsubscribe(ch chan Notification) {
+	h.mu.Lock()
+	delete(h.subs, ch)
+	h.mu.Unlock()
+}
+
+// publish delivers n to every subscriber without blocking: a slow subscriber
+// drops notifications and catches up with its next fetch or reconciliation
+// poll.
+func (h *notificationHub) publish(n Notification) {
+	if n.At == "" {
+		n.At = time.Now().UTC().Format(time.RFC3339Nano)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for ch := range h.subs {
+		select {
+		case ch <- n:
+		default:
+		}
+	}
+}
+
+// PublishNotification sends a change notification to stream subscribers.
+// It is safe to call from any goroutine; a nil hub is a no-op.
+func (s *Server) PublishNotification(n Notification) {
+	if s == nil || s.notes == nil {
+		return
+	}
+	s.notes.publish(n)
+}
+
+// streamNotifications serves GET /v1/events/stream.
+func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		respondError(w, r, errBadRequest("streaming unsupported by this server"))
+		return
+	}
+	sessionFilter := r.URL.Query().Get("session_id")
+	agentFilter := r.URL.Query().Get("agent_id")
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	if s.notes == nil {
+		s.notes = newNotificationHub()
+	}
+	ch := s.notes.subscribe()
+	defer s.notes.unsubscribe(ch)
+	ping := time.NewTicker(ssePingInterval)
+	defer ping.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ping.C:
+			fmt.Fprint(w, ": ping\n\n")
+			flusher.Flush()
+		case n := <-ch:
+			if sessionFilter != "" && n.SessionID != sessionFilter {
+				continue
+			}
+			if agentFilter != "" && n.AgentID != agentFilter {
+				continue
+			}
+			b, err := json.Marshal(n)
+			if err != nil {
+				continue
+			}
+			fmt.Fprintf(w, "data: %s\n\n", b)
+			flusher.Flush()
+		}
+	}
+}

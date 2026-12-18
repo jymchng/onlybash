@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -26,7 +27,10 @@ import (
 // creation, workspace materialisation, event persistence and the final state
 // transition, so the API layer stays free of runtime internals.
 type Executor struct {
-	srv *Server
+	// onChange, when set, publishes lightweight task/session change
+	// notifications to API stream subscribers (PRD-002).
+	onChange func(api.Notification)
+	srv      *Server
 
 	mu         sync.Mutex
 	inflight   map[string]context.CancelFunc
@@ -387,6 +391,9 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 	}
 	// The store is authoritative on version; keep the local copy in step.
 	task.Version = prevVersion + 1
+	if e.onChange != nil {
+		e.onChange(api.Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(next)})
+	}
 	return nil
 }
 
@@ -401,6 +408,13 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	}
 	// Best effort: events must never fail the run.
 	_ = e.srv.Store.AppendEvent(context.WithoutCancel(ctx), &ev)
+	if e.onChange != nil {
+		sessID := ""
+		if session != nil {
+			sessID = session.ID
+		}
+		e.onChange(api.Notification{Type: "task.changed", TaskID: ev.TaskID, SessionID: sessID, AgentID: task.AgentID, State: string(task.State), Seq: ev.Seq})
+	}
 }
 
 func (e *Executor) approvalGate(task *core.Task) runtime.ApprovalGate {
@@ -495,6 +509,9 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	sess.Endpoint.Subject = core.SubjectFor(sess.ID)
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
+	}
+	if e.onChange != nil {
+		e.onChange(api.Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
 	}
 	if e.srv.Fabric != nil {
 		if err := e.srv.Fabric.Registry().Register(ctx, sess, e.srv.Config.LeaseTTL); err != nil {

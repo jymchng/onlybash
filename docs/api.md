@@ -549,7 +549,26 @@ data: {"event_id":"evt_...","type":"task.completed","data":{"turns":3,"cost_usd"
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
-`task.cancelled`) or when the client disconnects.
+`task.cancelled`) or when the client disconnects. Events are pushed as they
+are appended (no polling interval); keep-alive `: ping` comments are written
+every 15 s while idle.
+
+## Change notifications (`GET /v1/events/stream`)
+
+A long-lived SSE stream of lightweight change notices, so clients refresh
+only what a change touched instead of polling list endpoints. Optional
+filters `?session_id=` and `?agent_id=` narrow the subscription.
+
+```
+data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_id":"agt_...","state":"RUNNING","seq":12,"at":"2026-12-16T12:00:00Z"}
+
+data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at":"..."}
+```
+
+Notices are hints: clients still fetch the task/session/subagent state they
+need. Slow consumers may miss a notice and should keep a slow
+reconciliation poll. Servers without this endpoint return `404`; older
+clients keep polling.
 
 ## Messages between agents (`send_message`)
 
