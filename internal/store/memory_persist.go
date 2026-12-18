@@ -176,7 +176,7 @@ func (m *Memory) Save() error {
 	for _, e := range m.events {
 		// A finished task's streamed text is in its result; the deltas
 		// only drew the live answer.
-		if e.Type == "model.delta" && terminal[e.TaskID] {
+		if (e.Type == "model.delta" || e.Type == "model.restart") && terminal[e.TaskID] {
 			continue
 		}
 		events = append(events, e)

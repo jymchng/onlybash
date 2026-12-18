@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -42,6 +43,14 @@ type openAIRequest struct {
 	// PromptCacheKey routes requests of one conversation to the same cache
 	// (OpenAI, Azure).
 	PromptCacheKey string `json:"prompt_cache_key,omitempty"`
+	// Stream asks for server-sent chunks (only when a StreamHandler wants
+	// text as it arrives); StreamOptions asks for usage in the last chunk.
+	Stream        bool                 `json:"stream,omitempty"`
+	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"`
+}
+
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type openAIMessage struct {
@@ -120,18 +129,59 @@ func cachedTokens(candidates ...int64) int64 {
 
 // Complete performs one chat-completions turn.
 func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
+	return o.CompleteStream(ctx, req, StreamHandler{})
+}
+
+// CompleteStream performs one chat-completions turn. With h.Text set it asks
+// for a streamed response and passes content deltas on as they arrive; a
+// gateway that answers with one JSON body, or refuses the stream request
+// with 400, is read the whole-body way, so streaming is never required.
+func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	body := o.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(o.cfg.Name)
 	}
-	payload, err := json.Marshal(body)
-	payload = withExtraBody(payload)
-	if err != nil {
-		return nil, fmt.Errorf("openai: encode request: %w", err)
-	}
 	url := o.cfg.openaiURL("chat/completions")
+	encode := func(b openAIRequest) ([]byte, error) {
+		payload, err := json.Marshal(b)
+		if err != nil {
+			return nil, fmt.Errorf("openai: encode request: %w", err)
+		}
+		return withExtraBody(payload), nil
+	}
+	if h.Text != nil {
+		streamed := body
+		streamed.Stream = true
+		streamed.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
+		payload, err := encode(streamed)
+		if err != nil {
+			return nil, err
+		}
+		st := &streamState{h: h}
+		resp, err := retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, req, url, payload, st) })
+		if !errors.Is(err, errStreamRefused) {
+			return resp, err
+		}
+	}
+	payload, err := encode(body)
+	if err != nil {
+		return nil, err
+	}
+	return o.send(ctx, req, url, payload, nil)
+}
 
+// errStreamRefused is a streamed request the server rejected with 400; it is
+// sent again without streaming.
+var errStreamRefused = errors.New("openai: stream request refused")
+
+// send posts one chat-completions request, retrying connection failures and
+// retryable statuses, and reads the response: SSE chunks when the server
+// streams, otherwise one JSON body.
+func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []byte, st *streamState) (*Response, error) {
 	client := clientOr(o.cfg.HTTPClient)
+	if st != nil {
+		client = streamClientOr(o.cfg.HTTPClient)
+	}
 	var resp *http.Response
 	for attempt := 1; ; attempt++ {
 		if err := ctx.Err(); err != nil {
@@ -166,9 +216,19 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 	}
 	defer resp.Body.Close()
 
+	if st != nil && resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		out, err := readOpenAIStream(ctx, resp.Body, st)
+		if err != nil {
+			return nil, err
+		}
+		return fromOpenAIResponse(out), nil
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return nil, fmt.Errorf("openai: read response: %w", err)
+	}
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) {
+		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, openAIError(resp.StatusCode, raw)
@@ -183,6 +243,10 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 	}
 	if len(out.Choices) == 0 {
 		return nil, fmt.Errorf("openai: empty choices: %w", ErrInvalidRequest)
+	}
+	if st != nil {
+		// A gateway that ignored "stream": the whole answer arrives at once.
+		st.text(out.Choices[0].Message.Content)
 	}
 	return fromOpenAIResponse(&out), nil
 }

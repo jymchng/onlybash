@@ -380,8 +380,18 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `context.usage`,
+`task.cancelled`, `model.fallback`, `model.restart`, `context.usage`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`.
+
+`model.delta` (`{"text","turn"}`) is emitted as the provider generates the
+text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
+ChatGPT/Codex), batched to at most one event per 96 bytes or 30 ms; a
+provider that does not stream gets its text in 96-byte events after the
+call. Concatenated, a turn's deltas equal the assistant text.
+`model.restart` (`{"turn"}`) says a broken stream is being sent again (or
+the turn retried or fell back to another model) after some of its text was
+streamed: clients drop that call's streamed text, and the retry streams it
+afresh.
 
 `todo.updated` says the agent recorded a `todo_write` list. `todos` is the
 full list (`content`, `status` — `pending`, `in_progress` or `completed` —

@@ -228,10 +228,10 @@ func streamRetryAttempts() int {
 var streamBackoff = func(n int) int { return 500 * (1 << min(n-1, 4)) }
 
 // retryTransient runs one streamed request and sends it again, after a
-// backoff, while it fails with ErrTransient. Nothing of a failed attempt has
-// reached the caller (the stream is folded into one Response), so a retry
-// cannot duplicate output. The last error is returned when attempts run out.
-func retryTransient(ctx context.Context, attempt func() (*Response, error)) (*Response, error) {
+// backoff, while it fails with ErrTransient. Text a failed attempt streamed
+// is withdrawn (StreamHandler.Restart) before the retry, so it cannot
+// duplicate output. The last error is returned when attempts run out.
+func retryTransient(ctx context.Context, st *streamState, attempt func() (*Response, error)) (*Response, error) {
 	attempts := streamRetryAttempts()
 	for n := 1; ; n++ {
 		resp, err := attempt()
@@ -242,6 +242,9 @@ func retryTransient(ctx context.Context, attempt func() (*Response, error)) (*Re
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		// Text the failed attempt already streamed is withdrawn first, so
+		// the retry's text does not repeat it.
+		st.restart()
 	}
 }
 

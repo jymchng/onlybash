@@ -82,6 +82,12 @@ type codexContent struct {
 
 // Complete performs one turn.
 func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
+	return c.CompleteStream(ctx, req, StreamHandler{})
+}
+
+// CompleteStream performs one Responses API turn, passing each output text
+// delta to h.Text as it arrives.
+func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	modelName := req.Model
 	if modelName == "" {
 		modelName = c.cfg.Model
@@ -121,11 +127,12 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 	if err != nil {
 		return nil, fmt.Errorf("chatgpt: encode request: %w", err)
 	}
-	return retryTransient(ctx, func() (*Response, error) { return c.send(ctx, payload, modelName) })
+	st := &streamState{h: h}
+	return retryTransient(ctx, st, func() (*Response, error) { return c.send(ctx, payload, modelName, st) })
 }
 
 // send posts one Responses API request and reads its stream.
-func (c *Codex) send(ctx context.Context, payload []byte, modelName string) (*Response, error) {
+func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *streamState) (*Response, error) {
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
@@ -147,7 +154,7 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string) (*Re
 		}
 		return nil, codexHTTPError(resp.StatusCode, modelName, snippet)
 	}
-	return parseCodexStream(resp.Body, modelName)
+	return parseCodexStream(resp.Body, modelName, st)
 }
 
 func codexInput(msgs []Message) []codexItem {
@@ -177,7 +184,7 @@ func codexInput(msgs []Message) []codexItem {
 
 // parseCodexStream reads the SSE body (or a whole JSON response, if the body
 // turns out to be one) into a Response.
-func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
+func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response, error) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	peek, _ := br.Peek(1)
 	if len(peek) == 1 && peek[0] == '{' {
@@ -222,6 +229,7 @@ func parseCodexStream(r io.Reader, modelName string) (*Response, error) {
 		switch ev.Type {
 		case "response.output_text.delta":
 			text.WriteString(ev.Delta)
+			st.text(ev.Delta)
 		case "response.output_item.done":
 			if ev.Item != nil && ev.Item.Type == "function_call" {
 				key := ev.Item.CallID

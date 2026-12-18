@@ -29,7 +29,7 @@ func TestCompleteCappedRetriesAtModelLimit(t *testing.T) {
 	p := &cappedProvider{limit: 64000}
 	cfg := &Config{Provider: p, Agent: &core.Agent{Model: "capped-test-model"}, MaxOutputTokens: 128000}
 	req := model.Request{Model: "capped-test-model", MaxTokens: outputCap(cfg, 8192)}
-	if _, err := completeCapped(context.Background(), p, &req); err != nil {
+	if _, err := completeCapped(context.Background(), p, &req, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.seen) != 2 || p.seen[0] != 128000 || p.seen[1] != 64000 {
