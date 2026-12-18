@@ -1,6 +1,6 @@
 # PRD-001: Incremental, cached transcript rendering
 
-Status: proposed · Depends on: — · Enables: 006, 007
+Status: implemented · Depends on: — · Enables: 006, 007
 
 ## Problem
 
