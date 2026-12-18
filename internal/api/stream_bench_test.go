@@ -1,0 +1,90 @@
+package api
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+// PRD-007: deliver 1,000 appended events to one SSE subscriber.
+func BenchmarkStreamDelivery(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		b.StopTimer()
+		srv, mem := newTestAPI(b)
+		id := fmt.Sprintf("tsk_bench_%d", i)
+		_ = mem.CreateTask(context.Background(), &core.Task{ID: id, State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1})
+		ts := httptest.NewServer(srv.Handler())
+		resp, err := http.Get(ts.URL + "/v1/tasks/" + id + "/events/stream")
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.StartTimer()
+		go func() {
+			for j := 0; j < 1000; j++ {
+				_ = mem.AppendEvent(context.Background(), &core.Event{ID: fmt.Sprintf("e%d", j), TaskID: id, Type: "model.delta", At: core.Now()})
+			}
+		}()
+		sc := bufio.NewScanner(resp.Body)
+		got := 0
+		for got < 1000 && sc.Scan() {
+			if strings.HasPrefix(sc.Text(), "data: ") {
+				got++
+			}
+		}
+		b.StopTimer()
+		resp.Body.Close()
+		ts.Close()
+		if got != 1000 {
+			b.Fatalf("delivered %d of 1000", got)
+		}
+	}
+}
+
+// TestPerformanceBudgetStreamLatency: an appended event reaches an SSE
+// subscriber within 200 ms (PRD-002 push; the old poll was 250 ms).
+func TestPerformanceBudgetStreamLatency(t *testing.T) {
+	if testing.Short() {
+		t.Skip("performance budget")
+	}
+	srv, mem := newTestAPI(t)
+	_ = mem.CreateTask(context.Background(), &core.Task{ID: "tsk_lat", State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	resp, err := http.Get(ts.URL + "/v1/tasks/tsk_lat/events/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	time.Sleep(50 * time.Millisecond)
+	got := make(chan time.Time, 1)
+	go func() {
+		sc := bufio.NewScanner(resp.Body)
+		for sc.Scan() {
+			if strings.HasPrefix(sc.Text(), "data: ") {
+				got <- time.Now()
+				return
+			}
+		}
+	}()
+	start := time.Now()
+	_ = mem.AppendEvent(context.Background(), &core.Event{ID: "e1", TaskID: "tsk_lat", Type: "note", At: core.Now()})
+	budget := 200 * time.Millisecond
+	if raceSlowdown > 1 {
+		budget = 400 * time.Millisecond // the race detector slows the handler
+	}
+	select {
+	case at := <-got:
+		if d := at.Sub(start); d > budget {
+			t.Errorf("event delivered after %v, budget %v", d, budget)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("event not delivered")
+	}
+}

@@ -677,3 +677,13 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Open: none.
 
 - **P100** (found during live verification): PRD-002 made the agent poll, the reconciliation tick and debounced notifications call `loadHub(false)` (opens the hub); bisected `910788a` OK → `7f5deba` broken. Restored `loadHub(true)` in `internal/tui/app.go` and `internal/tui/notes.go`; `TestBackgroundRefreshesNeverOpenTheHub`; `evidence/161`.
+
+### 2026-12-18 — PRD-007: Benchmarks, performance budgets and regression gates
+
+- Benchmarks: `internal/tui/perf_bench_test.go`, `internal/store/perf_bench_test.go`, `internal/runtime/perf_bench_internal_test.go`, `internal/model/stream_bench_test.go`, `internal/api/stream_bench_test.go` (workloads of `evidence/158`). `raceSlowdown` (build-tagged `race_on/off_bench_test.go`) scales time bounds ×10 under `-race`.
+- Budgets: `TestPerformanceBudgetView` (≤ 2,000 allocs, ≤ 8 ms at 1,000 blocks), `TestPerformanceBudgetStore` (ListEvents ≤ 100 µs; Save ≤ 100 ms — 50 ms in the PRD was too tight for a loaded host at ~30 ms), `TestPerformanceBudgetTranscript` (Size ≤ 50 µs, Prune ≤ 100 ms), `TestPerformanceBudgetStreamLatency` (≤ 200 ms). Skipped with `-short`.
+- Mutation checks: render cache disabled → View budget fails (55,142 allocs, 27.8 ms); `Transcript.Size` re-marshal → 4.39 ms/op fails.
+- CI: benchmark smoke step (`-benchtime=1x`, never fails on timing). `newTestAPI` takes `testing.TB` so benchmarks can use it.
+- Docs: `docs/OPERATIONS.md` "Performance budgets", `CONTRIBUTING.md` "Performance", CHANGELOG, PRD-007 implemented. Evidence `evidence/163-performance-benchmarks-after.txt`.
+- Open: none. All performance PRDs (001–007) implemented.
+

@@ -16,7 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/store"
 )
 
-func newTestAPI(t *testing.T) (*Server, *store.Memory) {
+func newTestAPI(t testing.TB) (*Server, *store.Memory) {
 	t.Helper()
 	mem := store.NewMemory()
 	srv := New(Deps{

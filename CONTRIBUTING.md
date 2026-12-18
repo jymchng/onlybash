@@ -27,6 +27,20 @@ that prescribe workflow will be rejected.
    merges `dev` → `main`. CI on `main` tags that version and publishes
    binaries, with the version's `CHANGELOG.md` section as the release notes.
 
+## Performance
+
+Benchmarks live beside the code (`*_bench_test.go`, `perf_bench*_test.go`).
+Run them with:
+
+```sh
+go test -run '^$' -bench . -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model ./internal/api
+```
+
+`TestPerformanceBudget*` tests run in the normal `go test ./...` (skipped
+with `-short`) and fail on order-of-magnitude regressions; see
+`docs/OPERATIONS.md` ("Performance budgets"). A change that makes one fail
+needs a reason, not a looser bound.
+
 ## Code standards
 
 * Go 1.26; `gofmt` and `go vet` are non-negotiable.
