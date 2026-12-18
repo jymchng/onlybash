@@ -1,6 +1,6 @@
 # PRD-006: Off-main-thread work, style cache and a leaner TUI model
 
-Status: proposed · Depends on: 001 · Enables: 007
+Status: implemented · Depends on: 001 · Enables: 007
 
 ## Problem
 
