@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 import { guideBySlug, guides } from "@/lib/guides";
 import { GuideBody } from "@/components/guide-body";
 import { CopyMarkdownButton } from "@/components/copy-markdown-button";
@@ -83,11 +83,10 @@ export default async function GuidePage({
         <nav className="mt-12 flex flex-col gap-3 sm:flex-row sm:justify-between">
           {prev ? (
             <Link href={`/guides/${prev.slug}`}>
-              <LiquidGlassCard className="flex h-full items-center gap-3 p-4">
-                <ArrowLeft className="size-4 text-muted" />
+              <LiquidGlassCard className="flex w-fit items-center gap-3 p-4">
                 <span>
                   <span className="block text-[11px] font-medium text-muted">
-                    Previous
+                    &lt;
                   </span>
                   <span className="text-sm text-foreground">{prev.title}</span>
                 </span>
@@ -97,15 +96,14 @@ export default async function GuidePage({
             <span />
           )}
           {next && (
-            <Link href={`/guides/${next.slug}`}>
-              <LiquidGlassCard className="flex h-full items-center gap-3 p-4 text-right">
+            <Link href={`/guides/${next.slug}`} className="self-end sm:ml-auto">
+              <LiquidGlassCard className="flex w-fit items-center gap-3 p-4 text-right">
                 <span>
                   <span className="block text-[11px] font-medium text-muted">
-                    Next
+                    &gt;
                   </span>
                   <span className="text-sm text-foreground">{next.title}</span>
                 </span>
-                <ArrowRight className="size-4 text-muted" />
               </LiquidGlassCard>
             </Link>
           )}
