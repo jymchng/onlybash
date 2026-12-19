@@ -100,6 +100,9 @@ type Config struct {
 	StateDir string
 	// Messenger delivers send_message (nil: the tool is not offered).
 	Messenger Messenger
+	// ControlSocket is the session's control socket path, if it has one:
+	// stated in the system prompt so the model can give its address.
+	ControlSocket string
 	// Modes holds the sessions' permission modes (shift+tab), shared by
 	// all runs so a change applies mid-run. Nil: the task's own mode.
 	Modes *Modes

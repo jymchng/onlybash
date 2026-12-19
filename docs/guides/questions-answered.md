@@ -159,3 +159,7 @@ When no turn is running, it clears the prompt, as Claude Code does; `↑` brings
 ## How do I edit a prompt that has several lines?
 
 As in Claude Code. `Ctrl+J` starts a new line. Backspace at the start of a line joins it to the line above. `↑`/`↓` move between lines, and `←`/`→` cross from one line to the next. `↑` on the first line shows earlier prompts, and `↓` brings your draft back. Enter sends all the lines.
+
+## How do Codex, Claude Code or another session talk to an OnlyBash session?
+
+Through the session's control socket. Each session has one at `$XDG_RUNTIME_DIR/onlybash/<session-id>.sock` (or `/tmp/onlybash-socks-<uid>/`); `onlybash sockets` lists them, and the session itself knows its address. From any shell, Codex's and Claude Code's included: `onlybash msg --from codex <session> "…"`. Add `--wait` to get the answer back, or use `--status` for its state. Programs can also write one JSON line, such as `{"op":"send","message":"…","wait":true}`, to the socket. Another OnlyBash session uses `send_message` with `to="uds:/path.sock"`. Only your own user can connect. See `docs/control-socket.md`.

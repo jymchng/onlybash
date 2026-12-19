@@ -608,3 +608,14 @@ recipient's last `project_dir` / worktree; `status` is `started` and
 The framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
 Messages to sessions on other machines are future work.
+
+Each session also has a **control socket** (`uds:<path>`), and
+`recipients[]` lists it as `socket`. `to` may be such an address: a session
+of another daemon on this machine, or a `reply_to` a message gave. The
+message then goes over the socket with this session's own socket as
+`reply_to`. A message that arrives through a socket starts or joins a turn
+in the same way, with `message_from` set to the sender's address, and is
+framed as `<cross-session-message from=… from-name=…>`. The TUI shows such
+turns when it is notified of the change, and also those that ended between
+two checks. Protocol and CLI (`onlybash msg`, `onlybash sockets`):
+[control-socket.md](control-socket.md).

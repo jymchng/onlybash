@@ -252,6 +252,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
+		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task),
 		ExternalTools:     runTools,

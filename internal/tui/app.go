@@ -1008,8 +1008,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case inboxTickMsg:
 		if m.notes != nil {
-			// Push notifications cover the inbox; keep only a slow tick.
-			return m, m.scheduleInboxSlow()
+			// Push notifications cover the inbox; keep a slow safety check.
+			return m, tea.Batch(m.checkInbox(), m.scheduleInboxSlow())
 		}
 		return m, tea.Batch(m.checkInbox(), scheduleInbox())
 

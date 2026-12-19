@@ -104,7 +104,7 @@ func runDaemon() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv, err := server.New(ctx, cfg, server.Options{Version: version, LocalProjects: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
+	srv, err := server.New(ctx, cfg, server.Options{Version: version, LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
 	if err != nil {
 		return err
 	}
