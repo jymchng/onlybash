@@ -754,3 +754,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Change: `internal/tui/app.go` ctrl+c on an idle prompt records the composed text in history (with `!` in shell mode), clears the input and pasted rows, then arms exit as before. The hint text is changed to Claude Code's wording in the TUI and the hub.
 - Evidence: test `TestCtrlCClearsPromptWithText`; live OnlyBash run (fake provider, isolated home): text cleared with the hint shown, ↑ restored `draft one`, double ctrl+c quit (`research/claude-code-agent-ux/screenshots/ctrlc-onlybash.txt`). `go test -race ./internal/tui` passes.
 - Open: OnlyBash's exit window stays 2 s; Claude Code's measured between 0.6 s and 1.7 s.
+
+### 2026-12-19 — P109: PRDs for spawning local and remote sessions via tool calls
+
+- Studied v0.8.111: `task` (subagents) and `send_message` reach only the same daemon; `--bg`/`agents`/`attach` are CLI-only; the fabric routes AMP across machines but nothing calls `Fabric.Receive`, so inbox work requests are dropped; one all-access API token compared with `!=`; settings name no OnlyBash servers.
+- Studied Claude Code 2.1.353: `--bg`/`attach`/`logs`/`stop`/`rm`/`respawn`, `--cloud`, `--environment`, `--remote-control`, `--teleport`; Agent `isolation: "remote"`; `ListAgents`/`SendMessage` across local (Unix sockets), cloud and Remote Control sessions; peer messages cannot grant escalation. Recorded in `research/claude-code-agent-ux/session-spawning-tools.md` with the raw `claude --help` capture.
+- Wrote `docs/prds/008`–`017` and indexed them in `docs/prds/README.md` with a landing order.
+- P110: removed the safety PRD (015) at the owner's request; spawned sessions are independent of their spawners (own mode, settings, budget, lifecycle). The series is now 008–016 (client surface 015, verification 016).
+- Open: implementing 009–016 (none started).
