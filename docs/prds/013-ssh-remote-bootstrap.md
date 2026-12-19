@@ -1,6 +1,6 @@
 # PRD-013: Remote hosts over SSH — start the daemon there, tunnel the API
 
-Status: proposed · Wave 3 · Depends on: 011 · Enables: 012 on machines with only SSH access
+Status: implemented (v0.8.117) · Wave 3 · Depends on: 011 · Enables: 012 on machines with only SSH access
 
 ## Problem
 
@@ -107,3 +107,16 @@ them. A host configured with `url` (011) is unaffected.
 OnlyBash home for the remote side): `onlybash remote test lab` shows every
 step `ok`; a spawned session on `lab` completes and notifies (012); after
 the idle period the tunnel process is gone. Evidence saved.
+
+## Implementation notes (v0.8.117)
+
+* The tunnel uses its own SSH connection (`ControlMaster=no`), not the
+  shared master, so killing the tunnel process ends the forward; bootstrap
+  commands share the master. Both end on idle close and daemon stop.
+* `binary` (not in the original design) names onlybash on the host when it
+  is neither on `PATH` nor in `~/.local/bin` (non-interactive SSH shells
+  often lack `~/.local/bin` on `PATH`).
+* When the ControlMaster socket path would be too long for ssh, it goes to
+  `$TMPDIR/ob-ssh-<uid>/` (0700).
+* `ssh` tests use `internal/remote/sshtest`, a shell-script stub that runs
+  remote commands in a fake home and serves `-L` from the test binary.

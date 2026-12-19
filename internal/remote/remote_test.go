@@ -61,7 +61,6 @@ func TestHandshakeRefusals(t *testing.T) {
 		"badtoken": {URL: authed.URL, Token: "wrong"},
 		"tls":      {URL: tlsSrv.URL},
 		"plain":    {URL: "http://build-box.example.com:8443"},
-		"ssh":      {SSH: "me@gpu"},
 		"down":     {URL: "http://127.0.0.1:1"},
 	}, "")
 	cases := map[string][2]string{
@@ -70,7 +69,6 @@ func TestHandshakeRefusals(t *testing.T) {
 		"badtoken": {StatusUnauthorized, "unauthorized"},
 		"tls":      {StatusUnreachable, "TLS: unknown authority"},
 		"plain":    {StatusMisconfigure, "plain http://"},
-		"ssh":      {StatusSSH, "PRD-013"},
 		"down":     {StatusUnreachable, "connection refused"},
 	}
 	for name, want := range cases {

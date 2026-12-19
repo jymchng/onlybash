@@ -179,6 +179,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if reg == nil {
 		reg = remote.FromSettings()
 	}
+	if reg.Version == "" {
+		reg.Version = opts.Version
+	}
 	s.remote = newRemoteHub(s, reg)
 	apiSrv.SetRemoteHosts(s.remote)
 	s.closers = append(s.closers, s.remote.close)

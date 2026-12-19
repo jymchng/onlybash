@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -40,7 +41,6 @@ const (
 	StatusUnauthorized = "unauthorized"
 	StatusIncompatible = "incompatible"
 	StatusMisconfigure = "misconfigured"
-	StatusSSH          = "ssh" // reached over SSH: PRD-013
 )
 
 // checkTTL is how long a handshake that passed is reused; a failed one is
@@ -76,9 +76,14 @@ type Registry struct {
 	authDir string
 	now     func() time.Time
 
+	// Version is this OnlyBash's release, pinned when an SSH host may
+	// install it (PRD-013).
+	Version string
+
 	mu      sync.Mutex
 	clients map[string]cachedClient
 	checks  map[string]Check
+	ssh     sshState
 }
 
 type cachedClient struct {
@@ -142,6 +147,13 @@ func (r *Registry) Token(name string) (token, source string, err error) {
 }
 
 func (r *Registry) tokenFor(name string, h config.RemoteHost) (string, string, error) {
+	if h.URL == "" && h.SSH != "" {
+		// The remote daemon's control key, read over SSH; memory only.
+		if t := r.tunnel(name); t != nil && t.alive() {
+			return t.key, "ssh", nil
+		}
+		return "", "ssh", nil
+	}
 	switch {
 	case h.Token != "":
 		return h.Token, "token", nil
@@ -202,7 +214,9 @@ func (r *Registry) Client(name string) (*client.Client, error) {
 	}
 	if h.URL == "" {
 		if h.SSH != "" {
-			return nil, fmt.Errorf("host %q is reached over SSH (%s), which OnlyBash does not do yet (PRD-013)", name, h.SSH)
+			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+			defer cancel()
+			return r.sshClient(ctx, name, h)
 		}
 		return nil, fmt.Errorf("host %q has no url", name)
 	}
@@ -216,7 +230,7 @@ func (r *Registry) Client(name string) (*client.Client, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if cc, ok := r.clients[name]; ok && cc.cfg == h && cc.tok == tok {
+	if cc, ok := r.clients[name]; ok && reflect.DeepEqual(cc.cfg, h) && cc.tok == tok {
 		return cc.c, nil
 	}
 	hc, err := httpClient(h)
@@ -234,6 +248,9 @@ func (r *Registry) HTTPTransport(name string) (http.RoundTripper, error) {
 	h, ok := r.Config(name)
 	if !ok {
 		return nil, fmt.Errorf("no remote host %q", name)
+	}
+	if h.URL == "" && h.SSH != "" {
+		return r.sshTransport(name, h)
 	}
 	hc, err := httpClient(h)
 	if err != nil {
@@ -302,8 +319,7 @@ func (r *Registry) handshake(ctx context.Context, name string) Check {
 		return out
 	}
 	if h.URL == "" && h.SSH != "" {
-		out.Status, out.Reason = StatusSSH, "SSH hosts are not supported yet (PRD-013)"
-		return out
+		return r.sshHandshake(ctx, name, h)
 	}
 	c, err := r.Client(name)
 	if err != nil {
@@ -317,6 +333,11 @@ func (r *Registry) handshake(ctx context.Context, name string) Check {
 		out.Status, out.Reason = classify(err)
 		return out
 	}
+	return r.judge(out, info)
+}
+
+// judge is a handshake's verdict on a host's runtime info.
+func (r *Registry) judge(out Check, info *client.RuntimeInfo) Check {
 	out.Version, out.MachineID, out.APIVersion, out.Capabilities = info.Version, info.MachineID, info.APIVersion, info.Capabilities
 	if info.APIVersion < MinAPIVersion || info.APIVersion > MaxAPIVersion {
 		out.Status, out.Reason = StatusIncompatible, fmt.Sprintf("incompatible api_version %d (this OnlyBash speaks %d)", info.APIVersion, MaxAPIVersion)

@@ -68,7 +68,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 — Local sessions | 009, 010, 015 (local) | S1–S5 | 🚀 | ✅ [evidence](../../evidence/spawn-sessions-wave1/) | v0.8.115 | S1–S5 as tests; live run with gpt-6-luna |
 | 2 — Remote over HTTP | 011, 012, 015 (remote) | S6–S10, S13 | ✅ | ✅ [evidence](../../evidence/remote-sessions-wave2/) | v0.8.116 | S6–S10, S13 as two-server tests; live run here ↔ an SSH box over `ssh -L` |
-| 3 — SSH-only hosts | 013 | S11 | ⏳ | ⏳ | — | needs 011 |
+| 3 — SSH-only hosts | 013 | S11 | ✅ | ✅ [evidence](../../evidence/remote-sessions-wave3/) | v0.8.117 | S11 as a two-server test over an ssh stub; live run against a real SSH-only box |
 | 4 — Cluster fabric | 014 | S12 | ⏳ | ⏳ | — | needs 010 |
 
 **PRDs**
@@ -81,9 +81,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 011 remote hosts | 2 | ✅ | `feat/remote-sessions-wave2` | `internal/remote/remote_test.go`, `TestRemoteHostsFromUserSettingsOnly`, `cmd/onlybash/cli_remote_test.go` | [wave 2](../../evidence/remote-sessions-wave2/) | ✅ | v0.8.116 |
 | 012 remote spawn and mirroring | 2 | ✅ | `feat/remote-sessions-wave2` | `internal/server/remote_test.go` (S6–S10, S13, idempotency, bundle) | [wave 2](../../evidence/remote-sessions-wave2/) | ✅ | v0.8.116 |
 | 015 client surface (remote part) | 2 | ✅ | `feat/remote-sessions-wave2` | `internal/tui/remote_hub_test.go`, `TestRemoteTargetRoutesThroughProxy` | [wave 2](../../evidence/remote-sessions-wave2/) | ✅ | v0.8.116 |
-| 013 SSH bootstrap | 3 | ⏳ | — | — | — | ⏳ | — |
+| 013 SSH bootstrap | 3 | ✅ | `feat/remote-sessions-wave3` | `internal/remote/ssh_test.go`, `TestSSHHostSpawnNotifyAndIdleClose`, `TestClientOverUnixSocket`, `TestRemoteAddSSH` | [wave 3](../../evidence/remote-sessions-wave3/) | ✅ | v0.8.117 |
 | 014 fabric inbox execution | 4 | ⏳ | — | — | — | ⏳ | — |
-| 016 verification harness | 1–4 | 🚧 S1–S10, S13 | #132, `feat/remote-sessions-wave2` | `spawner_test.go`, `remote_test.go` | [wave 1](../../evidence/spawn-sessions-wave1/), [wave 2](../../evidence/remote-sessions-wave2/) | ✅ | v0.8.115, v0.8.116 |
+| 016 verification harness | 1–4 | 🚧 S1–S11, S13 | #132, `feat/remote-sessions-wave2` | `spawner_test.go`, `remote_test.go` | [wave 1](../../evidence/spawn-sessions-wave1/), [wave 2](../../evidence/remote-sessions-wave2/) | ✅ | v0.8.115, v0.8.116 |
 
 
 ## `/goal-flow` (017–027)

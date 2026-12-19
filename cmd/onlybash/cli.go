@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/api"
 )
 
 // runCLI is the CLI dispatcher. It returns a process exit code:
@@ -22,6 +24,11 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, usage())
 		return 0
 	case "version", "--version", "-v":
+		if len(rest) == 1 && rest[0] == "--json" {
+			// For SSH hosts (PRD-013): what a remote daemon would speak.
+			_ = emitJSON(stdout, map[string]any{"version": version, "api_version": api.APIVersion})
+			return 0
+		}
 		fmt.Fprintln(stdout, buildInfo())
 		return 0
 	case "server":

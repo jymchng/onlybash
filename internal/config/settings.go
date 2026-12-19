@@ -953,4 +953,12 @@ type RemoteHost struct {
 	AllowSpawn        bool   `json:"allowSpawn,omitempty"`
 	MaxSessions       int    `json:"maxSessions,omitempty"`
 	Description       string `json:"description,omitempty"`
+	// SSH hosts (PRD-013): Install lets OnlyBash install itself there
+	// (the official installer, pinned to this version); SSHOptions are
+	// extra `-o` options (ProxyCommand, LocalCommand and the like are
+	// refused); Binary is the remote onlybash when it is not on PATH or
+	// in ~/.local/bin.
+	Install    bool     `json:"install,omitempty"`
+	SSHOptions []string `json:"sshOptions,omitempty"`
+	Binary     string   `json:"binary,omitempty"`
 }
