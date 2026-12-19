@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.116] - 2026-12-19
+
 ### Added
 
 - **Sessions on other machines** (wave 2: PRD-011, PRD-012, PRD-015 remote).
