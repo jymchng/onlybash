@@ -401,7 +401,45 @@ onlybash remote list             # NAME URL STATUS VERSION MACHINE SPAWN RUNNING
 | `maxSessions` | Most sessions started from here running there at once (0: no limit). |
 | `defaultProjectDir` | Folder on the host when `spawn_session` names none. |
 | `description` | Shown to the model with the host's name. |
-| `ssh` | Reserved for SSH transport (PRD-013); such a host reads `ssh`. |
+| `ssh` | Reach the host over SSH instead of `url` (PRD-013): `user@host` or a `Host` from `~/.ssh/config`. See below. |
+| `sshOptions` | Extra `ssh -o` options for an SSH host (`Port=2222`, `ProxyJump=bastion`, `IdentityFile=…`). `ProxyCommand`, `LocalCommand`, `PermitLocalCommand`, `KnownHostsCommand`, `Match`, `Include`, and the control and forwarding options are refused. |
+| `install` | SSH host: install onlybash there with the official installer, pinned to this version, when it is missing or too old (default `false`). |
+| `binary` | SSH host: onlybash's path there, when it is neither on `PATH` nor in `~/.local/bin`. |
+
+### Hosts you reach only over SSH
+
+```bash
+onlybash remote add gpu --ssh me@gpu-01 --allow-spawn            # ~/.ssh/config, keys and agent apply
+onlybash remote add lab --ssh me@lab --ssh-option Port=2222 --install
+onlybash remote test gpu
+#   ssh       ok     me@gpu-01
+#   onlybash  ok     v0.8.117 (api 1)
+#   daemon    ok     http://127.0.0.1:41233 (pid 5120, v0.8.117)
+#   key       ok     read over ssh, kept in memory
+#   tunnel    ok     ~/.onlybash/ssh/gpu.sock → 127.0.0.1:41233
+#   handshake ok     ready · gpu-01
+```
+
+No port is opened on the host and no token is typed. On first use the
+daemon runs the system `ssh` (always `BatchMode=yes`, so a host that wants a
+password fails with a clear message instead of prompting). It shares one
+connection between commands (`ControlMaster`, sockets in `~/.onlybash/ssh`,
+0700). Over that connection it:
+
+1. Checks `onlybash version --json` there. Missing or too old: it fails
+   with the command to run, or, with `install: true`, runs the installer
+   pinned to this version (a development build cannot be pinned).
+2. Starts or finds your daemon there with `onlybash daemon ensure --json`.
+3. Reads that daemon's control key with `onlybash daemon key`, which prints
+   only into a pipe. The key is kept in memory, never written here.
+4. Forwards the daemon's loopback port to a Unix socket here,
+   `~/.onlybash/ssh/<name>.sock` (0600), with its own `ssh -N -L`.
+
+A dropped tunnel, or a remote daemon that exited when idle, is set up again
+on the next use. The tunnel closes when the host has no mirrored session
+and has gone unused for `ONLYBASH_REMOTE_IDLE_MS` (default 15 minutes).
+Everything else (spawn, mirrors, notices, `attach box:<name>`, the hub)
+works as for a URL host.
 
 The model sees a host's name, description and status, never its URL or
 token. Settings are re-read on every call, so a host added while a session

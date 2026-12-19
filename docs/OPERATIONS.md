@@ -53,6 +53,37 @@ opened; fetch `/result` instead.
 daemon. Either mount the socket, grant the server user access, or switch to
 `ONLYBASH_EXECUTOR=local`.
 
+## Remote hosts over SSH
+
+For a host in `remoteHosts` with `ssh` (PRD-013), the per-user daemon owns
+these processes:
+
+- One `ssh -N -L ~/.onlybash/ssh/<host>.sock:127.0.0.1:<port>` tunnel per
+  host in use.
+- A shared `ssh` master per host (`ControlPersist=10m`, socket in
+  `~/.onlybash/ssh/` or `$TMPDIR/ob-ssh-<uid>/` when that path is too long).
+
+What happens when:
+
+- **Idle:** a tunnel closes (and its master with it) once the host has no
+  mirrored session and has gone unused for `ONLYBASH_REMOTE_IDLE_MS`
+  (default 15 min). The daemon log says `closed idle SSH tunnel`.
+- **Daemon stops:** it ends every tunnel and master.
+- **Tunnel drops:** the next handshake sets everything up again. That
+  includes a remote daemon that exited when idle (`daemon ensure` restarts
+  it, and its new key is read).
+- **Something fails:** `onlybash remote test <host>` prints each step (ssh,
+  onlybash, daemon, key, tunnel, handshake) with the failing command's
+  stderr. Common causes:
+  - `ssh … failed: Permission denied (publickey)`: the host needs a key in
+    your agent or `IdentityFile`. OnlyBash never prompts.
+  - "too old": install onlybash there, or set `install: true`.
+  - "not a loopback port": the remote daemon was started with a public
+    `--addr`.
+
+The remote daemon's control key never touches this machine's disk, logs or
+transcripts.
+
 ## Backup and restore
 
 Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:

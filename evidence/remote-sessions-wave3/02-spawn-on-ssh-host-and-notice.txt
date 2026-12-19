@@ -1,0 +1,48 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.117-rc · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/w3proj
+
+❯ Start a session on host box named sshcount, sending this project (workspace git from_local). Its task: run wc -l data.txt and hostname, report both. Then
+  wait; do not poll.
+
+● Session(sshcount · @box)
+  ⎿  Started "sshcount" (box:ses_mxuosy5g8073b1f5e6a0477f) on box · onlybash attach box:sshcount
+Thought for 13s, used 1 tool
+
+● Started session `sshcount` on host `box` with this project sent via `from_local`. It will run `wc -l data.txt` and `hostname`, report both outputs, then wait.
+  I won’t poll it.
+
+✻ Brewed for 13s · 14.1k tokens
+
+❯ Any update from sshcount?
+
+Thought for 2s
+
+● `sshcount` reported:
+
+  ```text
+  3 data.txt
+  instabox-cosmic-glacier-6220
+  ```
+
+✻ Pondered for 2s · 7.3k tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← 1 agent · 1 on box
+

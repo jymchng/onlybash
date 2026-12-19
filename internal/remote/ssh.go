@@ -1,0 +1,654 @@
+package remote
+
+// Hosts reached over SSH (PRD-013). `remoteHosts.gpu = {"ssh": "me@gpu"}`
+// is enough: on first use OnlyBash runs the system ssh binary (so the
+// person's ~/.ssh/config, agent, jump hosts and known-hosts policy apply),
+// checks that a compatible onlybash is installed there (installing it only
+// when the host allows it), starts or finds the person's daemon on that
+// machine, reads its control key over the SSH channel (kept in memory,
+// never written here), and forwards the daemon's loopback port to a Unix
+// socket under ~/.onlybash/ssh. Clients of the host then speak HTTP over
+// that socket. Nothing listens on the remote machine but its loopback.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/envvar"
+)
+
+// Overridable by tests.
+var (
+	// sshCommand is the ssh client binary.
+	sshCommand = "ssh"
+	// installScript is the remote command that installs onlybash at
+	// version (a tag, vX.Y.Z); the installer verifies checksums.txt.
+	installScript = func(version string) string {
+		return "curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=" + shQuote(version) + " sh"
+	}
+	// tunnelWait bounds how long a new tunnel may take to come up.
+	tunnelWait = 15 * time.Second
+)
+
+// sshBaseURL is the base URL of a host reached over its tunnel; the Unix
+// socket transport ignores the host part.
+const sshBaseURL = "http://onlybash-ssh"
+
+// Step is one stage of an SSH host's bootstrap, for `onlybash remote test`.
+type Step struct {
+	Name   string `json:"name"`
+	OK     bool   `json:"ok"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// refusedSSHOptions may not appear in sshOptions: they run commands on
+// this machine or replace the options OnlyBash depends on.
+var refusedSSHOptions = map[string]bool{
+	"proxycommand": true, "localcommand": true, "permitlocalcommand": true,
+	"knownhostscommand": true, "remotecommand": true, "match": true, "include": true,
+	"controlmaster": true, "controlpath": true, "controlpersist": true, "batchmode": true,
+	"localforward": true, "remoteforward": true, "dynamicforward": true,
+	"streamlocalbindunlink": true, "exitonforwardfailure": true,
+}
+
+// ValidateSSH checks an SSH host's target and extra options.
+func ValidateSSH(target string, options []string) error {
+	if target == "" || strings.HasPrefix(target, "-") || strings.ContainsAny(target, " \t\n'\"`$;|&<>") {
+		return fmt.Errorf("ssh target %q: use user@host or a Host from ~/.ssh/config", target)
+	}
+	for _, o := range options {
+		key := o
+		if i := strings.IndexAny(o, "= \t"); i >= 0 {
+			key = o[:i]
+		}
+		key = strings.ToLower(strings.TrimSpace(key))
+		if key == "" || strings.ContainsAny(o, "\n\r") {
+			return fmt.Errorf("sshOptions entry %q is not Key=Value", o)
+		}
+		if refusedSSHOptions[key] {
+			return fmt.Errorf("sshOptions may not set %s", o[:len(key)])
+		}
+	}
+	return nil
+}
+
+// sshTunnel is one host's forwarded API.
+type sshTunnel struct {
+	cfg     config.RemoteHost
+	cmd     *exec.Cmd
+	done    chan struct{}
+	sock    string
+	key     string // the remote daemon's control key: memory only
+	version string
+	url     string
+	lastUse time.Time
+}
+
+func (t *sshTunnel) alive() bool {
+	select {
+	case <-t.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// sshState is the registry's SSH side.
+type sshState struct {
+	mu      sync.Mutex
+	tunnels map[string]*sshTunnel
+	hostMu  map[string]*sync.Mutex
+	// masters is every host whose shared connection (ControlMaster) this
+	// registry may have started, so Close ends them all.
+	masters map[string]config.RemoteHost
+}
+
+func (r *Registry) hostLock(name string) *sync.Mutex {
+	r.ssh.mu.Lock()
+	defer r.ssh.mu.Unlock()
+	if r.ssh.hostMu == nil {
+		r.ssh.hostMu = map[string]*sync.Mutex{}
+	}
+	m := r.ssh.hostMu[name]
+	if m == nil {
+		m = &sync.Mutex{}
+		r.ssh.hostMu[name] = m
+	}
+	return m
+}
+
+func (r *Registry) tunnel(name string) *sshTunnel {
+	r.ssh.mu.Lock()
+	defer r.ssh.mu.Unlock()
+	return r.ssh.tunnels[name]
+}
+
+// sshDir holds ControlMaster sockets and tunnel sockets (0700).
+func (r *Registry) sshDir() (string, error) {
+	dir := filepath.Join(r.authDir, "ssh")
+	if r.authDir == "" {
+		dir = filepath.Join(os.TempDir(), fmt.Sprintf("onlybash-ssh-%d", os.Getuid()))
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+// controlDir is where ControlMaster sockets go: dir, unless that makes the
+// socket path too long for ssh (%C is 40 characters, and ssh adds a
+// 17-character suffix while it binds; Unix socket paths stop at ~104).
+func controlDir(dir string) string {
+	if len(dir)+1+40+17 <= 100 {
+		return dir
+	}
+	short := filepath.Join(os.TempDir(), fmt.Sprintf("ob-ssh-%d", os.Getuid()))
+	if err := os.MkdirAll(short, 0o700); err == nil && os.Chmod(short, 0o700) == nil {
+		return short
+	}
+	return dir
+}
+
+// sshArgs is the options every bootstrap command uses: never prompt, and
+// share one connection (ControlMaster) between them.
+func (r *Registry) sshArgs(h config.RemoteHost) ([]string, error) {
+	if err := ValidateSSH(h.SSH, h.SSHOptions); err != nil {
+		return nil, err
+	}
+	dir, err := r.sshDir()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
+		"-o", "ControlMaster=auto", "-o", "ControlPersist=10m", "-o", "ControlPath=" + filepath.Join(controlDir(dir), "%C")}
+	for _, o := range h.SSHOptions {
+		args = append(args, "-o", o)
+	}
+	return args, nil
+}
+
+// remoteError is a failed remote command.
+type remoteError struct {
+	exit   int
+	stderr string
+	err    error
+}
+
+func (e *remoteError) Error() string {
+	msg := strings.TrimSpace(e.stderr)
+	if msg == "" && e.err != nil {
+		msg = e.err.Error()
+	}
+	return msg
+}
+
+// sshFailed: ssh itself failed (exit 255), not the remote command.
+func (e *remoteError) sshFailed() bool { return e.exit == 255 }
+
+// run runs script on the host with sh, and returns its stdout.
+func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) (string, error) {
+	args, err := r.sshArgs(h)
+	if err != nil {
+		return "", err
+	}
+	r.ssh.mu.Lock()
+	if r.ssh.masters == nil {
+		r.ssh.masters = map[string]config.RemoteHost{}
+	}
+	r.ssh.masters[h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00")] = h
+	r.ssh.mu.Unlock()
+	args = append(args, h.SSH, "sh -c "+shQuote(script))
+	cmd := exec.CommandContext(ctx, sshCommand, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.Stdin = nil
+	if err := cmd.Run(); err != nil {
+		exit := -1
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			exit = ee.ExitCode()
+		}
+		return stdout.String(), &remoteError{exit: exit, stderr: capText(stderr.String(), 600), err: err}
+	}
+	return stdout.String(), nil
+}
+
+// binScript finds onlybash on the host: settings binary, PATH, then
+// ~/.local/bin (where the installer puts it; not on PATH for
+// non-interactive shells).
+func binScript(h config.RemoteHost) string {
+	bin := `""`
+	switch {
+	case strings.HasPrefix(h.Binary, "~/"):
+		bin = `"$HOME"/` + shQuote(h.Binary[2:])
+	case h.Binary != "":
+		bin = shQuote(h.Binary)
+	}
+	return `B=` + bin + `; if [ -z "$B" ]; then B=$(command -v onlybash 2>/dev/null) || B=""; ` +
+		`if [ -z "$B" ] && [ -x "$HOME/.local/bin/onlybash" ]; then B="$HOME/.local/bin/onlybash"; fi; fi; ` +
+		`if [ -z "$B" ]; then echo "onlybash is not installed" >&2; exit 127; fi; `
+}
+
+type remoteVersion struct {
+	Version    string `json:"version"`
+	APIVersion int    `json:"api_version"`
+}
+
+type ensured struct {
+	URL     string `json:"url"`
+	Version string `json:"version"`
+	PID     int    `json:"pid"`
+}
+
+// bootstrap connects a host: binary, daemon, key, tunnel. It returns the
+// steps it took; the tunnel is nil when a step failed.
+func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHost) (*sshTunnel, []Step, error) {
+	var steps []Step
+	fail := func(step, detail string) (*sshTunnel, []Step, error) {
+		steps = append(steps, Step{Name: step, Detail: detail})
+		return nil, steps, fmt.Errorf("%s: %s", step, detail)
+	}
+	version := func() (remoteVersion, error) {
+		out, err := r.run(ctx, h, binScript(h)+`exec "$B" version --json`)
+		var v remoteVersion
+		if err != nil {
+			return v, err
+		}
+		if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &v); jerr != nil {
+			return remoteVersion{}, nil // an onlybash too old for --json
+		}
+		return v, nil
+	}
+	v, err := version()
+	var re *remoteError
+	if errors.As(err, &re) && re.sshFailed() {
+		return fail("ssh", fmt.Sprintf("ssh %s failed: %s", h.SSH, re.Error()))
+	}
+	if err != nil && !(errors.As(err, &re) && re.exit == 127) {
+		return fail("ssh", err.Error())
+	}
+	steps = append(steps, Step{Name: "ssh", OK: true, Detail: h.SSH})
+	installCmd := "curl -fsSL https://onlybash.uvwx.ai/install.sh | sh"
+	if err != nil || v.APIVersion < MinAPIVersion {
+		what := "onlybash is not installed there"
+		if err == nil {
+			what = fmt.Sprintf("onlybash %s there is too old (api_version %d)", v.Version, v.APIVersion)
+			if v.Version == "" {
+				what = "onlybash there is too old (it has no `version --json`)"
+			}
+		}
+		if !h.Install {
+			return fail("onlybash", fmt.Sprintf("%s: run `%s` on %s, or set remoteHosts.%s.install to true", what, installCmd, h.SSH, name))
+		}
+		tag := r.Version
+		if tag == "" || tag == "dev" || strings.Contains(tag, "dev") {
+			return fail("onlybash", what+"; this is a development build, so there is no release to pin: install onlybash there yourself")
+		}
+		if !strings.HasPrefix(tag, "v") {
+			tag = "v" + tag
+		}
+		if _, ierr := r.run(ctx, h, installScript(tag)); ierr != nil {
+			return fail("install", fmt.Sprintf("installing onlybash %s failed: %v", tag, ierr))
+		}
+		steps = append(steps, Step{Name: "install", OK: true, Detail: "onlybash " + tag})
+		if v, err = version(); err != nil || v.APIVersion < MinAPIVersion {
+			return fail("onlybash", "onlybash still missing or too old after installing")
+		}
+	}
+	if v.APIVersion > MaxAPIVersion {
+		return fail("onlybash", fmt.Sprintf("onlybash %s there speaks api_version %d; this OnlyBash speaks %d", v.Version, v.APIVersion, MaxAPIVersion))
+	}
+	steps = append(steps, Step{Name: "onlybash", OK: true, Detail: fmt.Sprintf("%s (api %d)", v.Version, v.APIVersion)})
+
+	out, err := r.run(ctx, h, binScript(h)+`exec "$B" daemon ensure --json`)
+	if err != nil {
+		return fail("daemon", fmt.Sprintf("onlybash daemon ensure failed: %v", err))
+	}
+	var en ensured
+	if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &en); jerr != nil || en.URL == "" {
+		return fail("daemon", fmt.Sprintf("unexpected answer from onlybash daemon ensure: %q", capText(out, 200)))
+	}
+	u, err := url.Parse(en.URL)
+	if err != nil || u.Port() == "" || !isLoopback(u.Hostname()) {
+		return fail("daemon", fmt.Sprintf("the daemon there listens on %q, not a loopback port", en.URL))
+	}
+	steps = append(steps, Step{Name: "daemon", OK: true, Detail: fmt.Sprintf("%s (pid %d, %s)", en.URL, en.PID, en.Version)})
+
+	key, err := r.run(ctx, h, binScript(h)+`exec "$B" daemon key`)
+	key = strings.TrimSpace(key)
+	if err != nil || key == "" {
+		detail := "no key"
+		if err != nil {
+			detail = err.Error()
+		}
+		return fail("key", "reading the daemon's control key failed: "+detail)
+	}
+	steps = append(steps, Step{Name: "key", OK: true, Detail: "read over ssh, kept in memory"})
+
+	t, err := r.openTunnel(ctx, name, h, u.Port())
+	if err != nil {
+		return fail("tunnel", err.Error())
+	}
+	t.key, t.version, t.url = key, en.Version, en.URL
+	steps = append(steps, Step{Name: "tunnel", OK: true, Detail: t.sock + " → 127.0.0.1:" + u.Port()})
+	return t, steps, nil
+}
+
+// openTunnel forwards the host's 127.0.0.1:port to a Unix socket here. It
+// uses its own connection (not the ControlMaster), so ending the process
+// ends the forward.
+func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteHost, port string) (*sshTunnel, error) {
+	dir, err := r.sshDir()
+	if err != nil {
+		return nil, err
+	}
+	sock := filepath.Join(dir, name+".sock")
+	_ = os.Remove(sock)
+	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+		"-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes",
+		"-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"}
+	for _, o := range h.SSHOptions {
+		args = append(args, "-o", o)
+	}
+	args = append(args, "-N", "-L", sock+":127.0.0.1:"+port, h.SSH)
+	cmd := exec.Command(sshCommand, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	t := &sshTunnel{cfg: h, cmd: cmd, done: make(chan struct{}), sock: sock, lastUse: r.now()}
+	go func() {
+		_ = cmd.Wait()
+		close(t.done)
+	}()
+	deadline := time.Now().Add(tunnelWait)
+	for {
+		if c, err := net.DialTimeout("unix", sock, time.Second); err == nil {
+			_ = c.Close()
+			_ = os.Chmod(sock, 0o600)
+			return t, nil
+		}
+		select {
+		case <-t.done:
+			return nil, fmt.Errorf("ssh -L exited: %s", strings.TrimSpace(capText(stderr.String(), 400)))
+		case <-ctx.Done():
+			t.close()
+			return nil, ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.close()
+			return nil, fmt.Errorf("the tunnel did not come up within %s: %s", tunnelWait, strings.TrimSpace(capText(stderr.String(), 400)))
+		}
+	}
+}
+
+func (t *sshTunnel) close() {
+	if t == nil {
+		return
+	}
+	if t.cmd.Process != nil && t.alive() {
+		_ = t.cmd.Process.Kill()
+		<-t.done
+	}
+	_ = os.Remove(t.sock)
+}
+
+// ensureSSH returns a host's live tunnel, bootstrapping it when there is
+// none, it died, the host's settings changed, or force is set.
+func (r *Registry) ensureSSH(ctx context.Context, name string, h config.RemoteHost, force bool) (*sshTunnel, []Step, error) {
+	l := r.hostLock(name)
+	l.Lock()
+	defer l.Unlock()
+	if t := r.tunnel(name); t != nil {
+		if !force && t.alive() && sameHost(t.cfg, h) {
+			r.touch(t)
+			return t, nil, nil
+		}
+		r.dropTunnel(name, t)
+	}
+	t, steps, err := r.bootstrap(ctx, name, h)
+	if err != nil {
+		return nil, steps, err
+	}
+	r.ssh.mu.Lock()
+	if r.ssh.tunnels == nil {
+		r.ssh.tunnels = map[string]*sshTunnel{}
+	}
+	r.ssh.tunnels[name] = t
+	r.ssh.mu.Unlock()
+	r.mu.Lock()
+	delete(r.clients, name)
+	r.mu.Unlock()
+	return t, steps, nil
+}
+
+func (r *Registry) dropTunnel(name string, t *sshTunnel) {
+	r.ssh.mu.Lock()
+	if r.ssh.tunnels[name] == t {
+		delete(r.ssh.tunnels, name)
+	}
+	r.ssh.mu.Unlock()
+	t.close()
+	r.mu.Lock()
+	delete(r.clients, name)
+	r.mu.Unlock()
+}
+
+func (r *Registry) touch(t *sshTunnel) {
+	r.ssh.mu.Lock()
+	t.lastUse = r.now()
+	r.ssh.mu.Unlock()
+}
+
+func sameHost(a, b config.RemoteHost) bool {
+	if a.SSH != b.SSH || a.Binary != b.Binary || len(a.SSHOptions) != len(b.SSHOptions) {
+		return false
+	}
+	for i := range a.SSHOptions {
+		if a.SSHOptions[i] != b.SSHOptions[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// sshClient is the API client over a host's tunnel.
+func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHost) (*client.Client, error) {
+	t, _, err := r.ensureSSH(ctx, name, h, false)
+	if err != nil {
+		return nil, fmt.Errorf("host %q: %w", name, err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cc, ok := r.clients[name]; ok && cc.tok == t.key {
+		return cc.c, nil
+	}
+	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(client.UnixHTTPClient(t.sock, requestTimeout)))
+	r.clients[name] = cachedClient{cfg: h, tok: t.key, c: c}
+	return c, nil
+}
+
+// sshHandshake is the handshake of an SSH host: through the tunnel, and
+// after one fresh bootstrap when the tunnel or the daemon behind it is
+// gone (the remote daemon may have exited when idle).
+func (r *Registry) sshHandshake(ctx context.Context, name string, h config.RemoteHost) Check {
+	out := Check{At: r.now()}
+	for attempt := 0; attempt < 2; attempt++ {
+		t, _, err := r.ensureSSH(ctx, name, h, attempt > 0)
+		if err != nil {
+			out.Status, out.Reason = sshStatus(err), err.Error()
+			return out
+		}
+		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(client.UnixHTTPClient(t.sock, 10*time.Second)))
+		hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		info, err := c.RuntimeInfo(hctx)
+		cancel()
+		if err != nil {
+			out.Status, out.Reason = classify(err)
+			continue
+		}
+		return r.judge(out, info)
+	}
+	return out
+}
+
+func sshStatus(err error) string {
+	msg := err.Error()
+	switch {
+	case strings.HasPrefix(msg, "ssh:"), strings.HasPrefix(msg, "tunnel:"):
+		return StatusUnreachable
+	case strings.HasPrefix(msg, "onlybash:") && strings.Contains(msg, "speaks api_version"):
+		return StatusIncompatible
+	}
+	return StatusMisconfigure
+}
+
+// Diagnose bootstraps an SSH host afresh and handshakes through the
+// tunnel, returning every step (`onlybash remote test`).
+func (r *Registry) Diagnose(ctx context.Context, name string) ([]Step, Check) {
+	h, ok := r.Config(name)
+	if !ok || h.SSH == "" || h.URL != "" {
+		return nil, r.Check(ctx, name, true)
+	}
+	_, steps, err := r.ensureSSH(ctx, name, h, true)
+	if err != nil {
+		return steps, Check{At: r.now(), Status: sshStatus(err), Reason: err.Error()}
+	}
+	chk := r.Check(ctx, name, true)
+	steps = append(steps, Step{Name: "handshake", OK: chk.Usable(), Detail: firstNonEmpty(chk.Reason, chk.Status+" · "+chk.MachineID)})
+	return steps, chk
+}
+
+// IdleAfter is how long an SSH tunnel with no mirrored session stays open
+// unused (ONLYBASH_REMOTE_IDLE_MS, default 15 minutes).
+func IdleAfter() time.Duration {
+	if v := envvar.Get("ONLYBASH_REMOTE_IDLE_MS"); v != "" {
+		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
+			return time.Duration(ms) * time.Millisecond
+		}
+	}
+	return 15 * time.Minute
+}
+
+// CloseIdle closes the tunnels of hosts that keep does not hold on to and
+// that have not been used for idle. It returns the hosts closed.
+func (r *Registry) CloseIdle(idle time.Duration, keep func(host string) bool) []string {
+	r.ssh.mu.Lock()
+	var stale []string
+	for name, t := range r.ssh.tunnels {
+		if !t.alive() || (r.now().Sub(t.lastUse) >= idle && (keep == nil || !keep(name))) {
+			stale = append(stale, name)
+		}
+	}
+	r.ssh.mu.Unlock()
+	for _, name := range stale {
+		if t := r.tunnel(name); t != nil {
+			r.dropTunnel(name, t)
+			r.exitMaster(t.cfg)
+		}
+	}
+	return stale
+}
+
+// exitMaster ends a host's shared SSH connection, if one is open.
+func (r *Registry) exitMaster(h config.RemoteHost) {
+	args, err := r.sshArgs(h)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	_ = exec.CommandContext(ctx, sshCommand, append(args, "-O", "exit", h.SSH)...).Run()
+	r.ssh.mu.Lock()
+	delete(r.ssh.masters, h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00"))
+	r.ssh.mu.Unlock()
+}
+
+// Tunnels is the hosts with a tunnel open.
+func (r *Registry) Tunnels() []string {
+	r.ssh.mu.Lock()
+	defer r.ssh.mu.Unlock()
+	var out []string
+	for name, t := range r.ssh.tunnels {
+		if t.alive() {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// Close ends every tunnel and shared SSH connection.
+func (r *Registry) Close() {
+	r.ssh.mu.Lock()
+	tunnels := r.ssh.tunnels
+	r.ssh.tunnels = nil
+	masters := r.ssh.masters
+	r.ssh.masters = nil
+	r.ssh.mu.Unlock()
+	for name, t := range tunnels {
+		t.close()
+		r.mu.Lock()
+		delete(r.clients, name)
+		r.mu.Unlock()
+	}
+	for _, h := range masters {
+		r.exitMaster(h)
+	}
+}
+
+// sshTransport is the proxy transport of an SSH host.
+func (r *Registry) sshTransport(name string, h config.RemoteHost) (http.RoundTripper, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	t, _, err := r.ensureSSH(ctx, name, h, false)
+	if err != nil {
+		return nil, err
+	}
+	return client.UnixTransport(t.sock), nil
+}
+
+func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func capText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// SetSSHCommand replaces the ssh binary, for tests (internal/remote/sshtest);
+// the returned func restores it.
+func SetSSHCommand(path string) (restore func()) {
+	old := sshCommand
+	sshCommand = path
+	return func() { sshCommand = old }
+}

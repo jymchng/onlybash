@@ -190,6 +190,10 @@ What limits it:
 
 **Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks.
 
+## Can I use a machine I can only reach by SSH?
+
+Yes. Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-option Port=2222` if it needs one. Your `~/.ssh/config`, keys, agent and jump hosts apply. Check it with `onlybash remote test gpu`, which prints each step. OnlyBash starts your daemon on that machine, reads its control key over SSH (kept in memory only), and tunnels its API to a socket under `~/.onlybash/ssh`. No port is opened there, and no token is needed. onlybash must already be installed there; add `--install` to let OnlyBash install this version itself. The tunnel closes after 15 idle minutes once no session there is followed (`ONLYBASH_REMOTE_IDLE_MS`). See `docs/configuration.md` ("Hosts you reach only over SSH").
+
 ## Where do I see my session's socket address?
 
 In `/status`, on the `Control socket` row (`uds:/run/user/1000/onlybash/ses_….sock`). Before the first message it reads `(opens with the session)`. If the daemon cannot open the socket, the row reads `unavailable: <why>`; for example, an `$XDG_RUNTIME_DIR` you cannot write. `onlybash sockets` lists every session's socket, and `GET /v1/sessions/{id}` returns `control_socket`.

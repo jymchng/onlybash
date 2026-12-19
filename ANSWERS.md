@@ -276,3 +276,9 @@ routing to it was verified. Guide:
 **Asked:** "how many waves left"
 
 **Answer:** In the session-spawning series (PRDs 008–016), two waves are left. Wave 3 is SSH-only hosts (PRD-013, scenario S11). Wave 4 is cluster fabric inbox execution (PRD-014, S12), which also completes PRD-016. Waves 1 and 2 shipped in v0.8.115 and v0.8.116. The `/goal-flow` series (PRDs 017–027) has four waves, none started. The live tracker is `docs/prds/README.md`.
+
+## 2026-12-19 — "is your answer in the docs?"
+
+**Asked:** "is your answer in the docs?" (about what users must set up for remote sessions, and whether the LLM can start them)
+
+**Answer:** Partly, at first. The setup steps and guardrails were in `docs/configuration.md` ("Remote hosts") and the guide. The step to run the server on the host, and the caveat that an agent's shell could add a host, were missing. Both were added in PR #138: the guide's "Can the model start remote sessions by itself? What must I set up?", and configuration.md. Since wave 3, a host reachable only by SSH needs no server step at all (guide: "Can I use a machine I can only reach by SSH?").

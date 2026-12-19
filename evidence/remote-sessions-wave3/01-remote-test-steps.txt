@@ -1,0 +1,18 @@
+$ onlybash remote test boxold
+  ssh       ok     <ssh-target>
+  onlybash  FAILED onlybash there is too old (it has no `version --json`): run `curl -fsSL https://onlybash.uvwx.ai/install.sh | sh` on <ssh-target>, or set remoteHosts.boxold.install to true
+✗ boxold: misconfigured (onlybash: onlybash there is too old (it has no `version --json`): run `curl -fsSL https://onlybash.uvwx.ai/install.sh | sh` on <ssh-target>, or set remoteHosts.boxold.install to true)
+  token: ssh
+exit 1
+
+$ onlybash remote test box
+  ssh       ok     <ssh-target>
+  onlybash  ok     v0.8.117-rc (api 1)
+  daemon    ok     http://127.0.0.1:33633 (pid 10520, v0.8.117-rc)
+  key       ok     read over ssh, kept in memory
+  tunnel    ok     /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/obw3/ssh/box.sock → 127.0.0.1:33633
+  handshake ok     ready · instabox-cosmic-glacier-6220
+✓ box: ready
+  version v0.8.117-rc · machine instabox-cosmic-glacier-6220 · api 1 · sessions, spawn, events.stream, messages, notices, bundles
+  token: ssh
+exit 0

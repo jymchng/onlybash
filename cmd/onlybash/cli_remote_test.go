@@ -94,3 +94,47 @@ func TestRemoteTargetRoutesThroughProxy(t *testing.T) {
 		t.Fatalf("proxied path %q", last)
 	}
 }
+
+func TestVersionJSONAndDaemonKey(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	var out, errb strings.Builder
+	if code := runCLI([]string{"version", "--json"}, &out, &errb); code != 0 || !strings.Contains(out.String(), `"api_version": 1`) {
+		t.Fatalf("version --json: %d %q", code, out.String())
+	}
+	out.Reset()
+	// Into a pipe (not a terminal), the key is printed for the SSH host.
+	if code := runCLI([]string{"daemon", "key"}, &out, &errb); code != 0 || len(strings.TrimSpace(out.String())) < 16 {
+		t.Fatalf("daemon key: %d %q %q", code, out.String(), errb.String())
+	}
+	key, _ := os.ReadFile(filepath.Join(home, "daemon", "control.key"))
+	if strings.TrimSpace(out.String()) != strings.TrimSpace(string(key)) {
+		t.Fatal("daemon key differs from control.key")
+	}
+}
+
+func TestRemoteAddSSH(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	var out, errb strings.Builder
+	if code := runRemote([]string{"add", "lab", "--ssh", "me@lab", "--ssh-option", "ProxyCommand=nc %h %p"}, &out, &errb); code != exitUsage || !strings.Contains(errb.String(), "ProxyCommand") {
+		t.Fatalf("ProxyCommand: %d %q", code, errb.String())
+	}
+	errb.Reset()
+	if code := runRemote([]string{"add", "lab", "--ssh", "me@lab", "--url", "https://x"}, &out, &errb); code != exitUsage {
+		t.Fatalf("both url and ssh: %d", code)
+	}
+	if code := runRemote([]string{"add", "lab", "--ssh", "me@lab", "--ssh-option", "Port=2222", "--install", "--allow-spawn"}, &out, &errb); code != exitOK {
+		t.Fatalf("add: %d %q", code, errb.String())
+	}
+	raw, _ := os.ReadFile(filepath.Join(home, "settings.json"))
+	for _, want := range []string{`"ssh": "me@lab"`, `"Port=2222"`, `"install": true`} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("settings miss %s: %s", want, raw)
+		}
+	}
+	if strings.Contains(out.String(), "remote login") {
+		t.Fatalf("ssh host told to log in: %q", out.String())
+	}
+}

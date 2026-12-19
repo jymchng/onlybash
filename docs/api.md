@@ -703,10 +703,14 @@ settings cannot add one.
   `notices`, `bundles`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
-  status: ready|unreachable|unauthorized|incompatible|misconfigured|ssh,
+  status: ready|unreachable|unauthorized|incompatible|misconfigured,
   reason?, version?, machine_id?, api_version?, allow_spawn, max_sessions,
   sessions, token_source}]}`. Tokens are never listed (`token_source` says
-  where one comes from: `token`, `tokenEnv`, `tokenHelper`, `auth.json`).
+  where one comes from: `token`, `tokenEnv`, `tokenHelper`, `auth.json`,
+  or `ssh` for a host reached over SSH, whose remote daemon's control key
+  is read over the SSH channel and kept in memory; PRD-013). An SSH host's
+  requests go through its tunnel (`~/.onlybash/ssh/<name>.sock`); the
+  proxy, spawn, mirrors and notices work the same.
 * `ANY /v1/remote/hosts/{host}/{path…}` is a **reverse proxy** to the host:
   `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
   `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy

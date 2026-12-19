@@ -34,6 +34,9 @@ const remoteUsage = `usage: onlybash remote <command>
   add <name> --url URL [--token-env VAR | --token-helper CMD] [--ca-file PEM]
          [--default-project-dir DIR] [--allow-spawn] [--max-sessions N] [--description TEXT]
                        define a host in user settings
+  add <name> --ssh user@host [--ssh-option Port=2222 …] [--install] [--binary PATH] [--allow-spawn] …
+                       a host reached over SSH: OnlyBash starts its daemon there and tunnels the API
+                       (no port opened there, no token to type)
 
 Session commands take <host>:<name|id> for a session on a host:
   onlybash attach box:demo · onlybash logs box:demo · onlybash stop box:demo
@@ -126,16 +129,34 @@ func remoteTest(args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "usage: onlybash remote test <name>")
 	}
 	reg := remote.FromSettings()
+	reg.Version = version
+	defer reg.Close()
 	name := rest[0]
-	if _, ok := reg.Config(name); !ok {
+	cfg, ok := reg.Config(name)
+	if !ok {
 		return fail(stderr, fmt.Errorf("no remote host %q in settings remoteHosts (hosts: %s)", name, strings.Join(reg.Names(), ", ")))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	chk := reg.Check(ctx, name, true)
+	var steps []remote.Step
+	var chk remote.Check
+	if cfg.URL == "" && cfg.SSH != "" {
+		steps, chk = reg.Diagnose(ctx, name)
+	} else {
+		chk = reg.Check(ctx, name, true)
+	}
+	if !*asJSON {
+		for _, s := range steps {
+			mark := "ok"
+			if !s.OK {
+				mark = "FAILED"
+			}
+			fmt.Fprintf(stdout, "  %-9s %-6s %s\n", s.Name, mark, s.Detail)
+		}
+	}
 	_, source, _ := reg.Token(name)
 	if *asJSON {
-		_ = emitJSON(stdout, map[string]any{"name": name, "status": chk.Status, "reason": chk.Reason, "version": chk.Version,
+		_ = emitJSON(stdout, map[string]any{"name": name, "steps": steps, "status": chk.Status, "reason": chk.Reason, "version": chk.Version,
 			"machine_id": chk.MachineID, "api_version": chk.APIVersion, "capabilities": chk.Capabilities, "token_source": source})
 	} else {
 		mark := "✓"
@@ -199,6 +220,11 @@ func remoteLogin(args []string, stdout, stderr io.Writer) int {
 func remoteAdd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("onlybash remote add <name>", flag.ContinueOnError)
 	u := fs.String("url", "", "the host's API URL (https://…, or http:// to this machine)")
+	sshTarget := fs.String("ssh", "", "reach the host over SSH instead: user@host or a Host from ~/.ssh/config")
+	var sshOpts stringList
+	fs.Var(&sshOpts, "ssh-option", "extra ssh -o option for an SSH host, e.g. Port=2222 (repeatable)")
+	install := fs.Bool("install", false, "SSH host: install onlybash there (this version) when it is missing or too old")
+	binary := fs.String("binary", "", "SSH host: path of onlybash there, when not on PATH or in ~/.local/bin")
 	tokenEnv := fs.String("token-env", "", "environment variable holding the host's token")
 	tokenHelper := fs.String("token-helper", "", "command that prints the host's token")
 	caFile := fs.String("ca-file", "", "PEM bundle that signs the host's certificate")
@@ -223,14 +249,24 @@ func remoteAdd(args []string, stdout, stderr io.Writer) int {
 	if !hostNameRE.MatchString(name) {
 		return usageError(stderr, "host name %q: use letters, digits, - and _", name)
 	}
-	if _, err := remote.ValidateURL(*u); err != nil {
-		return usageError(stderr, "%v", err)
+	if (*u == "") == (*sshTarget == "") {
+		return usageError(stderr, "give either --url or --ssh")
 	}
-	if pu, _ := url.Parse(*u); pu != nil && pu.User != nil {
-		return usageError(stderr, "put the token in --token-env, --token-helper or onlybash remote login, not in the URL")
+	if *sshTarget != "" {
+		if err := remote.ValidateSSH(*sshTarget, sshOpts); err != nil {
+			return usageError(stderr, "%v", err)
+		}
+	} else {
+		if _, err := remote.ValidateURL(*u); err != nil {
+			return usageError(stderr, "%v", err)
+		}
+		if pu, _ := url.Parse(*u); pu != nil && pu.User != nil {
+			return usageError(stderr, "put the token in --token-env, --token-helper or onlybash remote login, not in the URL")
+		}
 	}
 	entry := config.RemoteHost{URL: strings.TrimRight(*u, "/"), TokenEnv: *tokenEnv, TokenHelper: *tokenHelper, CAFile: *caFile,
-		DefaultProjectDir: *defDir, AllowSpawn: *allow, MaxSessions: *maxSessions, Description: *desc}
+		DefaultProjectDir: *defDir, AllowSpawn: *allow, MaxSessions: *maxSessions, Description: *desc,
+		SSH: *sshTarget, SSHOptions: sshOpts, Install: *install, Binary: *binary}
 	data, err := json.Marshal(entry)
 	if err != nil {
 		return fail(stderr, err)
@@ -239,7 +275,7 @@ func remoteAdd(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "Added remote host %s to %s\n", name, config.SettingsPath())
-	if *tokenEnv == "" && *tokenHelper == "" {
+	if *tokenEnv == "" && *tokenHelper == "" && *sshTarget == "" {
 		fmt.Fprintf(stdout, "  next: onlybash remote login %s\n", name)
 	}
 	fmt.Fprintf(stdout, "  check it: onlybash remote test %s\n", name)

@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Remote hosts over SSH** (wave 3, PRD-013).
+  - `remoteHosts.<name>.ssh` (`onlybash remote add gpu --ssh me@gpu`) is
+    enough to use a machine you reach only by SSH. Your SSH setup applies.
+  - On first use the daemon checks onlybash there, installing it pinned to
+    this version only with `install: true`. It then starts the remote
+    daemon (`onlybash daemon ensure`), reads its control key over the SSH
+    channel (memory only), and forwards its loopback API to
+    `~/.onlybash/ssh/<name>.sock`.
+  - Nothing listens on the host but its loopback, and no token is typed.
+  - The tunnel re-establishes after a drop and closes after
+    `ONLYBASH_REMOTE_IDLE_MS` (15 min) with no mirrored session.
+  - `onlybash remote test` prints each bootstrap step.
+  - New settings `sshOptions` (`ProxyCommand` and the like refused),
+    `install` and `binary`. New commands `onlybash version --json` and
+    `onlybash daemon ensure|key`.
+
 ### Documentation
 
 - Remote hosts: how to run the host server, and that an agent's shell could
