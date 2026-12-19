@@ -252,6 +252,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
+		Spawner:           e.spawnerFor(task, session),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task),
@@ -309,6 +310,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
+		e.notifySpawner(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		task.Error = "cancelled"
@@ -317,11 +319,22 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.recordEvent(ctx, task, session, core.Event{
 			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": time.Since(started).Milliseconds()},
 		})
+		e.notifySpawner(ctx, task, session, "cancelled", "")
 		e.report(out, "", err)
 	default:
 		e.fail(ctx, task, err)
+		e.notifySpawner(ctx, task, session, "failed", err.Error())
 		e.report(out, "", err)
 	}
+}
+
+// spawnerFor gives a run spawn_session and session_status when the daemon
+// allows them (nil otherwise, so neither tool is offered).
+func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
+	if !e.srv.spawnEnabled() {
+		return nil
+	}
+	return &spawner{exec: e, task: task, session: session}
 }
 
 // report sends the run outcome to a delegating caller, if any.

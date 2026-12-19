@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 	data         jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
+CREATE INDEX IF NOT EXISTS sessions_spawned_by_idx ON sessions ((data->'spawned_by'->>'session_id'));
 
 CREATE TABLE IF NOT EXISTS tasks (
 	id              text PRIMARY KEY,
@@ -431,9 +432,10 @@ func (p *Postgres) ListSessions(ctx context.Context, f SessionFilter) ([]*core.S
 		   AND ($2::text = '' OR machine_id = $2::text)
 		   AND ($3::text = '' OR status = $3::text)
 		   AND (NOT $4::boolean OR lease_expiry IS NULL OR lease_expiry > now())
+		   AND ($6::text = '' OR data->'spawned_by'->>'session_id' = $6::text)
 		 ORDER BY created_at ASC, id ASC
 		 LIMIT $5::bigint`,
-		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, limitOrAll(f.Limit))
+		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, limitOrAll(f.Limit), f.SpawnedBy)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}

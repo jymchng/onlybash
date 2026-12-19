@@ -1817,6 +1817,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyAgentRowEvent(ev)
 		m.applySubagentEvent(ev)
 		return m, tea.Batch(m.readEvent(), m.ensurePolling(), m.wakeForAgents())
+	case "session.notice_delivered":
+		// A session this one spawned finished its turn (spawn_session).
+		m.addNotice(sessionNoticeRow(m.opts, ev.Data))
 	case "user.message":
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.

@@ -118,7 +118,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -381,7 +381,8 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `context.usage`,
-`subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`.
+`subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
+`session.spawned`, `session.notice_delivered`.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
@@ -608,6 +609,66 @@ recipient's last `project_dir` / worktree; `status` is `started` and
 The framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
 Messages to sessions on other machines are future work.
+
+## Spawned sessions (`spawn_session`, `session_status`)
+
+A run on the per-user daemon (which works in the user's folders) can start
+another **top-level** session in the same daemon, as `onlybash --bg` does:
+
+`spawn_session {prompt, name?, project_dir?, model?, effort?,
+permission_mode?, isolation?: none|worktree, host?, notify? = true}`
+
+* `project_dir` is absolute, `~/…`, or relative to the spawner's project; it
+  must be an existing directory (folders are never created). It defaults to
+  the spawner's project.
+* The new session gets its **own agent** (`onlybash-cli`) on the daemon's
+  default provider and model; `model` may be `model` or `provider/model`.
+  Nothing (settings, permissions, budget) is copied from the spawner.
+  `permission_mode` sets the first turn's `execution.permission_mode`;
+  `effort` goes in the task metadata.
+* `isolation: worktree` adds a git worktree of `project_dir` and runs there
+  (metadata `worktree`, `worktree_branch`).
+* The task has **no `parent_task_id`**: the spawned session is its own
+  conversation (its model requests carry its own session id). Lineage is
+  the session's `spawned_by {session_id, task_id, tool_call_id, at,
+  notify}` and task metadata `spawned_by_session`, `spawned_by_task`,
+  `spawned_by_tool_call`; interactive=`true`, `project_dir` set.
+* The call is idempotent per tool call: a retry of the same `tool_call_id`
+  returns the same session with `existing: true`.
+* Result: `{session_id, task_id, name, host: "local", project_dir, status:
+  "started", attach: "onlybash attach <name|id>", worktree?, existing?}`.
+  `host` other than `local` is refused until remote hosts land (PRD-011).
+* The spawner's task records `session.spawned` (`session_id`, `task_id`,
+  `name`, `host`, `project_dir`, `tool_call_id`).
+
+When a spawned session's top-level turn ends (completed, failed or
+cancelled) and `notify` is true, the spawner is told: `Session "<name>"
+(<id>) finished its turn: <state>.` plus the answer (at most 8 KiB) or the
+error, marked as a status update that needs no reply, and how to continue
+it (`send_message`), follow it or stop it (`session_status`) if wanted (a
+notice that asked for a reply made models message the session, which ended
+another turn and sent another notice). By default (settings `notifySpawner: "queue"`) the notice is read
+before the spawner's next model call, or prepended to its next turn when
+it is idle; `"turn"` starts a turn in an idle spawner instead. The
+spawner's running task (else the task that spawned it) records
+`session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
+`delivery`: `queued|turn`, `summary`). Queued notices live in the daemon's
+memory: a restart before the spawner reads them loses them.
+
+`session_status {session_id?, action?: status|output|stop|list, limit?}`
+reaches only sessions spawned from the same conversation (any session of
+it, so subagents share the family); `session_id` is an id, a name, or a
+unique name prefix. `status` returns `{session_id, name, host, project_dir,
+status: running|idle|stopped|failed, current_task, last_task_state, turns,
+tokens, cost_usd, started_at, updated_at, spawned_by}` from the store, with
+no model call. `output` adds the last `limit` (default 20, at most 200)
+transcript entries, each cut to 2000 bytes, and `last_result` /
+`last_error`. `stop` cancels the session's running turns (the session stays;
+`onlybash rm` deletes it). `list` returns `sessions[]` and `count`.
+
+The tools are offered only by the per-user daemon, when settings
+`spawnSessions` is not `false` and `ONLYBASH_DISABLE_SPAWN_SESSIONS` is
+unset; a shared server never offers them.
 
 Each session also has a **control socket** (`uds:<path>`), and
 `recipients[]` lists it as `socket`. `to` may be such an address: a session

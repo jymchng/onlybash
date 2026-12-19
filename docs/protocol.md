@@ -114,3 +114,22 @@ agents on the machine (Codex, Claude Code, other OnlyBash sessions) to reach
 it. The wire format is newline-delimited JSON (`send`, `status`, `ping`),
 and only the owning user may connect. See [control-socket.md](control-socket.md).
 
+
+## Spawned-session lineage and notices
+
+A session started by another with `spawn_session` (PRD-009) is a separate
+top-level conversation, not a delegation: no `task.delegation.request`
+envelope is sent and the task has no `parent_task_id`. The link is data on
+the session record, `spawned_by {session_id, task_id, tool_call_id, host,
+at, notify}`, which `GET /v1/sessions?spawned_by=` filters on. Starting is
+idempotent per spawning tool call: the daemon claims the key
+`spawn:<spawner-session>:<tool-call-id>` for 24 h before creating
+anything, so a retried call returns the session it already made.
+
+When a spawned session's top-level turn ends, the spawner gets a
+completion notice (PRD-010). It travels in-process, as background-shell
+and subagent notices do: queued for the spawner session and read as a
+`<task-notification>` at its next model call (or a new turn, with
+`notifySpawner: "turn"`). Delivery is at most once and not durable; across
+hosts (PRD-012) it will travel as an AMP message instead. See
+[api.md](api.md#spawned-sessions-spawn_session-session_status).

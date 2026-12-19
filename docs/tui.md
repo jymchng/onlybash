@@ -340,6 +340,17 @@ and specification live in `research/claude-code-agent-ux/`.
 * **Hub.** `← N agents` counts other sessions at work or awaiting input
   (`← for agents` when none). `←` or a click opens the hub; typing there and
   pressing Enter starts a task in a new session.
+* **Spawned sessions.** `spawn_session` renders
+  `● Session(<name> · <project_dir>)` with
+  `⎿  Started "<name>" (<id>) · onlybash attach <name>`; `session_status`
+  renders `● SessionStatus(<action> <name>)` with one status line
+  (`<name> · running · 3 turns · $0.12`). When a spawned session finishes a
+  turn while its spawner's turn is streaming, the transcript gets
+  `● Session "<name>" finished: completed` and the answer's first line
+  under `⎿` (from `session.notice_delivered`). In the hub a spawned
+  session's row starts its brief with `↳ <spawner title> · ` (`↳ spawned · `
+  when the spawner has no title).
+  `onlybash session list` has a `SPAWNED BY` column and `--spawned-by`.
 
 All values come from the API: `subagent.*` events on the parent stream,
 `GET /v1/tasks/{id}/subagents` (walked recursively), each child's events (for

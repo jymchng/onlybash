@@ -252,3 +252,9 @@ routing to it was verified. Guide:
 **Asked:** (goal) "each onlybash session must control socket so that codex, claude code and other sessions can communicate directly to it via uds." (Earlier, a session asked "what is your socket address?" answered that it had none.)
 
 **Answer:** Every session now has a Unix domain socket: `$XDG_RUNTIME_DIR/onlybash/<session-id>.sock`, or `/tmp/onlybash-socks-<uid>/<session-id>.sock`. The model is told its address, so it can answer that question. `onlybash sockets` lists them all. `onlybash msg <session> "…" [--wait]` sends a message, and `--status` asks the session's state. Codex and Claude Code can run those commands or write newline-delimited JSON to the socket themselves. Another OnlyBash session uses `send_message to="uds:…"`. Only your user can connect. Protocol: `docs/control-socket.md`. Requirement P112.
+
+## 2026-12-19 — Can an agent start another OnlyBash session?
+
+**Asked:** (P116) implement wave 1 of the sessions PRDs.
+
+**Answer:** Yes, on the per-user daemon. `spawn_session` starts a background session with its own agent in an existing folder; the spawner gets a status notice when that session's turns end, and `session_status` follows, reads or stops only the sessions it spawned. Spawned rows show `↳ <spawner>` in the hub, and `onlybash session list --spawned-by` lists them. Turn it off with `spawnSessions: false`. Details: `docs/guides/questions-answered.md` and `docs/api.md` ("Spawned sessions").

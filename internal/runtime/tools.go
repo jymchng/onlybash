@@ -246,6 +246,10 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if cfg.Messenger != nil {
 		r.register(sendMessageTool(cfg))
 	}
+	if cfg.Spawner != nil && !envvar.Truthy("ONLYBASH_DISABLE_SPAWN_SESSIONS") {
+		r.register(spawnSessionTool(cfg))
+		r.register(sessionStatusTool(cfg))
+	}
 	if cfg.Ask != nil {
 		r.register(e.exitPlanModeTool(cfg))
 	}

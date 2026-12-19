@@ -528,6 +528,9 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 		if f.MachineID != "" && s.MachineID != f.MachineID {
 			continue
 		}
+		if f.SpawnedBy != "" && (s.SpawnedBy == nil || s.SpawnedBy.SessionID != f.SpawnedBy) {
+			continue
+		}
 		if f.Status != "" && s.Status != f.Status {
 			continue
 		}
@@ -1127,6 +1130,10 @@ func cloneSession(s *core.Session) *core.Session {
 	if s.Goal != nil {
 		g := *s.Goal
 		c.Goal = &g
+	}
+	if s.SpawnedBy != nil {
+		o := *s.SpawnedBy
+		c.SpawnedBy = &o
 	}
 	return &c
 }
