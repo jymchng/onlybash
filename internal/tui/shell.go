@@ -238,7 +238,7 @@ func shellTurnInput(d shellDoneMsg) string {
 // handleShellKey enters shell mode on "!" at an empty prompt and leaves it
 // on backspace at an empty prompt or esc. ok reports the key was consumed.
 func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
-	empty := m.input.Value() == "" && len(m.pasteHead) == 0
+	empty := m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0
 	switch {
 	case key == "!" && empty && !m.shellMode && m.viewKey == "":
 		m.enterShellMode()

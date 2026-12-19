@@ -222,7 +222,8 @@ type model struct {
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
-	pasteHead     []string           // completed lines of a multi-line paste
+	pasteHead     []string           // prompt rows above the row being edited
+	pasteTail     []string           // prompt rows below the row being edited
 	pastes        map[int]string     // "[Pasted text #N]" tokens: N → the pasted text
 	pasteSeq      int                // last N given to a paste token this session
 	sessionID     string             // conversation session, reused across turns
@@ -574,7 +575,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Paste && m.handlePaste(string(msg.Runes)) {
 			return m, nil
 		}
-		if !m.menuOpen && !m.mentionOpen && m.pasteTokenKey(key) {
+		if !m.menuOpen && !m.mentionOpen && (m.pasteTokenKey(key) || m.rowKey(key)) {
 			return m, nil
 		}
 		if cmd, ok := m.handleShellKey(key); ok {
@@ -610,7 +611,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.recordInput(raw)
 				m.input.Reset()
-				m.pasteHead = nil
+				m.pasteHead, m.pasteTail = nil, nil
 				m.menuOpen, m.mentionOpen = false, false
 			}
 			return m, m.confirmExit()
@@ -702,7 +703,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.opts.Permission = nextPerm(m.opts.Permission, m.opts.AllowBypass)
 			return m, m.pushPermission()
 		case "?":
-			if m.input.Value() == "" && len(m.pasteHead) == 0 {
+			if m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0 {
 				m.showHelp = !m.showHelp
 				return m, nil
 			}
@@ -755,6 +756,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				return m, nil
 			}
+			// In a prompt of several lines ↑ moves up a line; on the first
+			// line it recalls earlier input, as in Claude Code.
+			if m.rowUp() {
+				return m, nil
+			}
 			// ↑ recalls earlier input (Claude Code's history); with none,
 			// it scrolls. The wheel and PgUp scroll the conversation.
 			if m.historyUp() {
@@ -768,18 +774,22 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.scrollBy(-m.page())
 			return m, nil
 		case "down":
+			// ↓ moves down a line of a prompt of several lines first.
+			if !m.menuOpen && !m.mentionOpen && m.rowDown() {
+				return m, nil
+			}
 			// While ↑ shows earlier input, ↓ steps back toward the draft.
 			if m.histPos >= 0 && !m.menuOpen && !m.mentionOpen && m.historyDown() {
 				return m, nil
 			}
 			// ↓ on an empty prompt focuses the background count first, as
 			// Claude Code's "↓ to manage".
-			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && m.scroll == 0 && !m.bgFocus && len(m.backgroundShells()) > 0 && !m.panelFocus {
+			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && len(m.pasteHead) == 0 && m.scroll == 0 && !m.bgFocus && len(m.backgroundShells()) > 0 && !m.panelFocus {
 				m.bgFocus = true
 				return m, nil
 			}
 			// ↓ on an empty prompt at the bottom focuses the agent panel.
-			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && m.scroll == 0 && len(m.panelRows()) > 0 {
+			if !m.menuOpen && !m.mentionOpen && m.input.Value() == "" && len(m.pasteHead) == 0 && m.scroll == 0 && len(m.panelRows()) > 0 {
 				m.panelFocus = true
 				m.selectRow(0)
 				for i, r := range m.panelRows() {
@@ -841,7 +851,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if !m.shellMode && text == "/goal" {
 				m.input.Reset()
-				m.pasteHead = nil
+				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.goalCommand("")
 			}
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
@@ -849,7 +859,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// during the turn, as Claude Code does.
 				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal") {
 					m.input.Reset()
-					m.pasteHead = nil
+					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false
 					return m, m.execCommandArgs(name, args)
 				}
@@ -868,7 +878,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.input.Reset()
-				m.pasteHead = nil
+				m.pasteHead, m.pasteTail = nil, nil
 				m.leaveShellMode()
 				return m, m.startShell(command)
 			}
@@ -878,13 +888,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// as a prompt.
 			if name, args, ok := m.slashLine(text); ok {
 				m.input.Reset()
-				m.pasteHead = nil
+				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.execCommandArgs(name, args)
 			}
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
 				m.input.Reset()
-				m.pasteHead = nil
+				m.pasteHead, m.pasteTail = nil, nil
 				if g := m.viewDrive; g != nil && g.session == e.SessionID {
 					g.paused = false // a message resumes a paused goal
 				}
@@ -904,7 +914,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.interrupts = 0
 			m.input.Reset()
-			m.pasteHead = nil
+			m.pasteHead, m.pasteTail = nil, nil
 			if m.goal != nil {
 				m.goal.paused = false // a message resumes a paused goal
 			}
@@ -1439,7 +1449,7 @@ func (m model) burstIsText(runes []rune) bool {
 	}
 	// Only the first rune meets an empty prompt: every printable rune is
 	// inserted, so the prompt is not empty for the ones after it.
-	if (runes[0] == '!' || runes[0] == '?') && m.input.Value() == "" && len(m.pasteHead) == 0 {
+	if (runes[0] == '!' || runes[0] == '?') && m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0 {
 		return false
 	}
 	for _, r := range runes {
@@ -2112,7 +2122,7 @@ func (m model) layout() (string, []footerSpan) {
 			if live != "" {
 				overhead += strings.Count(live, "\n")
 			}
-			overhead += len(m.pasteHead) // stacked paste rows above the live input
+			overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
 			if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
 				overhead++ // the notes line above the prompt
 			}
@@ -2175,6 +2185,7 @@ func (m model) layout() (string, []footerSpan) {
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
+		inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
 		bottom.WriteString(frame)
