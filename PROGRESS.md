@@ -705,3 +705,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - #110 `dev` → `main`; CI on `main` green, tag `v0.8.109` pushed by CI, GitHub release https://github.com/jymchng/onlybash/releases/tag/v0.8.109 with 7 assets and the CHANGELOG notes.
 - Open: none.
 
+### 2026-12-19 — P103: session id on every model request
+
+- `internal/model/sessionid.go`: `WithSessionID`/`SessionIDFrom` carry the id on the context (an id already there is kept, so subagents and teammates send the main conversation's); `setSessionHeaders` adds `X-OnlyBash-Session-Id`, `X-Session-Id` and, except to `api.anthropic.com`, `X-Claude-Code-Session-Id`. Called from `ProviderConfig.setAuth` (Anthropic, OpenAI-compatible) and `Codex.headers`, before the configured headers, so a user header of the same name wins.
+- `runtime.Run` puts `cfg.Session.ID` on the run context; `Executor.Run` keeps the caller's id across its fresh background context (teammate messages); `CompactSession`/`CheckGoal` set the session's id; web search and auto-compaction inherit the run's.
+- Evidence: `go test ./internal/model -run Session`, `./internal/runtime -run TestRunCarriesSessionID`, `./internal/server -race -run 'SessionID|InsideAConversation'` pass; build and vet clean.
+- Open: a teammate messaged directly later (from the agents hub, not from the main conversation) sends its own session's id; no `metadata.user_id` is sent by OnlyBash, so there is nothing to keep in step.
+

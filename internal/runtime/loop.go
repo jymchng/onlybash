@@ -195,6 +195,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	// cannot outlive the wall clock the meter enforces. The caller's context is
 	// kept separate so a caller cancellation is reported as ErrCancelled while
 	// deadline expiry is reported as a budget breach.
+	// Every model request of the run carries the conversation's session id;
+	// a subagent's run keeps the id of the conversation it runs in.
+	if cfg.Session != nil {
+		ctx = model.WithSessionID(ctx, cfg.Session.ID)
+	}
 	callerCtx := ctx
 	runCtx, cancel := context.WithCancel(ctx)
 	var deadline time.Time

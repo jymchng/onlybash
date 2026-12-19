@@ -279,6 +279,25 @@ Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
 
+### Session id headers
+
+Every model request carries the conversation's session id, so a gateway can
+tell conversations apart (Command Code's Provider API refuses requests
+without one, `session_id_required`, from 2026-12-23):
+
+| Header | Sent to |
+| --- | --- |
+| `X-OnlyBash-Session-Id` | every provider |
+| `X-Session-Id` | every provider (OpenCode's header) |
+| `X-Claude-Code-Session-Id` | every provider except `api.anthropic.com` |
+
+The value is the session id (`ses_…`, or the UUID given to `--session-id`).
+It stays the same across `--continue`, `--resume` and `attach`; a new
+conversation and `--fork-session` get a new one. Subagents and teammates
+send the id of the conversation they run in. It covers turns, compaction,
+`/goal` checks and web search. A header configured under the same name in a
+provider's `headers` wins.
+
 ### Prices and costs
 
 A run's cost is only shown when its model has a price. OnlyBash looks for
