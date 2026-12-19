@@ -52,9 +52,7 @@ func newSSHFixture(t *testing.T) *sshFixture {
 		t.Fatal(err)
 	}
 	t.Setenv("OB_STUB_EXE", exe)
-	old := sshCommand
-	sshCommand = stub
-	t.Cleanup(func() { sshCommand = old })
+	t.Cleanup(SetSSHCommand(stub))
 
 	f := &sshFixture{log: filepath.Join(dir, "ssh.log"), remoteHome: filepath.Join(dir, "remote"), authDir: filepath.Join(dir, "home"), key: "ctl-key-0123456789abcdef"}
 	if err := os.MkdirAll(filepath.Join(f.remoteHome, ".local", "bin"), 0o755); err != nil {

@@ -25,10 +25,8 @@ func TestMain(m *testing.M) {
 // spawned there completes and notifies; with no mirror left the tunnel
 // closes after the idle period.
 func TestSSHHostSpawnNotifyAndIdleClose(t *testing.T) {
-	oldReap := tunnelReapInterval
-	tunnelReapInterval = 50 * time.Millisecond
-	t.Cleanup(func() { tunnelReapInterval = oldReap })
-	p := newRemotePair(t, nil, []model.FakeTurn{{Text: "ran on the ssh host"}})
+	// Before the servers start: cleanups run last-in first-out, so the
+	// stub stays in place until both servers have closed.
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -39,6 +37,10 @@ func TestSSHHostSpawnNotifyAndIdleClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(remote.SetSSHCommand(stub))
+	oldReap := tunnelReapInterval
+	tunnelReapInterval = 50 * time.Millisecond
+	t.Cleanup(func() { tunnelReapInterval = oldReap })
+	p := newRemotePair(t, nil, []model.FakeTurn{{Text: "ran on the ssh host"}})
 	remoteHome := filepath.Join(dir, "remote")
 	if err := os.MkdirAll(filepath.Join(remoteHome, ".local", "bin"), 0o755); err != nil {
 		t.Fatal(err)
