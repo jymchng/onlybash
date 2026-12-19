@@ -1,6 +1,6 @@
 # PRD-010: Lineage, completion notices and control of spawned sessions
 
-Status: proposed · Depends on: 009 · Enables: 012, 014, 015
+Status: proposed · Wave 1 · Depends on: 009 · Enables: 012, 014, 015
 
 ## Problem
 

@@ -784,3 +784,23 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Also fixed: the TUI never checked its inbox while push notifications were on, and missed message turns that ended between checks (`internal/tui/inbox.go`, `notes.go`).
 - Evidence: `evidence/165-session-control-socket.txt` (live: `onlybash sockets`, `msg --status`, raw python JSON, `nc -U` with plain lines after a daemon restart; the session's TUI showed a message sent as "claude code"). Tests: `internal/ctlsock` (modes, plain lines, stale/live socket), `TestSessionControlSocket` (prompt states the socket, status, send+wait answer, framing, unknown op, delete closes the socket), `TestSendMessageToSocketAddress`. `go test -race` passes for server, runtime, ctlsock, tui and cmd/onlybash.
 - Open: Claude Code's `SendMessage` cannot address an OnlyBash socket natively (its protocol is private); Claude Code and Codex reach sessions with `onlybash msg` or by writing to the socket. Sockets live as long as the daemon, which stops when idle (`onlybash msg` restarts it).
+
+### 2026-12-19 — P113: PRDs for `/goal-flow`
+
+- Owner goal: PRDs to bring agenthicc's `goal_flow` workflow to OnlyBash as `/goal-flow`, studying its DAG, tool-based phase transitions and goal-list CRUD.
+- Studied: `agenthicc/workflows/goal_flow/runner.py` (states, transition tools and their validation, `GoalRecord`/`GoalStatus`, `append_goal`/`insert_goal`, the four phase controls and `_finalize_active_control`, receipts, revisions, run claim, `_checkpoint_completed_goal`, the strict checkpoint codec), `phase_attempts.py` (idle vs working attempts, `ask_before_giving_up`), `phase_transition.py`, `runners/workflow_handle.py`, the TUI renderers in `tui/workspace/appender.py`, and `docs/guides/goal-runs.md` (`--goal`, `--detach`, `runs`). On the OnlyBash side: `tui/goal.go` (`/goal`), `runtime/tools.go` `buildTools`, the loop's tool-ended turns (`finish`, `structured_output`), `tools_plan.go`, `tools_ask.go`, `tools_todo.go`, task metadata, `store.Store`, the executor.
+- Written (`docs/prds/`): 017 study and map; 018 workflow driver substrate (`internal/workflow`, runtime `TurnTools` with `EndsTurn`/`EndsTurnIf`, phases as tasks, modes only narrow); 019 state machine and transition tools; 020 goal list model and CRUD (model tools and person routes/TUI with `If-Match`); 021 phase controls; 022 persistence, owner lease, durable boundaries, codec, resume; 023 attempts, give-up, pause/resume/cancel; 024 API/events/protocol; 025 TUI; 026 CLI, print mode, background, settings; 027 verification (scenarios S1–S15, crash matrix, fuzz, benchmarks, live run beside agenthicc). The series is split into four waves. `docs/prds/README.md` and `docs/README.md` link it.
+- Decisions made in the PRDs: the workflow runs in the daemon, not the TUI, so it survives detaching. A phase can narrow the permission mode but never widen it (agenthicc's `Yolo` for implement is not copied). Phase controls are renamed `*_goal(goal_id, …)` so the model sees one name for goals. A gap in agenthicc is fixed: its code never reaches the refusal for re-skipping a verified goal, and 021 makes that refusal explicit.
+- Open: implementation of 018–027 (no code changed).
+
+### 2026-12-19 — P114: session-spawning PRDs in waves
+
+- Owner instruction (given during P113): organise the remote and local session PRDs in waves.
+- Done: 008's map gains a Wave column and a Waves section (theme, PRDs, deliverables, 016 scenarios, exit criterion). Wave 1 is local sessions (009 → 010 → 015 local), wave 2 remote over HTTP (011 → 012 → 015 remote), wave 3 SSH-only hosts (013), wave 4 the cluster fabric (014). 016's scenario table has a Wave column and its live run closes each wave. Each PRD's status line names its wave, and `docs/prds/README.md` has the wave table.
+- Open: nothing; the PRDs stay proposed.
+
+### 2026-12-19 — P115: progress tables for the waves and implementations
+
+- Owner instruction (given during P113/P114): put a table on the PRDs to track the progress of the waves and the implementations.
+- Done: `docs/prds/README.md` gains "Progress tracker — session spawning" and "Progress tracker — `/goal-flow`". Each has a waves table (PRDs, scenarios, state, live run, release, notes) and a PRDs table (wave, implementation state, branch/PR, tests, evidence, docs, release). A legend explains the states, and the rule is that each implementation PR updates its row. A wave's state is that of its least-advanced PRD. 008 and 017 link to the trackers.
+- Checked: no commit or code implements 009–027 (`git log --all`, `grep` for `spawn_session`, `session_status`, `remoteHosts`), so every row starts at ⏳.

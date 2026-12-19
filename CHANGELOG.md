@@ -11,6 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.115] - 2026-12-19
+
+- **PRDs for `/goal-flow` (P113).** `docs/prds/017-goal-flow-study.md` studies agenthicc's hallmark `goal_flow` workflow. Its DAG runs clarify → decide goals → implement and verify each goal (back to implement while verification fails) → summarize. A phase moves only when its tool call succeeds, the model edits the goal list with `append_goal`/`insert_goal`, and postpone/skip/bring-forward/delete wait for a safe point when they hit the active goal. The study also covers checkpoints, attempt budgets and the give-up question. PRDs 018–027 bring this to OnlyBash in four waves: the driver and runtime turn tools, the state machine and transition tools, the goal list and its CRUD, phase controls, persistence and resume, attempts, the API and events, the TUI, the CLI and settings, and verification. No runtime behaviour changed.
+- **Session-spawning PRDs in waves (P114).** PRDs 008–016 are now grouped in four waves: local sessions, remote over HTTP, SSH-only hosts and the cluster fabric. Each wave lists its test scenarios and exit criterion.
+- **Progress trackers for the PRD waves (P115).** `docs/prds/README.md` tracks each wave and each PRD's implementation (state, branch/PR, tests, evidence, docs, release) for session spawning and `/goal-flow`.
+
 ## [0.8.114] - 2026-12-19
 
 - **Every session has a control socket (P112).** The per-user daemon gives each session a Unix domain socket at `$XDG_RUNTIME_DIR/onlybash/<session>.sock` (or `/tmp/onlybash-socks-<uid>/`), so Codex, Claude Code, other OnlyBash sessions and scripts can talk to it directly. Only the same user can connect: 0600 socket, 0700 folder, and a peer-uid check on Linux. The protocol is newline-delimited JSON with `send` (optionally waiting for the answer), `status` and `ping`; a plain text line is also a message. New `onlybash msg <session> "…" [--wait] [--status]` and `onlybash sockets`. `send_message` accepts `to="uds:/path.sock"` and sends its own socket as `reply_to`. The model is told its address (`Control socket: uds:…`), and messages arrive framed as `<cross-session-message from=… from-name=…>`. Docs: `docs/control-socket.md`.

@@ -18,7 +18,7 @@
 | [DECISIONS.md](DECISIONS.md) | You are asking "why was it built this way?". |
 | [BRANCHING.md](BRANCHING.md) | You are integrating work or cutting a release. |
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | You are implementing a package and need the contract. |
-| [prds/](prds/README.md) | You are planning performance work: the study (PRD-000) and PRDs 001–007 for a faster TUI. |
+| [prds/](prds/README.md) | You are planning work from the PRDs: performance (000–007), session spawning in waves (008–016), `/goal-flow` in waves (017–027). |
 
 ## The idea in one paragraph
 

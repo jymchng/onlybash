@@ -1,6 +1,6 @@
 # PRD-009: `spawn_session` — start a top-level local session from a tool call
 
-Status: proposed · Depends on: — · Enables: 010, 012, 015
+Status: proposed · Wave 1 · Depends on: — · Enables: 010, 012, 015
 
 ## Problem
 

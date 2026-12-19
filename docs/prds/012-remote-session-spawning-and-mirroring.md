@@ -1,6 +1,6 @@
 # PRD-012: Spawning sessions on a remote host, and mirroring them locally
 
-Status: proposed · Depends on: 009, 010, 011 · Enables: 015, 016
+Status: proposed · Wave 2 · Depends on: 009, 010, 011 · Enables: 015, 016
 
 ## Problem
 
