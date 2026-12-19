@@ -172,6 +172,24 @@ Yes, on your own machine. On the per-user daemon an agent has `spawn_session`: g
 
 Yes, on another OnlyBash server you name in your **user** settings. Add it with `onlybash remote add box --url https://box:8443 --allow-spawn`, then save its API token with `onlybash remote login box`, and check it with `onlybash remote test box`. A plain `http://` URL is accepted only for this machine, such as an SSH tunnel `ssh -L 18990:127.0.0.1:8080 box` with `http://127.0.0.1:18990`. The agent then calls `spawn_session {host: "box", workspace: …}`. The workspace is a folder on the box, a git URL it clones, or this project sent as a git bundle (`from_local`, plus uncommitted changes with `include_uncommitted`). The session shows in your hub as `<name> @box`, and as `⚠ unreachable: <reason>` while the box does not answer. Its finished turns reach the spawner as notices once each, even after a disconnect. `send_message to="box:<name>"` continues it. `onlybash attach|logs|stop box:<name>` reach it through your daemon, which adds the box's token. `onlybash rm box:<name>` forgets it here, and `--on-host` deletes it there. Nothing of yours but the box's own token is sent; the model never sees the URL or token. A server refuses such sessions with `acceptRemoteSpawn: false`. See `docs/configuration.md` ("Remote hosts").
 
+## Can the model start remote sessions by itself? What must I set up?
+
+The model can start them, but only on hosts you have set up. Setup takes two steps:
+
+1. On the other machine, run a server with a token, for example `ONLYBASH_API_TOKEN=<secret> onlybash server --addr 127.0.0.1:8080`. Expose it over `https://`, or reach it through an SSH tunnel (`ssh -N -L 18990:127.0.0.1:8080 box`).
+2. Here, run `onlybash remote add box --url http://127.0.0.1:18990 --allow-spawn`, then `onlybash remote login box` (paste the token), then `onlybash remote test box` (`✓ box: ready`).
+
+After that, a request like "run the tests on box" makes the model call `spawn_session {host: "box", …}`.
+
+What limits it:
+- Hosts come only from your user (or managed) settings; a project cannot add one.
+- A host without `allowSpawn` is listed but refused.
+- `maxSessions` caps how many of your sessions run there at once.
+- The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
+- The model never sees a host's URL or token.
+
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks.
+
 ## Where do I see my session's socket address?
 
 In `/status`, on the `Control socket` row (`uds:/run/user/1000/onlybash/ses_….sock`). Before the first message it reads `(opens with the session)`. If the daemon cannot open the socket, the row reads `unavailable: <why>`; for example, an `$XDG_RUNTIME_DIR` you cannot write. `onlybash sockets` lists every session's socket, and `GET /v1/sessions/{id}` returns `control_socket`.

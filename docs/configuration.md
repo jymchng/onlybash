@@ -380,6 +380,10 @@ hub, `send_message`, `onlybash attach box:<name>`. Hosts are named in
 settings cannot point your agent at a server, so a cloned repository cannot
 either.
 
+On the host, run a server with an API token (`ONLYBASH_API_TOKEN=<secret>
+onlybash server --addr …`) behind https, or on loopback reached through
+`ssh -N -L`. Then, here:
+
 ```bash
 onlybash remote add box --url https://box.example.com:8443 --allow-spawn --max-sessions 3 \
   --description "build box (x86_64, 32 cores)"
@@ -400,7 +404,9 @@ onlybash remote list             # NAME URL STATUS VERSION MACHINE SPAWN RUNNING
 | `ssh` | Reserved for SSH transport (PRD-013); such a host reads `ssh`. |
 
 The model sees a host's name, description and status, never its URL or
-token. On the host, `acceptRemoteSpawn: false` (or
+token. Settings are re-read on every call, so a host added while a session
+runs is usable at once; note that an agent's shell, which runs as you,
+could add one too (outside bypass mode that command asks first). On the host, `acceptRemoteSpawn: false` (or
 `ONLYBASH_REFUSE_REMOTE_SPAWN=1`) refuses every remote spawn; the
 requesting run is told why. A session started from elsewhere shows
 `↳ from <machine>` in the host's hub and `spawned_by.host` in its record.

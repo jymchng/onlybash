@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Documentation
+
+- Remote hosts: how to run the host server, and that an agent's shell could
+  add a host (guide answer "Can the model start remote sessions by itself?").
+
 ## [0.8.116] - 2026-12-19
 
 ### Added
