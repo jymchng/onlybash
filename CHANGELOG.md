@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.111] - 2026-12-19
+
+- **A turn sent to a subagent or teammate from the agents hub sends the main conversation's session id (P105).** It sent the subagent's own session id (the gap left by P103). The executor now resolves a session to the conversation that spawned it (`conversationID`: the spawning task's session, walked up to a session nobody spawned) for turns, compaction and `/goal` checks. Test `TestHubTurnToSubagentSendsMainID` (fails with the fix reverted).
+
 ## [0.8.110] - 2026-12-19
 
 - **Every model request carries the conversation's session id (P103).** `X-OnlyBash-Session-Id`, `X-Session-Id` (OpenCode's) and `X-Claude-Code-Session-Id` (not sent to `api.anthropic.com`), for every provider (Anthropic, OpenAI-compatible, ChatGPT/Codex), on turns, compaction, `/goal` checks and web search. One id per conversation: kept across `--continue`/`--resume`/`attach`, new for a new or forked session; subagents and teammates send the main conversation's id. A header configured in a provider's `headers` under the same name wins. Command Code's Provider API refuses requests without a session id from 2026-12-23. Tests `TestSessionHeadersPerHost`, `TestWithSessionIDKeepsOuterID`, `TestSessionHeadersOnTheWire`, `TestRunCarriesSessionID`, `TestExecutorSendsSessionID`, `TestRunsInsideAConversationSendItsID`.

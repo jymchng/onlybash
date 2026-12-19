@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // fakeHarness is executorHarness with the fake provider returned, so a test
@@ -80,4 +82,63 @@ func TestRunsInsideAConversationSendItsID(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A turn sent to a subagent's session from the agents hub (a new task in
+// that session, nothing on the context) sends the main conversation's id,
+// and so does compacting that session.
+func TestHubTurnToSubagentSendsMainID(t *testing.T) {
+	srv, exec, fake := fakeHarness(t, []model.FakeTurn{{Text: "main done"}, {Text: "child done"}, {Text: "again"}})
+	_, task := seedAgentAndTask(t, srv, "hi")
+	if err := exec.Run(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	parent := waitTask(t, srv, task.ID)
+	mainID := parent.SessionID
+	if mainID == "" {
+		t.Fatal("main task has no session")
+	}
+
+	// The subagent, delegated without an id on the context.
+	d := &delegator{exec: exec, parent: parent}
+	if _, err := d.Delegate(context.Background(), "helper", "do the thing"); err != nil {
+		t.Fatalf("Delegate: %v", err)
+	}
+	ctx := context.Background()
+	kids, err := srv.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: parent.ID})
+	if err != nil || len(kids) != 1 || kids[0].SessionID == "" || kids[0].SessionID == mainID {
+		t.Fatalf("child tasks %v (err %v)", kids, err)
+	}
+	childSession := kids[0].SessionID
+
+	// The hub's turn: a new top-level task in the subagent's session.
+	now := core.Now()
+	hub := &core.Task{
+		ID: core.NewID(core.PrefixTask), AgentID: kids[0].AgentID, SessionID: childSession,
+		State: core.TaskAccepted, Input: "and now?", Execution: kids[0].Execution,
+		CreatedAt: now, Version: 1,
+	}
+	if err := srv.Store.CreateTask(ctx, hub); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Run(context.Background(), hub.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, hub.ID)
+
+	ids := fake.SessionIDs()
+	if len(ids) != 3 {
+		t.Fatalf("model calls = %v, want 3", ids)
+	}
+	for i, id := range ids {
+		if id != mainID {
+			t.Fatalf("call %d session id = %q, want the main conversation's %q", i, id, mainID)
+		}
+	}
+	if got := conversationID(ctx, srv.Store, childSession, nil); got != mainID {
+		t.Fatalf("conversationID(subagent session) = %q, want %q", got, mainID)
+	}
+	if got := conversationID(ctx, srv.Store, mainID, nil); got != mainID {
+		t.Fatalf("conversationID(main) = %q", got)
+	}
 }

@@ -712,3 +712,8 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go test ./internal/model -run Session`, `./internal/runtime -run TestRunCarriesSessionID`, `./internal/server -race -run 'SessionID|InsideAConversation'` pass; build and vet clean.
 - Open: a teammate messaged directly later (from the agents hub, not from the main conversation) sends its own session's id; no `metadata.user_id` is sent by OnlyBash, so there is nothing to keep in step.
 
+### 2026-12-19 — P104/P105: release v0.8.110; hub turns send the main conversation's id
+
+- P104: #112 → `dev`, changelog cut #113, `dev` → `main` #114; CI tags v0.8.110.
+- P105: `conversationID` (`internal/server/conversation.go`) resolves a subagent's or teammate's session to the main conversation (the spawning task's session, walked upward, depth ≤ 16, cycle-safe); `executeTracked` runs the engine under it, and `CompactSession`/`CheckGoal` use it. Evidence: `TestHubTurnToSubagentSendsMainID` (main turn, subagent, hub turn: one id across all three calls) passes with `-race` and fails with the fix reverted.
+
