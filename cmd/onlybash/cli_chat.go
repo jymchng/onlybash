@@ -402,19 +402,28 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if all {
 		return usageError(stderr, "%s --all requires --json", command)
 	}
-	var sessionID, activeTask, attachedName string
+	var sessionID, activeTask, attachedName, attachedHost string
 	resumedBackground := false
 	var entries []map[string]any
 	if latest || resume {
 		var selected *core.Session
 		var selector []string
 		if command == "attach" {
+			if pc, host, ref, ok := remoteTarget(ctx, c, resumeID); ok {
+				// <host>:<name|id>: the TUI talks to that host through
+				// the daemon's proxy, which adds the host's token.
+				c, resumeID = pc, ref
+				attachedHost = host
+			}
 			session, resolveErr := resolveAttachment(ctx, c, resumeID)
 			if resolveErr != nil {
 				return fail(stderr, resolveErr)
 			}
 			resumeID = session.ID
 			attachedName = session.Title
+			if attachedHost != "" {
+				attachedName = attachedHost + ":" + firstNonEmptyStr(session.Title, session.ID)
+			}
 			if session.Workspace != "" {
 				ws = session.Workspace
 			}

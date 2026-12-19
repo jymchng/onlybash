@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type overlayState struct {
 	clearArmed time.Time
 	cleared    string
 	removeID   string
+	// notice is a one-line note about the last action (a remote row).
+	notice string
 	// ctrl+r: the selected row's name is being edited.
 	renaming   bool
 	renameText string
@@ -65,6 +68,15 @@ type hubSession struct {
 	Title      string // the session's own name (ctrl+r)
 	Error      string // why the newest task failed
 	SpawnedBy  string // the session that started this one with spawn_session
+	// Host is the remote host a mirrored session runs on (PRD-012);
+	// RemoteID is its id there. Unreachable: the host is not answering,
+	// and Reason says why.
+	Host        string
+	RemoteID    string
+	Unreachable bool
+	Reason      string
+	// FromHost: on the host, the machine whose run started this session.
+	FromHost string
 }
 
 func (h hubSession) group() string {
@@ -120,12 +132,27 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 			h.Finished = *t.FinishedAt
 		}
 	}
-	titles, spawnedBy := map[string]string{}, map[string]string{}
+	titles, spawnedBy, fromHost := map[string]string{}, map[string]string{}, map[string]string{}
 	if sessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"}); err == nil {
 		for _, s := range sessions {
 			titles[s.ID] = s.Title
+			if s.Remote != nil {
+				// A session on another host: its state is the mirror's,
+				// as the host last reported it.
+				if s.SpawnedBy != nil {
+					spawnedBy[s.ID] = s.SpawnedBy.SessionID
+				}
+				if h := mirrorHubSession(s, current); directory == "" || h.Directory == directory || h.Background {
+					bySession[s.ID] = &h
+					order = append(order, s.ID)
+				}
+				continue
+			}
 			if s.SpawnedBy != nil {
 				spawnedBy[s.ID] = s.SpawnedBy.SessionID
+				if s.SpawnedBy.Host != "" {
+					fromHost[s.ID] = s.SpawnedBy.Host
+				}
 			}
 			if h := bySession[s.ID]; h != nil {
 				h.Background = s.Background
@@ -148,7 +175,19 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 	for i := len(order) - 1; i >= 0; i-- { // newest sessions first
 		h := bySession[order[i]]
 		h.Title = titles[h.SessionID]
-		if from := spawnedBy[h.SessionID]; from != "" {
+		if h.Host != "" {
+			if from, ok := spawnedBy[h.SessionID]; ok {
+				h.SpawnedBy = "spawned"
+				if t := titles[from]; t != "" {
+					h.SpawnedBy = t
+				}
+			}
+			out = append(out, *h)
+			continue
+		}
+		if host := fromHost[h.SessionID]; host != "" {
+			h.FromHost = host
+		} else if from := spawnedBy[h.SessionID]; from != "" {
 			// Named by the spawner's title when it has one; an untitled
 			// spawner's id says nothing to a person.
 			h.SpawnedBy = "spawned"
@@ -170,6 +209,48 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 		out = append([]hubSession{{Current: true}}, out...)
 	}
 	return out, nil
+}
+
+// mirrorHubSession is the hub row of a session on another host.
+func mirrorHubSession(s *core.Session, current string) hubSession {
+	r := s.Remote
+	h := hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: r.ProjectDir, Model: s.Model, Provider: s.Provider,
+		Background: s.Background, Current: s.ID == current, Started: s.CreatedAt, Title: s.Title,
+		Host: r.Host, RemoteID: r.SessionID, State: r.LastTaskState, Brief: previewOneLine(r.LastBrief),
+		Unreachable: r.Status == "unreachable", Reason: r.Reason, Tasks: 1}
+	if r.LastTaskID != "" {
+		h.TaskID = r.Host + ":" + r.LastTaskID
+	}
+	switch r.Status {
+	case "needs_input":
+		h.State = core.TaskWaitingApproval
+	case "running":
+		if h.State == "" || h.State.Terminal() {
+			h.State = core.TaskRunning
+		}
+	}
+	if h.State.Terminal() {
+		h.Finished = r.UpdatedAt
+	}
+	return h
+}
+
+// liveRemoteCount is how many live sessions run on other hosts, and the
+// host when they all share one.
+func liveRemoteCount(sessions []hubSession) (int, string) {
+	n, host := 0, ""
+	for _, h := range sessions {
+		if h.Host == "" || h.Current || h.group() == "completed" {
+			continue
+		}
+		if n == 0 {
+			host = h.Host
+		} else if host != h.Host {
+			host = ""
+		}
+		n++
+	}
+	return n, host
 }
 
 // openAgentHub loads the hub (refresh=false opens it).
@@ -310,6 +391,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 		return m.confirmExit()
 	}
 	m.exitArmed = time.Time{}
+	o.notice = ""
 	if key != "esc" {
 		o.clearArmed = time.Time{}
 	}
@@ -455,6 +537,26 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			if h.SessionID == "" || h.Current {
 				return nil
 			}
+			if h.Host != "" {
+				// A session on another host: the first press stops its
+				// turn there, the second forgets it here; it is not
+				// deleted on the host (onlybash rm --on-host does that).
+				if o.removeID == h.SessionID {
+					if o.removed == nil {
+						o.removed = map[string]bool{}
+					}
+					o.removed[h.SessionID] = true
+					o.sel = max(0, min(o.sel, len(flat)-2))
+					o.removeID = ""
+					o.notice = fmt.Sprintf("Removed %s from this machine; it stays on %s (onlybash rm --on-host %s deletes it there)", hubDisplayName(h), h.Host, h.SessionID)
+					return m.deleteSession(h.SessionID)
+				}
+				o.removeID = h.SessionID
+				if h.TaskID != "" && !h.State.Terminal() {
+					return m.stopRemoteTask(h.Host, strings.TrimPrefix(h.TaskID, h.Host+":"))
+				}
+				return nil
+			}
 			if o.removeID == h.SessionID {
 				// The second press deletes it on the daemon: tasks, events,
 				// subagents and folder, whatever state it is in.
@@ -490,6 +592,13 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			m.viewMain()
 			return nil
 		}
+		if h.Host != "" {
+			// Its transcript lives on the host: the CLI attaches through
+			// the daemon's proxy.
+			m.overlay = o
+			o.notice = fmt.Sprintf("%s runs on %s: open it with  onlybash attach %s:%s", hubDisplayName(h), h.Host, h.Host, h.RemoteID)
+			return nil
+		}
 		e := subagentEntry{
 			Directory: h.Directory, HubSession: true, TaskID: h.TaskID, AgentID: h.AgentID, Name: hubDisplayName(h), SessionID: h.SessionID,
 			Model: h.Model, Provider: h.Provider,
@@ -520,6 +629,24 @@ func (m *model) stopTask(taskID string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
 		if err := c.CancelTask(ctx, taskID); err != nil {
+			return agentActionMsg{key: taskID, what: "stop", err: err}
+		}
+		return hubRefreshMsg{}
+	}
+}
+
+// stopRemoteTask cancels a turn on another host through the daemon's
+// proxy (hub ctrl+x on a remote row).
+func (m *model) stopRemoteTask(host, taskID string) tea.Cmd {
+	c := m.opts.Client
+	if c == nil {
+		return nil
+	}
+	pc := c.Rebase("/v1/remote/hosts/" + url.PathEscape(host))
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := pc.CancelTask(ctx, taskID); err != nil && !client.IsConflict(err) {
 			return agentActionMsg{key: taskID, what: "stop", err: err}
 		}
 		return hubRefreshMsg{}
@@ -610,6 +737,9 @@ func (m model) renderAgentHub(width, height int) string {
 	if o.err != nil {
 		b.WriteString("  " + st.red.Render("✗ "+o.err.Error()) + "\n")
 	}
+	if o.notice != "" {
+		b.WriteString("  " + st.yellow.Render(fitWidth(o.notice, width-2)) + "\n")
+	}
 
 	row := func(i int) string {
 		h := o.sessions[i]
@@ -617,6 +747,8 @@ func (m model) renderAgentHub(width, height int) string {
 		switch {
 		case h.Current:
 			glyph, name = starStyle.Render("✻"), "current session"
+		case h.Unreachable:
+			glyph = st.yellow.Render("⚠") // the host is not answering
 		case h.State == core.TaskWaitingApproval:
 			glyph = starStyle.Render("?")
 		case h.State == core.TaskCompleted:
@@ -636,9 +768,19 @@ func (m model) renderAgentHub(width, height int) string {
 		if h.Current && brief == "" {
 			brief = filepathBase(ws)
 		}
+		if h.Unreachable {
+			if h.Reason == "" {
+				brief = "unreachable · " + h.Brief
+			} else {
+				brief = "unreachable: " + h.Reason + " · " + h.Brief
+			}
+		}
 		if h.SpawnedBy != "" {
 			// A session another session started with spawn_session.
 			brief = "↳ " + h.SpawnedBy + " · " + brief
+		} else if h.FromHost != "" {
+			// On the host: a run on another machine started it.
+			brief = "↳ from " + h.FromHost + " · " + brief
 		}
 		var age string
 		if !h.Started.IsZero() {
@@ -650,12 +792,19 @@ func (m model) renderAgentHub(width, height int) string {
 		}
 		// "❯ ✻ name  brief ……… age", the age flush right.
 		fixed := 2 + 2 + lipgloss.Width(name) + 2 + lipgloss.Width(age) + 1
+		if h.Host != "" {
+			fixed += 2 + lipgloss.Width(h.Host)
+		}
 		brief = fitWidth(brief, max(0, width-fixed))
 		gap := max(1, width-fixed-lipgloss.Width(brief)+1)
 		pointer, nameText := "  ", st.bold.Render(name)
 		if i == selIdx {
 			pointer = selStyle.Render("❯") + " "
 			nameText = selStyle.Bold(true).Render(name)
+		}
+		if h.Host != "" {
+			// The host badge: the session runs there, not here.
+			nameText += " " + st.dim.Render("@"+h.Host)
 		}
 		return pointer + glyph + " " + nameText + "  " + st.dim.Render(brief) + strings.Repeat(" ", gap) + st.dim.Render(age) + "\n"
 	}

@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -20,6 +22,7 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("onlybash rm <id|name>", flag.ContinueOnError)
 	var cf commonFlags
 	addCommon(fs, &cf)
+	onHost := fs.Bool("on-host", false, "for <host>:<name|id>: delete the session on its host too")
 	code, ok, rest := parseFlags(fs, args, stderr)
 	if !ok {
 		return code
@@ -30,6 +33,12 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := signalContext()
 	defer cancel()
 	c := newAPIClient(cf)
+	if _, host, ref, ok := remoteTarget(ctx, c, rest[0]); ok {
+		return removeMirror(ctx, c, host, ref, *onHost, cf.json, stdout, stderr)
+	}
+	if *onHost {
+		return usageError(stderr, "--on-host is for a session on another host: onlybash rm --on-host <host>:<name|id>")
+	}
 	session, err := resolveAttachment(ctx, c, rest[0])
 	if err != nil {
 		return fail(stderr, err)
@@ -56,5 +65,32 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	fmt.Fprintf(stdout, "Removed %s from the list. Its conversation is kept: onlybash --resume %s\n", session.ID, session.ID)
+	return exitOK
+}
+
+// removeMirror forgets a session on another host here; with onHost it is
+// deleted on the host as well. Otherwise it keeps running there.
+func removeMirror(ctx context.Context, c *client.Client, host, ref string, onHost, asJSON bool, stdout, stderr io.Writer) int {
+	m, err := findMirror(ctx, c, host, ref)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if onHost {
+		err = c.DeleteSessionOnHost(ctx, m.ID)
+	} else {
+		err = c.DeleteSession(ctx, m.ID)
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if asJSON {
+		_ = emitJSON(stdout, map[string]any{"session_id": m.ID, "deleted_on_host": onHost})
+		return exitOK
+	}
+	if onHost {
+		fmt.Fprintf(stdout, "Deleted %s here and on %s.\n", m.ID, host)
+	} else {
+		fmt.Fprintf(stdout, "Removed %s from this machine; the session keeps running on %s (onlybash rm --on-host %s deletes it there).\n", m.ID, host, m.ID)
+	}
 	return exitOK
 }

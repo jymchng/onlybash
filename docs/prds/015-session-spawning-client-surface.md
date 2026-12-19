@@ -1,6 +1,6 @@
 # PRD-015: Client surface for spawned sessions — TUI, agents hub, CLI
 
-Status: proposed · Wave 1 (local part: needs 009, 010), Wave 2 (remote part: needs 012) · Depends on: 009, 010, 012 · Enables: 016's live run
+Status: implemented (local part v0.8.115, remote part v0.8.116) · Wave 1 (local part: needs 009, 010), Wave 2 (remote part: needs 012) · Depends on: 009, 010, 012 · Enables: 016's live run
 
 ## Problem
 

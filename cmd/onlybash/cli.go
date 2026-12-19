@@ -146,6 +146,7 @@ Commands:
   logs [ID|NAME]  Print a session's recent conversation, or the daemon log
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
+  remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
   update     Install the latest release (--check to only look)
   version    Print build information
   help       Show this help

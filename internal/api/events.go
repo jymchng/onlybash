@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -85,7 +86,14 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, errBadRequest("streaming unsupported by this server"))
 		return
 	}
-	sessionFilter := r.URL.Query().Get("session_id")
+	// session_id may list several ids, comma-separated (one stream per
+	// remote host follows all its mirrored sessions, PRD-012).
+	sessionSet := map[string]bool{}
+	for _, id := range strings.Split(r.URL.Query().Get("session_id"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			sessionSet[id] = true
+		}
+	}
 	agentFilter := r.URL.Query().Get("agent_id")
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -109,7 +117,7 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, ": ping\n\n")
 			flusher.Flush()
 		case n := <-ch:
-			if sessionFilter != "" && n.SessionID != sessionFilter {
+			if len(sessionSet) > 0 && !sessionSet[n.SessionID] {
 				continue
 			}
 			if agentFilter != "" && n.AgentID != agentFilter {

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
@@ -78,11 +79,18 @@ type Settings struct {
 	// session that spawned it: "queue" (default: read at its next model
 	// call) or "turn" (an idle spawner starts a turn for it).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
-	Transport     string `json:"transport,omitempty"`
-	NATSURL       string `json:"natsUrl,omitempty"`
-	DBURL         string `json:"dbUrl,omitempty"`
-	LogLevel      string `json:"logLevel,omitempty"`
-	LogFormat     string `json:"logFormat,omitempty"`
+	// RemoteHosts names other OnlyBash servers runs may start sessions on
+	// (PRD-011). Read from user (and managed) settings only: a project's
+	// settings cannot point the person's agent at another server.
+	RemoteHosts map[string]RemoteHost `json:"remoteHosts,omitempty"`
+	// AcceptRemoteSpawn lets other OnlyBash hosts holding this server's
+	// API token start sessions here (POST /v1/remote/spawn; default on).
+	AcceptRemoteSpawn *bool  `json:"acceptRemoteSpawn,omitempty"`
+	Transport         string `json:"transport,omitempty"`
+	NATSURL           string `json:"natsUrl,omitempty"`
+	DBURL             string `json:"dbUrl,omitempty"`
+	LogLevel          string `json:"logLevel,omitempty"`
+	LogFormat         string `json:"logFormat,omitempty"`
 	// DaemonIdleMinutes stops the per-user daemon after this many minutes
 	// with no client and no running task (0 = default 60, -1 = never).
 	DaemonIdleMinutes int `json:"daemonIdleMinutes,omitempty"`
@@ -342,6 +350,9 @@ func LoadSettings() (*Settings, error) {
 		if err != nil {
 			return nil, err
 		}
+		if p != SettingsPath() && p != ManagedSettingsPath() {
+			s.RemoteHosts = nil // user scope only (PRD-011)
+		}
 		merged.merge(s)
 	}
 	merged.applyEnvLayer()
@@ -380,6 +391,15 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.ProjectWorkspace != nil {
 		s.ProjectWorkspace = o.ProjectWorkspace
+	}
+	for name, h := range o.RemoteHosts {
+		if s.RemoteHosts == nil {
+			s.RemoteHosts = map[string]RemoteHost{}
+		}
+		s.RemoteHosts[name] = h
+	}
+	if o.AcceptRemoteSpawn != nil {
+		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
@@ -704,6 +724,17 @@ func SpawnSessionsEnabled() bool {
 	return err != nil || st.SpawnSessions == nil || *st.SpawnSessions
 }
 
+// AcceptRemoteSpawnEnabled reports whether other hosts may start sessions
+// here (settings "acceptRemoteSpawn", default on; the environment variable
+// ONLYBASH_REFUSE_REMOTE_SPAWN turns it off).
+func AcceptRemoteSpawnEnabled() bool {
+	if envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN") {
+		return false
+	}
+	st, err := LoadSettings()
+	return err != nil || st.AcceptRemoteSpawn == nil || *st.AcceptRemoteSpawn
+}
+
 // NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
 func NotifySpawnerMode() string {
 	st, err := LoadSettings()
@@ -905,4 +936,21 @@ type StatusLine struct {
 	Type    string `json:"type,omitempty"`
 	Command string `json:"command"`
 	Padding int    `json:"padding,omitempty"`
+}
+
+// RemoteHost is one entry of settings "remoteHosts" (PRD-011): another
+// OnlyBash server reached over its HTTP API. The token comes from token,
+// tokenEnv, tokenHelper or auth.json (`onlybash remote login`), and is
+// resolved by internal/remote only.
+type RemoteHost struct {
+	URL               string `json:"url,omitempty"`
+	SSH               string `json:"ssh,omitempty"`
+	Token             string `json:"token,omitempty"`
+	TokenEnv          string `json:"tokenEnv,omitempty"`
+	TokenHelper       string `json:"tokenHelper,omitempty"`
+	CAFile            string `json:"caFile,omitempty"`
+	DefaultProjectDir string `json:"defaultProjectDir,omitempty"`
+	AllowSpawn        bool   `json:"allowSpawn,omitempty"`
+	MaxSessions       int    `json:"maxSessions,omitempty"`
+	Description       string `json:"description,omitempty"`
 }

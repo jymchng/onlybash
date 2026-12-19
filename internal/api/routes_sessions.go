@@ -165,6 +165,13 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	// Refresh the meter's wall-clock component for the response.
 	sess.Resources.ElapsedSec = int64(core.Now().Sub(sess.Resources.StartedAt).Seconds())
 	sess.PermissionMode = s.sessionPermissionMode(r.Context(), sess.ID)
+	if s.controlSocket != nil && sess.Remote == nil {
+		addr, err := s.controlSocket(sess.ID)
+		sess.ControlSocket = addr
+		if err != nil {
+			sess.ControlSocketError = err.Error()
+		}
+	}
 	writeJSON(w, http.StatusOK, sess)
 }
 
@@ -252,6 +259,19 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "session_id")
 	ctx := r.Context()
+	if boolQuery(r, "on_host", false) {
+		// A mirror of a session on another host: delete it there too
+		// (without on_host only the mirror goes; the session keeps
+		// running on its host).
+		if s.remote == nil {
+			respondError(w, r, errBadRequest("this server has no remote hosts"))
+			return
+		}
+		if err := s.remote.DeleteOnHost(ctx, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
+	}
 	// Collect the session's tasks and their descendants through the store's
 	// parent/session indexes rather than scanning every task.
 	if owned, err := s.sessionTaskTree(ctx, id); err == nil {

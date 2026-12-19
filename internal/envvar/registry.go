@@ -89,6 +89,7 @@ var Vars = []Var{
 	{"ONLYBASH_DATA_DIR", "", "where sessions and state are kept"},
 	{"ONLYBASH_SOCKET_DIR", "", "folder of the session control sockets (default `$XDG_RUNTIME_DIR/onlybash`, else `/tmp/onlybash-socks-<uid>`; docs/control-socket.md)"},
 	{"ONLYBASH_CONTROL_SOCKETS", "", "`0` stops the daemon opening a control socket per session"},
+	{"ONLYBASH_REFUSE_REMOTE_SPAWN", "", "this server refuses sessions other hosts ask it to start (settings `acceptRemoteSpawn: false` does the same)"},
 	{"ONLYBASH_DISABLE_SPAWN_SESSIONS", "", "no spawn_session or session_status tools (settings `spawnSessions: false` does the same)"},
 	{"ONLYBASH_MSG_FROM", "", "sender name `onlybash msg` gives (default \"a script\")"},
 	{"ONLYBASH_MODE", "", "initial autonomy mode (guided|adaptive|autonomous)"},

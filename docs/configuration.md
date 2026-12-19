@@ -99,6 +99,10 @@ a provider and in `permissions`: it is ignored.
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
+  "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
+  "remoteHosts": {                    // user/managed settings only: other OnlyBash servers runs may use
+    "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
+  },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
   },
@@ -366,6 +370,47 @@ Requests then go to `chatgpt.com/backend-api/codex/responses` with
 to sign in again.
 
 For ChatGPT subscriptions, `/model` uses the signed-in account’s live Codex catalog. It shows selectable models in provider priority order. Before you choose a model, a new conversation uses the highest-ranked visible model unless you set an explicit default. Enter in `/model` saves its provider and model together in your user settings for future conversations; Tab (or ctrl+s) applies it to this session only without changing the default. Explicit launch flags and higher-priority settings still apply. Two accounts can see different choices.
+
+## Remote hosts
+
+A run can start sessions on **another OnlyBash server** (a build box, a GPU
+machine) and follow them from here: `spawn_session {host: "box", …}`, the
+hub, `send_message`, `onlybash attach box:<name>`. Hosts are named in
+`remoteHosts`, in the **user** (or managed) settings only: a project's
+settings cannot point your agent at a server, so a cloned repository cannot
+either.
+
+```bash
+onlybash remote add box --url https://box.example.com:8443 --allow-spawn --max-sessions 3 \
+  --description "build box (x86_64, 32 cores)"
+onlybash remote login box        # the host's API token → ~/.onlybash/auth.json (0600)
+onlybash remote test box         # ✓ box: ready · version · machine · api 1
+onlybash remote list             # NAME URL STATUS VERSION MACHINE SPAWN RUNNING
+```
+
+| Field | Meaning |
+|---|---|
+| `url` | The host's API. `https://`, or `http://` only to this machine (an SSH tunnel: `ssh -L 18990:127.0.0.1:8080 box`, then `http://127.0.0.1:18990`). |
+| `token` / `tokenEnv` / `tokenHelper` | The host's API token (its `ONLYBASH_API_TOKEN`), inline, from a variable, or printed by a command; else `onlybash remote login`. First found wins. |
+| `caFile` | PEM bundle for a host whose certificate a private CA signs. |
+| `allowSpawn` | Runs may start sessions there (default `false`: listed, but `spawn_session` refuses it). |
+| `maxSessions` | Most sessions started from here running there at once (0: no limit). |
+| `defaultProjectDir` | Folder on the host when `spawn_session` names none. |
+| `description` | Shown to the model with the host's name. |
+| `ssh` | Reserved for SSH transport (PRD-013); such a host reads `ssh`. |
+
+The model sees a host's name, description and status, never its URL or
+token. On the host, `acceptRemoteSpawn: false` (or
+`ONLYBASH_REFUSE_REMOTE_SPAWN=1`) refuses every remote spawn; the
+requesting run is told why. A session started from elsewhere shows
+`↳ from <machine>` in the host's hub and `spawned_by.host` in its record.
+
+Locally each remote session is a **mirror** `box:<id>`: listed by `onlybash
+session list` (`@box`, with the host's status) and in the hub (`@box`
+badge, `⚠ unreachable: <reason>` while the host is down, the footer's
+`← 3 agents · 1 on box`). `onlybash rm box:<name>` forgets the mirror and
+leaves the session running there; `onlybash rm --on-host box:<name>`
+deletes it on the host too.
 
 ## The per-user daemon
 

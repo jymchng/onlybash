@@ -117,7 +117,17 @@ func sessionList(args []string, stdout, stderr io.Writer) int {
 		if s.SpawnedBy != nil {
 			from = s.SpawnedBy.SessionID
 		}
-		rows = append(rows, []string{s.ID, s.AgentID, string(s.Status), s.MachineID, from, formatTime(s.CreatedAt)})
+		status, machine := string(s.Status), s.MachineID
+		if s.Remote != nil {
+			// A session on another host: its state as the host reports it.
+			status, machine = s.Remote.Status, "@"+s.Remote.Host
+			if s.SpawnedBy != nil && from == "-" {
+				from = s.SpawnedBy.SessionID
+			}
+		} else if s.SpawnedBy != nil && s.SpawnedBy.Host != "" {
+			from = s.SpawnedBy.Host + ":" + s.SpawnedBy.SessionID
+		}
+		rows = append(rows, []string{s.ID, s.AgentID, status, machine, from, formatTime(s.CreatedAt)})
 	}
 	printTable(stdout, []string{"ID", "AGENT", "STATUS", "MACHINE", "SPAWNED BY", "CREATED"}, rows)
 	return exitOK

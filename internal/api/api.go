@@ -46,7 +46,15 @@ type Server struct {
 	modes      *runtime.Modes
 	goalCheck  GoalChecker
 	notes      *notificationHub
+	// controlSocket names a session's control socket (per-user daemon).
+	controlSocket func(sessionID string) (string, error)
+	// remote serves the remote-host routes (PRDs 011, 012). Optional.
+	remote RemoteHosts
 }
+
+// SetControlSocket makes GET /v1/sessions/{id} report the session's
+// control-socket address, or why the session has none.
+func (s *Server) SetControlSocket(fn func(sessionID string) (string, error)) { s.controlSocket = fn }
 
 // TaskExecutor launches a task in a session. It must return promptly after
 // recording the task as ACCEPTED; execution proceeds asynchronously.

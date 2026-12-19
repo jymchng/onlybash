@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -34,7 +35,8 @@ type recipient struct {
 	runtime.Recipient
 	agentID string
 	aliases []string
-	last    *core.Task // the session's newest task
+	last    *core.Task    // the session's newest task
+	mirror  *core.Session // a session on another host (PRD-012)
 }
 
 func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error) {
@@ -140,7 +142,69 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 		add("session", s.ID, name)
 		n++
 	}
+	// Sessions started on other hosts, by their mirrors here.
+	for _, s := range sessions {
+		if s.Remote == nil || seen[s.ID] {
+			continue
+		}
+		seen[s.ID] = true
+		state := "idle"
+		if st := s.Remote.Status; st == mirrorRunning || st == mirrorNeedsInput {
+			state = "busy"
+		}
+		name := s.Remote.Host + ":" + firstNonEmpty(s.Title, s.Remote.SessionID)
+		out = append(out, &recipient{
+			Recipient: runtime.Recipient{Name: name, Kind: "remote", SessionID: s.ID, State: state},
+			aliases:   []string{s.Remote.Host + ":" + s.Remote.SessionID},
+			mirror:    s,
+		})
+	}
 	return out, nil
+}
+
+// sendRemote forwards a message to a session on another host: into its
+// running turn, else as a new turn there. The text says the answer comes
+// back by itself (the turn's completion notice), so the remote session
+// does not try to reply with send_message, which cannot reach this host.
+func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string) (*runtime.Delivery, error) {
+	hub := m.exec.srv.remote
+	mirror := r.mirror
+	host := mirror.Remote.Host
+	c, _, err := hub.reg.Usable(ctx, host, false)
+	if err != nil {
+		return nil, err
+	}
+	machine := ""
+	if m.exec.srv.Config != nil {
+		machine = m.exec.srv.Config.MachineID
+	}
+	text := fmt.Sprintf("Message from %s (session %s on host %s). The answer you give in this turn goes back to the sender when the turn ends; there is no need to reply with send_message.\n\n%s",
+		m.senderName(ctx), m.session.ID, machine, message)
+	d := &runtime.Delivery{To: r.Name, SessionID: mirror.ID}
+	queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, "", text)
+	if err != nil {
+		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+	}
+	if queued {
+		d.Status = "queued"
+		hub.follow(host)
+		return d, nil
+	}
+	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
+	if err != nil {
+		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+	}
+	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true"}
+	if dir := mirror.Remote.ProjectDir; dir != "" {
+		meta[ProjectDirKey] = dir
+	}
+	ref, err := c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, "msg:"+randomHex(8))
+	if err != nil {
+		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+	}
+	d.Status, d.TaskID = "started", host+":"+ref.TaskID
+	hub.follow(host)
+	return d, nil
 }
 
 func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Delivery, error) {
@@ -161,6 +225,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 			return nil, fmt.Errorf("no agent called %q: there is no one to message yet", to)
 		}
 		return nil, fmt.Errorf("no agent called %q; you can message: %s", to, strings.Join(names, ", "))
+	}
+	if r.mirror != nil {
+		return m.sendRemote(ctx, r, message)
 	}
 	text := runtime.MessageText(m.senderName(ctx), m.session.ID, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}

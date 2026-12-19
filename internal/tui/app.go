@@ -66,11 +66,13 @@ type notifyEndMsg struct{ err error }
 
 // model is the Bubble Tea model for the chat client.
 type model struct {
-	opts   Options
-	styles *styles
-	width  int
-	height int
-	plain  bool
+	// sockets caches each session's control-socket address for /status.
+	sockets map[string]string
+	opts    Options
+	styles  *styles
+	width   int
+	height  int
+	plain   bool
 
 	input   textinput.Model
 	history []string // committed transcript blocks
@@ -218,7 +220,9 @@ type model struct {
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	commandStart  time.Time
-	agents        int // live session count for the footer badge
+	agents        int    // live session count for the footer badge
+	remoteAgents  int    // of those, sessions on other hosts
+	remoteHost    string // their host, when they share one
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
@@ -1217,6 +1221,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case agentHubLoadedMsg:
 		if msg.err == nil {
 			m.agents = liveSessionCount(msg.sessions) // badge and hub agree
+			m.remoteAgents, m.remoteHost = liveRemoteCount(msg.sessions)
 		}
 		if msg.refresh && m.overlay == nil {
 			return m, nil // a background count refresh
@@ -1260,6 +1265,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleEvent(msg.ev)
 
+	case sessionSocketMsg:
+		if m.sockets == nil {
+			m.sockets = map[string]string{}
+		}
+		m.sockets[msg.session] = msg.addr
+		return m, nil
 	case resultMsg:
 		if msg.final != nil && msg.final.TaskID != "" && msg.final.TaskID != m.taskID {
 			return m, nil
@@ -2142,6 +2153,8 @@ func (m model) layout() (string, []footerSpan) {
 			Cost:       m.cost,
 			CtxPercent: m.ctxPercent,
 			Agents:     m.agents,
+			Remote:     m.remoteAgents,
+			RemoteHost: m.remoteHost,
 			Running:    m.running,
 			Manage:     panel != "" && !m.panelFocus,
 			EscToStop:  viewed != nil && viewed.live() && viewed.TaskID != "",

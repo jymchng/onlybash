@@ -42,6 +42,7 @@ func (s *Server) mountRoutes(r chi.Router) {
 	s.mountApprovalRoutes(r)
 	s.mountArtifactRoutes(r)
 	s.mountFabricRoutes(r)
+	s.mountRemoteRoutes(r)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -66,11 +67,18 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
+	machine := ""
+	if s.deps.Config != nil {
+		machine = s.deps.Config.MachineID
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"version":   s.deps.Version,
-		"provider":  s.deps.Provider,
-		"runtime":   "freehand",
-		"transport": transportName(s.deps),
+		"version":      s.deps.Version,
+		"provider":     s.deps.Provider,
+		"runtime":      "freehand",
+		"transport":    transportName(s.deps),
+		"api_version":  APIVersion,
+		"machine_id":   machine,
+		"capabilities": Capabilities,
 	})
 }
 

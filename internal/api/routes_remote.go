@@ -1,0 +1,91 @@
+package api
+
+import (
+	"context"
+	"io"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+)
+
+// APIVersion is the integer GET /v1/runtime/info reports, so another
+// OnlyBash host can tell whether it speaks a compatible API (PRD-011).
+const APIVersion = 1
+
+// Capabilities are what GET /v1/runtime/info says this server offers.
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles"}
+
+// maxBundleBytes caps POST /v1/remote/bundles (PRD-012).
+const maxBundleBytes = 200 << 20
+
+// RemoteHosts serves the remote-host routes: the hosts this daemon may
+// reach (PRD-011), the proxy to them (PRD-015), and the endpoints another
+// host calls to start a session here (PRD-012).
+type RemoteHosts interface {
+	// Hosts lists the configured hosts with their status, no secrets.
+	Hosts(ctx context.Context) any
+	// Proxy forwards r to host's API at path (which starts with /v1/).
+	Proxy(w http.ResponseWriter, r *http.Request, host, path string)
+	// AcceptSpawn starts a session here for another host.
+	AcceptSpawn(ctx context.Context, body []byte, idempotencyKey string) (any, error)
+	// AcceptBundle stores a git bundle and returns its id.
+	AcceptBundle(ctx context.Context, body io.Reader) (string, error)
+	// DeleteOnHost deletes a mirrored session on its host as well.
+	DeleteOnHost(ctx context.Context, mirrorID string) error
+}
+
+// SetRemoteHosts installs the remote-host routes' collaborator.
+func (s *Server) SetRemoteHosts(r RemoteHosts) { s.remote = r }
+
+// NewError is an API error with an HTTP status, for collaborators that
+// answer through these routes.
+func NewError(status int, code, msg string) error {
+	return &apiError{Status: status, Code: code, Message: msg}
+}
+
+func (s *Server) mountRemoteRoutes(r chi.Router) {
+	r.Get("/remote/hosts", func(w http.ResponseWriter, r *http.Request) {
+		if s.remote == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"hosts": []any{}})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"hosts": s.remote.Hosts(r.Context())})
+	})
+	r.HandleFunc("/remote/hosts/{host}/*", func(w http.ResponseWriter, r *http.Request) {
+		if s.remote == nil {
+			respondError(w, r, errNotFound("remote host"))
+			return
+		}
+		s.remote.Proxy(w, r, chi.URLParam(r, "host"), "/"+chi.URLParam(r, "*"))
+	})
+	r.Post("/remote/spawn", func(w http.ResponseWriter, r *http.Request) {
+		if s.remote == nil {
+			respondError(w, r, NewError(http.StatusForbidden, "spawn_refused", "this server does not accept spawned sessions"))
+			return
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		if err != nil {
+			respondError(w, r, errBadRequest("read body: "+err.Error()))
+			return
+		}
+		out, err := s.remote.AcceptSpawn(r.Context(), body, r.Header.Get("Idempotency-Key"))
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, out)
+	})
+	r.Post("/remote/bundles", func(w http.ResponseWriter, r *http.Request) {
+		if s.remote == nil {
+			respondError(w, r, NewError(http.StatusForbidden, "spawn_refused", "this server does not accept bundles"))
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxBundleBytes)
+		id, err := s.remote.AcceptBundle(r.Context(), r.Body)
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]string{"bundle_id": id})
+	})
+}
