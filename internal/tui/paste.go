@@ -35,6 +35,11 @@ func (m model) composedInput() string {
 	if tail := strings.TrimSpace(m.input.Value()); tail != "" {
 		parts = append(parts, tail)
 	}
+	for _, line := range m.pasteTail {
+		if strings.TrimSpace(line) != "" {
+			parts = append(parts, line)
+		}
+	}
 	return strings.Join(parts, "\n")
 }
 
@@ -43,19 +48,19 @@ func (m model) composedInput() string {
 func (m model) inputLines() []string {
 	lines := append([]string{}, m.pasteHead...)
 	lines = append(lines, m.input.Value())
-	return lines
+	return append(lines, m.pasteTail...)
 }
 
 // toggleDraftStash keeps the editable tail separate from completed paste rows.
 func (m *model) toggleDraftStash() {
-	if len(m.pasteHead) > 0 || m.input.Value() != "" {
+	if len(m.pasteHead) > 0 || len(m.pasteTail) > 0 || m.input.Value() != "" {
 		m.stashedDraft = m.inputLines()
 		m.stashCursor = m.input.Position()
 		m.stashedShell = m.shellMode
 		if m.shellMode {
 			m.leaveShellMode()
 		}
-		m.pasteHead = nil
+		m.pasteHead, m.pasteTail = nil, nil
 		m.input.Reset()
 		m.menuOpen, m.mentionOpen = false, false
 	} else if rows := m.stashedDraft; len(rows) > 0 {
@@ -160,6 +165,15 @@ func (m *model) expandPaste(text string) bool {
 			return true
 		}
 	}
+	for i, row := range m.pasteTail {
+		if loc := match(row); loc != nil {
+			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
+			tail := append([]string{}, m.pasteTail[:i]...)
+			tail = append(tail, rows...)
+			m.pasteTail = append(tail, m.pasteTail[i+1:]...)
+			return true
+		}
+	}
 	if v := m.input.Value(); match(v) != nil {
 		loc := match(v)
 		m.setLiveLine(v[:loc[0]]+text, v[loc[1]:])
@@ -228,6 +242,98 @@ func (m *model) pasteTokenKey(key string) bool {
 // setComposed puts a whole prompt, line breaks and all, back in the input
 // (history recall): the earlier lines go to pasteHead.
 func (m *model) setComposed(text string) {
-	m.pasteHead = nil
+	m.pasteHead, m.pasteTail = nil, nil
 	m.setLiveLine(normalizePaste(text), "")
+}
+
+// rowUp moves the cursor to the line above in a prompt of several lines,
+// keeping its column where the line is long enough (Claude Code's ↑). It
+// reports false on the first line, where ↑ recalls history.
+func (m *model) rowUp() bool {
+	if len(m.pasteHead) == 0 {
+		return false
+	}
+	col := m.input.Position()
+	m.pasteTail = append([]string{m.input.Value()}, m.pasteTail...)
+	m.editRow(m.popHead(), col)
+	return true
+}
+
+// rowDown moves the cursor to the line below; false on the last line.
+func (m *model) rowDown() bool {
+	if len(m.pasteTail) == 0 {
+		return false
+	}
+	col := m.input.Position()
+	m.pasteHead = append(m.pasteHead, m.input.Value())
+	next := m.pasteTail[0]
+	m.pasteTail = m.pasteTail[1:]
+	m.editRow(next, col)
+	return true
+}
+
+func (m *model) popHead() string {
+	last := m.pasteHead[len(m.pasteHead)-1]
+	m.pasteHead = m.pasteHead[:len(m.pasteHead)-1]
+	return last
+}
+
+// editRow makes line the row being edited, with the cursor at col (or its
+// end when shorter). The row is set with the width limit lifted, so a line
+// that came from a paste is never cut.
+func (m *model) editRow(line string, col int) {
+	if n := utf8.RuneCountInString(line); n > m.input.CharLimit && m.input.CharLimit > 0 {
+		m.input.CharLimit = n
+	}
+	m.input.SetValue(line)
+	m.input.SetCursor(min(col, utf8.RuneCountInString(line)))
+}
+
+// rowKey edits across the lines of a prompt as Claude Code does: ctrl+j
+// breaks the line at the cursor; backspace at a line's start joins it to the
+// line above, delete at its end joins the line below; ← at a line's start
+// goes to the end of the line above, → at its end to the start of the next.
+func (m *model) rowKey(key string) bool {
+	v := m.input.Value()
+	pos, n := m.input.Position(), utf8.RuneCountInString(v)
+	switch key {
+	case "ctrl+j":
+		rs := []rune(v)
+		m.setLiveLine(string(rs[:pos])+"\n", string(rs[pos:]))
+		return true
+	case "backspace":
+		if pos != 0 || len(m.pasteHead) == 0 {
+			return false
+		}
+		prev := m.popHead()
+		m.editRow(prev+v, utf8.RuneCountInString(prev))
+		return true
+	case "delete":
+		if pos != n || len(m.pasteTail) == 0 {
+			return false
+		}
+		next := m.pasteTail[0]
+		m.pasteTail = m.pasteTail[1:]
+		m.editRow(v+next, pos)
+		return true
+	case "left":
+		if pos != 0 || len(m.pasteHead) == 0 {
+			return false
+		}
+		m.pasteTail = append([]string{v}, m.pasteTail...)
+		prev := m.popHead()
+		m.editRow(prev, utf8.RuneCountInString(prev))
+		return true
+	case "right":
+		if pos != n || len(m.pasteTail) == 0 {
+			return false
+		}
+		return m.rowDown() && m.setCursor0()
+	}
+	return false
+}
+
+func (m *model) setCursor0() bool {
+	m.input.SetCursor(0)
+	return true
 }

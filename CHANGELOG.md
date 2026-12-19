@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Fixed: a prompt of several lines can be edited across its lines, as in Claude Code (P111).** Backspace stopped at the start of the last line of a multi-line paste, and the lines above could not be reached. Now Backspace and Delete join lines, `Ctrl+J` breaks a line, `←`/`→` cross line ends, and `↑`/`↓` move between lines keeping the column (history on the first line). Measured against Claude Code 2.1.353 with the same keys; test `TestMultilinePromptEditsLikeClaudeCode`.
+
 ## [0.8.112] - 2026-12-19
 
 - **PRDs for spawning local and remote sessions from tool calls (P109, P110).** `docs/prds/008`–`016`: a study of v0.8.111 and Claude Code 2.1.353 (gaps G1–G8), then `spawn_session` (local), lineage and completion notices with `session_status`, remote hosts, remote spawning with event mirroring, SSH bootstrap, fabric inbox execution, the client surface, and a verification plan (two-server harness, scenarios S1–S13). Spawned sessions are independent of the sessions that spawned them (their own permission mode, settings, budget and lifecycle). Research notes `research/claude-code-agent-ux/session-spawning-tools.md`, `research/claude-code-cli/2.1.353-help.txt`. Docs only.

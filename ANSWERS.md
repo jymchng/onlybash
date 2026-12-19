@@ -240,3 +240,9 @@ routing to it was verified. Guide:
 **Asked:** "Ctrl+C on a prompt with text in it gets OnlyBash ready to exit. Claude Code clears the prompt instead. Align with claude code then commit and push"
 
 **Answer:** It now behaves as in Claude Code 2.1.353, measured live. Ctrl+C on an idle prompt with text clears it and saves the text to ↑ history. The footer shows `ctrl+c again to exit`, and a second ctrl+c then quits. While a turn runs, ctrl+c stops the turn and keeps your draft. Requirement P108.
+
+## 2026-12-19 — Backspace stops at a pasted line; ctrl+j does nothing
+
+**Asked:** "I pasted [two lines] … But i can only backspace until [the start of the second line]. Ctrl J doesnt work too."
+
+**Answer:** The earlier lines of a multi-line prompt were fixed rows that no key could reach. Now the prompt is edited as in Claude Code 2.1.353, checked with the same keys in both. Backspace at a line's start joins it to the line above, and Delete at the end joins the next. Ctrl+J breaks the line. ←/→ cross line ends. ↑/↓ move between lines; on the first line ↑ recalls history. Requirement P111.

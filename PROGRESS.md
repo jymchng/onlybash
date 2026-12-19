@@ -762,3 +762,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Wrote `docs/prds/008`–`017` and indexed them in `docs/prds/README.md` with a landing order.
 - P110: removed the safety PRD (015) at the owner's request; spawned sessions are independent of their spawners (own mode, settings, budget, lifecycle). The series is now 008–016 (client surface 015, verification 016).
 - Open: implementing 009–016 (none started).
+
+### 2026-12-19 — P111: editing a prompt of several lines
+
+- Owner report: after pasting two lines, backspace stopped at the start of the second line; ctrl+j did nothing.
+- Cause: the prompt's earlier lines were fixed rows above a single-line text input (`pasteHead`); no key could reach them, and ctrl+j was not bound.
+- Claude Code 2.1.353, measured in tmux with the same keys: backspace joins lines; ctrl+j inserts a line break; ↑/↓ move a line keeping the column; ← at line start goes to the end of the previous line; Home/End act per line; ↑ on the first line recalls history and ↓ returns the draft.
+- Change: the edited row can be any line. Rows below it are kept in `pasteTail` and rendered under it. `rowUp`, `rowDown` and `rowKey` in `internal/tui/paste.go` handle the moves, joins and ctrl+j. History keeps every line of the draft. The ↓ panel focus needs an empty prompt with no rows above.
+- Evidence: `TestMultilinePromptEditsLikeClaudeCode` replays the Claude Code key sequence and gets the same text. Also `TestUpOnFirstLineRecallsHistory` and `TestRowsBelowAreSentAndRendered`. The live OnlyBash run with the owner's paste matches Claude Code at every step (`research/claude-code-agent-ux/screenshots/multiline-onlybash.txt`). `go test -race ./internal/tui` passes.
+- Open: lines longer than the terminal are not soft-wrapped while they are not the edited one (they were not before either).

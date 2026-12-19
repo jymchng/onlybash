@@ -155,3 +155,7 @@ The same as in Claude Code: nothing is sent until you press Enter. Short text (u
 ## What does Ctrl+C do with text in the prompt?
 
 When no turn is running, it clears the prompt, as Claude Code does; `↑` brings the text back. The footer then says `ctrl+c again to exit`, and a second Ctrl+C within two seconds quits. While a turn runs, Ctrl+C stops the turn and leaves your draft in the prompt.
+
+## How do I edit a prompt that has several lines?
+
+As in Claude Code. `Ctrl+J` starts a new line. Backspace at the start of a line joins it to the line above. `↑`/`↓` move between lines, and `←`/`→` cross from one line to the next. `↑` on the first line shows earlier prompts, and `↓` brings your draft back. Enter sends all the lines.
