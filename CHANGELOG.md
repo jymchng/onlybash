@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.117] - 2026-12-19
+
 ### Added
 
 - **Remote hosts over SSH** (wave 3, PRD-013).
