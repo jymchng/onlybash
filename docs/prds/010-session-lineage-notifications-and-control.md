@@ -1,6 +1,6 @@
 # PRD-010: Lineage, completion notices and control of spawned sessions
 
-Status: proposed · Depends on: 009 · Enables: 012, 014, 016
+Status: proposed · Depends on: 009 · Enables: 012, 014, 015
 
 ## Problem
 
@@ -13,6 +13,11 @@ it. Nothing records who spawned what, so cleanup, audit and the hub cannot
 group them.
 
 ## Goal
+
+Spawned sessions stay independent (PRD-008, principles): nothing here makes
+a spawned session's behaviour depend on its spawner. Lineage is a record;
+notices and control are things the spawner can do, not constraints on the
+spawned session.
 
 The spawner (a) gets one notice when a spawned session's turn ends, with
 its outcome and final answer; (b) can read a session's status and recent
@@ -76,7 +81,7 @@ session records its lineage in the store.
      `conversationID`).
 
    Scope rule: a run may read or stop only sessions spawned by its own
-   conversation, unless the person approves (PRD-015's approval gate).
+   conversation.
 4. **Cleanup.** Deleting a session (`DELETE /v1/sessions/{id}`) leaves the
    sessions it spawned alone (they are independent conversations) but clears
    their pending notices to it. `onlybash rm` on a spawner lists its

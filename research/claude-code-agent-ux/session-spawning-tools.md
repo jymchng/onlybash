@@ -3,7 +3,7 @@
 Observed 2026-12-19 from a live Claude Code 2.1.353 session (the tools it
 offered the model, cross-session messages it delivered) and from
 `claude --help` (raw capture: `research/claude-code-cli/2.1.353-help.txt`).
-Evidence for PRD-008…017 (`docs/prds/`).
+Evidence for PRD-008…016 (`docs/prds/`).
 
 ## CLI: where sessions run
 

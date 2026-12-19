@@ -1,6 +1,6 @@
-# PRD-016: Client surface for spawned sessions — TUI, agents hub, CLI
+# PRD-015: Client surface for spawned sessions — TUI, agents hub, CLI
 
-Status: proposed · Depends on: 009, 010, 012 · Enables: 017's live run
+Status: proposed · Depends on: 009, 010, 012 · Enables: 016's live run
 
 ## Problem
 
@@ -54,7 +54,7 @@ is on.
    `attach`, `logs`, `stop`, `rm` accept `<host>:<name|id>`;
    `onlybash remote …` from 011.
 5. **Forwarded approvals.** When a remote host has `forwardApprovals: true`
-   (015 §9), the follower (012) mirrors that session's pending approvals and
+   (012 §6), the follower mirrors that session's pending approvals and
    questions; the TUI shows them like a background session's prompt, naming
    the host; the answer goes back through
    `POST /v1/approvals/{id}/decision` on the host.
@@ -81,7 +81,7 @@ follows `docs/tui.md` and P36's parity rule; captures go to
 ## Risks
 
 * **Proxy as an attack surface:** the proxy routes require the local
-  control key and use the host's scoped token (015); they never expose the
+  control key and use the host's token (011); they never expose the
   token to the client.
 * **Hub clutter:** spawned sessions collapse under their spawner by default.
 

@@ -1,6 +1,6 @@
 # PRD-008: Spawning local and remote sessions from tool calls — study and map
 
-Status: proposed · Depends on: — · Enables: 009–017
+Status: proposed · Depends on: — · Enables: 009–015
 
 ## Question
 
@@ -50,13 +50,9 @@ peer's request is checked against the receiver's own policy.
    the API; there is no SSH bootstrap or tunnel.
 6. **G6 — the fabric does not act on inbox messages.** Cluster deployments
    cannot hand work to a session on another machine.
-7. **G7 — no safety envelope for spawned sessions.** A top-level session
-   created by a tool must not widen permissions, escape budgets, multiply
-   without bound, or carry the spawner's credentials; the single API token
-   has no scopes.
-8. **G8 — no client surface.** The TUI renders no spawn call, the hub has no
+7. **G7 — no client surface.** The TUI renders no spawn call, the hub has no
    host column, and `agents`/`attach` cannot reach a remote session.
-9. **G9 — no end-to-end proof.** Two servers in one process, an SSH stub and
+8. **G8 — no end-to-end proof.** Two servers in one process, an SSH stub and
    a live tmux run are needed to show it works.
 
 ## PRD map
@@ -69,12 +65,11 @@ peer's request is checked against the receiver's own policy.
 | [012](012-remote-session-spawning-and-mirroring.md) | `spawn_session` with `host`, event mirroring, message forwarding, remote workspaces | G4 | 009, 010, 011 |
 | [013](013-ssh-remote-bootstrap.md) | Remote hosts over SSH: install/start the daemon, tunnel the API | G5 | 011 |
 | [014](014-fabric-inbox-execution.md) | Fabric inbox consumer: act on `task.submit` / delegation over NATS, signed envelopes | G6 | 010 |
-| [015](015-spawned-session-safety.md) | Permissions, budgets, limits, approvals, scoped tokens, audit | G7 | 009 (lands with 009/012) |
-| [016](016-session-spawning-client-surface.md) | TUI rendering, hub host column, `agents`/`attach`/`logs` for remote sessions | G8 | 009, 010, 012 |
-| [017](017-session-spawning-verification.md) | Two-server harness, SSH stub, e2e scenarios, live evidence, parity gate | G9 | all |
+| [015](015-session-spawning-client-surface.md) | TUI rendering, hub host column, `agents`/`attach`/`logs` for remote sessions | G7 | 009, 010, 012 |
+| [016](016-session-spawning-verification.md) | Two-server harness, SSH stub, e2e scenarios, live evidence, parity gate | G8 | all |
 
-Landing order: **009 + 015 (local part) → 010 → 016 (local part) → 011 →
-012 + 015 (remote part) → 016 (remote part) → 013 → 014 → 017** (017's
+Landing order: **009 → 010 → 015 (local part) → 011 → 012 → 015 (remote
+part) → 013 → 014 → 016** (016's
 tests land with each PRD; its live run closes the series).
 
 ## Principles that hold for every PRD
@@ -82,9 +77,12 @@ tests land with each PRD; its live run closes the series).
 * **No prescribed workflow.** The tools describe what they do; nothing in a
   prompt tells the model when to spawn. Limits live in settings, budgets,
   sandboxes and approvals (`AGENTS.md`).
-* **Delegation only narrows.** A spawned session never gets wider
-  permissions, more budget or the spawner's credentials
-  (`docs/ARCHITECTURE.md`, "Delegation only narrows").
+* **Spawned sessions are independent.** A spawned session takes nothing
+  from the session that spawned it: its permission mode, settings, budget
+  and lifecycle are its own, exactly as for a session started with
+  `onlybash --bg` in that folder. Stopping, deleting or changing the mode of
+  the spawner never affects it. Lineage (010) is a record, not a
+  dependency.
 * **Store-owned state.** Lineage, status and results are store records, never
   read back from a transcript.
 * **Idempotent spawns.** A spawn claims an idempotency key derived from the

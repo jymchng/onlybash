@@ -1,6 +1,6 @@
 # PRD-011: Remote hosts — naming, reaching and trusting other OnlyBash servers
 
-Status: proposed · Depends on: — · Enables: 012, 013, 016
+Status: proposed · Depends on: — · Enables: 012, 013, 015
 
 ## Problem
 
@@ -68,7 +68,7 @@ enter a transcript, a prompt or a tool result.
    --url …` (writes user settings). `--server` keeps working for one-off
    commands.
 6. **API for clients.** `GET /v1/remote/hosts` returns the same listing as
-   the CLI (no secrets), so the TUI and hub can show hosts (016).
+   the CLI (no secrets), so the TUI and hub can show hosts (015).
 
 ## Public surface
 

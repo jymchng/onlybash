@@ -1,6 +1,6 @@
 # PRD-012: Spawning sessions on a remote host, and mirroring them locally
 
-Status: proposed · Depends on: 009, 010, 011 · Enables: 016, 017
+Status: proposed · Depends on: 009, 010, 011 · Enables: 015, 016
 
 ## Problem
 
@@ -75,9 +75,9 @@ server stays the source of truth for the remote session.
 6. **Remote side marking.** The remote session's `spawned_by` (010) holds
    `{host: "<caller's machine_id>", session_id, task_id}`, so the remote
    hub shows that it was spawned from elsewhere. The remote server applies
-   its own permission rules and approval routing (015): prompts that need a
+   its own permission rules and approval routing: prompts that need a
    person are answered on the remote side or, if the remote setting
-   `forwardApprovals` is on, mirrored to the spawner's person (016).
+   `forwardApprovals` is on, mirrored to the spawner's person (015).
 7. **Failure behaviour.** Host unreachable at spawn → tool error naming the
    host and reason, no local record. Host lost after spawn → mirror status
    `unreachable`, `session_status` says so; the remote session keeps
@@ -86,7 +86,7 @@ server stays the source of truth for the remote session.
 ## Public surface
 
 * Remote server: `POST /v1/remote/spawn`, `POST /v1/remote/bundles`
-  (both require the `spawn` scope, 015).
+  (authenticated with the host's token, 011).
 * `spawn_session.host`, `spawn_session.workspace`.
 * Local: mirrored ids `<host>:<id>` accepted by `send_message`,
   `session_status`, `GET /v1/sessions/{id}` (served from the mirror plus a
@@ -104,8 +104,8 @@ the new endpoints is refused by the handshake (011).
 ## Risks
 
 * **Data leaving the machine.** Only what the spawn names: the prompt and,
-  with `from_local`, a git bundle. Both are shown in the tool call and
-  gated by permissions (015: a remote spawn is an `ask` action by default).
+  with `from_local`, a git bundle. Both are shown in the tool call; a host
+  accepts spawns only with `allowSpawn` (011).
 * **Event stream load.** One stream per host; filters by session ids.
 * **Orphans** when the local daemon is gone for good: the remote session is
   an ordinary session there; the remote person can see and stop it.
@@ -132,4 +132,4 @@ On one machine, two daemons with different homes and tokens; the first has
 `remoteHosts.box` → the second. A TUI turn spawns a session on `box` that
 runs `go test ./...` in a cloned repository; the first daemon's hub shows
 `box:<name>` running, then a completion notice arrives in the conversation;
-`onlybash attach box:<name>` shows its transcript (016). Evidence saved.
+`onlybash attach box:<name>` shows its transcript (015). Evidence saved.

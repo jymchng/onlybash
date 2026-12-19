@@ -1,6 +1,6 @@
 # PRD-009: `spawn_session` — start a top-level local session from a tool call
 
-Status: proposed · Depends on: — · Enables: 010, 012, 016
+Status: proposed · Depends on: — · Enables: 010, 012, 015
 
 ## Problem
 
@@ -41,7 +41,7 @@ conversation.
        ProjectDir     string // absolute or relative to the run's workspace; default: the run's project dir
        Model          string // optional; "provider/model" or a model the provider offers
        Effort         string // optional: low…max
-       PermissionMode string // optional; never wider than the spawner's (PRD-015)
+       PermissionMode string // optional; default: the project's default mode, as for any new session
        Isolation      string // "worktree" | "none" (default: none; a project folder is the session's own)
        Host           string // "" = this daemon (remote: PRD-012)
        ToolCallID     string // idempotency
@@ -56,11 +56,13 @@ conversation.
 
 2. **Server implementation** (`internal/server/spawner.go`): the same steps
    the CLI takes, through the store and executor rather than HTTP:
-   resolve the agent (the spawner's agent, with `Model`/`Provider` replaced
-   when given), create a project session (`Workspace` = resolved
+   resolve the agent the way `onlybash --bg` does for that folder (the
+   daemon's default agent, with `Model`/`Provider` replaced when given;
+   nothing is copied from the spawner), create a project session (`Workspace` = resolved
    `ProjectDir`, `Background: true`, `Title` = `Name`), create the first
-   task `ACCEPTED` with `project_dir`, `prompt_user` (when the spawner's
-   person can answer prompts) and `spawned_by_session` /
+   task `ACCEPTED` with `project_dir`, `interactive` (its prompts reach the
+   person through the hub, as for any background session) and
+   `spawned_by_session` /
    `spawned_by_task` / `spawned_by_tool_call` metadata, then
    `Executor.Run(context.Background(), task.ID)`.
    * **No `parent_task_id`.** The spawned session is a new conversation:
@@ -72,15 +74,15 @@ conversation.
      created (looked up by the `spawned_by_tool_call` metadata).
    * **Project folder.** Resolve relative to the run's project dir; require
      that it exists and is a directory (no implicit `mkdir`); `~` expands.
-     A folder outside the spawner's sandbox root is allowed only under the
-     permission rules of PRD-015 (it is a new sandbox root for the new
-     session, like `--add-dir`).
+     The folder becomes the new session's own sandbox root, as
+     `onlybash --bg` run there would make it; the spawner's root, allow
+     rules and `--add-dir` grants do not apply to it.
    * **Worktree.** `isolation: "worktree"` reuses `addWorktree`
      (`server/worktree.go`) on the target project and records
      `worktree`/`worktree_branch` like a subagent's.
 3. **Events.** The spawner's task records `session.spawned`
    `{session_id, task_id, name, host, project_dir, tool_call_id}` so
-   clients render it (016) and audit sees it.
+   clients render it (015) and audit sees it.
 4. **Result to the model.** `{"session_id","task_id","name","host":"local",
    "project_dir","status":"started","attach":"onlybash attach <name|id>"}`.
    The model talks to it with `send_message` (the new session appears in
@@ -109,8 +111,8 @@ Matches Claude Code's `--bg` session (listed by `agents`, opened by
 
 ## Risks
 
-* **Runaway spawning.** Bounded by PRD-015 (per-conversation and per-daemon
-  caps, depth limit for sessions that spawn sessions).
+* **Runaway spawning.** Every spawned session is visible in the agents hub
+  and can be stopped there; `spawnSessions: false` removes the tool.
 * **Executor serialisation.** One engine per session already (executor
   comment at `engine.Run`); a spawned session gets its own.
 * **Model confusion between `task` and `spawn_session`.** Mitigated by the

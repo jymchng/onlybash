@@ -1,6 +1,6 @@
-# PRD-017: Verification of session spawning — harnesses, scenarios, live evidence, gates
+# PRD-016: Verification of session spawning — harnesses, scenarios, live evidence, gates
 
-Status: proposed · Depends on: 009–016 (its tests land with each) · Closes the series
+Status: proposed · Depends on: 009–015 (its tests land with each) · Closes the series
 
 ## Problem
 
@@ -14,7 +14,7 @@ live with tmux and saved (`evidence/`, P73's practice).
 
 ## Goal
 
-A reusable harness and a fixed scenario suite that prove PRD-009…016
+A reusable harness and a fixed scenario suite that prove PRD-009…015
 end to end, runnable in `go test ./...` (no network), plus one recorded live
 run, and CI gates that keep them green.
 
@@ -41,16 +41,16 @@ run, and CI gates that keep them green.
    | S1 | Local spawn → runs → hub lists → notice to spawner | 009, 010 |
    | S2 | Retried tool call → one session | 009 |
    | S3 | Spawned session sends its own session id; its subagents send its id | 009, P103/P105 |
-   | S4 | `session_status` status/output/stop/list; foreign session refused | 010, 015 |
-   | S5 | Plan mode refuses; manual asks; narrowing refuses bypass; cap 8 under 20 parallel calls; depth 2 | 015 |
+   | S4 | `session_status` status/output/stop/list; foreign session refused | 010 |
+   | S5 | Spawned session keeps its own mode when the spawner's mode changes, and keeps running when the spawner is stopped or deleted | 009, 010 |
    | S6 | Remote spawn on B with git workspace → follower notice on A; B has `spawned_by.host` = A | 011, 012 |
    | S7 | B drops mid-turn → mirror `unreachable` → B restored → one notice, no duplicate | 012 |
    | S8 | `send_message` A → B running and idle; reply returns as a notice, not a turn | 012, 010 |
-   | S9 | No A secret (provider key, token, settings) appears in any request B receives | 012, 015 |
-   | S10 | Read-only token on B refuses spawn with 403 `spawn` | 015 |
+   | S9 | No A secret (provider key, token, settings) appears in any request B receives | 012 |
+   | S10 | B without `allowSpawn` refuses the spawn; A reports the host's reason | 011, 012 |
    | S11 | SSH host: bootstrap, tunnel, spawn, idle close | 013 |
    | S12 | Fabric: delegation request to B's machine inbox → accepted → completed → notice; replay ignored; unsigned refused | 014 |
-   | S13 | Attach to B's session through A's proxy; forwarded approval answered on A | 016 |
+   | S13 | Attach to B's session through A's proxy; forwarded approval answered on A | 015 |
 5. **Live run** (manual, recorded once the series lands): two daemons with
    different homes on one machine, a real provider, tmux; steps from each
    PRD's Acceptance; captures under `evidence/` with the commands used;
@@ -59,8 +59,9 @@ run, and CI gates that keep them green.
 6. **Gates.**
    * The scenario suite is part of `go test ./...` (fast: fake providers,
      loopback only; budget < 20 s total under `-race`).
-   * A mutation check per safety rule (015): removing mode narrowing, the
-     cap or the scope check makes S5/S10 fail (documented in the PR).
+   * A mutation check per key rule: copying the spawner's mode into the
+     spawned session makes S5 fail; removing the follower's dedup makes S7
+     fail (documented in the PR).
    * `docs/api.md`, `docs/protocol.md`, `docs/configuration.md`,
      `docs/tui.md` and the guide are updated in the PR that changes them;
      `REQUIREMENTS.md`/`PROGRESS.md` record each PRD's landing.
@@ -81,4 +82,4 @@ None beyond test helpers and docs.
 
 All thirteen scenarios pass in CI on `main`; the live run's evidence file
 lists each PRD's acceptance step with its capture; `docs/prds/README.md`
-marks 008–017 ✅ as they land.
+marks 008–016 ✅ as they land.

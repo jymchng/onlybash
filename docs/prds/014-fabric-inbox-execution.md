@@ -61,11 +61,11 @@ authenticated.
    rotate). Consumers reject unsigned or badly signed envelopes and
    envelopes whose `source.machine_id` is not in the registry.
    `POST /v1/fabric/messages` signs on behalf of the API caller (who is
-   already authenticated, with the `fabric` scope, 015) and records the
+   already authenticated) and records the
    caller in the envelope (`source.principal`).
 5. **Authorisation.** A machine accepts `task.delegation.request` only when
-   its settings allow it (`fabric.acceptSpawn: true`, default false) and the
-   requested permission mode passes PRD-015's rules; hop count is capped
+   its settings allow it (`fabric.acceptSpawn: true`, default false); hop
+   count is capped
    (16, existing).
 6. **Tool reach.** With the consumer in place, `spawn_session(host:
    "<machine_id>")` on a clustered server can use the fabric instead of HTTP
