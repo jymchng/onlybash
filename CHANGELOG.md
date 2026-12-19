@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.114] - 2026-12-19
+
 - **Every session has a control socket (P112).** The per-user daemon gives each session a Unix domain socket at `$XDG_RUNTIME_DIR/onlybash/<session>.sock` (or `/tmp/onlybash-socks-<uid>/`), so Codex, Claude Code, other OnlyBash sessions and scripts can talk to it directly. Only the same user can connect: 0600 socket, 0700 folder, and a peer-uid check on Linux. The protocol is newline-delimited JSON with `send` (optionally waiting for the answer), `status` and `ping`; a plain text line is also a message. New `onlybash msg <session> "…" [--wait] [--status]` and `onlybash sockets`. `send_message` accepts `to="uds:/path.sock"` and sends its own socket as `reply_to`. The model is told its address (`Control socket: uds:…`), and messages arrive framed as `<cross-session-message from=… from-name=…>`. Docs: `docs/control-socket.md`.
 - **Fixed: messages from other agents now show in an open TUI.** With push notifications on, the TUI never checked its inbox, so a `send_message` to an idle session ran unseen. A turn that ended between two checks was missed too. Both now show in the conversation.
 
