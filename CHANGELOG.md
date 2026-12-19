@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.115] - 2026-12-19
+
 - **PRDs for `/goal-flow` (P113).** `docs/prds/017-goal-flow-study.md` studies agenthicc's hallmark `goal_flow` workflow. Its DAG runs clarify → decide goals → implement and verify each goal (back to implement while verification fails) → summarize. A phase moves only when its tool call succeeds, the model edits the goal list with `append_goal`/`insert_goal`, and postpone/skip/bring-forward/delete wait for a safe point when they hit the active goal. The study also covers checkpoints, attempt budgets and the give-up question. PRDs 018–027 bring this to OnlyBash in four waves: the driver and runtime turn tools, the state machine and transition tools, the goal list and its CRUD, phase controls, persistence and resume, attempts, the API and events, the TUI, the CLI and settings, and verification. No runtime behaviour changed.
 - **Session-spawning PRDs in waves (P114).** PRDs 008–016 are now grouped in four waves: local sessions, remote over HTTP, SSH-only hosts and the cluster fabric. Each wave lists its test scenarios and exit criterion.
 - **Progress trackers for the PRD waves (P115).** `docs/prds/README.md` tracks each wave and each PRD's implementation (state, branch/PR, tests, evidence, docs, release) for session spawning and `/goal-flow`.
