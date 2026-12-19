@@ -1469,3 +1469,48 @@ func TestEffectiveExecutionUnlimited(t *testing.T) {
 		t.Fatalf("state = %s", run.cfg.Task.State)
 	}
 }
+
+// sessionIDProvider records the session id each model call's context carries.
+type sessionIDProvider struct {
+	model.Provider
+	mu  sync.Mutex
+	ids []string
+}
+
+func (p *sessionIDProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	p.mu.Lock()
+	p.ids = append(p.ids, model.SessionIDFrom(ctx))
+	p.mu.Unlock()
+	return p.Provider.Complete(ctx, req)
+}
+
+func TestRunCarriesSessionID(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		want string
+	}{
+		{"own session", context.Background(), "ses_test"},
+		// A subagent's run inside a conversation keeps that conversation's id.
+		{"inside a conversation", model.WithSessionID(context.Background(), "ses_root"), "ses_root"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			run := newTestRun(t, textTurn("done", model.Usage{InputTokens: 1, OutputTokens: 1}))
+			rec := &sessionIDProvider{Provider: run.cfg.Provider}
+			run.cfg.Provider = rec
+			if _, err := run.engine.Run(tc.ctx, run.cfg); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if len(rec.ids) == 0 {
+				t.Fatal("no model call")
+			}
+			for _, id := range rec.ids {
+				if id != tc.want {
+					t.Fatalf("session id = %q, want %q", id, tc.want)
+				}
+			}
+		})
+	}
+}

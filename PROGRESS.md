@@ -699,3 +699,16 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Checked against `SXH_UNFINISHED_WORK_18DEC2026_0214.txt`: (1) PRDs written (#97, released v0.8.106); (2) all performance PRDs implemented — 004 #99, 003 #100, 001 #101, 002 #102, 006 #104, 005 #105, 007 #106 — and their worktrees removed after merge (`/tmp/ob-prd-001`, `/tmp/ob-prd-002` unregistered; directories owned by another user); (3) PRs merged once CI passed. Owner bugs P96–P99 (#103), regression P100 (#103), suite cleanup P101 (#107). No open PRs; `dev` CI green. PRD-000 status → complete.
 - Open: release `dev` → `main` (owner's call).
 
+### 2026-12-18 — P102: release v0.8.109
+
+- #109 changelog cut (`scripts/changelog-cut.sh`); `[Unreleased]` heading restored and entries already shipped in v0.8.107/v0.8.108 filed under those versions.
+- #110 `dev` → `main`; CI on `main` green, tag `v0.8.109` pushed by CI, GitHub release https://github.com/jymchng/onlybash/releases/tag/v0.8.109 with 7 assets and the CHANGELOG notes.
+- Open: none.
+
+### 2026-12-19 — P103: session id on every model request
+
+- `internal/model/sessionid.go`: `WithSessionID`/`SessionIDFrom` carry the id on the context (an id already there is kept, so subagents and teammates send the main conversation's); `setSessionHeaders` adds `X-OnlyBash-Session-Id`, `X-Session-Id` and, except to `api.anthropic.com`, `X-Claude-Code-Session-Id`. Called from `ProviderConfig.setAuth` (Anthropic, OpenAI-compatible) and `Codex.headers`, before the configured headers, so a user header of the same name wins.
+- `runtime.Run` puts `cfg.Session.ID` on the run context; `Executor.Run` keeps the caller's id across its fresh background context (teammate messages); `CompactSession`/`CheckGoal` set the session's id; web search and auto-compaction inherit the run's.
+- Evidence: `go test ./internal/model -run Session`, `./internal/runtime -run TestRunCarriesSessionID`, `./internal/server -race -run 'SessionID|InsideAConversation'` pass; build and vet clean.
+- Open: a teammate messaged directly later (from the agents hub, not from the main conversation) sends its own session's id; no `metadata.user_id` is sent by OnlyBash, so there is nothing to keep in step.
+

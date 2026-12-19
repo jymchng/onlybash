@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.110] - 2026-12-19
+
+- **Every model request carries the conversation's session id (P103).** `X-OnlyBash-Session-Id`, `X-Session-Id` (OpenCode's) and `X-Claude-Code-Session-Id` (not sent to `api.anthropic.com`), for every provider (Anthropic, OpenAI-compatible, ChatGPT/Codex), on turns, compaction, `/goal` checks and web search. One id per conversation: kept across `--continue`/`--resume`/`attach`, new for a new or forked session; subagents and teammates send the main conversation's id. A header configured in a provider's `headers` under the same name wins. Command Code's Provider API refuses requests without a session id from 2026-12-23. Tests `TestSessionHeadersPerHost`, `TestWithSessionIDKeepsOuterID`, `TestSessionHeadersOnTheWire`, `TestRunCarriesSessionID`, `TestExecutorSendsSessionID`, `TestRunsInsideAConversationSendItsID`.
+
 ## [0.8.109] - 2026-12-18
 
 - **`onlybash -c` attaches to a background session instead of killing it (P96).** `-c` / `--resume` on a background session now opens it attached, as `onlybash attach` does: ctrl+z, or ctrl+c twice (`Press Ctrl-C again to detach (the session keeps running) · esc to interrupt`), returns to the shell and leaves the turn running in the daemon; Esc still stops it. `/background` (`/bg`) now acts at once during a turn instead of waiting in the queue. Tests `TestAttachedCtrlCDetachesWithoutCancelling`, `TestCtrlCStillInterruptsOwnTurn`, `TestBackgroundIsImmediateDuringTurn`; live `evidence/159`.

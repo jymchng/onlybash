@@ -108,8 +108,10 @@ func (cfg ProviderConfig) anthropicURL(path string) string {
 }
 
 // setAuth applies the key and extra headers to r. defHeader is the dialect's
-// header; bearer says whether its value takes a "Bearer " prefix.
+// header; bearer says whether its value takes a "Bearer " prefix. The
+// session-id headers go first, so a configured header of the same name wins.
 func (cfg ProviderConfig) setAuth(r *http.Request, defHeader string, bearer bool) {
+	setSessionHeaders(r)
 	for k, v := range cfg.Headers {
 		r.Header.Set(k, v)
 	}
