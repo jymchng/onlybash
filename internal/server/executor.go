@@ -67,7 +67,9 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 
 	// The run context outlives this call: it is cancelled by Cancel or when the
 	// run itself finishes. Do not defer cancel() here.
-	runCtx, cancel := context.WithCancel(context.Background())
+	// A run started from inside a conversation (a teammate's message) keeps
+	// that conversation's session id for its model requests.
+	runCtx, cancel := context.WithCancel(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx)))
 	e.mu.Lock()
 	e.inflight[taskID] = cancel
 	e.mu.Unlock()
@@ -658,7 +660,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.Compact(ctx, provider, modelName, tr, runtime.CompactManual, instructions)
+	return runtime.Compact(model.WithSessionID(ctx, session.ID), provider, modelName, tr, runtime.CompactManual, instructions)
 }
 
 // CheckGoal judges a /goal condition against the session's transcript with
@@ -689,7 +691,7 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.CheckGoal(ctx, provider, modelName, tr, goal)
+	return runtime.CheckGoal(model.WithSessionID(ctx, session.ID), provider, modelName, tr, goal)
 }
 
 // promptCachePolicy reads the caching settings for one run; the runtime adds

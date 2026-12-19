@@ -58,6 +58,7 @@ func (c *Codex) headers(ctx context.Context, r *http.Request) error {
 	r.Header.Set("openai-beta", "responses=experimental")
 	r.Header.Set("originator", "codex_cli_rs")
 	r.Header.Set("session_id", c.sessionID)
+	setSessionHeaders(r)
 	for k, v := range c.cfg.Headers {
 		r.Header.Set(k, v)
 	}

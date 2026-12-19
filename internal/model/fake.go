@@ -27,6 +27,7 @@ type Fake struct {
 	script   []FakeTurn
 	calls    int
 	requests []Request
+	sessions []string
 
 	// StreamChunk, when > 0, makes CompleteStream pass each turn's text on
 	// in chunks of this many bytes (UTF-8 safe) before returning.
@@ -85,6 +86,7 @@ func (f *Fake) Complete(ctx context.Context, req Request) (*Response, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, cloneRequest(req))
+	f.sessions = append(f.sessions, SessionIDFrom(ctx))
 
 	call := f.calls
 	f.calls++
@@ -126,6 +128,14 @@ func (f *Fake) Requests() []Request {
 		out[i] = cloneRequest(r)
 	}
 	return out
+}
+
+// SessionIDs returns the session id each completion's context carried, in
+// call order.
+func (f *Fake) SessionIDs() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.sessions...)
 }
 
 // Calls reports how many completions have been requested.
