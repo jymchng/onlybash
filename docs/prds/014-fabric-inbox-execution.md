@@ -1,6 +1,6 @@
 # PRD-014: Fabric inbox execution — act on AMP work requests across machines
 
-Status: proposed · Depends on: 010 · Enables: cluster-wide spawning without per-host HTTP
+Status: proposed · Wave 4 · Depends on: 010 · Enables: cluster-wide spawning without per-host HTTP
 
 ## Problem
 

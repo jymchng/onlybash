@@ -1,6 +1,6 @@
 # PRD-016: Verification of session spawning — harnesses, scenarios, live evidence, gates
 
-Status: proposed · Depends on: 009–015 (its tests land with each) · Closes the series
+Status: proposed · Waves 1–4 (each scenario lands with its wave; the live run closes each wave) · Depends on: 009–015 (its tests land with each) · Closes the series
 
 ## Problem
 
@@ -36,22 +36,22 @@ run, and CI gates that keep them green.
    table entry with assertions on store state, events and fake-provider
    requests:
 
-   | # | Scenario | PRDs |
-   | --- | --- | --- |
-   | S1 | Local spawn → runs → hub lists → notice to spawner | 009, 010 |
-   | S2 | Retried tool call → one session | 009 |
-   | S3 | Spawned session sends its own session id; its subagents send its id | 009, P103/P105 |
-   | S4 | `session_status` status/output/stop/list; foreign session refused | 010 |
-   | S5 | Spawned session keeps its own mode when the spawner's mode changes, and keeps running when the spawner is stopped or deleted | 009, 010 |
-   | S6 | Remote spawn on B with git workspace → follower notice on A; B has `spawned_by.host` = A | 011, 012 |
-   | S7 | B drops mid-turn → mirror `unreachable` → B restored → one notice, no duplicate | 012 |
-   | S8 | `send_message` A → B running and idle; reply returns as a notice, not a turn | 012, 010 |
-   | S9 | No A secret (provider key, token, settings) appears in any request B receives | 012 |
-   | S10 | B without `allowSpawn` refuses the spawn; A reports the host's reason | 011, 012 |
-   | S11 | SSH host: bootstrap, tunnel, spawn, idle close | 013 |
-   | S12 | Fabric: delegation request to B's machine inbox → accepted → completed → notice; replay ignored; unsigned refused | 014 |
-   | S13 | Attach to B's session through A's proxy; forwarded approval answered on A | 015 |
-5. **Live run** (manual, recorded once the series lands): two daemons with
+   | # | Scenario | PRDs | Wave |
+   | --- | --- | --- | --- |
+   | S1 | Local spawn → runs → hub lists → notice to spawner | 009, 010 | 1 |
+   | S2 | Retried tool call → one session | 009 | 1 |
+   | S3 | Spawned session sends its own session id; its subagents send its id | 009, P103/P105 | 1 |
+   | S4 | `session_status` status/output/stop/list; foreign session refused | 010 | 1 |
+   | S5 | Spawned session keeps its own mode when the spawner's mode changes, and keeps running when the spawner is stopped or deleted | 009, 010 | 1 |
+   | S6 | Remote spawn on B with git workspace → follower notice on A; B has `spawned_by.host` = A | 011, 012 | 2 |
+   | S7 | B drops mid-turn → mirror `unreachable` → B restored → one notice, no duplicate | 012 | 2 |
+   | S8 | `send_message` A → B running and idle; reply returns as a notice, not a turn | 012, 010 | 2 |
+   | S9 | No A secret (provider key, token, settings) appears in any request B receives | 012 | 2 |
+   | S10 | B without `allowSpawn` refuses the spawn; A reports the host's reason | 011, 012 | 2 |
+   | S11 | SSH host: bootstrap, tunnel, spawn, idle close | 013 | 3 |
+   | S12 | Fabric: delegation request to B's machine inbox → accepted → completed → notice; replay ignored; unsigned refused | 014 | 4 |
+   | S13 | Attach to B's session through A's proxy; forwarded approval answered on A | 015 | 2 |
+5. **Live run** (manual, recorded at the end of each wave — wave 1 with one daemon, waves 2–4 with two): two daemons with
    different homes on one machine, a real provider, tmux; steps from each
    PRD's Acceptance; captures under `evidence/` with the commands used;
    Claude Code comparison captures (`--bg`, `agents`, `attach`) under

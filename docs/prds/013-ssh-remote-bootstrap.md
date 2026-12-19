@@ -1,6 +1,6 @@
 # PRD-013: Remote hosts over SSH — start the daemon there, tunnel the API
 
-Status: proposed · Depends on: 011 · Enables: 012 on machines with only SSH access
+Status: proposed · Wave 3 · Depends on: 011 · Enables: 012 on machines with only SSH access
 
 ## Problem
 
