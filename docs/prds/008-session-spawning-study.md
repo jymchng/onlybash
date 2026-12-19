@@ -57,20 +57,41 @@ peer's request is checked against the receiver's own policy.
 
 ## PRD map
 
-| PRD | Scope | Gaps | Depends on |
-| --- | --- | --- | --- |
-| [009](009-spawn-session-tool.md) | `spawn_session` tool: start a top-level local session | G1 | — |
-| [010](010-session-lineage-notifications-and-control.md) | Lineage, completion notices, `session_status` / stop, cleanup | G2 | 009 |
-| [011](011-remote-hosts.md) | Remote hosts: settings, credentials, capability handshake, `onlybash remote` | G3 | — |
-| [012](012-remote-session-spawning-and-mirroring.md) | `spawn_session` with `host`, event mirroring, message forwarding, remote workspaces | G4 | 009, 010, 011 |
-| [013](013-ssh-remote-bootstrap.md) | Remote hosts over SSH: install/start the daemon, tunnel the API | G5 | 011 |
-| [014](014-fabric-inbox-execution.md) | Fabric inbox consumer: act on `task.submit` / delegation over NATS, signed envelopes | G6 | 010 |
-| [015](015-session-spawning-client-surface.md) | TUI rendering, hub host column, `agents`/`attach`/`logs` for remote sessions | G7 | 009, 010, 012 |
-| [016](016-session-spawning-verification.md) | Two-server harness, SSH stub, e2e scenarios, live evidence, parity gate | G8 | all |
+| PRD | Wave | Scope | Gaps | Depends on |
+| --- | --- | --- | --- | --- |
+| [009](009-spawn-session-tool.md) | 1 | `spawn_session` tool: start a top-level local session | G1 | — |
+| [010](010-session-lineage-notifications-and-control.md) | 1 | Lineage, completion notices, `session_status` / stop, cleanup | G2 | 009 |
+| [011](011-remote-hosts.md) | 2 | Remote hosts: settings, credentials, capability handshake, `onlybash remote` | G3 | — |
+| [012](012-remote-session-spawning-and-mirroring.md) | 2 | `spawn_session` with `host`, event mirroring, message forwarding, remote workspaces | G4 | 009, 010, 011 |
+| [013](013-ssh-remote-bootstrap.md) | 3 | Remote hosts over SSH: install/start the daemon, tunnel the API | G5 | 011 |
+| [014](014-fabric-inbox-execution.md) | 4 | Fabric inbox consumer: act on `task.submit` / delegation over NATS, signed envelopes | G6 | 010 |
+| [015](015-session-spawning-client-surface.md) | 1 (local), 2 (remote) | TUI rendering, hub host column, `agents`/`attach`/`logs` for remote sessions | G7 | 009, 010, 012 |
+| [016](016-session-spawning-verification.md) | 1–4 (scenarios per wave; live run closes each) | Two-server harness, SSH stub, e2e scenarios, live evidence, parity gate | G8 | all |
 
-Landing order: **009 → 010 → 015 (local part) → 011 → 012 → 015 (remote
-part) → 013 → 014 → 016** (016's
-tests land with each PRD; its live run closes the series).
+### Waves
+
+The series lands in four waves. Each wave ships on its own (merged into
+`dev`, released) and leaves OnlyBash working; a later wave never changes
+what an earlier wave's tools mean.
+
+| Wave | Theme | PRDs | Delivers | Proven by (016) | Exit criterion |
+| --- | --- | --- | --- | --- | --- |
+| **1 — Local sessions** | spawn and control sessions on this daemon | 009, 010, 015 (local part) | `spawn_session`, `spawned_by` lineage, completion notices, `session_status`, TUI rows and hub grouping for local spawns | S1–S5 | a model starts a background session, the hub shows it under its spawner, the spawner gets one notice, `session_status` stops it |
+| **2 — Remote over HTTP** | the same on another machine's server | 011, 012, 015 (remote part) | `remoteHosts` settings and handshake, `onlybash remote`, `spawn_session` with `host`, remote workspaces, event mirroring, message forwarding, `<host>:<id>` CLI, remote attach, forwarded approvals | S6–S10, S13 | two daemons with different homes: spawn on B from A, mirror survives B dropping, no A secret reaches B |
+| **3 — SSH-only hosts** | reach a machine with no open port | 013 | install/start the daemon over SSH, tunnel the API, idle close | S11 | a host reachable only by SSH works as a wave-2 host |
+| **4 — Cluster fabric** | hand work over NATS without per-host HTTP | 014 | fabric inbox consumer acting on AMP work requests, signed envelopes | S12 | a delegation request to another machine's inbox is executed once; replays and unsigned envelopes are refused |
+
+016 is not a wave of its own: its harness (two-server pair, SSH stub) and
+each scenario land with the PRD it proves, and its **live run** is the last
+step of every wave (wave 1: one daemon; waves 2–4: two daemons), with
+captures under `evidence/`.
+
+Within wave 1: **009 → 010 → 015 (local)**. Within wave 2: **011 → 012 →
+015 (remote)**. Waves 3 and 4 depend only on waves 1–2 (013 on 011; 014 on
+010) and may run in either order or in parallel.
+
+The live progress of each wave and each PRD's implementation is tracked in [`README.md`](README.md#progress-tracker--session-spawning) (one table for waves, one for PRDs); update it with every implementation PR.
+
 
 ## Principles that hold for every PRD
 

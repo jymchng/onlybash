@@ -31,20 +31,123 @@ subagents, on this machine and on other machines, through tool calls,
 written from a study of v0.8.111 and Claude Code 2.1.353
 (`research/claude-code-agent-ux/session-spawning-tools.md`).
 
-| PRD | Scope | Depends on |
-| --- | --- | --- |
-| [008](008-session-spawning-study.md) | Study: what exists, Claude Code parity, gaps G1–G9, map and order | — |
-| [009](009-spawn-session-tool.md) | `spawn_session`: start a top-level background session on this daemon | — |
-| [010](010-session-lineage-notifications-and-control.md) | `spawned_by` lineage, completion notices, `session_status` (status/output/stop/list) | 009 |
-| [011](011-remote-hosts.md) | Remote hosts: `remoteHosts` settings, credentials, handshake, `onlybash remote` | — |
-| [012](012-remote-session-spawning-and-mirroring.md) | Remote spawn (`host`), remote workspaces, event mirroring, message forwarding | 009, 010, 011 |
-| [013](013-ssh-remote-bootstrap.md) | Remote hosts over SSH: install/start the daemon, tunnel the API | 011 |
-| [014](014-fabric-inbox-execution.md) | Fabric inbox consumers act on AMP work requests; signed envelopes | 010 |
-| [015](015-session-spawning-client-surface.md) | TUI rows, hub grouping and hosts, `<host>:<id>` CLI, remote attach, forwarded approvals | 009, 010, 012 |
-| [016](016-session-spawning-verification.md) | Two-server harness, SSH stub, scenarios S1–S13, live run, gates | 009–015 |
+| PRD | Wave | Scope | Depends on |
+| --- | --- | --- | --- |
+| [008](008-session-spawning-study.md) | — | Study: what exists, Claude Code parity, gaps G1–G9, map and order | — |
+| [009](009-spawn-session-tool.md) | 1 | `spawn_session`: start a top-level background session on this daemon | — |
+| [010](010-session-lineage-notifications-and-control.md) | 1 | `spawned_by` lineage, completion notices, `session_status` (status/output/stop/list) | 009 |
+| [011](011-remote-hosts.md) | 2 | Remote hosts: `remoteHosts` settings, credentials, handshake, `onlybash remote` | — |
+| [012](012-remote-session-spawning-and-mirroring.md) | 2 | Remote spawn (`host`), remote workspaces, event mirroring, message forwarding | 009, 010, 011 |
+| [013](013-ssh-remote-bootstrap.md) | 3 | Remote hosts over SSH: install/start the daemon, tunnel the API | 011 |
+| [014](014-fabric-inbox-execution.md) | 4 | Fabric inbox consumers act on AMP work requests; signed envelopes | 010 |
+| [015](015-session-spawning-client-surface.md) | 1 (local), 2 (remote) | TUI rows, hub grouping and hosts, `<host>:<id>` CLI, remote attach, forwarded approvals | 009, 010, 012 |
+| [016](016-session-spawning-verification.md) | 1–4 (scenarios per wave; live run closes each) | Two-server harness, SSH stub, scenarios S1–S13, live run, gates | 009–015 |
 
-Landing order: **009 → 010 → 015 (local) → 011 → 012 → 015 (remote) → 013
-→ 014 → 016**. All are *proposed*. Spawned sessions are independent of the
+**Waves** (each ships on its own and is released before the next):
+
+| Wave | Theme | PRDs | Proven by (016) |
+| --- | --- | --- | --- |
+| 1 | Local sessions | 009 → 010 → 015 (local) | S1–S5 + live run, one daemon |
+| 2 | Remote over HTTP | 011 → 012 → 015 (remote) | S6–S10, S13 + live run, two daemons |
+| 3 | SSH-only hosts | 013 | S11 |
+| 4 | Cluster fabric | 014 | S12 |
+
+016's harness and scenarios land with the PRD they prove; its live run
+closes each wave. Waves 3 and 4 are independent of each other. All are
+*proposed*. Spawned sessions are independent of the
 sessions that spawned them: they take no permission mode, settings, budget
 or lifecycle from them (008, principles).
 
+### Progress tracker — session spawning
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released. Update the row in the same PR that changes the state; the Evidence column names tests and `evidence/` captures, and a wave's state is that of its least-advanced PRD.
+
+**Waves**
+
+| Wave | PRDs | Scenarios (016) | State | Live run | Released in | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 — Local sessions | 009, 010, 015 (local) | S1–S5 | ⏳ | ⏳ | — | |
+| 2 — Remote over HTTP | 011, 012, 015 (remote) | S6–S10, S13 | ⏳ | ⏳ | — | needs wave 1 |
+| 3 — SSH-only hosts | 013 | S11 | ⏳ | ⏳ | — | needs 011 |
+| 4 — Cluster fabric | 014 | S12 | ⏳ | ⏳ | — | needs 010 |
+
+**PRDs**
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs (`api.md`, `protocol.md`, guides) | Released in |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 009 `spawn_session` | 1 | ⏳ | — | — | — | ⏳ | — |
+| 010 lineage, notices, `session_status` | 1 | ⏳ | — | — | — | ⏳ | — |
+| 015 client surface (local part) | 1 | ⏳ | — | — | — | ⏳ | — |
+| 011 remote hosts | 2 | ⏳ | — | — | — | ⏳ | — |
+| 012 remote spawn and mirroring | 2 | ⏳ | — | — | — | ⏳ | — |
+| 015 client surface (remote part) | 2 | ⏳ | — | — | — | ⏳ | — |
+| 013 SSH bootstrap | 3 | ⏳ | — | — | — | ⏳ | — |
+| 014 fabric inbox execution | 4 | ⏳ | — | — | — | ⏳ | — |
+| 016 verification harness | 1–4 | ⏳ | — | — | — | ⏳ | — |
+
+
+## `/goal-flow` (017–027)
+
+Planning documents for bringing agenthicc's hallmark `goal_flow` workflow
+to OnlyBash as `/goal-flow`: it clarifies an intent, decides an ordered
+goal list, implements and verifies one goal at a time (looping back while
+verification fails), lets the model and the person change the list
+mid-run, and ends with a summary. A phase changes only when its tool call
+succeeds, never because of what the model writes. Written from a study of
+`agenthicc/src/agenthicc/workflows/goal_flow/runner.py` and OnlyBash
+v0.8.114.
+
+| PRD | Wave | Scope | Depends on |
+| --- | --- | --- | --- |
+| [017](017-goal-flow-study.md) | — | Study: agenthicc's DAG, transition tools, goal-list CRUD, controls, durability, attempts; OnlyBash today; gaps G1–G10; the minimal-harness question | — |
+| [018](018-workflow-driver-substrate.md) | 1 | `internal/workflow` driver; runtime `TurnTools` and turn-ending tools; phases as tasks on one session; permission modes only narrow | — |
+| [019](019-goal-flow-state-machine-and-transition-tools.md) | 1 | States and DAG; `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`; phase prompts and limits | 018 |
+| [020](020-goal-list-model-and-crud.md) | 1 | Goal records with stable `gol_` ids, statuses, revisions, receipts, limits; `append_goal`/`insert_goal`/`list_goals`; CRUD for the person | 019 |
+| [021](021-runtime-phase-controls.md) | 2 | `postpone/skip/bring_forward/delete_goal`, deterministic scheduling, safe-boundary requests applied exactly once | 020 |
+| [022](022-workflow-persistence-and-resume.md) | 2 | `WorkflowStore` (memory, file, Postgres), CAS, one owner, durable boundaries, strict codec, resume after a crash | 019, 020 |
+| [023](023-phase-attempts-and-give-up.md) | 2 | Idle vs working attempts, reminders, the give-up question, pause/resume/cancel, budgets | 019 |
+| [024](024-goal-flow-api-events-protocol.md) | 3 | `/v1/sessions/{id}/workflows` and `/v1/workflow-runs/…` routes, `workflow.*`/`goal.*` events, client, control socket | 019–023 |
+| [025](025-goal-flow-tui.md) | 3 | `/goal-flow` commands, status line, Goals tab, transcript rows, Esc, hub, attach | 024 |
+| [026](026-goal-flow-cli-background-settings.md) | 4 | `--goal-flow`, `-p` JSON/stream, `--bg`, `onlybash goal-flow …`, `goalFlow` settings and env vars | 024 |
+| [027](027-goal-flow-verification.md) | 1–4 | Scripted provider, scenarios S1–S15, crash matrix, fuzzing, benchmarks, live tmux run beside agenthicc | all |
+
+**Waves** (each ships on its own and is released before the next):
+
+| Wave | Theme | PRDs | Exit criterion |
+| --- | --- | --- | --- |
+| 1 | Core loop (hidden behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW`) | 018 → 019 → 020 | scripted provider runs clarify → decide → implement/verify ×N → summarize, using the memory store (027 S1–S3, S14) |
+| 2 | Safe to leave running | 022 → 021 → 023 | crash matrix, controls, attempts and give-up pass (S4–S6, S9–S11) |
+| 3 | Usable by people | 024 → 025 | API and TUI; flag removed; live tmux run (S7, S8, S13) |
+| 4 | Everywhere else | 026 | CLI, print mode, background, settings (S12, S15); closing live run beside agenthicc |
+
+027's tests land with the PRD they prove. All are *proposed*. The run is
+opt-in: a session without one sees no phase tool, phase prompt or event,
+so ordinary prompts behave exactly as they do today.
+
+### Progress tracker — `/goal-flow`
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released. Update the row in the same PR that changes the state; the Evidence column names tests and `evidence/` captures, and a wave's state is that of its least-advanced PRD.
+
+**Waves**
+
+| Wave | PRDs | Scenarios (027) | State | Live run | Released in | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 — Core loop (experimental gate) | 018, 019, 020 | S1–S3, S14 | ⏳ | — | — | behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` |
+| 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | ⏳ | — | — | needs wave 1 |
+| 3 — Usable by people | 024, 025 | S7, S8, S13 | ⏳ | ⏳ | — | removes the gate |
+| 4 — Everywhere else | 026 | S12, S15 | ⏳ | ⏳ (beside agenthicc) | — | |
+
+**PRDs**
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs (`api.md`, `protocol.md`, `prompts.md`, guides) | Released in |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 018 workflow driver substrate | 1 | ⏳ | — | — | — | ⏳ | — |
+| 019 state machine and transition tools | 1 | ⏳ | — | — | — | ⏳ | — |
+| 020 goal list model and CRUD | 1 | ⏳ | — | — | — | ⏳ | — |
+| 022 persistence and resume | 2 | ⏳ | — | — | — | ⏳ | — |
+| 021 runtime phase controls | 2 | ⏳ | — | — | — | ⏳ | — |
+| 023 attempts and give-up | 2 | ⏳ | — | — | — | ⏳ | — |
+| 024 API, events, protocol | 3 | ⏳ | — | — | — | ⏳ | — |
+| 025 TUI | 3 | ⏳ | — | — | — | ⏳ | — |
+| 026 CLI, background, settings | 4 | ⏳ | — | — | — | ⏳ | — |
+| 027 verification | 1–4 | ⏳ | — | — | — | ⏳ | — |
