@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **PRDs for spawning local and remote sessions from tool calls (P106).** `docs/prds/008`–`017`: a study of v0.8.111 and Claude Code 2.1.353 (gaps G1–G9), then `spawn_session` (local), lineage and completion notices with `session_status`, remote hosts, remote spawning with event mirroring, SSH bootstrap, fabric inbox execution, the safety envelope (permission class, mode narrowing, limits, scoped tokens), the client surface, and a verification plan (two-server harness, scenarios S1–S13). Research notes `research/claude-code-agent-ux/session-spawning-tools.md`, `research/claude-code-cli/2.1.353-help.txt`. Docs only.
+
 ## [0.8.111] - 2026-12-19
 
 - **A turn sent to a subagent or teammate from the agents hub sends the main conversation's session id (P105).** It sent the subagent's own session id (the gap left by P103). The executor now resolves a session to the conversation that spawned it (`conversationID`: the spawning task's session, walked up to a session nobody spawned) for turns, compaction and `/goal` checks. Test `TestHubTurnToSubagentSendsMainID` (fails with the fix reverted).

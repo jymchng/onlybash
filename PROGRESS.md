@@ -717,3 +717,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - P104: #112 → `dev`, changelog cut #113, `dev` → `main` #114; CI tags v0.8.110.
 - P105: `conversationID` (`internal/server/conversation.go`) resolves a subagent's or teammate's session to the main conversation (the spawning task's session, walked upward, depth ≤ 16, cycle-safe); `executeTracked` runs the engine under it, and `CompactSession`/`CheckGoal` use it. Evidence: `TestHubTurnToSubagentSendsMainID` (main turn, subagent, hub turn: one id across all three calls) passes with `-race` and fails with the fix reverted.
 
+### 2026-12-19 — P106: PRDs for spawning local and remote sessions via tool calls
+
+- Studied v0.8.111: `task` (subagents) and `send_message` reach only the same daemon; `--bg`/`agents`/`attach` are CLI-only; the fabric routes AMP across machines but nothing calls `Fabric.Receive`, so inbox work requests are dropped; one all-access API token compared with `!=`; settings name no OnlyBash servers.
+- Studied Claude Code 2.1.353: `--bg`/`attach`/`logs`/`stop`/`rm`/`respawn`, `--cloud`, `--environment`, `--remote-control`, `--teleport`; Agent `isolation: "remote"`; `ListAgents`/`SendMessage` across local (Unix sockets), cloud and Remote Control sessions; peer messages cannot grant escalation. Recorded in `research/claude-code-agent-ux/session-spawning-tools.md` with the raw `claude --help` capture.
+- Wrote `docs/prds/008`–`017` and indexed them in `docs/prds/README.md` with a landing order.
+- Open: implementing 009–017 (none started).
+
