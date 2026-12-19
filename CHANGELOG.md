@@ -11,6 +11,35 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Sessions on other machines** (wave 2: PRD-011, PRD-012, PRD-015 remote).
+  - `spawn_session {host, workspace}` starts a session on another OnlyBash
+    server named in user settings `remoteHosts`. The workspace is a folder
+    there, a git URL it clones, or this project as a git bundle
+    (`from_local`, `include_uncommitted`).
+  - The daemon keeps a mirror `<host>:<id>` and follows the host's change
+    stream. It gives the spawner one notice per finished turn, including
+    after a disconnect.
+  - `send_message`, `session_status` and `onlybash attach|logs|stop|rm
+    <host>:<name>` reach the host through the new proxy
+    `/v1/remote/hosts/{host}/…`, which adds the host's token. `rm --on-host`
+    deletes the session there too.
+  - The hub shows an `@host` badge and `⚠ unreachable: <reason>`; Enter
+    names the attach command. The footer reads `← n agents · k on host`.
+    On the host, rows read `↳ from <machine>`.
+  - Approvals of a host's session can be answered through the proxy.
+  - New command `onlybash remote list|test|login|add`.
+  - New API routes `GET /v1/remote/hosts`, `POST /v1/remote/spawn` and
+    `POST /v1/remote/bundles`. `runtime/info` now reports `api_version`,
+    `machine_id` and `capabilities`, and `events/stream?session_id=a,b`
+    follows several sessions.
+  - New settings `remoteHosts` (user/managed only) and `acceptRemoteSpawn`,
+    and env `ONLYBASH_REFUSE_REMOTE_SPAWN`.
+- **`/status` shows the control socket**: a `Control socket` row with the
+  session's `uds:` address, or why it has none. `GET /v1/sessions/{id}`
+  returns `control_socket` / `control_socket_error`.
+
 ## [0.8.115] - 2026-12-19
 
 - **Agents can start other sessions (P116, wave 1 of PRDs 009/010/015).** On the per-user daemon a run gets `spawn_session {prompt, name?, project_dir?, model?, effort?, permission_mode?, isolation?, notify?}`. It starts a background top-level session with its own agent, as `onlybash --bg` does, in an existing folder (optionally in its own git worktree). Repeating the same tool call is idempotent. The new session has no parent task, so it is its own conversation. Lineage is recorded as `spawned_by` on the session (`GET /v1/sessions?spawned_by=`) and in the task metadata. When one of its turns ends, the spawner is told before its next model call (`notifySpawner: "turn"` starts a turn instead), and the events `session.spawned` and `session.notice_delivered` are recorded. `session_status {session_id, action: status|output|stop|list}` follows only the sessions its own conversation spawned. In the TUI, the rows read `● Session(demo · ./demo)` and `● SessionStatus(list)`, a finished turn shows `● Session "demo" finished: completed`, and the hub marks spawned rows `↳ <spawner>`. `onlybash session list` gains `SPAWNED BY` and `--spawned-by`. The tools can be turned off with `spawnSessions: false` or `ONLYBASH_DISABLE_SPAWN_SESSIONS`.

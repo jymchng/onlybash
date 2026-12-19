@@ -1,6 +1,6 @@
 # PRD-011: Remote hosts — naming, reaching and trusting other OnlyBash servers
 
-Status: proposed · Wave 2 · Depends on: — · Enables: 012, 013, 015
+Status: implemented (v0.8.116) · Wave 2 · Depends on: — · Enables: 012, 013, 015
 
 ## Problem
 

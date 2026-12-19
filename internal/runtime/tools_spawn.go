@@ -27,10 +27,40 @@ type SpawnRequest struct {
 	PermissionMode string `json:"permission_mode,omitempty"`
 	Isolation      string `json:"isolation,omitempty"`
 	Host           string `json:"host,omitempty"`
+	// Workspace says where a session on another host works (PRD-012).
+	Workspace *SpawnWorkspace `json:"workspace,omitempty"`
 	// Notify asks for a notice when one of the session's turns ends
 	// (default true; the tool decodes a missing field as true).
 	Notify     bool   `json:"notify"`
 	ToolCallID string `json:"-"`
+}
+
+// SpawnWorkspace is the folder of a session on another host: an existing
+// folder there, a fresh clone of a git URL, or this project's HEAD sent as
+// a git bundle (from_local).
+type SpawnWorkspace struct {
+	Dir string        `json:"dir,omitempty"`
+	Git *SpawnGitRepo `json:"git,omitempty"`
+}
+
+// SpawnGitRepo is a workspace cloned on the remote host.
+type SpawnGitRepo struct {
+	URL                string `json:"url,omitempty"`
+	Ref                string `json:"ref,omitempty"`
+	FromLocal          bool   `json:"from_local,omitempty"`
+	IncludeUncommitted bool   `json:"include_uncommitted,omitempty"`
+	// BundleID is set by the daemon after uploading a from_local bundle.
+	BundleID string `json:"bundle_id,omitempty"`
+}
+
+// HostInfo is what a run may know about a remote host: its name,
+// description and status, never its URL or token.
+type HostInfo struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Status      string `json:"status,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	AllowSpawn  bool   `json:"allow_spawn"`
 }
 
 // SpawnResult is what spawn_session returns.
@@ -62,6 +92,8 @@ type SpawnedSession struct {
 	StartedAt     time.Time `json:"started_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 	SpawnedBy     string    `json:"spawned_by,omitempty"`
+	// Reason explains an unreachable host.
+	Reason string `json:"reason,omitempty"`
 }
 
 // SessionSpawner starts and controls sessions for spawn_session and
@@ -73,6 +105,8 @@ type SessionSpawner interface {
 	Output(ctx context.Context, session string, limit int) (map[string]any, error)
 	Stop(ctx context.Context, session string) (*SpawnedSession, error)
 	List(ctx context.Context) ([]SpawnedSession, error)
+	// Hosts lists the remote hosts; check runs their handshakes.
+	Hosts(ctx context.Context, check bool) []HostInfo
 }
 
 const (
@@ -91,13 +125,30 @@ const sessionStatusDescription = "Follow the sessions you started with spawn_ses
 	"- action=output: its latest transcript entries (limit, default 20, at most 200).\n" +
 	"- action=stop: cancel its running turn; the conversation is kept and can be continued.\n" +
 	"- action=list: every session this conversation started.\n" +
+	"- action=hosts: the remote hosts spawn_session can use, with their status.\n" +
 	"Only sessions started from this conversation can be read or stopped."
 
 func spawnSessionTool(cfg *Config) tool {
+	desc := spawnSessionDescription
+	if hosts := cfg.Spawner.Hosts(context.Background(), false); len(hosts) > 0 {
+		var names []string
+		for _, h := range hosts {
+			n := h.Name
+			if h.Description != "" {
+				n += " (" + h.Description + ")"
+			}
+			if !h.AllowSpawn {
+				n += " [spawning not allowed]"
+			}
+			names = append(names, n)
+		}
+		desc += "\n- host starts the session on another OnlyBash server instead of this machine: " + strings.Join(names, ", ") +
+			". It runs under that server's own model, keys and settings; workspace says which folder it works in there (an existing dir, a git url to clone, or git.from_local to send this project's HEAD). Its id is <host>:<id>, and send_message, session_status and its notices work as for local sessions."
+	}
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "spawn_session",
-			Description: spawnSessionDescription,
+			Description: desc,
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -109,6 +160,20 @@ func spawnSessionTool(cfg *Config) tool {
 					"permission_mode": map[string]any{"type": "string", "enum": []string{"auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"}, "description": "The session's permission mode. Default: the project's default mode, as for any new session."},
 					"isolation":       map[string]any{"type": "string", "enum": []string{"none", "worktree"}, "description": "worktree: the session works in its own git worktree of project_dir. Default: none."},
 					"notify":          map[string]any{"type": "boolean", "description": "Get a notice when one of the session's turns ends (default true)."},
+					"host":            stringSchema("Start the session on this remote OnlyBash host (session_status action=hosts lists them). Default: this machine."),
+					"workspace": map[string]any{
+						"type":        "object",
+						"description": "With host: the folder there. {\"dir\": \"/srv/work\"} (an existing folder; default: the host's defaultProjectDir), {\"git\": {\"url\": \"…\", \"ref\": \"main\"}} (a fresh clone), or {\"git\": {\"from_local\": true, \"include_uncommitted\": false}} (this project's HEAD, sent as a git bundle).",
+						"properties": map[string]any{
+							"dir": stringSchema("An existing folder on the host."),
+							"git": map[string]any{"type": "object", "properties": map[string]any{
+								"url":                 stringSchema("Repository to clone on the host."),
+								"ref":                 stringSchema("Branch, tag or commit to check out."),
+								"from_local":          map[string]any{"type": "boolean", "description": "Send this project's HEAD to the host as a git bundle."},
+								"include_uncommitted": map[string]any{"type": "boolean", "description": "With from_local: include uncommitted changes."},
+							}},
+						},
+					},
 				},
 				"required": []string{"prompt"},
 			},
@@ -122,10 +187,16 @@ func spawnSessionTool(cfg *Config) tool {
 			if req.Prompt == "" {
 				return errorResult("prompt is required")
 			}
-			if req.Host != "" && req.Host != "local" {
-				return errorResult("host %q: sessions on other machines are not available yet; leave host out to start the session here", req.Host)
+			req.Host = strings.TrimSpace(req.Host)
+			if req.Host == "local" {
+				req.Host = ""
 			}
-			req.Host = ""
+			if req.Workspace != nil && req.Workspace.Git != nil {
+				req.Workspace.Git.BundleID = "" // set by the daemon only
+			}
+			if req.Workspace != nil && req.Host == "" {
+				return errorResult("workspace is for a session on another host; use project_dir here")
+			}
 			req.ToolCallID = toolCallIDFrom(ctx)
 			res, err := cfg.Spawner.Spawn(ctx, req)
 			if err != nil {
@@ -135,11 +206,18 @@ func spawnSessionTool(cfg *Config) tool {
 			if attach == "" {
 				attach = res.SessionID
 			}
+			host := res.Host
+			if host == "" {
+				host = "local"
+			}
+			if host != "local" && res.Name != "" {
+				attach = host + ":" + res.Name
+			}
 			data := map[string]any{
 				"session_id":  res.SessionID,
 				"task_id":     res.TaskID,
 				"name":        res.Name,
-				"host":        "local",
+				"host":        host,
 				"project_dir": res.ProjectDir,
 				"status":      res.Status,
 				"attach":      "onlybash attach " + attach,
@@ -170,7 +248,7 @@ func sessionStatusTool(cfg *Config) tool {
 				"type": "object",
 				"properties": map[string]any{
 					"session_id": stringSchema("The session's id or name, as spawn_session returned it. Not needed for action=list."),
-					"action":     map[string]any{"type": "string", "enum": []string{"status", "output", "stop", "list"}, "description": "What to do (default status)."},
+					"action":     map[string]any{"type": "string", "enum": []string{"status", "output", "stop", "list", "hosts"}, "description": "What to do (default status)."},
 					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxOutputEntries, "description": "action=output: how many of the latest entries (default 20)."},
 				},
 			},
@@ -185,10 +263,16 @@ func sessionStatusTool(cfg *Config) tool {
 				action = "status"
 			}
 			session := strings.TrimSpace(args.SessionID)
-			if action != "list" && session == "" {
+			if action != "list" && action != "hosts" && session == "" {
 				return errorResult("session_id is required for action=%s; call with action=list to see your sessions", action)
 			}
 			switch action {
+			case "hosts":
+				hosts := cfg.Spawner.Hosts(ctx, true)
+				if hosts == nil {
+					hosts = []HostInfo{}
+				}
+				return toolResult{Data: map[string]any{"action": "hosts", "hosts": hosts, "count": len(hosts)}}
 			case "list":
 				list, err := cfg.Spawner.List(ctx)
 				if err != nil {
@@ -244,6 +328,9 @@ func spawnSummary(data map[string]any) string {
 	if name != "" {
 		label = fmt.Sprintf("%q (%s)", name, id)
 	}
+	if host, _ := data["host"].(string); host != "" && host != "local" {
+		label += " on " + host
+	}
 	verb := "Started "
 	if existing, _ := data["existing"].(bool); existing {
 		verb = "Already started "
@@ -258,6 +345,10 @@ func spawnSummary(data map[string]any) string {
 // status (running · 3 turns · $0.12), the entries read, or the count.
 func sessionStatusSummary(data map[string]any) string {
 	action, _ := data["action"].(string)
+	if action == "hosts" {
+		n, _ := data["count"].(int)
+		return fmt.Sprintf("%d %s", n, pluralWord(n, "host", "hosts"))
+	}
 	if action == "" {
 		n, _ := data["count"].(int)
 		if n == 1 {
@@ -305,7 +396,10 @@ func spawnPreview(tool string, args map[string]any) string {
 			if len(p) > 60 {
 				p = append(p[:60], '…')
 			}
-			return string(p)
+			parts = append(parts, string(p))
+		}
+		if h := str("host"); h != "" && h != "local" {
+			parts = append(parts, "@"+h)
 		}
 		return strings.Join(parts, " · ")
 	case "session_status":

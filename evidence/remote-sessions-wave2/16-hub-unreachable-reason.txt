@@ -1,0 +1,48 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/w2proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   3 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+
+  Needs input
+❯ ✻ current session  Spawn a session on host box named sizes, working in the git repository https://github.com/octocat/Hello-World.git (workspace git url), … 6s
+  ⚠ linecount @box  ↳ spawned · unreachable: connection refused · Message from agent "onlybash-cli" (session ses_mxumf4aj694ad56cf202f346 on host vmi11… 12m 55s
+  ⚠ sizes @box  ↳ spawned · unreachable: connection refused · In the checked-out git repository, run `du -sh .` and report the exact output. Do not do any … 59s
+
+  Completed
+  ✔ onlybash-cli  What did linecount answer?                                                                                                                  1s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-6-luna · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

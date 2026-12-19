@@ -351,6 +351,19 @@ and specification live in `research/claude-code-agent-ux/`.
   session's row starts its brief with `↳ <spawner title> · ` (`↳ spawned · `
   when the spawner has no title).
   `onlybash session list` has a `SPAWNED BY` column and `--spawned-by`.
+* **Sessions on remote hosts** (`spawn_session {host: "box"}`): the tool
+  row reads `● Session(<name> · @box)`; in the hub the row carries an
+  `@box` badge after the name and the host's last state (`✔`, `?` needs
+  input, running), `⚠ … unreachable: <reason> ·` while the host does not
+  answer (the session keeps running there; the row catches up when it is
+  back). Enter on such a row prints `<name> runs on box: open it with
+  onlybash attach box:<id>` (its transcript lives on the host; `attach`
+  goes through the daemon's proxy and the TUI frame reads `box:<name>`);
+  ctrl+x stops its turn on the host, twice forgets the row here and leaves
+  the session on the host (`onlybash rm --on-host` deletes it there). The
+  footer adds the remote share: `← 3 agents · 1 on box` (`· 2 remote` across
+  hosts). On the host, a session started from another machine reads
+  `↳ from <machine> ·`.
 
 All values come from the API: `subagent.*` events on the parent stream,
 `GET /v1/tasks/{id}/subagents` (walked recursively), each child's events (for
@@ -368,7 +381,7 @@ Commands manage the active session, client settings or local project files:
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
-| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, agent, model, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
+| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens. Stats lists the session's tool calls by tool. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |

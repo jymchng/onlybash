@@ -60,23 +60,60 @@ func (s *Server) spawnEnabled() bool {
 }
 
 func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtime.SpawnResult, error) {
-	st := sp.exec.srv.Store
+	if h := strings.TrimSpace(req.Host); h != "" && h != "local" {
+		return sp.spawnRemote(ctx, req)
+	}
+	key := ""
 	if req.ToolCallID != "" {
-		key := "spawn:" + sp.session.ID + ":" + req.ToolCallID
-		fresh, err := st.ClaimIdempotency(ctx, key, spawnClaimTTL)
+		key = "spawn:" + sp.session.ID + ":" + req.ToolCallID
+	}
+	res, err := sp.spawnHere(ctx, req, spawnHow{
+		claimKey: key,
+		find:     func() *runtime.SpawnResult { return sp.findSpawned(ctx, req.ToolCallID) },
+		origin:   core.SpawnOrigin{SessionID: sp.session.ID, TaskID: sp.task.ID, ToolCallID: req.ToolCallID, Notify: req.Notify},
+	})
+	if err != nil || res.Existing {
+		return res, err
+	}
+	sp.exec.recordEvent(ctx, sp.task, sp.session, core.Event{Type: "session.spawned", Data: map[string]any{
+		"session_id": res.SessionID, "task_id": res.TaskID, "name": res.Name, "host": res.Host,
+		"project_dir": res.ProjectDir, "tool_call_id": req.ToolCallID,
+	}})
+	return res, nil
+}
+
+// spawnHow says who asks for a session here and how a retry is found.
+type spawnHow struct {
+	claimKey string
+	find     func() *runtime.SpawnResult
+	origin   core.SpawnOrigin
+	// dir is the folder when the caller resolved it (a remote host's
+	// workspace); else the request's project_dir is resolved.
+	dir string
+}
+
+// spawnHere starts a background session in this daemon: for a run of its
+// own (spawn_session) or for another host (POST /v1/remote/spawn).
+func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how spawnHow) (*runtime.SpawnResult, error) {
+	st := sp.exec.srv.Store
+	if how.claimKey != "" {
+		fresh, err := st.ClaimIdempotency(ctx, how.claimKey, spawnClaimTTL)
 		if err != nil {
 			return nil, fmt.Errorf("claim spawn: %w", err)
 		}
 		if !fresh {
-			if prev := sp.findSpawned(ctx, req.ToolCallID); prev != nil {
+			if prev := how.find(); prev != nil {
 				return prev, nil
 			}
 			return nil, errors.New("this tool call is already starting a session; call session_status action=list to find it")
 		}
 	}
-	dir, err := sp.resolveDir(req.ProjectDir)
-	if err != nil {
-		return nil, err
+	dir := how.dir
+	if dir == "" {
+		var err error
+		if dir, err = sp.resolveDir(req.ProjectDir); err != nil {
+			return nil, err
+		}
 	}
 	var mode core.PermissionMode
 	if req.PermissionMode != "" {
@@ -101,9 +138,12 @@ func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtim
 	meta := map[string]string{
 		ProjectDirKey:        dir,
 		InteractiveKey:       "true",
-		SpawnedBySessionKey:  sp.session.ID,
-		SpawnedByTaskKey:     sp.task.ID,
-		SpawnedByToolCallKey: req.ToolCallID,
+		SpawnedBySessionKey:  how.origin.SessionID,
+		SpawnedByTaskKey:     how.origin.TaskID,
+		SpawnedByToolCallKey: how.origin.ToolCallID,
+	}
+	if how.origin.Host != "" {
+		meta["spawned_by_host"] = how.origin.Host
 	}
 	if effort != "" {
 		meta["effort"] = effort
@@ -127,13 +167,9 @@ func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtim
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
-	sess, err := sp.newSession(ctx, agent, workspace, name, &core.SpawnOrigin{
-		SessionID:  sp.session.ID,
-		TaskID:     sp.task.ID,
-		ToolCallID: req.ToolCallID,
-		At:         core.Now(),
-		Notify:     req.Notify,
-	})
+	origin := how.origin
+	origin.At = core.Now()
+	sess, err := sp.newSession(ctx, agent, workspace, name, &origin)
 	if err != nil {
 		return nil, err
 	}
@@ -161,15 +197,10 @@ func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtim
 	if err := sp.exec.Run(context.WithoutCancel(ctx), t.ID); err != nil {
 		return nil, err
 	}
-	res := &runtime.SpawnResult{
+	return &runtime.SpawnResult{
 		SessionID: sess.ID, TaskID: t.ID, Name: name, Host: "local",
 		ProjectDir: workspace, Status: "started", Worktree: wtPath,
-	}
-	sp.exec.recordEvent(ctx, sp.task, sp.session, core.Event{Type: "session.spawned", Data: map[string]any{
-		"session_id": res.SessionID, "task_id": res.TaskID, "name": res.Name, "host": res.Host,
-		"project_dir": res.ProjectDir, "tool_call_id": req.ToolCallID,
-	}})
-	return res, nil
+	}, nil
 }
 
 // resolveDir is the spawned session's project folder: absolute, ~/…, or
@@ -357,6 +388,12 @@ func (sp *spawner) resolve(ctx context.Context, ref string) (*core.Session, erro
 			return s, nil
 		}
 	}
+	if hub := sp.exec.srv.remote; hub != nil {
+		// "host:name|id": a session started on another host.
+		if host, rest, ok := hub.parseMirrorRef(strings.TrimSpace(ref)); ok {
+			return pickMirror(list, host, rest)
+		}
+	}
 	var hits []*core.Session
 	for _, s := range list {
 		if s.Title != "" && strings.ToLower(s.Title) == want {
@@ -408,6 +445,9 @@ func firstTopTask(ts []*core.Task) *core.Task {
 // describe builds session_status's view of s from its tasks and their
 // completion events; no model call.
 func (sp *spawner) describe(ctx context.Context, s *core.Session) *runtime.SpawnedSession {
+	if s.Remote != nil {
+		return describeMirror(s)
+	}
 	out := &runtime.SpawnedSession{
 		SessionID: s.ID, Name: s.Title, Host: "local", ProjectDir: s.Workspace,
 		Status: "idle", StartedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
@@ -493,6 +533,9 @@ func (sp *spawner) Status(ctx context.Context, ref string) (*runtime.SpawnedSess
 	if err != nil {
 		return nil, err
 	}
+	if s.Remote != nil {
+		return sp.remoteStatus(ctx, s), nil
+	}
 	return sp.describe(ctx, s), nil
 }
 
@@ -512,6 +555,9 @@ func (sp *spawner) Stop(ctx context.Context, ref string) (*runtime.SpawnedSessio
 	s, err := sp.resolve(ctx, ref)
 	if err != nil {
 		return nil, err
+	}
+	if s.Remote != nil {
+		return sp.remoteStop(ctx, s)
 	}
 	stopped := false
 	for _, t := range sp.topTasks(ctx, s.ID) {
@@ -547,6 +593,9 @@ func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[strin
 	s, err := sp.resolve(ctx, ref)
 	if err != nil {
 		return nil, err
+	}
+	if s.Remote != nil {
+		return sp.remoteOutput(ctx, s, limit)
 	}
 	desc := sp.describe(ctx, s)
 	out := map[string]any{"session": desc}

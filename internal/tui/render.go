@@ -611,6 +611,10 @@ type footerState struct {
 	CtxPercent int
 	Cost       float64
 	Agents     int
+	// Remote counts the live sessions among Agents that run on other
+	// hosts; RemoteHost names the host when they all run on one.
+	Remote     int
+	RemoteHost string
 	Running    bool
 	// Manage adds "↓ to manage" when the agent panel is showing.
 	Manage bool
@@ -637,6 +641,19 @@ func agentsLabel(n int) string {
 	return fmt.Sprintf("← %d agents", n)
 }
 
+// footerAgents is the agents badge with the share on other hosts:
+// "← 3 agents · 1 on box" (PRD-015).
+func footerAgents(fs footerState) string {
+	label := agentsLabel(fs.Agents)
+	if fs.Agents <= 0 || fs.Remote <= 0 {
+		return label
+	}
+	if fs.RemoteHost != "" {
+		return fmt.Sprintf("%s · %d on %s", label, fs.Remote, fs.RemoteHost)
+	}
+	return fmt.Sprintf("%s · %d remote", label, fs.Remote)
+}
+
 // FooterAgentsSegment returns the column range of the "← N agents" text within
 // the footer's status line, so it can be made clickable.
 func FooterAgentsSegment(o Options, mode core.AutonomyMode, ctxPercent int, cost float64, agents int, running bool) (col, end int) {
@@ -649,6 +666,9 @@ func footerAgentsSpan(fs footerState, width int) (col, end int) {
 	}
 	line := footerLine(fs, width)
 	seg := agentsLabel(fs.Agents)
+	if fs.Agents > 0 && fs.Remote > 0 {
+		seg = footerAgents(fs)
+	}
 	i := strings.LastIndex(line, seg)
 	if i < 0 {
 		return -1, -1
@@ -715,7 +735,7 @@ func footerStatusText(fs footerState) string {
 		parts = append(parts, fmt.Sprintf("Context left until auto-compact: %d%%", max(0, 100-fs.CtxPercent)))
 	}
 	// The peer count is the affordance that opens the agent hub.
-	parts = append(parts, agentsLabel(fs.Agents))
+	parts = append(parts, footerAgents(fs))
 	if fs.Manage || fs.Shells > 0 {
 		parts = append(parts, "↓ to manage")
 	}

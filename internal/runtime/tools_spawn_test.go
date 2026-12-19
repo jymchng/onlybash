@@ -32,6 +32,10 @@ func (s *stubSpawner) Stop(_ context.Context, ref string) (*SpawnedSession, erro
 
 func (s *stubSpawner) List(context.Context) ([]SpawnedSession, error) { return nil, nil }
 
+func (s *stubSpawner) Hosts(context.Context, bool) []HostInfo {
+	return []HostInfo{{Name: "box", Description: "builder", Status: "ready", AllowSpawn: true}}
+}
+
 func TestSpawnToolsRegisteredOnlyWithSpawner(t *testing.T) {
 	e := NewEngine(Options{})
 	ws, tr := &Workspace{Memory: t.TempDir()}, NewTranscript("")
@@ -66,8 +70,14 @@ func TestSpawnSessionToolArguments(t *testing.T) {
 	if res := tool.exec(ctx, json.RawMessage(`{"prompt":" "}`)); !res.IsError {
 		t.Fatal("empty prompt accepted")
 	}
-	if res := tool.exec(ctx, json.RawMessage(`{"prompt":"x","host":"build-box"}`)); !res.IsError || !strings.Contains(res.Data["error"].(string), "not available yet") {
-		t.Fatalf("remote host: %+v", res)
+	if res := tool.exec(ctx, json.RawMessage(`{"prompt":"x","host":"box","workspace":{"git":{"from_local":true,"bundle_id":"forged"}}}`)); res.IsError || sp.got.Host != "box" || sp.got.Workspace.Git.BundleID != "" || !sp.got.Workspace.Git.FromLocal {
+		t.Fatalf("remote host: %+v %+v", res, sp.got)
+	}
+	if res := tool.exec(ctx, json.RawMessage(`{"prompt":"x","workspace":{"dir":"/srv"}}`)); !res.IsError {
+		t.Fatal("workspace without host accepted")
+	}
+	if !strings.Contains(tool.schema.Description, "box (builder)") {
+		t.Fatal("hosts missing from the description")
 	}
 	if got := spawnSummary(res.Data); got != `Started "demo" (ses_new) · onlybash attach demo` {
 		t.Fatalf("summary: %q", got)

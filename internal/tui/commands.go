@@ -31,13 +31,13 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.goalCommand(args)
 	case "/status":
 		m.openInfo("Status")
-		return nil
+		return m.fetchControlSocket()
 	case "/config":
 		m.openInfo("Config")
-		return nil
+		return m.fetchControlSocket()
 	case "/usage", "/cost":
 		m.openInfo("Usage")
-		return nil
+		return m.fetchControlSocket()
 	case "/autocompact":
 		if strings.TrimSpace(args) == "" {
 			m.openAutocompactSheet()

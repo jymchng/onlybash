@@ -253,3 +253,8 @@ func (c *Config) PricingFor(provider, modelID string) (model.Pricing, bool) {
 	}
 	return model.Pricing{}, false
 }
+
+// RunKeyHelper runs a credential helper command (apiKeyHelper, a remote
+// host's tokenHelper) and returns its trimmed output, cached for
+// ONLYBASH_API_KEY_HELPER_TTL_MS (default 5 minutes).
+func RunKeyHelper(command string) (string, error) { return runKeyHelper(command) }

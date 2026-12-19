@@ -96,19 +96,33 @@ func stopConversation(args []string, stdout, stderr io.Writer) int {
 	ctx, cancel := signalContext()
 	defer cancel()
 	c := newAPIClient(cf)
+	ref, onRemote := rest[0], false
+	if pc, _, onHost, ok := remoteTarget(ctx, c, ref); ok {
+		// <host>:<name|id>: stop the session on its host, through the
+		// daemon's proxy.
+		c, ref, onRemote = pc, onHost, true
+	}
 	sessions, err := c.ListSessions(ctx, nil)
 	if err != nil {
 		return fail(stderr, err)
 	}
 	var selected *core.Session
 	for _, session := range sessions {
-		if session.ID == rest[0] {
+		if session.ID == ref {
 			selected = session
 			break
 		}
 	}
+	if selected == nil && onRemote {
+		// On a host the session is named as attach and logs take it.
+		s, rerr := resolveAttachment(ctx, c, ref)
+		if rerr != nil {
+			return fail(stderr, rerr)
+		}
+		selected = s
+	}
 	if selected == nil {
-		return fail(stderr, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", rest[0]))
+		return fail(stderr, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", ref))
 	}
 	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": selected.ID})
 	if err != nil {
@@ -165,7 +179,11 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 		ctx, cancel := signalContext()
 		defer cancel()
 		c := newAPIClient(cf)
-		session, err := resolveAttachment(ctx, c, rest[0])
+		ref := rest[0]
+		if pc, _, onHost, ok := remoteTarget(ctx, c, ref); ok {
+			c, ref = pc, onHost // a session on another host
+		}
+		session, err := resolveAttachment(ctx, c, ref)
 		if err != nil {
 			return fail(stderr, err)
 		}

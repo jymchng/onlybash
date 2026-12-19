@@ -369,7 +369,7 @@ Subagents inherit the parent session's mode.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
@@ -573,7 +573,10 @@ every 15 s while idle.
 
 A long-lived SSE stream of lightweight change notices, so clients refresh
 only what a change touched instead of polling list endpoints. Optional
-filters `?session_id=` and `?agent_id=` narrow the subscription.
+filters `?session_id=` and `?agent_id=` narrow the subscription;
+`session_id` may list several ids separated by commas (`?session_id=a,b`),
+which is how a remote host's follower watches every mirrored session in one
+stream.
 
 ```
 data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_id":"agt_...","state":"RUNNING","seq":12,"at":"2026-12-16T12:00:00Z"}
@@ -608,7 +611,14 @@ recipient's last `project_dir` / worktree; `status` is `started` and
 
 The framed message reads `Message from <sender> (session <id>). If it asks
 for an answer, reply with send_message to="<id>".` followed by the text.
-Messages to sessions on other machines are future work.
+A session on a **remote host** (a mirror, `kind: "remote"`, named
+`<host>:<title>`, alias `<host>:<remote id>`) is reached through that host's
+API: a message to a busy session is posted to it (`queued`); an idle one gets
+a new task there with metadata `message_from=<machine>:<session>`
+(`started`, `task_id` is `<host>:<task id>`). The framed text says the
+answer comes back by itself, and it does: the follower turns the finished
+turn into the usual notice. The sender's API token and keys never go to the
+host; only the host's own token does.
 
 ## Spawned sessions (`spawn_session`, `session_status`)
 
@@ -637,7 +647,18 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   returns the same session with `existing: true`.
 * Result: `{session_id, task_id, name, host: "local", project_dir, status:
   "started", attach: "onlybash attach <name|id>", worktree?, existing?}`.
-  `host` other than `local` is refused until remote hosts land (PRD-011).
+* `host` names a remote host (see [Remote hosts](#remote-hosts)); then
+  `workspace` says what the session works on there:
+  `{dir}` (a folder on the host; default its `project_dir` or the host's
+  `defaultProjectDir`), or `{git: {url, ref?}}` (the host clones it), or
+  `{git: {from_local: true, include_uncommitted?}}` (this daemon sends the
+  spawner project's `HEAD`, plus staged and unstaged changes when asked, as
+  a git bundle, at most 200 MiB). `workspace` without `host` is refused.
+  Ids in the result are `<host>:<id>`, `attach` is `onlybash attach
+  <host>:<name>`. Refusals carry the reason: an unknown host (the names are
+  listed), `allowSpawn` off, `maxSessions` reached, the host unreachable,
+  unauthorized or incompatible, or the host's own refusal (`host "box"
+  refused the session: …`).
 * The spawner's task records `session.spawned` (`session_id`, `task_id`,
   `name`, `host`, `project_dir`, `tool_call_id`).
 
@@ -655,7 +676,7 @@ spawner's running task (else the task that spawned it) records
 `delivery`: `queued|turn`, `summary`). Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.
 
-`session_status {session_id?, action?: status|output|stop|list, limit?}`
+`session_status {session_id?, action?: status|output|stop|list|hosts, limit?}`
 reaches only sessions spawned from the same conversation (any session of
 it, so subagents share the family); `session_id` is an id, a name, or a
 unique name prefix. `status` returns `{session_id, name, host, project_dir,
@@ -665,13 +686,67 @@ no model call. `output` adds the last `limit` (default 20, at most 200)
 transcript entries, each cut to 2000 bytes, and `last_result` /
 `last_error`. `stop` cancels the session's running turns (the session stays;
 `onlybash rm` deletes it). `list` returns `sessions[]` and `count`.
+`hosts` returns the remote hosts with `{name, description, status,
+allow_spawn, max_sessions, running}` (no URL, no token). A session on a
+host is named `<host>:<name|id>`; `status`, `output` and `stop` read and
+act on the host.
+
+### Remote hosts
+
+A daemon may start and follow sessions on **other OnlyBash servers**
+(PRD-011, PRD-012, PRD-015). Hosts are defined in the user's settings
+`remoteHosts` ([configuration](configuration.md#remote-hosts)); project
+settings cannot add one.
+
+* `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
+  `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
+  `notices`, `bundles`). A host is usable when `api_version` is 1 and it
+  has `sessions` and `events.stream`.
+* `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
+  status: ready|unreachable|unauthorized|incompatible|misconfigured|ssh,
+  reason?, version?, machine_id?, api_version?, allow_spawn, max_sessions,
+  sessions, token_source}]}`. Tokens are never listed (`token_source` says
+  where one comes from: `token`, `tokenEnv`, `tokenHelper`, `auth.json`).
+* `ANY /v1/remote/hosts/{host}/{path…}` is a **reverse proxy** to the host:
+  `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
+  `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy
+  replaces `Authorization` with the host's token and drops cookies; SSE
+  streams pass through unbuffered. `onlybash attach|logs|stop <host>:<name>`
+  and approvals answered from here use it.
+* `POST /v1/remote/spawn` (on the host, `Idempotency-Key` header) takes
+  `{prompt, name?, model?, effort?, permission_mode?, workspace?, notify?,
+  origin: {machine, session_id, task_id, tool_call_id}}` and answers `201`
+  with the spawn result. The host records `spawned_by.host` = the origin's
+  machine and never notifies over the network (the origin follows it). A
+  retry of the same origin tool call returns the same session. Refused
+  (`403 remote_spawn_refused`) when settings `acceptRemoteSpawn` is `false`
+  or `ONLYBASH_REFUSE_REMOTE_SPAWN` is set.
+* `POST /v1/remote/bundles` (on the host) stores a git bundle (at most
+  200 MiB, checked with `git bundle list-heads`) and returns `{bundle_id}`
+  for `workspace.git.bundle_id`.
+
+**Mirrors.** The origin keeps a local session record for each remote
+session: id `<host>:<remote id>`, `spawned_by` the local spawner, and
+`remote {host, session_id, status: running|idle|needs_input|stopped|failed|
+unreachable, last_task_id, last_task_state, last_brief, project_dir,
+reason?, notified[], updated_at}`. One follower per host keeps them current
+from the host's change stream (with a 30 s reconcile, and backoff to 30 s
+while the host is down, when the mirrors read `unreachable`). Each finished
+top-level turn on the host becomes the spawner's notice exactly once: its
+task id is added to `notified` before the notice is sent, so a reconnect
+that catches up never repeats one. `GET /v1/sessions` lists mirrors with the
+rest; `DELETE /v1/sessions/<host>:<id>` forgets the mirror (the session
+keeps running on the host) and `?on_host=true` deletes it there first.
 
 The tools are offered only by the per-user daemon, when settings
 `spawnSessions` is not `false` and `ONLYBASH_DISABLE_SPAWN_SESSIONS` is
 unset; a shared server never offers them.
 
-Each session also has a **control socket** (`uds:<path>`), and
-`recipients[]` lists it as `socket`. `to` may be such an address: a session
+Each session also has a **control socket** (`uds:<path>`): `GET
+/v1/sessions/{id}` on the per-user daemon reports it as `control_socket`
+(opening it if needed), or `control_socket_error` when it cannot be opened
+(the TUI's `/status` shows either). It is also listed in
+`recipients[]` as `socket`. `to` may be such an address: a session
 of another daemon on this machine, or a `reply_to` a message gave. The
 message then goes over the socket with this session's own socket as
 `reply_to`. A message that arrives through a socket starts or joins a turn

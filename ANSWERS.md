@@ -258,3 +258,9 @@ routing to it was verified. Guide:
 **Asked:** (P116) implement wave 1 of the sessions PRDs.
 
 **Answer:** Yes, on the per-user daemon. `spawn_session` starts a background session with its own agent in an existing folder; the spawner gets a status notice when that session's turns end, and `session_status` follows, reads or stops only the sessions it spawned. Spawned rows show `↳ <spawner>` in the hub, and `onlybash session list --spawned-by` lists them. Turn it off with `spawnSessions: false`. Details: `docs/guides/questions-answered.md` and `docs/api.md` ("Spawned sessions").
+
+## 2026-12-19 — Wave 2: sessions on other machines; the socket in /status
+
+**Asked:** (goal, P117) "Complete wave 2 and also /status must show the socket address too." The owner also gave an SSH box for live testing.
+
+**Answer:** Done. A run can start a session on another OnlyBash server named in your user settings `remoteHosts`: `spawn_session {host: "box", workspace: {dir | git url | from_local}}`. Your daemon keeps a mirror `box:<id>`, follows the host, and gives the spawner one notice per finished turn, including after a disconnect. `send_message`, `session_status` and `onlybash attach|logs|stop|rm box:<name>` reach it through the daemon's proxy, which adds the host's token. The hub shows `@box` and `⚠ unreachable`, and the footer reads `← n agents · k on box`. New commands are `onlybash remote list|test|login|add`. `/status` has a `Control socket` row with the session's `uds:` address, or why it has none. Live run: this machine ↔ the SSH box over an SSH tunnel, evidence in `evidence/remote-sessions-wave2/`. Guide: `docs/guides/questions-answered.md` ("Can an agent start a session on another machine?", "Where do I see my session's socket address?").

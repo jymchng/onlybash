@@ -10,6 +10,7 @@ package tui
 // same sheet with a single "Goal" page.
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sort"
@@ -205,6 +206,7 @@ func (m model) statusTab() []string {
 		{"Session kind", kind},
 		{"cwd", cwd},
 		{"Server", server},
+		{"Control socket", m.controlSocketLabel(session)},
 		{"Agent", agentID},
 		{"Model", shownModel},
 		{"Mode", mode},
@@ -357,4 +359,52 @@ func costText(c float64) string {
 		return fmt.Sprintf("$%.4f", c)
 	}
 	return "unknown (no price for this model: set modelPricing)"
+}
+
+// sessionSocketMsg carries a session's control-socket address.
+type sessionSocketMsg struct{ session, addr string }
+
+// statusSession is the session /status describes: the one on screen.
+func (m model) statusSession() string {
+	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
+		return e.SessionID
+	}
+	return m.sessionID
+}
+
+// fetchControlSocket asks the daemon for the shown session's control-socket
+// address (GET /v1/sessions/{id} → control_socket).
+func (m model) fetchControlSocket() tea.Cmd {
+	id, c := m.statusSession(), m.opts.Client
+	if id == "" || c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		sess, err := c.GetSession(ctx, id)
+		if err != nil {
+			return sessionSocketMsg{session: id}
+		}
+		if sess.ControlSocket == "" && sess.ControlSocketError != "" {
+			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}
+		}
+		return sessionSocketMsg{session: id, addr: sess.ControlSocket}
+	}
+}
+
+// controlSocketLabel is the /status row: the uds: address other agents
+// (onlybash msg, Codex, Claude Code) use to reach this session.
+func (m model) controlSocketLabel(session string) string {
+	if session == "" || session == "(starts with the first message)" {
+		return "(opens with the session)"
+	}
+	addr, ok := m.sockets[session]
+	switch {
+	case !ok:
+		return "…"
+	case addr == "":
+		return "none (no control socket on this server)"
+	}
+	return addr
 }

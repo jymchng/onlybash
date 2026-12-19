@@ -1135,6 +1135,11 @@ func cloneSession(s *core.Session) *core.Session {
 		o := *s.SpawnedBy
 		c.SpawnedBy = &o
 	}
+	if s.Remote != nil {
+		r := *s.Remote
+		r.Notified = cloneStrings(s.Remote.Notified)
+		c.Remote = &r
+	}
 	return &c
 }
 

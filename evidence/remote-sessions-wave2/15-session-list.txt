@@ -1,0 +1,5 @@
+ID                                AGENT                         STATUS   MACHINE     SPAWNED BY                    CREATED
+ses_mxumf4aj694ad56cf202f346      agt_mxumew6vd0aa68933499496d  stopped  vmi1175516  -                             2026-12-19 17:17:49
+box:ses_mxumf84rbcdf0a360c7643ae                                idle     @box        ses_mxumf4aj694ad56cf202f346  2026-12-19 17:17:54
+ses_mxumuhdk245fe2648cd53e15      agt_mxumu40h4ad3bfb33f93e4e0  stopped  vmi1175516  -                             2026-12-19 17:29:46
+box:ses_mxumuktmd00332401c42a686                                idle     @box        ses_mxumuhdk245fe2648cd53e15  2026-12-19 17:29:50
