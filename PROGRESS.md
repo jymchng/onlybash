@@ -824,3 +824,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - Queued notices are held in memory, so a daemon restart before the spawner reads them loses them.
   - The notice row shows only while the spawner's turn streams. When the spawner is idle, the model still gets the notice with the next prompt.
   - Waves 2–4 (remote hosts, SSH, fabric) are not started.
+- Release: v0.8.115 had never been tagged. The main run for #131 failed in `TestDockerExecReportsUnreachableDaemon` with ETXTBSY, a flake. The fake script is now written by a child process (`go test -count=5 -race` passes). The release ships as v0.8.115, with the wave-1 entries folded into that section.
