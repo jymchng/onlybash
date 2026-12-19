@@ -97,6 +97,8 @@ a provider and in `permissions`: it is ignored.
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "subagentWorktrees": true,          // each subagent gets its own git worktree
+  "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
+  "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
   },

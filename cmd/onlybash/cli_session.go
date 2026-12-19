@@ -87,12 +87,13 @@ func sessionList(args []string, stdout, stderr io.Writer) int {
 	agent := fs.String("agent", "", "filter by agent id")
 	status := fs.String("status", "", "filter by status")
 	alive := fs.String("alive", "", "filter by liveness (true|false)")
+	spawnedBy := fs.String("spawned-by", "", "only sessions this session started with spawn_session")
 
 	code, ok, _ := parseFlags(fs, args, stderr)
 	if !ok {
 		return code
 	}
-	filter := map[string]string{"agent_id": *agent, "status": *status, "alive": *alive}
+	filter := map[string]string{"agent_id": *agent, "status": *status, "alive": *alive, "spawned_by": *spawnedBy}
 
 	ctx, cancel := signalContext()
 	defer cancel()
@@ -112,9 +113,13 @@ func sessionList(args []string, stdout, stderr io.Writer) int {
 	}
 	rows := make([][]string, 0, len(sessions))
 	for _, s := range sessions {
-		rows = append(rows, []string{s.ID, s.AgentID, string(s.Status), s.MachineID, formatTime(s.CreatedAt)})
+		from := "-"
+		if s.SpawnedBy != nil {
+			from = s.SpawnedBy.SessionID
+		}
+		rows = append(rows, []string{s.ID, s.AgentID, string(s.Status), s.MachineID, from, formatTime(s.CreatedAt)})
 	}
-	printTable(stdout, []string{"ID", "AGENT", "STATUS", "MACHINE", "CREATED"}, rows)
+	printTable(stdout, []string{"ID", "AGENT", "STATUS", "MACHINE", "SPAWNED BY", "CREATED"}, rows)
 	return exitOK
 }
 
@@ -150,6 +155,9 @@ func sessionGet(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "  machine    %s\n", s.MachineID)
 	fmt.Fprintf(stdout, "  runtime    %s\n", s.Runtime)
 	fmt.Fprintf(stdout, "  model      %s\n", s.Model)
+	if s.SpawnedBy != nil {
+		fmt.Fprintf(stdout, "  spawned by %s (task %s)\n", s.SpawnedBy.SessionID, s.SpawnedBy.TaskID)
+	}
 	fmt.Fprintf(stdout, "  lease      %s\n", formatTime(s.LeaseExpiry))
 	fmt.Fprintf(stdout, "  tokens     %d / %d\n", s.Resources.UsedTokens, s.Resources.MaxTokens)
 	fmt.Fprintf(stdout, "  spend      $%.4f / $%.2f\n", s.Resources.UsedCost, s.Resources.MaxCost)

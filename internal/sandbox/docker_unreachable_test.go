@@ -5,9 +5,9 @@ package sandbox
 import (
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -16,8 +16,13 @@ func fakeDocker(t *testing.T, msg string, code string) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "docker")
 	script := "#!/bin/sh\necho '" + msg + "' >&2\nexit " + code + "\n"
-	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+	// Written by a child process: a write descriptor held here could be
+	// inherited by another parallel test's fork, and exec would then fail
+	// with "text file busy" (ETXTBSY).
+	cmd := exec.Command("/bin/sh", "-c", `cat > "$1" && chmod 755 "$1"`, "sh", bin)
+	cmd.Stdin = strings.NewReader(script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("write fake docker: %v %s", err, out)
 	}
 	return bin
 }

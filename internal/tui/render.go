@@ -407,16 +407,18 @@ func toolPreviewN(tool string, data map[string]any, n int) string {
 // runtime packs the primary argument into "command" (see commandPreview in the
 // runtime loop), so that key is the universal fallback.
 var previewKeys = map[string][]string{
-	"bash":         {"command"},
-	"write":        {"path", "command"},
-	"edit":         {"path", "command"},
-	"read":         {"path", "command"},
-	"transcript":   {"action", "command"},
-	"task":         {"agent_id", "command"},
-	"skill":        {"command"},
-	"web_fetch":    {"url", "command"},
-	"web_search":   {"query", "command"},
-	"send_message": {"to", "command"},
+	"bash":           {"command"},
+	"write":          {"path", "command"},
+	"edit":           {"path", "command"},
+	"read":           {"path", "command"},
+	"transcript":     {"action", "command"},
+	"task":           {"agent_id", "command"},
+	"skill":          {"command"},
+	"web_fetch":      {"url", "command"},
+	"web_search":     {"query", "command"},
+	"send_message":   {"to", "command"},
+	"spawn_session":  {"command"},
+	"session_status": {"command"},
 }
 
 // previewOneLine collapses a multi-line value to its first line.
@@ -471,6 +473,10 @@ func toolDisplayName(name string) string {
 		return "Fetch"
 	case "send_message":
 		return "SendMessage"
+	case "spawn_session":
+		return "Session"
+	case "session_status":
+		return "SessionStatus"
 	case "todo_write":
 		return "TodoWrite"
 	case "web_search":
@@ -1007,4 +1013,25 @@ func spaceJoin(a, b string) string {
 		start = strings.LastIndexByte(a[:i], '\n') + 1
 	}
 	return a[:start] + spaceBlocks(a[start:]+b)
+}
+
+// sessionNoticeRow is the transcript row for a spawned session's finished
+// turn: "● Session "demo" finished: completed" with the answer's first line
+// under it.
+func sessionNoticeRow(o Options, data map[string]any) string {
+	st := stylesFor(o)
+	name, _ := data["name"].(string)
+	if name == "" {
+		name, _ = data["session_id"].(string)
+	}
+	outcome, _ := data["outcome"].(string)
+	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
+	row := "● " + head + "\n"
+	if !o.Plain {
+		row = st.accent.Render("● ") + head + "\n"
+	}
+	if summary, _ := data["summary"].(string); summary != "" {
+		row += RenderToolResult(o, summary, nil)
+	}
+	return row
 }

@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · stub-1
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj
+
+❯ Use spawn_session to start a session named demo in ./demo that creates hello.txt, wait for it, then list what you
+  spawned.
+
+● Session
+  ⎿  Started "demo" (ses_mxujclm6d743dd029f64be12) · onlybash attach demo
+
+● Bash(sleep 12)
+  ⎿  (No output)
+
+● Session "demo" finished: completed
+  ⎿  done
+Thought for 12s, ran 1 shell command, used 1 tool
+
+● Noted: demo finished its turn.
+
+✻ Brewed for 12s · 396 tokens
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 1 agent
+

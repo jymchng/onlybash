@@ -1043,3 +1043,38 @@ func TestPanelSubagentStillFromMain(t *testing.T) {
 		t.Fatalf("panel rows = %+v, want main + subagent", rows)
 	}
 }
+
+// TestHubMarksSpawnedSessions: a session another session started with
+// spawn_session shows who started it.
+func TestHubMarksSpawnedSessions(t *testing.T) {
+	t.Parallel()
+	m := agentModel()
+	m = update(t, m, agentHubLoadedMsg{sessions: []hubSession{
+		{Current: true, SessionID: "ses_me", State: core.TaskCompleted},
+		{SessionID: "ses_s", AgentID: "agt_s", Name: "onlybash-cli", Title: "demo", TaskID: "t_s", State: core.TaskRunning, Brief: "write hello", SpawnedBy: "main"},
+	}})
+	if out := stripANSI(m.View()); !strings.Contains(out, "demo  ↳ main · write hello") {
+		t.Fatalf("spawned row missing marker:\n%s", out)
+	}
+}
+
+func TestSessionNoticeRow(t *testing.T) {
+	t.Parallel()
+	got := sessionNoticeRow(Options{Plain: true}, map[string]any{"name": "demo", "outcome": "completed", "summary": "hello.txt written"})
+	if got != "● Session \"demo\" finished: completed\n  ⎿  hello.txt written\n" {
+		t.Fatalf("row: %q", got)
+	}
+}
+
+func TestSpawnToolRowsHavePreviews(t *testing.T) {
+	t.Parallel()
+	if got := toolPreview("spawn_session", map[string]any{"command": "demo · ./demo"}); got != "demo · ./demo" {
+		t.Fatalf("spawn_session preview %q", got)
+	}
+	if got := toolPreview("session_status", map[string]any{"command": "list"}); got != "list" {
+		t.Fatalf("session_status preview %q", got)
+	}
+	if toolDisplayName("spawn_session") != "Session" || toolDisplayName("session_status") != "SessionStatus" {
+		t.Fatal("display names")
+	}
+}

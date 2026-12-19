@@ -115,6 +115,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 	f := store.SessionFilter{
 		AgentID:   r.URL.Query().Get("agent_id"),
 		MachineID: r.URL.Query().Get("machine_id"),
+		SpawnedBy: r.URL.Query().Get("spawned_by"),
 		Status:    core.SessionStatus(r.URL.Query().Get("status")),
 		AliveOnly: boolQuery(r, "alive", false),
 		Limit:     intQuery(r, "limit", 0),

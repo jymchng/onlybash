@@ -100,6 +100,9 @@ type Config struct {
 	StateDir string
 	// Messenger delivers send_message (nil: the tool is not offered).
 	Messenger Messenger
+	// Spawner starts and follows sessions for spawn_session and
+	// session_status (nil: neither tool is offered).
+	Spawner SessionSpawner
 	// ControlSocket is the session's control socket path, if it has one:
 	// stated in the system prompt so the model can give its address.
 	ControlSocket string

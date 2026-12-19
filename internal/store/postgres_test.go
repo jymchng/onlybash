@@ -328,7 +328,7 @@ func TestPostgresSessionFilters(t *testing.T) {
 	sessions := []*core.Session{
 		{ID: "ses_1", AgentID: "agt_1", MachineID: "m1", Status: core.SessionIdle, LeaseExpiry: future, CreatedAt: time.Unix(1, 0).UTC()},
 		{ID: "ses_2", AgentID: "agt_1", MachineID: "m2", Status: core.SessionRunning, LeaseExpiry: future, CreatedAt: time.Unix(2, 0).UTC()},
-		{ID: "ses_3", AgentID: "agt_2", MachineID: "m1", Status: core.SessionIdle, LeaseExpiry: past, CreatedAt: time.Unix(3, 0).UTC()},
+		{ID: "ses_3", AgentID: "agt_2", MachineID: "m1", Status: core.SessionIdle, LeaseExpiry: past, SpawnedBy: &core.SpawnOrigin{SessionID: "ses_1", TaskID: "tsk_1"}, CreatedAt: time.Unix(3, 0).UTC()},
 	}
 	for _, s := range sessions {
 		if err := p.CreateSession(ctx, s); err != nil {
@@ -345,6 +345,7 @@ func TestPostgresSessionFilters(t *testing.T) {
 		{"machine", SessionFilter{MachineID: "m1"}, []string{"ses_1", "ses_3"}},
 		{"status", SessionFilter{Status: core.SessionIdle}, []string{"ses_1", "ses_3"}},
 		{"alive", SessionFilter{AliveOnly: true}, []string{"ses_1", "ses_2"}},
+		{"spawned_by", SessionFilter{SpawnedBy: "ses_1"}, []string{"ses_3"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
