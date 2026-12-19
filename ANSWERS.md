@@ -270,3 +270,9 @@ routing to it was verified. Guide:
 **Asked:** "so what must users do to enable onlybash to spawn remote sessions? can the llm spawn remote sessions?"
 
 **Answer:** Yes. The model calls `spawn_session` with `host`, but only to a host the user has set up. To set one up, run `onlybash server` on the other machine with `ONLYBASH_API_TOKEN` set, and reach it over https (or an SSH tunnel to loopback). Then run `onlybash remote add <name> --url … --allow-spawn`, then `onlybash remote login <name>`, then `onlybash remote test <name>`. `allowSpawn` is off by default, project settings cannot add hosts, and the host can refuse with `acceptRemoteSpawn: false`. Gap: nothing stops the agent's own shell from editing `~/.onlybash/settings.json` (bypass mode does not ask), and settings are re-read on every call. Guide: `docs/guides/questions-answered.md` ("Can the model start remote sessions by itself? What must I set up?"); `docs/configuration.md` ("Remote hosts").
+
+## 2026-12-19 — How many waves are left?
+
+**Asked:** "how many waves left"
+
+**Answer:** In the session-spawning series (PRDs 008–016), two waves are left. Wave 3 is SSH-only hosts (PRD-013, scenario S11). Wave 4 is cluster fabric inbox execution (PRD-014, S12), which also completes PRD-016. Waves 1 and 2 shipped in v0.8.115 and v0.8.116. The `/goal-flow` series (PRDs 017–027) has four waves, none started. The live tracker is `docs/prds/README.md`.
