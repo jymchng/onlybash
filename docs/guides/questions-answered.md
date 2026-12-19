@@ -144,3 +144,14 @@ It sends the queued prompts into the running turn without cancelling it. The pro
 Type `/` after a space anywhere in the prompt — `/goal /st` or `hi /st` — and the command menu opens on that token, filtering as you type. `Tab` (or `Enter` when the name is not exact) replaces only that token, so `hi /st` becomes `hi /status` and `/goal /st` becomes `/goal /status`. A slash inside a path or URL (`src/agt/tui`) never opens the menu.
 
 After a completed command name and a space, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, or a skill's `argument-hint` frontmatter, e.g. `/deploy  [env]`), and clears as soon as you type an argument.
+## Why did a turn end with "conflict: task is not finished (state RUNNING) (status 409)"?
+
+Older daemons wrote the runtime's `task.completed` event before saving the task as COMPLETED. The TUI asks for the result as soon as it sees that event, and the API refused with 409 because the task was still RUNNING. Now the daemon writes a single `task.completed`, and only after the state is saved. The TUI also uses the answer carried in the event if the result is refused. If you still see it, restart the daemon (`onlybash restart`) so it runs the fixed build.
+
+## What happens when I paste into the prompt?
+
+The same as in Claude Code: nothing is sent until you press Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor. Longer text shows as `[Pasted text #1 +12 lines]`, and the footer says `paste again to expand`; paste the same text again to see it in full. Backspace right after the token removes the whole paste, and `←`/`→` step over it. Enter sends the full text. `↑` brings the prompt back with the token.
+
+## What does Ctrl+C do with text in the prompt?
+
+When no turn is running, it clears the prompt, as Claude Code does; `↑` brings the text back. The footer then says `ctrl+c again to exit`, and a second Ctrl+C within two seconds quits. While a turn runs, Ctrl+C stops the turn and leaves your draft in the prompt.

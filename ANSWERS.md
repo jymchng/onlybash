@@ -217,3 +217,26 @@ routing to it was verified. Guide:
 **Asked:** "`/goal /<any-other-command>` must trigger the command pick up. `/<skill> [$ARGUMENTS]` must trigger the argument hints."
 
 **Answer:** A `/` that opens a word anywhere in the prompt now opens the command menu on the token under the caret, as Claude Code (`COMP-15`): typing `/goal /st` lists `/status` (and anything matching `st`), Tab completes it to `/goal /status` without touching `/goal `, and `hi /st` completes to `hi /status`. A slash inside a path or URL (`src/agt/tui`) opens nothing. Once a command or skill name is complete and a space is typed, its argument hint shows dim after the prompt (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`, a skill's `argument-hint: "[env]"` → `/deploy  [env]`) and disappears as soon as an argument is typed; a skill with `$ARGUMENTS` but no `argument-hint` shows none, as in Claude Code. Implemented in `internal/tui/slash.go` (`slashToken`, `acceptSlashToken`, `menuFilter`, `commandArgumentHint`, builtin `Hint` table), `internal/tui/app.go`, `internal/tui/paste.go`; tests `internal/tui/slash_hints_test.go`; docs `docs/tui.md`, `docs/skills-and-mcp.md`; research `research/claude-code-agent-ux/interaction-map.md`; evidence/155. Requirement P88.
+## 2026-12-19 — Fix unbracketed multiline paste to match Claude Code
+
+**Asked:** “Work toward this goal and stop when it is met: Fix it so it is aligned with claude code.”
+
+**Answer:** In a tmux comparison using Claude Code 2.1.352 and OnlyBash with `localhost:4000` / `gpt-6-luna`, a three-line unbracketed paste was interpreted by Claude Code as three Enter-separated prompts; OnlyBash initially collapsed the newlines into one line. The fix treats LF/CRLF in both bracketed and unbracketed paste events as Enter-separated prompts: the first line submits, and later lines enter the existing prompt queue. Tests cover each path. Regression coverage is in `internal/tui/paste_test.go`; the implementation is in `internal/tui/app.go`. *(Updated 2026-12-19, P107: the bracketed half was wrong. Claude Code keeps a bracketed paste in the prompt; see the entry "Paste in the input bar vs Claude Code" below.)*
+
+## 2026-12-19 — "conflict: task is not finished (state RUNNING) (status 409)"
+
+**Asked:** "Fix this error." (the TUI showed the 409 after a turn)
+
+**Answer:** It was a race in the daemon. The runtime's `task.completed` event reached the TUI before the executor saved the task as COMPLETED. The TUI then asked for the result and the API refused with 409 because the task was still RUNNING. Now the daemon writes one `task.completed`, and only after the state is saved. The TUI also falls back to the answer carried in the event. Restart the daemon to pick up the fix. Requirement P106.
+
+## 2026-12-19 — Paste in the input bar vs Claude Code
+
+**Asked:** "Align onlybash pastes in Input Bar with that of claude code."
+
+**Answer:** Measured live against Claude Code 2.1.353, a bracketed paste never sends anything by itself. Text with up to 2 line breaks and 800 characters goes into the prompt as typed. Longer text becomes a `[Pasted text #N +K lines]` token, and the footer says "paste again to expand". Pasting the same text again expands the token. Backspace deletes the token whole, and the arrow keys step over it. Enter sends the full text, and ↑ history shows the token again. OnlyBash now does the same. This replaces P92's line-per-prompt paste, which came from an unbracketed tmux test. Requirement P107; evidence `evidence/164-paste-parity.txt`.
+
+## 2026-12-19 — Ctrl+C on a prompt with text
+
+**Asked:** "Ctrl+C on a prompt with text in it gets OnlyBash ready to exit. Claude Code clears the prompt instead. Align with claude code then commit and push"
+
+**Answer:** It now behaves as in Claude Code 2.1.353, measured live. Ctrl+C on an idle prompt with text clears it and saves the text to ↑ history. The footer shows `ctrl+c again to exit`, and a second ctrl+c then quits. While a turn runs, ctrl+c stops the turn and keeps your draft. Requirement P108.

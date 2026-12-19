@@ -223,6 +223,8 @@ type model struct {
 	stashedDraft  []string
 	stashCursor   int
 	pasteHead     []string           // completed lines of a multi-line paste
+	pastes        map[int]string     // "[Pasted text #N]" tokens: N → the pasted text
+	pasteSeq      int                // last N given to a paste token this session
 	sessionID     string             // conversation session, reused across turns
 	pendingTitle  string             // /rename before the session existed
 	answers       []string           // each turn's final answer, for /copy
@@ -396,6 +398,22 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.metrics.updates++
 	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
+		runes := k.Runes
+		// Unbracketed multiline paste arrives as one rune burst on some
+		// terminals. Treat each newline as Enter, matching Claude Code.
+		if containsNewline(string(runes)) {
+			var cmds []tea.Cmd
+			var cur tea.Model = m
+			for _, line := range splitLines(string(runes)) {
+				for _, r := range line {
+					next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+					cur, cmds = next, append(cmds, cmd)
+				}
+				next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyEnter})
+				cur, cmds = next, append(cmds, cmd)
+			}
+			return cur, tea.Batch(cmds...)
+		}
 		// Keys read in one burst (fast typing, a paste without bracketed
 		// paste) arrive as one message whose String() is the text: typed
 		// "end", "up" or "enter" then matched those keys' bindings and the
@@ -409,7 +427,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		var cmds []tea.Cmd
 		var cur tea.Model = m
-		for _, r := range k.Runes {
+		for _, r := range runes {
 			next, cmd := cur.(model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 			cur, cmds = next, append(cmds, cmd)
 		}
@@ -550,12 +568,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-		// A bracketed paste with embedded newlines is preserved as stacked
-		// head rows: textinput's sanitizer replaces newlines with spaces by
-		// design, so the model owns the full text and only the last line lives
-		// in the textinput.
-		if msg.Paste && containsNewline(string(msg.Runes)) {
-			m.pasteHead = append(m.pasteHead, splitLines(string(msg.Runes))...)
+		// A bracketed paste stays in the prompt, as in Claude Code: short
+		// text as typed (line breaks kept), long text as one
+		// "[Pasted text #N +K lines]" token; nothing is sent until Enter.
+		if msg.Paste && m.handlePaste(string(msg.Runes)) {
+			return m, nil
+		}
+		if !m.menuOpen && !m.mentionOpen && m.pasteTokenKey(key) {
 			return m, nil
 		}
 		if cmd, ok := m.handleShellKey(key); ok {
@@ -581,8 +600,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				// the queue into the running turn without cancelling it.)
 				return m, m.interrupt()
 			}
-			// As in Claude Code: the first ctrl+c arms exit and says so in
-			// the footer; a second one within exitWindow quits.
+			// As in Claude Code: ctrl+c on a prompt with text clears it
+			// (the text goes to ↑ history) and arms exit; on an empty prompt
+			// it arms exit and says so in the footer; a second one within
+			// exitWindow quits.
+			if raw := m.composedInput(); raw != "" {
+				if m.shellMode {
+					raw = "!" + raw
+				}
+				m.recordInput(raw)
+				m.input.Reset()
+				m.pasteHead = nil
+				m.menuOpen, m.mentionOpen = false, false
+			}
 			return m, m.confirmExit()
 		case "ctrl+d":
 			if m.input.Value() == "" {
@@ -800,11 +830,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.menuOpen = false
 				return m, nil
 			}
-			text := m.composedInput()
+			// History keeps the paste tokens, as Claude Code's does; what
+			// is sent has them swapped for the pasted text.
+			raw := m.composedInput()
+			text := m.expandPastes(raw)
 			if m.shellMode {
-				m.recordInput("!" + text)
+				m.recordInput("!" + raw)
 			} else {
-				m.recordInput(text)
+				m.recordInput(raw)
 			}
 			if !m.shellMode && text == "/goal" {
 				m.input.Reset()
@@ -1657,6 +1690,14 @@ func (m model) fetchResult(ev *core.Event) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		res, err := c.Result(ctx, taskID)
+		if err != nil && ev != nil {
+			// The completion event carries the answer: a daemon that sent
+			// it before saving the state refuses the result (409, task not
+			// finished), and that is no reason to show the turn as failed.
+			if out, ok := ev.Data["output"].(string); ok {
+				return resultMsg{res: &client.TaskResult{Output: out}, final: ev}
+			}
+		}
 		return resultMsg{res: res, err: err, final: ev}
 	}
 }
@@ -2030,6 +2071,16 @@ func (m model) layout() (string, []footerSpan) {
 			}
 			return rows
 		}
+		if len(inputRows) > 0 {
+			// A prompt of several lines has the glyph on its first row and
+			// the rest indented under it, as Claude Code draws it.
+			prompt := input.Prompt
+			if !m.plain {
+				prompt = input.PromptStyle.Render(prompt)
+			}
+			inputRows[0] = prompt + inputRows[0]
+			input.Prompt, input.Placeholder = "", ""
+		}
 		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
 			inputRows = append(inputRows, input.View())
 		} else {
@@ -2104,6 +2155,9 @@ func (m model) layout() (string, []footerSpan) {
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
+		if fs.Hint == "" && m.hasPasteToken() {
+			fs.Hint = m.styles.dim.Render("paste again to expand")
+		}
 		if m.shellMode {
 			fs.Hint = m.styles.accent.Render("! for shell mode")
 		}
@@ -2111,7 +2165,7 @@ func (m model) layout() (string, []footerSpan) {
 			if m.detachArmed {
 				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to detach (the session keeps running) · esc to interrupt")
 			} else {
-				fs.Hint = m.styles.yellow.Render("Press Ctrl-C again to exit")
+				fs.Hint = m.styles.yellow.Render("ctrl+c again to exit")
 			}
 		}
 		title := m.opts.SessionTitle

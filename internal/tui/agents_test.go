@@ -651,7 +651,7 @@ func TestHubExitAndDraftRecovery(t *testing.T) {
 		t.Fatal("draft not restored")
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlC})
-	if m.overlay.input != "" || !strings.Contains(m.View(), "Press Ctrl-C again to exit") {
+	if m.overlay.input != "" || !strings.Contains(m.View(), "ctrl+c again to exit") {
 		t.Fatal(m.View())
 	}
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
@@ -659,7 +659,7 @@ func TestHubExitAndDraftRecovery(t *testing.T) {
 		t.Fatal("second Ctrl+C should exit")
 	}
 	m = update(t, m, exitDisarmMsg{at: m.exitArmed}, tea.KeyMsg{Type: tea.KeyCtrlC})
-	if !strings.Contains(m.View(), "Press Ctrl-C again to exit") {
+	if !strings.Contains(m.View(), "ctrl+c again to exit") {
 		t.Fatal("expired confirmation should rearm")
 	}
 }
