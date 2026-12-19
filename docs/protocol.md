@@ -104,3 +104,13 @@ agent resolution. Sessions heartbeat well inside the TTL (default 30s lease,
 
 Restoring a process is not restoring an agent: resume replays the transcript and
 task state, and the model reconstructs its position.
+
+## Session control sockets
+
+Next to the fabric, each session of the per-user daemon listens on a Unix
+domain socket, `uds:$XDG_RUNTIME_DIR/onlybash/<session-id>.sock` (or
+`/tmp/onlybash-socks-<uid>/…`). This is the local, direct way for other
+agents on the machine (Codex, Claude Code, other OnlyBash sessions) to reach
+it. The wire format is newline-delimited JSON (`send`, `status`, `ping`),
+and only the owning user may connect. See [control-socket.md](control-socket.md).
+

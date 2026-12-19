@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -43,6 +45,9 @@ func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error)
 	out := make([]runtime.Recipient, len(all))
 	for i, r := range all {
 		out[i] = r.Recipient
+		if path := m.exec.srv.ctl.path(r.SessionID); path != "" {
+			out[i].Socket = ctlsock.Address(path)
+		}
 	}
 	return out, nil
 }
@@ -139,6 +144,9 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 }
 
 func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Delivery, error) {
+	if path, ok := ctlsock.ParseAddress(to); ok {
+		return m.sendSocket(ctx, to, path, message)
+	}
 	all, err := m.recipients(ctx)
 	if err != nil {
 		return nil, err
@@ -170,6 +178,26 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	}
 	d.Status, d.TaskID = "started", id
 	return d, nil
+}
+
+// sendSocket writes to a session's control socket: a session of another
+// daemon, or a peer's reply_to address. This session's own socket goes as
+// reply_to, so the recipient can answer.
+func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*runtime.Delivery, error) {
+	req := ctlsock.Request{Op: "send", Message: message, From: m.senderName(ctx)}
+	if own := m.exec.srv.ctl.ensure(m.session.ID); own != "" {
+		if own == path {
+			return nil, fmt.Errorf("%s is this session's own socket", to)
+		}
+		req.ReplyTo = ctlsock.Address(own)
+	}
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	resp, err := ctlsock.Call(cctx, path, req)
+	if err != nil {
+		return nil, fmt.Errorf("message %s: %w", to, err)
+	}
+	return &runtime.Delivery{To: to, SessionID: resp.SessionID, Status: resp.Status, TaskID: resp.TaskID}, nil
 }
 
 // matchRecipient finds `to` by session id, name or alias (case ignored),
@@ -221,14 +249,20 @@ func (m *messenger) senderName(ctx context.Context) string {
 
 // startTurn runs the message as a new task in the recipient's session.
 func (m *messenger) startTurn(ctx context.Context, r *recipient, text string) (string, error) {
+	return m.exec.startMessageTurn(ctx, r, text, m.session.ID)
+}
+
+// startMessageTurn runs a message as a new task in r's session; from is
+// recorded as the task's message_from (a session id or a socket address).
+func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, from string) (string, error) {
 	if r.agentID == "" {
 		return "", fmt.Errorf("%s has no agent to run the message", r.Name)
 	}
-	ag, err := m.exec.srv.Store.GetAgent(ctx, r.agentID)
+	ag, err := e.srv.Store.GetAgent(ctx, r.agentID)
 	if err != nil {
 		return "", fmt.Errorf("load %s's agent: %w", r.Name, err)
 	}
-	meta := map[string]string{"message_from": m.session.ID}
+	meta := map[string]string{"message_from": from}
 	exec := ag.Execution
 	if r.last != nil {
 		for _, k := range []string{ProjectDirKey, "description", "delegated", "worktree", "worktree_branch"} {
@@ -260,10 +294,10 @@ func (m *messenger) startTurn(ctx context.Context, r *recipient, text string) (s
 		return "", err
 	}
 	t.State, t.AcceptedAt = accepted, nowPtr()
-	if err := m.exec.srv.Store.CreateTask(ctx, t); err != nil {
+	if err := e.srv.Store.CreateTask(ctx, t); err != nil {
 		return "", fmt.Errorf("create task: %w", err)
 	}
-	if err := m.exec.Run(context.WithoutCancel(ctx), t.ID); err != nil {
+	if err := e.Run(context.WithoutCancel(ctx), t.ID); err != nil {
 		return "", err
 	}
 	return t.ID, nil

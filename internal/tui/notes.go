@@ -59,6 +59,11 @@ func (m *model) applyDebouncedNote() tea.Cmd {
 	if !dirty {
 		return tea.Batch(cmds...)
 	}
+	if !m.running {
+		// A task that changed may be a message another agent sent to this
+		// session (send_message, its control socket): show it at once.
+		cmds = append(cmds, m.checkInbox())
+	}
 	if m.running || m.needsPolling() {
 		cmds = append(cmds, m.loadSubagents())
 		if e := m.viewedEntry(); e != nil {

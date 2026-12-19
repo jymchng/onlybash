@@ -246,3 +246,9 @@ routing to it was verified. Guide:
 **Asked:** "I pasted [two lines] … But i can only backspace until [the start of the second line]. Ctrl J doesnt work too."
 
 **Answer:** The earlier lines of a multi-line prompt were fixed rows that no key could reach. Now the prompt is edited as in Claude Code 2.1.353, checked with the same keys in both. Backspace at a line's start joins it to the line above, and Delete at the end joins the next. Ctrl+J breaks the line. ←/→ cross line ends. ↑/↓ move between lines; on the first line ↑ recalls history. Requirement P111.
+
+## 2026-12-19 — "what is your socket address?" / a control socket per session
+
+**Asked:** (goal) "each onlybash session must control socket so that codex, claude code and other sessions can communicate directly to it via uds." (Earlier, a session asked "what is your socket address?" answered that it had none.)
+
+**Answer:** Every session now has a Unix domain socket: `$XDG_RUNTIME_DIR/onlybash/<session-id>.sock`, or `/tmp/onlybash-socks-<uid>/<session-id>.sock`. The model is told its address, so it can answer that question. `onlybash sockets` lists them all. `onlybash msg <session> "…" [--wait]` sends a message, and `--status` asks the session's state. Codex and Claude Code can run those commands or write newline-delimited JSON to the socket themselves. Another OnlyBash session uses `send_message to="uds:…"`. Only your user can connect. Protocol: `docs/control-socket.md`. Requirement P112.

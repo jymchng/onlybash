@@ -771,3 +771,16 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Change: the edited row can be any line. Rows below it are kept in `pasteTail` and rendered under it. `rowUp`, `rowDown` and `rowKey` in `internal/tui/paste.go` handle the moves, joins and ctrl+j. History keeps every line of the draft. The ↓ panel focus needs an empty prompt with no rows above.
 - Evidence: `TestMultilinePromptEditsLikeClaudeCode` replays the Claude Code key sequence and gets the same text. Also `TestUpOnFirstLineRecallsHistory` and `TestRowsBelowAreSentAndRendered`. The live OnlyBash run with the owner's paste matches Claude Code at every step (`research/claude-code-agent-ux/screenshots/multiline-onlybash.txt`). `go test -race ./internal/tui` passes.
 - Open: lines longer than the terminal are not soft-wrapped while they are not the edited one (they were not before either).
+
+### 2026-12-19 — P112: a control socket per session
+
+- Owner goal: "each onlybash session must control socket so that codex, claude code and other sessions can communicate directly to it via uds."
+- Research: Claude Code gives each local session a socket at `/tmp/cc-socks-<uid>/<pid>.sock` and frames incoming messages as `<cross-session-message from="uds:…" from-name=…>`. Its wire protocol is internal, with auth keys published to a session registry, so OnlyBash does not imitate it. It gets an open, documented protocol any agent can use, and the same framing for the model.
+- Change:
+  - `internal/ctlsock`: paths, NDJSON protocol, client, and listener with a 0700 folder, 0600 socket and an `SO_PEERCRED` uid check on Linux.
+  - `internal/server/control_sockets.go`: one socket per session for the 256 newest, matched to the store every 3 s and on each turn; closed on delete and on daemon stop. `send` reuses `send_message` delivery (queued if busy, a new turn if idle) and can wait for the answer.
+  - `messenger.Send` accepts `uds:` addresses with `reply_to`; recipients list their socket. `runtime.CrossSessionText` frames the message; the system prompt states the socket.
+  - CLI: `onlybash msg`, `onlybash sockets`. On by default in the per-user daemon (`Options.ControlSockets`), off with `ONLYBASH_CONTROL_SOCKETS=0`.
+- Also fixed: the TUI never checked its inbox while push notifications were on, and missed message turns that ended between checks (`internal/tui/inbox.go`, `notes.go`).
+- Evidence: `evidence/165-session-control-socket.txt` (live: `onlybash sockets`, `msg --status`, raw python JSON, `nc -U` with plain lines after a daemon restart; the session's TUI showed a message sent as "claude code"). Tests: `internal/ctlsock` (modes, plain lines, stale/live socket), `TestSessionControlSocket` (prompt states the socket, status, send+wait answer, framing, unknown op, delete closes the socket), `TestSendMessageToSocketAddress`. `go test -race` passes for server, runtime, ctlsock, tui and cmd/onlybash.
+- Open: Claude Code's `SendMessage` cannot address an OnlyBash socket natively (its protocol is private); Claude Code and Codex reach sessions with `onlybash msg` or by writing to the socket. Sockets live as long as the daemon, which stops when idle (`onlybash msg` restarts it).

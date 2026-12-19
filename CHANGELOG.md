@@ -11,6 +11,9 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+- **Every session has a control socket (P112).** The per-user daemon gives each session a Unix domain socket at `$XDG_RUNTIME_DIR/onlybash/<session>.sock` (or `/tmp/onlybash-socks-<uid>/`), so Codex, Claude Code, other OnlyBash sessions and scripts can talk to it directly. Only the same user can connect: 0600 socket, 0700 folder, and a peer-uid check on Linux. The protocol is newline-delimited JSON with `send` (optionally waiting for the answer), `status` and `ping`; a plain text line is also a message. New `onlybash msg <session> "…" [--wait] [--status]` and `onlybash sockets`. `send_message` accepts `to="uds:/path.sock"` and sends its own socket as `reply_to`. The model is told its address (`Control socket: uds:…`), and messages arrive framed as `<cross-session-message from=… from-name=…>`. Docs: `docs/control-socket.md`.
+- **Fixed: messages from other agents now show in an open TUI.** With push notifications on, the TUI never checked its inbox, so a `send_message` to an idle session ran unseen. A turn that ended between two checks was missed too. Both now show in the conversation.
+
 ## [0.8.113] - 2026-12-19
 
 - **Fixed: a prompt of several lines can be edited across its lines, as in Claude Code (P111).** Backspace stopped at the start of the last line of a multi-line paste, and the lines above could not be reached. Now Backspace and Delete join lines, `Ctrl+J` breaks a line, `←`/`→` cross line ends, and `↑`/`↓` move between lines keeping the column (history on the first line). Measured against Claude Code 2.1.353 with the same keys; test `TestMultilinePromptEditsLikeClaudeCode`.

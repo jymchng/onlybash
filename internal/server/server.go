@@ -40,6 +40,7 @@ type Server struct {
 	executor   *Executor
 	ext        *extensions
 	shells     *runtime.Shells
+	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
 }
 
@@ -63,6 +64,10 @@ type Options struct {
 	Provider model.Provider
 	// Logger overrides the default structured logger.
 	Logger *slog.Logger
+	// ControlSockets gives every session a Unix domain control socket
+	// (internal/ctlsock) other agents on this machine can talk to. Only the
+	// per-user daemon sets it; ONLYBASH_CONTROL_SOCKETS=0 overrides it.
+	ControlSockets bool
 }
 
 // New assembles a Server from configuration.
@@ -165,6 +170,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.DefaultModel)
+	if opts.ControlSockets && controlSocketsEnabled() {
+		s.startControlSockets()
+	}
 	return s, nil
 }
 

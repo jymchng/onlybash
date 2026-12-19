@@ -628,6 +628,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		Mode:           st.exec.Mode,
 		WorkspaceRoot:  st.ws.Workspace,
 		SessionID:      st.ws.SessionID,
+		ControlSocket:  cfg.ControlSocket,
 		TranscriptPath: st.tr.Path(),
 		ArtifactDir:    st.ws.Artifact,
 		Executor:       executorName(cfg),
