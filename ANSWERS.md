@@ -265,6 +265,18 @@ routing to it was verified. Guide:
 
 **Answer:** Done. A run can start a session on another OnlyBash server named in your user settings `remoteHosts`: `spawn_session {host: "box", workspace: {dir | git url | from_local}}`. Your daemon keeps a mirror `box:<id>`, follows the host, and gives the spawner one notice per finished turn, including after a disconnect. `send_message`, `session_status` and `onlybash attach|logs|stop|rm box:<name>` reach it through the daemon's proxy, which adds the host's token. The hub shows `@box` and `⚠ unreachable`, and the footer reads `← n agents · k on box`. New commands are `onlybash remote list|test|login|add`. `/status` has a `Control socket` row with the session's `uds:` address, or why it has none. Live run: this machine ↔ the SSH box over an SSH tunnel, evidence in `evidence/remote-sessions-wave2/`. Guide: `docs/guides/questions-answered.md` ("Can an agent start a session on another machine?", "Where do I see my session's socket address?").
 
+## 2026-12-19 — What must users do so OnlyBash can spawn remote sessions? Can the LLM?
+
+**Asked:** "so what must users do to enable onlybash to spawn remote sessions? can the llm spawn remote sessions?"
+
+**Answer:** Yes. The model calls `spawn_session` with `host`, but only to a host the user has set up. To set one up, run `onlybash server` on the other machine with `ONLYBASH_API_TOKEN` set, and reach it over https (or an SSH tunnel to loopback). Then run `onlybash remote add <name> --url … --allow-spawn`, then `onlybash remote login <name>`, then `onlybash remote test <name>`. `allowSpawn` is off by default, project settings cannot add hosts, and the host can refuse with `acceptRemoteSpawn: false`. Gap: nothing stops the agent's own shell from editing `~/.onlybash/settings.json` (bypass mode does not ask), and settings are re-read on every call. Guide: `docs/guides/questions-answered.md` ("Can the model start remote sessions by itself? What must I set up?"); `docs/configuration.md` ("Remote hosts").
+
+## 2026-12-19 — How many waves are left?
+
+**Asked:** "how many waves left"
+
+**Answer:** In the session-spawning series (PRDs 008–016), two waves are left. Wave 3 is SSH-only hosts (PRD-013, scenario S11). Wave 4 is cluster fabric inbox execution (PRD-014, S12), which also completes PRD-016. Waves 1 and 2 shipped in v0.8.115 and v0.8.116. The `/goal-flow` series (PRDs 017–027) has four waves, none started. The live tracker is `docs/prds/README.md`.
+
 ## 2026-12-19 — "is your answer in the docs?"
 
 **Asked:** "is your answer in the docs?" (about what users must set up for remote sessions, and whether the LLM can start them)
