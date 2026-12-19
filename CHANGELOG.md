@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.113] - 2026-12-19
+
 - **Fixed: a prompt of several lines can be edited across its lines, as in Claude Code (P111).** Backspace stopped at the start of the last line of a multi-line paste, and the lines above could not be reached. Now Backspace and Delete join lines, `Ctrl+J` breaks a line, `←`/`→` cross line ends, and `↑`/`↓` move between lines keeping the column (history on the first line). Measured against Claude Code 2.1.353 with the same keys; test `TestMultilinePromptEditsLikeClaudeCode`.
 
 ## [0.8.112] - 2026-12-19
