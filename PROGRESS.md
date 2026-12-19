@@ -716,6 +716,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 
 - P104: #112 → `dev`, changelog cut #113, `dev` → `main` #114; CI tags v0.8.110.
 - P105: `conversationID` (`internal/server/conversation.go`) resolves a subagent's or teammate's session to the main conversation (the spawning task's session, walked upward, depth ≤ 16, cycle-safe); `executeTracked` runs the engine under it, and `CompactSession`/`CheckGoal` use it. Evidence: `TestHubTurnToSubagentSendsMainID` (main turn, subagent, hub turn: one id across all three calls) passes with `-race` and fails with the fix reverted.
+### 2026-12-19 — releases v0.8.110 and v0.8.111
+
+- v0.8.110 (P103/P104): main CI run 50449597333 success (Verify, Model gate, Website links, Tag and publish); https://github.com/jymchng/onlybash/releases/tag/v0.8.110, 7 assets.
+- v0.8.111 (P105, owner approved in session): #115 → `dev`, changelog cut #116, `dev` → `main` #117; main CI run 50451148635 success (all four jobs); https://github.com/jymchng/onlybash/releases/tag/v0.8.111, 7 assets.
+- Open: none.
+
 ### 2026-12-19 — P92: bracketed paste parity
 
 - Owner request: “Work toward this goal and stop when it is met: Fix it so it is aligned with claude code.”
