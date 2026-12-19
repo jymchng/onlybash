@@ -22,6 +22,8 @@ type PromptContext struct {
 	WorkspaceRoot string
 	// SessionID identifies the session.
 	SessionID string
+	// ControlSocket is the session's control socket path ("" omits it).
+	ControlSocket string
 	// TranscriptPath is the editable working-memory file.
 	TranscriptPath string
 	// ArtifactDir is where artifact:// references resolve.
@@ -96,6 +98,9 @@ func BuildSystemPrompt(p PromptContext) string {
 	}
 	if p.SessionID != "" {
 		fmt.Fprintf(&b, "Session: %s\n", p.SessionID)
+	}
+	if p.ControlSocket != "" {
+		fmt.Fprintf(&b, "Control socket: uds:%s (other agents on this machine, such as Codex, Claude Code or other OnlyBash sessions, message this session there, e.g. `onlybash msg %s \"…\"`)\n", p.ControlSocket, p.SessionID)
 	}
 	if p.Executor != "" {
 		fmt.Fprintf(&b, "Shell executor: %s\n", p.Executor)

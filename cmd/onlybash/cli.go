@@ -144,6 +144,8 @@ Commands:
   stop [ID]  Stop a session, or the daemon when called without arguments
   kill ID    Stop a session and keep its conversation
   logs [ID|NAME]  Print a session's recent conversation, or the daemon log
+  msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
+  sockets    List sessions with their control sockets
   update     Install the latest release (--check to only look)
   version    Print build information
   help       Show this help

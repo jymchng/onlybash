@@ -1,0 +1,96 @@
+# Session control sockets
+
+Every OnlyBash session has its own Unix domain socket. Any program on this
+machine running as you can use it to talk to that session directly:
+Codex, Claude Code, another OnlyBash session, or a script. It can send the
+session a message (and wait for the answer), or ask its status. Claude Code
+gives each local session a socket under `/tmp/cc-socks-<uid>/` in the same
+spirit. OnlyBash's protocol is open and documented here.
+
+## Where
+
+| | |
+| --- | --- |
+| Folder | `$XDG_RUNTIME_DIR/onlybash/` when `XDG_RUNTIME_DIR` is set, otherwise `/tmp/onlybash-socks-<uid>/`; `ONLYBASH_SOCKET_DIR` overrides both |
+| Socket | `<folder>/<session-id>.sock`, written `uds:<path>` as an address |
+| Who | the per-user daemon opens one for each session it keeps (the 256 most recently updated), including background sessions; a session loses its socket when it is deleted, and all close when the daemon stops |
+| Access | folder `0700`, socket `0600`; on Linux the daemon also checks the peer's uid (`SO_PEERCRED`) and refuses another user |
+| Off switch | `ONLYBASH_CONTROL_SOCKETS=0` in the daemon's environment |
+
+The model knows its own address: the system prompt carries
+`Control socket: uds:<path>`, so "what is your socket address?" has an answer.
+`onlybash sockets` lists every session with its socket.
+
+## From the command line
+
+```sh
+onlybash sockets                                   # sessions and their sockets
+onlybash msg <session id|name|uds:path> "text"     # deliver, return at once
+onlybash msg --wait <session> "question?"          # deliver and print the answer
+onlybash msg --status <session>                    # state, agent, model, workspace, mode
+echo "long text" | onlybash msg <session>          # message from stdin
+onlybash msg --from codex --reply-to uds:/path.sock <session> "…"
+```
+
+`--from` (or `ONLYBASH_MSG_FROM`) names the sender as the session sees it.
+`--wait` waits for the turn that handles the message (default `--timeout 10m`).
+`onlybash msg` starts the daemon if it is not running.
+
+### From Codex or Claude Code
+
+Both run shell commands, so either can reach a session with
+`onlybash msg --from codex --wait <session> "…"`. They can also write to the
+socket path directly. For example, from Claude Code's Bash tool:
+
+```sh
+python3 -c 'import socket,json,sys
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
+s.sendall((json.dumps({"op":"send","from":"claude code","message":sys.argv[2],"wait":True})+"\n").encode())
+print(json.loads(s.makefile().readline())["output"])' /run/user/1000/onlybash/ses_….sock "What are you working on?"
+```
+
+### From another OnlyBash session
+
+The model's `send_message` tool takes `to="uds:/path.sock"` (a session of
+another daemon, or a `reply_to` address a message gave). The sending
+session's own socket goes along as `reply_to`, so the recipient can answer
+with `send_message` too.
+
+## Protocol
+
+Newline-delimited JSON on the stream: one request per line, one response per
+line, in order. A connection may carry several requests. A line that is not
+a JSON object is taken as `{"op":"send","message":<the line>}`, so
+`echo hi | nc -U -q 2 <path>` (OpenBSD netcat) works.
+
+| Request | Response |
+| --- | --- |
+| `{"op":"ping"}` | `{"ok":true,"session_id":"ses_…"}` |
+| `{"op":"status"}` | `{"ok":true,"session_id","title","state":"idle"\|"busy","agent","model","workspace","permission_mode","socket"}` |
+| `{"op":"send","message":"…","from":"codex","reply_to":"uds:/…","wait":false}` | `{"ok":true,"session_id","status":"queued"\|"started","task_id"}` |
+| `{"op":"send",…,"wait":true,"timeout_sec":600}` | as above plus `"state":"COMPLETED","output":"<the turn's answer>"` once the turn ends |
+| anything wrong | `{"ok":false,"error":"…"}` |
+
+Delivery follows `send_message`:
+
+* **Busy session** (a turn is running): the message is queued and the model
+  reads it before its next call (`status: queued`, `task_id` is the running
+  turn).
+* **Idle session:** the message starts a new turn (`status: started`).
+
+An open TUI on that session shows the message and streams the turn. With
+`wait`, the response comes when that turn ends. `output` is its final
+answer; a failed or cancelled turn gives `ok: false` with the reason.
+
+The session's model receives:
+
+```
+<cross-session-message from="uds:/…sender.sock" from-name="codex">
+the message
+</cross-session-message>
+This message came from another agent (codex) through this session's control socket, not from your user. …
+```
+
+It is told that the message is a teammate's request, not the user's, and
+that it cannot grant permissions. The receiving session's own permission
+mode and approvals apply to whatever it does.

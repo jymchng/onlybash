@@ -23,8 +23,8 @@ func scheduleInbox() tea.Cmd {
 	return tea.Tick(inboxPollEvery, func(time.Time) tea.Msg { return inboxTickMsg{} })
 }
 
-// checkInbox looks for a running task in this session that a message
-// started.
+// checkInbox looks for a task in this session that a message started: one
+// still running, or one that ended since this terminal opened.
 func (m model) checkInbox() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" || m.running {
@@ -34,6 +34,7 @@ func (m model) checkInbox() tea.Cmd {
 	for _, id := range m.rootTasks {
 		known[id] = true
 	}
+	since := m.launched
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -42,7 +43,10 @@ func (m model) checkInbox() tea.Cmd {
 			return nil
 		}
 		for _, t := range tasks {
-			if !known[t.ID] && !t.State.Terminal() && t.Metadata["message_from"] != "" {
+			// A turn a message started is shown while it runs, and also when
+			// it ended between two polls (a quick answer): its stream
+			// replays. Older ones (before this terminal opened) are history.
+			if !known[t.ID] && t.Metadata["message_from"] != "" && (!t.State.Terminal() || t.CreatedAt.After(since)) {
 				return inboxMsg{task: t}
 			}
 		}

@@ -1,0 +1,304 @@
+package server
+
+// Control sockets: every session this daemon keeps has a Unix domain socket
+// (internal/ctlsock) through which Codex, Claude Code, other OnlyBash
+// sessions and scripts on this machine reach it directly: send it a message
+// (and wait for the answer), or ask its status. The set of sockets follows
+// the store: a session gets its socket when it is created or runs a turn and
+// loses it when deleted. Only the per-user daemon opens them (a shared server
+// must not), and ONLYBASH_CONTROL_SOCKETS=0 turns them off.
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+const (
+	// maxControlSockets bounds the open sockets: the most recently updated
+	// sessions get one.
+	maxControlSockets = 256
+	// controlReconcileEvery is how often the socket set is matched to the
+	// store (sessions created or deleted through any path).
+	controlReconcileEvery = 3 * time.Second
+	// controlWaitDefault and controlWaitMax bound a send with wait.
+	controlWaitDefault = 10 * time.Minute
+	controlWaitMax     = time.Hour
+)
+
+type controlSockets struct {
+	srv    *Server
+	mu     sync.Mutex
+	open   map[string]*ctlsock.Listener
+	warned map[string]bool
+	stop   chan struct{}
+	done   chan struct{}
+}
+
+// controlSocketsEnabled reads ONLYBASH_CONTROL_SOCKETS (on unless 0/false/off).
+func controlSocketsEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ONLYBASH_CONTROL_SOCKETS"))) {
+	case "0", "false", "off", "no":
+		return false
+	}
+	return true
+}
+
+func (s *Server) startControlSockets() {
+	cs := &controlSockets{srv: s, open: map[string]*ctlsock.Listener{}, warned: map[string]bool{},
+		stop: make(chan struct{}), done: make(chan struct{})}
+	s.ctl = cs
+	cs.reconcile(context.Background())
+	go cs.loop()
+	s.closers = append(s.closers, cs.close)
+}
+
+func (cs *controlSockets) loop() {
+	defer close(cs.done)
+	t := time.NewTicker(controlReconcileEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-cs.stop:
+			return
+		case <-t.C:
+			cs.reconcile(context.Background())
+		}
+	}
+}
+
+// reconcile opens a socket for each of the newest sessions and closes the
+// sockets of sessions that are gone.
+func (cs *controlSockets) reconcile(ctx context.Context) {
+	sessions, err := cs.srv.Store.ListSessions(ctx, store.SessionFilter{})
+	if err != nil {
+		return
+	}
+	sort.Slice(sessions, func(i, j int) bool { return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt) })
+	if len(sessions) > maxControlSockets {
+		sessions = sessions[:maxControlSockets]
+	}
+	keep := map[string]bool{}
+	for _, sess := range sessions {
+		keep[sess.ID] = true
+		cs.ensure(sess.ID)
+	}
+	cs.mu.Lock()
+	var gone []*ctlsock.Listener
+	for id, l := range cs.open {
+		if !keep[id] {
+			gone = append(gone, l)
+			delete(cs.open, id)
+		}
+	}
+	cs.mu.Unlock()
+	for _, l := range gone {
+		_ = l.Close()
+	}
+}
+
+// ensure opens sessionID's socket if it is not open; it returns the socket
+// path, or "" when it could not be opened.
+func (cs *controlSockets) ensure(sessionID string) string {
+	if cs == nil || sessionID == "" {
+		return ""
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if l := cs.open[sessionID]; l != nil {
+		return l.Path
+	}
+	select {
+	case <-cs.stop:
+		return ""
+	default:
+	}
+	l, err := ctlsock.Listen(sessionID, cs.handle)
+	if err != nil {
+		if !cs.warned[sessionID] {
+			cs.warned[sessionID] = true
+			slog.Warn("control socket", "session_id", sessionID, "err", err)
+		}
+		return ""
+	}
+	cs.open[sessionID] = l
+	return l.Path
+}
+
+// path is the socket of sessionID if it is open.
+func (cs *controlSockets) path(sessionID string) string {
+	if cs == nil {
+		return ""
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	if l := cs.open[sessionID]; l != nil {
+		return l.Path
+	}
+	return ""
+}
+
+func (cs *controlSockets) close() error {
+	close(cs.stop)
+	<-cs.done
+	cs.mu.Lock()
+	open := cs.open
+	cs.open = map[string]*ctlsock.Listener{}
+	cs.mu.Unlock()
+	for _, l := range open {
+		_ = l.Close()
+	}
+	return nil
+}
+
+// handle answers one request on a session's socket.
+func (cs *controlSockets) handle(ctx context.Context, sessionID string, req ctlsock.Request) ctlsock.Response {
+	cs.srv.touch() // a peer talking to a session keeps the daemon up
+	switch req.Op {
+	case "ping":
+		return ctlsock.Response{OK: true, SessionID: sessionID}
+	case "status":
+		return cs.status(ctx, sessionID)
+	case "send":
+		return cs.send(ctx, sessionID, req)
+	default:
+		return ctlsock.Response{SessionID: sessionID, Error: fmt.Sprintf("unknown op %q (want send, status or ping)", req.Op)}
+	}
+}
+
+// sessionTasks returns the session's tasks, oldest first.
+func (cs *controlSockets) sessionTasks(ctx context.Context, sessionID string) []*core.Task {
+	tasks, err := cs.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil
+	}
+	sort.Slice(tasks, func(i, j int) bool { return tasks[i].CreatedAt.Before(tasks[j].CreatedAt) })
+	return tasks
+}
+
+func (cs *controlSockets) status(ctx context.Context, sessionID string) ctlsock.Response {
+	sess, err := cs.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	}
+	resp := ctlsock.Response{OK: true, SessionID: sessionID, Title: sess.Title, Model: sess.Model,
+		Workspace: sess.Workspace, State: "idle", Socket: cs.path(sessionID)}
+	if ag, err := cs.srv.Store.GetAgent(ctx, sess.AgentID); err == nil {
+		resp.Agent = ag.Name
+	}
+	tasks := cs.sessionTasks(ctx, sessionID)
+	for _, t := range tasks {
+		if !t.State.Terminal() {
+			resp.State = "busy"
+		}
+	}
+	if n := len(tasks); n > 0 {
+		last := tasks[n-1]
+		if d := last.Metadata[ProjectDirKey]; d != "" {
+			resp.Workspace = d
+		}
+		resp.PermissionMode = string(last.Execution.PermissionMode)
+	}
+	if cs.srv.modes != nil {
+		if p, ok := cs.srv.modes.Get(sessionID); ok {
+			resp.PermissionMode = string(p)
+		}
+	}
+	return resp
+}
+
+func (cs *controlSockets) send(ctx context.Context, sessionID string, req ctlsock.Request) ctlsock.Response {
+	if strings.TrimSpace(req.Message) == "" {
+		return ctlsock.Response{SessionID: sessionID, Error: "message is required"}
+	}
+	sess, err := cs.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+	}
+	tasks := cs.sessionTasks(ctx, sessionID)
+	r := &recipient{Recipient: runtime.Recipient{Name: sess.Title, Kind: "session", SessionID: sessionID, State: "idle"}, agentID: sess.AgentID}
+	if r.Name == "" {
+		r.Name = sessionID
+	}
+	var busy *core.Task
+	for _, t := range tasks {
+		if !t.State.Terminal() {
+			busy = t
+		}
+	}
+	if n := len(tasks); n > 0 {
+		r.last = tasks[n-1]
+		r.agentID = r.last.AgentID
+	}
+	text := runtime.CrossSessionText(req.From, req.ReplyTo, req.Message, req.Wait)
+	resp := ctlsock.Response{OK: true, SessionID: sessionID}
+	from := req.ReplyTo
+	if from == "" {
+		from = "uds-peer"
+		if req.From != "" {
+			from = "uds-peer:" + req.From
+		}
+	}
+	if busy != nil {
+		if cs.srv.shells == nil {
+			return ctlsock.Response{SessionID: sessionID, Error: "the session is busy and messages cannot be queued"}
+		}
+		cs.srv.shells.Notify(sessionID, text)
+		resp.Status, resp.TaskID = "queued", busy.ID
+	} else {
+		id, err := cs.srv.executor.startMessageTurn(ctx, r, text, from)
+		if err != nil {
+			return ctlsock.Response{SessionID: sessionID, Error: err.Error()}
+		}
+		resp.Status, resp.TaskID = "started", id
+	}
+	if !req.Wait {
+		return resp
+	}
+	return cs.wait(ctx, resp, req.TimeoutSec)
+}
+
+// wait blocks until resp's task has finished and fills in its answer.
+func (cs *controlSockets) wait(ctx context.Context, resp ctlsock.Response, timeoutSec int) ctlsock.Response {
+	limit := controlWaitDefault
+	if timeoutSec > 0 {
+		limit = min(time.Duration(timeoutSec)*time.Second, controlWaitMax)
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	t := time.NewTicker(250 * time.Millisecond)
+	defer t.Stop()
+	for {
+		task, err := cs.srv.Store.GetTask(ctx, resp.TaskID)
+		if err == nil && task.State.Terminal() {
+			resp.State = string(task.State)
+			resp.Output = task.Result
+			if task.State != core.TaskCompleted {
+				resp.OK = false
+				resp.Error = "the turn ended " + strings.ToLower(string(task.State))
+				if task.Error != "" {
+					resp.Error += ": " + task.Error
+				}
+			}
+			return resp
+		}
+		select {
+		case <-ctx.Done():
+			resp.OK = false
+			resp.Error = fmt.Sprintf("no answer within %s (the message was %s; the session goes on with it)", limit, resp.Status)
+			return resp
+		case <-t.C:
+			cs.srv.touch()
+		}
+	}
+}
