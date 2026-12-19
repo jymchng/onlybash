@@ -59,6 +59,13 @@ func (s *Server) startControlSockets() {
 		stop: make(chan struct{}), done: make(chan struct{})}
 	s.ctl = cs
 	cs.reconcile(context.Background())
+	s.API.SetControlSocket(func(id string) (string, error) {
+		p, err := cs.open1(id)
+		if p != "" {
+			return ctlsock.Address(p), nil
+		}
+		return "", err
+	})
 	go cs.loop()
 	s.closers = append(s.closers, cs.close)
 }
@@ -84,6 +91,14 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	// Mirrors of sessions on other hosts (PRD-012) have no local socket.
+	local := sessions[:0]
+	for _, sess := range sessions {
+		if sess.Remote == nil {
+			local = append(local, sess)
+		}
+	}
+	sessions = local
 	sort.Slice(sessions, func(i, j int) bool { return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt) })
 	if len(sessions) > maxControlSockets {
 		sessions = sessions[:maxControlSockets]
@@ -110,17 +125,23 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 // ensure opens sessionID's socket if it is not open; it returns the socket
 // path, or "" when it could not be opened.
 func (cs *controlSockets) ensure(sessionID string) string {
+	p, _ := cs.open1(sessionID)
+	return p
+}
+
+// open1 is ensure with the reason a socket could not be opened.
+func (cs *controlSockets) open1(sessionID string) (string, error) {
 	if cs == nil || sessionID == "" {
-		return ""
+		return "", nil
 	}
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
 	if l := cs.open[sessionID]; l != nil {
-		return l.Path
+		return l.Path, nil
 	}
 	select {
 	case <-cs.stop:
-		return ""
+		return "", nil
 	default:
 	}
 	l, err := ctlsock.Listen(sessionID, cs.handle)
@@ -129,10 +150,10 @@ func (cs *controlSockets) ensure(sessionID string) string {
 			cs.warned[sessionID] = true
 			slog.Warn("control socket", "session_id", sessionID, "err", err)
 		}
-		return ""
+		return "", err
 	}
 	cs.open[sessionID] = l
-	return l.Path
+	return l.Path, nil
 }
 
 // path is the socket of sessionID if it is open.

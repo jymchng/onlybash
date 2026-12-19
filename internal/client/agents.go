@@ -84,6 +84,11 @@ type RuntimeInfo struct {
 	Provider  string `json:"provider"`
 	Runtime   string `json:"runtime"`
 	Transport string `json:"transport"`
+	// APIVersion, MachineID and Capabilities let another host check that
+	// this server speaks a compatible API (PRD-011). Older servers omit them.
+	APIVersion   int      `json:"api_version"`
+	MachineID    string   `json:"machine_id"`
+	Capabilities []string `json:"capabilities"`
 }
 
 // RuntimeInfo fetches server runtime information.

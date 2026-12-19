@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -42,6 +43,7 @@ type Server struct {
 	shells     *runtime.Shells
 	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
+	remote     *remoteHub // remote hosts and mirrors (PRDs 011, 012)
 }
 
 // Options control assembly, mainly for tests.
@@ -68,6 +70,9 @@ type Options struct {
 	// (internal/ctlsock) other agents on this machine can talk to. Only the
 	// per-user daemon sets it; ONLYBASH_CONTROL_SOCKETS=0 overrides it.
 	ControlSockets bool
+	// Remote overrides the remote-host registry (tests); default: the
+	// user's settings "remoteHosts".
+	Remote *remote.Registry
 }
 
 // New assembles a Server from configuration.
@@ -170,6 +175,14 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.DefaultModel)
+	reg := opts.Remote
+	if reg == nil {
+		reg = remote.FromSettings()
+	}
+	s.remote = newRemoteHub(s, reg)
+	apiSrv.SetRemoteHosts(s.remote)
+	s.closers = append(s.closers, s.remote.close)
+	s.remote.startFollowers(ctx)
 	if opts.ControlSockets && controlSocketsEnabled() {
 		s.startControlSockets()
 	}

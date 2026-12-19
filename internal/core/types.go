@@ -350,9 +350,35 @@ type Session struct {
 	// spawn_session. It is lineage only: the session takes nothing else
 	// from its spawner (no permissions, settings, budget or lifecycle).
 	SpawnedBy *SpawnOrigin `json:"spawned_by,omitempty"`
+	// Remote marks a local mirror of a session that runs on another
+	// OnlyBash host (PRD-012); its id is "<host>:<remote session id>".
+	Remote *RemoteRef `json:"remote,omitempty"`
+	// ControlSocket is the session's control-socket address (uds:…), set
+	// in API responses by the per-user daemon; never stored.
+	ControlSocket string `json:"control_socket,omitempty"`
+	// ControlSocketError says why the session has no control socket
+	// although the server opens them (response only).
+	ControlSocketError string `json:"control_socket_error,omitempty"`
 }
 
 // SpawnOrigin is who started a session with spawn_session.
+// RemoteRef is what a local mirror knows about a session on another host.
+type RemoteRef struct {
+	Host      string `json:"host"`
+	SessionID string `json:"session_id"`
+	// Status is running, idle, needs_input, stopped, failed or unreachable.
+	Status        string    `json:"status"`
+	LastTaskID    string    `json:"last_task_id,omitempty"`
+	LastTaskState TaskState `json:"last_task_state,omitempty"`
+	LastBrief     string    `json:"last_brief,omitempty"`
+	ProjectDir    string    `json:"project_dir,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	// Notified lists remote task ids whose completion notice was already
+	// delivered, so a reconnect never sends one twice.
+	Notified  []string  `json:"notified,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type SpawnOrigin struct {
 	SessionID  string    `json:"session_id"`
 	TaskID     string    `json:"task_id"`

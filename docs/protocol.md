@@ -130,6 +130,32 @@ When a spawned session's top-level turn ends, the spawner gets a
 completion notice (PRD-010). It travels in-process, as background-shell
 and subagent notices do: queued for the spawner session and read as a
 `<task-notification>` at its next model call (or a new turn, with
-`notifySpawner: "turn"`). Delivery is at most once and not durable; across
-hosts (PRD-012) it will travel as an AMP message instead. See
+`notifySpawner: "turn"`). Delivery is at most once and not durable. See
 [api.md](api.md#spawned-sessions-spawn_session-session_status).
+
+## Sessions on remote hosts
+
+Across machines (PRD-011, PRD-012, PRD-015) nothing new goes on the
+fabric: the origin daemon talks to the host's **HTTP API** with the host's
+bearer token. Hosts announce `api_version` 1, `machine_id` and
+`capabilities` in `GET /v1/runtime/info`; the origin refuses a host with
+another `api_version` or without `sessions` and `events.stream`.
+
+* **Spawn**: `POST /v1/remote/spawn` with an `origin {machine, session_id,
+  task_id, tool_call_id}` and `Idempotency-Key:
+  spawn:<machine>:<session>:<tool-call-id>`. The host finds a retry by
+  `spawned_by.host` + `tool_call_id`, so one tool call makes one session.
+  A local workspace travels as a git bundle (`POST /v1/remote/bundles`).
+* **Mirror**: the origin stores `<host>:<remote id>` with a `remote` block
+  and follows the host's `GET /v1/events/stream?session_id=a,b,…`
+  (reconciling every 30 s, backing off up to 30 s while the host is down).
+* **Notices**: the host never sends one. The origin turns each finished
+  top-level task into the spawner's notice, after first recording the task
+  id in the mirror's `notified` list: at most once, and a catch-up after a
+  disconnect sends what was missed exactly once.
+* **Messages and approvals** go over the host's API (`/v1/messages`,
+  `/v1/agents/{id}/tasks`, `/v1/approvals/{id}/answer|decision`), the last
+  through the origin's proxy `/v1/remote/hosts/{host}/…`.
+
+No secret of the origin (its API token, provider keys, auth.json) is sent
+to a host; only the host's own token, in `Authorization`.

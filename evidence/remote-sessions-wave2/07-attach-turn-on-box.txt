@@ -1,0 +1,40 @@
+
+● Bash(wc -l notes.txt && uname -n)
+  ⎿  4 notes.txt
+     instabox-cosmic-glacier-6220
+
+● `wc -l notes.txt`:
+  ```text
+  4 notes.txt
+  ```
+
+  `uname -n`:
+  ```text
+  instabox-cosmic-glacier-6220
+  ```
+
+❯ Now run nproc and cat /etc/os-release | head -2
+
+● Bash(nproc && cat /etc/os-release | head -2)
+  ⎿  4
+     PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+     NAME="Debian GNU/Linux"
+Thought for 4s, ran 1 shell command
+
+● `nproc`:
+  ```text
+  4
+  ```
+
+  `cat /etc/os-release | head -2`:
+  ```text
+  PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+  NAME="Debian GNU/Linux"
+  ```
+
+✻ Brewed for 4s · 10.3k tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── box:linecount ─
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

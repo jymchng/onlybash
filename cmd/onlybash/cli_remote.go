@@ -1,0 +1,298 @@
+package main
+
+// onlybash remote (PRD-011): name, check and log in to other OnlyBash
+// servers that runs may start sessions on, and the <host>:<name|id> form
+// the session commands accept (PRD-015).
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/auth"
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/remote"
+)
+
+func init() {
+	subcommands["remote"] = runRemote
+}
+
+const remoteUsage = `usage: onlybash remote <command>
+
+  list                 the hosts in settings remoteHosts, with status, version and machine
+  test <name>          check that a host answers and speaks a compatible API
+  login <name>         save a host's API token in ~/.onlybash/auth.json (0600); reads it from the terminal or stdin
+  add <name> --url URL [--token-env VAR | --token-helper CMD] [--ca-file PEM]
+         [--default-project-dir DIR] [--allow-spawn] [--max-sessions N] [--description TEXT]
+                       define a host in user settings
+
+Session commands take <host>:<name|id> for a session on a host:
+  onlybash attach box:demo · onlybash logs box:demo · onlybash stop box:demo
+  onlybash rm box:demo (forgets it here) · onlybash rm --on-host box:demo (deletes it there too)`
+
+var hostNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+func runRemote(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprintln(stdout, remoteUsage)
+		return exitOK
+	}
+	switch args[0] {
+	case "list", "ls":
+		return remoteList(args[1:], stdout, stderr)
+	case "test":
+		return remoteTest(args[1:], stdout, stderr)
+	case "login":
+		return remoteLogin(args[1:], stdout, stderr)
+	case "add":
+		return remoteAdd(args[1:], stdout, stderr)
+	}
+	return usageError(stderr, "unknown remote command %q\n\n%s", args[0], remoteUsage)
+}
+
+func remoteList(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("onlybash remote list", flag.ContinueOnError)
+	var cf commonFlags
+	addCommon(fs, &cf)
+	code, ok, rest := parseFlags(fs, args, stderr)
+	if !ok {
+		return code
+	}
+	if len(rest) > 0 {
+		return usageError(stderr, "remote list takes no arguments")
+	}
+	ctx, cancel := signalContext()
+	defer cancel()
+	hosts, err := newAPIClient(cf).RemoteHosts(ctx)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if cf.json {
+		if err := emitJSON(stdout, map[string]any{"hosts": hosts}); err != nil {
+			return fail(stderr, err)
+		}
+		return exitOK
+	}
+	if len(hosts) == 0 {
+		fmt.Fprintln(stdout, "no remote hosts (add one with: onlybash remote add <name> --url https://…)")
+		return exitOK
+	}
+	printRemoteHosts(stdout, hosts)
+	return exitOK
+}
+
+func printRemoteHosts(stdout io.Writer, hosts []client.RemoteHost) {
+	rows := make([][]string, 0, len(hosts))
+	var notes []string
+	for _, h := range hosts {
+		where := firstNonEmptyStr(h.URL, "ssh "+h.SSH)
+		spawn := "no"
+		if h.AllowSpawn {
+			spawn = "yes"
+			if h.MaxSessions > 0 {
+				spawn = fmt.Sprintf("yes (max %d)", h.MaxSessions)
+			}
+		}
+		rows = append(rows, []string{h.Name, where, h.Status, dash(h.Version), dash(h.MachineID), spawn, fmt.Sprint(h.Sessions)})
+		if h.Reason != "" {
+			notes = append(notes, fmt.Sprintf("  %s: %s", h.Name, h.Reason))
+		}
+	}
+	printTable(stdout, []string{"NAME", "URL", "STATUS", "VERSION", "MACHINE", "SPAWN", "RUNNING"}, rows)
+	for _, n := range notes {
+		fmt.Fprintln(stdout, n)
+	}
+}
+
+// remoteTest runs a host's handshake from this shell (its settings and
+// token sources), with no cache.
+func remoteTest(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("onlybash remote test <name>", flag.ContinueOnError)
+	asJSON := fs.Bool("json", false, "emit machine-readable JSON")
+	code, ok, rest := parseFlags(fs, args, stderr)
+	if !ok {
+		return code
+	}
+	if len(rest) != 1 {
+		return usageError(stderr, "usage: onlybash remote test <name>")
+	}
+	reg := remote.FromSettings()
+	name := rest[0]
+	if _, ok := reg.Config(name); !ok {
+		return fail(stderr, fmt.Errorf("no remote host %q in settings remoteHosts (hosts: %s)", name, strings.Join(reg.Names(), ", ")))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	chk := reg.Check(ctx, name, true)
+	_, source, _ := reg.Token(name)
+	if *asJSON {
+		_ = emitJSON(stdout, map[string]any{"name": name, "status": chk.Status, "reason": chk.Reason, "version": chk.Version,
+			"machine_id": chk.MachineID, "api_version": chk.APIVersion, "capabilities": chk.Capabilities, "token_source": source})
+	} else {
+		mark := "✓"
+		if !chk.Usable() {
+			mark = "✗"
+		}
+		fmt.Fprintf(stdout, "%s %s: %s", mark, name, chk.Status)
+		if chk.Reason != "" {
+			fmt.Fprintf(stdout, " (%s)", chk.Reason)
+		}
+		fmt.Fprintln(stdout)
+		if chk.Usable() {
+			fmt.Fprintf(stdout, "  version %s · machine %s · api %d · %s\n", chk.Version, chk.MachineID, chk.APIVersion, strings.Join(chk.Capabilities, ", "))
+		}
+		fmt.Fprintf(stdout, "  token: %s\n", firstNonEmptyStr(source, "none"))
+	}
+	if !chk.Usable() {
+		return exitError
+	}
+	return exitOK
+}
+
+func remoteLogin(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("onlybash remote login <name>", flag.ContinueOnError)
+	code, ok, rest := parseFlags(fs, args, stderr)
+	if !ok {
+		return code
+	}
+	if len(rest) != 1 {
+		return usageError(stderr, "usage: onlybash remote login <name>")
+	}
+	name := rest[0]
+	reg := remote.FromSettings()
+	if _, ok := reg.Config(name); !ok {
+		return fail(stderr, fmt.Errorf("no remote host %q in settings remoteHosts: add it first with onlybash remote add %s --url …", name, name))
+	}
+	tok, err := readSecret(fmt.Sprintf("API token for %s: ", name), stdout)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if tok == "" {
+		return usageError(stderr, "no token given")
+	}
+	store := auth.NewStore(config.Home())
+	if err := store.Put(remote.AuthKey(name), auth.Credential{Type: "remote", Key: tok, UpdatedAt: time.Now()}); err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintf(stdout, "✓ token for %s saved in %s (%s)\n", name, store.Path(), auth.Mask(tok))
+	reg.Forget(name)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, src, _ := reg.Token(name); src != "auth.json" {
+		fmt.Fprintf(stdout, "  note: %s's %s takes precedence over the saved token\n", name, src)
+	}
+	chk := reg.Check(ctx, name, true)
+	fmt.Fprintf(stdout, "  %s: %s %s\n", name, chk.Status, chk.Reason)
+	fmt.Fprintln(stdout, "  The daemon reads it on its next check (within a minute); onlybash restart applies it at once.")
+	return exitOK
+}
+
+func remoteAdd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("onlybash remote add <name>", flag.ContinueOnError)
+	u := fs.String("url", "", "the host's API URL (https://…, or http:// to this machine)")
+	tokenEnv := fs.String("token-env", "", "environment variable holding the host's token")
+	tokenHelper := fs.String("token-helper", "", "command that prints the host's token")
+	caFile := fs.String("ca-file", "", "PEM bundle that signs the host's certificate")
+	defDir := fs.String("default-project-dir", "", "folder on the host sessions work in when none is named")
+	allow := fs.Bool("allow-spawn", false, "let runs start sessions on this host")
+	maxSessions := fs.Int("max-sessions", 0, "most sessions started from here that may run there at once (0: no limit)")
+	desc := fs.String("description", "", "what the host is, shown to the model")
+	// flags may follow the name
+	var name string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		name, args = args[0], args[1:]
+	}
+	code, ok, rest := parseFlags(fs, args, stderr)
+	if !ok {
+		return code
+	}
+	if name == "" && len(rest) == 1 {
+		name = rest[0]
+	} else if len(rest) > 0 {
+		return usageError(stderr, "unexpected arguments: %v", rest)
+	}
+	if !hostNameRE.MatchString(name) {
+		return usageError(stderr, "host name %q: use letters, digits, - and _", name)
+	}
+	if _, err := remote.ValidateURL(*u); err != nil {
+		return usageError(stderr, "%v", err)
+	}
+	if pu, _ := url.Parse(*u); pu != nil && pu.User != nil {
+		return usageError(stderr, "put the token in --token-env, --token-helper or onlybash remote login, not in the URL")
+	}
+	entry := config.RemoteHost{URL: strings.TrimRight(*u, "/"), TokenEnv: *tokenEnv, TokenHelper: *tokenHelper, CAFile: *caFile,
+		DefaultProjectDir: *defDir, AllowSpawn: *allow, MaxSessions: *maxSessions, Description: *desc}
+	data, err := json.Marshal(entry)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	if err := config.SetSettingAt(config.SettingsPath(), "remoteHosts."+name, string(data)); err != nil {
+		return fail(stderr, err)
+	}
+	fmt.Fprintf(stdout, "Added remote host %s to %s\n", name, config.SettingsPath())
+	if *tokenEnv == "" && *tokenHelper == "" {
+		fmt.Fprintf(stdout, "  next: onlybash remote login %s\n", name)
+	}
+	fmt.Fprintf(stdout, "  check it: onlybash remote test %s\n", name)
+	return exitOK
+}
+
+// remoteTarget recognises <host>:<ref> for a host the daemon knows and
+// returns a client that reaches that host through the daemon's proxy, and
+// the ref on the host.
+func remoteTarget(ctx context.Context, c *client.Client, ref string) (*client.Client, string, string, bool) {
+	i := strings.Index(ref, ":")
+	if i <= 0 || i == len(ref)-1 {
+		return nil, "", "", false
+	}
+	host := ref[:i]
+	if !hostNameRE.MatchString(host) {
+		return nil, "", "", false
+	}
+	hosts, err := c.RemoteHosts(ctx)
+	if err != nil {
+		return nil, "", "", false
+	}
+	for _, h := range hosts {
+		if h.Name == host {
+			return c.Rebase("/v1/remote/hosts/" + url.PathEscape(host)), host, ref[i+1:], true
+		}
+	}
+	return nil, "", "", false
+}
+
+// findMirror is the local mirror of <host>:<ref>.
+func findMirror(ctx context.Context, c *client.Client, host, ref string) (*core.Session, error) {
+	sessions, err := c.ListSessions(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	var hits []*core.Session
+	for _, s := range sessions {
+		if s.Remote == nil || s.Remote.Host != host {
+			continue
+		}
+		if s.Remote.SessionID == ref || s.ID == host+":"+ref {
+			return s, nil
+		}
+		if s.Title != "" && strings.Contains(strings.ToLower(s.Title), strings.ToLower(ref)) {
+			hits = append(hits, s)
+		}
+	}
+	switch len(hits) {
+	case 1:
+		return hits[0], nil
+	case 0:
+		return nil, fmt.Errorf("no session %q on %s started from here", ref, host)
+	}
+	return nil, fmt.Errorf("%d sessions on %s match %q; use the id", len(hits), host, ref)
+}

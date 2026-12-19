@@ -825,3 +825,41 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - The notice row shows only while the spawner's turn streams. When the spawner is idle, the model still gets the notice with the next prompt.
   - Waves 2–4 (remote hosts, SSH, fabric) are not started.
 - Release: v0.8.115 had never been tagged. The main run for #131 failed in `TestDockerExecReportsUnreachableDaemon` with ETXTBSY, a flake. The fake script is now written by a child process (`go test -count=5 -race` passes). The release ships as v0.8.115, with the wave-1 entries folded into that section.
+
+### 2026-12-19 — P117: sessions wave 2 (PRDs 011, 012, 015 remote) and the socket in /status
+
+**Done** (by hand, no subagents):
+- `internal/remote`: the host registry from user/managed `remoteHosts`, with token sources (`token`, `tokenEnv`, `tokenHelper`, auth.json `remote:<host>`), URL rules (http only to loopback), CA files, and a cached handshake (60 s when it passes, 3 s when it fails). Statuses: ready, unreachable, unauthorized, incompatible, misconfigured, ssh.
+- Server:
+  - The remote hub: the proxy, the spawn/bundle intake, and mirrors with a follower per host. The follower streams changes, reconciles, backs off, and marks mirrors unreachable while the host is down. Each notice is claimed before it is delivered.
+  - Remote paths in `spawn_session`, `session_status` and `send_message`.
+- API: `runtime/info` capabilities, `/v1/remote/*`, the multi-id event stream, `?on_host=true`, and `control_socket` / `control_socket_error`.
+- CLI: `onlybash remote list|test|login|add`. `attach|logs|stop|rm` accept `host:name`, and `rm` takes `--on-host`. `session list` shows the mirror's status and `@host`.
+- TUI:
+  - The hub shows an `@host` badge, `⚠ unreachable: <reason>` and `↳ from <machine>`. Enter on a remote row names the attach command; ctrl+x stops the turn there or forgets the row.
+  - The footer reads `· k on host`.
+  - `/status` has a `Control socket` row.
+
+**Evidence:**
+- Tests:
+  - `internal/server/remote_test.go` (S6 git clone + notice + B's `spawned_by.host`, idempotent retry, bundle with uncommitted changes, S7 down/up with one notice, S8 send_message idle/running with the reply as a notice, S9 no A secrets in any request B receives, S10 refusals, S13 proxy GET + approval answered through the proxy, the hosts list hides tokens)
+  - `internal/remote/remote_test.go`, `TestRemoteHostsFromUserSettingsOnly`, `cmd/onlybash/cli_remote_test.go`
+  - `internal/api/remote_routes_test.go`, `internal/tui/remote_hub_test.go`
+  - `go test -race` clean on server, remote, api, client, config, runtime, tui, store, envvar and cmd/onlybash.
+- Live (`evidence/remote-sessions-wave2/`): daemon A here, server B on the owner's SSH box over `ssh -L`, gpt-6-luna through a local relay.
+  - A spawned `linecount` on B from a bundle with an uncommitted line (`4 notes.txt`, the box's hostname), and the notice arrived.
+  - The hub showed `@box`. `logs` and `attach box:linecount` worked through the proxy, including a turn sent from the attached TUI.
+  - With the tunnel cut, the hub read `⚠ unreachable: connection refused`. A turn that ran on B meanwhile gave exactly one catch-up notice.
+  - send_message to `box:linecount` worked, and the reply came back as a notice.
+  - A spawn from a git URL worked. `/status` showed `uds:…/ses_….sock`. `rm` forgot the mirror only, and `rm --on-host` deleted the session on B.
+  - A's control key is in no file on B.
+  - The key file and everything on the box were deleted afterwards.
+- Fixes found live:
+  - Unreachable reasons repeated themselves.
+  - A failed handshake was cached for 60 s.
+  - The mirror lacked `↳ spawned`.
+  - Briefs ended in "(truncated)".
+  - `session list` showed the session's own status for mirrors.
+  - `/status` said "none" when the socket directory was not writable.
+
+**Open:** wave 3 (PRD-013 SSH-only hosts: an `ssh` host reads `ssh`), wave 4 (PRD-014). Queued notices are still in-memory (unchanged from wave 1).

@@ -1,0 +1,48 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: gpt-6-luna · /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/w2proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   2 awaiting input
+
+  Your session moved to the background · enter/→ to open · esc to return · ctrl+c twice to exit
+  linecount runs on box: open it with  onlybash attach box:ses_mxumf84rbcdf0a360c7643ae
+
+  Needs input
+  ✻ current session  Any update from linecount?                                                                                                               2s
+❯ ✔ linecount @box  In the project workspace, run exactly `wc -l notes.txt` and `uname -n`. Report both command outputs back. Do not make an… (truncated)     3s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  gpt-6-luna · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

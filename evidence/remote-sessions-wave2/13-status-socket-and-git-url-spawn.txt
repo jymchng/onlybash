@@ -1,0 +1,48 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/w2proj
+
+❯ Spawn a session on host box named sizes, working in the git repository https://github.com/octocat/Hello-World.git (workspace git url), to run du -sh . and
+  report it. Do not poll.
+
+● Session(sizes · @box)
+  ⎿  Started "sizes" (box:ses_mxumuktmd00332401c42a686) on box · onlybash attach box:sizes
+Thought for 5s, used 1 tool
+
+● Started session `sizes` on host `box` in the `octocat/Hello-World` repository to run `du -sh .`. I did not poll it.
+
+✻ Brewed for 5s · 14.1k tokens
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_mxumuhdk245fe2648cd53e15
+  Session kind:     interactive
+  cwd:              /home/ai-slave3/.claude/jobs/2e9bfe87/tmp/w2proj
+  Server:           http://127.0.0.1:42917
+  Control socket:   uds:/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/xdg/onlybash/ses_mxumuhdk245fe2648cd53e15.sock
+  Agent:            agt_mxumu40h4ad3bfb33f93e4e0
+  Model:            gpt-6-luna
+  Mode:             autonomous
+  MCP servers:      none · /mcp
+  Skills:           9 · /skills
+  Setting sources:  User settings
+
+  ←/→ to switch · esc to close
+
