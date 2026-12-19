@@ -692,7 +692,7 @@ func (m model) renderAgentHub(width, height int) string {
 	}
 	bottom.WriteString(rule + "\n")
 	if !m.exitArmed.IsZero() {
-		bottom.WriteString("  " + st.yellow.Render("Press Ctrl-C again to exit") + "\n")
+		bottom.WriteString("  " + st.yellow.Render("ctrl+c again to exit") + "\n")
 	} else if !o.clearArmed.IsZero() && time.Since(o.clearArmed) < exitWindow {
 		bottom.WriteString("  esc again to clear\n")
 	} else if o.removeID != "" {

@@ -138,7 +138,6 @@ func (m *model) historyDown() bool {
 }
 
 func (m *model) showHistory(text string) {
-	m.input.SetValue(text)
+	m.setComposed(text)
 	m.input.CursorEnd()
-	m.pasteHead = nil
 }
