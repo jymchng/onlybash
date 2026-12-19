@@ -159,3 +159,9 @@ another `api_version` or without `sessions` and `events.stream`.
 
 No secret of the origin (its API token, provider keys, auth.json) is sent
 to a host; only the host's own token, in `Authorization`.
+
+A host reached **over SSH** (PRD-013) speaks the same API through a tunnel:
+the origin runs `onlybash daemon ensure --json` there, reads the remote
+daemon's control key over the SSH channel, and forwards the daemon's
+loopback port to a local Unix socket. The control key is that host's
+bearer token, held in memory only.

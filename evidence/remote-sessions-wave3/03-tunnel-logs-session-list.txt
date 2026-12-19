@@ -1,0 +1,26 @@
+$ ps (tunnel)
+1821477 ssh -o BatchMode=yes -o ConnectTimeout=15 -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o Port=2222 -N -L $J/obw3/ssh/box.sock:127.0.0.1:33633 <ssh-target>
+
+$ onlybash logs box:sshcount
+❯ Run `wc -l data.txt` and `hostname` in the project workspace. Report both outputs exactly. Then
+  wait; do not do any additional work.
+
+● Bash(wc -l data.txt && hostname)
+  ⎿  3 data.txt
+     instabox-cosmic-glacier-6220
+● ```text
+  3 data.txt
+  instabox-cosmic-glacier-6220
+  ```
+
+
+$ onlybash session list
+ID                                AGENT                         STATUS   MACHINE     SPAWNED BY                    CREATED
+ses_mxuosp8g2e4499c83914704e      agt_mxuoskoc960159a633ce56c2  stopped  vmi1175516  -                             2026-12-19 18:24:22
+box:ses_mxuosy5g8073b1f5e6a0477f                                idle     @box        ses_mxuosp8g2e4499c83914704e  2026-12-19 18:24:34
+
+$ onlybash remote list
+NAME    URL                                                   STATUS         VERSION      MACHINE                       SPAWN  RUNNING
+box     ssh <ssh-target>  ready          v0.8.117-rc  instabox-cosmic-glacier-6220  yes    0
+boxold  ssh <ssh-target>  misconfigured  -            -                             yes    0
+  boxold: onlybash: onlybash there is too old (it has no `version --json`): run `curl -fsSL https://onlybash.uvwx.ai/install.sh | sh` on <ssh-target>, or set remoteHosts.boxold.install to true

@@ -59,13 +59,40 @@ type remoteHub struct {
 
 func newRemoteHub(s *Server, reg *remote.Registry) *remoteHub {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &remoteHub{srv: s, reg: reg, followers: map[string]*follower{}, ctx: ctx, cancel: cancel}
+	h := &remoteHub{srv: s, reg: reg, followers: map[string]*follower{}, ctx: ctx, cancel: cancel}
+	h.wg.Add(1)
+	go h.reapTunnels()
+	return h
 }
 
 func (h *remoteHub) close() error {
 	h.cancel()
 	h.wg.Wait()
+	h.reg.Close() // SSH tunnels and shared connections (PRD-013)
 	return nil
+}
+
+// tunnelReapInterval is how often idle SSH tunnels are looked for.
+var tunnelReapInterval = time.Minute
+
+// reapTunnels closes an SSH host's tunnel once it has no mirrored session
+// left and has gone unused for remote.IdleAfter (PRD-013).
+func (h *remoteHub) reapTunnels() {
+	defer h.wg.Done()
+	t := time.NewTicker(tunnelReapInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-h.ctx.Done():
+			return
+		case <-t.C:
+			for _, host := range h.reg.CloseIdle(remote.IdleAfter(), func(host string) bool {
+				return len(h.mirrors(h.ctx, host)) > 0
+			}) {
+				slog.Info("closed idle SSH tunnel", "host", host)
+			}
+		}
+	}
 }
 
 // --- hosts ---------------------------------------------------------------

@@ -1,0 +1,5 @@
+17:26:13 $ onlybash rm box:sshcount
+Removed box:ses_mxuosy5g8073b1f5e6a0477f from this machine; the session keeps running on box (onlybash rm --on-host box:ses_mxuosy5g8073b1f5e6a0477f deletes it there).
+17:27:21 tunnel process gone
+no tunnel process
+{"time":"2026-12-19T18:27:16.355193781+01:00","level":"INFO","msg":"closed idle SSH tunnel","host":"box"}

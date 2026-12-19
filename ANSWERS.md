@@ -264,3 +264,9 @@ routing to it was verified. Guide:
 **Asked:** (goal, P117) "Complete wave 2 and also /status must show the socket address too." The owner also gave an SSH box for live testing.
 
 **Answer:** Done. A run can start a session on another OnlyBash server named in your user settings `remoteHosts`: `spawn_session {host: "box", workspace: {dir | git url | from_local}}`. Your daemon keeps a mirror `box:<id>`, follows the host, and gives the spawner one notice per finished turn, including after a disconnect. `send_message`, `session_status` and `onlybash attach|logs|stop|rm box:<name>` reach it through the daemon's proxy, which adds the host's token. The hub shows `@box` and `⚠ unreachable`, and the footer reads `← n agents · k on box`. New commands are `onlybash remote list|test|login|add`. `/status` has a `Control socket` row with the session's `uds:` address, or why it has none. Live run: this machine ↔ the SSH box over an SSH tunnel, evidence in `evidence/remote-sessions-wave2/`. Guide: `docs/guides/questions-answered.md` ("Can an agent start a session on another machine?", "Where do I see my session's socket address?").
+
+## 2026-12-19 — "is your answer in the docs?"
+
+**Asked:** "is your answer in the docs?" (about what users must set up for remote sessions, and whether the LLM can start them)
+
+**Answer:** Partly, at first. The setup steps and guardrails were in `docs/configuration.md` ("Remote hosts") and the guide. The step to run the server on the host, and the caveat that an agent's shell could add a host, were missing. Both were added in PR #138: the guide's "Can the model start remote sessions by itself? What must I set up?", and configuration.md. Since wave 3, a host reachable only by SSH needs no server step at all (guide: "Can I use a machine I can only reach by SSH?").

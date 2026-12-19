@@ -863,3 +863,36 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - `/status` said "none" when the socket directory was not writable.
 
 **Open:** wave 3 (PRD-013 SSH-only hosts: an `ssh` host reads `ssh`), wave 4 (PRD-014). Queued notices are still in-memory (unchanged from wave 1).
+
+### 2026-12-19 — P118: sessions wave 3 (PRD-013, SSH-only hosts)
+
+**Done** (by hand, no subagents):
+- `internal/remote/ssh.go`:
+  - Bootstrap over the system `ssh` (BatchMode, ConnectTimeout, ControlMaster/Persist in `~/.onlybash/ssh`, falling back to a short `$TMPDIR` path).
+  - Binary lookup (settings `binary`, PATH, `~/.local/bin`), and the version gate with opt-in pinned install.
+  - `daemon ensure`, the key read into memory, and a `-L` Unix-socket tunnel on its own connection.
+  - Handshake through the tunnel, with one fresh bootstrap on failure (tunnel drop, or the remote daemon's idle exit / key rotation).
+  - Idle close and `Close`, both ending the tunnels and shared masters.
+  - `sshOptions` validation (refuses ProxyCommand, LocalCommand, …) and `Diagnose` steps.
+- `client.UnixHTTPClient`; `Client`/`Token`/`HTTPTransport` route SSH hosts, so the proxy, spawn, mirrors, notices and attach all work unchanged.
+- Hub reaper (`ONLYBASH_REMOTE_IDLE_MS`); `onlybash version --json`, `onlybash daemon ensure|key`; `remote add --ssh/--ssh-option/--install/--binary`; `remote test` prints steps.
+
+**Evidence:**
+- Tests:
+  - `internal/remote/ssh_test.go` (bootstrap, key never written, old version refused, install only when allowed and pinned, tunnel restart after drop and after a daemon restart with a new key, ProxyCommand refused, unreachable, idle close + `-O exit`, Close ends masters)
+  - S11 `TestSSHHostSpawnNotifyAndIdleClose` (two servers, B reached over the stub)
+  - `TestClientOverUnixSocket`, `TestVersionJSONAndDaemonKey`, `TestRemoteAddSSH`
+- Live (`evidence/remote-sessions-wave3/`): this machine → the owner's instabox over real SSH (`Port=2222`).
+  - `remote test` showed every step ok. A host with the owner's 0.8.110 was refused as too old, with the install command.
+  - A TUI spawn sent this project as a bundle (`3 data.txt`, the box's hostname), and the notice arrived.
+  - `logs box:sshcount` worked through the tunnel.
+  - The tunnel process closed 60 s after the mirror was removed (`closed idle SSH tunnel`).
+- **Incident during setup:**
+  - I first copied the test build into the box's `~/.local/bin` and configured a provider in the box's default `~/.onlybash`. Both belonged to the owner: onlybash 0.8.110, installed that morning.
+  - I restored them: reinstalled v0.8.110 with the official installer, and removed the `settings.json` I created (evidence suggests none existed).
+  - I then isolated the test build under `~/obtest` with a `binary` wrapper and a separate `ONLYBASH_HOME`. All of `~/obtest` was deleted afterwards.
+- Found live, then fixed and unit-tested (not re-run live):
+  - The shared SSH master outlived the daemon after an idle close.
+  - "onlybash ? there is too old" wording.
+
+**Open:** wave 4 (PRD-014 cluster fabric). Windows clients (no Unix-socket forwarding) are untested.

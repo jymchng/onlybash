@@ -1,0 +1,332 @@
+package remote
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/remote/sshtest"
+)
+
+func TestMain(m *testing.M) {
+	sshtest.MaybeServe()
+	os.Exit(m.Run())
+}
+
+const fakeOnlybash = `#!/bin/sh
+case "$1 $2" in
+"version --json") echo '{"version":"v9.9.9","api_version":'"${OB_FAKE_API:-1}"'}' ;;
+"daemon ensure") echo ensure >> "$HOME/ensure.log"; echo '{"url":"'"$OB_FAKE_URL"'","version":"v9.9.9","pid":4242}' ;;
+"daemon key") echo "$OB_FAKE_KEY" ;;
+*) echo "unknown $*" >&2; exit 2 ;;
+esac
+`
+
+type sshFixture struct {
+	reg        *Registry
+	hosts      map[string]config.RemoteHost
+	log        string
+	remoteHome string
+	authDir    string
+	key        string
+	requests   atomic.Int64
+}
+
+func newSSHFixture(t *testing.T) *sshFixture {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	stub, err := sshtest.Write(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("OB_STUB_EXE", exe)
+	old := sshCommand
+	sshCommand = stub
+	t.Cleanup(func() { sshCommand = old })
+
+	f := &sshFixture{log: filepath.Join(dir, "ssh.log"), remoteHome: filepath.Join(dir, "remote"), authDir: filepath.Join(dir, "home"), key: "ctl-key-0123456789abcdef"}
+	if err := os.MkdirAll(filepath.Join(f.remoteHome, ".local", "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.installFake(t)
+	// The remote daemon: answers only with its control key.
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.requests.Add(1)
+		if r.Header.Get("Authorization") != "Bearer "+f.key {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"version": "v9.9.9", "api_version": 1, "machine_id": "gpu-box",
+			"capabilities": []string{"sessions", "spawn", "events.stream"}})
+	}))
+	t.Cleanup(daemon.Close)
+	t.Setenv("OB_STUB_LOG", f.log)
+	t.Setenv("OB_STUB_REMOTE_HOME", f.remoteHome)
+	t.Setenv("OB_FAKE_URL", daemon.URL)
+	t.Setenv("OB_FAKE_KEY", f.key)
+	t.Setenv("OB_STUB_FAIL", "")
+	t.Setenv("OB_FAKE_API", "1")
+	f.hosts = map[string]config.RemoteHost{"gpu": {SSH: "me@gpu", SSHOptions: []string{"Port=2222"}, AllowSpawn: true}}
+	f.reg = New(func() (map[string]config.RemoteHost, error) { return f.hosts, nil }, f.authDir)
+	t.Cleanup(f.reg.Close)
+	return f
+}
+
+func (f *sshFixture) installFake(t *testing.T) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(f.remoteHome, ".local", "bin", "onlybash"), []byte(fakeOnlybash), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *sshFixture) sshLog() string {
+	b, _ := os.ReadFile(f.log)
+	return string(b)
+}
+
+func (f *sshFixture) ensures() int {
+	b, _ := os.ReadFile(filepath.Join(f.remoteHome, "ensure.log"))
+	return strings.Count(string(b), "ensure")
+}
+
+func TestSSHBootstrapStartsRemoteDaemon(t *testing.T) {
+	f := newSSHFixture(t)
+	ctx := context.Background()
+	steps, chk := f.reg.Diagnose(ctx, "gpu")
+	if !chk.Usable() || chk.MachineID != "gpu-box" {
+		t.Fatalf("check: %+v steps %+v", chk, steps)
+	}
+	var names []string
+	for _, s := range steps {
+		if !s.OK {
+			t.Fatalf("step failed: %+v", s)
+		}
+		names = append(names, s.Name)
+		if strings.Contains(s.Detail, f.key) {
+			t.Fatalf("key in step %+v", s)
+		}
+	}
+	if got := strings.Join(names, ","); got != "ssh,onlybash,daemon,key,tunnel,handshake" {
+		t.Fatalf("steps %s", got)
+	}
+	log := f.sshLog()
+	for _, want := range []string{"BatchMode=yes", "ControlMaster=auto", "ControlPersist=10m", "Port=2222", "me@gpu", "-N -L"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("ssh args miss %q:\n%s", want, log)
+		}
+	}
+	// The API, through the tunnel, with the key as the token.
+	c, err := f.reg.Client("gpu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := c.RuntimeInfo(ctx)
+	if err != nil || info.MachineID != "gpu-box" {
+		t.Fatalf("runtime info over the tunnel: %+v %v", info, err)
+	}
+	if tok, src, _ := f.reg.Token("gpu"); tok != f.key || src != "ssh" {
+		t.Fatalf("token source %q", src)
+	}
+	tr, err := f.reg.HTTPTransport("gpu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest("GET", sshBaseURL+"/v1/runtime/info", nil)
+	req.Header.Set("Authorization", "Bearer "+f.key)
+	resp, err := tr.RoundTrip(req)
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("proxy transport: %v %v", resp, err)
+	}
+	resp.Body.Close()
+	// A second check reuses the tunnel: one daemon ensure.
+	if !f.reg.Check(ctx, "gpu", true).Usable() || f.ensures() != 1 {
+		t.Fatalf("ensures %d", f.ensures())
+	}
+	if fi, err := os.Stat(filepath.Join(f.authDir, "ssh")); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("ssh dir: %v %v", fi, err)
+	}
+}
+
+func TestControlKeyNeverWritten(t *testing.T) {
+	f := newSSHFixture(t)
+	if !f.reg.Check(context.Background(), "gpu", true).Usable() {
+		t.Fatal("not usable")
+	}
+	_ = filepath.Walk(f.authDir, func(p string, fi os.FileInfo, err error) error {
+		if err != nil || fi.IsDir() || fi.Mode()&os.ModeSocket != 0 {
+			return nil
+		}
+		if b, _ := os.ReadFile(p); strings.Contains(string(b), f.key) {
+			t.Errorf("control key written to %s", p)
+		}
+		return nil
+	})
+	if strings.Contains(f.sshLog(), f.key) {
+		t.Error("control key on an ssh command line")
+	}
+}
+
+func TestSSHBootstrapRefusesOldVersion(t *testing.T) {
+	f := newSSHFixture(t)
+	t.Setenv("OB_FAKE_API", "0")
+	chk := f.reg.Check(context.Background(), "gpu", true)
+	if chk.Usable() || !strings.Contains(chk.Reason, "too old") || !strings.Contains(chk.Reason, "install.sh") {
+		t.Fatalf("check: %+v", chk)
+	}
+	if f.ensures() != 0 {
+		t.Fatal("daemon started on an incompatible host")
+	}
+}
+
+func TestSSHInstallOnlyWhenAllowed(t *testing.T) {
+	f := newSSHFixture(t)
+	_ = os.Remove(filepath.Join(f.remoteHome, ".local", "bin", "onlybash"))
+	ctx := context.Background()
+	chk := f.reg.Check(ctx, "gpu", true)
+	if chk.Usable() || !strings.Contains(chk.Reason, "not installed") || !strings.Contains(chk.Reason, "install to true") {
+		t.Fatalf("no install: %+v", chk)
+	}
+	// Allowed, but a development build has no release to pin.
+	h := f.hosts["gpu"]
+	h.Install = true
+	f.hosts["gpu"] = h
+	f.reg.Version = "dev"
+	if chk := f.reg.Check(ctx, "gpu", true); chk.Usable() || !strings.Contains(chk.Reason, "development build") {
+		t.Fatalf("dev build: %+v", chk)
+	}
+	// Allowed with a release: the installer runs, pinned to it.
+	marker := filepath.Join(f.remoteHome, "installed-version")
+	oldInstall := installScript
+	installScript = func(v string) string {
+		return "echo " + shQuote(v) + " > " + shQuote(marker) + " && cat > \"$HOME/.local/bin/onlybash\" <<'EOS'\n" + fakeOnlybash + "EOS\nchmod +x \"$HOME/.local/bin/onlybash\""
+	}
+	t.Cleanup(func() { installScript = oldInstall })
+	f.reg.Version = "0.8.117"
+	steps, chk := f.reg.Diagnose(ctx, "gpu")
+	if !chk.Usable() {
+		t.Fatalf("after install: %+v %+v", chk, steps)
+	}
+	if b, _ := os.ReadFile(marker); strings.TrimSpace(string(b)) != "v0.8.117" {
+		t.Fatalf("installed version %q", b)
+	}
+	if steps[1].Name != "install" || !steps[1].OK {
+		t.Fatalf("steps %+v", steps)
+	}
+}
+
+func TestSSHTunnelRestartsAfterDrop(t *testing.T) {
+	f := newSSHFixture(t)
+	ctx := context.Background()
+	if !f.reg.Check(ctx, "gpu", true).Usable() {
+		t.Fatal("not usable")
+	}
+	tn := f.reg.tunnel("gpu")
+	_ = tn.cmd.Process.Kill()
+	<-tn.done
+	if !f.reg.Check(ctx, "gpu", true).Usable() {
+		t.Fatal("not usable after the tunnel dropped")
+	}
+	if f.ensures() != 2 || f.reg.tunnel("gpu") == tn {
+		t.Fatalf("ensures %d", f.ensures())
+	}
+	// The remote daemon went away (idle exit) while the tunnel stayed:
+	// the handshake fails, and one fresh bootstrap restores it.
+	f.key = "rotated-key-after-restart"
+	t.Setenv("OB_FAKE_KEY", f.key)
+	if chk := f.reg.Check(ctx, "gpu", true); !chk.Usable() {
+		t.Fatalf("after the daemon restarted: %+v", chk)
+	}
+	if f.ensures() != 3 {
+		t.Fatalf("ensures %d", f.ensures())
+	}
+}
+
+func TestSSHNeverPassesProxyCommand(t *testing.T) {
+	for _, opt := range []string{"ProxyCommand=nc %h %p", "proxycommand nc", "LocalCommand=touch /tmp/x", "PermitLocalCommand=yes", "ControlPath=/tmp/x", "Match exec true"} {
+		if err := ValidateSSH("me@gpu", []string{opt}); err == nil {
+			t.Errorf("%q accepted", opt)
+		}
+	}
+	for _, target := range []string{"-oProxyCommand=x", "me@gpu;rm", "", "a b"} {
+		if err := ValidateSSH(target, nil); err == nil {
+			t.Errorf("target %q accepted", target)
+		}
+	}
+	if err := ValidateSSH("me@gpu", []string{"Port=2222", "ProxyJump=bastion", "IdentityFile=~/.ssh/id_gpu"}); err != nil {
+		t.Fatal(err)
+	}
+	f := newSSHFixture(t)
+	f.hosts["gpu"] = config.RemoteHost{SSH: "me@gpu", SSHOptions: []string{"ProxyCommand=sh -c 'touch /tmp/pwned'"}}
+	chk := f.reg.Check(context.Background(), "gpu", true)
+	if chk.Usable() || !strings.Contains(chk.Reason, "may not set ProxyCommand") {
+		t.Fatalf("check: %+v", chk)
+	}
+	if strings.Contains(f.sshLog(), "ProxyCommand") {
+		t.Fatal("ProxyCommand reached ssh")
+	}
+}
+
+func TestSSHUnreachableHost(t *testing.T) {
+	f := newSSHFixture(t)
+	t.Setenv("OB_STUB_FAIL", "1")
+	chk := f.reg.Check(context.Background(), "gpu", true)
+	if chk.Status != StatusUnreachable || !strings.Contains(chk.Reason, "ssh me@gpu failed") || !strings.Contains(chk.Reason, "Connection refused") {
+		t.Fatalf("check: %+v", chk)
+	}
+}
+
+func TestSSHTunnelClosesWhenIdle(t *testing.T) {
+	f := newSSHFixture(t)
+	now := time.Now()
+	f.reg.now = func() time.Time { return now }
+	if !f.reg.Check(context.Background(), "gpu", true).Usable() {
+		t.Fatal("not usable")
+	}
+	tn := f.reg.tunnel("gpu")
+	now = now.Add(20 * time.Minute)
+	if closed := f.reg.CloseIdle(15*time.Minute, func(string) bool { return true }); len(closed) != 0 {
+		t.Fatal("closed a host with mirrored sessions")
+	}
+	if closed := f.reg.CloseIdle(15*time.Minute, func(string) bool { return false }); len(closed) != 1 {
+		t.Fatalf("closed %v", closed)
+	}
+	select {
+	case <-tn.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("tunnel process still running")
+	}
+	if _, err := os.Stat(tn.sock); !os.IsNotExist(err) {
+		t.Fatal("tunnel socket left behind")
+	}
+	if len(f.reg.Tunnels()) != 0 {
+		t.Fatal("tunnel still listed")
+	}
+	// The shared connection is ended too, and again on Close (a reaped
+	// host is still remembered until then).
+	if strings.Count(f.sshLog(), "-O exit") != 1 {
+		t.Fatalf("ssh -O exit after idle close:\n%s", f.sshLog())
+	}
+}
+
+// Close ends shared connections even for hosts whose tunnel never came up.
+func TestSSHCloseEndsSharedConnections(t *testing.T) {
+	f := newSSHFixture(t)
+	t.Setenv("OB_FAKE_API", "0") // fails after ssh ran: a master may exist
+	_ = f.reg.Check(context.Background(), "gpu", true)
+	f.reg.Close()
+	if !strings.Contains(f.sshLog(), "-O exit me@gpu") {
+		t.Fatalf("no -O exit:\n%s", f.sshLog())
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -96,4 +97,22 @@ func (c *Client) Rebase(prefix string) *Client {
 // DeleteSessionOnHost deletes a mirrored session here and on its host.
 func (c *Client) DeleteSessionOnHost(ctx context.Context, id string) error {
 	return c.do(ctx, "DELETE", "/v1/sessions/"+url.PathEscape(id)+"?on_host=true", nil, nil)
+}
+
+// UnixHTTPClient is an HTTP client that reaches a server listening on the
+// Unix socket at path, whatever host a request names: an SSH host's
+// tunnelled API (PRD-013). timeout 0 means none.
+func UnixHTTPClient(path string, timeout time.Duration) *http.Client {
+	return &http.Client{Transport: UnixTransport(path), Timeout: timeout}
+}
+
+// UnixTransport is UnixHTTPClient's transport.
+func UnixTransport(path string) *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "unix", path)
+	}
+	return tr
 }
