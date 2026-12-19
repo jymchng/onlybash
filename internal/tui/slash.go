@@ -250,7 +250,7 @@ func (m model) menuFilter() string {
 // from a skill's argument-hint frontmatter or a builtin's table. It describes
 // what comes next, so it disappears as soon as an argument is typed.
 func (m model) commandArgumentHint() string {
-	if m.opts.DisableSlashCommands || m.shellMode || m.menuOpen || m.mentionOpen || len(m.pasteHead) > 0 {
+	if m.opts.DisableSlashCommands || m.shellMode || m.menuOpen || m.mentionOpen || len(m.pasteHead) > 0 || len(m.pasteTail) > 0 {
 		return ""
 	}
 	v := m.input.Value()

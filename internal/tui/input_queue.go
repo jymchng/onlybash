@@ -15,7 +15,7 @@ import (
 func (m *model) enqueue(text string) {
 	m.queued = append(m.queued, text)
 	m.input.Reset()
-	m.pasteHead = nil
+	m.pasteHead, m.pasteTail = nil, nil
 	m.menuOpen = false
 	m.queuePlaceholder()
 }

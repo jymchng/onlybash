@@ -110,7 +110,7 @@ func (m *model) historyUp() bool {
 	}
 	switch {
 	case m.histPos < 0:
-		m.histDraft = m.input.Value()
+		m.histDraft = strings.Join(m.inputLines(), "\n") // every line of the draft
 		m.histPos = len(m.inputHistory) - 1
 	case m.histPos > 0:
 		m.histPos--
