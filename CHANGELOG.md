@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- A data race in the SSH-host tests: the ssh binary path is now read
+  atomically, and the S11 test keeps its stub until both servers close.
+
 ## [0.8.117] - 2026-12-19
 
 ### Added

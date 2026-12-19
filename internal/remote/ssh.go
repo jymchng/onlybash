@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -34,8 +35,6 @@ import (
 
 // Overridable by tests.
 var (
-	// sshCommand is the ssh client binary.
-	sshCommand = "ssh"
 	// installScript is the remote command that installs onlybash at
 	// version (a tag, vX.Y.Z); the installer verifies checksums.txt.
 	installScript = func(version string) string {
@@ -44,6 +43,17 @@ var (
 	// tunnelWait bounds how long a new tunnel may take to come up.
 	tunnelWait = 15 * time.Second
 )
+
+// sshBin is the ssh client binary; tests swap it (SetSSHCommand) while
+// background goroutines may run it, so it is read atomically.
+var sshBin atomic.Pointer[string]
+
+func init() {
+	ssh := "ssh"
+	sshBin.Store(&ssh)
+}
+
+func sshCommand() string { return *sshBin.Load() }
 
 // sshBaseURL is the base URL of a host reached over its tunnel; the Unix
 // socket transport ignores the host part.
@@ -216,7 +226,7 @@ func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) 
 	r.ssh.masters[h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00")] = h
 	r.ssh.mu.Unlock()
 	args = append(args, h.SSH, "sh -c "+shQuote(script))
-	cmd := exec.CommandContext(ctx, sshCommand, args...)
+	cmd := exec.CommandContext(ctx, sshCommand(), args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Stdin = nil
@@ -369,7 +379,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		args = append(args, "-o", o)
 	}
 	args = append(args, "-N", "-L", sock+":127.0.0.1:"+port, h.SSH)
-	cmd := exec.Command(sshCommand, args...)
+	cmd := exec.Command(sshCommand(), args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
@@ -578,7 +588,7 @@ func (r *Registry) exitMaster(h config.RemoteHost) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(ctx, sshCommand, append(args, "-O", "exit", h.SSH)...).Run()
+	_ = exec.CommandContext(ctx, sshCommand(), append(args, "-O", "exit", h.SSH)...).Run()
 	r.ssh.mu.Lock()
 	delete(r.ssh.masters, h.SSH+"\x00"+strings.Join(h.SSHOptions, "\x00"))
 	r.ssh.mu.Unlock()
@@ -648,7 +658,7 @@ func firstNonEmpty(vals ...string) string {
 // SetSSHCommand replaces the ssh binary, for tests (internal/remote/sshtest);
 // the returned func restores it.
 func SetSSHCommand(path string) (restore func()) {
-	old := sshCommand
-	sshCommand = path
-	return func() { sshCommand = old }
+	old := sshBin.Load()
+	sshBin.Store(&path)
+	return func() { sshBin.Store(old) }
 }
