@@ -294,7 +294,8 @@ without one, `session_id_required`, from 2026-12-23):
 The value is the session id (`ses_…`, or the UUID given to `--session-id`).
 It stays the same across `--continue`, `--resume` and `attach`; a new
 conversation and `--fork-session` get a new one. Subagents and teammates
-send the id of the conversation they run in. It covers turns, compaction,
+send the id of the main conversation that spawned them, also for a turn sent
+to them from the agents hub. It covers turns, compaction,
 `/goal` checks and web search. A header configured under the same name in a
 provider's `headers` wins.
 
