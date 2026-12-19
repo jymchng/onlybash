@@ -1,0 +1,2 @@
+ID                            AGENT                         STATUS   MACHINE     SPAWNED BY                    CREATED
+ses_mxujk3isf9397790d9d751b5  agt_mxujk3is3bf6f8dc20d59897  stopped  vmi1175516  ses_mxujk2co0d8508e08d3c6100  2026-12-19 15:57:42

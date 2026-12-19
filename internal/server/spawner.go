@@ -1,0 +1,690 @@
+package server
+
+// spawner implements spawn_session and session_status for one run (PRDs
+// 009 and 010). A spawned session is created the way `onlybash --bg` creates
+// one: its own agent (no settings, permissions or budget copied from the
+// spawner), a background project session, and a first task with the
+// project_dir and interactive metadata. Lineage is recorded on the session
+// (core.Session.SpawnedBy) and in the task metadata, never as a
+// parent_task_id, so the spawned session stays its own conversation: its
+// model requests carry its own session id.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+// Task metadata recording who spawned a session's first task.
+const (
+	SpawnedBySessionKey  = "spawned_by_session"
+	SpawnedByTaskKey     = "spawned_by_task"
+	SpawnedByToolCallKey = "spawned_by_tool_call"
+)
+
+const (
+	// spawnClaimTTL keeps a spawn's idempotency claim long enough for any
+	// retry of the same tool call.
+	spawnClaimTTL = 24 * time.Hour
+	// noticeAnswerMax caps the answer a completion notice carries.
+	noticeAnswerMax = 8 << 10
+	// outputEntryMax caps one transcript entry in session_status output.
+	outputEntryMax = 2000
+)
+
+type spawner struct {
+	exec    *Executor
+	task    *core.Task
+	session *core.Session
+}
+
+var _ runtime.SessionSpawner = (*spawner)(nil)
+
+// spawnEnabled reports whether runs get spawn_session: settings
+// spawnSessions (default on), and only on a daemon that works in the
+// user's project folders (a shared server never opens paths a caller names).
+func (s *Server) spawnEnabled() bool {
+	return s.ext != nil && s.ext.localProjects && config.SpawnSessionsEnabled()
+}
+
+func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtime.SpawnResult, error) {
+	st := sp.exec.srv.Store
+	if req.ToolCallID != "" {
+		key := "spawn:" + sp.session.ID + ":" + req.ToolCallID
+		fresh, err := st.ClaimIdempotency(ctx, key, spawnClaimTTL)
+		if err != nil {
+			return nil, fmt.Errorf("claim spawn: %w", err)
+		}
+		if !fresh {
+			if prev := sp.findSpawned(ctx, req.ToolCallID); prev != nil {
+				return prev, nil
+			}
+			return nil, errors.New("this tool call is already starting a session; call session_status action=list to find it")
+		}
+	}
+	dir, err := sp.resolveDir(req.ProjectDir)
+	if err != nil {
+		return nil, err
+	}
+	var mode core.PermissionMode
+	if req.PermissionMode != "" {
+		m, ok := core.ParsePermissionMode(req.PermissionMode)
+		if !ok {
+			return nil, fmt.Errorf("permission_mode %q: use auto, manual, acceptEdits, plan, dontAsk or bypassPermissions", req.PermissionMode)
+		}
+		mode = m
+	}
+	effort := strings.ToLower(strings.TrimSpace(req.Effort))
+	switch effort {
+	case "", "low", "medium", "high", "xhigh", "max":
+	default:
+		return nil, fmt.Errorf("effort %q: use low, medium, high, xhigh or max", req.Effort)
+	}
+	isolation := strings.ToLower(strings.TrimSpace(req.Isolation))
+	if isolation != "" && isolation != "none" && isolation != "worktree" {
+		return nil, fmt.Errorf("isolation %q: use none or worktree", req.Isolation)
+	}
+
+	taskID := core.NewID(core.PrefixTask)
+	meta := map[string]string{
+		ProjectDirKey:        dir,
+		InteractiveKey:       "true",
+		SpawnedBySessionKey:  sp.session.ID,
+		SpawnedByTaskKey:     sp.task.ID,
+		SpawnedByToolCallKey: req.ToolCallID,
+	}
+	if effort != "" {
+		meta["effort"] = effort
+	}
+	workspace := dir
+	var wtPath string
+	if isolation == "worktree" {
+		id := strings.ToLower(taskID)
+		w, werr := addWorktree(ctx, dir, "session-"+id[len(id)-8:])
+		if werr != nil {
+			return nil, fmt.Errorf("isolation worktree: %w", werr)
+		}
+		meta[ProjectDirKey] = w.Dir
+		meta["worktree"] = w.Path
+		meta["worktree_branch"] = w.Branch
+		workspace, wtPath = w.Dir, w.Path
+	}
+
+	agent, err := sp.newAgent(ctx, req.Model)
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(req.Name)
+	sess, err := sp.newSession(ctx, agent, workspace, name, &core.SpawnOrigin{
+		SessionID:  sp.session.ID,
+		TaskID:     sp.task.ID,
+		ToolCallID: req.ToolCallID,
+		At:         core.Now(),
+		Notify:     req.Notify,
+	})
+	if err != nil {
+		return nil, err
+	}
+	exec := agent.Execution
+	exec.PermissionMode = mode
+	t := &core.Task{
+		ID:        taskID,
+		AgentID:   agent.ID,
+		SessionID: sess.ID,
+		State:     core.TaskCreated,
+		Input:     req.Prompt,
+		Execution: exec,
+		Metadata:  meta,
+		CreatedAt: core.Now(),
+		Version:   1,
+	}
+	accepted, err := t.State.TransitionTo(core.TaskAccepted)
+	if err != nil {
+		return nil, err
+	}
+	t.State, t.AcceptedAt = accepted, nowPtr()
+	if err := st.CreateTask(ctx, t); err != nil {
+		return nil, fmt.Errorf("create task: %w", err)
+	}
+	if err := sp.exec.Run(context.WithoutCancel(ctx), t.ID); err != nil {
+		return nil, err
+	}
+	res := &runtime.SpawnResult{
+		SessionID: sess.ID, TaskID: t.ID, Name: name, Host: "local",
+		ProjectDir: workspace, Status: "started", Worktree: wtPath,
+	}
+	sp.exec.recordEvent(ctx, sp.task, sp.session, core.Event{Type: "session.spawned", Data: map[string]any{
+		"session_id": res.SessionID, "task_id": res.TaskID, "name": res.Name, "host": res.Host,
+		"project_dir": res.ProjectDir, "tool_call_id": req.ToolCallID,
+	}})
+	return res, nil
+}
+
+// resolveDir is the spawned session's project folder: absolute, ~/…, or
+// relative to the spawner's project. It must be an existing directory.
+func (sp *spawner) resolveDir(dir string) (string, error) {
+	base := sp.task.Metadata[ProjectDirKey]
+	dir = strings.TrimSpace(dir)
+	switch {
+	case dir == "":
+		if base == "" {
+			return "", errors.New("project_dir is required: this session has no project folder to default to")
+		}
+		dir = base
+	case dir == "~" || strings.HasPrefix(dir, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("project_dir %q: %w", dir, err)
+		}
+		dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
+	case !filepath.IsAbs(dir):
+		if base == "" {
+			return "", fmt.Errorf("project_dir %q is relative and this session has no project folder; give an absolute path", dir)
+		}
+		dir = filepath.Join(base, dir)
+	}
+	dir = filepath.Clean(dir)
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return "", fmt.Errorf("project_dir %s does not exist (spawn_session does not create folders)", dir)
+	}
+	if !fi.IsDir() {
+		return "", fmt.Errorf("project_dir %s is not a directory", dir)
+	}
+	return dir, nil
+}
+
+// newAgent is the spawned session's own agent, as `onlybash --bg` creates
+// one: the daemon's default provider and model unless the call names a
+// model ("model" or "provider/model").
+func (sp *spawner) newAgent(ctx context.Context, modelRef string) (*core.Agent, error) {
+	s := sp.exec.srv
+	provider, modelName := "", strings.TrimSpace(modelRef)
+	if s.Config != nil {
+		provider = s.Config.Provider
+		if i := strings.Index(modelName, "/"); i > 0 {
+			if key, _, ok := s.Config.LookupProvider(modelName[:i]); ok {
+				provider, modelName = key, modelName[i+1:]
+			}
+		}
+	}
+	if modelName == "" && s.providers != nil {
+		modelName = s.providers.DefaultModel(ctx, provider)
+	}
+	now := core.Now()
+	ag := &core.Agent{
+		ID:        core.NewID(core.PrefixAgent),
+		Name:      "onlybash-cli",
+		Model:     modelName,
+		Provider:  provider,
+		Runtime:   core.RuntimeFreehand,
+		Execution: core.DefaultExecutionConfig(),
+		Version:   1,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := s.Store.CreateAgent(ctx, ag); err != nil {
+		return nil, fmt.Errorf("create agent: %w", err)
+	}
+	return ag, nil
+}
+
+// newSession creates the background project session, as POST
+// /v1/agents/{id}/sessions and PATCH background do for `onlybash --bg`.
+func (sp *spawner) newSession(ctx context.Context, agent *core.Agent, workspace, title string, origin *core.SpawnOrigin) (*core.Session, error) {
+	s := sp.exec.srv
+	now := core.Now()
+	machine, transport, ttl := "machine-local", "memory", 30*time.Second
+	if s.Config != nil {
+		machine, transport = s.Config.MachineID, s.Config.Transport
+		if s.Config.LeaseTTL > 0 {
+			ttl = s.Config.LeaseTTL
+		}
+	}
+	sess := &core.Session{
+		ID:         core.NewID(core.PrefixSession),
+		AgentID:    agent.ID,
+		Background: true,
+		Title:      title,
+		MachineID:  machine,
+		Runtime:    core.RuntimeFreehand,
+		Model:      agent.Model,
+		Provider:   agent.Provider,
+		Status:     core.SessionRunning,
+		Resources: core.Resources{
+			MaxTokens:  agent.Execution.MaxTokens,
+			MaxRuntime: agent.Execution.MaxRuntimeSec,
+			MaxCost:    agent.Execution.MaxBudgetUSD,
+			StartedAt:  now,
+		},
+		Workspace:    workspace,
+		Capabilities: agent.Capabilities,
+		LeaseExpiry:  now.Add(ttl),
+		HeartbeatAt:  now,
+		Version:      1,
+		CreatedAt:    now,
+		UpdatedAt:    now,
+		SpawnedBy:    origin,
+	}
+	sess.Endpoint = core.Endpoint{Transport: transport, Subject: core.SubjectFor(sess.ID)}
+	if err := s.Store.CreateSession(ctx, sess); err != nil {
+		return nil, fmt.Errorf("create session: %w", err)
+	}
+	if s.Fabric != nil {
+		if err := s.Fabric.Registry().Register(ctx, sess, ttl); err != nil {
+			slog.Warn("register spawned session", "session_id", sess.ID, "err", err)
+		}
+	}
+	if sp.exec.onChange != nil {
+		sp.exec.onChange(api.Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
+	}
+	return sess, nil
+}
+
+// findSpawned is the session an earlier attempt of the same tool call
+// started.
+func (sp *spawner) findSpawned(ctx context.Context, toolCallID string) *runtime.SpawnResult {
+	sessions, err := sp.exec.srv.Store.ListSessions(ctx, store.SessionFilter{SpawnedBy: sp.session.ID})
+	if err != nil {
+		return nil
+	}
+	for _, s := range sessions {
+		if s.SpawnedBy == nil || s.SpawnedBy.ToolCallID != toolCallID {
+			continue
+		}
+		res := &runtime.SpawnResult{SessionID: s.ID, Name: s.Title, Host: "local", ProjectDir: s.Workspace, Status: "started", Existing: true}
+		if first := firstTopTask(sp.topTasks(ctx, s.ID)); first != nil {
+			res.TaskID = first.ID
+		}
+		return res
+	}
+	return nil
+}
+
+// mine lists the sessions this run's conversation spawned (any session of
+// the conversation counts as the spawner, so a subagent's spawns and the
+// main agent's are one family), newest first.
+func (sp *spawner) mine(ctx context.Context) ([]*core.Session, error) {
+	st := sp.exec.srv.Store
+	all, err := st.ListSessions(ctx, store.SessionFilter{})
+	if err != nil {
+		return nil, err
+	}
+	convo := conversationID(ctx, st, sp.session.ID, sp.task)
+	same := map[string]bool{sp.session.ID: true, convo: true}
+	checked := map[string]bool{}
+	var out []*core.Session
+	for _, s := range all {
+		if s.SpawnedBy == nil {
+			continue
+		}
+		from := s.SpawnedBy.SessionID
+		if !checked[from] {
+			checked[from] = true
+			if conversationID(ctx, st, from, nil) == convo {
+				same[from] = true
+			}
+		}
+		if same[from] {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+// resolve finds one of mine by id, name, or unique name prefix.
+func (sp *spawner) resolve(ctx context.Context, ref string) (*core.Session, error) {
+	list, err := sp.mine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	want := strings.ToLower(strings.TrimSpace(ref))
+	for _, s := range list {
+		if strings.ToLower(s.ID) == want {
+			return s, nil
+		}
+	}
+	var hits []*core.Session
+	for _, s := range list {
+		if s.Title != "" && strings.ToLower(s.Title) == want {
+			hits = append(hits, s)
+		}
+	}
+	if len(hits) == 0 {
+		for _, s := range list {
+			if want != "" && s.Title != "" && strings.HasPrefix(strings.ToLower(s.Title), want) {
+				hits = append(hits, s)
+			}
+		}
+	}
+	switch len(hits) {
+	case 1:
+		return hits[0], nil
+	case 0:
+		if _, gerr := sp.exec.srv.Store.GetSession(ctx, ref); gerr == nil {
+			return nil, fmt.Errorf("session %s was not started from this conversation; session_status only reaches sessions you spawned", ref)
+		}
+		return nil, fmt.Errorf("no session called %q among the sessions you spawned; call session_status action=list", ref)
+	default:
+		return nil, fmt.Errorf("%q names %d of your sessions; use the session id", ref, len(hits))
+	}
+}
+
+func (sp *spawner) topTasks(ctx context.Context, sessionID string) []*core.Task {
+	tasks, err := sp.exec.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil
+	}
+	var out []*core.Task
+	for _, t := range tasks {
+		if t.ParentTaskID == "" {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out
+}
+
+func firstTopTask(ts []*core.Task) *core.Task {
+	if len(ts) == 0 {
+		return nil
+	}
+	return ts[0]
+}
+
+// describe builds session_status's view of s from its tasks and their
+// completion events; no model call.
+func (sp *spawner) describe(ctx context.Context, s *core.Session) *runtime.SpawnedSession {
+	out := &runtime.SpawnedSession{
+		SessionID: s.ID, Name: s.Title, Host: "local", ProjectDir: s.Workspace,
+		Status: "idle", StartedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+	}
+	if s.SpawnedBy != nil {
+		out.SpawnedBy = s.SpawnedBy.SessionID
+	}
+	tasks := sp.topTasks(ctx, s.ID)
+	for _, t := range tasks {
+		if !t.State.Terminal() {
+			out.CurrentTask = t.ID
+		}
+		if ts := taskTime(t); ts.After(out.UpdatedAt) {
+			out.UpdatedAt = ts
+		}
+		tokens, cost, turns := taskUsage(ctx, sp.exec.srv.Store, t.ID)
+		out.Tokens += tokens
+		out.CostUSD += cost
+		out.Turns += turns
+	}
+	if len(tasks) > 0 {
+		last := tasks[len(tasks)-1]
+		out.LastTaskState = string(last.State)
+		switch last.State {
+		case core.TaskCancelled:
+			out.Status = "stopped"
+		case core.TaskFailed:
+			out.Status = "failed"
+		}
+	}
+	if out.CurrentTask != "" {
+		out.Status = "running"
+	}
+	return out
+}
+
+func taskTime(t *core.Task) time.Time {
+	if t.FinishedAt != nil {
+		return *t.FinishedAt
+	}
+	if t.StartedAt != nil {
+		return *t.StartedAt
+	}
+	return t.CreatedAt
+}
+
+// taskUsage reads a task's totals from its task.completed event.
+func taskUsage(ctx context.Context, st store.Store, taskID string) (tokens int64, cost float64, turns int) {
+	events, err := st.ListEvents(ctx, taskID, 0, 0)
+	if err != nil {
+		return 0, 0, 0
+	}
+	for _, ev := range events {
+		if ev.Type != "task.completed" {
+			continue
+		}
+		tokens = int64(numberOf(ev.Data["tokens"]))
+		cost = numberOf(ev.Data["cost_usd"])
+		turns = int(numberOf(ev.Data["turns"]))
+		if turns == 0 {
+			turns = int(numberOf(ev.Data["turn"]))
+		}
+	}
+	return tokens, cost, turns
+}
+
+func numberOf(v any) float64 {
+	switch n := v.(type) {
+	case int:
+		return float64(n)
+	case int64:
+		return float64(n)
+	case float64:
+		return n
+	case float32:
+		return float64(n)
+	}
+	return 0
+}
+
+func (sp *spawner) Status(ctx context.Context, ref string) (*runtime.SpawnedSession, error) {
+	s, err := sp.resolve(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	return sp.describe(ctx, s), nil
+}
+
+func (sp *spawner) List(ctx context.Context) ([]runtime.SpawnedSession, error) {
+	list, err := sp.mine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]runtime.SpawnedSession, 0, len(list))
+	for _, s := range list {
+		out = append(out, *sp.describe(ctx, s))
+	}
+	return out, nil
+}
+
+func (sp *spawner) Stop(ctx context.Context, ref string) (*runtime.SpawnedSession, error) {
+	s, err := sp.resolve(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	stopped := false
+	for _, t := range sp.topTasks(ctx, s.ID) {
+		if t.State.Terminal() {
+			continue
+		}
+		stopped = true
+		if sp.exec.Tracked(t.ID) {
+			sp.exec.Cancel(t.ID)
+			continue
+		}
+		// Not running in this process (left over from a restart): record
+		// it cancelled so the session reads as stopped.
+		t.Error = "cancelled"
+		if err := sp.exec.transition(ctx, t, core.TaskCancelled); err != nil {
+			slog.Warn("stop spawned session task", "task_id", t.ID, "err", err)
+		}
+	}
+	if stopped {
+		// The executor records the cancellation when the run unwinds.
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if d := sp.describe(ctx, s); d.CurrentTask == "" {
+				return d, nil
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	return sp.describe(ctx, s), nil
+}
+
+func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[string]any, error) {
+	s, err := sp.resolve(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	desc := sp.describe(ctx, s)
+	out := map[string]any{"session": desc}
+	ws, err := sp.exec.workspace(s)
+	if err == nil {
+		tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
+		if lerr := tr.Load(); lerr == nil {
+			entries := tr.Entries()
+			if len(entries) > limit {
+				entries = entries[len(entries)-limit:]
+			}
+			rows := make([]map[string]any, 0, len(entries))
+			for _, e := range entries {
+				row := map[string]any{"role": e.Role}
+				if c := strings.TrimSpace(e.Content); c != "" {
+					row["content"] = capText(c, outputEntryMax)
+				}
+				if e.Name != "" {
+					row["tool"] = e.Name
+				}
+				if len(e.ToolCalls) > 0 {
+					names := make([]string, 0, len(e.ToolCalls))
+					for _, c := range e.ToolCalls {
+						names = append(names, c.Name)
+					}
+					row["tool_calls"] = names
+				}
+				rows = append(rows, row)
+			}
+			out["entries"] = rows
+			out["total_entries"] = tr.Len()
+		}
+	}
+	tasks := sp.topTasks(ctx, s.ID)
+	if len(tasks) > 0 {
+		last := tasks[len(tasks)-1]
+		if last.Result != "" {
+			out["last_result"] = capText(last.Result, noticeAnswerMax)
+		}
+		if last.Error != "" {
+			out["last_error"] = last.Error
+		}
+	}
+	return out, nil
+}
+
+func capText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "… (truncated)"
+}
+
+// notifySpawner tells the session that spawned this one that one of its
+// turns ended (PRD-010). Default delivery queues the notice for the
+// spawner's next model call (settings notifySpawner "queue"); "turn"
+// starts a turn for it when the spawner is idle.
+func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *core.Session, outcome, text string) {
+	if task.ParentTaskID != "" || session == nil || session.SpawnedBy == nil || !session.SpawnedBy.Notify {
+		return
+	}
+	s := e.srv
+	origin := session.SpawnedBy
+	ctx = context.WithoutCancel(ctx)
+	spawnerSession, err := s.Store.GetSession(ctx, origin.SessionID)
+	if err != nil {
+		slog.Info("spawner gone; notice dropped", "session_id", session.ID, "spawner", origin.SessionID)
+		return
+	}
+	name := session.Title
+	if name == "" {
+		name = session.ID
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Session %q (%s) finished its turn: %s.\n", name, session.ID, outcome)
+	if text = strings.TrimSpace(text); text != "" {
+		b.WriteString(capText(text, noticeAnswerMax))
+		b.WriteString("\n")
+	}
+	// Information, not a request: a notice that asks for a reply makes the
+	// spawner message the session, which ends another turn and sends
+	// another notice.
+	fmt.Fprintf(&b, "This is a status update; no reply is needed. Only if you want more from it: send_message to=%q continues it, session_status follows or stops it.", session.ID)
+	notice := b.String()
+
+	delivery := "queued"
+	if config.NotifySpawnerMode() == "turn" && !sessionBusy(ctx, s.Store, spawnerSession.ID) {
+		r := &recipient{Recipient: runtime.Recipient{Name: spawnerSession.Title, SessionID: spawnerSession.ID}}
+		if ts := (&spawner{exec: e}).topTasks(ctx, spawnerSession.ID); len(ts) > 0 {
+			r.last = ts[len(ts)-1]
+			r.agentID = r.last.AgentID
+		}
+		if _, err := e.startMessageTurn(ctx, r, notice, session.ID); err == nil {
+			delivery = "turn"
+		} else {
+			slog.Warn("start spawner turn for notice", "spawner", spawnerSession.ID, "err", err)
+			s.shells.Notify(spawnerSession.ID, notice)
+		}
+	} else {
+		s.shells.Notify(spawnerSession.ID, notice)
+	}
+	// On the spawner's running turn when it has one, so a terminal
+	// following that turn shows the notice row; else on the turn that
+	// spawned the session.
+	eventTask := origin.TaskID
+	if ts := (&spawner{exec: e}).topTasks(ctx, spawnerSession.ID); len(ts) > 0 {
+		if last := ts[len(ts)-1]; !last.State.Terminal() {
+			eventTask = last.ID
+		}
+	}
+	if spawnerTask, terr := s.Store.GetTask(ctx, eventTask); terr == nil {
+		e.recordEvent(ctx, spawnerTask, spawnerSession, core.Event{Type: "session.notice_delivered", Data: map[string]any{
+			"session_id": session.ID, "name": session.Title, "task_id": task.ID,
+			"outcome": outcome, "delivery": delivery, "summary": firstLine(text, 200),
+		}})
+	}
+}
+
+// sessionBusy reports whether a session has a top-level task still running.
+func sessionBusy(ctx context.Context, st store.Store, sessionID string) bool {
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return false
+	}
+	for _, t := range tasks {
+		if t.ParentTaskID == "" && !t.State.Terminal() {
+			return true
+		}
+	}
+	return false
+}
+
+// firstLine is s's first non-empty line, cut to n bytes.
+func firstLine(s string, n int) string {
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			return capText(l, n)
+		}
+	}
+	return ""
+}

@@ -80,6 +80,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_DATA_DIR` | (OnlyBash's own) | where sessions and state are kept |
 | `ONLYBASH_SOCKET_DIR` | (OnlyBash's own) | folder of the session control sockets (default `$XDG_RUNTIME_DIR/onlybash`, else `/tmp/onlybash-socks-<uid>`; docs/control-socket.md) |
 | `ONLYBASH_CONTROL_SOCKETS` | (OnlyBash's own) | `0` stops the daemon opening a control socket per session |
+| `ONLYBASH_DISABLE_SPAWN_SESSIONS` | (OnlyBash's own) | no spawn_session or session_status tools (settings `spawnSessions: false` does the same) |
 | `ONLYBASH_MSG_FROM` | (OnlyBash's own) | sender name `onlybash msg` gives (default "a script") |
 | `ONLYBASH_MODE` | (OnlyBash's own) | initial autonomy mode (guided\|adaptive\|autonomous) |
 | `ONLYBASH_EXECUTOR` | (OnlyBash's own) | local or docker |

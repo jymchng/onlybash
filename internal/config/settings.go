@@ -71,12 +71,18 @@ type Settings struct {
 	ProjectWorkspace *bool `json:"projectWorkspace,omitempty"`
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
-	SubagentWorktrees *bool  `json:"subagentWorktrees,omitempty"`
-	Transport         string `json:"transport,omitempty"`
-	NATSURL           string `json:"natsUrl,omitempty"`
-	DBURL             string `json:"dbUrl,omitempty"`
-	LogLevel          string `json:"logLevel,omitempty"`
-	LogFormat         string `json:"logFormat,omitempty"`
+	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// SpawnSessions offers spawn_session and session_status (default on).
+	SpawnSessions *bool `json:"spawnSessions,omitempty"`
+	// NotifySpawner is how a spawned session's finished turn reaches the
+	// session that spawned it: "queue" (default: read at its next model
+	// call) or "turn" (an idle spawner starts a turn for it).
+	NotifySpawner string `json:"notifySpawner,omitempty"`
+	Transport     string `json:"transport,omitempty"`
+	NATSURL       string `json:"natsUrl,omitempty"`
+	DBURL         string `json:"dbUrl,omitempty"`
+	LogLevel      string `json:"logLevel,omitempty"`
+	LogFormat     string `json:"logFormat,omitempty"`
 	// DaemonIdleMinutes stops the per-user daemon after this many minutes
 	// with no client and no running task (0 = default 60, -1 = never).
 	DaemonIdleMinutes int `json:"daemonIdleMinutes,omitempty"`
@@ -375,6 +381,10 @@ func (s *Settings) merge(o *Settings) {
 	if o.ProjectWorkspace != nil {
 		s.ProjectWorkspace = o.ProjectWorkspace
 	}
+	if o.SpawnSessions != nil {
+		s.SpawnSessions = o.SpawnSessions
+	}
+	str(&s.NotifySpawner, o.NotifySpawner)
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
@@ -685,6 +695,22 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 func WebToolsEnabled() bool {
 	st, err := LoadSettings()
 	return err != nil || st.WebTools == nil || *st.WebTools
+}
+
+// SpawnSessionsEnabled reports whether runs get spawn_session and
+// session_status (settings "spawnSessions", default on).
+func SpawnSessionsEnabled() bool {
+	st, err := LoadSettings()
+	return err != nil || st.SpawnSessions == nil || *st.SpawnSessions
+}
+
+// NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
+func NotifySpawnerMode() string {
+	st, err := LoadSettings()
+	if err == nil && strings.EqualFold(strings.TrimSpace(st.NotifySpawner), "turn") {
+		return "turn"
+	}
+	return "queue"
 }
 
 // ProjectWorkspaceEnabled reports whether runs work in the client's folder

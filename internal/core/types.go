@@ -346,6 +346,22 @@ type Session struct {
 	// Goal is the session's /goal condition, so every terminal showing the
 	// session (attach, the agents hub, --resume) sees and can clear it.
 	Goal *SessionGoal `json:"goal,omitempty"`
+	// SpawnedBy records the run that started this session with
+	// spawn_session. It is lineage only: the session takes nothing else
+	// from its spawner (no permissions, settings, budget or lifecycle).
+	SpawnedBy *SpawnOrigin `json:"spawned_by,omitempty"`
+}
+
+// SpawnOrigin is who started a session with spawn_session.
+type SpawnOrigin struct {
+	SessionID  string    `json:"session_id"`
+	TaskID     string    `json:"task_id"`
+	ToolCallID string    `json:"tool_call_id,omitempty"`
+	Host       string    `json:"host,omitempty"` // the spawner's host, when spawned remotely
+	At         time.Time `json:"at"`
+	// Notify: the spawner gets a notice when one of this session's turns
+	// ends (spawn_session notify, default true).
+	Notify bool `json:"notify"`
 }
 
 // Goal statuses: the loop works toward it, checks it, or waits for a message.

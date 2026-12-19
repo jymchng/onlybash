@@ -958,6 +958,10 @@ func resultSummary(tool string, out toolResult) string {
 	case "web_search":
 		n, _ := out.Data["count"].(int)
 		return fmt.Sprintf("Did 1 search · %d %s", n, pluralWord(n, "result", "results"))
+	case "spawn_session":
+		return spawnSummary(out.Data)
+	case "session_status":
+		return sessionStatusSummary(out.Data)
 	case "shell_output":
 		state, _ := out.Data["state"].(string)
 		return "Shell " + state
@@ -1111,6 +1115,9 @@ func commandPreview(tool, rawArgs string) string {
 		if n, _ := args["name"].(string); n != "" {
 			return n
 		}
+	}
+	if p := spawnPreview(tool, args); p != "" {
+		return p
 	}
 	for _, key := range []string{"command", "path", "action", "agent_id", "url", "query", "to"} {
 		if v, ok := args[key].(string); ok && v != "" {

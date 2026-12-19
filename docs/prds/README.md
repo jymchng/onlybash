@@ -66,7 +66,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | Wave | PRDs | Scenarios (016) | State | Live run | Released in | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 — Local sessions | 009, 010, 015 (local) | S1–S5 | ⏳ | ⏳ | — | |
+| 1 — Local sessions | 009, 010, 015 (local) | S1–S5 | ✅ | ✅ [evidence](../../evidence/spawn-sessions-wave1/) | — | S1–S5 as tests; live run with gpt-6-luna |
 | 2 — Remote over HTTP | 011, 012, 015 (remote) | S6–S10, S13 | ⏳ | ⏳ | — | needs wave 1 |
 | 3 — SSH-only hosts | 013 | S11 | ⏳ | ⏳ | — | needs 011 |
 | 4 — Cluster fabric | 014 | S12 | ⏳ | ⏳ | — | needs 010 |
@@ -75,9 +75,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs (`api.md`, `protocol.md`, guides) | Released in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 009 `spawn_session` | 1 | ⏳ | — | — | — | ⏳ | — |
-| 010 lineage, notices, `session_status` | 1 | ⏳ | — | — | — | ⏳ | — |
-| 015 client surface (local part) | 1 | ⏳ | — | — | — | ⏳ | — |
+| 009 `spawn_session` | 1 | ✅ | `feat/spawn-sessions-wave1` | `internal/server/spawner_test.go`, `internal/runtime/tools_spawn_test.go` | [wave 1](../../evidence/spawn-sessions-wave1/) | ✅ | — |
+| 010 lineage, notices, `session_status` | 1 | ✅ | `feat/spawn-sessions-wave1` | `spawner_test.go` (notices, status/output/stop/list, foreign refused, S5), store filter tests | [wave 1](../../evidence/spawn-sessions-wave1/) | ✅ | — |
+| 015 client surface (local part) | 1 | ✅ | `feat/spawn-sessions-wave1` | `internal/tui/agents_test.go` (rows, notice row, hub marker) | [wave 1](../../evidence/spawn-sessions-wave1/) | ✅ | — |
 | 011 remote hosts | 2 | ⏳ | — | — | — | ⏳ | — |
 | 012 remote spawn and mirroring | 2 | ⏳ | — | — | — | ⏳ | — |
 | 015 client surface (remote part) | 2 | ⏳ | — | — | — | ⏳ | — |

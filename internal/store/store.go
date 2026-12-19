@@ -42,6 +42,9 @@ type TaskFilter struct {
 type SessionFilter struct {
 	AgentID   string
 	MachineID string
+	// SpawnedBy keeps the sessions started by spawn_session from this
+	// session (core.Session.SpawnedBy.SessionID).
+	SpawnedBy string
 	Status    core.SessionStatus
 	AliveOnly bool
 	Limit     int

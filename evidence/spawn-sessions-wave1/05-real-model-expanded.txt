@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · gpt-6-luna
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj
+
+❯ Use spawn_session to start a session named demo with project_dir demo; its prompt: create hello.txt containing the
+  word hi, then reply done. Then call session_status with action list and tell me what you see. Do not create the file
+  yourself.
+
+● Session(demo · demo)
+  ⎿  Started "demo" (ses_mxujk3isf9397790d9d751b5) · onlybash attach demo
+
+● SessionStatus(list)
+  ⎿  1 session
+
+● Session "demo" finished: completed
+  ⎿  done
+
+● The session list shows one session named `demo` in `/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/proj/demo`. It’s
+  running; the prompt task is still in progress.
+Thought for 6s, used 2 tools
+
+● The `demo` session finished and replied `done`.
+
+✻ Brewed for 6s · 27.1k tokens
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← 3 agents
+

@@ -804,3 +804,23 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Owner instruction (given during P113/P114): put a table on the PRDs to track the progress of the waves and the implementations.
 - Done: `docs/prds/README.md` gains "Progress tracker — session spawning" and "Progress tracker — `/goal-flow`". Each has a waves table (PRDs, scenarios, state, live run, release, notes) and a PRDs table (wave, implementation state, branch/PR, tests, evidence, docs, release). A legend explains the states, and the rule is that each implementation PR updates its row. A wave's state is that of its least-advanced PRD. 008 and 017 link to the trackers.
 - Checked: no commit or code implements 009–027 (`git log --all`, `grep` for `spawn_session`, `session_status`, `remoteHosts`), so every row starts at ⏳.
+
+### 2026-12-19 — P116: sessions wave 1 (PRDs 009, 010, 015 local)
+
+- Done:
+  - `internal/runtime/tools_spawn.go` adds the tools, their previews and their result lines.
+  - `internal/server/spawner.go` adds the `SessionSpawner` (create agent/session/task, idempotency claim, scope by conversation, status from the store, transcript output, stop) and `notifySpawner`.
+  - `core.Session.SpawnedBy` plus the store filter (memory and postgres, with an index).
+  - `?spawned_by=`, the settings and the env var.
+  - TUI rows, the notice row and the hub marker; the `session list` column and flag.
+  - Docs: api, protocol, configuration, tui, env-vars and the guide.
+- Evidence:
+  - `go test -race` passes for runtime, server, store, api, config, envvar, core, tui and cmd/onlybash.
+  - New tests: spawner_test.go (S1 start and notice, S2 idempotency, dirs, model/mode, notify=false, S4 actions and foreign refusal, S5 outlives its spawner, a real turn calling the tool), tools_spawn_test.go, and the store filter cases.
+  - Live tmux run in `evidence/spawn-sessions-wave1/`.
+- Found live: a notice that said "Reply with send_message" made gpt-6-luna message the session, which caused another turn and another notice (a loop). The notice now says it is a status update needing no reply.
+- Also found live: an untitled spawner showed its raw id in the hub, so it now reads `↳ spawned`.
+- Open:
+  - Queued notices are held in memory, so a daemon restart before the spawner reads them loses them.
+  - The notice row shows only while the spawner's turn streams. When the spawner is idle, the model still gets the notice with the next prompt.
+  - Waves 2–4 (remote hosts, SSH, fabric) are not started.

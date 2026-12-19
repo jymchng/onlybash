@@ -64,6 +64,7 @@ type hubSession struct {
 	Tasks      int
 	Title      string // the session's own name (ctrl+r)
 	Error      string // why the newest task failed
+	SpawnedBy  string // the session that started this one with spawn_session
 }
 
 func (h hubSession) group() string {
@@ -119,10 +120,13 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 			h.Finished = *t.FinishedAt
 		}
 	}
-	titles := map[string]string{}
+	titles, spawnedBy := map[string]string{}, map[string]string{}
 	if sessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"}); err == nil {
 		for _, s := range sessions {
 			titles[s.ID] = s.Title
+			if s.SpawnedBy != nil {
+				spawnedBy[s.ID] = s.SpawnedBy.SessionID
+			}
 			if h := bySession[s.ID]; h != nil {
 				h.Background = s.Background
 				h.Model, h.Provider = s.Model, s.Provider
@@ -144,6 +148,14 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 	for i := len(order) - 1; i >= 0; i-- { // newest sessions first
 		h := bySession[order[i]]
 		h.Title = titles[h.SessionID]
+		if from := spawnedBy[h.SessionID]; from != "" {
+			// Named by the spawner's title when it has one; an untitled
+			// spawner's id says nothing to a person.
+			h.SpawnedBy = "spawned"
+			if t := titles[from]; t != "" {
+				h.SpawnedBy = t
+			}
+		}
 		h.Name = names[h.AgentID]
 		if h.Name == "" && c != nil {
 			if ag, err := c.GetAgent(ctx, h.AgentID); err == nil {
@@ -623,6 +635,10 @@ func (m model) renderAgentHub(width, height int) string {
 		brief := h.Brief
 		if h.Current && brief == "" {
 			brief = filepathBase(ws)
+		}
+		if h.SpawnedBy != "" {
+			// A session another session started with spawn_session.
+			brief = "↳ " + h.SpawnedBy + " · " + brief
 		}
 		var age string
 		if !h.Started.IsZero() {
