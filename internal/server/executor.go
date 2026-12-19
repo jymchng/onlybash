@@ -299,7 +299,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			task.State = stored.State
 		}
 	}
-	result, err := engine.Run(ctx, cfg)
+	// The run's model requests carry the main conversation's id: a
+	// subagent or teammate session resolves to the session that spawned it,
+	// also when its turn was sent from the agents hub.
+	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	result, err := engine.Run(runCtx, cfg)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started)
@@ -660,7 +664,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.Compact(model.WithSessionID(ctx, session.ID), provider, modelName, tr, runtime.CompactManual, instructions)
+	return runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, runtime.CompactManual, instructions)
 }
 
 // CheckGoal judges a /goal condition against the session's transcript with
@@ -691,7 +695,7 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.CheckGoal(model.WithSessionID(ctx, session.ID), provider, modelName, tr, goal)
+	return runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, goal)
 }
 
 // promptCachePolicy reads the caching settings for one run; the runtime adds
