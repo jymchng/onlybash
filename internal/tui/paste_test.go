@@ -43,17 +43,28 @@ func TestComposedInputDropsBlankRows(t *testing.T) {
 	}
 }
 
-func TestMultiLinePasteIsPreserved(t *testing.T) {
-	m := newModel(plainOpts())
-	// A bracketed paste with newlines must not be flattened to spaces.
-	paste := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("alpha\nbeta\ngamma"), Paste: true}
-	mm, _ := m.Update(paste)
-	m2 := mm.(model)
-	if len(m2.pasteHead) != 3 {
-		t.Fatalf("pasteHead = %v", m2.pasteHead)
-	}
-	if got := m2.composedInput(); got != "alpha\nbeta\ngamma" {
-		t.Fatalf("composed %q", got)
+func TestUnbracketedMultilinePasteSubmitsFirstAndQueuesRest(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		text string
+	}{
+		{name: "LF", text: "first\nsecond\nthird"},
+		{name: "CRLF", text: "first\r\nsecond\r\nthird"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newModel(plainOpts())
+			mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tc.text)})
+			m = mm.(model)
+			if len(m.history) != 2 || !strings.Contains(m.history[1], "first") {
+				t.Fatalf("first submitted line = %v", m.history)
+			}
+			if len(m.queued) != 2 || m.queued[0] != "second" || m.queued[1] != "third" {
+				t.Fatalf("queued lines = %q, want [second third]", m.queued)
+			}
+			if m.composedInput() != "" {
+				t.Fatalf("remaining input = %q, want empty", m.composedInput())
+			}
+		})
 	}
 }
 

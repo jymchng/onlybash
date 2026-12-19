@@ -716,4 +716,35 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 
 - P104: #112 → `dev`, changelog cut #113, `dev` → `main` #114; CI tags v0.8.110.
 - P105: `conversationID` (`internal/server/conversation.go`) resolves a subagent's or teammate's session to the main conversation (the spawning task's session, walked upward, depth ≤ 16, cycle-safe); `executeTracked` runs the engine under it, and `CompactSession`/`CheckGoal` use it. Evidence: `TestHubTurnToSubagentSendsMainID` (main turn, subagent, hub turn: one id across all three calls) passes with `-race` and fails with the fix reverted.
+### 2026-12-19 — P92: bracketed paste parity
 
+- Owner request: “Work toward this goal and stop when it is met: Fix it so it is aligned with claude code.”
+- Live comparison in tmux, Claude Code 2.1.352 vs OnlyBash configured for `localhost:4000` / `gpt-6-luna`: a 3-line non-bracketed tmux paste produced separate line prompts in Claude Code; OnlyBash had flattened the newlines into one line.
+- Change: both non-paste rune bursts and bracketed `tea.KeyMsg{Paste:true}` with LF/CRLF are split into lines and each line is processed followed by Enter; the first submits and remaining lines go through the existing queue.
+- Regression: `TestBracketedMultilinePasteSubmitsFirstAndQueuesRest` and `TestUnbracketedMultilinePasteSubmitsFirstAndQueuesRest` cover LF and CRLF and verify first submission plus queued subsequent lines; focused TUI tests pass.
+- Validation: `go test ./internal/tui -count=1`, `go test ./...`, `go build ./...`, `go vet ./...`, and `go test -race ./internal/tui -count=1` pass. The full `go test -race ./...` had an unrelated timing-sensitive failure in `internal/server.TestDelegatorConcurrentChildrenRunInParallel` (5 children took 1.30s, test expected >=2s for serial execution). Live behavior remains unverified; model-level tests exercise both paste event forms.
+
+### 2026-12-19 — P106: 409 "task is not finished" after a turn
+
+- Owner report: every turn ended with `✗ conflict: task is not finished (state RUNNING) (status 409)`.
+- Cause: the runtime emits `task.completed` through the executor's event sink, which wrote it to the store (and so to the SSE stream) before `Executor.finish` moved the task to COMPLETED. The TUI calls `GET /v1/tasks/{id}/result` on the first `task.completed` and `getTaskResult` answered 409 for RUNNING. It was a race, so how often it hit depended on timing.
+- Fix: `completionHold` in `internal/server/executor.go` keeps the runtime's completion data; `finish` merges it with the executor totals and records one `task.completed` after the transition. `internal/tui/app.go` `fetchResult` uses the event's `output` if the result call fails.
+- Evidence: new `TestTaskCompletedRecordedAfterStateSaved` checks the stored state at the moment the event is appended, and that there is only one completion event. With the hold disabled it fails (`task.completed events = 2, want 1`). `go build`, `go vet` and `go test -race ./internal/server ./internal/tui` pass.
+- Open: the full `go test -race ./...` was not run locally (CI). The fix was not tested live in tmux; the daemon needs a restart to pick it up.
+
+### 2026-12-19 — P107: input-bar paste parity with Claude Code
+
+- Owner request: "Align onlybash pastes in Input Bar with that of claude code."
+- Measured Claude Code 2.1.353 live in tmux with bracketed pastes (`tmux paste-buffer -p`). 3 lines: inline, not sent. 4+ lines: `[Pasted text #N +K lines]`. 800 chars: inline; 801: `[Pasted text #N]`. Footer: `paste again to expand`. The same paste again expands the token. Backspace deletes it whole, ← skips it, Enter sends the expanded text, and ↑ recalls the token. The `#N` counter keeps counting through the session. Raw capture: `research/claude-code-agent-ux/screenshots/paste-2.1.353-final.txt`.
+- This contradicts P92's (uncommitted) bracketed path, which sent each pasted line as a prompt. P92's evidence came from an unbracketed tmux paste, where tmux turns LF into CR, so Claude Code saw Enter keys. The bracketed path is replaced; the unbracketed burst path is unchanged.
+- Implementation: `internal/tui/paste.go` (`handlePaste`, `expandPaste`, `expandPastes`, `pasteTokenKey`, `setLiveLine`, `setComposed`). `internal/tui/app.go` adds the paste map, the key hooks, expansion on submit with tokens kept in history, the footer hint, and `❯` on the first row of a multi-row prompt. `input_history.go` restores multi-line prompts.
+- Evidence: the same probes against this build in tmux (isolated `ONLYBASH_HOME`, fake provider) all match (`evidence/164-paste-parity.txt`). Tests in `internal/tui/paste_claude_test.go`; `go test -race ./internal/tui` passes.
+- Open: ↑ recall keeps the token's original number, whereas Claude Code gives it a new one (cosmetic). Ctrl+C on a non-empty prompt then still armed exit instead of clearing it; fixed in P108. Full `go test -race ./...` left to CI.
+
+### 2026-12-19 — P108: ctrl+c clears a prompt with text
+
+- Owner request: align ctrl+c on a prompt with text with Claude Code, then commit and push.
+- Measured Claude Code 2.1.353 in tmux. Idle prompt with text: ctrl+c clears it, shows `ctrl+c again to exit`, and a second ctrl+c 0.6 s later quits (1.7 s later it does not). `↑` recalls the cleared drafts newest first. While a turn runs: ctrl+c interrupts and the typed draft stays.
+- Change: `internal/tui/app.go` ctrl+c on an idle prompt records the composed text in history (with `!` in shell mode), clears the input and pasted rows, then arms exit as before. The hint text is changed to Claude Code's wording in the TUI and the hub.
+- Evidence: test `TestCtrlCClearsPromptWithText`; live OnlyBash run (fake provider, isolated home): text cleared with the hint shown, ↑ restored `draft one`, double ctrl+c quit (`research/claude-code-agent-ux/screenshots/ctrlc-onlybash.txt`). `go test -race ./internal/tui` passes.
+- Open: OnlyBash's exit window stays 2 s; Claude Code's measured between 0.6 s and 1.7 s.

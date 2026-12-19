@@ -1,0 +1,53 @@
+P107 — bracketed paste in the input bar, OnlyBash vs Claude Code 2.1.353
+Live tmux runs, 2026-12-19. Pastes sent with `tmux paste-buffer -p` (bracketed), no Enter unless stated.
+
+Probe                              Claude Code 2.1.353                     OnlyBash (this build)
+3 lines                            inline, 3 rows, ❯ on first, not sent    same
+4 lines                            [Pasted text #N +3 lines]               same
+20 lines + trailing newline        [Pasted text #N +20 lines]              same
+800 chars, one line                inline                                  same
+801 chars, one line                [Pasted text #N]                        same
+footer with a token                "paste again to expand"                 same
+"before " + 4-line paste + " after" before [Pasted text #N +3 lines] after same
+← / → across a token                one step                                same
+same text pasted again             token expands in place                  same
+Backspace after token              deletes whole token                     same
+Enter                              transcript shows the expanded text      same
+↑ after sending                    recalls the prompt with the token       same (keeps its number; CC gives a new one)
+token number                       counts up for the whole session         same
+
+Line threshold: 2 line breaks inline, 3+ a token ("+K lines" = line breaks).
+Character threshold: 800 inline, 801 a token.
+
+--- Claude Code captures ---
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 with medium effort · Claude Pro
+ ▝▝   ▝▝   ~/.claude/jobs/2e9bfe87/tmp/ccpaste
+❯ Reply with only the word ok.
+  y1
+  y2
+  y3
+  y4
+● ok
+✻ Churned for 1s · done 11:03 AM
+                                                                               talk with Claude out loud · /voice call
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
+--- OnlyBash capture ---
+                ── THE BASH-POWERED WORKSPACE ──
+OnlyBash v0.1.0-dev · fake-1
+/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/obws
+❯ Reply ok. y1
+  y2
+  y3
+  y4
+Thought for 0s
+● task completed
+✻ Brewed for 0s · 0 tokens
+                                                                                                          draft stashed
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Reply ok. [Pasted text #6 +3 lines]
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  paste again to expand

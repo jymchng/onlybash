@@ -227,6 +227,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// one, the session's workspace directory), matching the executor policy.
 	// Memory lives in the session folder, outside it, so shell commands
 	// cannot rewrite the transcript; only the transcript tool can.
+	hold := &completionHold{}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -246,7 +247,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		PromptCache:       promptCachePolicy(),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
-		Events:            e.eventSink(ctx, task, session),
+		Events:            e.eventSink(ctx, task, session, hold),
 		Skills:            runSkills,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
@@ -306,7 +307,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	result, err := engine.Run(runCtx, cfg)
 	switch {
 	case err == nil:
-		e.finish(ctx, task, session, result, started)
+		e.finish(ctx, task, session, result, started, hold.take())
 		e.report(out, result.Output, nil)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		task.Error = "cancelled"
@@ -333,7 +334,7 @@ func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 	}
 }
 
-func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Session, res *runtime.Result, started time.Time) {
+func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Session, res *runtime.Result, started time.Time, runtimeData map[string]any) {
 	now := core.Now()
 	task.State = core.TaskRunning
 	task.Result = res.Output
@@ -341,18 +342,25 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskCompleted); err != nil {
 		slog.Warn("complete task", "task_id", task.ID, "err", err)
 	}
-	e.recordEvent(ctx, task, session, core.Event{
-		Type: "task.completed",
-		Data: map[string]any{
-			"turns":         res.Turns,
-			"output":        res.Output,
-			"tokens":        res.Usage.Total(),
-			"input_tokens":  res.Usage.InputTokens,
-			"output_tokens": res.Usage.OutputTokens,
-			"cost_usd":      res.Cost,
-			"elapsed_ms":    res.Elapsed.Milliseconds(),
-		},
-	})
+	// One task.completed, recorded after the state is saved: the runtime's
+	// own completion fields (turn, structured_output, ...) are kept, and the
+	// executor's totals win where both say the same thing.
+	data := map[string]any{}
+	for k, v := range runtimeData {
+		data[k] = v
+	}
+	for k, v := range map[string]any{
+		"turns":         res.Turns,
+		"output":        res.Output,
+		"tokens":        res.Usage.Total(),
+		"input_tokens":  res.Usage.InputTokens,
+		"output_tokens": res.Usage.OutputTokens,
+		"cost_usd":      res.Cost,
+		"elapsed_ms":    res.Elapsed.Milliseconds(),
+	} {
+		data[k] = v
+	}
+	e.recordEvent(ctx, task, session, core.Event{Type: "task.completed", Data: data})
 	e.releaseSession(ctx, session)
 }
 
@@ -708,10 +716,40 @@ func promptCachePolicy() model.PromptCache {
 // eventSink records a run's events on its task and, for a delegated run,
 // also hands them to the parent's observer (see childProgress). The observer
 // is taken from ctx once, so a grandchild reports to its own parent only.
-func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core.Session) func(core.Event) {
+// completionHold keeps the runtime's task.completed event until the executor
+// has saved the COMPLETED state. Recorded at once, it reached clients while
+// the stored task was still RUNNING, and the result they then asked for was
+// refused with 409 "task is not finished".
+type completionHold struct {
+	mu   sync.Mutex
+	data map[string]any
+}
+
+func (h *completionHold) put(data map[string]any) {
+	h.mu.Lock()
+	h.data = data
+	h.mu.Unlock()
+}
+
+func (h *completionHold) take() map[string]any {
+	if h == nil {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	d := h.data
+	h.data = nil
+	return d
+}
+
+func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core.Session, hold *completionHold) func(core.Event) {
 	observe := childObserverFrom(ctx)
 	return func(ev core.Event) {
-		e.recordEvent(ctx, task, session, ev)
+		if ev.Type == "task.completed" && hold != nil {
+			hold.put(ev.Data) // finish records it, after the state is saved
+		} else {
+			e.recordEvent(ctx, task, session, ev)
+		}
 		if observe != nil {
 			observe(ev)
 		}

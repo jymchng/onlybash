@@ -475,9 +475,12 @@ Task metadata `system_prompt` replaces the run's built system prompt and
 
 `task.completed` carries `output`, `tokens` and their split `input_tokens` /
 `output_tokens`, `cost_usd`, `elapsed_ms` (the run's duration), and the turn
-count (`turn` from the runtime, `turns` from the executor). A task records
-two `task.completed` events, the runtime's and then the executor's; clients
-act on the first and stop reading, as the TUI does. `onlybash -p --output-format
+count (`turn` from the runtime, `turns` from the executor), plus
+`structured_output` under `--json-schema`. A task records one `task.completed`,
+written only after the task is stored as `COMPLETED`, so `GET
+/v1/tasks/{id}/result` called on seeing it never answers 409 "task is not
+finished". (Older daemons wrote the runtime's own completion event
+first, while the task was still `RUNNING`, and a second one followed.) `onlybash -p --output-format
 json|stream-json` builds Claude Code's result object from it.
 
 ### Subagent lifecycle events
