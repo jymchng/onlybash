@@ -241,7 +241,7 @@ func TestCtrlCTwiceWithFooterNotice(t *testing.T) {
 	if cmd == nil || m.exitArmed.IsZero() {
 		t.Fatal("first ctrl+c did not arm exit")
 	}
-	if !strings.Contains(m.View(), "Press Ctrl-C again to exit") {
+	if !strings.Contains(m.View(), "ctrl+c again to exit") {
 		t.Fatalf("no footer notice:\n%s", m.View())
 	}
 	// Expiry disarms and removes the notice.

@@ -256,7 +256,9 @@ first one. A change reaches a running turn at its next tool call.
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
 turn ends. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
-`Press Ctrl-C again to exit` for two seconds; a second ctrl+c in that time exits.
+`ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
+As in Claude Code, if the idle prompt holds text, that first ctrl+c also
+clears it (pasted rows too), and `↑` brings the text back from history.
 While a turn runs, ctrl+c stops it exactly as Esc does: the task is cancelled on
 the daemon, so a reattach shows it stopped rather than still at work. In an
 attached session (`onlybash attach`, or `-c`/`--resume` on a background session)
@@ -285,7 +287,8 @@ fallback, no box drawing).
 | --- | --- |
 | `Enter` | Submit input. On the slash menu Enter never runs the command: it fills `/<command> ` (with a space, and the argument hint) and a second Enter runs it, e.g. `/expo` Enter → `/export `. |
 | `Shift+Tab` | Cycle autonomy mode guided → adaptive → autonomous. |
-| `Ctrl+C` | Interrupt the running turn; press again to exit. |
+| `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
+| Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
 | `Ctrl+D` | Exit when input is empty. |
 | `Ctrl+L` | Clear the visible transcript (keeps server history). |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped); while viewing a live agent, stop it (otherwise return to main). |

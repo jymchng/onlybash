@@ -1,6 +1,12 @@
 package tui
 
-import "strings"
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
 
 // containsNewline reports whether s holds a line break.
 func containsNewline(s string) bool {
@@ -68,4 +74,160 @@ func (m *model) toggleDraftStash() {
 			m.leaveShellMode()
 		}
 	}
+}
+
+// Claude Code keeps a paste in the prompt as typed text while it is short:
+// at most pasteInlineNewlines line breaks and pasteInlineChars characters.
+// A longer paste becomes one "[Pasted text #N +K lines]" token (K counts the
+// line breaks; no "+K lines" when there are none) that stands for the text
+// until it is sent. Measured against Claude Code 2.1.353: 3 lines inline, 4
+// lines a token; 800 characters inline, 801 a token.
+const (
+	pasteInlineNewlines = 2
+	pasteInlineChars    = 800
+)
+
+var pasteTokenRE = regexp.MustCompile(`\[Pasted text #(\d+)(?: \+\d+ lines)?\]`)
+
+func pasteToken(id int, text string) string {
+	if n := strings.Count(text, "\n"); n > 0 {
+		return fmt.Sprintf("[Pasted text #%d +%d lines]", id, n)
+	}
+	return fmt.Sprintf("[Pasted text #%d]", id)
+}
+
+// normalizePaste turns CRLF and lone CR line breaks into LF.
+func normalizePaste(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+// handlePaste puts a bracketed paste into the prompt as Claude Code does. It
+// reports false for a short single-line paste, which the text input inserts
+// itself.
+func (m *model) handlePaste(raw string) bool {
+	text := normalizePaste(raw)
+	// "paste again to expand": the same text pasted while its token is in
+	// the prompt replaces the token with the text.
+	if m.expandPaste(text) {
+		return true
+	}
+	ins := text
+	if strings.Count(text, "\n") > pasteInlineNewlines || utf8.RuneCountInString(text) > pasteInlineChars {
+		if m.pastes == nil {
+			m.pastes = map[int]string{}
+		}
+		m.pasteSeq++
+		m.pastes[m.pasteSeq] = text
+		ins = pasteToken(m.pasteSeq, text)
+	} else if !strings.Contains(text, "\n") {
+		return false
+	}
+	rs := []rune(m.input.Value())
+	cur := min(m.input.Position(), len(rs))
+	m.setLiveLine(string(rs[:cur])+ins, string(rs[cur:]))
+	return true
+}
+
+// setLiveLine sets the live input to before+after with the cursor between
+// them; line breaks in before move the completed lines up into pasteHead.
+func (m *model) setLiveLine(before, after string) {
+	lines := strings.Split(before, "\n")
+	m.pasteHead = append(m.pasteHead, lines[:len(lines)-1]...)
+	last := lines[len(lines)-1]
+	m.input.SetValue(last + after)
+	m.input.SetCursor(utf8.RuneCountInString(last))
+}
+
+// expandPaste replaces the first token in the prompt that stands for text
+// with the text itself.
+func (m *model) expandPaste(text string) bool {
+	match := func(row string) []int {
+		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
+			id, _ := strconv.Atoi(row[loc[2]:loc[3]])
+			if c, ok := m.pastes[id]; ok && c == text {
+				return loc
+			}
+		}
+		return nil
+	}
+	for i, row := range m.pasteHead {
+		if loc := match(row); loc != nil {
+			rows := strings.Split(row[:loc[0]]+text+row[loc[1]:], "\n")
+			head := append([]string{}, m.pasteHead[:i]...)
+			head = append(head, rows...)
+			m.pasteHead = append(head, m.pasteHead[i+1:]...)
+			return true
+		}
+	}
+	if v := m.input.Value(); match(v) != nil {
+		loc := match(v)
+		m.setLiveLine(v[:loc[0]]+text, v[loc[1]:])
+		return true
+	}
+	return false
+}
+
+// hasPasteToken reports whether the prompt holds a paste token.
+func (m model) hasPasteToken() bool {
+	for _, row := range m.inputLines() {
+		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
+			if id, _ := strconv.Atoi(row[loc[2]:loc[3]]); m.pastes[id] != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// expandPastes swaps each paste token for its text: what is sent. A token
+// typed by hand, with no paste behind it, stays as typed.
+func (m model) expandPastes(s string) string {
+	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
+		sub := pasteTokenRE.FindStringSubmatch(tok)
+		id, _ := strconv.Atoi(sub[1])
+		if c, ok := m.pastes[id]; ok {
+			return c
+		}
+		return tok
+	})
+}
+
+// pasteTokenKey makes a paste token act as one character, as in Claude
+// Code: backspace just after it deletes it whole, and ← / → step over it.
+func (m *model) pasteTokenKey(key string) bool {
+	if key != "backspace" && key != "left" && key != "right" {
+		return false
+	}
+	v := m.input.Value()
+	rs := []rune(v)
+	cur := min(m.input.Position(), len(rs))
+	before, after := string(rs[:cur]), string(rs[cur:])
+	for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(v, -1) {
+		id, _ := strconv.Atoi(v[loc[2]:loc[3]])
+		if _, ok := m.pastes[id]; !ok {
+			continue
+		}
+		tok := v[loc[0]:loc[1]]
+		switch {
+		case key == "right" && loc[0] == len(before):
+			m.input.SetCursor(cur + utf8.RuneCountInString(tok))
+			return true
+		case loc[1] == len(before) && key == "left":
+			m.input.SetCursor(cur - utf8.RuneCountInString(tok))
+			return true
+		case loc[1] == len(before) && key == "backspace":
+			m.input.SetValue(v[:loc[0]] + after)
+			m.input.SetCursor(utf8.RuneCountInString(v[:loc[0]]))
+			return true
+		}
+	}
+	return false
+}
+
+// setComposed puts a whole prompt, line breaks and all, back in the input
+// (history recall): the earlier lines go to pasteHead.
+func (m *model) setComposed(text string) {
+	m.pasteHead = nil
+	m.setLiveLine(normalizePaste(text), "")
 }
