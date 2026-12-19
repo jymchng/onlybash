@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.111] - 2026-12-19
+
 - **A turn sent to a subagent or teammate from the agents hub sends the main conversation's session id (P105).** It sent the subagent's own session id (the gap left by P103). The executor now resolves a session to the conversation that spawned it (`conversationID`: the spawning task's session, walked up to a session nobody spawned) for turns, compaction and `/goal` checks. Test `TestHubTurnToSubagentSendsMainID` (fails with the fix reverted).
 
 ## [0.8.110] - 2026-12-19
