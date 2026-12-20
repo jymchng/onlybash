@@ -21,7 +21,9 @@ import (
 
 // PhaseSpec is what to run for a phase: one task on the session.
 type PhaseSpec struct {
-	Phase string
+	// Labels are extra task metadata for clients (the hub's "goal 3/7").
+	Labels map[string]string
+	Phase  string
 	// Input is the task's opening message.
 	Input string
 	// SystemPrompt travels in the task's append_system_prompt.
@@ -97,6 +99,9 @@ type StartOptions struct {
 	SkipClarify bool
 	// Goals starts goal_flow at implement_goal with this list.
 	Goals []string
+	// Settings are per-task settings (project_dir, tools, …) for the phase
+	// tasks when the session has no task of its own to copy them from.
+	Settings map[string]string
 }
 
 // Workflow creates instances.

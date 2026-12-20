@@ -90,6 +90,7 @@ func Diff(prev *Context, next *Context) []Event {
 			data["status"] = r.NewStatus
 			data["reason"] = bound(r.Reason)
 			data["index"] = r.Index
+			data["goal_count"] = next.Goals.Live()
 			data["disposition"] = "applied"
 			if r.PreviousStatus == string(GoalActive) {
 				data["disposition"] = "finalized"

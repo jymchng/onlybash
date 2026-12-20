@@ -161,7 +161,7 @@ func (w workflowService) Start(ctx context.Context, sessionID string, req api.St
 	if _, err := w.s.Store.GetSession(ctx, sessionID); err != nil {
 		return nil, err
 	}
-	run, err := w.s.workflows.Start(ctx, sessionID, req.Workflow, req.Intent, workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals})
+	run, err := w.s.workflows.Start(ctx, sessionID, req.Workflow, req.Intent, workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals, Settings: req.Settings})
 	var merr *goalflow.MutationError
 	if errors.As(err, &merr) {
 		return nil, api.NewError(http.StatusBadRequest, merr.Code, merr.Msg)

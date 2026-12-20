@@ -30,6 +30,9 @@ type StartWorkflowRequest struct {
 	Intent      string   `json:"intent"`
 	Goals       []string `json:"goals,omitempty"`
 	SkipClarify bool     `json:"skip_clarify,omitempty"`
+	// Settings: per-task settings (project_dir, tools, …) for phase tasks
+	// when the session has no task yet.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
 // WorkflowGoal is one goal of a run's list.

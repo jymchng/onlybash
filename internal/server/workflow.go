@@ -57,6 +57,15 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	last := newestTopLevelTask(ctx, s.Store, sessionID)
 	exec := ag.Execution
 	md := map[string]string{}
+	if run, err := s.workflows.Get(meta[core.MetaWorkflowRunID]); err == nil && last == nil {
+		// A session whose first turn is the run: the starting client's
+		// settings stand in for a typed prompt's.
+		for _, k := range carriedKeys {
+			if v := run.Settings[k]; v != "" {
+				md[k] = v
+			}
+		}
+	}
 	if last != nil {
 		if last.Execution.Mode != "" {
 			exec = last.Execution
@@ -153,6 +162,17 @@ func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.
 	}
 	_ = st.AppendEvent(context.WithoutCancel(ctx), &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: taskID, SessionID: sessionID,
 		Type: "question.asked", At: core.Now(), Data: map[string]any{"approval_id": apr.ID, "questions": []core.Question{q}}})
+	// The phase task has ended, so its followers no longer read its
+	// stream: the run's own stream carries the question too (PRD-025 §6).
+	if t, err := st.GetTask(context.WithoutCancel(ctx), taskID); err == nil && t.Metadata[core.MetaWorkflowRunID] != "" {
+		runID := t.Metadata[core.MetaWorkflowRunID]
+		_ = st.AppendEvent(context.WithoutCancel(ctx), &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: runID, SessionID: sessionID,
+			Type: "question.asked", At: core.Now(), Data: map[string]any{"approval_id": apr.ID, "questions": []core.Question{q},
+				"workflow_run_id": runID, "phase_task_id": taskID}})
+		if h.s.API != nil {
+			h.s.API.PublishNotification(api.Notification{Type: "session.changed", SessionID: sessionID, TaskID: runID})
+		}
+	}
 	answers, err := waitForAnswers(ctx, st, apr.ID)
 	if err != nil {
 		if ctx.Err() != nil {

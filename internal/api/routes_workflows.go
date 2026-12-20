@@ -47,6 +47,9 @@ type StartWorkflowRequest struct {
 	Intent      string   `json:"intent"`
 	Goals       []string `json:"goals,omitempty"`
 	SkipClarify bool     `json:"skip_clarify,omitempty"`
+	// Settings are per-task settings (project_dir, tools, …) phase tasks
+	// use when the session has no task to copy them from.
+	Settings map[string]string `json:"settings,omitempty"`
 }
 
 // GoalOp is one person-side goal operation (020 §3, 021 §5).

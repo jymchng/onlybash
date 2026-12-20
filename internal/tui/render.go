@@ -620,6 +620,8 @@ type footerState struct {
 	Manage bool
 	// EscToStop replaces "esc to interrupt" while viewing a live agent.
 	EscToStop bool
+	// FlowPauses: the running turn is a goal-flow phase, which esc pauses.
+	FlowPauses bool
 	// Hint, when set, replaces the status line (agent panel focus).
 	Hint string
 	// Shells counts running background shells: "· 1 shell · ↓ to manage".
@@ -726,6 +728,8 @@ func footerStatusText(fs footerState) string {
 	switch {
 	case fs.EscToStop:
 		parts = append(parts, "esc to stop")
+	case fs.Running && fs.FlowPauses:
+		parts = append(parts, "esc to interrupt · goal-flow pauses")
 	case fs.Running:
 		parts = append(parts, "esc to interrupt")
 	}

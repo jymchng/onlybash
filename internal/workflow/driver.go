@@ -179,7 +179,7 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 		ID: core.NewID(core.PrefixWorkflowRun), Workflow: name, SessionID: sessionID,
 		State: core.WorkflowRunning, Intent: intent, Phase: inst.Phase(), PhaseIter: inst.Iteration(),
 		Attempt: inst.Attempt(), Context: snap, Version: 1, CreatedAt: now, UpdatedAt: now,
-		Owner: d.opts.Owner, LeaseExpiry: now.Add(d.opts.LeaseTTL),
+		Owner: d.opts.Owner, LeaseExpiry: now.Add(d.opts.LeaseTTL), Settings: opts.Settings,
 	}
 	a := d.newActive(run, inst)
 	d.mu.Lock()
@@ -619,6 +619,11 @@ func (d *Driver) loop(a *active) {
 			core.MetaWorkflowRunID:   a.run.ID,
 			core.MetaWorkflowPhase:   a.inst.Phase(),
 			core.MetaWorkflowAttempt: strconv.Itoa(a.inst.Attempt()),
+		}
+		for k, v := range spec.Labels {
+			if _, taken := meta[k]; !taken {
+				meta[k] = v
+			}
 		}
 		session := a.run.SessionID
 		a.mu.Unlock()

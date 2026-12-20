@@ -158,6 +158,7 @@ type model struct {
 	autoTurn       bool       // the running turn was started by a shell's end
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
+	flow           *flowState // /goal-flow: the session's run, while followed
 	// Shared goals (goal_shared.go): clientID names this terminal as a
 	// driver; goalSynced/viewGoalSynced are what was last stored, and on
 	// which session; mainRemote/viewRemote are goals other terminals
@@ -351,7 +352,8 @@ func (m model) Init() tea.Cmd {
 	}
 	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
-		m.fetchGoal(m.sessionID), m.openNotes()) // a resumed or attached session's goal
+		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
+		m.findFlow(nil, true)) // and its goal-flow
 }
 
 // openNotes subscribes to GET /v1/events/stream once. When the server is too
@@ -853,6 +855,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.recordInput(raw)
 			}
+			if m.flow != nil && m.flow.confirmCancel && !m.shellMode {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.confirmFlowCancel(text)
+			}
 			if !m.shellMode && text == "/goal" {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
@@ -861,7 +868,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
-				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal") {
+				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal" || name == "/goal-flow") {
 					m.input.Reset()
 					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false
@@ -924,7 +931,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.addPrompt(text)
 			m.startTurn()
-			return m, m.submit(text)
+			// A message while the goal-flow is paused resumes it after
+			// this turn (023 §5).
+			return m, tea.Batch(m.submit(text), m.resumeFlowAfterPrompt())
 		}
 
 	case shellDoneMsg:
@@ -1019,6 +1028,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
+
+	case flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg:
+		return m.updateFlow(msg)
 
 	case viewPermissionMsg:
 		m.applyViewPermission(msg)
@@ -1276,7 +1288,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.finishTurn(msg.final, msg.res, msg.err)
-		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine())
+		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded())
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).
@@ -2158,6 +2170,7 @@ func (m model) layout() (string, []footerSpan) {
 			Running:    m.running,
 			Manage:     panel != "" && !m.panelFocus,
 			EscToStop:  viewed != nil && viewed.live() && viewed.TaskID != "",
+			FlowPauses: m.flow.active() && m.flow.run.State == core.WorkflowRunning && m.flowPhaseTask(),
 			Shells:     len(m.backgroundShells()),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusText,
