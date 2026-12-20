@@ -1115,3 +1115,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Revalidating merged code before merging #168. Release cut and publication pending.
 - #168 merged after local build/vet/full race and CI Verify/Model gate passed. An earlier main merge (#167) was already releasing: waited for its successful run; it published v0.8.126. This error-feedback release therefore targets v0.8.127.
 - Ran scripts/changelog-cut.sh on the release branch based on dev; [Unreleased] is empty and the runtime-error notes are filed under [0.8.127]. Preparing changelog PR to dev, then dev → main.
+- Changelog PR #169 merged after CI success; release PR #170 (dev → main) merged after CI Verify/Model gate success. Main merge is `4a4204bee737f4fea538e7dcf5e02d99cc4f7667`.
+- Publishing workflow run `50639881515` is running for that main commit; verifying the tag, published assets and release notes before declaring release complete.
+- Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
+- CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.
