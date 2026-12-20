@@ -22,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/workflow"
 )
 
 // Server is the assembled OnlyBash service.
@@ -44,8 +45,9 @@ type Server struct {
 	shells     *runtime.Shells
 	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
-	remote     *remoteHub // remote hosts and mirrors (PRDs 011, 012)
-	inbox      *inbox     // fabric inbox consumers (PRD-014)
+	remote     *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
+	inbox      *inbox           // fabric inbox consumers (PRD-014)
+	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
 }
 
 // Options control assembly, mainly for tests.
@@ -197,6 +199,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		s.startControlSockets()
 	}
 	s.startInbox(ctx)
+	s.startWorkflows()
 	return s, nil
 }
 

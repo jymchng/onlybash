@@ -474,6 +474,16 @@ Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,
 `--append-system-prompt`).
 
+Workflow phase tasks (goal-flow, PRD-018; experimental) carry the read-only
+labels `workflow_run_id` (`wfr_…`), `workflow_phase` (e.g. `implement_goal`)
+and `workflow_attempt` (1-based) in their metadata, which clients may show.
+They also carry `append_system_prompt` (the workflow's contract and phase
+prompt) and `workflow_mode_ceiling` (the phase's mode ceiling, e.g. `plan`:
+the run's mode is the more restrictive of the session's and this one).
+
+`task.completed` carries `ended_by_tool` when a workflow's turn-ending tool
+(for example `verify_goal`) completed the run.
+
 `task.completed` carries `output`, `tokens` and their split `input_tokens` /
 `output_tokens`, `cost_usd`, `elapsed_ms` (the run's duration), and the turn
 count (`turn` from the runtime, `turns` from the executor), plus

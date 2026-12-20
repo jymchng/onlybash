@@ -1,6 +1,6 @@
 # PRD-020: The goal list — data model, revisions, receipts and CRUD
 
-Status: proposed · Wave 1 · Depends on: 019 · Enables: 021, 022, 024, 025
+Status: implemented (wave 1, experimental) · Wave 1 · Depends on: 019 · Enables: 021, 022, 024, 025
 
 ## Problem
 

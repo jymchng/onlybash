@@ -1,6 +1,6 @@
 # PRD-018: Workflow driver substrate — phases as tasks, per-task tools, tool-ended turns
 
-Status: proposed · Wave 1 · Depends on: — · Enables: 019–027
+Status: implemented (wave 1, experimental) · Wave 1 · Depends on: — · Enables: 019–027
 
 ## Problem
 
@@ -214,3 +214,22 @@ documented in `docs/api.md` as read-only labels clients may show.
   suite on collision.
 * **A model that loops on tool calls without transitioning** uses up its
   `max_turns`; 023 counts that as a working attempt.
+
+## Implementation notes (wave 1, v0.8.120)
+
+* `runtime.TurnTool`, `Config.TurnTools` and `Config.ModeCeiling` are in
+  `internal/runtime/tools_turn.go`. Turn tools are registered after the deny
+  and `--tools` filters. Names of built-ins (offered or not) are refused.
+* The ceiling travels as task metadata `workflow_mode_ceiling`. The server
+  narrows with it, both for the sandbox (`runPermissionMode`) and in the
+  runtime. Under a ceiling the plan reminder and `exit_plan_mode` are left
+  out: the phase prompt states the task, and leaving plan is not the model's
+  call.
+* Phase tasks carry `interactive: true`, so `ask_user_question` is offered.
+  With nobody attached, the question waits in the hub.
+* The driver learns of a task's end from the executor (`TaskEnded`) and, as a
+  fallback, by polling the store every 2 s.
+* A transition recorded by a person's prompt while the run is paused is
+  applied, but the run stays paused until resumed.
+* Runs live in the driver's memory in wave 1 (`Options.Save` is the hook
+  022 fills). Run budgets (§3) and per-phase models wait for 023 and 026.

@@ -151,8 +151,10 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 
 // runState holds per-run collaborators so the engine itself stays stateless.
 type runState struct {
-	startedAt time.Time // when the run began, for the completion's elapsed_ms
-	clock     func() time.Time
+	// endedByTool names the turn tool whose success ended the run.
+	endedByTool string
+	startedAt   time.Time // when the run began, for the completion's elapsed_ms
+	clock       func() time.Time
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
 	structured   string
@@ -248,7 +250,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// The mode the client sent with this turn is the session's mode.
 		cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
-	if permissionMode(&cfg) == core.PermPlan {
+	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
+		// A plan ceiling (a read-only workflow phase) states its own task:
+		// no "present your plan" reminder.
 		prompt = planReminder + "\n\n" + prompt
 	}
 	if cfg.Shells != nil && cfg.Session != nil {
@@ -482,7 +486,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// runs parallel Agent calls; everything else runs in order. Results
 		// are recorded in call order either way.
 		parallel := e.startParallel(runCtx, &cfg, st, resp.Message.ToolCalls)
-		for _, call := range resp.Message.ToolCalls {
+		endedAt := -1
+		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
 			var payload string
 			if p := parallel[call.ID]; p != nil {
@@ -523,6 +528,22 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 					result.Output = answer
 				}
 				break
+			}
+			if tt := turnTool(&cfg, call.Name); tt != nil && !out.IsError && tt.ends(out.Data) {
+				finished = true
+				st.endedByTool = call.Name
+				result.Output, _ = out.Data["message"].(string)
+				endedAt = i
+				break
+			}
+		}
+		// A turn tool ended the turn: every later call gets a result saying
+		// it was not run, so the transcript keeps one result per call.
+		if endedAt >= 0 {
+			for _, call := range resp.Message.ToolCalls[endedAt+1:] {
+				if parallel[call.ID] == nil {
+					tr.Append(TranscriptEntry{Role: model.RoleTool, Content: notRunResult(st.endedByTool), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
+				}
 			}
 		}
 
@@ -1088,6 +1109,9 @@ func completionPayload(st *runState, output string) map[string]any {
 	if !st.startedAt.IsZero() && st.clock != nil {
 		// Clients time the turn from this, not from when they saw it.
 		data["elapsed_ms"] = st.clock().Sub(st.startedAt).Milliseconds()
+	}
+	if st.endedByTool != "" {
+		data["ended_by_tool"] = st.endedByTool
 	}
 	if st.structured != "" {
 		var v any

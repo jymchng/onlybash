@@ -67,6 +67,9 @@ limits.
 | Goal turns | `internal/tui/goal.go` | the first goal turn and each "not met yet" continuation |
 | Web page answer | `internal/runtime/tools_web.go` | the concise answer `web_fetch` returns |
 | Learned notes | `internal/runtime/tools_memory.go` (`autoMemoryPrompt`) | notes from earlier sessions, ranked below current instructions |
+| goal-flow contract | `internal/workflow/goalflow/prompts.go` (`Contract`) | the stable part of every goal-flow phase prompt (first, for prompt caching): phases move only on their tool, ask rather than guess, goal-list policy |
+| goal-flow phases | `internal/workflow/goalflow/prompts.go` (`phasePrompt`, `reminder`) | each phase's `[goal-flow phase: <state>]` part (what it delivers, never how) and the retry reminder |
+| goal-flow tools | `internal/workflow/goalflow/tools.go` | `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`, `append_goal`, `insert_goal`, `list_goals` (only during a goal-flow run) |
 
 ## Seeing the prompt
 
