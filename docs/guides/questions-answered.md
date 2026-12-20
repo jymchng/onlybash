@@ -206,3 +206,8 @@ Yes, through the cluster fabric (PRD-014), when the servers share one Postgres a
 2. Set `fabric.acceptSpawn: true` in the user settings (or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`) on each machine that should accept sessions from the others.
 
 A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. The other machine starts the session. It shows here as `<machine>:<id>`, and its finished turns come back as notices. `send_message` and `session_status` (status, stop, latest output) work on it. Every envelope is signed and verified, and envelopes that are unsigned, badly signed or from an unknown machine are dropped. A replayed envelope does nothing. On NATS, a server without keys does not act on its inbox at all. Setup and key rotation: `docs/configuration.md` ("Cluster fabric") and `docs/OPERATIONS.md` ("Cluster fabric keys").
+
+## How do I follow a goal-flow wave's progress?
+
+The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-flow`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-flow` in the API and TUI) is merged; its live run is in `evidence/goal-flow-wave3/`. To use goal-flow itself, see "Goal-flow" in `docs/tui.md`.
+

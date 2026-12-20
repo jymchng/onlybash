@@ -52,7 +52,7 @@ func TestFlowEventRows(t *testing.T) {
 		{flowEv("workflow.phase_retry", map[string]any{"phase": "implement_goal", "kind": "idle", "count": 2.0, "limit": 5.0, "expected_tool": "goal_implemented"}),
 			"⟳ implement · retry 2 of 5 · the turn ended before goal_implemented was called\n\n"},
 		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-flow paused · rate limited · /goal-flow resume\n\n"},
-		{flowEv("workflow.failed", map[string]any{"fail_reason": "clarify phase ended 5 times"}), "✗ Goal-flow stopped · clarify phase ended 5 times · /goal-flow resume tries again\n\n"},
+		{flowEv("workflow.failed", map[string]any{"fail_reason": "clarify phase ended 5 times"}), "✗ Goal-flow stopped · /goal-flow resume tries again\n     clarify phase ended 5 times\n\n"},
 		{flowEv("workflow.cancelled", nil), "✗ Goal-flow cancelled · goals stay listed (/goal-flow goals)\n\n"},
 		{flowEv("workflow.completed", map[string]any{"goals": map[string]any{"verified": 3.0, "skipped": 1.0}}), "✔ Goal-flow complete (42m · 3 phase turns) · 3 verified, 1 skipped\n\n"},
 		{flowEv("workflow.started", nil), ""},
@@ -132,6 +132,33 @@ func TestFlowRefusals(t *testing.T) {
 	}
 }
 
+// "/goal-flow add rate limiting…" with no run is an intent (the PRD's own
+// example); with a run active it adds a goal.
+func TestFlowAddIsIntentWithoutRun(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	cmd := m.goalFlowCommand("pause")
+	if cmd == nil {
+		t.Fatal("pause with no known run looks the run up")
+	}
+	m = flowStep(t, m, cmd)
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "No goal-flow on this session") {
+		t.Fatalf("%s", h)
+	}
+	m.goalFlowCommand("status of the build")
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "❯ /goal-flow status of the build") {
+		t.Fatalf("an intent starting with a command word: %s", h)
+	}
+	n := newModel(plainOpts())
+	next, _ := n.updateFlow(flowFoundMsg{then: ptr("add rate limiting to the public API")})
+	n = next.(model)
+	if h := strings.Join(n.history, ""); !strings.Contains(h, "❯ /goal-flow add rate limiting to the public API") || strings.Contains(h, "No goal-flow") {
+		t.Fatalf("add with no run: %s", h)
+	}
+}
+
+func ptr(s string) *string { return &s }
+
 // Cancel asks first; anything but y keeps the run.
 func TestFlowCancelConfirm(t *testing.T) {
 	m := flowModel(core.WorkflowRunning)
@@ -146,22 +173,28 @@ func TestFlowCancelConfirm(t *testing.T) {
 	}
 }
 
-// Rows that arrive during a turn land after it; the next phase task is
-// followed once the turn ends; a phase task's prompt is not shown.
-func TestFlowHeldRowsAndPhaseTasks(t *testing.T) {
+// Rows wait for the turn shown before them: during a turn they land after
+// it; a phase event follows its task and the rows behind it wait for that
+// phase's turn; a phase task's prompt is not shown.
+func TestFlowRowOrderAndPhaseTasks(t *testing.T) {
 	m := flowModel(core.WorkflowRunning)
-	m.running = true
+	m.running, m.taskID = true, "tsk_1"
 	m.applyFlowEvent(flowEv("workflow.transition", map[string]any{"from": "clarify", "to": "decide_goals"}))
-	if cmd := m.applyFlowEvent(flowEv("workflow.phase", map[string]any{"phase": "decide_goals", "task_id": "tsk_2"})); cmd != nil {
-		t.Fatal("followed a phase task during a turn")
+	m.applyFlowEvent(flowEv("workflow.phase", map[string]any{"phase": "decide_goals", "task_id": "tsk_2"}))
+	m.applyFlowEvent(flowEv("goal.list_initialized", map[string]any{"goal_count": 1.0, "goals": []any{map[string]any{"text": "one"}}}))
+	if strings.Contains(strings.Join(m.history, ""), "Clarification recorded") || len(m.flow.queue) != 3 {
+		t.Fatalf("not held: %d", len(m.flow.queue))
 	}
-	if strings.Contains(strings.Join(m.history, ""), "Clarification recorded") || len(m.flow.held) != 2 || m.flow.nextTask != "tsk_2" {
-		t.Fatalf("not held: %v", m.flow.held)
+	if m.flow.phase != "decide_goals" {
+		t.Fatal("the status line waits for rows")
 	}
 	m.running = false
-	m.flowTurnEnded()
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "Clarification recorded") || !strings.Contains(h, "◆ Decide goals") || m.flow.nextTask != "" {
-		t.Fatalf("%s", h)
+	if cmd := m.flowTurnEnded("tsk_1"); cmd == nil {
+		t.Fatal("the next phase task is not followed")
+	}
+	h := strings.Join(m.history, "")
+	if !strings.Contains(h, "Clarification recorded") || !strings.Contains(h, "◆ Decide goals") || strings.Contains(h, "1 goal") || m.flow.waitTask != "tsk_2" {
+		t.Fatalf("decide's rows must wait for its turn:\n%s", h)
 	}
 	n := len(m.history)
 	m.applyInbox(&core.Task{ID: "tsk_2", Input: "[goal-flow phase: decide_goals] …", Metadata: map[string]string{core.MetaWorkflowRunID: "wfr_1"}})
@@ -170,6 +203,21 @@ func TestFlowHeldRowsAndPhaseTasks(t *testing.T) {
 	}
 	if !m.flowPhaseTask() {
 		t.Fatal("the followed phase task is not recognised (esc hint)")
+	}
+	m.history = append(m.history, "<decide turn>")
+	m.running = false
+	m.flowTurnEnded("tsk_2")
+	h = strings.Join(m.history, "")
+	if strings.Index(h, "1 goal") < strings.Index(h, "<decide turn>") {
+		t.Fatalf("rows before their phase's turn:\n%s", h)
+	}
+	// A phase task this terminal never shows: the rows go on after a wait.
+	m.applyFlowEvent(flowEv("workflow.phase", map[string]any{"phase": "implement_goal", "task_id": "tsk_3"}))
+	m.applyFlowEvent(flowEv("workflow.cancelled", nil))
+	next, _ := m.Update(flowWaitMsg{runID: "wfr_1", taskID: "tsk_3"})
+	m = next.(model)
+	if !strings.Contains(strings.Join(m.history, ""), "Goal-flow cancelled") {
+		t.Fatal("rows stuck behind an unseen phase")
 	}
 	if got := phaseTaskBrief(map[string]string{core.MetaWorkflowPhase: "implement_goal", "workflow_goal": "3/7"}); got != "goal-flow · implement · goal 3/7" {
 		t.Fatalf("hub brief %q", got)
@@ -193,6 +241,17 @@ func TestFlowGoalsTab(t *testing.T) {
 		"● 2   Make the limits configurable", "implementing", "○ 3", "◌ 4", "postponed", "⊘ 5", "skipped · not needed", "✕     Migrate old config", goalsHint} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("missing %q in\n%s", want, v)
+		}
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, "Make the limits") && !strings.Contains(l, "implementing") {
+			t.Fatalf("the note is cut off: %q", l)
+		}
+	}
+	m.width = 120
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(l, "Add the limiter") && !strings.Contains(l, "2 attempts") {
+			t.Fatalf("the note is cut off at 120: %q", l)
 		}
 	}
 	m = pressKeys(t, m, keyMsg("down"), keyMsg("enter"))
@@ -304,7 +363,12 @@ func stepFlow(t *testing.T, m model) model {
 	}
 	msg := cmd()
 	next, _ := m.updateFlow(msg)
-	return next.(model)
+	m = next.(model)
+	// Stand in for the phase turns (their streams are not opened here).
+	for m.flow.waitTask != "" {
+		m.flowTurnEnded(m.flow.waitTask)
+	}
+	return m
 }
 
 // flowStep runs a command and folds its message in, without running the

@@ -147,12 +147,19 @@ func (d *Driver) Close() {
 func (d *Driver) Shutdown() {
 	for _, a := range d.all() {
 		a.mu.Lock()
-		if !a.lost && a.run.State == core.WorkflowRunning {
+		switch {
+		case a.lost || a.run.State.Terminal():
+		case a.run.State == core.WorkflowRunning:
 			a.run.State, a.run.PauseReason = core.WorkflowPaused, "daemon_stopped"
 			a.run.Owner, a.run.LeaseExpiry = "", time.Time{}
 			if err := d.saveLocked(a, false); err == nil {
 				d.notifyLocked(a, "workflow.paused")
 			}
+		default:
+			// Paused or failed: release the claim, so the next daemon takes
+			// the run over at once for Resume (found in the live run).
+			a.run.Owner, a.run.LeaseExpiry = "", time.Time{}
+			_ = d.saveLocked(a, false)
 		}
 		a.mu.Unlock()
 	}
@@ -814,6 +821,11 @@ func (d *Driver) renew() {
 		case <-d.ctx.Done():
 			return
 		case <-t.C:
+			// Take over the runs of daemons whose lease lapsed (a crash
+			// while this daemon was already up).
+			if _, err := d.Recover(d.ctx); err != nil && d.ctx.Err() == nil {
+				slog.Warn("workflow: recover runs", "err", err)
+			}
 			for _, a := range d.all() {
 				a.mu.Lock()
 				if !a.lost && !a.run.State.Terminal() && a.run.Owner == d.opts.Owner {

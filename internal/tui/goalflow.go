@@ -45,11 +45,11 @@ type flowState struct {
 	// here: started in this terminal (otherwise followed).
 	here    bool
 	polling bool
-	// held rows wait for the running turn to end, so they land after it.
-	held []string
-	// nextTask is a phase task to follow once the running turn ends;
-	// lastTask the newest phase task seen.
-	nextTask, lastTask string
+	// queue holds events whose rows wait for the turn shown before them:
+	// waitTask, the phase task being followed. lastTask is the newest
+	// phase task seen.
+	queue              []*core.Event
+	waitTask, lastTask string
 	// Status-line facts, from workflow.phase events.
 	phase                string
 	goalIndex, goalCount int
@@ -128,9 +128,13 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 	command := "/goal-flow " + args
 	word, rest, _ := strings.Cut(args, " ")
 	rest = strings.TrimSpace(rest)
-	sub := map[string]bool{"status": true, "goals": true, "pause": true, "resume": true, "cancel": true, "add": true,
-		"edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true}
-	if args != "" && !sub[word] {
+	// "status", "goals", "pause", "resume" and "cancel" are commands only
+	// alone; "add", "edit", … change goals only while a run is active.
+	// Anything else, "/goal-flow add rate limiting to the API" included
+	// when no run is active, is an intent.
+	control := rest == "" && map[string]bool{"status": true, "goals": true, "pause": true, "resume": true, "cancel": true}[word]
+	goalOp := map[string]bool{"add": true, "edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true}[word]
+	if args != "" && !control && !goalOp {
 		return m.startFlowCommand(command, args)
 	}
 	if m.flow == nil || m.flow.run == nil {
@@ -138,6 +142,9 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		return m.findFlow(&args, false)
 	}
 	f := m.flow
+	if goalOp && !f.active() {
+		return m.startFlowCommand(command, args)
+	}
 	switch word {
 	case "":
 		m.openInfo("Goals")
@@ -260,6 +267,10 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.then != nil {
 			if m.flow == nil || m.flow.run == nil {
 				command := strings.TrimSpace("/goal-flow " + *msg.then)
+				if w, rest, _ := strings.Cut(*msg.then, " "); strings.TrimSpace(rest) != "" && w != "" {
+					// "add …" with no run: an intent.
+					return m, m.startFlowCommand(command, *msg.then)
+				}
 				m.sessionReply(command, "No goal-flow on this session. /goal-flow <intent> starts one.", true)
 				return m, nil
 			}
@@ -293,6 +304,16 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, m.pollFlow())
 		}
 		return m, tea.Batch(cmds...)
+	case flowWaitMsg:
+		f := m.flow
+		if f != nil && f.run != nil && f.run.ID == msg.runID && f.waitTask == msg.taskID && !(m.running && m.taskID == msg.taskID) {
+			if m.running {
+				// Another turn shows; check again after it.
+				return m, flowWaitTimeout(msg.runID, msg.taskID)
+			}
+			f.waitTask = ""
+			return m, m.drainFlow()
+		}
 	case flowRetryMsg:
 		if m.flow != nil && m.flow.run != nil && m.flow.run.ID == msg.runID {
 			return m, m.pollFlow()
@@ -405,13 +426,15 @@ func (m model) pollFlow() tea.Cmd {
 	}
 }
 
-// applyFlowEvent renders one run event and follows its phase task.
+// applyFlowEvent takes one run event: its facts update the status line at
+// once; its row waits, in order, until the terminal has shown the phase
+// turn before it (a terminal that follows behind fast phases would
+// otherwise print a phase's rows before that phase's own turn).
 func (m *model) applyFlowEvent(ev *core.Event) tea.Cmd {
 	f := m.flow
 	if st, _ := ev.Data["state"].(string); st != "" {
 		f.run.State = core.WorkflowRunState(st)
 	}
-	var cmd tea.Cmd
 	switch ev.Type {
 	case "workflow.phase":
 		f.phase, _ = ev.Data["phase"].(string)
@@ -425,11 +448,6 @@ func (m *model) applyFlowEvent(ev *core.Event) tea.Cmd {
 		f.phaseAt = ev.At
 		if id, _ := ev.Data["task_id"].(string); id != "" {
 			f.lastTask = id
-			if m.running {
-				f.nextTask = id
-			} else {
-				cmd = m.followPhaseTask(id)
-			}
 		}
 	case "goal.list_initialized", "goal.list_mutated", "goal.plan_mutated", "goal.verified":
 		if _, ok := ev.Data["goal_count"]; ok {
@@ -445,11 +463,33 @@ func (m *model) applyFlowEvent(ev *core.Event) tea.Cmd {
 		}
 		return nil
 	}
-	row := flowEventRow(m.styles, ev, m.contentWidth(), f.run)
-	if row == "" {
-		return cmd
+	f.queue = append(f.queue, ev)
+	return m.drainFlow()
+}
+
+// drainFlow renders queued events while nothing is shown ahead of them;
+// a phase event starts following its task and the rest wait for its turn.
+func (m *model) drainFlow() tea.Cmd {
+	f := m.flow
+	var cmds []tea.Cmd
+	for len(f.queue) > 0 && !m.running && f.waitTask == "" {
+		ev := f.queue[0]
+		f.queue = f.queue[1:]
+		if row := m.flowRow(ev); row != "" {
+			m.history = append(m.history, row)
+		}
+		if id, _ := ev.Data["task_id"].(string); ev.Type == "workflow.phase" && id != "" {
+			f.waitTask = id
+			cmds = append(cmds, m.followPhaseTask(id), flowWaitTimeout(f.run.ID, id))
+		}
 	}
-	if ev.Type == "workflow.completed" {
+	return tea.Batch(cmds...)
+}
+
+// flowRow is an event's transcript row ("" for none).
+func (m model) flowRow(ev *core.Event) string {
+	row := flowEventRow(m.styles, ev, m.contentWidth(), m.flow.run)
+	if row != "" && ev.Type == "workflow.completed" {
 		if s, _ := ev.Data["summary"].(string); s != "" {
 			row += RenderAssistant(m.opts, s, m.contentWidth())
 		}
@@ -457,27 +497,27 @@ func (m *model) applyFlowEvent(ev *core.Event) tea.Cmd {
 			row += m.styles.dim.Render("  Files: "+strings.Join(files, ", ")) + "\n\n"
 		}
 	}
-	if m.running {
-		f.held = append(f.held, row)
-	} else {
-		m.history = append(m.history, row)
-	}
-	return cmd
+	return row
 }
 
-// flowTurnEnded lands held rows after the turn and follows the next phase.
-func (m *model) flowTurnEnded() tea.Cmd {
+// flowWaitMsg gives up waiting for a phase turn that never showed (a task
+// this terminal could not follow), so the rows behind it are not stuck.
+type flowWaitMsg struct{ runID, taskID string }
+
+func flowWaitTimeout(runID, taskID string) tea.Cmd {
+	return tea.Tick(8*time.Second, func(time.Time) tea.Msg { return flowWaitMsg{runID: runID, taskID: taskID} })
+}
+
+// flowTurnEnded releases the rows waiting for the turn that just ended.
+func (m *model) flowTurnEnded(taskID string) tea.Cmd {
 	f := m.flow
 	if f == nil {
 		return nil
 	}
-	m.history = append(m.history, f.held...)
-	f.held = nil
-	if id := f.nextTask; id != "" {
-		f.nextTask = ""
-		return m.followPhaseTask(id)
+	if f.waitTask == taskID {
+		f.waitTask = ""
 	}
-	return nil
+	return m.drainFlow()
 }
 
 // followPhaseTask streams a phase task like a turn a message started.
@@ -795,7 +835,9 @@ func (m model) goalsTab(width int) []string {
 	if len(vis) == 0 {
 		lines = append(lines, st.dim.Render("No goals yet · they are decided after clarify"))
 	}
-	textW := max(10, width-34)
+	// Room for the cursor, glyph and number (9), a gap and the note (~26),
+	// inside the sheet's margins (4).
+	textW := max(10, width-40)
 	for i, g := range vis {
 		cursor := "  "
 		if i == f.sel {
@@ -1040,7 +1082,11 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		if reason == "" {
 			reason = str("reason")
 		}
-		return st.red.Render("✗ ") + fmt.Sprintf("Goal-flow stopped · %s · /goal-flow resume tries again", truncate(flowFirstLine(reason), max(10, width-50))) + "\n\n"
+		row := st.red.Render("✗ ") + "Goal-flow stopped · /goal-flow resume tries again\n"
+		if r := flowFirstLine(reason); r != "" {
+			row += st.dim.Render("     ") + wrap(r, st.dim.Render) + "\n"
+		}
+		return row + "\n"
 	case "workflow.cancelled":
 		return st.red.Render("✗ ") + "Goal-flow cancelled · goals stay listed (/goal-flow goals)" + "\n\n"
 	case "workflow.completed":
@@ -1052,7 +1098,11 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		took := ""
 		if run != nil && !run.CreatedAt.IsZero() {
 			took = flowDuration(ev.At.Sub(run.CreatedAt).Round(time.Second))
-			if n := len(run.PhaseTasks); n > 0 {
+			n := len(run.PhaseTasks)
+			if _, ok := d["phase_tasks"]; ok {
+				n = intOf(d["phase_tasks"]) // the run's own count; the local record may be stale
+			}
+			if n > 0 {
 				took += fmt.Sprintf(" · %d phase turns", n)
 			}
 			took = " (" + took + ")"

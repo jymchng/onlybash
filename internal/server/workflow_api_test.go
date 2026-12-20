@@ -258,3 +258,76 @@ func TestWorkflowAPIPauseResumeCancel(t *testing.T) {
 		t.Fatalf("unknown run: %v", err)
 	}
 }
+
+// S7's inbox note: a person's change during a phase reaches the running
+// turn at its next tool boundary.
+func TestWorkflowPersonChangeNotesRunningTurn(t *testing.T) {
+	script := model.NewScript(
+		step("implement_goal", tc("bash", map[string]any{"command": "sleep 1"})),
+		implemented("a"), verified(true),
+		implemented("b"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "ok", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	ctx := context.Background()
+	run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "x", Goals: []string{"first"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(script.Requests()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	gl, _ := c.Goals(ctx, run.ID)
+	if _, err := c.AddGoal(ctx, run.ID, gl.Revision, "second", nil); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(t, run.ID, core.WorkflowCompleted)
+	reqs := script.Requests()
+	found := false
+	for _, m := range reqs[1].Messages {
+		if strings.Contains(m.Content, "[goal-flow] The person changed the goal list") && strings.Contains(m.Content, "append") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the running turn was not told: %+v", reqs[1].Messages[len(reqs[1].Messages)-1])
+	}
+}
+
+// S8: cancelling the phase task (esc) pauses the run with no attempt
+// counted; resume runs the same phase again.
+func TestWorkflowCancelPhasePausesWithoutAttempt(t *testing.T) {
+	script := model.NewScript(
+		model.ScriptStep{Phase: "implement_goal", Block: true},
+		implemented("a"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "ok", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	ctx := context.Background()
+	run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "x", Goals: []string{"only"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(script.Requests()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	r, _ := c.GetWorkflowRun(ctx, run.ID)
+	if err := c.CancelTask(ctx, r.PhaseTaskID); err != nil {
+		t.Fatal(err)
+	}
+	paused := f.wait(t, run.ID, core.WorkflowPaused)
+	if paused.PauseReason != "cancelled" || paused.Attempt != 1 || paused.Phase != "implement_goal" {
+		t.Fatalf("%+v", paused)
+	}
+	if _, err := c.ResumeWorkflowRun(ctx, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	if cx := f.context(t, done); cx.Goals.Goals[0].Attempts != 1 {
+		t.Fatalf("attempts %d", cx.Goals.Goals[0].Attempts)
+	}
+}

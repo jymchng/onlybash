@@ -1029,7 +1029,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
 
-	case flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg:
+	case flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg, flowWaitMsg:
 		return m.updateFlow(msg)
 
 	case viewPermissionMsg:
@@ -1287,8 +1287,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.final != nil && msg.final.TaskID != "" && msg.final.TaskID != m.taskID {
 			return m, nil
 		}
+		ended := m.taskID
 		m.finishTurn(msg.final, msg.res, msg.err)
-		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded())
+		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded(ended))
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).

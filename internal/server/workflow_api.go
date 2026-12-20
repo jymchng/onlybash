@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 	"github.com/jymchng/onlybash/internal/workflow/goalflow"
@@ -56,6 +58,7 @@ func (e *workflowEvents) onChange(run *core.WorkflowRun, event string) {
 		evs = append(evs, goalflow.Event{Type: event, Data: d})
 	case "workflow.completed", "workflow.failed":
 		d := goalflow.Outcome(c)
+		d["phase_tasks"] = len(run.PhaseTasks)
 		if event == "workflow.failed" {
 			d["reason"] = run.PauseReason
 		}
@@ -315,6 +318,14 @@ func (w workflowService) GoalOp(ctx context.Context, runID string, op api.GoalOp
 		// A control of the active goal applies at the boundary: end the
 		// running phase turn now (021 §5).
 		w.s.workflows.CancelPhase(ctx, runID)
+	} else if run, err := w.s.workflows.Get(runID); err == nil && run.PhaseTaskID != "" && w.s.shells != nil {
+		// The running phase turn reads the change at its next tool
+		// boundary, as a message typed during a turn (027 S7).
+		if rc, _ := body["receipt"].(*goalflow.MutationReceipt); rc != nil {
+			note := fmt.Sprintf("[goal-flow] The person changed the goal list (revision %d): %s %s. Call list_goals to see it; carry on with the current goal unless it changed.",
+				rev, rc.Operation, rc.GoalID)
+			w.s.shells.PostUserMessage(run.SessionID, runtime.UserMessage{ID: core.NewID("msg_"), Text: note})
+		}
 	}
 	return rev, body, nil
 }
