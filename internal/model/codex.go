@@ -222,7 +222,9 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			Delta    string          `json:"delta"`
 			Item     *codexOutItem   `json:"item"`
 			Response json.RawMessage `json:"response"`
+			Error    json.RawMessage `json:"error"`
 			Message  string          `json:"message"`
+			Code     string          `json:"code"`
 		}
 		if json.Unmarshal([]byte(data), &ev) != nil {
 			continue
@@ -243,8 +245,14 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			final = ev.Response
 		case "response.failed", "error":
 			msg := ev.Message
+			if len(ev.Error) > 0 && string(ev.Error) != "null" {
+				msg = strings.TrimSpace(msg + " " + string(ev.Error))
+			}
 			if msg == "" {
 				msg = string(ev.Response)
+			}
+			if strings.TrimSpace(msg) == "" || ev.Code != "" {
+				msg = data
 			}
 			if transientStreamMessage(msg) {
 				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)

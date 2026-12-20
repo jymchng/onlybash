@@ -211,3 +211,9 @@ A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. Th
 
 The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-flow`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-flow` in the API and TUI) is merged; its live run is in `evidence/goal-flow-wave3/`. To use goal-flow itself, see "Goal-flow" in `docs/tui.md`.
 
+
+## Why does a turn look stuck when the provider has failed?
+
+Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
+
+If the event stream disconnects before a terminal event, OnlyBash reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
