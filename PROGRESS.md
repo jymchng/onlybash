@@ -1,5 +1,13 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Prompt caching across providers (P133) — 2026-12-20
+
+- OpenAI/Responses extended retention: `prompt_cache_retention: "24h"` when `TTL` is `1h`/`24h` (`PromptCache.retentionValue`), new `promptCacheTTL: "24h"` accepted by config check; Anthropic maps `24h` to `1h`.
+- Usage parsing widened: OpenAI chat-completions reads DeepSeek `prompt_cache_hit_tokens`, `input_tokens_details.cached_tokens`, `cache_creation_input_tokens`/`cache_write_input_tokens`; Codex Responses reads `input_tokens_details.cached_tokens` and normalizes against input tokens.
+- Runtime `BudgetMeter` now accumulates `CacheWrite`.
+- Tests: `TestPromptCacheTTLValues`, `TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage` (`internal/model/cache_test.go`), `TestMeterAccumulatesCacheWrites` (`internal/runtime/loop_test.go`); `go build ./...`, `go vet ./...`, `go test ./internal/model ./internal/runtime ./internal/config` green.
+- Docs: `docs/configuration.md` prompt-caching table, `docs/guides/questions-answered.md`, `REQUIREMENTS.md` P133, `ANSWERS.md`.
+
 ## User-message background and workspace sync (P122, P123) — 2026-12-20
 
 - P122: user messages render on a dark band (`internal/tui/render.go` `RenderUserTurn`, palette `userBg` in `theme.go`); `TestRenderUserTurnBackground`; `go test ./internal/tui/`.

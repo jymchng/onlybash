@@ -587,19 +587,28 @@ provider gets the hints it understands:
 | --- | --- |
 | Anthropic | `cache_control` on the system prompt, the last tool, and the two newest messages (4 breakpoints, as Claude Code does). |
 | OpenRouter, OpenCode Zen, Command Code | `cache_control` on the system prompt and the two newest messages' text parts. |
-| OpenAI, Azure | `prompt_cache_key`. |
-| ChatGPT subscription | `prompt_cache_key`, as the Codex CLI does. |
+| OpenAI, Azure | `prompt_cache_key`; with `promptCacheTTL: "1h"` or `"24h"` also `prompt_cache_retention: "24h"`. |
+| ChatGPT subscription | `prompt_cache_key`, as the Codex CLI does, and `prompt_cache_retention` when a longer TTL is set. |
 | xAI | the `x-grok-conv-id` header. |
 | Others (Gemini, DeepSeek, Groq, Mistral, local servers…) | nothing: they cache prompt prefixes automatically. |
+
+Cache hits are read back from every shape the providers use: OpenAI's
+`prompt_tokens_details.cached_tokens`, DeepSeek's `prompt_cache_hit_tokens`
+(and similar hit/miss counts), the Responses API's
+`input_tokens_details.cached_tokens`, gateways' `cache_read_input_tokens`
+and `cache_creation_input_tokens`, and Anthropic's usage. Hit tokens are
+reported as cached input, not billed twice; writes are tracked in the
+meter too.
 
 A provider's `"promptCache"` (`auto` \| `cache_control` \| `key` \| `off`)
 overrides that choice, e.g. for a custom gateway. `DISABLE_PROMPT_CACHING=1`
 (Claude Code's variable) or `"promptCaching": false` turns caching off;
 `promptCacheTTL: "1h"` (or `ONLYBASH_PROMPT_CACHE_TTL`) requests the longer
-Anthropic cache; `ENABLE_PROMPT_CACHING_1H` and `FORCE_PROMPT_CACHING_5M`
-(Claude Code's variables) choose it from the environment. Cache reads and
-writes are reported in usage and priced with the model's `cacheRead` /
-`cacheWrite` prices.
+cache; `"24h"` asks OpenAI and the Responses API for extended retention
+(Anthropic uses its own 1h maximum). `ENABLE_PROMPT_CACHING_1H` and
+`FORCE_PROMPT_CACHING_5M` (Claude Code's variables) choose it from the
+environment. Cache reads and writes are reported in usage and priced with
+the model's `cacheRead` / `cacheWrite` prices.
 
 **Compaction.** `/compact [instructions]` summarises the conversation now;
 `/autocompact [on|off|<tokens>]` toggles automatic compaction at

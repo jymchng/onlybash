@@ -11,6 +11,13 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Extended prompt caching and wider cache-hit accounting across providers** (P133).
+  - OpenAI/Azure chat-completions and the ChatGPT Responses API send `prompt_cache_retention: "24h"` when `promptCacheTTL` is `"1h"` or the new `"24h"`; `"24h"` is also accepted in settings (`24h` maps to Anthropic's 1-hour maximum there).
+  - Cache hits are read from OpenAI (`prompt_tokens_details.cached_tokens`), DeepSeek (`prompt_cache_hit_tokens`), the Responses API (`input_tokens_details.cached_tokens`), gateways (`cache_read_input_tokens`, `cache_creation_input_tokens`, `cache_write_input_tokens`) and Anthropic; cached tokens are not billed twice.
+  - The runtime meter accumulates `cache_write_tokens` and bills them at the model's `cacheWrite` price.
+
 ## [0.8.127] - 2026-12-20
 
 ### Fixed

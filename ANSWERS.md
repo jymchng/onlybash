@@ -289,7 +289,12 @@ routing to it was verified. Guide:
 
 **Answer:** Wave 3's code (PRDs 024 and 025) was done and its live run with gpt-6-luna had finished: 13 captures in `evidence/goal-flow-wave3/`, six bugs found and fixed. The targeted tests were running, then docs, the PR into `dev` and the release. The owner's new request in the same message, a dark background on user messages as in Claude Code, was logged as P122 to ship right after wave 3. Progress for any goal-flow wave is in the tracker in `docs/prds/README.md`.
 
-
 ## 2026-12-20 — "why are you stuck."
 
 The reported turn failed with ChatGPT HTTP 429 `usage_limit_reached`, not an agent answer. Investigation also reproduced buffered transport errors being discarded, stream closure being reported as success without a terminal event, and nested ChatGPT SSE quota diagnostics reduced to `chatgpt: `. The error-feedback fix preserves those diagnostics and explains quota recovery separately from temporary rate limiting. Evidence: `internal/tui/error_feedback_test.go`, `internal/model/codex_error_feedback_test.go`, and `PROGRESS.md` P124. Full build, vet and race tests pass; PR publication is tracked in `PROGRESS.md`.
+
+## 2026-12-20 — Prompt caching for OpenAI, then all providers
+
+**Asked:** "please do the goal now to enhance prompt caching for openai provider in onlybash", then "enhance it for all providers".
+
+**Answer:** All three provider wires now request longer cache lifetimes and read back every cache-hit shape. OpenAI/Azure chat-completions and the ChatGPT Responses API send `prompt_cache_key` as before and add `prompt_cache_retention: "24h"` when `promptCacheTTL` is `1h` or the new `24h` (the responses also carry `prompt_cache_key`). Usage parsing now reads DeepSeek's `prompt_cache_hit_tokens`/`prompt_cache_miss_tokens`, the Responses `input_tokens_details.cached_tokens`, gateways' `cache_read_input_tokens*` and `cache_creation_input_tokens`/`cache_write_input_tokens`; hit tokens are normalized so they are not billed twice. Anthropic's 4 breakpoints carry the TTL and map `24h` to its own 1h maximum. The runtime meter now accumulates cache-write tokens. Evidence: `internal/model/cache_test.go` (`TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage`, `TestPromptCacheTTLValues`), `TestMeterAccumulatesCacheWrites` in `internal/runtime/loop_test.go`; docs in `docs/configuration.md` ("Context: output cap, prompt caching, compaction") and `docs/guides/questions-answered.md` ("How do I keep prompt caching on and make it last longer?").
