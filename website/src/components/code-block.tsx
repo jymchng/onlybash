@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Clipboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function CodeBlock({
@@ -16,10 +16,11 @@ export function CodeBlock({
   prompt?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const text = dedentTail(code);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -30,7 +31,7 @@ export function CodeBlock({
   return (
     <div
       className={cn(
-        "group relative w-full min-w-0 overflow-hidden rounded-2xl border border-[var(--code-border)] bg-[var(--code-bg)] shadow-[0_1px_2px_var(--glass-shadow),inset_0_1px_0_var(--glass-highlight)] backdrop-blur-xl",
+        "group relative w-full min-w-0 overflow-hidden rounded-[18px] border border-[var(--code-border)] bg-[var(--code-bg)]",
         className,
       )}
     >
@@ -44,11 +45,11 @@ export function CodeBlock({
         <button
           type="button"
           onClick={copy}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--glass-border-2)] bg-[var(--glass-bg)] px-2 py-1 text-[11px] text-muted transition-colors hover:border-foreground/20 hover:text-foreground"
-          aria-label="Copy code"
+          className="-my-1 -mr-2 grid size-8 place-items-center rounded-full text-muted transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          aria-label={copied ? "On the clipboard" : "Put the code on the clipboard"}
+          title={copied ? "On the clipboard" : "To clipboard"}
         >
-          {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-          {copied ? "Copied" : "Copy"}
+          {copied ? <Check className="size-4 text-[#1a7f37]" /> : <Clipboard className="size-4" />}
         </button>
       </div>
       {/* Scrolls horizontally; the padding lives on the scrolling content, so
@@ -56,7 +57,7 @@ export function CodeBlock({
       <div className="scroll-thin overflow-x-auto">
         <pre className="w-max min-w-full px-4 py-4 text-[13px] leading-6">
         <code className="font-mono">
-          {code.split("\n").map((line, i) => (
+          {text.split("\n").map((line, i) => (
             <span key={i} className="block">
               <span className="tnum select-none pr-3 text-[var(--code-line)]">{i + 1}</span>
               <span className="text-[var(--code-fg)]">
@@ -76,4 +77,18 @@ export function CodeBlock({
       </div>
     </div>
   );
+}
+
+/**
+ * Template literals in JSX carry the source's indentation on every line after
+ * the first. Strip the shared indent of those lines so the block (and what
+ * lands on the clipboard) reads as typed.
+ */
+function dedentTail(code: string): string {
+  const lines = code.split("\n");
+  const tail = lines.slice(1).filter((l) => l.trim() !== "");
+  if (tail.length === 0 || /^\s/.test(lines[0])) return code;
+  const indent = Math.min(...tail.map((l) => l.match(/^ */)![0].length));
+  if (indent === 0) return code;
+  return [lines[0], ...lines.slice(1).map((l) => l.slice(Math.min(indent, l.match(/^ */)![0].length)))].join("\n");
 }

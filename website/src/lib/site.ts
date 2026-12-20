@@ -48,18 +48,18 @@ export const INSTALL_URL = `${SITE_URL}/install.sh`;
 /** The one-line install command shown everywhere on the site. */
 export const INSTALL_COMMAND = `curl -fsSL ${INSTALL_URL} | sh`;
 
-export const SITE_TITLE = "OnlyBash — Autonomous agent infrastructure in Go";
+export const SITE_TITLE = "OnlyBash — Open-source coding agent for your terminal";
 
 /** The search-result snippet: 120-160 characters. */
 export const SITE_DESCRIPTION =
-  "Open-source autonomous agent infrastructure in Go. An Agent API, a sandboxed runtime with a shell and budget, and a session fabric that spans machines.";
+  "Free, open-source coding agent for the terminal. One 7 MB Go binary gives a model a shell, a sandbox and a budget, with 21 providers or a local model.";
 
 /**
  * The social-card description. Social previews truncate around 125
  * characters on mobile, so this is deliberately shorter than the SERP one.
  */
 export const SITE_OG_DESCRIPTION =
-  "Open-source agent infrastructure in Go: an Agent API over a sandboxed runtime with a metered budget, plus a session fabric.";
+  "A free, open-source coding agent for your terminal: one Go binary, 21 providers or a local model.";
 
 /** Absolute URL for a path, for canonical links and the sitemap. */
 export function absoluteUrl(path = "/"): string {

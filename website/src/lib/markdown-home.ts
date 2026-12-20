@@ -1,31 +1,75 @@
-import { INSTALL_URL, REPO_URL, LICENSE_NAME } from "./site";
+import { INSTALL_URL, REPO_GO_MODULE, REPO_URL, LICENSE_NAME } from "./site";
 import { providers } from "./providers";
 
-export const HOME_MARKDOWN = `# OnlyBash — Autonomous agent infrastructure in Go
+export const HOME_MARKDOWN = `# OnlyBash — Open-source coding agent for your terminal
 
-An Agent API over a model-first runtime, wired together by a distributed session
-fabric.
+Free and open source under ${LICENSE_NAME}.
 
-> Standardise how agents communicate, but do not standardise how they think or
-> execute.
+OnlyBash gives a model a shell, a sandbox and a budget. One Go binary, a 7 MB
+download, with ${providers.length} providers or a model on your own machine.
 
-## Tools
+## One line installs OnlyBash
 
-The runtime exposes a short, fixed tool set (plus MCP tools when configured):
+Linux, macOS and Windows, on amd64 and arm64.
 
-| Tool | What it does |
+\`\`\`sh
+curl -fsSL ${INSTALL_URL} | sh
+onlybash auth login chatgpt      # or: export ANTHROPIC_API_KEY=sk-ant-...
+onlybash                          # the TUI
+onlybash -p "list the Go files"   # print one answer and exit
+onlybash --bg "run the tests"     # background session
+onlybash --continue               # pick up the last conversation here
+\`\`\`
+
+The installer downloads the latest release, verifies it against
+\`checksums.txt\`, and installs to \`~/.local/bin\`.
+
+Core commands: \`server\`, \`run\`, \`chat\`, \`agents\`, \`attach\`, \`agent\`,
+\`task\`, \`session\`, \`auth\`, \`config\`, \`mcp\`, \`skills\`, \`status\`,
+\`doctor\`, \`rm\`, \`restart\`, \`stop\`, \`kill\`, \`logs\`, \`update\`.
+
+In the TUI: \`/model\`, \`/effort\`, \`/theme\`, \`/statusline\`, \`/keybindings\`,
+\`/compact\`, \`/autocompact\`, \`/context\`, \`/usage\`, \`/memory\`,
+\`/permissions\`, \`/btw\`, \`/recap\`, \`/rewind\`, \`/resume\`, \`/branch\`,
+\`/diff\`, \`/init\`, \`/add-dir\`, \`/copy\`, \`/export\`, \`/rename\`,
+\`/background\`, \`/mcp\`, \`/skills\`, \`/goal\`.\`
+
+From source, with Go 1.26 or later:
+
+\`\`\`sh
+go install ${REPO_GO_MODULE}/cmd/onlybash@latest
+\`\`\`
+
+On Windows, download the .zip from ${REPO_URL}/releases. Stay current with
+\`onlybash update\`.
+
+## The full tool list
+
+Five are always on. The bash tool does most of the work; the rest switch on with
+a flag or a setting, and risky shell commands wait for your approval.
+
+| Tool | When it is on |
 | --- | --- |
-| \`bash\` | Run a shell command now, or background it. |
-| \`shell_output\` / \`kill_shell\` | Read or stop a backgrounded command. |
-| \`read\` / \`write\` / \`edit\` | Read, create or change files in the workspace. |
-| \`transcript\` | Edit the model's own working memory. |
-| \`task\` | Delegate to a narrower child agent (subagent). |
-| \`send_message\` | Deliver a message to another session. |
-| \`ask_user_question\` | Pause and ask a human instead of guessing. |
-| \`exit_plan_mode\` | Leave planning and start executing. |
-| \`web_fetch\` / \`web_search\` | Fetch a URL, or search the web. |
-| \`skill\` | Load a SKILL.md the project provides. |
-| \`finish\` | In guided mode, end the run with an answer. |
+| \`bash\`, \`shell_output\`, \`kill_shell\`, \`transcript\`, \`todo_write\` | Always |
+| \`task\` | Delegation |
+| \`send_message\` | Fabric |
+| \`ask_user_question\`, \`exit_plan_mode\` | Interactive |
+| \`web_search\`, \`web_fetch\` | Web tools |
+| \`skill\` | Skills present |
+| \`auto_memory\` | Auto-memory |
+| \`structured_output\` | \`--json-schema\` |
+| \`finish\` | Guided mode |
+| \`read\`, \`write\`, \`edit\` | Off by default |
+| \`mcp__<server>__<tool>\` | MCP servers |
+
+> OnlyBash gives a model a shell, a short tool set, a sandbox, a budget and a
+> transcript it can edit. It never hands the model a workflow.
+
+## One daemon, every client
+
+The terminal UI is one client of a local daemon. Your scripts use the same HTTP
+API, follow its event stream, or run one task with \`onlybash -p\`. Sessions on
+other machines join over NATS, and MCP servers add their tools.
 
 ## Philosophy
 
@@ -112,9 +156,9 @@ CREATED ─▶ ACCEPTED ─▶ RUNNING ─┬─▶ WAITING_FOR_APPROVAL ─┐
                                 └─▶ COMPLETED | FAILED | CANCELLED
 \`\`\`
 
-## Providers
+## Works with ${providers.length} providers
 
-${providers.length} built-in providers, each a data entry in \`settings.json\`:
+Or a model on your laptop. ${providers.length} built-in providers, each a data entry in \`settings.json\`:
 
 Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen, Command Code, Google
 Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, Together AI, Fireworks AI,
@@ -135,30 +179,6 @@ and any OpenAI-compatible endpoint.
   }
 }
 \`\`\`
-
-## Install
-
-\`\`\`sh
-curl -fsSL ${INSTALL_URL} | sh
-onlybash auth login chatgpt      # or: export ANTHROPIC_API_KEY=sk-ant-...
-onlybash                          # the TUI
-onlybash -p "list the Go files"   # print one answer and exit
-onlybash --bg "run the tests"     # background session
-onlybash --continue               # pick up the last conversation here
-\`\`\`
-
-The installer downloads the latest release, verifies it against
-\`checksums.txt\`, and installs to \`~/.local/bin\`.
-
-Core commands: \`server\`, \`run\`, \`chat\`, \`agents\`, \`attach\`, \`agent\`,
-\`task\`, \`session\`, \`auth\`, \`config\`, \`mcp\`, \`skills\`, \`status\`,
-\`doctor\`, \`rm\`, \`restart\`, \`stop\`, \`kill\`, \`logs\`, \`update\`.
-
-In the TUI: \`/model\`, \`/effort\`, \`/theme\`, \`/statusline\`, \`/keybindings\`,
-\`/compact\`, \`/autocompact\`, \`/context\`, \`/usage\`, \`/memory\`,
-\`/permissions\`, \`/btw\`, \`/recap\`, \`/rewind\`, \`/resume\`, \`/branch\`,
-\`/diff\`, \`/init\`, \`/add-dir\`, \`/copy\`, \`/export\`, \`/rename\`,
-\`/background\`, \`/mcp\`, \`/skills\`, \`/goal\`.\`
 
 ---
 

@@ -4,10 +4,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const glass = cva(
-  "relative overflow-hidden rounded-3xl border shadow-[0_10px_34px_var(--glass-shadow),inset_0_1px_0_var(--glass-highlight)]",
+  "relative overflow-hidden rounded-[18px] border",
   {
     variants: {
-      blur: { sm: "backdrop-blur-md", md: "backdrop-blur-xl", lg: "backdrop-blur-3xl" },
+      blur: { sm: "", md: "", lg: "" },
       tint: {
         neutral: "border-[var(--glass-border)] bg-[var(--glass-bg)]",
         blue: "border-[var(--glass-border-2)] bg-[var(--glass-bg-2)]",
@@ -25,7 +25,7 @@ export interface LiquidGlassCardProps
 }
 
 export const LiquidGlassCard = React.forwardRef<HTMLDivElement, LiquidGlassCardProps>(
-  ({ className, blur, tint, sheen = true, children, onPointerMove, ...props }, ref) => {
+  ({ className, blur, tint, sheen = false, children, onPointerMove, ...props }, ref) => {
     const inner = React.useRef<HTMLDivElement>(null);
     React.useImperativeHandle(ref, () => inner.current as HTMLDivElement);
     const handleMove = (event: React.PointerEvent<HTMLDivElement>) => {
