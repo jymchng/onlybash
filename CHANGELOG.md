@@ -11,6 +11,18 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **goal-flow wave 2: safe to leave running** (PRDs 022, 021 and 023, P121). Still experimental behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW=1`.
+  - **Durable runs.** Workflow runs are stored with every backend (memory, the daemon's state file, and the new Postgres `workflow_runs` table, which has a partial unique index for one active run per session). Each write is a compare-and-swap on the run's version.
+    - Phase entry is saved before its task is submitted.
+    - A transition tool saves its data and the next phase together, and a failed save rolls both back.
+    - A run is claimed by one daemon at a time (`owner`, a 30 s lease renewed every 10 s). A daemon that loses the claim stops writing, and its goal mutations answer `goal_owner_conflict`.
+    - A clean daemon stop pauses runs (`daemon_stopped`) and the next start resumes them. After a crash, runs with an expired lease are taken over, and their interrupted phase counts as an attempt.
+    - A context that fails to decode marks the run failed and is never repaired.
+  - **Phase controls.** `postpone_goal`, `skip_goal`, `bring_forward_goal` and `delete_goal` take an exact `goal_id` and a reason and follow PRD-021's decision table. A control of the active goal is a request: it ends the turn and is applied exactly once at the boundary. Postponed goals run only after every pending goal. The person's `Control` runs the same table.
+  - **Attempts and giving up.** Phase tasks that end without a transition are counted as idle (no tool ran) or working (from `tool.end` events, not from the model's account). Each kind gets its own reminder. The idle budget is 5 and the working budget 15. When a budget runs out, the person is asked "Keep trying / Skip this goal / Stop and save the run" (up to three refills). Unanswered within 15 minutes, the run fails in a resumable state. Esc pauses without counting an attempt, a 429 pauses as `rate_limited`, and pausing lets the running phase task finish.
+
 ## [0.8.120] - 2026-12-20
 
 ### Added

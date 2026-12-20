@@ -13,6 +13,7 @@ You are running goal-flow: the person's intent is clarified, turned into an orde
 A phase changes only when its transition tool succeeds. Text such as "done" or "finished" never changes the phase: call the tool.
 When required information is missing or ambiguous, ask the person with ask_user_question and wait for the answer; do not guess over a material ambiguity.
 Goal list: during implementation and verification, record necessary work the list lacks with append_goal(goal) or insert_goal(index, goal). These keep the current goal and phase; continue the current goal afterwards. Refer to goals by their exact goal_id as the list shows it.
+Phase controls: when the plan must change, use postpone_goal, skip_goal, bring_forward_goal or delete_goal with the exact goal_id and a short reason. A control of the current goal is applied when the turn ends: after it, start no new work. A control of another goal changes the plan at once and the current goal continues.
 Work within the session's folder, permissions and tools, as for any prompt.`
 
 // phasePrompt is the dynamic part, opening with the marker line tests and
@@ -26,7 +27,7 @@ func phasePrompt(s State) string {
 	case DecideGoals:
 		what = "Turn the intent and the clarification notes into an ordered list of concrete, testable goals, then call finalize_goals(goals)."
 	case ImplementGoal:
-		what = "Work toward the current goal. Add discovered work with append_goal or insert_goal (no phase change); list_goals shows the list again. When the current goal is implemented, call goal_implemented(summary, files) with what you did and the files you changed."
+		what = "Work toward the current goal. Add discovered work with append_goal or insert_goal (no phase change); list_goals shows the list again; the four controls change the plan by exact goal_id. When the current goal is implemented, call goal_implemented(summary, files) with what you did and the files you changed."
 	case VerifyGoal:
 		what = "Check that the current goal is actually satisfied: inspect the result, run tests or commands, gather concrete evidence. Then call verify_goal(satisfied, evidence). satisfied=false sends the goal back to implementation with your evidence."
 	case Summarize:
@@ -40,8 +41,12 @@ func systemPrompt(intent string, s State) string {
 	return Contract + "\n\nIntent: " + oneLine(intent) + "\n\n" + phasePrompt(s)
 }
 
-// reminder is the input of a retry: the phase did not end.
-func reminder(s State, attempt, maxAttempts int) string {
-	return fmt.Sprintf("[goal-flow] The %s phase has not ended: no successful %s call was recorded (attempt %d of %d). Text such as \"done\" does not change the phase. Finish any remaining work of this phase, then call %s.",
-		s, phases[s].tool, attempt, maxAttempts, phases[s].call)
+// reminder is the input of a retry (023 §3): after a working attempt the
+// model continues; after an idle one it is told the tool was not called.
+func reminder(s State, a AttemptState) string {
+	call := phases[s].call
+	if a.LastWorked {
+		return fmt.Sprintf("[goal-flow] Continue the work (continuing, %d of %d). Call %s when this phase is complete.", a.Working+1, 3*a.IdleLimit, call)
+	}
+	return fmt.Sprintf("[goal-flow] You have not called %s (retry %d of %d). If the work is done, call it now; if it is not, continue the work and call it when it is. Text such as \"done\" does not change the phase.", call, a.Idle+1, a.IdleLimit)
 }

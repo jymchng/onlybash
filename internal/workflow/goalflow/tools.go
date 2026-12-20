@@ -30,9 +30,11 @@ func (f *Flow) tools(s State) []runtime.TurnTool {
 	case ImplementGoal:
 		out = append(out, f.goalImplemented(g))
 		out = append(out, f.mutationTools(g)...)
+		out = append(out, f.controlTools(g)...)
 	case VerifyGoal:
 		out = append(out, f.verifyGoal(g))
 		out = append(out, f.mutationTools(g)...)
+		out = append(out, f.controlTools(g)...)
 	case Summarize:
 		out = append(out, f.completeWorkflow(g))
 	}
@@ -73,16 +75,30 @@ func (f *Flow) transition(g *guard, name, desc string, params map[string]any, bo
 		EndsTurn: true,
 		Pinned:   true,
 		Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
-			f.mu.Lock()
-			defer f.mu.Unlock()
+			f.lk.Lock()
+			defer f.lk.Unlock()
 			if g.done || f.recorded != nil {
 				return fail(reject("transition_already_recorded", "this phase's transition is already recorded", "Stop; the next phase starts on its own."))
 			}
 			if f.c.State != g.phase {
 				return fail(reject("phase_changed", fmt.Sprintf("%s belongs to the %s phase; the run is in %s", name, g.phase, f.c.State), "Use the current phase's tool."))
 			}
+			if a := f.c.Goals.Active(); a != nil && a.ControlRequest != nil {
+				return fail(reject("control_requested", "a "+a.ControlRequest.Operation+" of the current goal is pending", "Stop; the run applies it when this turn ends."))
+			}
+			// The tool's data and the next phase are saved together: the
+			// durable boundary (022 §4). A failed save rolls both back.
+			snap := f.c.clone()
+			f.batching = true
 			data, merr := body(raw)
+			f.batching = false
+			if merr == nil {
+				if err := f.saved(); err != nil {
+					merr = storeErr(err)
+				}
+			}
 			if merr != nil {
+				f.c, f.recorded = snap, nil
 				return fail(merr)
 			}
 			g.done = true
@@ -111,6 +127,9 @@ func (f *Flow) completeClarification(g *guard) runtime.TurnTool {
 			}
 			f.c.ClarificationNotes = strings.TrimSpace(a.Notes)
 			f.recorded = &recorded{tool: "complete_clarification"}
+			if e := f.advance(DecideGoals); e != nil {
+				return nil, e
+			}
 			return map[string]any{"message": "Clarification recorded. The goal-decision phase starts next."}, nil
 		})
 }
@@ -138,6 +157,9 @@ func (f *Flow) finalizeGoals(g *guard) runtime.TurnTool {
 				return nil, e
 			}
 			f.recorded = &recorded{tool: "finalize_goals"}
+			if e := f.advance(ImplementGoal); e != nil {
+				return nil, e
+			}
 			n := len(f.c.Goals.Goals)
 			return map[string]any{"goal_count": n, "revision": f.c.Goals.Revision,
 				"message": fmt.Sprintf("%d goals recorded. Implementation starts with goal 1.", n)}, nil
@@ -195,6 +217,9 @@ func (f *Flow) goalImplemented(g *guard) runtime.TurnTool {
 			act.ImplementationSummary, act.Files = s, files
 			f.c.FilesAffected = mergeFiles(f.c.FilesAffected, files)
 			f.recorded = &recorded{tool: "goal_implemented"}
+			if e := f.advance(VerifyGoal); e != nil {
+				return nil, e
+			}
 			return map[string]any{"goal_id": act.ID, "attempts": act.Attempts, "message": "Implementation recorded. Verification starts next."}, nil
 		})
 }
@@ -229,6 +254,9 @@ func (f *Flow) verifyGoal(g *guard) runtime.TurnTool {
 			if !*a.Satisfied {
 				act.VerificationEvidence = ev
 				f.recorded = &recorded{tool: "verify_goal"}
+				if e := f.advance(ImplementGoal); e != nil {
+					return nil, e
+				}
 				return map[string]any{"goal_id": id, "satisfied": false, "message": "Verdict recorded. The goal goes back to implementation."}, nil
 			}
 			_, e := f.mutate("model", func(l *GoalList) (*MutationReceipt, *MutationError) {
@@ -241,6 +269,13 @@ func (f *Flow) verifyGoal(g *guard) runtime.TurnTool {
 				return nil, e
 			}
 			f.recorded = &recorded{tool: "verify_goal", satisfied: true}
+			next := ImplementGoal
+			if f.c.Goals.ActiveID == "" {
+				next = Summarize
+			}
+			if e := f.advance(next); e != nil {
+				return nil, e
+			}
 			return map[string]any{"goal_id": id, "satisfied": true, "next_goal_id": f.c.Goals.ActiveID, "message": "Verdict recorded."}, nil
 		})
 }
@@ -266,6 +301,9 @@ func (f *Flow) completeWorkflow(g *guard) runtime.TurnTool {
 			}
 			f.c.Summary, f.c.FilesAffected = s, mergeFiles(f.c.FilesAffected, files)
 			f.recorded = &recorded{tool: "complete_workflow"}
+			if e := f.advance(Complete); e != nil {
+				return nil, e
+			}
 			return map[string]any{"message": "Workflow complete."}, nil
 		})
 }
@@ -291,8 +329,8 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 			Schema: model.ToolSchema{Name: "append_goal", Description: "Add a necessary goal the list lacks, at the end. Does not change the phase: continue the current goal.",
 				Parameters: obj(map[string]any{"goal": str("The new goal: concrete and testable.")}, "goal")},
 			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
-				f.mu.Lock()
-				defer f.mu.Unlock()
+				f.lk.Lock()
+				defer f.lk.Unlock()
 				var a struct {
 					Goal *string `json:"goal"`
 				}
@@ -316,8 +354,8 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 			Schema: model.ToolSchema{Name: "insert_goal", Description: "Add a necessary goal the list lacks at a zero-based position. Does not change the phase: continue the current goal.",
 				Parameters: obj(map[string]any{"index": map[string]any{"type": "integer", "minimum": 0, "description": "Zero-based position; the list length appends."}, "goal": str("The new goal: concrete and testable.")}, "index", "goal")},
 			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
-				f.mu.Lock()
-				defer f.mu.Unlock()
+				f.lk.Lock()
+				defer f.lk.Unlock()
 				var a struct {
 					Index *int    `json:"index"`
 					Goal  *string `json:"goal"`
@@ -345,8 +383,8 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 			Schema: model.ToolSchema{Name: "list_goals", Description: "Show the ordered goal list with ids, statuses, attempts and the revision.",
 				Parameters: obj(map[string]any{"all": map[string]any{"type": "boolean", "description": "The whole list rather than a window around the current goal."}})},
 			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
-				f.mu.Lock()
-				defer f.mu.Unlock()
+				f.lk.Lock()
+				defer f.lk.Unlock()
 				var a struct {
 					All bool `json:"all"`
 				}
@@ -372,4 +410,67 @@ func mergeFiles(have, add []string) []string {
 		}
 	}
 	return have
+}
+
+// advance validates and enters the next state.
+func (f *Flow) advance(next State) *MutationError {
+	if _, err := f.c.State.TransitionTo(next); err != nil {
+		return reject("transition_invalid", err.Error(), "Report this; the phase did not change.")
+	}
+	f.enter(next)
+	return nil
+}
+
+// controlTools are postpone_goal, skip_goal, bring_forward_goal and
+// delete_goal (021 §1). A control of the active goal ends the turn.
+func (f *Flow) controlTools(g *guard) []runtime.TurnTool {
+	desc := map[string]string{
+		OpPostpone:     "Defer a goal until the other eligible goals have run. On the current goal it is applied when this turn ends: start no new work after it.",
+		OpSkip:         "Mark a goal not done (never claimed verified). On the current goal it is applied when this turn ends: start no new work after it.",
+		OpBringForward: "Move a pending or postponed goal before the first other pending goal. Not for the current goal.",
+		OpDelete:       "Remove a goal from the plan (its history is kept). On the current goal it is applied when this turn ends: start no new work after it.",
+	}
+	var out []runtime.TurnTool
+	for _, op := range []string{OpPostpone, OpSkip, OpBringForward, OpDelete} {
+		op := op
+		out = append(out, runtime.TurnTool{
+			Schema: model.ToolSchema{Name: op + "_goal", Description: desc[op],
+				Parameters: obj(map[string]any{"goal_id": str("The goal's exact goal_id from the list."), "reason": str("Why the plan changes, briefly.")}, "goal_id", "reason")},
+			EndsTurnIf: func(d map[string]any) bool { return d["control_requested"] == true },
+			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
+				f.lk.Lock()
+				defer f.lk.Unlock()
+				var a struct {
+					GoalID string `json:"goal_id"`
+					Reason string `json:"reason"`
+				}
+				if e := decode(raw, &a); e != nil {
+					return fail(reject("goal_id_invalid", e.Msg, "Pass goal_id and reason as strings; no index."))
+				}
+				if f.recorded != nil || g.done {
+					return fail(reject("transition_already_recorded", "this phase's transition is already recorded", "Stop; the next phase starts on its own."))
+				}
+				if f.c.State != g.phase {
+					return fail(reject("phase_control_unavailable_phase", "this control belongs to an earlier phase", "Use the current phase's tools."))
+				}
+				res, merr := f.control(op, a.GoalID, a.Reason, "model")
+				if merr != nil {
+					return fail(merr)
+				}
+				l := &f.c.Goals
+				data := map[string]any{"ok": true, "operation": op, "goal_id": a.GoalID, "revision": l.Revision,
+					"active_goal_id": l.ActiveID, "idempotent": res.Idempotent}
+				if res.Requested {
+					data["control_requested"] = true
+					data["disposition"] = "control_requested"
+					data["message"] = "Saved. Start no new work; the goal-flow applies it when this turn ends."
+				} else {
+					data["disposition"] = "applied"
+					data["message"] = "Saved. The plan changed; continue the current goal."
+				}
+				return data, false
+			},
+		})
+	}
+	return out
 }

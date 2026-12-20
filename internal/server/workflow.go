@@ -22,13 +22,21 @@ func goalFlowEnabled() bool {
 	return envvar.Truthy("ONLYBASH_EXPERIMENTAL_GOAL_FLOW")
 }
 
-// startWorkflows creates the workflow driver when workflows are enabled.
-func (s *Server) startWorkflows() {
+// startWorkflows creates the workflow driver when workflows are enabled
+// and takes over the runs no live daemon owns (022 §3).
+func (s *Server) startWorkflows(ctx context.Context) {
 	if !goalFlowEnabled() {
 		return
 	}
-	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{})
-	s.closers = append(s.closers, func() error { s.workflows.Close(); return nil })
+	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{
+		Store: s.Store,
+		Owner: s.Config.MachineID + "/" + core.NewID("drv_"),
+	})
+	if n, err := s.workflows.Recover(ctx); err != nil {
+		s.Logger.Warn("workflow: recover runs", "err", err)
+	} else if n > 0 {
+		s.Logger.Info("workflow: resumed runs", "count", n)
+	}
 }
 
 // Workflows is the workflow driver, nil when workflows are off.
@@ -79,6 +87,9 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if spec.MaxTurns > 0 {
 		exec.MaxTurns = spec.MaxTurns
 	}
+	if _, err := s.Store.GetTask(ctx, taskID); err == nil {
+		return nil // submitted before (a resumed run): never twice
+	}
 	t := &core.Task{
 		ID: taskID, AgentID: ag.ID, SessionID: sessionID, State: core.TaskCreated,
 		Input: spec.Input, Execution: exec, Metadata: md, CreatedAt: core.Now(), Version: 1,
@@ -107,6 +118,65 @@ func (h workflowHost) TaskOutcome(ctx context.Context, taskID string) (core.Task
 		return "", "", false
 	}
 	return t.State, t.Error, true
+}
+
+func (h workflowHost) TaskExists(ctx context.Context, taskID string) bool {
+	_, err := h.s.Store.GetTask(ctx, taskID)
+	return err == nil
+}
+
+// readOnlyWorkflowTools do not make an attempt "working" (023 §2).
+var readOnlyWorkflowTools = map[string]bool{"list_goals": true}
+
+func (h workflowHost) ToolsRan(ctx context.Context, taskID string) int {
+	evs, err := h.s.Store.ListEvents(ctx, taskID, 0, 0)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range evs {
+		if e.Type != "tool.end" {
+			continue
+		}
+		if name, _ := e.Data["tool"].(string); readOnlyWorkflowTools[name] {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+// Ask records a question for the session's person, as ask_user_question
+// does, and waits for the answer: the give-up question (023 §4).
+func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.Question) (string, error) {
+	st := h.s.Store
+	apr := &core.Approval{
+		ID: core.NewID(core.PrefixApproval), TaskID: taskID, SessionID: sessionID, Action: "ask_user_question",
+		Detail: q.Question, Kind: core.ApprovalKindQuestion, Questions: []core.Question{q},
+		State: core.ApprovalPending, RequestedAt: core.Now(),
+	}
+	if err := st.CreateApproval(context.WithoutCancel(ctx), apr); err != nil {
+		return "", err
+	}
+	_ = st.AppendEvent(context.WithoutCancel(ctx), &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: taskID, SessionID: sessionID,
+		Type: "question.asked", At: core.Now(), Data: map[string]any{"approval_id": apr.ID, "questions": []core.Question{q}}})
+	answers, err := waitForAnswers(ctx, st, apr.ID)
+	if err != nil {
+		if ctx.Err() != nil {
+			// Unanswered: expire it so no client keeps showing it.
+			if a, gerr := st.GetApproval(context.WithoutCancel(ctx), apr.ID); gerr == nil && a.State == core.ApprovalPending {
+				_ = st.DecideApproval(context.WithoutCancel(ctx), apr.ID, string(core.ApprovalExpired), "goal-flow", core.Now())
+			}
+		}
+		return "", nil
+	}
+	if v, ok := answers[q.Question]; ok {
+		return v, nil
+	}
+	for _, v := range answers {
+		return v, nil
+	}
+	return "", nil
 }
 
 // newestTopLevelTask is the session's newest task that is not a subagent's.

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,13 @@ type flowServer struct {
 // scripted provider (PRD-027 §1); goal-flow on unless off.
 func newFlowServer(t *testing.T, p model.Provider, on bool) *flowServer {
 	t.Helper()
-	home := t.TempDir()
+	return newFlowServerAt(t, p, on, t.TempDir(), "")
+}
+
+// newFlowServerAt builds the server in home; statePath, when set, keeps
+// the memory store in that file (the per-user daemon's store).
+func newFlowServerAt(t *testing.T, p model.Provider, on bool, home, statePath string) *flowServer {
+	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
 	if on {
@@ -39,17 +46,24 @@ func newFlowServer(t *testing.T, p model.Provider, on bool) *flowServer {
 	} else {
 		t.Setenv("ONLYBASH_EXPERIMENTAL_GOAL_FLOW", "")
 	}
-	st := store.NewMemory()
+	opts := Options{Version: "test", Provider: p, StatePath: statePath,
+		Remote: remote.New(func() (map[string]config.RemoteHost, error) { return nil, nil }, "")}
+	if statePath == "" {
+		opts.Store = store.NewMemory()
+	}
 	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "m1", DataDir: filepath.Join(home, "data"), Transport: "memory",
 		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}
-	s, err := New(context.Background(), cfg, Options{Version: "test", Provider: p, Store: st,
-		Remote: remote.New(func() (map[string]config.RemoteHost, error) { return nil, nil }, "")})
+	s, err := New(context.Background(), cfg, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+	st := s.Store
 	ctx := context.Background()
 	now := core.Now()
+	if old, err := st.GetSession(ctx, "ses_goal"); err == nil {
+		return &flowServer{s: s, st: st, sess: old, dir: home}
+	}
 	agent := &core.Agent{ID: "agt_g", Name: "main", Model: "fake-1", Provider: "fake",
 		Runtime: core.RuntimeFreehand, Execution: core.DefaultExecutionConfig(), Version: 1, CreatedAt: now, UpdatedAt: now}
 	if err := st.CreateAgent(ctx, agent); err != nil {
@@ -248,25 +262,165 @@ func TestGoalFlowMidRunMutations(t *testing.T) {
 	}
 }
 
-// Text alone never moves a phase: five text-only attempts fail the run
-// (resumably) still at clarify.
-func TestGoalFlowTextNeverTransitions(t *testing.T) {
+// answer waits for the run's pending give-up question and answers it.
+func (f *flowServer) answer(t *testing.T, runID, answer string) {
+	t.Helper()
+	ctx := context.Background()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		r, _ := f.s.Workflows().Get(runID)
+		if n := len(r.PhaseTasks); n > 0 {
+			aprs, _ := f.st.ListApprovals(ctx, r.PhaseTasks[n-1], string(core.ApprovalPending))
+			for _, a := range aprs {
+				if a.Kind == core.ApprovalKindQuestion && len(a.Questions) == 1 && a.Questions[0].Header == "Goal-flow" {
+					if err := f.st.AnswerApproval(ctx, a.ID, map[string]string{a.Questions[0].Question: answer}, "test", core.Now()); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no give-up question was asked")
+}
+
+// S5: a text-only model. Five idle attempts bring the give-up question;
+// Keep trying gives a fresh budget; Stop fails the run (resumable); Resume
+// starts the phase again, and a model that finally calls the tool finishes.
+func TestGoalFlowTextOnlyGiveUp(t *testing.T) {
 	var steps []model.ScriptStep
-	for i := 0; i < goalflow.MaxAttempts; i++ {
+	for i := 0; i < 2*goalflow.MaxAttempts; i++ {
 		steps = append(steps, model.ScriptStep{Phase: "clarify", Text: "done"})
 	}
+	steps = append(steps,
+		step("clarify", tc("complete_clarification", map[string]any{"notes": "none needed"})),
+		step("decide_goals", tc("finalize_goals", map[string]any{"goals": []string{"one"}})),
+		implemented("a"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "ok", "files": []string{}})))
 	f := newFlowServer(t, model.NewScript(steps...), true)
 	run, err := f.s.Workflows().Start(context.Background(), f.sess.ID, goalflow.Name, "something", workflow.StartOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.answer(t, run.ID, goalflow.GiveUpKeep)
+	f.answer(t, run.ID, goalflow.GiveUpStop)
 	failed := f.wait(t, run.ID, core.WorkflowFailed)
-	if failed.Phase != "clarify" || failed.PauseReason != "gave_up" || len(failed.PhaseTasks) != goalflow.MaxAttempts {
+	if failed.Phase != "clarify" || failed.PauseReason != "gave_up" || len(failed.PhaseTasks) != 2*goalflow.MaxAttempts {
 		t.Fatalf("%+v", failed)
 	}
+	c := f.context(t, failed)
+	if !strings.Contains(c.FailReason, "clarify phase ended 5 times without calling complete_clarification()") {
+		t.Fatalf("reason %q", c.FailReason)
+	}
 	task, _ := f.st.GetTask(context.Background(), failed.PhaseTasks[1])
-	if !strings.Contains(task.Input, "attempt 2 of 5") {
+	if !strings.Contains(task.Input, "retry 2 of 5") {
 		t.Fatalf("retry input %q", task.Input)
+	}
+	if _, err := f.s.Workflows().Resume(context.Background(), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.wait(t, run.ID, core.WorkflowCompleted)
+}
+
+var goalIDPattern = regexp.MustCompile(`\[(gol_[a-z0-9]+)\]`)
+
+// goalIDs are the goal ids of the newest goal list a request shows.
+func goalIDs(req model.Request) []string {
+	for i := len(req.Messages) - 1; i >= 0; i-- {
+		if m := goalIDPattern.FindAllStringSubmatch(req.Messages[i].Content, -1); len(m) > 0 {
+			var out []string
+			for _, x := range m {
+				out = append(out, x[1])
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// S4 in a real run: the model postpones the second goal (applied at once)
+// and skips the active one (the turn ends, applied once); then the third
+// goal runs, and the postponed one last.
+func TestGoalFlowControlsRun(t *testing.T) {
+	script := model.NewScript(
+		model.ScriptStep{Phase: "implement_goal", Calls: func(req model.Request) []model.ToolCall {
+			ids := goalIDs(req)
+			return []model.ToolCall{
+				tc("postpone_goal", map[string]any{"goal_id": ids[1], "reason": "needs the third first"}),
+				tc("skip_goal", map[string]any{"goal_id": ids[0], "reason": "already done upstream"}),
+				tc("bash", map[string]any{"command": "echo never"}),
+			}
+		}},
+		implemented("third"), verified(true),
+		implemented("second"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "one skipped", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	run, err := f.s.Workflows().Start(context.Background(), f.sess.ID, goalflow.Name, "three goals", workflow.StartOptions{Goals: []string{"first", "second", "third"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	c := f.context(t, done)
+	st := map[string]goalflow.GoalStatus{}
+	for _, g := range c.Goals.Goals {
+		st[g.Text] = g.Status
+	}
+	if st["first"] != goalflow.GoalSkipped || st["second"] != goalflow.GoalVerified || st["third"] != goalflow.GoalVerified {
+		t.Fatalf("statuses %v", st)
+	}
+	if c.Goals.Goals[1].ImplementationSummary != "second" || c.Goals.Goals[2].ImplementationSummary != "third" {
+		t.Fatal("order wrong")
+	}
+	var ops []string
+	for _, r := range c.Goals.Receipts {
+		ops = append(ops, r.Operation)
+	}
+	if got := strings.Join(ops, ","); !strings.Contains(got, "postpone,skip_requested,skip,") {
+		t.Fatalf("receipts %s", got)
+	}
+	// The skip ended the turn: the bash call after it was not run.
+	if done.PhaseTasks == nil || len(done.PhaseTasks) != 6 {
+		t.Fatalf("%d phase tasks", len(done.PhaseTasks))
+	}
+}
+
+// S9: the daemon stops mid-implement and a new one starts on the same file
+// store: the run resumes unattended, with no attempt counted for the stop.
+func TestGoalFlowDaemonRestart(t *testing.T) {
+	home := t.TempDir()
+	state := filepath.Join(home, "state.json")
+	first := model.NewScript(model.ScriptStep{Phase: "implement_goal", Block: true})
+	a := newFlowServerAt(t, first, true, home, state)
+	run, err := a.s.Workflows().Start(context.Background(), a.sess.ID, goalflow.Name, "one goal", workflow.StartOptions{Goals: []string{"only"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for len(first.Requests()) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the phase never started")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := a.s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second := model.NewScript(implemented("only"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "ok", "files": []string{}})))
+	b := newFlowServerAt(t, second, true, home, state)
+	done := b.wait(t, run.ID, core.WorkflowCompleted)
+	if len(done.PhaseTasks) != 4 {
+		t.Fatalf("phase tasks %v", done.PhaseTasks)
+	}
+	c := b.context(t, done)
+	if c.Goals.Goals[0].Attempts != 1 {
+		t.Fatalf("attempts %d", c.Goals.Goals[0].Attempts)
+	}
+	first4, _ := b.st.GetTask(context.Background(), done.PhaseTasks[0])
+	if first4.State == core.TaskCompleted {
+		t.Fatal("the interrupted phase task claims completion")
 	}
 }
 

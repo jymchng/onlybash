@@ -234,3 +234,8 @@ metadata carries `workflow_run_id`, `workflow_phase` and `workflow_attempt`.
 A `task.completed` that a turn-ending tool produced names it in
 `ended_by_tool`. The `workflow.*` and `goal.*` events and routes arrive with
 PRD-024 (goal-flow wave 3).
+
+Runs are stored (`workflow_runs` in Postgres) and claimed by one daemon at a
+time. The claim is the run's `owner` with a `lease_expiry` that the owner
+renews. Servers sharing a database take over a run only after its lease
+lapses (PRD-022).

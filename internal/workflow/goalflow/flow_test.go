@@ -122,6 +122,9 @@ func TestClarifyRejectsAndRecordsOnce(t *testing.T) {
 	if d, isErr := call(t, cc, map[string]any{"notes": "again"}); !isErr || d["error_code"] != "transition_already_recorded" {
 		t.Fatalf("second: %v", d)
 	}
+	if f.Phase() != "decide_goals" {
+		t.Fatalf("the tool did not move the phase: %s", f.Phase())
+	}
 	v, err := f.After(completed("t1"))
 	if err != nil || v != (workflow.Verdict{}) || f.Phase() != "decide_goals" {
 		t.Fatalf("after: %v %v %s", v, err, f.Phase())
@@ -230,9 +233,7 @@ func TestPersistFailureRollsBackExactly(t *testing.T) {
 func TestMutationRefusedOutsideGoalPhases(t *testing.T) {
 	f := newFlow(t, workflow.StartOptions{Goals: []string{"a"}})
 	ag := tool(t, spec(t, f).Tools, "append_goal")
-	f.mu.Lock()
 	f.c.State = Summarize
-	f.mu.Unlock()
 	if d, isErr := call(t, ag, map[string]any{"goal": "x"}); !isErr || d["error_code"] != "goal_mutation_unavailable_phase" {
 		t.Fatalf("%v", d)
 	}
@@ -246,6 +247,9 @@ func TestVerifyAndCompleteWorkflow(t *testing.T) {
 	}
 	if d, isErr := call(t, gi, map[string]any{"summary": "s", "files": make([]string, 0)}); isErr || d["attempts"] != 1 {
 		t.Fatalf("%v", d)
+	}
+	if f.Phase() != "verify_goal" {
+		t.Fatal("goal_implemented did not move the phase")
 	}
 	_, _ = f.After(completed("t"))
 	vs := spec(t, f)
@@ -265,44 +269,94 @@ func TestVerifyAndCompleteWorkflow(t *testing.T) {
 		t.Fatalf("retry input %q", is.Input)
 	}
 	// Summarize with an unresolved goal is refused.
-	f.mu.Lock()
 	f.c.State = Summarize
-	f.mu.Unlock()
 	cw := tool(t, f.tools(Summarize), "complete_workflow")
 	if d, isErr := call(t, cw, map[string]any{"summary": "s", "files": []string{}}); !isErr || d["error_code"] != "pending_goals" {
 		t.Fatalf("%v", d)
 	}
 }
 
-func TestTextNeverMovesAndAttemptsBound(t *testing.T) {
+func TestAttemptsIdleWorkingAndGiveUp(t *testing.T) {
 	f := newFlow(t, workflow.StartOptions{})
-	for i := 2; i <= MaxAttempts; i++ {
-		if v, _ := f.After(completed("t")); v != (workflow.Verdict{}) || f.Phase() != "clarify" || f.Attempt() != i {
-			t.Fatalf("attempt %d: %v %s %d", i, v, f.Phase(), f.Attempt())
+	for i := 1; i < MaxAttempts; i++ {
+		if v, _ := f.After(completed("t")); v != (workflow.Verdict{}) || f.Phase() != "clarify" || f.Attempt() != i+1 {
+			t.Fatalf("idle %d: %+v %s %d", i, v, f.Phase(), f.Attempt())
 		}
-		if s := spec(t, f); !strings.Contains(s.Input, fmt.Sprintf("attempt %d of %d", i, MaxAttempts)) {
-			t.Fatalf("reminder %q", s.Input)
+		if s := spec(t, f); !strings.Contains(s.Input, fmt.Sprintf("You have not called complete_clarification(notes) (retry %d of %d)", i+1, MaxAttempts)) {
+			t.Fatalf("idle reminder %q", s.Input)
 		}
 	}
-	if v, _ := f.After(completed("t")); v.Fail != "gave_up" || f.Phase() != "clarify" {
-		t.Fatalf("give up: %v", v)
+	v, _ := f.After(completed("t"))
+	if v.Ask == nil || !strings.Contains(v.Ask.Question, "clarify phase ended 5 times without calling complete_clarification()") {
+		t.Fatalf("give up: %+v", v)
+	}
+	for _, o := range v.Ask.Options {
+		if o.Label == GiveUpSkip {
+			t.Fatal("Skip this goal offered in clarify")
+		}
+	}
+	// Keep trying: a fresh budget, up to MaxContinues times.
+	for c := 1; c <= MaxContinues; c++ {
+		if v, _ := f.Decide(GiveUpKeep); v != (workflow.Verdict{}) || f.Attempt() != 1 || f.c.Attempts.Continues != c {
+			t.Fatalf("keep %d: %+v", c, v)
+		}
+		for i := 0; i < MaxAttempts-1; i++ {
+			_, _ = f.After(completed("t"))
+		}
+		v, _ = f.After(completed("t"))
+		if c < MaxContinues && v.Ask == nil {
+			t.Fatalf("continue %d: no question", c)
+		}
+	}
+	if v.Fail != "gave_up" || v.Ask != nil {
+		t.Fatalf("after %d continues: %+v", MaxContinues, v)
+	}
+	if !strings.Contains(f.c.FailReason, "ended 5 times") {
+		t.Fatalf("reason %q", f.c.FailReason)
 	}
 	f.Resumed()
-	if f.Attempt() != 1 || f.Context().FailReason != "" {
-		t.Fatal("resume does not restart the attempts")
+	if f.Attempt() != 1 || f.c.FailReason != "" {
+		t.Fatal("resume does not give a fresh budget")
 	}
-	// Cancelled: pause, no attempt; max turns counts; other failures pause.
-	if v, _ := f.After(workflow.PhaseOutcome{State: core.TaskCancelled}); v.Pause != "cancelled" || f.Attempt() != 1 {
+	// Working attempts have their own, larger budget and reminder.
+	w := newFlow(t, workflow.StartOptions{Goals: []string{"a"}})
+	worked := workflow.PhaseOutcome{State: core.TaskFailed, Error: "max turns reached: 25/25", ToolsRan: 7}
+	for i := 1; i < 3*MaxAttempts; i++ {
+		if v, _ := w.After(worked); v != (workflow.Verdict{}) {
+			t.Fatalf("working %d: %+v", i, v)
+		}
+	}
+	if s := spec(t, w); !strings.Contains(s.Input, "Continue the work (continuing, 15 of 15)") {
+		t.Fatalf("working reminder %q", s.Input)
+	}
+	if w.c.Attempts.Idle != 0 {
+		t.Fatal("working attempts used the idle budget")
+	}
+	v, _ = w.After(worked)
+	if v.Ask == nil || !strings.Contains(v.Ask.Question, "kept working for 15 attempts") {
+		t.Fatalf("working give up %+v", v)
+	}
+	// Skip this goal: the active goal is skipped and the run goes on.
+	if v, err := w.Decide(GiveUpSkip); err != nil || v != (workflow.Verdict{}) || w.Phase() != "summarize" || w.c.Goals.Goals[0].Status != GoalSkipped {
+		t.Fatalf("skip: %+v %v %s", v, err, w.Phase())
+	}
+	// Other outcomes.
+	o := newFlow(t, workflow.StartOptions{})
+	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskCancelled}); v.Pause != "cancelled" || o.Attempt() != 1 {
 		t.Fatalf("cancel %v", v)
 	}
-	if v, _ := f.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "max turns reached: 10/10"}); v != (workflow.Verdict{}) || f.Attempt() != 2 {
-		t.Fatalf("max turns %v", v)
+	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "provider: 429 rate limit"}); v.Pause != "rate_limited" || o.Attempt() != 1 {
+		t.Fatalf("rate limit %v", v)
 	}
-	if v, _ := f.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "provider down"}); v.Pause != "error" {
-		t.Fatalf("error %v", v)
+	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "provider down", ToolsRan: 3}); v != (workflow.Verdict{}) || o.c.Attempts.Idle != 1 || o.c.Attempts.LastError != "provider down" {
+		t.Fatalf("failure counts idle: %v %+v", v, o.c.Attempts)
 	}
-	if v, _ := f.After(workflow.PhaseOutcome{State: core.TaskCompleted, Person: true}); v != (workflow.Verdict{}) || f.Attempt() != 2 {
+	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskCompleted, Person: true}); v != (workflow.Verdict{}) || o.Attempt() != 2 {
 		t.Fatalf("person %v", v)
+	}
+	// Any other answer stops.
+	if v, _ := o.Decide("something else"); v.Fail != "gave_up" {
+		t.Fatalf("other answer %v", v)
 	}
 }
 
@@ -409,7 +463,12 @@ func TestConcurrentMutations(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		wg.Add(2)
 		go func(i int) { defer wg.Done(); call(t, ag, map[string]any{"goal": fmt.Sprint("m", i)}) }(i)
-		go func(i int) { defer wg.Done(); _, _ = f.AddGoal(fmt.Sprint("p", i), nil, nil) }(i)
+		go func(i int) {
+			defer wg.Done()
+			f.lk.Lock() // person mutations run under the run lock (Driver.WithRun)
+			defer f.lk.Unlock()
+			_, _ = f.AddGoal(fmt.Sprint("p", i), nil, nil)
+		}(i)
 	}
 	wg.Wait()
 	c := f.Context()

@@ -35,20 +35,24 @@ type memorySnapshot struct {
 	EventSeq    map[string]int64   `json:"event_seq"`
 	Artifacts   []*core.Artifact   `json:"artifacts"`
 	Checkpoints []*core.Checkpoint `json:"checkpoints"`
+	// WorkflowRuns are kept as they were: the workflow driver decides how
+	// a run that was running continues (PRD-022).
+	WorkflowRuns []*core.WorkflowRun `json:"workflow_runs,omitempty"`
 }
 
 // rawSnapshot is the encoded form built from cached per-record JSON. It
 // marshals to exactly the memorySnapshot layout.
 type rawSnapshot struct {
-	Version     int               `json:"version"`
-	SavedAt     time.Time         `json:"saved_at"`
-	Agents      []json.RawMessage `json:"agents"`
-	Sessions    []json.RawMessage `json:"sessions"`
-	Tasks       []json.RawMessage `json:"tasks"`
-	Events      []json.RawMessage `json:"events"`
-	EventSeq    map[string]int64  `json:"event_seq"`
-	Artifacts   []json.RawMessage `json:"artifacts"`
-	Checkpoints []json.RawMessage `json:"checkpoints"`
+	Version      int               `json:"version"`
+	SavedAt      time.Time         `json:"saved_at"`
+	Agents       []json.RawMessage `json:"agents"`
+	Sessions     []json.RawMessage `json:"sessions"`
+	Tasks        []json.RawMessage `json:"tasks"`
+	Events       []json.RawMessage `json:"events"`
+	EventSeq     map[string]int64  `json:"event_seq"`
+	Artifacts    []json.RawMessage `json:"artifacts"`
+	Checkpoints  []json.RawMessage `json:"checkpoints"`
+	WorkflowRuns []json.RawMessage `json:"workflow_runs,omitempty"`
 }
 
 // interruptedError is the error of a task that was running when the daemon
@@ -119,6 +123,9 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, c := range snap.Checkpoints {
 		m.checkpoints[c.ID] = c
 	}
+	for _, r := range snap.WorkflowRuns {
+		m.workflowRuns[r.ID] = r
+	}
 	m.rebuildIndexesLocked()
 	m.encodeCache = make(map[string]json.RawMessage)
 	m.saved = m.fingerprintLocked()
@@ -127,7 +134,10 @@ func (m *Memory) restore(snap *memorySnapshot) {
 // fingerprintLocked changes whenever a record is added or updated (every
 // update bumps a Version or appends an event). Hold mu.
 func (m *Memory) fingerprintLocked() string {
-	var tv, sv, av int64
+	var tv, sv, av, wv int64
+	for _, r := range m.workflowRuns {
+		wv += r.Version
+	}
 	for _, t := range m.tasks {
 		tv += t.Version
 	}
@@ -137,7 +147,7 @@ func (m *Memory) fingerprintLocked() string {
 	for _, a := range m.agents {
 		av += a.Version
 	}
-	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), len(m.events), len(m.artifacts), len(m.checkpoints), tv, sv, av)
+	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), len(m.events), len(m.artifacts), len(m.checkpoints), tv, sv, av, len(m.workflowRuns), wv)
 }
 
 // Save writes the store to its file if it changed since the last save. A
@@ -188,6 +198,10 @@ func (m *Memory) Save() error {
 	checkpoints := make([]*core.Checkpoint, 0, len(m.checkpoints))
 	for _, c := range m.checkpoints {
 		checkpoints = append(checkpoints, c)
+	}
+	runs := make([]*core.WorkflowRun, 0, len(m.workflowRuns))
+	for _, r := range m.workflowRuns {
+		runs = append(runs, r)
 	}
 	eventSeq := make(map[string]int64, len(m.eventSeq))
 	for k, v := range m.eventSeq {
@@ -300,6 +314,18 @@ func (m *Memory) Save() error {
 		raws = append(raws, raw)
 	}
 	writeArray("checkpoints", raws)
+	if len(runs) > 0 {
+		raws = raws[:0]
+		for _, r := range runs {
+			raw, e := enc("w:"+r.ID+":"+itoa(r.Version), r)
+			if e != nil {
+				m.encodeMu.Unlock()
+				return e
+			}
+			raws = append(raws, raw)
+		}
+		writeArray("workflow_runs", raws)
+	}
 	buf.WriteByte('}')
 	m.encodeCache = next
 	m.encodeMu.Unlock()
