@@ -1014,3 +1014,60 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - A fabric mirror has no `attach` / `logs` / `rm --on-host` through the fabric; on a shared store the session's own id works.
   - Results over 64 KiB are truncated, not stored as an artifact.
   - `/goal-flow` (017–027) has not started.
+
+### 2026-12-20 — P124: runtime error feedback (investigation)
+
+- Created isolated worktree `.local/worktrees/error-feedback` on `fix/runtime-error-feedback`, based on `dev` (`ff998bd`); main checkout changes left untouched.
+- Read architecture, protocol, API and TUI contracts.
+- Live `task.failed` handling (`internal/tui/app.go`) stops running, closes the stream, renders the error and pauses the goal. `pauseGoalAfterFailure` recognizes HTTP 429 and usage_limit_reached but gives the same immediate retry advice for both quota exhaustion and transient rate limiting.
+- Still investigating stream termination and session replay: no reproducer or fix yet. Auto mode refused the next read-only inspection command; waiting for permission to continue that inspection.
+- Validation and PR not yet performed.
+
+#### P124 investigation results
+
+- Parallel read-only subagents completed the TUI and provider investigations (P125).
+- Confirmed source-level reproducer: `internal/tui/app.go` `readStream` returns a nil error immediately when `Events` is closed, even when `Errs` holds a buffered transport error. Both channels are exported on `client.EventStream`, so this is deterministically testable with closed Events and a buffered error.
+- Confirmed false-success path: `streamEndMsg` with nil error while running calls `finishTurn(nil, nil, nil)`; absent output defaults to "task completed" despite no terminal event. Regression should require an explicit stream diagnostic rather than success.
+- Confirmed diagnostic-loss path: `internal/model/codex.go` SSE error handling reads only top-level message or response. A nested error object containing usage_limit_reached and a message becomes "chatgpt: " with no explanation.
+- Existing baseline PASS: `GOPATH=/root/golang_projects/onlybash/.local/go GOCACHE=/root/golang_projects/onlybash/.local/go-build go test ./internal/tui -run '^TestGoalTerminalFailure$' -count=1`. Default Go invocation failed because HOME/GOPATH were unset; workspace-local caches resolve it.
+- No production fix yet. Attempts to add/run focused reproducer tests and several further reads were refused by auto mode. No test file was created by the refused command. Executable reproduction and fixes require permission approval or a mode change; source-level reproduction is established above.
+
+#### P124 executable reproduction (permissions unblocked)
+
+- Added `internal/tui/error_feedback_test.go` with two regression tests; both FAIL against the unchanged production implementation:
+  - `TestReadStreamPreservesBufferedErrorAfterEventsClose`: `readStream = (<nil>, true); want terminal error connection reset by peer`.
+  - `TestStreamEndWithoutTerminalEventIsNotSuccess`: unconfirmed end renders `● task completed` instead of a stream diagnostic.
+- Command: `GOPATH=/root/golang_projects/onlybash/.local/go GOCACHE=/root/golang_projects/onlybash/.local/go-build go test ./internal/tui -run '^(TestReadStreamPreservesBufferedErrorAfterEventsClose|TestStreamEndWithoutTerminalEventIsNotSuccess)$' -count=1` (exit 1, expected reproducer failures).
+- Provider subagent is adding the quota-diagnostic reproducer independently. These failing tests are intentional intermediate reproduction, not a completed fix; they must pass before committing the work.
+
+#### P124 executable reproduction (permissions unblocked)
+
+- User explicitly approved local development and then confirmed "Unblocked"; test creation/execution now works.
+- Added `internal/tui/error_feedback_test.go`. Both focused tests fail against unchanged production code:
+  - `TestReadStreamPreservesBufferedErrorAfterEventsClose`: actual `(nil, true)`, expected `connection reset by peer`.
+  - `TestStreamEndWithoutTerminalEventIsNotSuccess`: actual transcript contains `● task completed` with no terminal event.
+- Command: `GOPATH=/root/golang_projects/onlybash/.local/go GOCACHE=/root/golang_projects/onlybash/.local/go-build go test ./internal/tui -run '^(TestReadStreamPreservesBufferedErrorAfterEventsClose|TestStreamEndWithoutTerminalEventIsNotSuccess)$' -count=1` (expected FAIL; exit 1). These tests remain to turn green in goal 2, not deleted or weakened.
+- Channel lifecycle confirmed: `client.EventStream.pump` buffers errors before closing Errs then Events; the error-loss reproducer represents the real producer's shutdown sequence.
+- Provider subagent added `internal/model/codex_test.go` `TestCodexStreamNestedUsageLimitDiagnostic`; expected FAIL against unchanged production code: got `"chatgpt: "`, wanted `usage_limit_reached` and `"You've hit your usage limit. Try again later."` (`go test ./internal/model -run '^TestCodexStreamNestedUsageLimitDiagnostic$' -count=1` with the same caches). No production fixes yet.
+
+- Provider executable reproduction: `go test ./internal/model -run 'TestCodex(NestedSSEUsageLimitDiagnostic|HTTP429UsageLimitCurrentClassification)$' -count=1 -v` (same workspace caches), exit 1. Nested SSE quota error becomes `chatgpt: `, losing `usage_limit_reached` and the reset-time message; `response.failed` nested response and HTTP 429 diagnostic controls pass. Tests are in `internal/model/codex_error_feedback_test.go`; a direct parser regression also exists in `codex_test.go`.
+- HTTP 429 itself preserves the upstream type/message in `codexHTTPError` and is not transient-retried; the TUI nevertheless describes quota exhaustion as a temporary rate limit and advises immediate resend. The original interaction's exact timing has not been replayed against a live provider; the identified failure mechanisms now have local network-independent reproducers.
+- Investigation goal complete; next goal must fix the deliberately failing regressions before final validation/commit.
+
+#### P124 implementation
+
+- Fixed stream consumption to drain buffered events and retain the terminal error after Events closes. A stream end without a terminal event now reports a disconnect and explains that the task may still run; it never invents success.
+- Failed/cancelled turns retain partial answer text before the terminal block, and empty task failures have a useful fallback diagnostic.
+- Parallel work preserves nested ChatGPT SSE error diagnostics, distinguishes exhausted quota from temporary throttling (with or without a goal), and settles replay from failed/cancelled snapshots when terminal events are absent.
+- Focused stream/failure regression tests PASS after using a real viewport for rendered error assertions; lazy error markers in history are not the rendered text.
+- Updated TUI guide, API/protocol transport semantics, changelog, answer record and user-facing troubleshooting guide. No route, schema or AMP envelope change.
+- Full validation and PR remain for goal 3.
+- Integrated validation PASS: `go test ./internal/model ./internal/tui -count=1` with workspace-local caches (model 2.192s, TUI 8.167s). `git diff --check` clean. Full build/vet/race suite is still pending for goal 3.
+
+#### P124 final validation and publication
+
+- Full `go build ./...`, `go vet ./...`, and `go test -race ./... -count=1` PASS across all packages before final review.
+- Independent final review found a top-level SSE quota code lost when a message was also present; fixed by retaining the whole event when a top-level code exists. Added that regression plus clean channel closure and Errs-closes-before-Events tests. Re-running the full suite on this final code.
+- GitHub authentication works with `HOME=/root` (the shell environment otherwise has HOME unset). No existing PR for this branch. Publication pending final checks.
+- Final code PASS: `go build ./... && go vet ./... && go test -race ./... -count=1` (all packages; server 54.804s, TUI 19.892s). `git diff --check` clean. No live paid-provider call required; HTTP/SSE reproducers use local test servers.
+- Ready to commit and push `fix/runtime-error-feedback` and open the PR against `dev`.

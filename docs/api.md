@@ -175,6 +175,8 @@ GET /v1/tasks/tsk_parent/subagents
 → 200 {"subagents":[{"task_id":"tsk_child","parent_task_id":"tsk_parent","agent_id":"agt_child","state":"RUNNING","input":"research X"}]}
 ```
 
+The event stream closing does not itself mean a task completed. Clients must observe a terminal event or check the task state; a disconnected task can still be running. Provider failure diagnostics appear in `task.failed` and the task's `error` field.
+
 Submission accepts `Idempotency-Key`; replaying it returns the original task.
 
 `metadata.project_dir` (an absolute directory) names the project the task works
