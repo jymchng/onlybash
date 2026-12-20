@@ -1,0 +1,40 @@
+❯ Goal 1 of 3: Inspect calc.py and repository conventions to confirm the
+  existing add function and test setup.
+
+  Prior attempts for this goal: 0
+
+  Goal list (revision 1):
+  1. [gol_mxvkmzhpbda0d11ee0165f3b] [active] Inspect calc.py and repository
+  conventions to confirm the existing add function and test setup.
+  2. [gol_mxvkmzhpf7ac106496239810] [pending] Add subtract(a, b) to calc.py and
+  create a small test_calc.py that tests add and subtract using unittest.
+  3. [gol_mxvkmzhpefa6fdbd4ccf8bb3] [pending] Run python3 -m unittest and verify
+  both operations pass.
+  goals: 1 active, 2 pending
+
+❯ [goal-flow] You have not called goal_implemented(summary, files) (retry 2 of
+  5). If the work is done, call it now; if it is not, continue the work and call
+  it when it is. Text such as "done" does not change the phase.
+
+❯ [goal-flow] You have not called goal_implemented(summary, files) (retry 3 of
+  5). If the work is done, call it now; if it is not, continue the work and call
+  it when it is. Text such as "done" does not change the phase.
+
+❯ [goal-flow] You have not called goal_implemented(summary, files) (retry 4 of
+  5). If the work is done, call it now; if it is not, continue the work and call
+  it when it is. Text such as "done" does not change the phase.
+
+❯ [goal-flow] You have not called goal_implemented(summary, files) (retry 5 of
+  5). If the work is done, call it now; if it is not, continue the work and call
+  it when it is. Text such as "done" does not change the phase.
+
+◆ This session has a failed goal-flow (implement · goal 1 of 3). /goal-flow resume to continue.
+
+❯ /goal-flow resume
+  ⎿  workflow run not found (not_found)
+                                                    ◆ goal-flow · stopped · implement · goal 1/3 · driven by the daemon
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+

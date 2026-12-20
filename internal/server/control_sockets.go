@@ -192,8 +192,16 @@ func (cs *controlSockets) handle(ctx context.Context, sessionID string, req ctls
 		return cs.status(ctx, sessionID)
 	case "send":
 		return cs.send(ctx, sessionID, req)
+	case "workflow":
+		resp := ctlsock.Response{OK: true, SessionID: sessionID}
+		if d := cs.srv.workflows; d != nil {
+			if run, err := d.Active(sessionID); err == nil && run != nil {
+				resp.Workflow = workflowStatus(run)
+			}
+		}
+		return resp
 	default:
-		return ctlsock.Response{SessionID: sessionID, Error: fmt.Sprintf("unknown op %q (want send, status or ping)", req.Op)}
+		return ctlsock.Response{SessionID: sessionID, Error: fmt.Sprintf("unknown op %q (want send, status, workflow or ping)", req.Op)}
 	}
 }
 

@@ -498,3 +498,71 @@ func TestDriverShutdownAndResume(t *testing.T) {
 		t.Fatalf("a clean stop counted an attempt: %+v", done)
 	}
 }
+
+// A paused (or failed) run is released by a clean stop, so the next daemon
+// adopts it at once and Resume works there (found in the live run: the
+// old lease was still live and Resume answered not found).
+func TestDriverShutdownReleasesPausedRuns(t *testing.T) {
+	st := store.NewMemory()
+	h1 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d1 := workflow.NewDriver(h1, workflow.Options{Store: st, Owner: "a", RenewEvery: -1, PollEvery: time.Hour})
+	h1.d = d1
+	run, _ := d1.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	if _, err := d1.Pause(context.Background(), run.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	d1.Shutdown()
+	r, _ := st.GetWorkflowRun(context.Background(), run.ID)
+	if r.State != core.WorkflowPaused || r.PauseReason != "person" || r.Owner != "" {
+		t.Fatalf("after shutdown %+v", r)
+	}
+	h2 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d2 := workflow.NewDriver(h2, workflow.Options{Store: st, Owner: "b", RenewEvery: -1, PollEvery: time.Hour})
+	h2.d = d2
+	defer d2.Close()
+	if n, _ := d2.Recover(context.Background()); n != 1 {
+		t.Fatalf("recovered %d", n)
+	}
+	if got, _ := d2.Get(run.ID); got.State != core.WorkflowPaused {
+		t.Fatalf("a person's pause was undone: %+v", got)
+	}
+	if _, err := d2.Resume(context.Background(), run.ID); err != nil {
+		t.Fatalf("resume on the next daemon: %v", err)
+	}
+}
+
+// A daemon that is already up takes over a crashed daemon's run once its
+// lease lapses, without a restart of its own.
+func TestDriverPeriodicTakeover(t *testing.T) {
+	st := store.NewMemory()
+	clock := time.Now()
+	var mu sync.Mutex
+	now := func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }
+	h1 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d1 := workflow.NewDriver(h1, workflow.Options{Store: st, Owner: "a", RenewEvery: -1, PollEvery: time.Hour, Clock: now})
+	h1.d = d1
+	run, _ := d1.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	_, _ = d1.Pause(context.Background(), run.ID, "")
+	d1.Close() // a crash: the claim stays
+	h2 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d2 := workflow.NewDriver(h2, workflow.Options{Store: st, Owner: "b", RenewEvery: 5 * time.Millisecond, PollEvery: time.Hour, Clock: now})
+	h2.d = d2
+	defer d2.Close()
+	time.Sleep(30 * time.Millisecond)
+	if _, err := d2.Resume(context.Background(), run.ID); err == nil {
+		t.Fatal("took over a live claim")
+	}
+	mu.Lock()
+	clock = clock.Add(time.Minute)
+	mu.Unlock()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := d2.Resume(context.Background(), run.ID); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("never took the lapsed run over")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

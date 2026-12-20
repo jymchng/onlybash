@@ -46,7 +46,7 @@ func (m model) checkInbox() tea.Cmd {
 			// A turn a message started is shown while it runs, and also when
 			// it ended between two polls (a quick answer): its stream
 			// replays. Older ones (before this terminal opened) are history.
-			if !known[t.ID] && t.Metadata["message_from"] != "" && (!t.State.Terminal() || t.CreatedAt.After(since)) {
+			if !known[t.ID] && (t.Metadata["message_from"] != "" || t.Metadata[core.MetaWorkflowRunID] != "") && (!t.State.Terminal() || t.CreatedAt.After(since)) {
 				return inboxMsg{task: t}
 			}
 		}
@@ -64,7 +64,9 @@ func (m *model) applyInbox(t *core.Task) tea.Cmd {
 			return nil
 		}
 	}
-	m.addPrompt(t.Input)
+	if t.Metadata[core.MetaWorkflowRunID] == "" {
+		m.addPrompt(t.Input) // a phase task's header row stands for its prompt
+	}
 	m.startTurn()
 	m.autoTurn = true
 	m.taskID = t.ID

@@ -185,3 +185,17 @@ func TestRestoreRefusesMisplacedRequest(t *testing.T) {
 		t.Fatal("accepted a request in summarize")
 	}
 }
+
+// Every tool schema is a valid JSON Schema object: "required" is an array,
+// never null (the live run's gateway refused list_goals for it).
+func TestToolSchemasRequiredIsArray(t *testing.T) {
+	f := newFlow(t, workflow.StartOptions{Goals: []string{"a"}})
+	for _, s := range []State{Clarify, DecideGoals, ImplementGoal, VerifyGoal, Summarize} {
+		for _, tt := range f.tools(s) {
+			raw, _ := json.Marshal(tt.Schema.Parameters)
+			if strings.Contains(string(raw), `"required":null`) {
+				t.Errorf("%s: %s", tt.Schema.Name, raw)
+			}
+		}
+	}
+}

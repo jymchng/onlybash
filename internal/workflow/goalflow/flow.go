@@ -37,6 +37,10 @@ type AttemptState struct {
 	LastError  string `json:"last_error,omitempty"`
 }
 
+// MetaGoal labels a goal phase's task with the active goal's position,
+// "3/7" (1-based, of the goals not deleted).
+const MetaGoal = "workflow_goal"
+
 // ContextVersion is the codec version of Context (022).
 const ContextVersion = 1
 
@@ -248,6 +252,10 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 	}
 	if info.plan {
 		spec.ModeCeiling = core.PermPlan
+	}
+	if g := f.c.Goals.Active(); g != nil && (s == ImplementGoal || s == VerifyGoal) {
+		// For clients: the agents hub row's "goal 3/7".
+		spec.Labels = map[string]string{MetaGoal: fmt.Sprintf("%d/%d", f.c.Goals.position(g.ID), f.c.Goals.Live())}
 	}
 	if a := f.c.Attempts; a.Idle+a.Working > 0 {
 		spec.Input = reminder(s, a)

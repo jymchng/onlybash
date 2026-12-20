@@ -123,6 +123,9 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 		h.Directory = t.Metadata["project_dir"]
 		// ListTasks is oldest-first, so the last task seen is the newest.
 		h.TaskID, h.State, h.Brief, h.Error = t.ID, t.State, previewOneLine(t.Input), t.Error
+		if t.Metadata[core.MetaWorkflowRunID] != "" {
+			h.Brief = phaseTaskBrief(t.Metadata)
+		}
 		h.Started = t.CreatedAt
 		if t.StartedAt != nil {
 			h.Started = *t.StartedAt

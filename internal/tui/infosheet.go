@@ -35,8 +35,9 @@ type infoSheet struct {
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
 func (m *model) openInfo(tab string) {
-	if tab == "Goal" {
-		m.info = &infoSheet{tabs: []string{"Goal"}}
+	if tab == "Goal" || tab == "Goals" {
+		m.info = &infoSheet{tabs: []string{tab}}
+		m.menuOpen, m.mentionOpen = false, false
 		return
 	}
 	s := &infoSheet{tabs: settingsTabs}
@@ -51,6 +52,11 @@ func (m *model) openInfo(tab string) {
 
 func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.info
+	if s.tabs[s.tab] == "Goals" {
+		if cmd, ok := m.handleGoalsKey(msg); ok {
+			return cmd
+		}
+	}
 	switch msg.String() {
 	case "q":
 		if !s.help {
@@ -87,6 +93,9 @@ func (m model) renderInfoSheet(width int) string {
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if len(s.tabs) == 1 {
 		title := s.tabs[0]
+		if title == "Goals" {
+			title = "Goal-flow"
+		}
 		if title == "Goal" && m.goal != nil {
 			b.WriteString("  " + st.bold.Render("Goal "+m.goal.status()) + "\n")
 		} else {
@@ -103,6 +112,8 @@ func (m model) renderInfoSheet(width int) string {
 	switch s.tabs[s.tab] {
 	case "Goal":
 		lines = m.goalTab(width)
+	case "Goals":
+		lines = m.goalsTab(width)
 	case "Status":
 		lines = m.statusTab()
 	case "Config":
@@ -132,6 +143,9 @@ func (m model) renderInfoSheet(width int) string {
 	hint := "←/→ to switch · esc to close"
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
+		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
+			hint = goalsHint
+		}
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()

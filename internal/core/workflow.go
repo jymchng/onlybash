@@ -73,12 +73,15 @@ type WorkflowRun struct {
 	PhaseTaskIter int             `json:"phase_task_iteration,omitempty"`
 	PhaseTasks    []string        `json:"phase_task_ids,omitempty"`
 	Context       json.RawMessage `json:"context,omitempty"`
-	Owner         string          `json:"owner,omitempty"`
-	LeaseExpiry   time.Time       `json:"lease_expiry,omitempty"`
-	Version       int64           `json:"version"`
-	CreatedAt     time.Time       `json:"created_at"`
-	UpdatedAt     time.Time       `json:"updated_at"`
-	FinishedAt    *time.Time      `json:"finished_at,omitempty"`
+	// Settings are the per-task settings the starting client sent, used by
+	// phase tasks when the session has no task to copy them from.
+	Settings    map[string]string `json:"settings,omitempty"`
+	Owner       string            `json:"owner,omitempty"`
+	LeaseExpiry time.Time         `json:"lease_expiry,omitempty"`
+	Version     int64             `json:"version"`
+	CreatedAt   time.Time         `json:"created_at"`
+	UpdatedAt   time.Time         `json:"updated_at"`
+	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
 }
 
 // Clone is a deep copy.
@@ -88,6 +91,12 @@ func (r *WorkflowRun) Clone() *WorkflowRun {
 	}
 	c := *r
 	c.PhaseTasks = append([]string(nil), r.PhaseTasks...)
+	if r.Settings != nil {
+		c.Settings = make(map[string]string, len(r.Settings))
+		for k, v := range r.Settings {
+			c.Settings[k] = v
+		}
+	}
 	c.Context = append(json.RawMessage(nil), r.Context...)
 	if r.FinishedAt != nil {
 		t := *r.FinishedAt

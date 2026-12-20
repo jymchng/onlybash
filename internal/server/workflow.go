@@ -6,32 +6,25 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
-	_ "github.com/jymchng/onlybash/internal/workflow/goalflow" // registers goal_flow
+	"github.com/jymchng/onlybash/internal/workflow/goalflow"
 )
 
 // metaModeCeiling carries a phase's permission-mode ceiling from the
 // workflow driver to the executor (PRD-018).
 const metaModeCeiling = "workflow_mode_ceiling"
 
-// goalFlowEnabled: goal-flow is experimental until its API and TUI ship
-// (PRDs 024, 025); ONLYBASH_EXPERIMENTAL_GOAL_FLOW turns the driver on.
-func goalFlowEnabled() bool {
-	return envvar.Truthy("ONLYBASH_EXPERIMENTAL_GOAL_FLOW")
-}
-
-// startWorkflows creates the workflow driver when workflows are enabled
+// startWorkflows creates the workflow driver
 // and takes over the runs no live daemon owns (022 §3).
 func (s *Server) startWorkflows(ctx context.Context) {
-	if !goalFlowEnabled() {
-		return
-	}
+	ev := &workflowEvents{s: s, last: map[string]*goalflow.Context{}}
 	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{
-		Store: s.Store,
-		Owner: s.Config.MachineID + "/" + core.NewID("drv_"),
+		Store:    s.Store,
+		Owner:    s.Config.MachineID + "/" + core.NewID("drv_"),
+		OnChange: ev.onChange,
 	})
+	s.API.SetWorkflows(workflowService{s})
 	if n, err := s.workflows.Recover(ctx); err != nil {
 		s.Logger.Warn("workflow: recover runs", "err", err)
 	} else if n > 0 {
@@ -64,6 +57,15 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	last := newestTopLevelTask(ctx, s.Store, sessionID)
 	exec := ag.Execution
 	md := map[string]string{}
+	if run, err := s.workflows.Get(meta[core.MetaWorkflowRunID]); err == nil && last == nil {
+		// A session whose first turn is the run: the starting client's
+		// settings stand in for a typed prompt's.
+		for _, k := range carriedKeys {
+			if v := run.Settings[k]; v != "" {
+				md[k] = v
+			}
+		}
+	}
 	if last != nil {
 		if last.Execution.Mode != "" {
 			exec = last.Execution
@@ -160,6 +162,17 @@ func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.
 	}
 	_ = st.AppendEvent(context.WithoutCancel(ctx), &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: taskID, SessionID: sessionID,
 		Type: "question.asked", At: core.Now(), Data: map[string]any{"approval_id": apr.ID, "questions": []core.Question{q}}})
+	// The phase task has ended, so its followers no longer read its
+	// stream: the run's own stream carries the question too (PRD-025 §6).
+	if t, err := st.GetTask(context.WithoutCancel(ctx), taskID); err == nil && t.Metadata[core.MetaWorkflowRunID] != "" {
+		runID := t.Metadata[core.MetaWorkflowRunID]
+		_ = st.AppendEvent(context.WithoutCancel(ctx), &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: runID, SessionID: sessionID,
+			Type: "question.asked", At: core.Now(), Data: map[string]any{"approval_id": apr.ID, "questions": []core.Question{q},
+				"workflow_run_id": runID, "phase_task_id": taskID}})
+		if h.s.API != nil {
+			h.s.API.PublishNotification(api.Notification{Type: "session.changed", SessionID: sessionID, TaskID: runID})
+		}
+	}
 	answers, err := waitForAnswers(ctx, st, apr.ID)
 	if err != nil {
 		if ctx.Err() != nil {

@@ -43,6 +43,7 @@ func (s *Server) mountRoutes(r chi.Router) {
 	s.mountArtifactRoutes(r)
 	s.mountFabricRoutes(r)
 	s.mountRemoteRoutes(r)
+	s.mountWorkflowRoutes(r)
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {

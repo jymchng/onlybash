@@ -1,0 +1,40 @@
+  {"type":"error","error":{"type":"invalid_request_error","message":"litellm.BadRequestError: AnthropicException -
+  {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Invalid schema for function
+  'list_goals': null is not of type \\\"array\\\".\"}}\n\nLiteLLM: model group 'gpt-6-luna' failed with the error above.
+  No fallback was attempted."}}: invalid request
+
+⟳ implement · retry 4 of 5 · the turn ended before goal_implemented was called
+
+◆ Goal 1 of 3 · Implement · Inspect calc.py and repository conventions to confirm the existing add function and test set
+
+✗ runtime: model turn 1: anthropic: status 400:
+  {"type":"error","error":{"type":"invalid_request_error","message":"litellm.BadRequestError: AnthropicException -
+  {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Invalid schema for function
+  'list_goals': null is not of type \\\"array\\\".\"}}\n\nLiteLLM: model group 'gpt-6-luna' failed with the error above.
+  No fallback was attempted."}}: invalid request
+
+⟳ implement · retry 5 of 5 · the turn ended before goal_implemented was called
+
+◆ Goal 1 of 3 · Implement · Inspect calc.py and repository conventions to confirm the existing add function and test set
+
+✗ runtime: model turn 1: anthropic: status 400:
+  {"type":"error","error":{"type":"invalid_request_error","message":"litellm.BadRequestError: AnthropicException -
+  {\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"Invalid schema for function
+  'list_goals': null is not of type \\\"array\\\".\"}}\n\nLiteLLM: model group 'gpt-6-luna' failed with the error above.
+  No fallback was attempted."}}: invalid request
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Goal-flow
+
+  goal-flow: implement phase ended 5 times without calling goal_implemented() (goals: 1 active, 2 pending). What
+  should it do?
+
+  ❯ 1. Keep trying
+       re-enter this phase with a fresh budget
+    2. Skip this goal
+       mark it skipped and go on
+    3. Stop and save the run
+       pause it; resume later
+    4. Type something else
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

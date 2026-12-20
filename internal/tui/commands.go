@@ -29,6 +29,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.compactCommand(args)
 	case "/goal":
 		return m.goalCommand(args)
+	case "/goal-flow":
+		return m.goalFlowCommand(args)
 	case "/status":
 		m.openInfo("Status")
 		return m.fetchControlSocket()

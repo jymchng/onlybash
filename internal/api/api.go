@@ -53,6 +53,8 @@ type Server struct {
 	// consuming reports whether this server consumes a session's fabric
 	// inbox (PRD-014). Optional.
 	consuming func(sessionID string) bool
+	// workflows serves the workflow-run routes (PRD-024). Optional.
+	workflows Workflows
 }
 
 // SetFabricConsuming makes GET /v1/fabric/sessions report, per session,

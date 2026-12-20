@@ -94,7 +94,6 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_NATS_URL` | (OnlyBash's own) | NATS URL |
 | `ONLYBASH_FABRIC_KEYS` | (OnlyBash's own) | cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers) |
 | `ONLYBASH_FABRIC_ACCEPT_SPAWN` | (OnlyBash's own) | `1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off) |
-| `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` | (OnlyBash's own) | `1` turns on the experimental goal-flow workflow driver (PRDs 018–020; until its API and TUI ship) |
 | `ONLYBASH_DB_URL` | (OnlyBash's own) | Postgres URL (default: in memory) |
 | `ONLYBASH_LOG_LEVEL` | (OnlyBash's own) | debug, info, warn or error |
 | `ONLYBASH_LOG_FORMAT` | (OnlyBash's own) | json or text |
