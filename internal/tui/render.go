@@ -118,6 +118,9 @@ type styles struct {
 	yellow lipgloss.Style
 	red    lipgloss.Style
 	bold   lipgloss.Style
+	// user is the background band behind the person's messages; userFg
+	// the ❯ glyph on it.
+	user, userFg lipgloss.Style
 }
 
 // newStyles returns the shared, immutable style set for plain output or for
@@ -296,7 +299,31 @@ func RenderUserTurn(o Options, text string) string {
 	if o.Plain {
 		return "❯ " + text + "\n\n"
 	}
-	return st.accent.Render("❯ ") + text + "\n\n"
+	// A dark band behind the message, as in Claude Code: every line of it
+	// padded to the widest, one cell past the text.
+	// Lines after the first already carry wrapPrompt's two-space indent.
+	lines := strings.Split(text, "\n")
+	cells := func(i int) int {
+		if i == 0 {
+			return 2 + lipgloss.Width(lines[0])
+		}
+		return lipgloss.Width(lines[i])
+	}
+	w := 0
+	for i := range lines {
+		w = max(w, cells(i))
+	}
+	var b strings.Builder
+	for i, l := range lines {
+		pad := strings.Repeat(" ", w-cells(i)+1)
+		if i == 0 {
+			b.WriteString(st.userFg.Render("❯ ") + st.user.Render(l+pad))
+		} else {
+			b.WriteString(st.user.Render(l + pad))
+		}
+		b.WriteString("\n")
+	}
+	return b.String() + "\n"
 }
 
 // CostVerbs cycles deterministically per turn, mirroring the playful Claude

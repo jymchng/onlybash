@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **User messages sit on a dark background band** in the transcript, as in Claude Code (P122). The band is padded to a rectangle across wrapped lines and follows the theme: grey 236 in dark themes, 254 in light ones. Plain output is unchanged.
+
 ## [0.8.122] - 2026-12-20
 
 ### Added
