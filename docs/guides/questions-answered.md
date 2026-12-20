@@ -211,9 +211,20 @@ A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. Th
 
 The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-flow`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-flow` in the API and TUI) is merged; its live run is in `evidence/goal-flow-wave3/`. To use goal-flow itself, see "Goal-flow" in `docs/tui.md`.
 
-
 ## Why does a turn look stuck when the provider has failed?
 
 Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
 
 If the event stream disconnects before a terminal event, OnlyBash reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
+
+## How do I keep prompt caching on and make it last longer?
+
+Caching is on by default and OnlyBash sends each provider the hints it understands: `prompt_cache_key` for OpenAI, Azure and ChatGPT (plus the `x-grok-conv-id` header for xAI), `cache_control` breakpoints for Anthropic and gateways that front Anthropic models (OpenRouter, OpenCode Zen, Command Code), and nothing extra for providers that cache prefixes automatically (DeepSeek, Gemini, Groq and local servers).
+
+To make the cache live longer, set `promptCacheTTL` in `~/.onlybash/settings.json` or `ONLYBASH_PROMPT_CACHE_TTL`:
+
+```json
+{ "promptCacheTTL": "1h" }
+```
+
+`"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").

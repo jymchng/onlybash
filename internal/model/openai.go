@@ -43,6 +43,9 @@ type openAIRequest struct {
 	// PromptCacheKey routes requests of one conversation to the same cache
 	// (OpenAI, Azure).
 	PromptCacheKey string `json:"prompt_cache_key,omitempty"`
+	// PromptCacheRetention asks for extended cache lifetime ("24h") where the
+	// provider supports it (OpenAI and compatible servers).
+	PromptCacheRetention string `json:"prompt_cache_retention,omitempty"`
 	// Stream asks for server-sent chunks (only when a StreamHandler wants
 	// text as it arrives); StreamOptions asks for usage in the last chunk.
 	Stream        bool                 `json:"stream,omitempty"`
@@ -106,8 +109,20 @@ type openAIResponse struct {
 		PromptTokensDetails struct {
 			CachedTokens int64 `json:"cached_tokens"`
 		} `json:"prompt_tokens_details"`
+		// Responses-style details, also seen on some chat-completions proxies.
+		InputTokensDetails struct {
+			CachedTokens int64 `json:"cached_tokens"`
+		} `json:"input_tokens_details"`
 		// Some gateways (including the local proxy) use this key instead.
 		CacheReadInputTokens int64 `json:"cache_read_input_tokens_detail"`
+		// DeepSeek and compatible servers split the prompt into cache hits
+		// and misses; hit tokens are the cached part of prompt_tokens.
+		PromptCacheHitTokens  int64 `json:"prompt_cache_hit_tokens"`
+		PromptCacheMissTokens int64 `json:"prompt_cache_miss_tokens"`
+		PromptTokensCached    int64 `json:"prompt_tokens_cached"`
+		// Gateways fronting Anthropic report cache writes under these names.
+		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+		CacheWriteInputTokens    int64 `json:"cache_write_input_tokens"`
 	} `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
@@ -301,7 +316,10 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 	if !req.Cache.Disabled {
 		switch openAICacheStyle(o.cfg.PromptCache, o.cfg.BaseURL) {
 		case CacheKey:
-			out.PromptCacheKey = req.Cache.Key
+			if key := strings.TrimSpace(req.Cache.Key); key != "" {
+				out.PromptCacheKey = key
+				out.PromptCacheRetention = req.Cache.retentionValue()
+			}
 		case CacheControl:
 			markOpenAIBreakpoints(out.Messages, &cacheControl{Type: "ephemeral", TTL: req.Cache.ttlValue()})
 		}
@@ -330,7 +348,18 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		Usage: NormalizeUsage(Usage{
 			InputTokens:  in.Usage.PromptTokens,
 			OutputTokens: in.Usage.CompletionTokens,
-			CacheRead:    cachedTokens(in.Usage.PromptTokensDetails.CachedTokens, in.Usage.CacheReadTokens, in.Usage.CacheReadInputTokens),
+			CacheRead: cachedTokens(
+				in.Usage.PromptTokensDetails.CachedTokens,
+				in.Usage.InputTokensDetails.CachedTokens,
+				in.Usage.CacheReadTokens,
+				in.Usage.CacheReadInputTokens,
+				in.Usage.PromptCacheHitTokens,
+				in.Usage.PromptTokensCached,
+			),
+			CacheWrite: cachedTokens(
+				in.Usage.CacheCreationInputTokens,
+				in.Usage.CacheWriteInputTokens,
+			),
 		}, true),
 		StopReason: stop,
 		Model:      in.Model,

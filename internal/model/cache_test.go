@@ -162,3 +162,108 @@ func TestEffortInRequests(t *testing.T) {
 		t.Fatalf("openai low: %s", raw)
 	}
 }
+
+func TestPromptCacheTTLValues(t *testing.T) {
+	t.Parallel()
+	for ttl, want := range map[string]string{"": "", "5m": "", "1h": "1h", "24h": "1h", "24H": "1h", " 1h ": "1h"} {
+		if got := (PromptCache{TTL: ttl}).ttlValue(); got != want {
+			t.Errorf("ttlValue(%q) = %q, want %q", ttl, got, want)
+		}
+	}
+	for ttl, want := range map[string]string{"": "", "5m": "", "1h": "24h", "24h": "24h", "24H": "24h", " 1h ": "24h"} {
+		if got := (PromptCache{TTL: ttl}).retentionValue(); got != want {
+			t.Errorf("retentionValue(%q) = %q, want %q", ttl, got, want)
+		}
+	}
+}
+
+func TestOpenAIPromptCacheRetention(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name     string
+		ttl      string
+		base     string
+		disabled bool
+		wantKey  bool
+		wantRet  bool
+	}{
+		{"default", "", "https://api.openai.com/v1", false, true, false},
+		{"1h", "1h", "https://api.openai.com/v1", false, true, true},
+		{"24h", "24h", "https://api.openai.com/v1", false, true, true},
+		{"disabled", "24h", "https://api.openai.com/v1", true, false, false},
+		{"gateway keeps breakpoints", "24h", "https://openrouter.ai/api/v1", false, false, false},
+	}
+	for _, tc := range cases {
+		o := &OpenAI{cfg: ProviderConfig{BaseURL: tc.base}}
+		raw, _ := json.Marshal(o.buildRequest(Request{
+			System:   "sys",
+			Messages: conversation(),
+			Cache:    PromptCache{Key: "ses_1", TTL: tc.ttl, Disabled: tc.disabled},
+		}))
+		gotKey := strings.Contains(string(raw), `"prompt_cache_key":"ses_1"`)
+		gotRet := strings.Contains(string(raw), `"prompt_cache_retention":"24h"`)
+		if gotKey != tc.wantKey || gotRet != tc.wantRet {
+			t.Errorf("%s: key=%v retention=%v, want %v/%v: %s", tc.name, gotKey, gotRet, tc.wantKey, tc.wantRet, raw)
+		}
+		if tc.name == "gateway keeps breakpoints" && strings.Count(string(raw), "cache_control") != 3 {
+			t.Errorf("gateway breakpoints: %s", raw)
+		}
+	}
+}
+
+func TestOpenAIUsageCacheAccounting(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name              string
+		usage             string
+		in, out, read, wr int64
+	}{
+		{"openai cached", `{"prompt_tokens":1000,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":900}}`, 100, 20, 900, 0},
+		{"deepseek hit tokens", `{"prompt_tokens":1000,"completion_tokens":20,"prompt_cache_hit_tokens":800,"prompt_cache_miss_tokens":200}`, 200, 20, 800, 0},
+		{"gateway read and write", `{"prompt_tokens":1000,"completion_tokens":20,"cache_read_input_tokens":700,"cache_creation_input_tokens":100}`, 300, 20, 700, 100},
+		{"input tokens details", `{"prompt_tokens":500,"completion_tokens":10,"input_tokens_details":{"cached_tokens":400}}`, 100, 10, 400, 0},
+		{"cache read detail", `{"prompt_tokens":500,"completion_tokens":10,"cache_read_input_tokens_detail":250}`, 250, 10, 250, 0},
+	}
+	for _, tc := range cases {
+		raw := `{"model":"m","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":` + tc.usage + `}`
+		var out openAIResponse
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		u := fromOpenAIResponse(&out).Usage
+		if u.InputTokens != tc.in || u.OutputTokens != tc.out || u.CacheRead != tc.read || u.CacheWrite != tc.wr {
+			t.Errorf("%s: usage = %+v, want in=%d out=%d read=%d write=%d", tc.name, u, tc.in, tc.out, tc.read, tc.wr)
+		}
+	}
+}
+
+func TestCodexCacheKeyRetentionAndUsage(t *testing.T) {
+	t.Parallel()
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(b, &got)
+		_, _ = io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hi\"}\n\n"+
+			"data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":20,\"input_tokens_details\":{\"cached_tokens\":900}}}}\n\n")
+	}))
+	defer srv.Close()
+	p, err := NewFromConfig(ProviderConfig{Name: "chatgpt", Wire: WireCodex, Model: "gpt-5", BaseURL: srv.URL,
+		TokenSource: func(context.Context) (string, string, error) { return "tok", "acct", nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := p.Complete(context.Background(), Request{
+		System:   "sys",
+		Messages: []Message{{Role: RoleUser, Content: "hi"}},
+		Cache:    PromptCache{Key: "ses_1", TTL: "1h"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["prompt_cache_key"] != "ses_1" || got["prompt_cache_retention"] != "24h" {
+		t.Fatalf("cache body = %v", got)
+	}
+	if u := resp.Usage; u.InputTokens != 100 || u.CacheRead != 900 || u.OutputTokens != 20 {
+		t.Fatalf("usage = %+v", u)
+	}
+}

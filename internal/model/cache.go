@@ -74,9 +74,25 @@ func openAICacheStyle(style CacheStyle, baseURL string) CacheStyle {
 }
 
 // ttlValue is the cache_control ttl to send, or "" for the default 5m.
+// "24h" asks OpenAI-dialect providers for extended retention; Anthropic's
+// longest explicit lifetime is 1h, so that is what it gets there.
 func (c PromptCache) ttlValue() string {
-	if strings.EqualFold(strings.TrimSpace(c.TTL), "1h") {
+	switch strings.ToLower(strings.TrimSpace(c.TTL)) {
+	case "1h", "24h":
 		return "1h"
+	}
+	return ""
+}
+
+// retentionValue is the extended prompt-cache retention to request from
+// providers that take one explicitly (OpenAI and the Responses API:
+// "prompt_cache_retention": "24h"). "" keeps the provider's in-memory
+// default. A 1h request maps to the 24h tier: those APIs offer only the
+// default or 24h.
+func (c PromptCache) retentionValue() string {
+	switch strings.ToLower(strings.TrimSpace(c.TTL)) {
+	case "1h", "24h":
+		return "24h"
 	}
 	return ""
 }

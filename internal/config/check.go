@@ -44,7 +44,7 @@ func (s *Settings) Check() []error {
 	oneOf("transport", s.Transport, false, "memory", "nats")
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
-	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h")
+	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
 	names := make([]string, 0, len(s.Providers))
 	for n := range s.Providers {
 		names = append(names, n)

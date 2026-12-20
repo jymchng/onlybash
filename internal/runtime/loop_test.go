@@ -1514,3 +1514,20 @@ func TestRunCarriesSessionID(t *testing.T) {
 		})
 	}
 }
+
+func TestMeterAccumulatesCacheWrites(t *testing.T) {
+	t.Parallel()
+	m := runtime.NewMeter(core.ExecutionConfig{Unlimited: true}, time.Unix(1000, 0))
+	pricing := model.Pricing{InputPerMTok: 1, OutputPerMTok: 1, CacheWritePerMTok: 2}
+	if err := m.Add(model.Usage{InputTokens: 10, OutputTokens: 5, CacheRead: 100, CacheWrite: 40}, pricing, time.Unix(1001, 0)); err != nil {
+		t.Fatal(err)
+	}
+	u := m.Usage()
+	if u.InputTokens != 10 || u.OutputTokens != 5 || u.CacheRead != 100 || u.CacheWrite != 40 {
+		t.Fatalf("usage = %+v", u)
+	}
+	want := model.UsageCost(model.Usage{InputTokens: 10, OutputTokens: 5, CacheRead: 100, CacheWrite: 40}, pricing)
+	if got := m.Cost(); got != want {
+		t.Fatalf("cost = %v, want %v", got, want)
+	}
+}
