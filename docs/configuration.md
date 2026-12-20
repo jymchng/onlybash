@@ -619,6 +619,110 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+## Limits: execution, workflow and safety bounds
+
+OnlyBash imposes **no implicit run budget**. A task's tokens, cost, turns
+and wall time are unlimited unless you configure a limit, and goal-flow
+phases no longer impose their own per-phase turn caps. Explicit limits and
+the safety/resource bounds below remain in force.
+
+### Execution limits (opt-in)
+
+An agent's `execution` object, a submitted task's `execution` override or the
+CLI flags can cap a run. `0` (the default for every limit) means unlimited.
+
+| Field | Meaning |
+| --- | --- |
+| `execution.mode` | `guided`, `adaptive` or `autonomous` |
+| `execution.max_runtime` | Wall-clock seconds; `0` unlimited |
+| `execution.max_budget` | Spend in USD (with model pricing); `0` unlimited |
+| `execution.max_tokens` | Total input + output tokens; `0` unlimited |
+| `execution.max_turns` | Model turns in the task; `0` unlimited |
+| `execution.max_tool_output` | Per-tool result cap in bytes; default `65536` (64 KiB) |
+| `execution.approval_policy` | `never`, `sensitive` or `always` |
+| `execution.unlimited` | Clears tokens, cost, turns and wall time for the task (subagents use this) |
+| `execution.permission_mode` | Optional per-run Claude Code permission mode |
+
+Precedence is fixed in `internal/runtime/loop.go` (`effectiveExecution`):
+start from `core.DefaultExecutionConfig` (all run limits `0`, per-tool cap
+64 KiB), merge positive fields from the agent, then the task, then the
+run/submission config. If the task is `unlimited`, all four run limits are
+cleared after the merge; otherwise `ONLYBASH_MAX_TURNS` lowers a zero or
+higher `max_turns` (never an unlimited task, and never raises a tighter
+limit). A limit is never inferred from a missing field or a phase.
+
+User-facing ways to set them:
+
+| Surface | Behaviour |
+| --- | --- |
+| `onlybash agent create --max-budget` / `--max-runtime` | Default `0` (unlimited); positive values are sent as `max_budget` / `max_runtime` |
+| `onlybash agent get` | Prints `0` as `unlimited` |
+| `onlybash -p` / `onlybash chat --print --max-turns N` | Explicit turn cap; a run that hits it ends `error_max_turns`; omitted = unlimited |
+| `onlybash -p` / `onlybash chat --print --max-budget-usd` | Explicit cost cap for print mode; omitted = unlimited |
+| `ONLYBASH_MAX_TURNS` (`CLAUDE_CODE_MAX_TURNS`) | Caps turns when no tighter/unlimited setting applies |
+| `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
+| `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
+
+A provider that reports a lower output limit than `maxOutputTokens` is
+retried at the model's limit, and later requests remember it
+(`internal/runtime/outputcap_test.go`).
+
+### Workflow limits
+
+Goal-flow phases have **no turn cap of their own**. A phase task receives the
+agent's (or session's explicit) execution config unchanged. The workflow
+driver does have deliberate behaviour limits for progress, not run caps:
+
+| Limit | Value | Meaning |
+| --- | --- | --- |
+| Goal-list size | 1000 goals | Maximum live goals in a run |
+| Goal text | 4096 characters | `finalize_goals`, add/edit, append/insert |
+| Summary / notes / evidence | 16384 characters | Per goal/run record |
+| Goal files | 256 paths × 1024 characters | Per implementation/verification record |
+| Control reason | 2048 characters | Skip/postpone/bring-forward reason |
+| Stored receipts | 128 | Older receipts are trimmed |
+| Idle attempts | 5 per phase visit | Tasks that end without a transition and ran no tool |
+| Working attempts | 15 (3 × idle limit) | Tasks that ended after tools ran |
+| Continues | 3 | Times "Keep trying" may refill a phase's attempt budget |
+| Give-up question | 15 minutes | Unanswered question fails the run in a resumable state |
+
+These are the current implemented workflow behaviour (PRD-023); proposed
+`goalFlow` settings in PRD-026 (including per-phase `maxTurns`) are not
+implemented in settings or environment variables. See `docs/tui.md` and
+`docs/api.md` for the give-up flow.
+
+### Safety and resource bounds
+
+These bounds protect the daemon and the model context; they are not run
+budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
+
+| Bound | Value / override |
+| --- | --- |
+| Per-tool result payload | Default `64 KiB` (`execution.max_tool_output`) |
+| Local sandbox command timeout | Default `30 s` when none is given (`defaultTimeout`) |
+| Runtime bash default timeout | `120 s`; `BASH_DEFAULT_TIMEOUT_MS` overrides; `BASH_MAX_TIMEOUT_MS` caps a requested timeout |
+| Bash output kept | Per-tool cap (`BASH_MAX_OUTPUT_LENGTH` characters overrides) |
+| Background shell lifetime / live log | `24 h` / `1 MiB` |
+| Model request timeout | `5 minutes` (`API_TIMEOUT_MS`) |
+| Model request retries | `2` retries (`3` attempts) normally, `4` retries for failed response streams (`ONLYBASH_MAX_RETRIES`) |
+| Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
+| Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
+| Memory prompt files | `16 KiB` per instruction file, `48 KiB` total (`memory.MaxPromptBytes`); auto-memory notes `8 KiB` |
+| Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
+| `transcript` prune default | `32 KiB` |
+| Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) |
+| Delegated child answer | `64 KiB` |
+| `ask_user_question` | At most 4 questions, 2–4 options each, 12-character headers |
+| `todo_write` list | At most 100 items |
+| Structured-output nudges | `2` reminders before a structured-output run fails |
+| Web fetch | `10 MiB` read, `100 KiB` text to the model, `10` redirects, `30 s` timeout, `15 min` cache |
+| MCP startup timeout / tool timeout / output | `30 s` (`MCP_TIMEOUT`) / unbounded unless `MCP_TOOL_TIMEOUT` / `25000` tokens (`MAX_MCP_OUTPUT_TOKENS`) |
+| MCP JSON-RPC message | `32 MiB` |
+| Skill listing | `16000` characters |
+
+A run's `unlimited` execution removes tokens, cost, turns and wall time; it
+does not remove these per-call safety bounds, permissions or sandbox rules.
+
 ## Permissions
 
 The `permissions` block is Claude Code's:

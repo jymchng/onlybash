@@ -40,8 +40,10 @@ Resume it: `POST /v1/tasks/{id}/resume`. The transcript and workspace are under
 `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
 **Task fails with `budget exceeded`.** Check `max_budget`, `max_tokens`,
-`max_runtime` and `max_turns` in the agent definition. Long benchmark-style
-tasks commonly need a larger `max_runtime`.
+`max_runtime` and `max_turns` in the agent definition. Omitted or `0` limits
+are unlimited; only explicitly configured limits or `ONLYBASH_MAX_TURNS`
+cap a run. See "Limits" in `docs/configuration.md` for every limit and
+safety bound.
 
 **`no route to destination`.** The target session's lease expired or it never
 registered. Check `GET /v1/fabric/sessions` and the target machine's heartbeat.

@@ -86,9 +86,6 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if spec.ModeCeiling != "" {
 		md[metaModeCeiling] = string(spec.ModeCeiling)
 	}
-	if spec.MaxTurns > 0 {
-		exec.MaxTurns = spec.MaxTurns
-	}
 	if _, err := s.Store.GetTask(ctx, taskID); err == nil {
 		return nil // submitted before (a resumed run): never twice
 	}

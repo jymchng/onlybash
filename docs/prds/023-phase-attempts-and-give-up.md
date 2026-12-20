@@ -8,9 +8,10 @@ A phase can end without its transition tool for two different reasons:
 
 * the model **only talked** (no tool ran): it forgot the tool, and a short
   reminder fixes it;
-* the model **was working** (tools ran) and the turn hit its `max_turns`: it
-  should just continue, and that must not use up the small budget meant for
-  the first case.
+* the model **was working** (tools ran) and the turn ended without the
+  transition tool (for example an explicitly configured `max_turns`):
+  it should just continue, and that must not use up the small budget meant
+  for the first case. (Since 2026-12-20 phases have no implicit `max_turns`.)
 
 agenthicc (PRD-275 there) counts the two separately, observes them from
 runtime events rather than the model's account, reminds the model

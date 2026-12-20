@@ -455,3 +455,77 @@ func TestGoalFlowNoRunLeavesPromptsUnchanged(t *testing.T) {
 		t.Fatalf("system prompts differ")
 	}
 }
+
+// TestGoalFlowPhasePreservesExplicitExecutionLimits: a phase task runs with
+// the agent's explicit execution limits; the workflow never imposes or
+// overrides a phase turn cap.
+func TestGoalFlowPhasePreservesExplicitExecutionLimits(t *testing.T) {
+	script := model.NewScript(
+		implemented("one"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	ctx := context.Background()
+	ag, err := f.st.GetAgent(ctx, "agt_g")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := core.ExecutionConfig{
+		Mode: core.ModeAutonomous, MaxRuntimeSec: 321, MaxBudgetUSD: 7.5,
+		MaxTokens: 123456, MaxTurns: 42, MaxToolOutput: 64 * 1024,
+		ApprovalPolicy: core.ApprovalSensitive,
+	}
+	ag.Execution = want
+	if err := f.st.UpdateAgent(ctx, ag, ag.Version); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.s.Workflows().Start(ctx, f.sess.ID, goalflow.Name, "one goal", workflow.StartOptions{Goals: []string{"one"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	for i, id := range done.PhaseTasks {
+		task, err := f.st.GetTask(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(task.Execution, want) {
+			t.Fatalf("phase task %d execution = %+v, want %+v", i, task.Execution, want)
+		}
+	}
+}
+
+// TestGoalFlowPhaseAllowsMoreThan25Turns: with no configured turn cap a phase
+// may run past the old fixed 25-turn limit and still complete.
+func TestGoalFlowPhaseAllowsMoreThan25Turns(t *testing.T) {
+	steps := make([]model.ScriptStep, 0, 34)
+	for i := 0; i < 30; i++ {
+		steps = append(steps, step("implement_goal", tc("list_goals", map[string]any{})))
+	}
+	steps = append(steps,
+		implemented("long"),
+		verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "long done", "files": []string{}})),
+	)
+	script := model.NewScript(steps...)
+	f := newFlowServer(t, script, true)
+	ctx := context.Background()
+	run, err := f.s.Workflows().Start(ctx, f.sess.ID, goalflow.Name, "a long phase", workflow.StartOptions{Goals: []string{"long"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	turns := 0
+	for _, p := range script.Phases() {
+		if p == "implement_goal" {
+			turns++
+		}
+	}
+	if turns <= 25 {
+		t.Fatalf("implement_goal ran %d turns; expected more than 25", turns)
+	}
+	c := f.context(t, done)
+	if len(c.Goals.Goals) != 1 || c.Goals.Goals[0].Status != goalflow.GoalVerified {
+		t.Fatalf("goal context %+v", c.Goals.Goals)
+	}
+}
