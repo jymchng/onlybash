@@ -1046,6 +1046,6 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - The provider sync works from GitHub and from a local checkout.
   - `tui-frames` with `ONLYBASH_REPO` reproduces the committed file byte for byte.
 - Open:
-  - `/root/typescript_projects` is owned by `ai-slave` (mode 755), so this account cannot create `onlybash-website` there. The repo is at `/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/onlybash-website` for the owner to move.
+  - Placed at `/root/typescript_projects/onlybash-website` once the owner granted access to the folder; it type-checks and lints there.
   - Netlify (site `dulcet-figolla-4dfe05`) must be repointed to the new repository. Until then the last deploy stays live.
   - No GitHub remote yet.
