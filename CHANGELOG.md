@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.122] - 2026-12-20
+
+### Added
+
+- **goal-flow wave 3: usable by people** (PRDs 024 and 025, P121). The `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` gate is gone.
+  - **API and events.** `GET /v1/workflows`, `POST`/`GET /v1/sessions/{id}/workflows`, `GET /v1/workflow-runs/{id}` and its long-polled `/events`, `pause`/`resume`/`cancel`, and goal routes (`GET`/`POST …/goals`, `PATCH …/goals/{goal_id}`, `POST …/goals/{goal_id}/{move|postpone|skip|delete|bring_forward}`) with `If-Match` revisions. `workflow.*` and `goal.*` events; a Go client; `{"op":"workflow"}` on the session control socket.
+  - **TUI.** `/goal-flow <intent>` and `status`, `goals`, `pause`, `resume`, `cancel`, `add`, `edit`, `move`, `skip`, `postpone`, `delete`, `first`; transcript rows per phase; a status line above the prompt; the Goals tab; esc pauses; the hub row and `onlybash attach` follow the run.
+
+### Fixed
+
+- Found by the wave 3 live run (gpt-6-luna, `evidence/goal-flow-wave3/`):
+  - Tool schemas with no required fields sent `"required": null`, which the gateway refused for `list_goals`; it is now `[]`.
+  - After a daemon restart, `/goal-flow resume` answered "not found": a clean stop now releases its claim on paused and failed runs, and a running daemon takes over runs whose owner's lease lapsed.
+  - `/goal-flow add rate limiting to the API` with no run was read as the `add` subcommand; it now starts a run with that intent.
+  - A terminal following behind fast phases printed a phase's rows before that phase's turn; rows now wait for their turn.
+  - A person's goal change during a phase now reaches the running phase turn at its next tool call.
+  - The completion row counted phase turns from a stale local record; the Goals tab cut notes off; long failure reasons are wrapped instead of truncated.
+
 ## [0.8.121] - 2026-12-20
 
 ### Added

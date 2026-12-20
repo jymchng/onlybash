@@ -15,6 +15,7 @@
 //	→ {"ok":true,"session_id":"ses_…","status":"started","task_id":"tsk_…","output":"…"}
 //	{"op":"status"} → {"ok":true,"session_id":"…","title":"…","state":"idle",…}
 //	{"op":"ping"}   → {"ok":true,"session_id":"…"}
+//	{"op":"workflow"} → {"ok":true,"session_id":"…","workflow":{"phase":"implement_goal","goal_index":3,"goal_count":7,…}}
 //
 // See docs/control-socket.md.
 package ctlsock
@@ -38,7 +39,8 @@ const Scheme = "uds:"
 
 // Request is one line a client sends.
 type Request struct {
-	// Op is "send" (default when Message is set), "status" or "ping".
+	// Op is "send" (default when Message is set), "status", "workflow" or
+	// "ping".
 	Op string `json:"op"`
 	// Message is the text for the session (op send).
 	Message string `json:"message,omitempty"`
@@ -76,6 +78,25 @@ type Response struct {
 	Workspace      string `json:"workspace,omitempty"`
 	PermissionMode string `json:"permission_mode,omitempty"`
 	Socket         string `json:"socket,omitempty"`
+	// Workflow (op workflow) is the session's active workflow run, nil
+	// when it has none.
+	Workflow *WorkflowStatus `json:"workflow,omitempty"`
+}
+
+// WorkflowStatus summarizes a session's active workflow run (PRD-024 §5):
+// read-only; changes go through the HTTP API.
+type WorkflowStatus struct {
+	RunID       string `json:"workflow_run_id"`
+	Workflow    string `json:"workflow"`
+	State       string `json:"state"`
+	PauseReason string `json:"pause_reason,omitempty"`
+	Intent      string `json:"intent"`
+	Phase       string `json:"phase"`
+	Attempt     int    `json:"attempt"`
+	// GoalIndex is the active goal's 1-based position, 0 outside a goal.
+	GoalIndex int `json:"goal_index,omitempty"`
+	GoalCount int `json:"goal_count"`
+	Verified  int `json:"verified"`
 }
 
 // Dir is the folder that holds this user's session sockets.

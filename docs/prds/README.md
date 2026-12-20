@@ -134,7 +134,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 — Core loop (experimental gate) | 018, 019, 020 | S1–S3, S14 | 🚀 | — | v0.8.120 | behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` |
 | 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | 🚀 | — | v0.8.121 | S10 covered piecewise |
-| 3 — Usable by people | 024, 025 | S7, S8, S13 | ⏳ | ⏳ | — | removes the gate |
+| 3 — Usable by people | 024, 025 | S7, S8, S13 | 🚀 | ✅ [evidence](../../evidence/goal-flow-wave3/) | v0.8.122 | gate removed; live run with gpt-6-luna found six bugs, all fixed and re-run live |
 | 4 — Everywhere else | 026 | S12, S15 | ⏳ | ⏳ (beside agenthicc) | — | |
 
 **PRDs**
@@ -144,10 +144,10 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 018 workflow driver substrate | 1 | 🚀 | #149 | `runtime/tools_turn_test.go`, `workflow/driver_test.go`, `core/workflow_test.go` | — | ✅ `api.md`, `protocol.md`, `ARCHITECTURE.md` | v0.8.120 |
 | 019 state machine and transition tools | 1 | 🚀 | #149 | `workflow/goalflow/flow_test.go`, `server/workflow_test.go` (S1, S2) | — | ✅ `prompts.md`, `api.md` | v0.8.120 |
 | 020 goal list model and CRUD | 1 | 🚀 | #149 | `workflow/goalflow/flow_test.go`, `server/workflow_test.go` (S3) | — | ✅ `prompts.md` | v0.8.120 |
-| 022 persistence and resume | 2 | 🚀 | #152 | `store/workflow_test.go` (memory, file, Postgres), `workflow/driver_test.go` (S9, S11), `server/workflow_test.go` (S9) | — | ✅ `api.md`, `protocol.md`, `OPERATIONS.md` | — |
-| 021 runtime phase controls | 2 | 🚀 | #152 | `goalflow/controls_test.go` (S4), `server/workflow_test.go` | — | ✅ `prompts.md` | — |
-| 023 attempts and give-up | 2 | 🚀 | #152 | `goalflow/flow_test.go` (S5, S6), `server/workflow_test.go` (S5) | — | ✅ `prompts.md` | — |
-| 024 API, events, protocol | 3 | ⏳ | — | — | — | ⏳ | — |
-| 025 TUI | 3 | ⏳ | — | — | — | ⏳ | — |
+| 022 persistence and resume | 2 | 🚀 | #152 | `store/workflow_test.go` (memory, file, Postgres), `workflow/driver_test.go` (S9, S11), `server/workflow_test.go` (S9) | — | ✅ `api.md`, `protocol.md`, `OPERATIONS.md` | v0.8.121 |
+| 021 runtime phase controls | 2 | 🚀 | #152 | `goalflow/controls_test.go` (S4), `server/workflow_test.go` | — | ✅ `prompts.md` | v0.8.121 |
+| 023 attempts and give-up | 2 | 🚀 | #152 | `goalflow/flow_test.go` (S5, S6), `server/workflow_test.go` (S5) | — | ✅ `prompts.md` | v0.8.121 |
+| 024 API, events, protocol | 3 | 🚀 | #155, `feat/goal-flow-wave3` | `server/workflow_api_test.go` (routes, events, If-Match, idempotency, control socket, S7 inbox note, S8 esc pause), `workflow/driver_test.go` (shutdown release, periodic takeover), `goalflow/controls_test.go` (schemas) | [wave 3](../../evidence/goal-flow-wave3/) | ✅ `api.md`, `protocol.md` | v0.8.122 |
+| 025 TUI | 3 | 🚀 | #155, `feat/goal-flow-wave3` | `tui/goalflow_test.go` (rows, refusals, add-as-intent, row order, Goals tab, status line, hub brief) | [wave 3](../../evidence/goal-flow-wave3/) (S13 live) | ✅ `tui.md` | v0.8.122 |
 | 026 CLI, background, settings | 4 | ⏳ | — | — | — | ⏳ | — |
-| 027 verification | 1–4 | 🚧 | `feat/goal-flow-wave1` | `model.Script`; S1–S3, S14 | — | ⏳ | — |
+| 027 verification | 1–4 | 🚧 | waves 1–3 | `model.Script`; S1–S11, S13, S14 | [wave 3](../../evidence/goal-flow-wave3/) | ⏳ | — |

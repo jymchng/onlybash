@@ -226,14 +226,34 @@ daemon's control key over the SSH channel, and forwards the daemon's
 loopback port to a local Unix socket. The control key is that host's
 bearer token, held in memory only.
 
-## Workflow runs (PRD-018, experimental)
+## Workflow runs (PRD-018, PRD-024)
 
 A workflow run drives a session through phases. Each phase is an ordinary
 task on the session, so it emits the usual `task.*` events. A phase task's
 metadata carries `workflow_run_id`, `workflow_phase` and `workflow_attempt`.
 A `task.completed` that a turn-ending tool produced names it in
-`ended_by_tool`. The `workflow.*` and `goal.*` events and routes arrive with
-PRD-024 (goal-flow wave 3).
+`ended_by_tool`.
+
+A run's own events are served by `GET /v1/workflow-runs/{id}/events`
+(long-polled with `after_seq` and `wait`):
+
+| Event | Data |
+| --- | --- |
+| `workflow.started` | `intent`, `start_phase` |
+| `workflow.phase` | `phase`, `phase_iteration`, `task_id`, `attempt`, the active goal's position and text, `goal_count` |
+| `workflow.transition` | `from`, `to`, `tool` or `control`, `goal_id`, `goal_index`, and the implementation's `summary`/`files` |
+| `workflow.phase_retry` | `phase`, `kind` (`idle`/`working`), `count`, `limit`, `expected_tool`, `error` |
+| `workflow.paused` / `workflow.resumed` / `workflow.cancelled` | `reason`, `phase` |
+| `workflow.gave_up` | `phase`, `reason`, `asked` |
+| `workflow.saved` | — |
+| `workflow.completed` | `summary`, `files`, goal counts by status, `phase_tasks` |
+| `workflow.failed` | `fail_reason`, `reason`, goal counts, `phase_tasks` |
+| `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation |
+| `goal.control_requested` | `operation`, `goal_id`, `reason` (applied at the boundary) |
+| `goal.verified` | `revision`, `goal_id`, `index`, `goal_count`, `attempts`, `evidence`, `text` |
+
+Every tool schema the workflow offers has `"required"` as an array, never
+`null` (some providers refuse `null`).
 
 Runs are stored (`workflow_runs` in Postgres) and claimed by one daemon at a
 time. The claim is the run's `owner` with a `lease_expiry` that the owner

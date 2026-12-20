@@ -114,6 +114,10 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		m.goal = nil
 		return nil
 	}
+	if m.flow.active() {
+		m.history = append(m.history, command, reply(fmt.Sprintf("A goal-flow is running on this session (%s); /goal-flow cancel first, then /goal", m.flowWhere())))
+		return nil
+	}
 	m.mainRemote = nil // replaced: its driver stops at its next check
 	m.history = append(m.history, command, reply("Goal set: "+args))
 	m.goal = &goalState{cond: args, set: time.Now()}
@@ -199,6 +203,9 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // goalIndicator is "◎ /goal active (5s)", or nil text with no goal.
 func (m model) goalIndicator() string {
+	if f := m.flowIndicator(); f != "" {
+		return f
+	}
 	g, remote := m.shownGoal()
 	if g == nil && remote == nil {
 		return ""

@@ -282,3 +282,10 @@ routing to it was verified. Guide:
 **Asked:** "is your answer in the docs?" (about what users must set up for remote sessions, and whether the LLM can start them)
 
 **Answer:** Partly, at first. The setup steps and guardrails were in `docs/configuration.md` ("Remote hosts") and the guide. The step to run the server on the host, and the caveat that an agent's shell could add a host, were missing. Both were added in PR #138: the guide's "Can the model start remote sessions by itself? What must I set up?", and configuration.md. Since wave 3, a host reachable only by SSH needs no server step at all (guide: "Can I use a machine I can only reach by SSH?").
+
+## 2026-12-20 — "how is it going?"
+
+**Asked:** "how is it going?" (during goal-flow wave 3)
+
+**Answer:** Wave 3's code (PRDs 024 and 025) was done and its live run with gpt-6-luna had finished: 13 captures in `evidence/goal-flow-wave3/`, six bugs found and fixed. The targeted tests were running, then docs, the PR into `dev` and the release. The owner's new request in the same message, a dark background on user messages as in Claude Code, was logged as P122 to ship right after wave 3. Progress for any goal-flow wave is in the tracker in `docs/prds/README.md`.
+

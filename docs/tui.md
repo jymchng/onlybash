@@ -79,6 +79,45 @@ The footer shows `◎ /goal active` while the turn runs. After a successful turn
 
 The goal belongs to the session, not to the terminal: it is stored on the session (`PUT /v1/sessions/{id}/goal`), so another terminal showing it (`onlybash agents` → the session, `onlybash attach`, `--resume`) shows `◎ /goal active` and the `/goal` sheet ("driven by another terminal"), and `/goal clear` there stops the loop in the terminal that set it at its next check (`◎ Goal cleared from another terminal`). `/goal <condition>` in a session opened from `onlybash agents` sets that session's goal, and that terminal runs its loop: when the session's turn ends it checks the goal and sends the next `Goal check: …` turn; its notes appear under the session's transcript. Leaving the session pauses that goal until a message is sent there. `/goal`, `/goal clear` and `/goal <condition>` act at once during a turn. Quitting a terminal that drives a goal marks it `paused`. Open `/goal` during a turn to inspect the condition. Esc closes that sheet. In the main conversation, Esc interrupts the turn and pauses the goal. After a provider rate limit, the transcript explains the pause and the composer reads `Resend your message to try again`. Send a message to resume, or use `/goal clear` to discard the condition. Clearing a goal ends its automatic continuation and leaves the conversation available.
 
+## Goal-flow (`/goal-flow`)
+
+`/goal-flow <intent>` starts a goal-flow run on the session: the daemon
+clarifies the intent, decides an ordered goal list, then implements and
+verifies one goal at a time, and ends with a summary. Each phase is a turn
+the terminal streams like any other; its prompt is not shown.
+
+```text
+❯ /goal-flow add rate limiting to the public API
+  ⎿  Goal-flow started · clarify
+◆ Clarify
+  ⎿  Clarification recorded
+◆ Decide goals
+  ⎿  3 goals
+◆ Goal 1 of 3 · Implement · Add the limiter middleware
+  …
+✔ Goal-flow complete (45s · 9 phase turns) · 3 verified
+```
+
+A phase's rows always land after that phase's turn, also in a terminal that
+follows behind fast phases or attaches mid-run. While a run is active,
+`◆ goal-flow · implement · goal 1/3 · attempt 1/5 (2m)` sits flush right
+above the prompt.
+
+| Command | Does |
+| --- | --- |
+| `/goal-flow` | Opens the Goals tab (↑↓ select · enter details · `a` add · `e` edit · `m` move · `s` skip · `p` postpone · `d` delete · `f` first · esc close) |
+| `/goal-flow status` · `goals` | The run's state; the goal list |
+| `/goal-flow pause` · `resume` · `cancel` | Pause lets the phase turn finish; cancel asks first and keeps the goals |
+| `/goal-flow add <text>` · `edit` · `move` · `skip` · `postpone` · `delete` · `first` | Change the list while a run is active; the running phase turn is told at its next tool call |
+
+The control words are commands only alone (`status`, `goals`, …) or, for
+`add` and the rest, only while a run is active, so `/goal-flow add rate
+limiting to the API` with no run starts one with that intent. Esc during a
+phase turn pauses the run without counting an attempt; `/goal-flow resume`
+or any message continues it. The run belongs to the session: `onlybash
+attach` and the agent hub follow it (the hub row reads `goal-flow ·
+implement · goal 1/3`), and it survives a daemon restart.
+
 ## Reference captures
 
 The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. Compatibility work is tracked in the project requirements. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/) · [Requirements](../REQUIREMENTS.md)

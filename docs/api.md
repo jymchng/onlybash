@@ -241,6 +241,45 @@ that set the goal). It stores the goal once with `PUT`, then reports
 progress with `PATCH`, and before each check reads the session: a goal gone
 or replaced there means another terminal cleared it, and the loop stops.
 
+## Workflow runs (`/goal-flow`)
+
+PRD-024. Goal-flow is no longer behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW`
+(the variable is gone). A session without a run sees no phase tool, phase
+prompt or workflow event.
+
+| Route | Does |
+| --- | --- |
+| `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
+| `GET /v1/workflow-runs/{run_id}` | The run record (above) |
+| `GET /v1/workflow-runs/{run_id}/events?after_seq=<n>&limit=<n>&wait=<s>` | The run's `workflow.*` and `goal.*` events, long-polled |
+| `POST /v1/workflow-runs/{run_id}/pause` · `/resume` · `/cancel` | Pause lets the running phase task finish; resume runs the same phase again; cancel keeps the goal list |
+| `GET /v1/workflow-runs/{run_id}/goals` | The goal list; `ETag` is its revision |
+| `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index`); `If-Match: <revision>` required (`428 if_match_required` without it) |
+| `PATCH /v1/workflow-runs/{run_id}/goals/{goal_id}` | Edit a goal's text; `If-Match` required |
+| `POST /v1/workflow-runs/{run_id}/goals/{goal_id}/{op}` | `move` (`index`), `postpone`, `skip`, `delete`, `bring_forward` (`reason`); `If-Match` required |
+
+A stale `If-Match` answers `409 revision_conflict`; a run another daemon drives answers `409 goal_owner_conflict`, a finished one `409 workflow_run_finished`. Every goal
+operation answers the new revision and a mutation receipt. A person's change
+during a phase reaches the running phase turn at its next tool boundary, as
+a `[goal-flow] The person changed the goal list …` message, the way a
+message typed during a turn does. A control of the active goal ends the
+running phase turn and is applied at the boundary (PRD-021).
+
+`workflow.completed` and `workflow.failed` carry `phase_tasks`, the run's
+count of phase turns.
+
+The session's control socket answers `{"op":"workflow"}` with the active
+run: `workflow_run_id`, `workflow`, `state`, `pause_reason`, `intent`,
+`phase`, `attempt`, `goal_index` (1-based, 0 outside a goal), `goal_count`
+and `verified`. It is read-only; changes go through the HTTP API.
+
+A clean daemon stop pauses running runs (`daemon_stopped`) and releases its
+claim on paused and failed runs, so the next daemon adopts them at once and
+`resume` works there. A running daemon also takes over, on its lease-renewal
+tick, any run whose owner's lease has lapsed (a crashed daemon).
+
 ## Background shells
 
 The `bash` tool takes Claude Code's `description` (5-10 words) and
@@ -474,7 +513,7 @@ Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,
 `--append-system-prompt`).
 
-Workflow phase tasks (goal-flow, PRD-018; experimental) carry the read-only
+Workflow phase tasks (goal-flow, PRD-018) carry the read-only
 labels `workflow_run_id` (`wfr_…`), `workflow_phase` (e.g. `implement_goal`)
 and `workflow_attempt` (1-based) in their metadata, which clients may show.
 They also carry `append_system_prompt` (the workflow's contract and phase
@@ -488,7 +527,7 @@ A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
-`created_at`, `updated_at` and `finished_at`. Routes arrive with PRD-024.
+`created_at`, `updated_at` and `finished_at`. See *Workflow runs (`/goal-flow`)* for the routes.
 
 `task.completed` carries `ended_by_tool` when a workflow's turn-ending tool
 (for example `verify_goal`) completed the run.

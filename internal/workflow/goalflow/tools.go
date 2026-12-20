@@ -42,6 +42,11 @@ func (f *Flow) tools(s State) []runtime.TurnTool {
 }
 
 func obj(props map[string]any, required ...string) map[string]any {
+	if required == nil {
+		// Never "required": null: providers refuse it (found in the live
+		// run: "null is not of type array").
+		required = []string{}
+	}
 	return map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
 }
 

@@ -147,12 +147,19 @@ func (d *Driver) Close() {
 func (d *Driver) Shutdown() {
 	for _, a := range d.all() {
 		a.mu.Lock()
-		if !a.lost && a.run.State == core.WorkflowRunning {
+		switch {
+		case a.lost || a.run.State.Terminal():
+		case a.run.State == core.WorkflowRunning:
 			a.run.State, a.run.PauseReason = core.WorkflowPaused, "daemon_stopped"
 			a.run.Owner, a.run.LeaseExpiry = "", time.Time{}
 			if err := d.saveLocked(a, false); err == nil {
 				d.notifyLocked(a, "workflow.paused")
 			}
+		default:
+			// Paused or failed: release the claim, so the next daemon takes
+			// the run over at once for Resume (found in the live run).
+			a.run.Owner, a.run.LeaseExpiry = "", time.Time{}
+			_ = d.saveLocked(a, false)
 		}
 		a.mu.Unlock()
 	}
@@ -179,7 +186,7 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 		ID: core.NewID(core.PrefixWorkflowRun), Workflow: name, SessionID: sessionID,
 		State: core.WorkflowRunning, Intent: intent, Phase: inst.Phase(), PhaseIter: inst.Iteration(),
 		Attempt: inst.Attempt(), Context: snap, Version: 1, CreatedAt: now, UpdatedAt: now,
-		Owner: d.opts.Owner, LeaseExpiry: now.Add(d.opts.LeaseTTL),
+		Owner: d.opts.Owner, LeaseExpiry: now.Add(d.opts.LeaseTTL), Settings: opts.Settings,
 	}
 	a := d.newActive(run, inst)
 	d.mu.Lock()
@@ -620,6 +627,11 @@ func (d *Driver) loop(a *active) {
 			core.MetaWorkflowPhase:   a.inst.Phase(),
 			core.MetaWorkflowAttempt: strconv.Itoa(a.inst.Attempt()),
 		}
+		for k, v := range spec.Labels {
+			if _, taken := meta[k]; !taken {
+				meta[k] = v
+			}
+		}
 		session := a.run.SessionID
 		a.mu.Unlock()
 		if err := d.host.SubmitTask(d.ctx, session, taskID, spec, meta); err != nil {
@@ -711,7 +723,7 @@ func (d *Driver) apply(a *active, out PhaseOutcome) {
 
 // verdictLocked records a workflow decision (a.mu held) and saves.
 func (d *Driver) verdictLocked(a *active, v Verdict, err error) {
-	event := "workflow.phase"
+	event := "workflow.saved"
 	switch {
 	case err != nil && (errors.Is(err, ErrOwnerConflict) || a.lost):
 		return
@@ -795,6 +807,7 @@ func (d *Driver) saveLocked(a *active, fromTool bool) error {
 	if fromTool {
 		d.notifyLocked(a, "workflow.saved")
 	}
+	// Other saves (lease renewals, phase entry) are told by their caller.
 	return nil
 }
 
@@ -808,6 +821,11 @@ func (d *Driver) renew() {
 		case <-d.ctx.Done():
 			return
 		case <-t.C:
+			// Take over the runs of daemons whose lease lapsed (a crash
+			// while this daemon was already up).
+			if _, err := d.Recover(d.ctx); err != nil && d.ctx.Err() == nil {
+				slog.Warn("workflow: recover runs", "err", err)
+			}
 			for _, a := range d.all() {
 				a.mu.Lock()
 				if !a.lost && !a.run.State.Terminal() && a.run.Owner == d.opts.Owner {
