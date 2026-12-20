@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.129] - 2026-12-20
+
 ### Changed
 
 - **No implicit execution caps for goal-flow phases or new CLI agents** (P134).
