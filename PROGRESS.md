@@ -1071,3 +1071,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - GitHub authentication works with `HOME=/root` (the shell environment otherwise has HOME unset). No existing PR for this branch. Publication pending final checks.
 - Final code PASS: `go build ./... && go vet ./... && go test -race ./... -count=1` (all packages; server 54.804s, TUI 19.892s). `git diff --check` clean. No live paid-provider call required; HTTP/SSE reproducers use local test servers.
 - Ready to commit and push `fix/runtime-error-feedback` and open the PR against `dev`.
+- Published: commit `5c8dd13` pushed to `origin/fix/runtime-error-feedback`; PR #168 targets `dev`: https://github.com/jymchng/onlybash/pull/168. Required local checks pass; no merge or release requested/performed.
