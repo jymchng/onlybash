@@ -237,7 +237,9 @@ func (s *Server) pauseWorkflowRun(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.runAction(w, r, func(wf Workflows, id string) (*core.WorkflowRun, error) { return wf.Pause(r.Context(), id, body.Reason) })
+	s.runAction(w, r, func(wf Workflows, id string) (*core.WorkflowRun, error) {
+		return wf.Pause(r.Context(), id, body.Reason)
+	})
 }
 
 func (s *Server) resumeWorkflowRun(w http.ResponseWriter, r *http.Request) {
