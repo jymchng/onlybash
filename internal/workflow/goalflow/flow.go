@@ -15,10 +15,27 @@ import (
 // Name is the workflow's registered name.
 const Name = "goal_flow"
 
-// MaxAttempts is how many phase tasks may end without a transition before
-// the run fails (resumably). PRD-023 replaces this with reminders and a
-// give-up question.
-const MaxAttempts = 5
+// MaxAttempts is the default idle-attempt budget per phase visit (PRD-023,
+// settings goalFlow.maxPhaseAttempts); the working budget is three times
+// it, and "Keep trying" can refill it MaxContinues times.
+const (
+	MaxAttempts  = 5
+	MaxContinues = 3
+)
+
+// AttemptState counts the phase tasks of one phase visit that ended
+// without a transition (PRD-023). It is persisted with the run, so a
+// restart does not refill the budget.
+type AttemptState struct {
+	Phase      string `json:"phase"`
+	GoalID     string `json:"goal_id,omitempty"`
+	Idle       int    `json:"idle"`    // no tool ran
+	Working    int    `json:"working"` // tools ran, the turn ran out
+	IdleLimit  int    `json:"idle_limit"`
+	Continues  int    `json:"continues"`
+	LastWorked bool   `json:"last_worked"`
+	LastError  string `json:"last_error,omitempty"`
+}
 
 // ContextVersion is the codec version of Context (022).
 const ContextVersion = 1
@@ -26,30 +43,34 @@ const ContextVersion = 1
 // Context is the run's operational state (019 §5): persisted with the run,
 // never written into the transcript.
 type Context struct {
-	Version            int      `json:"version"`
-	Intent             string   `json:"intent"`
-	State              State    `json:"state"`
-	PhaseIteration     int      `json:"phase_iteration"`
-	PhaseAttempt       int      `json:"phase_attempt"`
-	ClarificationNotes string   `json:"clarification_notes,omitempty"`
-	Goals              GoalList `json:"goals"`
-	Summary            string   `json:"summary,omitempty"`
-	FilesAffected      []string `json:"files_affected,omitempty"`
-	FailReason         string   `json:"fail_reason,omitempty"`
+	Version            int          `json:"version"`
+	Intent             string       `json:"intent"`
+	State              State        `json:"state"`
+	PhaseIteration     int          `json:"phase_iteration"`
+	Attempts           AttemptState `json:"attempts"`
+	ClarificationNotes string       `json:"clarification_notes,omitempty"`
+	Goals              GoalList     `json:"goals"`
+	Summary            string       `json:"summary,omitempty"`
+	FilesAffected      []string     `json:"files_affected,omitempty"`
+	FailReason         string       `json:"fail_reason,omitempty"`
 }
 
-// Flow is one goal_flow run's instance. Safe for concurrent use.
+// Flow is one goal_flow run's instance. Its methods run under the run
+// lock the driver holds (workflow.Instance); its turn tools take that lock
+// themselves (Bind). Standalone, it has a lock of its own.
 type Flow struct {
-	mu  sync.Mutex
+	lk  sync.Locker
 	c   Context
 	lim Limits
 	// recorded is the transition recorded since the last After.
 	recorded *recorded
 	clock    func() time.Time
 	newID    func() string
-	// persist, when set, stores the context after each goal mutation and
-	// rejects the mutation when it fails (022).
-	persist func(json.RawMessage) error
+	// save, when bound, persists the run after every change the tools or
+	// person make, and the change is rolled back when it fails (022).
+	save func() error
+	// batching defers saves inside a transition to its end.
+	batching bool
 }
 
 type recorded struct {
@@ -83,8 +104,8 @@ func newFlowWith(intent string, opts workflow.StartOptions, lim Limits, newID fu
 	if intent == "" {
 		return nil, errors.New("intent is required")
 	}
-	f := &Flow{lim: lim, clock: core.Now, newID: newID}
-	f.c = Context{Version: ContextVersion, Intent: intent, State: Clarify, PhaseIteration: 1, PhaseAttempt: 1}
+	f := &Flow{lk: &sync.Mutex{}, lim: lim, clock: core.Now, newID: newID}
+	f.c = Context{Version: ContextVersion, Intent: intent, State: Clarify, PhaseIteration: 1}
 	switch {
 	case len(opts.Goals) > 0:
 		items := make([]any, len(opts.Goals))
@@ -98,6 +119,7 @@ func newFlowWith(intent string, opts workflow.StartOptions, lim Limits, newID fu
 	case opts.SkipClarify:
 		f.c.State = DecideGoals
 	}
+	f.resetAttempts()
 	return f, nil
 }
 
@@ -116,49 +138,94 @@ func Restore(raw json.RawMessage, lim Limits) (*Flow, error) {
 	if err := c.Goals.Validate(lim); err != nil {
 		return nil, fmt.Errorf("goal_flow: %w", err)
 	}
-	return &Flow{c: c, lim: lim, clock: core.Now, newID: func() string { return core.NewID(core.PrefixGoal) }}, nil
+	if err := c.validateRequests(); err != nil {
+		return nil, fmt.Errorf("goal_flow: %w", err)
+	}
+	if c.Attempts.IdleLimit <= 0 {
+		c.Attempts.IdleLimit = MaxAttempts
+	}
+	return &Flow{lk: &sync.Mutex{}, c: c, lim: lim, clock: core.Now, newID: func() string { return core.NewID(core.PrefixGoal) }}, nil
 }
 
-// SetPersist installs the persistence hook goal mutations go through.
+// validateRequests checks the codec rules that depend on the phase: a
+// control request only while a goal phase runs (022 §5).
+func (c *Context) validateRequests() error {
+	if a := c.Goals.Active(); a != nil && a.ControlRequest != nil && c.State != ImplementGoal && c.State != VerifyGoal {
+		return fmt.Errorf("control request on %s while in %s", a.ID, c.State)
+	}
+	if (c.State == Summarize || c.State == Complete) && c.Goals.Unresolved() > 0 {
+		return fmt.Errorf("state %s with %d unresolved goals", c.State, c.Goals.Unresolved())
+	}
+	return nil
+}
+
+// Bind gives the flow the driver's run lock and save function.
+func (f *Flow) Bind(lock sync.Locker, save func() error) {
+	f.lk, f.save = lock, save
+}
+
+// SetPersist installs a save function without changing the lock (tests).
 func (f *Flow) SetPersist(fn func(json.RawMessage) error) {
-	f.mu.Lock()
-	f.persist = fn
-	f.mu.Unlock()
+	f.save = func() error {
+		raw, err := json.Marshal(f.c)
+		if err != nil {
+			return err
+		}
+		return fn(raw)
+	}
 }
 
 // Context returns a deep copy of the run's context.
 func (f *Flow) Context() Context {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	c := f.c
 	c.Goals = f.c.Goals.clone()
 	c.FilesAffected = append([]string(nil), f.c.FilesAffected...)
 	return c
 }
 
-func (f *Flow) Phase() string  { f.mu.Lock(); defer f.mu.Unlock(); return string(f.c.State) }
-func (f *Flow) Iteration() int { f.mu.Lock(); defer f.mu.Unlock(); return f.c.PhaseIteration }
-func (f *Flow) Attempt() int   { f.mu.Lock(); defer f.mu.Unlock(); return f.c.PhaseAttempt }
+func (f *Flow) Phase() string  { return string(f.c.State) }
+func (f *Flow) Iteration() int { return f.c.PhaseIteration }
+
+// Attempt is the 1-based number of the next phase task in this visit.
+func (f *Flow) Attempt() int { return f.c.Attempts.Idle + f.c.Attempts.Working + 1 }
 
 // Snapshot is the context as JSON.
 func (f *Flow) Snapshot() (json.RawMessage, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	return json.Marshal(f.c)
 }
 
-// Resumed starts the current phase's attempts afresh.
+// Resumed starts the current phase's attempts afresh (a failed run that
+// is resumed gets a fresh budget, 023 §4).
 func (f *Flow) Resumed() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.c.PhaseAttempt = 1
+	if f.c.FailReason != "" {
+		f.c.Attempts.Idle, f.c.Attempts.Working = 0, 0
+	}
 	f.c.FailReason = ""
+}
+
+// resetAttempts starts a new phase visit's budget.
+func (f *Flow) resetAttempts() {
+	goal := ""
+	if a := f.c.Goals.Active(); a != nil && (f.c.State == ImplementGoal || f.c.State == VerifyGoal) {
+		goal = a.ID
+	}
+	limit := f.c.Attempts.IdleLimit
+	if limit <= 0 {
+		limit = MaxAttempts
+	}
+	if f.c.Attempts.Phase == string(f.c.State) && f.c.Attempts.GoalID == goal {
+		return
+	}
+	f.c.Attempts = AttemptState{Phase: string(f.c.State), GoalID: goal, IdleLimit: limit}
 }
 
 // Spec is the next task for the current phase.
 func (f *Flow) Spec() (workflow.PhaseSpec, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	if v, err := f.finalizeActiveControl(); err != nil {
+		return workflow.PhaseSpec{}, err
+	} else if v.Done {
+		return workflow.PhaseSpec{}, errors.New("goal_flow: the run is complete")
+	}
 	s := f.c.State
 	info, ok := phases[s]
 	if !ok {
@@ -171,6 +238,7 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 			f.enter(Summarize)
 			s, info = Summarize, phases[Summarize]
 		}
+		f.resetAttempts()
 	}
 	spec := workflow.PhaseSpec{
 		Phase:        string(s),
@@ -181,8 +249,8 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 	if info.plan {
 		spec.ModeCeiling = core.PermPlan
 	}
-	if f.c.PhaseAttempt > 1 {
-		spec.Input = reminder(s, f.c.PhaseAttempt, MaxAttempts)
+	if a := f.c.Attempts; a.Idle+a.Working > 0 {
+		spec.Input = reminder(s, a)
 	} else {
 		spec.Input = f.opening(s)
 	}
@@ -240,63 +308,130 @@ func priorEvidence(g *Goal) string {
 	return "\n\nThe last verification found the goal not yet satisfied:\n" + g.VerificationEvidence
 }
 
-// After applies a finished task's recorded transition, or counts an
-// attempt without one.
+// After handles a finished task: a transition its tool recorded (already
+// saved: the tool's save is the durable boundary), a control requested on
+// the active goal, or an attempt without a transition.
 func (f *Flow) After(out workflow.PhaseOutcome) (workflow.Verdict, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	rec := f.recorded
 	f.recorded = nil
 	if rec != nil {
-		// A successful transition tool is the durable boundary, whatever
-		// happened to the task after it.
-		var next State
-		switch f.c.State {
-		case Clarify:
-			next = DecideGoals
-		case DecideGoals:
-			next = ImplementGoal
-		case ImplementGoal:
-			next = VerifyGoal
-		case VerifyGoal:
-			next = ImplementGoal
-			if rec.satisfied && f.c.Goals.ActiveID == "" {
-				next = Summarize
-			}
-		case Summarize:
-			next = Complete
-		}
-		if _, err := f.c.State.TransitionTo(next); err != nil {
-			return workflow.Verdict{}, err
-		}
-		f.enter(next)
-		if next == Complete {
+		if f.c.State == Complete {
 			return workflow.Verdict{Done: true}, nil
 		}
 		return workflow.Verdict{}, nil
 	}
+	if a := f.c.Goals.Active(); a != nil && a.ControlRequest != nil {
+		// A control of the active goal ends (or cancels) the turn; apply it
+		// now, exactly once (021 §3).
+		return f.finalizeActiveControl()
+	}
+	errText := strings.ToLower(out.Error)
 	switch {
 	case out.Cancelled():
 		return workflow.Verdict{Pause: "cancelled"}, nil // no attempt counted
 	case out.Person:
 		return workflow.Verdict{}, nil // the person's own prompt is not an attempt
-	case out.State == core.TaskFailed && !strings.Contains(out.Error, "max turns"):
-		return workflow.Verdict{Pause: "error"}, nil
+	case out.State == core.TaskFailed && (strings.Contains(errText, "429") || strings.Contains(errText, "rate limit")):
+		return workflow.Verdict{Pause: "rate_limited"}, nil
 	}
-	f.c.PhaseAttempt++
-	if f.c.PhaseAttempt > MaxAttempts {
-		f.c.PhaseAttempt = MaxAttempts
-		f.c.FailReason = fmt.Sprintf("the %s phase ended %d times without %s", f.c.State, MaxAttempts, phases[f.c.State].tool)
-		return workflow.Verdict{Fail: "gave_up"}, nil
+	a := &f.c.Attempts
+	worked := out.ToolsRan > 0 && out.State != core.TaskFailed || strings.Contains(errText, "max turns")
+	if out.State == core.TaskFailed && !strings.Contains(errText, "max turns") {
+		a.LastError = out.Error
+		worked = false
 	}
-	return workflow.Verdict{}, nil
+	if worked {
+		a.Working++
+	} else {
+		a.Idle++
+	}
+	a.LastWorked = worked
+	if a.Idle >= a.IdleLimit || a.Working >= 3*a.IdleLimit {
+		return f.giveUp()
+	}
+	return workflow.Verdict{}, f.saved()
 }
 
-// enter moves to state s and starts its attempts (f.mu held).
+// giveUp builds the give-up decision (023 §4): a question for the person
+// while "Keep trying" answers remain, else failure.
+func (f *Flow) giveUp() (workflow.Verdict, error) {
+	a := f.c.Attempts
+	info := phases[f.c.State]
+	name := strings.TrimSuffix(strings.ReplaceAll(string(f.c.State), "_goal", ""), "_goals")
+	reason := fmt.Sprintf("%s phase ended %d times without calling %s()", name, a.Idle, info.tool)
+	if a.Working >= 3*a.IdleLimit {
+		reason = fmt.Sprintf("%s phase kept working for %d attempts without calling %s()", name, a.Working, info.tool)
+	}
+	reason += " (" + progressLine(&f.c.Goals) + ")"
+	f.c.FailReason = reason
+	if a.Continues >= MaxContinues {
+		return workflow.Verdict{Fail: "gave_up"}, f.saved()
+	}
+	opts := []core.QuestionOption{{Label: GiveUpKeep, Description: "re-enter this phase with a fresh budget"}}
+	if f.c.State == ImplementGoal || f.c.State == VerifyGoal {
+		opts = append(opts, core.QuestionOption{Label: GiveUpSkip, Description: "mark it skipped and go on"})
+	}
+	opts = append(opts, core.QuestionOption{Label: GiveUpStop, Description: "pause it; resume later"})
+	q := &core.Question{Header: "Goal-flow", Question: "goal-flow: " + reason + ". What should it do?", Options: opts}
+	return workflow.Verdict{Ask: q}, f.saved()
+}
+
+// Answers to the give-up question.
+const (
+	GiveUpKeep = "Keep trying"
+	GiveUpSkip = "Skip this goal"
+	GiveUpStop = "Stop and save the run"
+)
+
+// Decide applies the person's answer to the give-up question; anything
+// that is not Keep trying or Skip stops the run (failed, resumable).
+func (f *Flow) Decide(answer string) (workflow.Verdict, error) {
+	switch answer {
+	case GiveUpKeep:
+		f.c.Attempts.Continues++
+		f.c.Attempts.Idle, f.c.Attempts.Working = 0, 0
+		f.c.FailReason = ""
+		return workflow.Verdict{}, f.saved()
+	case GiveUpSkip:
+		if act := f.c.Goals.Active(); act != nil && (f.c.State == ImplementGoal || f.c.State == VerifyGoal) {
+			if _, merr := f.control("skip", act.ID, "Skipped by the person after the phase gave up.", "person"); merr != nil {
+				return workflow.Verdict{}, merr
+			}
+			f.c.FailReason = ""
+			return f.finalizeActiveControl()
+		}
+	}
+	return workflow.Verdict{Fail: "gave_up"}, f.saved()
+}
+
+func progressLine(l *GoalList) string {
+	c := l.Counts()
+	var parts []string
+	for _, s := range []GoalStatus{GoalVerified, GoalActive, GoalPending, GoalPostponed, GoalSkipped} {
+		if c[s] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c[s], s))
+		}
+	}
+	if len(parts) == 0 {
+		return "goals: none yet"
+	}
+	return "goals: " + strings.Join(parts, ", ")
+}
+
+// saved persists the flow when bound.
+func (f *Flow) saved() error {
+	if f.save == nil || f.batching {
+		return nil
+	}
+	return f.save()
+}
+
+// enter moves to state s and starts a new visit's attempts.
 func (f *Flow) enter(s State) {
 	f.c.State = s
 	f.c.PhaseIteration++
-	f.c.PhaseAttempt = 1
+	f.c.Attempts.Phase = "" // force a reset
+	f.resetAttempts()
 }
 
 // Errors of person-side mutations; the API maps them.
@@ -321,7 +456,7 @@ func clip(s string) string {
 	return s
 }
 
-// mutate is the one atomic mutation path (020 §4), f.mu held: snapshot,
+// mutate is the one atomic mutation path (020 §4), under the run lock:
 // apply, validate, revision and receipt, persist; any failure restores the
 // snapshot exactly.
 func (f *Flow) mutate(src string, fn func(l *GoalList) (*MutationReceipt, *MutationError)) (*MutationReceipt, *MutationError) {
@@ -343,21 +478,28 @@ func (f *Flow) mutate(src string, fn func(l *GoalList) (*MutationReceipt, *Mutat
 	if n := len(l.Receipts) - f.lim.MaxReceipts; n > 0 && f.lim.MaxReceipts > 0 {
 		l.Receipts = append([]MutationReceipt(nil), l.Receipts[n:]...)
 	}
-	if f.persist != nil {
-		raw, err := json.Marshal(f.c)
-		if err == nil {
-			err = f.persist(raw)
-		}
-		if err != nil {
-			f.c.Goals = snap
-			code := "goal_store_unavailable"
-			if strings.Contains(err.Error(), "owner") {
-				code = "goal_owner_conflict"
-			}
-			return nil, reject(code, "the goal list could not be saved: "+err.Error(), "Try again; if it keeps failing, continue the current goal.")
-		}
+	if err := f.saved(); err != nil {
+		f.c.Goals = snap
+		return nil, storeErr(err)
 	}
 	return r, nil
+}
+
+// storeErr is a failed save as a rejection.
+func storeErr(err error) *MutationError {
+	code := "goal_store_unavailable"
+	if strings.Contains(err.Error(), "owner") {
+		code = "goal_owner_conflict"
+	}
+	return reject(code, "the goal list could not be saved: "+err.Error(), "Try again; if it keeps failing, continue the current goal.")
+}
+
+// cloneContext is a deep copy, for rolling a transition back.
+func (c Context) clone() Context {
+	d := c
+	d.Goals = c.Goals.clone()
+	d.FilesAffected = append([]string(nil), c.FilesAffected...)
+	return d
 }
 
 // checkText validates goal text: rejected, never truncated.
@@ -483,8 +625,6 @@ func (f *Flow) checkRevision(ifMatch *int64) error {
 // AddGoal is the person's create (020 §3): a pending goal at a 0-based
 // position, or the end. ifMatch, when set, must be the current revision.
 func (f *Flow) AddGoal(text string, pos *int, ifMatch *int64) (*MutationReceipt, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	if err := f.checkRevision(ifMatch); err != nil {
 		return nil, err
 	}
@@ -497,8 +637,6 @@ func (f *Flow) AddGoal(text string, pos *int, ifMatch *int64) (*MutationReceipt,
 
 // EditGoal changes a pending or postponed goal's text.
 func (f *Flow) EditGoal(id, text string, ifMatch *int64) (*MutationReceipt, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	if err := f.checkRevision(ifMatch); err != nil {
 		return nil, err
 	}
@@ -527,8 +665,6 @@ func (f *Flow) EditGoal(id, text string, ifMatch *int64) (*MutationReceipt, erro
 // MoveGoal moves a non-terminal goal to a 0-based position; the active goal
 // stays active wherever it moves.
 func (f *Flow) MoveGoal(id string, pos int, ifMatch *int64) (*MutationReceipt, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
 	if err := f.checkRevision(ifMatch); err != nil {
 		return nil, err
 	}

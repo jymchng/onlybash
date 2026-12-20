@@ -68,8 +68,9 @@ limits.
 | Web page answer | `internal/runtime/tools_web.go` | the concise answer `web_fetch` returns |
 | Learned notes | `internal/runtime/tools_memory.go` (`autoMemoryPrompt`) | notes from earlier sessions, ranked below current instructions |
 | goal-flow contract | `internal/workflow/goalflow/prompts.go` (`Contract`) | the stable part of every goal-flow phase prompt (first, for prompt caching): phases move only on their tool, ask rather than guess, goal-list policy |
-| goal-flow phases | `internal/workflow/goalflow/prompts.go` (`phasePrompt`, `reminder`) | each phase's `[goal-flow phase: <state>]` part (what it delivers, never how) and the retry reminder |
-| goal-flow tools | `internal/workflow/goalflow/tools.go` | `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`, `append_goal`, `insert_goal`, `list_goals` (only during a goal-flow run) |
+| goal-flow phases | `internal/workflow/goalflow/prompts.go` (`phasePrompt`, `reminder`) | each phase's `[goal-flow phase: <state>]` part (what it delivers, never how) and the retry reminders: "Continue the work…" after a working attempt, "You have not called …" after an idle one |
+| goal-flow give-up question | `internal/workflow/goalflow/flow.go` (`giveUp`) | "goal-flow: <phase> phase ended N times without calling <tool>() (goals: …). What should it do?" with Keep trying, Skip this goal (goal phases only) and Stop and save the run |
+| goal-flow tools | `internal/workflow/goalflow/tools.go` | `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`, `append_goal`, `insert_goal`, `list_goals`, `postpone_goal`, `skip_goal`, `bring_forward_goal`, `delete_goal` (only during a goal-flow run) |
 
 ## Seeing the prompt
 

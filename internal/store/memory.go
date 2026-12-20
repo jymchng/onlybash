@@ -35,6 +35,7 @@ type Memory struct {
 	checkpoints     map[string]*core.Checkpoint
 	approvals       map[string]*core.Approval
 	idempotency     map[string]time.Time
+	workflowRuns    map[string]*core.WorkflowRun
 
 	closed bool
 
@@ -75,6 +76,9 @@ func (m *Memory) initLocked() {
 	}
 	if m.tasks == nil {
 		m.tasks = make(map[string]*core.Task)
+	}
+	if m.workflowRuns == nil {
+		m.workflowRuns = make(map[string]*core.WorkflowRun)
 	}
 	if m.eventSeq == nil {
 		m.eventSeq = make(map[string]int64)
@@ -489,6 +493,11 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	for aid, a := range m.approvals {
 		if tasks[a.TaskID] {
 			delete(m.approvals, aid)
+		}
+	}
+	for rid, r := range m.workflowRuns {
+		if sessions[r.SessionID] {
+			delete(m.workflowRuns, rid)
 		}
 	}
 	m.rebuildIndexesLocked()

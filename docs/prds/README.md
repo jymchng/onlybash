@@ -133,7 +133,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | Wave | PRDs | Scenarios (027) | State | Live run | Released in | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 — Core loop (experimental gate) | 018, 019, 020 | S1–S3, S14 | 🚀 | — | v0.8.120 | behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` |
-| 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | ⏳ | — | — | needs wave 1 |
+| 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | 🔍 | — | — | S10 covered piecewise |
 | 3 — Usable by people | 024, 025 | S7, S8, S13 | ⏳ | ⏳ | — | removes the gate |
 | 4 — Everywhere else | 026 | S12, S15 | ⏳ | ⏳ (beside agenthicc) | — | |
 
@@ -144,9 +144,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 018 workflow driver substrate | 1 | 🚀 | #149 | `runtime/tools_turn_test.go`, `workflow/driver_test.go`, `core/workflow_test.go` | — | ✅ `api.md`, `protocol.md`, `ARCHITECTURE.md` | v0.8.120 |
 | 019 state machine and transition tools | 1 | 🚀 | #149 | `workflow/goalflow/flow_test.go`, `server/workflow_test.go` (S1, S2) | — | ✅ `prompts.md`, `api.md` | v0.8.120 |
 | 020 goal list model and CRUD | 1 | 🚀 | #149 | `workflow/goalflow/flow_test.go`, `server/workflow_test.go` (S3) | — | ✅ `prompts.md` | v0.8.120 |
-| 022 persistence and resume | 2 | ⏳ | — | — | — | ⏳ | — |
-| 021 runtime phase controls | 2 | ⏳ | — | — | — | ⏳ | — |
-| 023 attempts and give-up | 2 | ⏳ | — | — | — | ⏳ | — |
+| 022 persistence and resume | 2 | 🔍 | `feat/goal-flow-wave2` | `store/workflow_test.go` (memory, file, Postgres), `workflow/driver_test.go` (S9, S11), `server/workflow_test.go` (S9) | — | ✅ `api.md`, `protocol.md`, `OPERATIONS.md` | — |
+| 021 runtime phase controls | 2 | 🔍 | `feat/goal-flow-wave2` | `goalflow/controls_test.go` (S4), `server/workflow_test.go` | — | ✅ `prompts.md` | — |
+| 023 attempts and give-up | 2 | 🔍 | `feat/goal-flow-wave2` | `goalflow/flow_test.go` (S5, S6), `server/workflow_test.go` (S5) | — | ✅ `prompts.md` | — |
 | 024 API, events, protocol | 3 | ⏳ | — | — | — | ⏳ | — |
 | 025 TUI | 3 | ⏳ | — | — | — | ⏳ | — |
 | 026 CLI, background, settings | 4 | ⏳ | — | — | — | ⏳ | — |

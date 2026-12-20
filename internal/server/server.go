@@ -199,7 +199,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		s.startControlSockets()
 	}
 	s.startInbox(ctx)
-	s.startWorkflows()
+	s.startWorkflows(ctx)
 	return s, nil
 }
 
@@ -274,6 +274,11 @@ func (s *Server) DataDir() (string, error) {
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
+	// Workflow runs are paused (daemon_stopped) before their phase tasks
+	// are cancelled, so the next start resumes them (PRD-022).
+	if s.workflows != nil {
+		s.workflows.Shutdown()
+	}
 	// Stop in-flight tasks first so they do not keep writing into a data
 	// directory the caller may now delete.
 	if s.executor != nil {

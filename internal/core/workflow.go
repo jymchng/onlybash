@@ -67,15 +67,18 @@ type WorkflowRun struct {
 	PhaseIter   int              `json:"phase_iteration"`
 	Attempt     int              `json:"attempt"`
 	// PhaseTaskID is the phase task running now, if any.
-	PhaseTaskID string          `json:"phase_task_id,omitempty"`
-	PhaseTasks  []string        `json:"phase_task_ids,omitempty"`
-	Context     json.RawMessage `json:"context,omitempty"`
-	Owner       string          `json:"owner,omitempty"`
-	LeaseExpiry time.Time       `json:"lease_expiry,omitempty"`
-	Version     int64           `json:"version"`
-	CreatedAt   time.Time       `json:"created_at"`
-	UpdatedAt   time.Time       `json:"updated_at"`
-	FinishedAt  *time.Time      `json:"finished_at,omitempty"`
+	PhaseTaskID string `json:"phase_task_id,omitempty"`
+	// PhaseTaskIter is the phase iteration PhaseTaskID was submitted for:
+	// on resume, a context that moved past it saved its transition (022).
+	PhaseTaskIter int             `json:"phase_task_iteration,omitempty"`
+	PhaseTasks    []string        `json:"phase_task_ids,omitempty"`
+	Context       json.RawMessage `json:"context,omitempty"`
+	Owner         string          `json:"owner,omitempty"`
+	LeaseExpiry   time.Time       `json:"lease_expiry,omitempty"`
+	Version       int64           `json:"version"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+	FinishedAt    *time.Time      `json:"finished_at,omitempty"`
 }
 
 // Clone is a deep copy.

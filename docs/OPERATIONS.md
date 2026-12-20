@@ -110,6 +110,22 @@ To rotate a key:
 A server accepts sessions from other machines only with settings
 `fabric.acceptSpawn: true` or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`.
 
+## Workflow runs (goal-flow)
+
+Runs are stored with the daemon's other state: in the state file, or in
+the `workflow_runs` table on Postgres. Each run is claimed by one daemon
+(`owner`, a 30 s lease renewed every 10 s).
+
+- **Clean stop.** `onlybash stop`, an update or an idle exit pauses running
+  runs (`pause_reason: daemon_stopped`). The next start resumes them and
+  counts no attempt for the interruption.
+- **Crash.** The next daemon (or another server on the same database) takes
+  over a running run once its lease has lapsed. The interrupted phase task
+  counts as an attempt.
+- **Decode failure.** A run whose stored context does not decode is marked
+  `failed` with the decode error. It is never repaired or restarted at
+  clarify.
+
 ## Backup and restore
 
 Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:

@@ -909,6 +909,34 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Not touched: `docs/api.md` and `docs/protocol.md`, because no API or protocol changed.
 - Open: wave 4 (PRD-014, cluster fabric, S12). Windows clients are still untested. The `/goal-flow` series (017–027) has not started; its wave 3 needs waves 1–2.
 
+### 2026-12-20 — P121: goal-flow wave 2 (PRDs 022, 021, 023)
+
+- Done (by hand, no subagents):
+  - Store (`internal/store/workflow.go`, `workflow_postgres.go`):
+    - `WorkflowStore` with a CAS on the version and one active run per session (memory check; Postgres partial unique index).
+    - The `workflow_runs` table in the DDL, purged with the session, plus file-autosave support.
+  - Driver (`internal/workflow/driver.go`):
+    - Every change is saved under the run lock, and the instance's tools take that lock (`Instance.Bind`).
+    - Phase entry is saved before submit (`phase_task_iteration`), with owner and lease plus renewal; a lost claim leads to `ErrOwnerConflict`.
+    - `Recover` (crash vs `daemon_stopped`), `Shutdown`, `settle` for an adopted phase task, the give-up question through `Host.Ask`, `WithRun`/`CancelPhase` for person changes, and pause without killing work.
+  - goalflow:
+    - Transitions apply their edge and save in the tool, rolling back on failure.
+    - `AttemptState` (idle/working, continues), reminders, `giveUp`/`Decide`.
+    - `controls.go`: the decision table, requests, `finalizeActiveControl` exactly once, `Control` for the person.
+    - The codec checks request placement.
+  - Server: the host's `TaskExists`, `ToolsRan` (`tool.end` events minus `list_goals`) and `Ask` (an approval question; it expires when unanswered). `Recover` runs at start, and `Shutdown` runs before the executor cancels tasks.
+  - `model.Script`: `Block`, `Err`, `Calls`.
+- Evidence (tests, `-race`):
+  - `store/workflow_test.go`: the contract on memory and Postgres (run against a local Postgres 18), and the file round trip.
+  - `workflow/driver_test.go`:
+    - The give-up question.
+    - S11: two drivers on one store, a live lease respected, the lapsed one taken over, and the loser getting `ErrOwnerConflict`.
+    - Shutdown → resume with no attempt counted.
+  - `goalflow/controls_test.go`: every S4 table cell, transition-wins, person control, rollback of a failed transition save, the codec.
+  - `goalflow/flow_test.go`: S5 and S6 budgets, reminders and answers.
+  - `server/workflow_test.go`: S5 (give-up via an approval: Keep trying, then Stop, then resume to completion), S4 in a real run, S9 (daemon restart on the same state file).
+- Open: S10's full crash matrix is covered piecewise (phase entry, transition save, verify, control, restart) rather than by a store faulting at every Nth write. Run budgets (018 §3) wait for settings (026). No route or command yet (wave 3).
+
 ### 2026-12-20 — P121: goal-flow wave 1 (PRDs 018–020, core loop, experimental)
 
 - Owner request: the `/goal` hook still asked for "wave 3" after sessions wave 4 shipped. I asked again, and the owner chose "Build goal-flow waves 1–3", released wave by wave.

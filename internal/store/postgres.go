@@ -106,6 +106,19 @@ CREATE TABLE IF NOT EXISTS approvals (
 );
 CREATE INDEX IF NOT EXISTS approvals_task_idx ON approvals (task_id, state);
 
+CREATE TABLE IF NOT EXISTS workflow_runs (
+	id          text PRIMARY KEY,
+	session_id  text NOT NULL,
+	workflow    text NOT NULL,
+	state       text NOT NULL,
+	version     bigint NOT NULL,
+	created_at  timestamptz NOT NULL,
+	data        jsonb NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS workflow_runs_one_active_idx ON workflow_runs (session_id)
+	WHERE state IN ('running','paused','failed');
+CREATE INDEX IF NOT EXISTS workflow_runs_state_idx ON workflow_runs (state);
+
 CREATE TABLE IF NOT EXISTS idempotency (
 	key         text PRIMARY KEY,
 	expires_at  timestamptz NOT NULL
@@ -405,6 +418,9 @@ func (p *Postgres) PurgeSession(ctx context.Context, id string) ([]string, error
 		if _, err := tx.Exec(ctx, q, tids); err != nil {
 			return nil, fmt.Errorf("purge session: %w", err)
 		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM workflow_runs WHERE session_id = ANY($1)`, sids); err != nil {
+		return nil, fmt.Errorf("purge session: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM checkpoints WHERE session_id = ANY($1)`, sids); err != nil {
 		return nil, fmt.Errorf("purge session: checkpoints: %w", err)

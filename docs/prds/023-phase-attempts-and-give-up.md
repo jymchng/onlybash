@@ -1,6 +1,6 @@
 # PRD-023: Phase attempts, reminders, giving up, pause, resume and cancel
 
-Status: proposed · Wave 2 · Depends on: 019 (022 for persistence) · Enables: 024–027
+Status: implemented (wave 2, experimental) · Wave 2 · Depends on: 019 (022 for persistence) · Enables: 024–027
 
 ## Problem
 
@@ -130,3 +130,14 @@ Settings `goalFlow.maxPhaseAttempts` (026); events `workflow.phase_retry`,
   same phase with the same counts.
 * No person (print mode) → failed with the documented reason; resume works.
 * "Skip this goal" in clarify is not offered.
+
+## Implementation notes (wave 2, v0.8.121)
+
+* The give-up question is an approval question on the last phase task
+  (`Host.Ask`), so any client that answers `ask_user_question` answers it.
+  If nobody answers within 15 minutes, the question expires and the run
+  stops (failed, resumable).
+* Pausing (`Driver.Pause`) lets the running phase task finish. Its outcome
+  is recorded and no next phase starts.
+* A 429 or "rate limit" failure pauses as `rate_limited` without counting
+  an attempt. Run budgets wait for the settings in 026.
