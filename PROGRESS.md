@@ -908,3 +908,43 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `evidence/remote-sessions-wave3/05-live-rerun-of-fixes.txt`.
 - Not touched: `docs/api.md` and `docs/protocol.md`, because no API or protocol changed.
 - Open: wave 4 (PRD-014, cluster fabric, S12). Windows clients are still untested. The `/goal-flow` series (017–027) has not started; its wave 3 needs waves 1–2.
+
+### 2026-12-20 — P120: sessions wave 4 (PRD-014, cluster fabric inbox execution)
+
+- Owner request: `/goal` "Start and complete wave 3 all by yourself." Sessions wave 3 had already shipped (P118, P119), so I asked which wave. The owner chose "Sessions wave 4".
+- Done (by hand, no subagents):
+  - `internal/fabric/auth.go`: cluster keys, sign/verify, canonical bytes, payload normalisation.
+  - Fabric:
+    - Stamps the source machine and signs in `Send` and `Publish`.
+    - Adds machine inboxes (`ReceiveMachine`, machine-only destinations, falling back to the machine inbox for a lapsed session).
+    - Adds `OnRegistration` hooks and a NATS durable queue for machine inboxes.
+    - No longer treats mirrors as endpoints.
+  - `internal/server/inbox.go`:
+    - Consumers on the machine inbox and on every session registered here.
+    - Checks signature, source, the `amp:` claim and expiry before acting.
+    - Handles `task.submit`, `task.delegation.request` (`fabric.acceptSpawn`), cancel, `session.close` and `health.ping`.
+    - Answers `task.completed` / `task.failed` from the executor's turn-end paths (`replyFabric`).
+  - `internal/server/inbox_client.go`:
+    - `spawn_session` through the fabric (ping, request, 20 s wait for the answer), and fabric mirrors (`remote.via`).
+    - Notices from `task.completed`.
+    - `send_message` → `task.submit`; `session_status` stop/output.
+  - API: `POST /v1/fabric/messages` signs for the caller; `GET /v1/fabric/sessions` reports `consuming`.
+  - Settings `fabric.acceptSpawn` (user scope only); env `ONLYBASH_FABRIC_KEYS`, `ONLYBASH_FABRIC_ACCEPT_SPAWN`.
+- Evidence:
+  - Tests:
+    - `internal/server/inbox_test.go`: `TestDelegationRequestSpawnsSessionAndResponds` (S12, with replay, retry, status and send_message), `TestUnsignedEnvelopeRejectedWithKeys` (unsigned, wrong key, tampered, spoofed machine), `TestMismatchedKeysRefused`, `TestDelegationRefusedWithoutAcceptSpawn`, `TestInboxTaskSubmitStartsTask` (with `consuming` in the API), `TestInboxDuplicateIgnored`, `TestInboxExpiredRejected`, `TestInboxCancel`, `TestInboxSessionClose`, `TestInboxOffWithoutKeysOnNATS`.
+    - `internal/fabric/auth_test.go`, including `TestKeyRotation`.
+    - `TestNATSMachineInboxSignedDurable`, run against a real nats-server.
+    - `TestRegistrySkipsMirrors`, `TestFabricAcceptSpawnUserScopeOnly`.
+  - Live (`evidence/sessions-wave4/`): nats-server 2.10.24 with JetStream (built from source; no docker access here), a local PostgreSQL 18 cluster, machine-a as the per-user daemon and machine-b as `onlybash server`, gpt-6-luna through localhost:4000.
+    - A run on A spawned on machine-b. B ran `wc -l`, and A got the notice.
+    - The second run exercised stop (cancel) and send_message (submit).
+    - The captured request, replayed on the bus, did nothing; unsigned and tampered copies were refused.
+    - `consuming: true` showed for a hosted session.
+    - `POST /v1/fabric/messages` replaced a forged machine and auth.
+  - Found live and fixed: mirrors were listed as fabric endpoints.
+- Not run locally: the full `go test -race ./...` (CI). Run locally: `go test -race` on fabric, core, api, config, envvar and server.
+- Open:
+  - A fabric mirror has no `attach` / `logs` / `rm --on-host` through the fabric; on a shared store the session's own id works.
+  - Results over 64 KiB are truncated, not stored as an artifact.
+  - `/goal-flow` (017–027) has not started.

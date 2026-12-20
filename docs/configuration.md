@@ -100,6 +100,7 @@ a provider and in `permissions`: it is ignored.
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
+  "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
   "remoteHosts": {                    // user/managed settings only: other OnlyBash servers runs may use
     "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
   },
@@ -455,6 +456,33 @@ badge, `⚠ unreachable: <reason>` while the host is down, the footer's
 `← 3 agents · 1 on box`). `onlybash rm box:<name>` forgets the mirror and
 leaves the session running there; `onlybash rm --on-host box:<name>`
 deletes it on the host too.
+
+## Cluster fabric
+
+Servers that share one Postgres (`ONLYBASH_DB_URL`) and one NATS
+(`ONLYBASH_TRANSPORT=nats`, `ONLYBASH_NATS_URL`) form a cluster. Each one
+consumes its machine inbox and the inboxes of the sessions it hosts
+(PRD-014; `docs/protocol.md`, "Inbox consumers"). Two settings matter:
+
+- `ONLYBASH_FABRIC_KEYS`: the cluster's signing keys. Give each as
+  `key_id=base64`, at least 16 bytes (`openssl rand -base64 32`),
+  comma-separated, with the signing key first. Every server needs the same
+  keys. On NATS the consumers do not start without them, and the log says
+  so.
+- `fabric.acceptSpawn`: user or managed settings only, default false
+  (`ONLYBASH_FABRIC_ACCEPT_SPAWN=1` is the same, for a server without a
+  settings file). With it on, another machine may start sessions here with
+  `task.delegation.request`. Without it, such a request is refused and the
+  requester is told why.
+
+A run on a clustered per-user daemon can then call
+`spawn_session(host: "<machine_id>")`. That uses the fabric when the machine
+answers on it and no `remoteHosts` entry has that name. The session shows
+locally as a mirror `<machine_id>:<id>` (`@<machine_id>`). Its finished turns
+come back as notices, `send_message` and `session_status` work on it, and its
+full transcript lives on its machine. A `workspace.git.from_local` bundle
+cannot go through the fabric; use `project_dir`, `workspace.dir` or
+`workspace.git.url`.
 
 ## The per-user daemon
 

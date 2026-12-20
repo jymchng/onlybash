@@ -406,3 +406,25 @@ func sessionIDs(sessions []*core.Session) []string {
 	}
 	return out
 }
+
+// A mirror of a session on another host is not a fabric endpoint.
+func TestRegistrySkipsMirrors(t *testing.T) {
+	st := newFakeStore()
+	ctx := context.Background()
+	now := time.Now()
+	m := &core.Session{ID: "box:ses_1", Status: core.SessionRunning, LeaseExpiry: now.Add(time.Hour), Remote: &core.RemoteRef{Host: "box", SessionID: "ses_1"}}
+	if err := st.CreateSession(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRegistry(st, "m-a", time.Minute)
+	list, err := r.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 0 {
+		t.Fatalf("mirror listed: %+v", list)
+	}
+	if _, _, err := r.Resolve(ctx, core.Party{SessionID: "box:ses_1"}); err == nil {
+		t.Fatal("a mirror resolved to an endpoint")
+	}
+}

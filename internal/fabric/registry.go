@@ -440,7 +440,9 @@ func (r *registry) pruneLocked(now time.Time) {
 // sessionLive reports whether a session can receive messages: it must have an
 // unexpired lease and not be in a terminal lifecycle state.
 func sessionLive(s *core.Session, now time.Time) bool {
-	if s == nil {
+	if s == nil || s.Remote != nil {
+		// A mirror records a session that lives on another host; it is
+		// never an endpoint here.
 		return false
 	}
 	return s.IsAlive(now) && statusLive(s.Status)

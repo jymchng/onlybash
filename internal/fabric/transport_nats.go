@@ -24,6 +24,8 @@ const (
 	natsStreamName = "ONLYBASH_FABRIC"
 	// natsInboxPrefix matches every session inbox subject.
 	natsInboxPrefix = "agent.session."
+	// natsMachinePrefix matches every machine inbox subject (PRD-014).
+	natsMachinePrefix = "agent.machine."
 	// natsDurableSuffix marks the subject that durable messages are published
 	// to. Durable traffic therefore never reaches core-NATS inbox
 	// subscribers, and best-effort traffic never enters the work queue.
@@ -111,7 +113,7 @@ func (t *natsTransport) ensureStream(ctx context.Context) error {
 	_, err := t.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
 		Name:        natsStreamName,
 		Description: "OnlyBash distributed agent session fabric",
-		Subjects:    []string{natsInboxPrefix + "*.inbox" + natsDurableSuffix},
+		Subjects:    []string{natsInboxPrefix + "*.inbox" + natsDurableSuffix, natsMachinePrefix + "*.inbox" + natsDurableSuffix},
 		Retention:   jetstream.WorkQueuePolicy,
 		Discard:     jetstream.DiscardOld,
 		MaxAge:      24 * time.Hour,
@@ -156,9 +158,9 @@ func (t *natsTransport) Publish(ctx context.Context, e core.Endpoint, m *core.Me
 		return fmt.Errorf("fabric: nats transport: marshal message: %w", err)
 	}
 
-	// Only session inboxes have a work-queue stream; broadcasts always use
+	// Only session and machine inboxes have a work-queue stream; broadcasts always use
 	// core NATS regardless of the requested mode.
-	inbox := strings.HasPrefix(subject, natsInboxPrefix) && strings.HasSuffix(subject, ".inbox")
+	inbox := isInboxSubject(subject)
 	if m.Delivery.Mode == core.DeliveryDurable && inbox {
 		if t.js == nil {
 			return errors.New("fabric: nats transport: durable delivery requires jetstream")
@@ -208,7 +210,7 @@ func (t *natsTransport) Subscribe(ctx context.Context, e core.Endpoint, h Handle
 	// A session inbox subscription draws from two paths: core NATS for
 	// best-effort messages and a JetStream work-queue consumer for durable
 	// ones. Broadcast subjects have no stream, so core NATS is the only path.
-	if strings.HasPrefix(subject, natsInboxPrefix) && strings.HasSuffix(subject, ".inbox") && t.js != nil {
+	if isInboxSubject(subject) && t.js != nil {
 		cons, err := t.consumeDurable(ctx, durableSubject(subject), h)
 		switch {
 		case err == nil:
@@ -238,6 +240,13 @@ func (t *natsTransport) Subscribe(ctx context.Context, e core.Endpoint, h Handle
 	t.track(sub)
 	go sub.stopOnCancel(ctx)
 	return sub, nil
+}
+
+// isInboxSubject reports whether subject is a session or machine inbox,
+// the subjects with a durable work queue.
+func isInboxSubject(subject string) bool {
+	return strings.HasSuffix(subject, ".inbox") &&
+		(strings.HasPrefix(subject, natsInboxPrefix) || strings.HasPrefix(subject, natsMachinePrefix))
 }
 
 // durableSubject is where durable inbox traffic is published and consumed.

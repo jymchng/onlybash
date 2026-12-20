@@ -1,6 +1,6 @@
 # PRD-016: Verification of session spawning — harnesses, scenarios, live evidence, gates
 
-Status: proposed · Waves 1–4 (each scenario lands with its wave; the live run closes each wave) · Depends on: 009–015 (its tests land with each) · Closes the series
+Status: implemented (S1–S13, v0.8.115–v0.8.119) · Waves 1–4 (each scenario lands with its wave; the live run closes each wave) · Depends on: 009–015 (its tests land with each) · Closes the series
 
 ## Problem
 

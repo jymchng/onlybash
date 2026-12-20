@@ -85,12 +85,15 @@ type Settings struct {
 	RemoteHosts map[string]RemoteHost `json:"remoteHosts,omitempty"`
 	// AcceptRemoteSpawn lets other OnlyBash hosts holding this server's
 	// API token start sessions here (POST /v1/remote/spawn; default on).
-	AcceptRemoteSpawn *bool  `json:"acceptRemoteSpawn,omitempty"`
-	Transport         string `json:"transport,omitempty"`
-	NATSURL           string `json:"natsUrl,omitempty"`
-	DBURL             string `json:"dbUrl,omitempty"`
-	LogLevel          string `json:"logLevel,omitempty"`
-	LogFormat         string `json:"logFormat,omitempty"`
+	AcceptRemoteSpawn *bool `json:"acceptRemoteSpawn,omitempty"`
+	// Fabric configures the cluster fabric's inbox consumers (PRD-014).
+	// User and managed scope only, like remoteHosts.
+	Fabric    *FabricSettings `json:"fabric,omitempty"`
+	Transport string          `json:"transport,omitempty"`
+	NATSURL   string          `json:"natsUrl,omitempty"`
+	DBURL     string          `json:"dbUrl,omitempty"`
+	LogLevel  string          `json:"logLevel,omitempty"`
+	LogFormat string          `json:"logFormat,omitempty"`
 	// DaemonIdleMinutes stops the per-user daemon after this many minutes
 	// with no client and no running task (0 = default 60, -1 = never).
 	DaemonIdleMinutes int `json:"daemonIdleMinutes,omitempty"`
@@ -332,6 +335,24 @@ func samePath(a, b string) bool {
 	return err1 == nil && err2 == nil && aa == bb
 }
 
+// FabricSettings is settings "fabric" (PRD-014).
+type FabricSettings struct {
+	// AcceptSpawn lets other machines in the cluster start sessions here
+	// with task.delegation.request envelopes (default off).
+	AcceptSpawn *bool `json:"acceptSpawn,omitempty"`
+}
+
+// FabricAcceptSpawnEnabled reports settings fabric.acceptSpawn (default
+// false; ONLYBASH_FABRIC_ACCEPT_SPAWN=1 turns it on for a server started
+// without a settings file, as in docker compose).
+func FabricAcceptSpawnEnabled() bool {
+	if v := envvar.Get("ONLYBASH_FABRIC_ACCEPT_SPAWN"); v != "" {
+		return envvar.Truthy("ONLYBASH_FABRIC_ACCEPT_SPAWN")
+	}
+	st, err := LoadSettings()
+	return err == nil && st.Fabric != nil && st.Fabric.AcceptSpawn != nil && *st.Fabric.AcceptSpawn
+}
+
 // BuiltinSettings is the embedded defaults layer.
 func BuiltinSettings() *Settings {
 	var s Settings
@@ -352,6 +373,7 @@ func LoadSettings() (*Settings, error) {
 		}
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
+			s.Fabric = nil      // user scope only (PRD-014)
 		}
 		merged.merge(s)
 	}
@@ -397,6 +419,9 @@ func (s *Settings) merge(o *Settings) {
 			s.RemoteHosts = map[string]RemoteHost{}
 		}
 		s.RemoteHosts[name] = h
+	}
+	if o.Fabric != nil {
+		s.Fabric = o.Fabric
 	}
 	if o.AcceptRemoteSpawn != nil {
 		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn

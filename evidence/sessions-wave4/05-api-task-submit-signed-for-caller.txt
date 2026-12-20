@@ -1,0 +1,5 @@
+$ curl -X POST http://127.0.0.1:18081/v1/fabric/messages  (task.submit to ses_mxvgai579c6176b4c54b63b3; a forged source.machine_id and auth are sent)
+{"message_id":"msg_mxvgaoet5e97f7327e9945a0"}
+
+tasks in ses_mxvgai579c6176b4c54b63b3:
+tsk_mxvgaof381f6307a81b063fe|COMPLETED|fabric:machine-b:curl|submit-ok

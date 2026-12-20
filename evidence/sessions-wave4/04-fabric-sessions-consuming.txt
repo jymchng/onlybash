@@ -1,0 +1,2 @@
+$ curl http://127.0.0.1:18081/v1/fabric/sessions   # B, after creating one session through its API
+  ses_mxvgai579c6176b4c54b63b3 machine_id=machine-b consuming=True

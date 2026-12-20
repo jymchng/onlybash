@@ -40,6 +40,13 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 	}
 	host := req.Host
 	cfg, ok := hub.reg.Config(host)
+	if !ok && sp.exec.srv.inbox != nil {
+		names := hub.reg.Names()
+		if len(names) == 0 {
+			return nil, fmt.Errorf("no remote host %q (none are configured in settings remoteHosts), and no machine %q answered on the cluster fabric", host, host)
+		}
+		return nil, fmt.Errorf("no remote host %q (hosts: %s), and no machine %q answered on the cluster fabric", host, strings.Join(names, ", "), host)
+	}
 	if !ok {
 		names := hub.reg.Names()
 		if len(names) == 0 {

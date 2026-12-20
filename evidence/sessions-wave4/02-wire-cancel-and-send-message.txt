@@ -1,0 +1,38 @@
+# Run 2: the wire. Every envelope on the machine inboxes (agent.machine.*.inbox.durable, JetStream), captured with a NATS subscriber
+# subject | type | signed with key | source machine | correlation | payload
+agent.machine.machine-b.inbox.durable | task.delegation.request | k1 | machine-a | msg_mxvg7cz51ca4cdf0696b1c73 | {"effort": "low", "isolation": "", "model": "", "name": "fabecho", "origin": {"notify": true, "session_id": "ses_mxvg7b1c7b230e0057d02213", "task_id": "tsk_mxvg7b19b1e9a0b96919965b", "tool_call_id": "call_bc8101e89f4c44d
+agent.machine.machine-a.inbox.durable | task.delegation.response | k1 | machine-b | msg_mxvg7cz51ca4cdf0696b1c73 | {"name": "fabecho", "origin": {"notify": true, "session_id": "ses_mxvg7b1c7b230e0057d02213", "task_id": "tsk_mxvg7b19b1e9a0b96919965b", "tool_call_id": "call_bc8101e89f4c44d3894dff872baa5520"}, "project_dir": "/home/ai-s
+agent.machine.machine-a.inbox.durable | task.accepted | k1 | machine-b | msg_mxvg7gds8708063164c1d330 | {"reply_to_session": "ses_mxvg7b1c7b230e0057d02213", "session_id": "ses_mxvg7cza710bec16fa16640e", "status": "cancelling", "task_ids": ["tsk_mxvg7cz9f9b3669f965d8daf"]}
+agent.machine.machine-a.inbox.durable | task.failed | k1 | machine-b | msg_mxvg7cz51ca4cdf0696b1c73 | {"error": "cancelled", "name": "fabecho", "outcome": "cancelled", "reason": "cancelled", "reply_to_session": "ses_mxvg7b1c7b230e0057d02213", "session_id": "ses_mxvg7cza710bec16fa16640e", "task_id": "tsk_mxvg7cz9f9b3669f9
+agent.machine.machine-a.inbox.durable | task.accepted | k1 | machine-b | msg_mxvg7jjqce0eb9b69c1f0b5c | {"reply_to_session": "ses_mxvg7b1c7b230e0057d02213", "session_id": "ses_mxvg7cza710bec16fa16640e", "status": "started", "task_id": "tsk_mxvg7jjx1fcb63d62bab7273"}
+agent.machine.machine-a.inbox.durable | task.completed | k1 | machine-b | msg_mxvg7jjqce0eb9b69c1f0b5c | {"name": "fabecho", "outcome": "completed", "output": "fabric-ok\nalpha", "reply_to_session": "ses_mxvg7b1c7b230e0057d02213", "session_id": "ses_mxvg7cza710bec16fa16640e", "task_id": "tsk_mxvg7jjx1fcb63d62bab7273"}
+agent.machine.machine-b.inbox.durable | task.delegation.request | k1 | machine-a | msg_mxvg7cz51ca4cdf0696b1c73 | {"effort": "low", "isolation": "", "model": "", "name": "fabecho", "origin": {"notify": true, "session_id": "ses_mxvg7b1c7b230e0057d02213", "task_id": "tsk_mxvg7b19b1e9a0b96919965b", "tool_call_id": "call_bc8101e89f4c44d
+agent.machine.machine-b.inbox.durable | task.delegation.request | UNSIGNED | machine-a | msg_mxvg7cz51ca4cdf0696b1c73 | {"effort": "low", "isolation": "", "model": "", "name": "fabecho", "origin": {"notify": true, "session_id": "ses_mxvg7b1c7b230e0057d02213", "task_id": "tsk_mxvg7b19b1e9a0b96919965b", "tool_call_id": "call_bc8101e89f4c44d
+agent.machine.machine-b.inbox.durable | task.delegation.request | k1 | machine-a | msg_mxvg7cz51ca4cdf0696b1c73 | {"effort": "low", "isolation": "", "model": "", "name": "fabecho", "origin": {"notify": true, "session_id": "ses_mxvg7b1c7b230e0057d02213", "task_id": "tsk_mxvg7b19b1e9a0b96919965b", "tool_call_id": "call_bc8101e89f4c44d
+
+# the run on machine-a: its tool calls (the model read 'stop' as session_status stop, which exercised task.delegation.cancel, then send_message → task.submit)
+tool.start|{"name": "spawn_session", "tool": "spawn_session", "turn": 1, "command": "fabecho · $J/tmp/live4/proj · @machine-b", "arguments": "{\"host\":\"machine-b\",\"name\":\"fabecho\",\"project_dir\":\"/
+session.spawned|{"via": "fabric", "host": "machine-b", "name": "fabecho", "task_id": "machine-b:tsk_mxvg7cz9f9b3669f965d8daf", "session_id": "machine-b:ses_mxvg7cza710bec16fa16640e", "project_dir": "$J/tmp/live4
+tool.end|{"name": "spawn_session", "tool": "spawn_session", "turn": 1, "preview": null, "summary": "Started \"fabecho\" (machine-b:ses_mxvg7cza710bec16fa16640e) on machine-b · onlybash attach machine-b:fabecho", "is_error": false, "duratio
+tool.start|{"name": "session_status", "tool": "session_status", "turn": 2, "command": "status machine-b:ses_mxvg7cza710bec16fa16640e", "arguments": "{\"action\":\"status\",\"session_id\":\"machine-b:ses_mxvg7cza710bec16fa16640e\"}", "tool_ca
+tool.end|{"name": "session_status", "tool": "session_status", "turn": 2, "preview": null, "summary": "fabecho · running · 0 turns", "is_error": false, "duration_ms": 3, "tool_call_id": "call_ee56f5545e154c1a8d594a1626f473ef"}
+tool.start|{"name": "session_status", "tool": "session_status", "turn": 3, "command": "stop machine-b:ses_mxvg7cza710bec16fa16640e", "arguments": "{\"action\":\"stop\",\"session_id\":\"machine-b:ses_mxvg7cza710bec16fa16640e\"}", "tool_call_i
+session.notice_delivered|{"name": "fabecho", "outcome": "cancelled", "summary": "cancelled", "task_id": "machine-b:tsk_mxvg7cz9f9b3669f965d8daf", "delivery": "queued", "session_id": "machine-b:ses_mxvg7cza710bec16fa16640e"}
+tool.end|{"name": "session_status", "tool": "session_status", "turn": 3, "preview": null, "summary": "fabecho idle", "is_error": false, "duration_ms": 110, "tool_call_id": "call_526abeb428ae4371890aa83861f499cf"}
+tool.start|{"name": "send_message", "tool": "send_message", "turn": 4, "command": "machine-b:ses_mxvg7cza710bec16fa16640e", "arguments": "{\"to\":\"machine-b:ses_mxvg7cza710bec16fa16640e\",\"message\":\"Please run exactly: `echo fabric-ok &&
+tool.end|{"name": "send_message", "tool": "send_message", "turn": 4, "preview": null, "summary": "Message sent to machine-b:fabecho", "is_error": false, "duration_ms": 18, "tool_call_id": "call_49d506b3dacd436c984a1644d1116a69"}
+tool.start|{"name": "session_status", "tool": "session_status", "turn": 5, "command": "status machine-b:ses_mxvg7cza710bec16fa16640e", "arguments": "{\"action\":\"status\",\"session_id\":\"machine-b:ses_mxvg7cza710bec16fa16640e\"}", "tool_ca
+tool.end|{"name": "session_status", "tool": "session_status", "turn": 5, "preview": null, "summary": "fabecho · running · 0 turns", "is_error": false, "duration_ms": 3, "tool_call_id": "call_1c9b780831b4407cbbb4e04ed8a12058"}
+session.notice_delivered|{"name": "fabecho", "outcome": "completed", "summary": "fabric-ok", "task_id": "machine-b:tsk_mxvg7jjx1fcb63d62bab7273", "delivery": "queued", "session_id": "machine-b:ses_mxvg7cza710bec16fa16640e"}
+tool.start|{"name": "session_status", "tool": "session_status", "turn": 6, "command": "stop machine-b:ses_mxvg7cza710bec16fa16640e", "arguments": "{\"action\":\"stop\",\"session_id\":\"machine-b:ses_mxvg7cza710bec16fa16640e\"}", "tool_call_i
+tool.end|{"name": "session_status", "tool": "session_status", "turn": 6, "preview": null, "summary": "fabecho idle", "is_error": false, "duration_ms": 5, "tool_call_id": "call_fd72bf756bb3413b87c2c1f4cb314899"}
+
+# its final answer
+Output:
+```text
+fabric-ok
+alpha
+```
+
+Session ID: `machine-b:ses_mxvg7cza710bec16fa16640e`  
+Stopped.

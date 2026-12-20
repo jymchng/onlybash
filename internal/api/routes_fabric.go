@@ -23,13 +23,29 @@ func (s *Server) fabricSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if sessions == nil {
-		sessions = []*core.Session{}
+	out := make([]fabricSession, 0, len(sessions))
+	for _, sess := range sessions {
+		fs := fabricSession{Session: sess}
+		if s.consuming != nil {
+			fs.Consuming = s.consuming(sess.ID)
+		}
+		out = append(out, fs)
 	}
-	list(w, "sessions", sessions)
+	list(w, "sessions", out)
+}
+
+// fabricSession is a registered session and whether this server consumes
+// its inbox (PRD-014). machine_id is the session's own field.
+type fabricSession struct {
+	*core.Session
+	Consuming bool `json:"consuming"`
 }
 
 func (s *Server) fabricSend(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Fabric == nil {
+		respondError(w, r, errConflict("fabric is not configured"))
+		return
+	}
 	var m core.Message
 	if err := decodeJSON(w, r, &m); err != nil {
 		respondError(w, r, err)
@@ -44,12 +60,16 @@ func (s *Server) fabricSend(w http.ResponseWriter, r *http.Request) {
 	if m.Timestamp.IsZero() {
 		m.Timestamp = core.Now()
 	}
+	// The server signs for the caller it authenticated (PRD-014): a
+	// client's own auth, machine or principal is never passed on.
+	m.Auth = nil
+	m.Source.MachineID = s.deps.Fabric.MachineID()
+	m.Source.Principal = "local"
+	if s.deps.Config != nil && s.deps.Config.APIToken != "" {
+		m.Source.Principal = "api-token"
+	}
 	if err := m.Validate(); err != nil {
 		respondError(w, r, errUnprocessable(err.Error()))
-		return
-	}
-	if s.deps.Fabric == nil {
-		respondError(w, r, errConflict("fabric is not configured"))
 		return
 	}
 	if err := s.deps.Fabric.Send(r.Context(), &m); err != nil {
