@@ -54,6 +54,10 @@ column (`implement 3/7`, `paused`, `done`).
 
 ### 3. Settings
 
+> **Updated 2026-12-20:** these settings are still proposed and are not read
+> by the implementation. Per-phase `maxTurns` is superseded: goal-flow phases
+> have no turn cap and use the agent/task execution limits unchanged.
+
 `settings.json` (user, project, local — usual precedence), key `goalFlow`:
 
 ```json

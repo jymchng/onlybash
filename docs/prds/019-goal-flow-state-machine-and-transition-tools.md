@@ -69,7 +69,9 @@ at `implement_goal`, as if `finalize_goals` had been called with it.
 | verify_goal | session mode | 12 | `verify_goal`, mutations (020), controls (021) |
 | summarize | `plan` | 4 | `complete_workflow` |
 
-Turn limits and per-phase models are settings (026). `plan` keeps CLARIFY,
+**Updated 2026-12-20:** the per-phase `max_turns` column is superseded —
+phases impose no turn cap and inherit the agent/task execution limits
+unchanged (settings `goalFlow` from 026 remain proposed/unimplemented). `plan` keeps CLARIFY,
 DECIDE_GOALS and SUMMARIZE read-only without a new mechanism: the existing
 plan-mode gate refuses edits and sensitive commands. Implementation runs in
 whatever mode the person chose for the session (manual asks for each edit;

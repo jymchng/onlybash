@@ -11,6 +11,14 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **No implicit execution caps for goal-flow phases or new CLI agents** (P134).
+  - Goal-flow phases no longer impose fixed per-phase turn caps (clarify 10, decide_goals 6, implement_goal 25, verify_goal 12, summarize 4). Each phase task inherits the agent's or session's explicit `execution` limits unchanged; an unlimited agent is never cut off by the workflow.
+  - `onlybash agent create --max-budget` and `--max-runtime` now default to `0` (unlimited) instead of `$5` and `3600` seconds; `onlybash agent get` prints `0` as `unlimited`.
+  - Explicit limits remain opt-in (`execution.max_turns`/`max_tokens`/`max_budget`/`max_runtime`, `--max-turns`, `--max-budget-usd`, `ONLYBASH_MAX_TURNS`, `maxOutputTokens`, `autoCompactTokens`), and safety/resource bounds are unchanged (64 KiB per-tool result cap, command/background-shell timeouts, memory and compaction caps, 4-level delegation depth, MCP timeouts and output caps).
+  - Documented the complete limits inventory in `docs/configuration.md` and reconciled stale lifecycle, architecture, API, CLI, operations, PRD and guide references.
+
 ## [0.8.128] - 2026-12-20
 
 ### Added

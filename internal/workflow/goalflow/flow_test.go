@@ -91,7 +91,7 @@ func TestStateTransitionTable(t *testing.T) {
 func TestPhaseSpecs(t *testing.T) {
 	f := newFlow(t, workflow.StartOptions{})
 	s := spec(t, f)
-	if s.Phase != "clarify" || s.ModeCeiling != core.PermPlan || s.MaxTurns != 10 {
+	if s.Phase != "clarify" || s.ModeCeiling != core.PermPlan {
 		t.Fatalf("clarify spec %+v", s)
 	}
 	if !strings.HasPrefix(s.SystemPrompt, Contract) || !strings.Contains(s.SystemPrompt, "[goal-flow phase: clarify]") {
@@ -102,7 +102,7 @@ func TestPhaseSpecs(t *testing.T) {
 	}
 	// The contract is identical across phases (prompt caching).
 	g := newFlow(t, workflow.StartOptions{Goals: []string{"a"}})
-	if gs := spec(t, g); gs.ModeCeiling != "" || gs.MaxTurns != 25 || !strings.HasPrefix(gs.SystemPrompt, Contract) {
+	if gs := spec(t, g); gs.ModeCeiling != "" || !strings.HasPrefix(gs.SystemPrompt, Contract) {
 		t.Fatalf("implement spec %+v", gs)
 	}
 }

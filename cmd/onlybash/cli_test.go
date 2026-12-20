@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // apiStub serves the subset of the Agent API used by the CLI tests.
@@ -170,6 +172,71 @@ func TestAgentCreateRejectsBadMode(t *testing.T) {
 	code, _, errOut := run("agent", "create", "--server", srv.URL, "--name", "x", "--mode", "chaos")
 	if code != exitUsage || !strings.Contains(errOut, "unknown autonomy mode") {
 		t.Fatalf("code %d err %q", code, errOut)
+	}
+}
+
+// agentCreateStub captures the execution config `agent create` sends.
+func agentCreateStub(t *testing.T) (string, <-chan core.ExecutionConfig) {
+	t.Helper()
+	got := make(chan core.ExecutionConfig, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1/agents" {
+			http.NotFound(w, r)
+			return
+		}
+		var in struct {
+			Name      string               `json:"name"`
+			Execution core.ExecutionConfig `json:"execution"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			t.Errorf("decode create: %v", err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		got <- in.Execution
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "agt_new", "name": in.Name, "version": 1, "execution": in.Execution,
+		})
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, got
+}
+
+func TestAgentCreateDefaultsExecutionUnlimited(t *testing.T) {
+	t.Parallel()
+	url, gotCh := agentCreateStub(t)
+	code, out, errOut := run("agent", "create", "--server", url, "--name", "planner")
+	if code != exitOK {
+		t.Fatalf("code %d err %q", code, errOut)
+	}
+	got := <-gotCh
+	if got.MaxBudgetUSD != 0 || got.MaxRuntimeSec != 0 || got.MaxTurns != 0 || got.MaxTokens != 0 {
+		t.Fatalf("omitted budget flags must leave the run unlimited: %+v", got)
+	}
+	if got.MaxToolOutput != 64*1024 {
+		t.Fatalf("per-tool output cap lost: %+v", got)
+	}
+	if !strings.Contains(out, "max_budget=unlimited") {
+		t.Fatalf("out %q", out)
+	}
+}
+
+func TestAgentCreateExplicitLimits(t *testing.T) {
+	t.Parallel()
+	url, gotCh := agentCreateStub(t)
+	code, out, errOut := run("agent", "create", "--server", url, "--name", "planner",
+		"--max-budget", "2.5", "--max-runtime", "900")
+	if code != exitOK {
+		t.Fatalf("code %d err %q", code, errOut)
+	}
+	got := <-gotCh
+	if got.MaxBudgetUSD != 2.5 || got.MaxRuntimeSec != 900 {
+		t.Fatalf("explicit limits lost: %+v", got)
+	}
+	if !strings.Contains(out, "max_budget=$2.50") {
+		t.Fatalf("out %q", out)
 	}
 }
 

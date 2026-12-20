@@ -53,8 +53,8 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
 | `--mode` | Autonomy mode: `guided`, `adaptive`, `autonomous` (default) |
-| `--max-budget-usd` | Cost limit of a print-mode task |
-| `--max-turns N` | With `-p`: the most model turns; a run that hits it ends with `error_max_turns` |
+| `--max-budget-usd` | Cost limit of a print-mode task (omitted or `0` = unlimited) |
+| `--max-turns N` | With `-p`: the most model turns (omitted = unlimited); a run that hits it ends with `error_max_turns` |
 | `--system-prompt TEXT` | Replace OnlyBash's system prompt for this conversation (project instructions and notes still follow) |
 | `--append-system-prompt TEXT` | Add text to the end of the system prompt |
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
