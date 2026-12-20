@@ -41,11 +41,7 @@ func newFlowServerAt(t *testing.T, p model.Provider, on bool, home, statePath st
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
-	if on {
-		t.Setenv("ONLYBASH_EXPERIMENTAL_GOAL_FLOW", "1")
-	} else {
-		t.Setenv("ONLYBASH_EXPERIMENTAL_GOAL_FLOW", "")
-	}
+	_ = on // goal-flow is always on since wave 3 (PRD-024)
 	opts := Options{Version: "test", Provider: p, StatePath: statePath,
 		Remote: remote.New(func() (map[string]config.RemoteHost, error) { return nil, nil }, "")}
 	if statePath == "" {

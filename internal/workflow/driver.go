@@ -711,7 +711,7 @@ func (d *Driver) apply(a *active, out PhaseOutcome) {
 
 // verdictLocked records a workflow decision (a.mu held) and saves.
 func (d *Driver) verdictLocked(a *active, v Verdict, err error) {
-	event := "workflow.phase"
+	event := "workflow.saved"
 	switch {
 	case err != nil && (errors.Is(err, ErrOwnerConflict) || a.lost):
 		return
@@ -795,6 +795,7 @@ func (d *Driver) saveLocked(a *active, fromTool bool) error {
 	if fromTool {
 		d.notifyLocked(a, "workflow.saved")
 	}
+	// Other saves (lease renewals, phase entry) are told by their caller.
 	return nil
 }
 
