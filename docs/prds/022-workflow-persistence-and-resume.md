@@ -1,6 +1,6 @@
 # PRD-022: Workflow persistence, single owner, durable boundaries and resume
 
-Status: proposed · Wave 2 · Depends on: 019, 020 · Enables: 021, 023–027
+Status: implemented (wave 2, experimental) · Wave 2 · Depends on: 019, 020 · Enables: 021, 023–027
 
 ## Problem
 
@@ -141,3 +141,22 @@ documents the run record (024).
   round-trip property test (encode → decode → deep-equal).
 * Daemon restart with a running run (e2e, 027): the run continues without a
   person.
+
+## Implementation notes (wave 2, v0.8.121)
+
+* The store methods are as specified. The Postgres partial unique index also
+  covers `failed`, because a failed run is resumable and therefore still
+  "active" for the one-run-per-session rule.
+* The attempt state lives in the goal-flow context (`context.attempts`)
+  rather than in a separate run field. It is saved with every change, so a
+  restart keeps the counts.
+* The driver saves under the run lock, and the instance's tools take the
+  same lock (`Instance.Bind`), so a tool's save and the driver's never
+  interleave.
+* Resume (§6) uses `phase_task_iteration`. When the context's iteration
+  moved past it, the transition was saved with the task. A task that was
+  never created is submitted afresh. A task whose daemon died counts as an
+  attempt, unless the run was paused by a clean stop.
+* S10 is covered by targeted tests (phase entry, transition save with
+  rollback, the verified boundary, control finalisation exactly once,
+  restart) rather than by a store that faults on every Nth write.

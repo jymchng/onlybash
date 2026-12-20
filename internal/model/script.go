@@ -14,6 +14,14 @@ type ScriptStep struct {
 	Phase     string
 	Text      string
 	ToolCalls []ToolCall
+	// Block makes the request wait until its context ends (a run that is
+	// still working when the daemon stops).
+	Block bool
+	// Err, when set, is returned instead of a reply.
+	Err error
+	// Calls, when set, computes the tool calls from the request (a script
+	// that must name ids the run generated).
+	Calls func(req Request) []ToolCall
 }
 
 // Script is a deterministic provider for workflow tests: each request is
@@ -61,7 +69,19 @@ func (s *Script) Complete(ctx context.Context, req Request) (*Response, error) {
 			continue
 		}
 		s.used[i] = true
+		if st.Block {
+			s.mu.Unlock()
+			<-ctx.Done()
+			s.mu.Lock()
+			return nil, ctx.Err()
+		}
+		if st.Err != nil {
+			return nil, st.Err
+		}
 		calls := cloneToolCalls(st.ToolCalls)
+		if st.Calls != nil {
+			calls = append(calls, st.Calls(req)...)
+		}
 		for j := range calls {
 			if calls[j].ID == "" {
 				s.n++

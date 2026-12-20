@@ -42,6 +42,9 @@ type PhaseOutcome struct {
 	TaskID string
 	State  core.TaskState
 	Error  string
+	// ToolsRan counts the task's finished tool calls, from its events
+	// (not the model's account), excluding read-only workflow tools.
+	ToolsRan int
 	// Person: the task was the person's own prompt that ran with the
 	// phase's tools (between phases or while paused), not a phase task.
 	Person bool
@@ -58,12 +61,21 @@ type Verdict struct {
 	Fail string
 	// Pause, when set, pauses the run with this reason.
 	Pause string
+	// Ask, when set, is a question for the person (the give-up question,
+	// PRD-023); their answer goes to Instance.Decide.
+	Ask *core.Question
 }
 
-// Instance is one run's workflow state. Its methods are safe for
-// concurrent use: turn tools run on the executor's goroutine while the
-// driver reads the phase.
+// Instance is one run's workflow state. The driver calls its methods with
+// the run lock held; its turn tools run on the executor's goroutine and take
+// that lock themselves (Bind).
 type Instance interface {
+	// Bind gives the instance the run lock its tools must take and the
+	// save function that persists the run (under that lock); a failed
+	// save must roll the change back.
+	Bind(lock sync.Locker, save func() error)
+	// Decide applies the person's answer to a Verdict.Ask question.
+	Decide(answer string) (Verdict, error)
 	// Phase is the current state's name, e.g. "implement_goal".
 	Phase() string
 	// Iteration counts phase entries, Attempt the attempts at this entry.

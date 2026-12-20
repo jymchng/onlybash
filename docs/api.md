@@ -481,6 +481,15 @@ They also carry `append_system_prompt` (the workflow's contract and phase
 prompt) and `workflow_mode_ceiling` (the phase's mode ceiling, e.g. `plan`:
 the run's mode is the more restrictive of the session's and this one).
 
+A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
+`workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
+`failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
+`rate_limited`, `error`, `daemon_stopped`), `intent`, `phase`,
+`phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
+`phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
+phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
+`created_at`, `updated_at` and `finished_at`. Routes arrive with PRD-024.
+
 `task.completed` carries `ended_by_tool` when a workflow's turn-ending tool
 (for example `verify_goal`) completed the run.
 

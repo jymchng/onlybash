@@ -12,6 +12,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
 
@@ -23,7 +24,7 @@ func (toy) Start(intent string, _ workflow.StartOptions) (workflow.Instance, err
 	if intent == "" {
 		return nil, errors.New("intent is required")
 	}
-	return &toyInst{phase: "one", iter: 1, attempt: 1}, nil
+	return &toyInst{Ph: "one", Iter: 1, Att: 1}, nil
 }
 func (toy) Restore(raw json.RawMessage) (workflow.Instance, error) {
 	var t toyInst
@@ -31,51 +32,60 @@ func (toy) Restore(raw json.RawMessage) (workflow.Instance, error) {
 }
 
 type toyInst struct {
-	mu       sync.Mutex
-	phase    string
-	iter     int
-	attempt  int
+	Ph       string `json:"phase"`
+	Iter     int    `json:"iter"`
+	Att      int    `json:"attempt"`
 	recorded bool
+	lk       sync.Locker
+	save     func() error
+	asks     int
 }
 
-func (t *toyInst) Phase() string  { t.mu.Lock(); defer t.mu.Unlock(); return t.phase }
-func (t *toyInst) Iteration() int { t.mu.Lock(); defer t.mu.Unlock(); return t.iter }
-func (t *toyInst) Attempt() int   { t.mu.Lock(); defer t.mu.Unlock(); return t.attempt }
-func (t *toyInst) Resumed()       {}
-func (t *toyInst) Snapshot() (json.RawMessage, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return json.Marshal(map[string]any{"phase": t.phase})
+func (t *toyInst) Bind(l sync.Locker, save func() error) { t.lk, t.save = l, save }
+func (t *toyInst) Phase() string                         { return t.Ph }
+func (t *toyInst) Iteration() int                        { return t.Iter }
+func (t *toyInst) Attempt() int                          { return t.Att }
+func (t *toyInst) Resumed()                              {}
+func (t *toyInst) Snapshot() (json.RawMessage, error)    { return json.Marshal(t) }
+func (t *toyInst) Decide(answer string) (workflow.Verdict, error) {
+	if answer == "again" {
+		t.Att = 1
+		return workflow.Verdict{}, nil
+	}
+	return workflow.Verdict{Fail: "gave_up"}, nil
 }
 func (t *toyInst) Spec() (workflow.PhaseSpec, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return workflow.PhaseSpec{Phase: t.phase, Input: "do " + t.phase, ModeCeiling: core.PermPlan, MaxTurns: 3, Tools: []runtime.TurnTool{{
+	return workflow.PhaseSpec{Phase: t.Ph, Input: "do " + t.Ph, ModeCeiling: core.PermPlan, MaxTurns: 3, Tools: []runtime.TurnTool{{
 		Schema:   model.ToolSchema{Name: "next"},
 		EndsTurn: true,
 		Call: func(context.Context, json.RawMessage) (map[string]any, bool) {
-			t.mu.Lock()
-			defer t.mu.Unlock()
+			t.lk.Lock()
+			defer t.lk.Unlock()
 			t.recorded = true
+			if err := t.save(); err != nil {
+				t.recorded = false
+				return map[string]any{"error": err.Error()}, true
+			}
 			return map[string]any{"message": "moved"}, false
 		},
 	}}}, nil
 }
 func (t *toyInst) After(o workflow.PhaseOutcome) (workflow.Verdict, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	if !t.recorded {
 		if o.Cancelled() {
 			return workflow.Verdict{Pause: "cancelled"}, nil
 		}
-		t.attempt++
+		t.Att++
+		if t.Att > 2 {
+			return workflow.Verdict{Ask: &core.Question{Question: "give up?"}}, nil
+		}
 		return workflow.Verdict{}, nil
 	}
 	t.recorded = false
-	if t.phase == "two" {
+	if t.Ph == "two" {
 		return workflow.Verdict{Done: true}, nil
 	}
-	t.phase, t.iter, t.attempt = "two", t.iter+1, 1
+	t.Ph, t.Iter, t.Att = "two", t.Iter+1, 1
 	return workflow.Verdict{}, nil
 }
 
@@ -83,6 +93,8 @@ func init() { workflow.Register(toy{}) }
 
 // host runs each submitted task with behave, which returns the final state.
 type host struct {
+	answer   string
+	asked    atomic.Int32
 	mu       sync.Mutex
 	d        *workflow.Driver
 	specs    []workflow.PhaseSpec
@@ -134,6 +146,20 @@ func (h *host) CancelTask(_ context.Context, taskID string) {
 			close(c)
 		}
 	}
+}
+
+func (h *host) TaskExists(_ context.Context, taskID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, ok := h.cancels[taskID]
+	return ok
+}
+
+func (h *host) ToolsRan(context.Context, string) int { return 0 }
+
+func (h *host) Ask(ctx context.Context, _, _ string, q core.Question) (string, error) {
+	h.asked.Add(1)
+	return h.answer, nil
 }
 
 func (h *host) TaskOutcome(_ context.Context, taskID string) (core.TaskState, string, bool) {
@@ -259,9 +285,9 @@ func TestDriverPauseAndCancel(t *testing.T) {
 	if _, err := d.Pause(context.Background(), run.ID, ""); !errors.Is(err, workflow.ErrBadState) {
 		t.Fatalf("second pause %v", err)
 	}
-	// The cancelled phase task leaves the reason as the person's.
+	// Pausing never kills work: the phase task keeps running.
 	time.Sleep(20 * time.Millisecond)
-	if r, _ := d.Get(run.ID); r.State != core.WorkflowPaused || r.PauseReason != "person" {
+	if r, _ := d.Get(run.ID); r.State != core.WorkflowPaused || r.PauseReason != "person" || r.PhaseTaskID == "" {
 		t.Fatalf("%+v", r)
 	}
 	if c, err := d.Cancel(context.Background(), run.ID); err != nil || c.State != core.WorkflowCancelled {
@@ -321,6 +347,7 @@ func TestDriverPersonPromptCarriesPhaseTools(t *testing.T) {
 		t.Fatal("tools offered beside a running phase")
 	}
 	_, _ = d.Pause(context.Background(), run.ID, "")
+	d.CancelPhase(context.Background(), run.ID)
 	for r, _ := d.Get(run.ID); r.PhaseTaskID != ""; r, _ = d.Get(run.ID) {
 		time.Sleep(time.Millisecond)
 	}
@@ -366,4 +393,108 @@ func TestRegistry(t *testing.T) {
 		}
 	}()
 	workflow.Register(toy{})
+}
+
+// Attempts without a transition end in the give-up question; its answer
+// goes to Decide.
+func TestDriverGiveUpQuestion(t *testing.T) {
+	h := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return core.TaskCompleted })
+	d := newDriver(h, time.Hour)
+	defer d.Close()
+	run, _ := d.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	failed := waitState(t, d, run.ID, core.WorkflowFailed)
+	if failed.PauseReason != "gave_up" || h.asked.Load() != 1 {
+		t.Fatalf("%+v asked %d", failed, h.asked.Load())
+	}
+}
+
+// A store-backed driver saves every change with a CAS; a second driver on
+// the same store does not take a run whose lease is live, takes it once
+// the lease lapses, and the first then gets ErrOwnerConflict.
+func TestDriverOwnershipAndRecover(t *testing.T) {
+	st := store.NewMemory()
+	h1 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d1 := workflow.NewDriver(h1, workflow.Options{Store: st, Owner: "a", LeaseTTL: 200 * time.Millisecond, RenewEvery: -1, PollEvery: time.Hour})
+	h1.d = d1
+	defer d1.Close()
+	run, err := d1.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for r, _ := st.GetWorkflowRun(context.Background(), run.ID); r.PhaseTaskID == ""; r, _ = st.GetWorkflowRun(context.Background(), run.ID) {
+		time.Sleep(time.Millisecond)
+	}
+	stored, _ := st.GetWorkflowRun(context.Background(), run.ID)
+	if stored.Owner != "a" || stored.PhaseTaskIter != 1 {
+		t.Fatalf("stored %+v", stored)
+	}
+	h2 := newHost(func(_ int, spec workflow.PhaseSpec, _ string) core.TaskState {
+		callNext(t, spec)
+		return core.TaskCompleted
+	})
+	d2 := workflow.NewDriver(h2, workflow.Options{Store: st, Owner: "b", LeaseTTL: time.Minute, RenewEvery: -1, PollEvery: 10 * time.Millisecond})
+	h2.d = d2
+	defer d2.Close()
+	if n, _ := d2.Recover(context.Background()); n != 0 {
+		t.Fatal("took a run with a live lease")
+	}
+	time.Sleep(250 * time.Millisecond)
+	if n, _ := d2.Recover(context.Background()); n != 1 {
+		t.Fatal("did not take the lapsed run")
+	}
+	// The loser's writes now conflict.
+	if _, perr := d1.Pause(context.Background(), run.ID, ""); !errors.Is(perr, workflow.ErrOwnerConflict) {
+		t.Fatalf("loser pause: %v", perr)
+	}
+	if _, gerr := d1.Pause(context.Background(), run.ID, ""); !errors.Is(gerr, workflow.ErrNotFound) {
+		t.Fatalf("the loser still holds the run: %v", gerr)
+	}
+	// d2 settles the dead phase task (unknown to its host: never submitted
+	// there) and drives the run to completion.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		r, _ := st.GetWorkflowRun(context.Background(), run.ID)
+		if r.State == core.WorkflowCompleted {
+			if r.Owner != "b" {
+				t.Fatalf("owner %s", r.Owner)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("run %+v", r)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// A clean shutdown pauses running runs (daemon_stopped); the next driver
+// resumes them.
+func TestDriverShutdownAndResume(t *testing.T) {
+	st := store.NewMemory()
+	h1 := newHost(func(int, workflow.PhaseSpec, string) core.TaskState { return "" })
+	d1 := workflow.NewDriver(h1, workflow.Options{Store: st, Owner: "a", RenewEvery: -1, PollEvery: time.Hour})
+	h1.d = d1
+	run, _ := d1.Start(context.Background(), "ses_1", "toy", "intent", workflow.StartOptions{})
+	for r, _ := d1.Get(run.ID); r.PhaseTaskID == ""; r, _ = d1.Get(run.ID) {
+		time.Sleep(time.Millisecond)
+	}
+	d1.Shutdown()
+	r, _ := st.GetWorkflowRun(context.Background(), run.ID)
+	if r.State != core.WorkflowPaused || r.PauseReason != "daemon_stopped" || r.Owner != "" {
+		t.Fatalf("after shutdown %+v", r)
+	}
+	h2 := newHost(func(_ int, spec workflow.PhaseSpec, _ string) core.TaskState {
+		callNext(t, spec)
+		return core.TaskCompleted
+	})
+	d2 := workflow.NewDriver(h2, workflow.Options{Store: st, Owner: "b", RenewEvery: -1, PollEvery: 10 * time.Millisecond})
+	h2.d = d2
+	defer d2.Close()
+	if n, err := d2.Recover(context.Background()); n != 1 || err != nil {
+		t.Fatalf("recover %d %v", n, err)
+	}
+	done := waitState(t, d2, run.ID, core.WorkflowCompleted)
+	if done.Attempt != 1 {
+		t.Fatalf("a clean stop counted an attempt: %+v", done)
+	}
 }

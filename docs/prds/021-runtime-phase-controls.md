@@ -1,6 +1,6 @@
 # PRD-021: Runtime phase controls — postpone, skip, bring forward, delete
 
-Status: proposed · Wave 2 · Depends on: 020 · Enables: 023, 024, 025
+Status: implemented (wave 2, experimental) · Wave 2 · Depends on: 020 · Enables: 023, 024, 025
 
 ## Problem
 

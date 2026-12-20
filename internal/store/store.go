@@ -61,6 +61,7 @@ type Store interface {
 	CheckpointStore
 	ApprovalStore
 	IdempotencyStore
+	WorkflowStore
 	Ping(ctx context.Context) error
 	Close() error
 }
