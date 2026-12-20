@@ -7,6 +7,9 @@
 - Runtime `BudgetMeter` now accumulates `CacheWrite`.
 - Tests: `TestPromptCacheTTLValues`, `TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage` (`internal/model/cache_test.go`), `TestMeterAccumulatesCacheWrites` (`internal/runtime/loop_test.go`); `go build ./...`, `go vet ./...`, `go test ./internal/model ./internal/runtime ./internal/config` green.
 - Docs: `docs/configuration.md` prompt-caching table, `docs/guides/questions-answered.md`, `REQUIREMENTS.md` P133, `ANSWERS.md`.
+- PR #172 merged into `dev` after CI Verify and Model gate passed (merge `35a70b2`). Ran `scripts/changelog-cut.sh` on `dev`: [0.8.128] section cut; changelog PR #173 merged (`e168e0b`).
+- Release PR #174 (`dev` → `main`) merged (`04e448af74c15e8a135c9603530f52d1b21cc515`). CI run `50668116220` passed Verify, Model gate and Tag and publish.
+- Verified released v0.8.128: https://github.com/jymchng/onlybash/releases/tag/v0.8.128, not a draft/prerelease, 7 assets (6 platform archives plus `checksums.txt`), tag resolves to main merge `04e448a`; release notes match the [0.8.128] section. P133 complete.
 
 ## User-message background and workspace sync (P122, P123) — 2026-12-20
 
