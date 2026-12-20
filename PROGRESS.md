@@ -1,5 +1,10 @@
 # OnlyBash progress: the Claude Code feature set
 
+## User-message background and workspace sync (P122, P123) — 2026-12-20
+
+- P122: user messages render on a dark band (`internal/tui/render.go` `RenderUserTurn`, palette `userBg` in `theme.go`); `TestRenderUserTurnBackground`; `go test ./internal/tui/`.
+- P123: main checkout on `dev` = `origin/dev`; WIP stashed; 7 files in `internal/model/` blocked by directory permissions (see REQUIREMENTS P123).
+
 ## goal-flow wave 3 (P121) — 2026-12-20
 
 - Done: PRD-024 (workflow-run routes, `workflow.*`/`goal.*` events, Go client, control-socket `workflow` op, gate removed) and PRD-025 (`/goal-flow` commands, transcript rows, status line, Goals tab, esc pause, hub row, attach).

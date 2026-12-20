@@ -68,6 +68,32 @@ func TestRenderUserTurn(t *testing.T) {
 	}
 }
 
+// The person's messages sit on a dark band, as in Claude Code: every line
+// carries the theme's background and the band is one rectangle.
+func TestRenderUserTurnBackground(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(prev)
+	SetTheme("dark")
+	got := RenderUserTurn(Options{}, wrapPrompt("the quick brown fox jumps over the lazy dog", 24))
+	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
+	if len(lines) < 2 {
+		t.Fatalf("not wrapped: %q", got)
+	}
+	w := lipgloss.Width(lines[0])
+	for _, l := range lines {
+		if !strings.Contains(l, "48;5;236") {
+			t.Fatalf("no dark background: %q", l)
+		}
+		if lipgloss.Width(l) != w {
+			t.Fatalf("ragged band: %d vs %d in %q", lipgloss.Width(l), w, got)
+		}
+	}
+	if plain := RenderUserTurn(plainOpts(), "hi"); plain != "❯ hi\n\n" {
+		t.Fatalf("plain output changed: %q", plain)
+	}
+}
+
 func TestRenderAssistantHangingIndent(t *testing.T) {
 	t.Parallel()
 	got := RenderAssistant(plainOpts(), "the quick brown fox jumps over the lazy dog and keeps running", 30)

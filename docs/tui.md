@@ -266,6 +266,12 @@ pasted as `!cmd` runs the same way.
 wrapped to the terminal width with a two-space hanging indent. Tool calls are
 rendered inline as a dim line with a `⏺` glyph and the tool name.
 
+**User messages.** Each message you send sits on a dark background band, as in
+Claude Code: `❯` and the text, wrapped lines included, with every row padded
+to the widest so the band is one rectangle. The band is grey 236 in dark
+themes and 254 in light ones (black and white in the ANSI themes). Plain output
+(`NO_COLOR`, `--plain`) has no band.
+
 **Turn cost line.** Dim summary after the message, with the leading glyph cycling
 through a set of playful verbs (`Brewed`, `Pondered`, `Noodled`, `Brewing`,
 `Marinating`, `Simmering`, `Cogitating`) followed by elapsed time, token usage

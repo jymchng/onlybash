@@ -1,0 +1,4 @@
+[38;5;205;48;5;236m❯ [0m[48;5;236madd rate limiting to the public API and document [0m
+[48;5;236m  the limits in the README                         [0m
+
+[38;5;205m● [0mSure — starting with the middleware.
