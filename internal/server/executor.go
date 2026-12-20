@@ -139,6 +139,11 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
 	started := core.Now()
+	if depth == 0 && s.workflows != nil {
+		// A workflow phase (or a person's prompt that carried its tools)
+		// ends here, whatever the outcome (PRD-018).
+		defer func() { s.workflows.TaskEnded(task.ID, task.State, task.Error) }()
+	}
 
 	session, err := e.ensureSession(ctx, task, agent)
 	if err != nil {
@@ -260,6 +265,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
+		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
+	}
+	if depth == 0 && s.workflows != nil {
+		cfg.TurnTools = s.workflows.TurnTools(task)
 	}
 	if bare && !namesWebTool(task.Metadata["tools"]) {
 		cfg.NoWeb = true // --bare leaves the web tools out unless --tools names them

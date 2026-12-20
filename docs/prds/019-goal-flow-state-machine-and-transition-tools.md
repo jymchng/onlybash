@@ -1,6 +1,6 @@
 # PRD-019: goal-flow state machine and tool-based phase transitions
 
-Status: proposed · Wave 1 · Depends on: 018 · Enables: 020–027
+Status: implemented (wave 1, experimental) · Wave 1 · Depends on: 018 · Enables: 020–027
 
 ## Problem
 
@@ -211,3 +211,13 @@ goal-flow run). `docs/prompts.md` gains the goal-flow prompts.
 * **Plan mode blocks a legitimate clarify-time read command.** Plan mode
   already allows read-only commands; anything else is a sign the work
   belongs in implement.
+
+## Implementation notes (wave 1, v0.8.120)
+
+* When attempts run out (five phase tasks without a transition until 023's
+  give-up question lands), the run becomes `failed` with reason `gave_up`.
+  The context keeps the phase it failed in, plus `fail_reason`, so `Resume`
+  starts that phase again with fresh attempts. The DAG allows
+  `failed → <working state>` for this.
+* Transition tools decode strictly (`arguments_invalid` for unknown fields)
+  and reject a stale call with `phase_changed`.

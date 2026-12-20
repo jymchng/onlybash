@@ -11,6 +11,14 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **goal-flow wave 1: the core loop** (PRDs 018–020, P121), experimental behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW=1`. There is no command or route yet: waves 2–3 add durability, the API and the TUI.
+  - **Turn tools.** The runtime accepts per-run tools from its caller (`runtime.Config.TurnTools`). A successful call to a turn-ending tool completes the run after its round, as `finish` does. Later calls in that round get a "not run" result, and `task.completed` carries `ended_by_tool`. Deny rules and `--tools` never remove a turn tool, and built-in names cannot be taken. `Config.ModeCeiling` narrows a run's permission mode without changing the session's mode.
+  - **Workflow driver** (`internal/workflow`). Each phase is an ordinary task on the session, labelled `workflow_run_id`, `workflow_phase` and `workflow_attempt`, and it shares the session's transcript, approvals, budgets and events. A session has at most one active run. Cancelling a phase task pauses the run. A person's prompt sent between phases or while paused carries the phase's tools.
+  - **goal_flow** (`internal/workflow/goalflow`). The phases are clarify (plan) → decide_goals (plan) → implement_goal ⇄ verify_goal → summarize (plan). A phase moves only on `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal` or `complete_workflow`; text never moves it. The goal list has stable `gol_` ids, statuses, revisions, bounded receipts and limits, and every mutation goes through one atomic path with rollback. `append_goal`, `insert_goal` and `list_goals` keep the current goal. The person can add, edit and move goals with an If-Match revision. After five phase tasks without a transition, the run fails in a resumable state.
+  - `model.Script` is a phase-matching scripted provider for tests. Tests S1–S3 and S14 run in-process (`internal/server/workflow_test.go`).
+
 ## [0.8.119] - 2026-12-20
 
 ### Added

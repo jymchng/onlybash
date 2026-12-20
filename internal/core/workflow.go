@@ -1,0 +1,125 @@
+package core
+
+import (
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// WorkflowRunState is the lifecycle of a workflow run (PRD-018). A failed
+// run is a paused run whose reason is a failure: it can be resumed, as
+// agenthicc keeps a run that gave up.
+type WorkflowRunState string
+
+const (
+	WorkflowRunning   WorkflowRunState = "running"
+	WorkflowPaused    WorkflowRunState = "paused"
+	WorkflowCompleted WorkflowRunState = "completed"
+	WorkflowFailed    WorkflowRunState = "failed"
+	WorkflowCancelled WorkflowRunState = "cancelled"
+)
+
+var workflowEdges = map[WorkflowRunState][]WorkflowRunState{
+	WorkflowRunning: {WorkflowPaused, WorkflowCompleted, WorkflowFailed, WorkflowCancelled},
+	WorkflowPaused:  {WorkflowRunning, WorkflowCancelled},
+	WorkflowFailed:  {WorkflowRunning, WorkflowCancelled},
+}
+
+// Valid reports whether s is a known state.
+func (s WorkflowRunState) Valid() bool {
+	switch s {
+	case WorkflowRunning, WorkflowPaused, WorkflowCompleted, WorkflowFailed, WorkflowCancelled:
+		return true
+	}
+	return false
+}
+
+// Terminal reports whether no transition leaves s.
+func (s WorkflowRunState) Terminal() bool {
+	return s == WorkflowCompleted || s == WorkflowCancelled
+}
+
+// TransitionTo validates s → next; it is the only way a run's state changes.
+func (s WorkflowRunState) TransitionTo(next WorkflowRunState) (WorkflowRunState, error) {
+	if !next.Valid() {
+		return s, fmt.Errorf("%w: unknown workflow state %q", ErrInvalidTransition, next)
+	}
+	for _, to := range workflowEdges[s] {
+		if to == next {
+			return next, nil
+		}
+	}
+	return s, fmt.Errorf("%w: workflow %s -> %s", ErrInvalidTransition, s, next)
+}
+
+// WorkflowRun is one run of a workflow on a session: phases run as tasks on
+// that session (PRD-018). Context is the workflow's own operational state
+// (for goal_flow, its phase and goal list), never written into the
+// transcript.
+type WorkflowRun struct {
+	ID          string           `json:"workflow_run_id"`
+	Workflow    string           `json:"workflow"`
+	SessionID   string           `json:"session_id"`
+	State       WorkflowRunState `json:"state"`
+	PauseReason string           `json:"pause_reason,omitempty"` // person|cancelled|gave_up|budget|error|daemon_stopped
+	Intent      string           `json:"intent"`
+	Phase       string           `json:"phase"`
+	PhaseIter   int              `json:"phase_iteration"`
+	Attempt     int              `json:"attempt"`
+	// PhaseTaskID is the phase task running now, if any.
+	PhaseTaskID string          `json:"phase_task_id,omitempty"`
+	PhaseTasks  []string        `json:"phase_task_ids,omitempty"`
+	Context     json.RawMessage `json:"context,omitempty"`
+	Owner       string          `json:"owner,omitempty"`
+	LeaseExpiry time.Time       `json:"lease_expiry,omitempty"`
+	Version     int64           `json:"version"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+	FinishedAt  *time.Time      `json:"finished_at,omitempty"`
+}
+
+// Clone is a deep copy.
+func (r *WorkflowRun) Clone() *WorkflowRun {
+	if r == nil {
+		return nil
+	}
+	c := *r
+	c.PhaseTasks = append([]string(nil), r.PhaseTasks...)
+	c.Context = append(json.RawMessage(nil), r.Context...)
+	if r.FinishedAt != nil {
+		t := *r.FinishedAt
+		c.FinishedAt = &t
+	}
+	return &c
+}
+
+// Task metadata labelling a workflow phase task (read-only for clients).
+const (
+	MetaWorkflowRunID   = "workflow_run_id"
+	MetaWorkflowPhase   = "workflow_phase"
+	MetaWorkflowAttempt = "workflow_attempt"
+)
+
+// permissionRank orders modes from most to least restrictive, for
+// narrowing (PRD-018): plan < manual < acceptEdits < auto < dontAsk <
+// bypassPermissions.
+var permissionRank = map[PermissionMode]int{
+	PermPlan: 0, PermManual: 1, PermAcceptEdits: 2, PermAuto: 3, PermDontAsk: 4, PermBypass: 5,
+}
+
+// NarrowPermissionMode returns the more restrictive of m and ceiling; an
+// empty ceiling leaves m unchanged.
+func NarrowPermissionMode(m, ceiling PermissionMode) PermissionMode {
+	if ceiling == "" {
+		return m
+	}
+	rm, ok1 := permissionRank[m]
+	rc, ok2 := permissionRank[ceiling]
+	if !ok2 {
+		return m
+	}
+	if !ok1 || rc < rm {
+		return ceiling
+	}
+	return m
+}

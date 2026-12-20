@@ -100,6 +100,10 @@ const (
 
 // permissionMode is the mode in force for this run right now.
 func permissionMode(cfg *Config) core.PermissionMode {
+	return core.NarrowPermissionMode(basePermissionMode(cfg), cfg.ModeCeiling)
+}
+
+func basePermissionMode(cfg *Config) core.PermissionMode {
 	if cfg.Session != nil {
 		if m, ok := cfg.Modes.Get(cfg.Session.ID); ok && m != "" {
 			return m

@@ -1,0 +1,145 @@
+// Package workflow runs workflows on sessions (PRD-018): a workflow is a
+// sequence of phases, and each phase is one ordinary task on the session,
+// carrying extra turn tools the workflow implements. The runtime stays
+// workflow-agnostic; it only learns about turn tools.
+//
+// Workflows are Go code registered here; goal_flow (package goalflow) is
+// the first. The driver owns one goroutine per active run and keeps
+// running when no client is attached.
+package workflow
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+)
+
+// PhaseSpec is what to run for a phase: one task on the session.
+type PhaseSpec struct {
+	Phase string
+	// Input is the task's opening message.
+	Input string
+	// SystemPrompt travels in the task's append_system_prompt.
+	SystemPrompt string
+	// ModeCeiling narrows the session's permission mode for this phase
+	// (empty: the session's mode).
+	ModeCeiling core.PermissionMode
+	// MaxTurns is the phase task's turn limit (0: the agent's).
+	MaxTurns int
+	// Model overrides the session's model for this phase (empty: none).
+	Model string
+	// Tools are the phase's turn tools, fresh for each task.
+	Tools []runtime.TurnTool
+}
+
+// PhaseOutcome is how a task that carried a phase's tools ended.
+type PhaseOutcome struct {
+	TaskID string
+	State  core.TaskState
+	Error  string
+	// Person: the task was the person's own prompt that ran with the
+	// phase's tools (between phases or while paused), not a phase task.
+	Person bool
+}
+
+// Cancelled reports whether the task was cancelled.
+func (o PhaseOutcome) Cancelled() bool { return o.State == core.TaskCancelled }
+
+// Verdict is what the workflow decides after a phase task.
+type Verdict struct {
+	// Done: the workflow reached its terminal state.
+	Done bool
+	// Fail, when set, fails the run with this reason (resumable).
+	Fail string
+	// Pause, when set, pauses the run with this reason.
+	Pause string
+}
+
+// Instance is one run's workflow state. Its methods are safe for
+// concurrent use: turn tools run on the executor's goroutine while the
+// driver reads the phase.
+type Instance interface {
+	// Phase is the current state's name, e.g. "implement_goal".
+	Phase() string
+	// Iteration counts phase entries, Attempt the attempts at this entry.
+	Iteration() int
+	Attempt() int
+	// Spec describes the next task for the current phase, with fresh tools.
+	Spec() (PhaseSpec, error)
+	// After is called when a task carrying the phase's tools ends.
+	After(PhaseOutcome) (Verdict, error)
+	// Snapshot is the run's context as JSON, for persistence and clients.
+	Snapshot() (json.RawMessage, error)
+	// Resumed tells the instance its paused or failed run starts again.
+	Resumed()
+}
+
+// StartOptions shape a new run.
+type StartOptions struct {
+	// SkipClarify starts goal_flow at decide_goals.
+	SkipClarify bool
+	// Goals starts goal_flow at implement_goal with this list.
+	Goals []string
+}
+
+// Workflow creates instances.
+type Workflow interface {
+	Name() string
+	// Start validates the intent and returns the initial instance.
+	Start(intent string, opts StartOptions) (Instance, error)
+	// Restore rebuilds an instance from a Snapshot.
+	Restore(raw json.RawMessage) (Instance, error)
+}
+
+var (
+	regMu    sync.RWMutex
+	registry = map[string]Workflow{}
+)
+
+// Register adds a workflow; a second registration of a name panics.
+func Register(w Workflow) {
+	regMu.Lock()
+	defer regMu.Unlock()
+	if _, dup := registry[w.Name()]; dup {
+		panic("workflow: duplicate registration of " + w.Name())
+	}
+	registry[w.Name()] = w
+}
+
+// Lookup returns a registered workflow.
+func Lookup(name string) (Workflow, bool) {
+	regMu.RLock()
+	defer regMu.RUnlock()
+	w, ok := registry[name]
+	return w, ok
+}
+
+// Names lists registered workflows.
+func Names() []string {
+	regMu.RLock()
+	defer regMu.RUnlock()
+	out := make([]string, 0, len(registry))
+	for n := range registry {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Errors the driver returns; the API maps them to HTTP statuses.
+var (
+	ErrUnknownWorkflow = errors.New("unknown workflow")
+	ErrRunActive       = errors.New("workflow_run_active: the session already has an active workflow run")
+	ErrNotFound        = errors.New("workflow run not found")
+	ErrBadState        = errors.New("workflow run is not in a state that allows this")
+	ErrDisabled        = errors.New("workflows are disabled")
+)
+
+func badState(run *core.WorkflowRun, op string) error {
+	return fmt.Errorf("%w: cannot %s a %s run", ErrBadState, op, run.State)
+}

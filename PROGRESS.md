@@ -909,6 +909,32 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Not touched: `docs/api.md` and `docs/protocol.md`, because no API or protocol changed.
 - Open: wave 4 (PRD-014, cluster fabric, S12). Windows clients are still untested. The `/goal-flow` series (017–027) has not started; its wave 3 needs waves 1–2.
 
+### 2026-12-20 — P121: goal-flow wave 1 (PRDs 018–020, core loop, experimental)
+
+- Owner request: the `/goal` hook still asked for "wave 3" after sessions wave 4 shipped. I asked again, and the owner chose "Build goal-flow waves 1–3", released wave by wave.
+- Done (by hand, no subagents):
+  - Runtime (`internal/runtime/tools_turn.go`, `loop.go`, `tools.go`, `permissions.go`):
+    - `Config.TurnTools` with `EndsTurn`, `EndsTurnIf` and `Pinned`.
+    - Turn ending: "not run" results for the rest of the round, and `ended_by_tool` on `task.completed`.
+    - Turn tools survive deny rules and `--tools`; built-in names cannot be taken.
+    - `Config.ModeCeiling` narrows the mode (no plan reminder and no `exit_plan_mode` under a ceiling).
+  - Core: `WorkflowRun` and its state machine (`WorkflowRunState.TransitionTo`), `NarrowPermissionMode`, the `wfr_`/`gol_` prefixes and the phase metadata keys.
+  - `internal/workflow`:
+    - The `Workflow`/`Instance` interfaces, a registry and the `Driver`: one goroutine per run, `TaskEnded` plus a store poll, pause, resume and cancel, one active run per session.
+    - Person prompts carry the phase's tools.
+  - `internal/workflow/goalflow`:
+    - States and the DAG (`State.TransitionTo`), the phase table, prompts (stable contract first, `[goal-flow phase: …]` marker), the five transition tools and the mutation tools.
+    - The goal list (`Validate`, receipts, windowed render), an atomic `mutate` with snapshot rollback and a persist hook, and person `AddGoal`/`EditGoal`/`MoveGoal` with If-Match.
+  - Server (`internal/server/workflow.go`): the driver host submits phase tasks the way a typed prompt runs (carried settings, `interactive`, mode ceiling, `max_turns`). The executor offers turn tools and reports task ends. The driver runs only with `ONLYBASH_EXPERIMENTAL_GOAL_FLOW=1`.
+  - `model.Script`: a scripted provider matched on the phase marker.
+- Evidence (tests, `-race`):
+  - `internal/runtime/tools_turn_test.go`: ends the turn, error keeps going, `EndsTurnIf`, filters, golden S14.
+  - `internal/core/workflow_test.go`.
+  - `internal/workflow/driver_test.go`: phases, poll fallback, cancel→pause→resume, pause/cancel, a 16-way `Start` race, person prompt tools, registry.
+  - `internal/workflow/goalflow/flow_test.go`: the DAG table, specs, each rejection code, limits, insert/ids, rollback, outside-phase refusal, verify/complete, attempts, person CRUD, invariants, windowing, codec, concurrent mutations.
+  - `internal/server/workflow_test.go`: S1 (9 phase tasks, plan ceilings, the plan refusal, one transcript), S2, S3, text-only, S14.
+- Open: no route or command yet (wave 3). Runs live in memory (wave 2: store, resume, controls, give-up question). Per-phase model settings and run budgets wait for 026/023.
+
 ### 2026-12-20 — P120: sessions wave 4 (PRD-014, cluster fabric inbox execution)
 
 - Owner request: `/goal` "Start and complete wave 3 all by yourself." Sessions wave 3 had already shipped (P118, P119), so I asked which wave. The owner chose "Sessions wave 4".

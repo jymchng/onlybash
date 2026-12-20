@@ -225,3 +225,12 @@ the origin runs `onlybash daemon ensure --json` there, reads the remote
 daemon's control key over the SSH channel, and forwards the daemon's
 loopback port to a local Unix socket. The control key is that host's
 bearer token, held in memory only.
+
+## Workflow runs (PRD-018, experimental)
+
+A workflow run drives a session through phases. Each phase is an ordinary
+task on the session, so it emits the usual `task.*` events. A phase task's
+metadata carries `workflow_run_id`, `workflow_phase` and `workflow_attempt`.
+A `task.completed` that a turn-ending tool produced names it in
+`ended_by_tool`. The `workflow.*` and `goal.*` events and routes arrive with
+PRD-024 (goal-flow wave 3).

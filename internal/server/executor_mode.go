@@ -17,6 +17,14 @@ import (
 //   - under --bare the settings files are ignored (no defaultMode, no
 //     disable flags), matching applyPermissionSettings' `if !bare` skip.
 func runPermissionMode(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
+	m := basePermissionModeFor(e, task, session)
+	if task != nil {
+		m = core.NarrowPermissionMode(m, core.PermissionMode(task.Metadata[metaModeCeiling]))
+	}
+	return m
+}
+
+func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
 	m := core.PermAuto
 	set := false
 	if session != nil && e != nil && e.srv != nil {
