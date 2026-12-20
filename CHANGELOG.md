@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.119] - 2026-12-20
+
 ### Added
 
 - **Cluster fabric inbox execution** (sessions wave 4, PRD-014, P120). Servers that share one Postgres and one NATS now act on AMP work requests. Each server consumes its machine inbox and the inboxes of its sessions:
