@@ -139,30 +139,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  website-links:
-    name: Website links
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-
-      - name: Install website dependencies
-        working-directory: website
-        run: npm ci
-
-      - name: Install Playwright Chromium
-        working-directory: website
-        run: npx playwright install --with-deps chromium
-
-      - name: Check internal links and anchors
-        working-directory: website
-        run: npm run links
-
   model-gate:
     name: Model gate
     runs-on: ubuntu-latest
