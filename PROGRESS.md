@@ -1029,3 +1029,23 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - Screenshots in `website/screenshots/gallery-redesign/`.
   - Skill gate: `GATE: OPEN 30` (rounds used up). Most open findings are the kit's one-screen-per-section rules (section-height, neighbour, one-section, hero-screen, hero-fold), which the owner overrode in P127. The rest are layout heuristics: split-pair, no-visual on the logo grid, card-layout, container-edges on the scrolling command, scroll-reveal on the kit diagram, hero-maxchars, and copy-headings on "The full tool list".
 - Open: none blocking. The headless Chrome on this host needs `--no-sandbox` (wrapper in the job tmp).
+
+## 2026-12-20 — Website split into its own repository (P129)
+
+- Done:
+  - `git subtree split --prefix=website` gives 22 commits with their messages and authors. On top, a commit makes the repo stand alone:
+    - `netlify.toml` at the root without `base`;
+    - `scripts/sync-providers.mjs` reads `ONLYBASH_REPO`, else GitHub main, else keeps the committed `src/data/providers.json`;
+    - `tui-frames` needs `ONLYBASH_REPO` and is out of the pre-build hooks;
+    - `.github/workflows/ci.yml` runs type-check, lint, build and links;
+    - LICENSE copied in.
+  - In this repo, `website/`, `netlify.toml`, the `website-links` CI job and the `.gitignore` exception were removed. An AGENTS.md row points to the new repo.
+- Evidence, in the new repo:
+  - `npm run typecheck`, `npm run lint` and `npm run build` pass.
+  - `npm run links`: 209 links across 22 pages resolve.
+  - The provider sync works from GitHub and from a local checkout.
+  - `tui-frames` with `ONLYBASH_REPO` reproduces the committed file byte for byte.
+- Open:
+  - `/root/typescript_projects` is owned by `ai-slave` (mode 755), so this account cannot create `onlybash-website` there. The repo is at `/home/ai-slave3/.claude/jobs/2e9bfe87/tmp/onlybash-website` for the owner to move.
+  - Netlify (site `dulcet-figolla-4dfe05`) must be repointed to the new repository. Until then the last deploy stays live.
+  - No GitHub remote yet.
