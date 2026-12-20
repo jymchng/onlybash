@@ -896,3 +896,15 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - "onlybash ? there is too old" wording.
 
 **Open:** wave 4 (PRD-014 cluster fabric). Windows clients (no Unix-socket forwarding) are untested.
+
+### 2026-12-20 — P119: sessions wave 3 closed
+
+- Owner request (`/goal`): "Start and complete wave 3 all by yourself."
+- State found: sessions wave 3 (PRD-013) was already merged (#139, #142), released as v0.8.117 (tag and GitHub release), and CI on `main` was green. Its one open item was that the two fixes found during the live run had been unit-tested but not re-run live.
+- Done:
+  - Re-ran the wave 3 tests with `-race` on `dev` @ 3173862 (`internal/remote`, `internal/client`, `-run 'SSH|Remote'` in `internal/server` and `cmd/onlybash`); all pass.
+  - Live, on the owner's instabox over real SSH, with an isolated test build under `~/obtest`: `remote test box` showed every step ok. `remote test boxold` (the owner's own 0.8.110, read only) gives the corrected "too old" message. The daemon's idle close (`ONLYBASH_REMOTE_IDLE_MS=20000`) ended both the tunnel and the shared `[mux]` master. `onlybash stop` also ended both. `~/obtest` was deleted afterwards; the owner's 0.8.110 and `~/.onlybash` were not touched.
+  - Tracker (`docs/prds/README.md`): waves 2–3 and PRDs 011, 012, 013 and 015-remote moved from ✅ to 🚀. The 016 row gained S11, the stub and the wave 3 evidence, plus v0.8.117.
+- Evidence: `evidence/remote-sessions-wave3/05-live-rerun-of-fixes.txt`.
+- Not touched: `docs/api.md` and `docs/protocol.md`, because no API or protocol changed.
+- Open: wave 4 (PRD-014, cluster fabric, S12). Windows clients are still untested. The `/goal-flow` series (017–027) has not started; its wave 3 needs waves 1–2.

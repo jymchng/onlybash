@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.118] - 2026-12-20
+
+- **Sessions wave 3 closed (P119).** The two fixes found in the wave 3 live run were re-run live against a real SSH-only host. The "too old" message now names onlybash and the remedy, and the shared SSH master ends with the tunnel, on idle close and on `onlybash stop`. The progress tracker in `docs/prds/README.md` now marks waves 2–3 and PRDs 011–013 as released (🚀), and 016 lists S11 and wave 3. Evidence `evidence/remote-sessions-wave3/05-live-rerun-of-fixes.txt`. Docs only; no code changed.
+
 ## [0.8.117] - 2026-12-19
 
 ### Added
