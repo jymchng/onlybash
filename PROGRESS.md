@@ -5,7 +5,7 @@
 - Done: PRD-024 (workflow-run routes, `workflow.*`/`goal.*` events, Go client, control-socket `workflow` op, gate removed) and PRD-025 (`/goal-flow` commands, transcript rows, status line, Goals tab, esc pause, hub row, attach).
 - Live run (tmux, gpt-6-luna, throwaway home): `evidence/goal-flow-wave3/00`–`13`. It found six bugs, all fixed with tests and re-run live: null `required` in tool schemas (`TestToolSchemasRequiredIsArray`), resume "not found" after a daemon restart (`TestDriverShutdownReleasesPausedRuns`, `TestDriverPeriodicTakeover`), `add <intent>` with no run (`TestFlowAddIsIntentWithoutRun`), rows ahead of their phase turn (`TestFlowRowOrderAndPhaseTasks`), a person's change not reaching the running turn (`TestWorkflowPersonChangeNotesRunningTurn`), stale phase-turn count. S8: `TestWorkflowCancelPhasePausesWithoutAttempt`.
 - Verified: `go build ./...`, `go vet` and `go test -race` on `internal/workflow/...`, `internal/server`, `internal/tui`, `internal/api`, `internal/client`, `internal/ctlsock`. Full suite runs in CI.
-- Open: release (PR into `dev`, changelog cut, `dev` → `main`); wave 4 (PRD-026); P122 (dark background on user messages) next.
+- Merged as #155 and released in v0.8.122. Open: wave 4 (PRD-026); P122 (dark background on user messages) next.
 
 ## Website guide navigation — 2026-12-17
 

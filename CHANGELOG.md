@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.122] - 2026-12-20
+
 ### Added
 
 - **goal-flow wave 3: usable by people** (PRDs 024 and 025, P121). The `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` gate is gone.
