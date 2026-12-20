@@ -289,3 +289,7 @@ routing to it was verified. Guide:
 
 **Answer:** Wave 3's code (PRDs 024 and 025) was done and its live run with gpt-6-luna had finished: 13 captures in `evidence/goal-flow-wave3/`, six bugs found and fixed. The targeted tests were running, then docs, the PR into `dev` and the release. The owner's new request in the same message, a dark background on user messages as in Claude Code, was logged as P122 to ship right after wave 3. Progress for any goal-flow wave is in the tracker in `docs/prds/README.md`.
 
+
+## 2026-12-20 — "why are you stuck."
+
+The reported turn failed with ChatGPT HTTP 429 `usage_limit_reached`, not an agent answer. Investigation also reproduced buffered transport errors being discarded, stream closure being reported as success without a terminal event, and nested ChatGPT SSE quota diagnostics reduced to `chatgpt: `. The error-feedback fix preserves those diagnostics and explains quota recovery separately from temporary rate limiting. Evidence: `internal/tui/error_feedback_test.go`, `internal/model/codex_error_feedback_test.go`, and `PROGRESS.md` P124. Full build, vet and race tests pass; PR publication is tracked in `PROGRESS.md`.

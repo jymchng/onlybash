@@ -102,3 +102,17 @@ func TestCodexPickerVisibilityAndPriority(t *testing.T) {
 		t.Fatalf("ids %v, err %v", ids, err)
 	}
 }
+
+func TestCodexStreamNestedUsageLimitDiagnostic(t *testing.T) {
+	t.Parallel()
+
+	const message = "You've hit your usage limit. Try again later."
+	stream := "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"usage_limit_reached\",\"message\":\"" + message + "\"}}\n\n"
+	_, err := parseCodexStream(strings.NewReader(stream), "gpt-5", &streamState{})
+	if err == nil {
+		t.Fatal("expected an error for nested usage_limit_reached SSE event")
+	}
+	if diagnostic := err.Error(); !strings.Contains(diagnostic, "usage_limit_reached") || !strings.Contains(diagnostic, message) {
+		t.Fatalf("nested SSE diagnostic lost: got %q; want usage_limit_reached and %q", diagnostic, message)
+	}
+}

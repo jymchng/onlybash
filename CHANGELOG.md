@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Runtime error feedback no longer loses buffered stream errors or labels an unconfirmed disconnect as successful completion. Partial answers stay above failures, empty failures have a diagnostic, and nested ChatGPT stream errors retain their reason. Quota exhaustion now explains checking limits, waiting for reset, or switching with `/model` rather than suggesting an immediate retry.
+
 ## [0.8.125] - 2026-12-20
 
 ### Removed

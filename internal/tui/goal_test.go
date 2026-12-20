@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -84,7 +85,8 @@ func TestGoalTerminalFailure(t *testing.T) {
 		name string
 		msg  tea.Msg
 	}{
-		{"model limit", eventMsg{ev: &core.Event{Type: "task.failed", Data: map[string]any{"error": "HTTP 429 usage_limit_reached"}}}},
+		{"quota", eventMsg{ev: &core.Event{Type: "task.failed", Data: map[string]any{"error": "HTTP 429 usage_limit_reached"}}}},
+		{"model limit", eventMsg{ev: &core.Event{Type: "task.failed", Data: map[string]any{"error": "HTTP 429 rate_limit_exceeded"}}}},
 		{"cancelled", eventMsg{ev: &core.Event{Type: "task.cancelled"}}},
 		{"submit", turnErrMsg{err: errors.New("unavailable")}},
 		{"disconnected", streamEndMsg{err: io.EOF}},
@@ -95,6 +97,12 @@ func TestGoalTerminalFailure(t *testing.T) {
 			m.goalCommand("study this repo")
 			m = update(t, m, tc.msg)
 			hint := "Send a message to resume"
+			if tc.name == "quota" {
+				hint = "Check provider limits or use /model"
+				if !strings.Contains(m.View(), "∷ Goal paused · provider quota exhausted") || strings.Contains(m.View(), "Resend your message") {
+					t.Fatal(m.View())
+				}
+			}
 			if tc.name == "model limit" {
 				hint = "Resend your message to try again"
 				if !strings.Contains(m.View(), "∷ Goal paused · the request was rate limited") {
@@ -147,5 +155,82 @@ func TestGoalWaitsForBackgroundAgents(t *testing.T) {
 	m.subagents[0].State = core.TaskCompleted
 	if cmd := m.afterTurnGoal(nil); cmd == nil || !m.goal.checking {
 		t.Fatal("no check once the agents were done")
+	}
+}
+
+func TestGoalFailureLimitClassification(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		message string
+		quota   bool
+		rate    bool
+	}{
+		{"HTTP 429 usage_limit_reached", true, false},
+		{"HTTP 429 insufficient_quota", true, false},
+		{"USAGE_LIMIT_REACHED", true, false},
+		{"Insufficient_Quota", true, false},
+		{"rate_limit_exceeded insufficient_quota", true, false},
+		{"HTTP 429", false, true},
+		{"status 429", false, true},
+		{"RATE_LIMIT_EXCEEDED", false, true},
+		{"task tsk_429 failed after 429 tokens", false, false},
+		{"HTTP 4290", false, false},
+		{"not_usage_limit_reached", false, false},
+		{"unavailable", false, false},
+	} {
+		t.Run(tc.message, func(t *testing.T) {
+			m := newModel(plainOpts())
+			m.width = 120
+			m.goal = &goalState{checking: true, rateLimited: true, quotaExhausted: true}
+			m.pauseGoalAfterFailure(tc.message)
+			if !m.goal.paused || m.goal.checking || m.goal.quotaExhausted != tc.quota || m.goal.rateLimited != tc.rate {
+				t.Fatalf("unexpected goal state: %+v", m.goal)
+			}
+			out := strings.Join(m.history, "")
+			if strings.Contains(out, "quota exhausted") != tc.quota || strings.Contains(out, "request was rate limited") != tc.rate {
+				t.Fatalf("wrong limit explanation: %q", out)
+			}
+			if tc.quota {
+				if strings.Contains(out, "retry") || strings.Contains(out, "interrupted") || !strings.Contains(out, "/model") {
+					t.Fatalf("misleading quota guidance: %q", out)
+				}
+				tab := strings.Join(m.goalTab(120), " ")
+				if !strings.Contains(tab, "wait for reset") || strings.Contains(tab, "Send a message to resume") {
+					t.Fatalf("misleading quota goal sheet: %q", tab)
+				}
+			}
+		})
+	}
+}
+
+func TestLimitFailureFeedbackWithoutGoal(t *testing.T) {
+	t.Parallel()
+	for _, message := range []string{"HTTP 429 usage_limit_reached", "insufficient_quota", "HTTP 429 rate_limit_exceeded"} {
+		for _, submit := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/submit=%t", message, submit), func(t *testing.T) {
+				m := newModel(plainOpts())
+				m.width, m.height = 120, 40
+				m.running = true
+				var msg tea.Msg = eventMsg{ev: &core.Event{Type: "task.failed", Data: map[string]any{"error": message}}}
+				if submit {
+					msg = turnErrMsg{err: errors.New(message)}
+				}
+				m = update(t, m, msg)
+				out := strings.Join(strings.Fields(m.View()), " ")
+				if !strings.Contains(out, message) || !strings.Contains(out, "/model") || strings.Contains(out, "Goal paused") || m.goal != nil || m.running {
+					t.Fatalf("missing error/actionable no-goal explanation: %q", out)
+				}
+				if !strings.Contains(message, "rate_limit_exceeded") {
+					for _, want := range []string{"quota exhausted", "check provider limits", "wait for reset"} {
+						if !strings.Contains(out, want) {
+							t.Fatalf("missing %q: %q", want, out)
+						}
+					}
+					if strings.Contains(out, "retry") || strings.Contains(out, "Resend") {
+						t.Fatalf("misleading quota retry advice: %q", out)
+					}
+				}
+			})
+		}
 	}
 }

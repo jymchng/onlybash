@@ -43,6 +43,7 @@ type replayTask struct {
 	ID       string
 	Input    string
 	State    core.TaskState
+	Error    string // the failure diagnostic from the task snapshot
 	Started  time.Time
 	Finished time.Time
 	Events   []*core.Event
@@ -104,7 +105,7 @@ func loadReplayTasks(ctx context.Context, c *client.Client, sessionID string, cu
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.Before(tasks[j].CreatedAt) })
 	out := make([]replayTask, 0, len(tasks))
 	for _, t := range tasks {
-		rt := replayTask{ID: t.ID, Input: t.Input, State: t.State}
+		rt := replayTask{ID: t.ID, Input: t.Input, State: t.State, Error: t.Error}
 		if t.StartedAt != nil {
 			rt.Started = *t.StartedAt
 		}
@@ -153,6 +154,17 @@ func (r *agentReplay) apply(tasks []replayTask) {
 			}
 			r.seq[t.ID] = ev.Seq
 			r.event(t, ev)
+		}
+		if !r.ended[t.ID] {
+			// Events has no page limit: this batch contains every recorded
+			// event after the cursor. Only fall back to the terminal snapshot
+			// after replaying them, so a recorded terminal event wins.
+			switch t.State {
+			case core.TaskFailed:
+				r.event(t, &core.Event{TaskID: t.ID, Type: "task.failed", At: t.Finished, Data: map[string]any{"error": t.Error}})
+			case core.TaskCancelled:
+				r.event(t, &core.Event{TaskID: t.ID, Type: "task.cancelled", At: t.Finished})
+			}
 		}
 		if !r.ended[t.ID] {
 			break // later turns wait for this one, as in main

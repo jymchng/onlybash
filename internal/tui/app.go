@@ -1426,8 +1426,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.running {
-			m.pauseGoal()
-			m.finishTurn(nil, nil, msg.err)
+			err := msg.err
+			if err == nil {
+				err = fmt.Errorf("event stream closed before task completion; the task may still be running — reattach to check its status")
+			} else {
+				err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
+			}
+			m.finishTurn(nil, nil, err)
+			m.pauseGoalAfterFailure(err.Error())
 		}
 		return m, nil
 
@@ -1535,6 +1541,7 @@ func (m *model) startTurn() {
 	if m.goal != nil {
 		m.goal.checking = false
 		m.goal.rateLimited = false
+		m.goal.quotaExhausted = false
 	}
 	m.steerPending = false
 	m.started = time.Now()
@@ -1687,33 +1694,34 @@ func (m model) readEvent() tea.Cmd {
 // readStream reads the next event, preferring buffered events over the error
 // channel (both close together at end of stream).
 func readStream(s *client.EventStream) (*core.Event, error, bool) {
-	select {
-	case ev, ok := <-s.Events:
-		if !ok {
-			return nil, nil, true
-		}
-		return ev, nil, false
-	default:
-	}
-	select {
-	case ev, ok := <-s.Events:
-		if !ok {
-			return nil, nil, true
-		}
-		return ev, nil, false
-	case err, ok := <-s.Errs:
-		if ok && err != nil {
-			return nil, err, true
-		}
+	events, errs := s.Events, s.Errs
+	for events != nil || errs != nil {
+		// Consume already queued events before checking the terminal error.
 		select {
-		case ev, ok := <-s.Events:
+		case ev, ok := <-events:
 			if ok {
 				return ev, nil, false
 			}
+			events = nil
 		default:
 		}
-		return nil, nil, true
+		if events == nil && errs == nil {
+			break
+		}
+		select {
+		case ev, ok := <-events:
+			if ok {
+				return ev, nil, false
+			}
+			events = nil
+		case err, ok := <-errs:
+			if ok && err != nil {
+				return nil, err, true
+			}
+			errs = nil
+		}
 	}
+	return nil, nil, true
 }
 
 // fetchResult retrieves the final task result after a terminal event.
@@ -1879,6 +1887,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		msg, _ := ev.Data["error"].(string)
 		m.running = false
 		m.closeStream()
+		m.flushAnswer()
+		if strings.TrimSpace(msg) == "" {
+			msg = "Task failed without an error message; inspect the task events for details."
+		}
 		m.history = append(m.history, m.errorLine(msg))
 		m.pauseGoalAfterFailure(msg)
 		return m, m.readEvent()
@@ -1887,6 +1899,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.flushNotices()
 		m.running = false
 		m.closeStream()
+		m.flushAnswer()
 		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
 		return m, m.readEvent()
 	}
@@ -1941,6 +1954,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.running = false
 	m.closeStream()
 	if err != nil {
+		m.flushAnswer()
 		m.history = append(m.history, m.errorLine(err.Error()))
 		return
 	}
@@ -2069,7 +2083,9 @@ func (m model) layout() (string, []footerSpan) {
 		if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 			if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
 				m.input.Placeholder = "Send a message to resume"
-				if m.goal.rateLimited {
+				if m.goal.quotaExhausted {
+					m.input.Placeholder = "Check provider limits or use /model"
+				} else if m.goal.rateLimited {
 					m.input.Placeholder = "Resend your message to try again"
 				}
 			} else if m.running && m.input.Placeholder == defaultPlaceholder {

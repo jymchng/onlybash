@@ -29,13 +29,14 @@ import (
 )
 
 type goalState struct {
-	cond        string
-	set         time.Time
-	turns       int
-	tokens      int64
-	checking    bool
-	rateLimited bool
-	paused      bool // interrupted: no automatic next turn
+	cond           string
+	set            time.Time
+	turns          int
+	tokens         int64
+	checking       bool
+	rateLimited    bool
+	quotaExhausted bool
+	paused         bool // paused: no automatic next turn
 	// acked: the session holds this goal (PUT succeeded), so finding it
 	// gone there means another terminal cleared it.
 	acked bool
@@ -254,6 +255,9 @@ func (m model) goalTab(width int) []string {
 	status := "running " + shortDuration(time.Since(g.set).Round(time.Second))
 	if g.paused {
 		status = "Send a message to resume"
+		if g.quotaExhausted {
+			status = "Check provider limits, wait for reset, or use /model before resuming"
+		}
 	} else if g.checking {
 		status = "Checking the goal condition"
 	}
@@ -269,19 +273,34 @@ func (m *model) pauseGoal() {
 	}
 }
 
-// Task failures reach the client as text. Match the provider status label,
+// Task failures reach the client as text. Match provider status labels,
 // so a task ID or token count containing 429 cannot trigger a retry hint.
-var rateLimitError = regexp.MustCompile(`(?i)\b(?:(?:http|status)\s+429|usage_limit_reached|rate_limit_exceeded)\b`)
+// A quota code takes precedence over HTTP 429: resending cannot fix it.
+var (
+	quotaLimitError = regexp.MustCompile(`(?i)\b(?:usage_limit_reached|insufficient_quota)\b`)
+	rateLimitError  = regexp.MustCompile(`(?i)\b(?:(?:http|status)\s+429|rate_limit_exceeded)\b`)
+)
 
 func (m *model) pauseGoalAfterFailure(message string) {
-	if m.goal == nil {
+	m.pauseGoal()
+	quota := quotaLimitError.MatchString(message)
+	rateLimited := !quota && rateLimitError.MatchString(message)
+	prefix := ""
+	if m.goal != nil {
+		m.goal.quotaExhausted = quota
+		m.goal.rateLimited = rateLimited
+		prefix = "Goal paused · "
+	}
+	var hint string
+	switch {
+	case quota:
+		hint = "provider quota exhausted · check provider limits, wait for reset, or use /model"
+	case rateLimited:
+		hint = "the request was rate limited · wait before retrying or use /model"
+	default:
 		return
 	}
-	m.pauseGoal()
-	if rateLimitError.MatchString(message) {
-		m.goal.rateLimited = true
-		m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt("Goal paused · the request was rate limited · send a message to retry", m.contentWidth()))+"\n\n")
-	}
+	m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt(prefix+hint, m.contentWidth()))+"\n\n")
 }
 
 // backgroundAgentsWorking reports whether one of this conversation's
