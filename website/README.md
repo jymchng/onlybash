@@ -19,9 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://cpnui.dev"><img alt="cpnui" src="https://img.shields.io/badge/UI-cpnui_liquid_glass-a1a1a6"></a>
   <img alt="Palette: white / black / silver" src="https://img.shields.io/badge/palette-white_%C2%B7_black_%C2%B7_silver-e5e5ea">
-  <img alt="Dark mode" src="https://img.shields.io/badge/dark_mode-supported-1d1d1f">
   <img alt="Mobile first" src="https://img.shields.io/badge/layout-mobile_first-6e6e73">
   <img alt="CORS: allow all" src="https://img.shields.io/badge/CORS-allow_all-a1a1a6">
   <img alt="OG tags" src="https://img.shields.io/badge/Open_Graph-every_page-6e6e73">
@@ -65,10 +63,14 @@ Every page has OG/Twitter tags and can be copied as Markdown:
 ## Stack
 
 - **Next.js 16** (App Router, `src/`), **React 19**, **TypeScript**
-- **Tailwind CSS 4** with CSS-variable theming (light + dark)
+- **The landing page** (`src/app/(home)`) has its own root layout on plain
+  design-system files in `public/assets` (`system.css`, motion, layout,
+  diagram and moment layers; page CSS in `public/assets/onlybash.css`); no
+  Tailwind and no client router there
+- **Tailwind CSS 4** for the inner pages (`src/app/(site)`), on the same palette
 - **TanStack Query** for the provider list and the contact form
 - **xterm.js** (`@xterm/xterm`) replays the captured TUI frames on `/docs#terminal`
-- **framer-motion** + **cpnui** (`liquid-glass-*`, `agentic-motion-*`) for UI
+- **framer-motion** for the remaining inner-page controls
 - **Playwright** for screenshot and layout verification
 
 ## Getting started
@@ -129,20 +131,22 @@ All `/api/*` responses send `Access-Control-Allow-Origin: *`.
 
 ## Design notes
 
-- **Palette:** white, black, silver and grey, Apple-style. No accent hues; the
-  headline's second clause is the same ink one step lighter, not a gradient.
-- **Logos:** the uploaded `assets/logos/` mark, rendered as a theme-aware
-  silhouette (graphite on light, near-white on dark), with the wordmark set in
-  type at small sizes for legibility.
-- **Glass:** cpnui liquid-glass cards and buttons over a silver ambient wash.
-- **Motion:** cpnui `agentic-motion` glyphs (heartbeat, tool orbit, trace path,
-  token shimmer) plus reveal/typewriter; everything stops under
-  `prefers-reduced-motion`.
-- **Layout:** verified to have **zero horizontal overflow** at 1440 / 390 px in
-  both themes; the typewriter reserves its widest word so the hero never
-  reflows.
-- **Screenshots:** viewport-by-viewport segments in `screenshots/`
-  (`<page>-<theme>-<viewport>-NN.png`).
+- **Style:** the Refero "Museum gallery in soft daylight" style. Fog-white
+  `#f5f5f7` ground, white surfaces, ink `#1d1d1f`, `#0071e3` for the one
+  filled action, `#0066cc` for links; the system face (SF Pro on Apple
+  devices, Geist elsewhere), headlines at 600; pill buttons; sections parted
+  by ground tints, no shadows. Light only.
+- **Rhythm:** every section is as tall as its content, 64–96px apart.
+- **Logos:** the OnlyBash mark beside the name; provider and platform logos
+  are the real marks in their own colours (violet ones in ink), from
+  `public/assets/icons` with `icons-credits.json`.
+- **Motion:** the hero enters once, buttons and links answer the pointer, the
+  "no workflow" statement highlights word by word, the daemon diagram pulses;
+  all of it rests under `prefers-reduced-motion`, and the page reads in full
+  without JavaScript.
+- **Copy buttons** are a clipboard icon with an accessible name, never the
+  word "Copy".
+- **Screenshots:** `screenshots/gallery-redesign/`.
 
 ## Requirements
 

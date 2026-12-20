@@ -41,6 +41,32 @@ the owner states a new instruction** — it is the record of what the site must 
 
 ## Design
 
+- **Gallery redesign (2026-12-20).** The owner: “Use the design from
+  https://styles.refero.design/style/a4f123f2-cd4b-4d26-998f-a3d3 and redesign
+  @website/ completely. Emphasis on open source, free, built for engineers,
+  lightweight.” The style is “Museum gallery in soft daylight”: fog-white
+  `#f5f5f7` ground, white surfaces, ink `#1d1d1f`, one blue `#0071e3` for the
+  filled action, `#0066cc` for links, the system face (SF Pro, Geist
+  elsewhere) at weight 600 for headlines, pill buttons, centred hero,
+  sections parted by ground tints, no shadows. The landing page has its own
+  root layout (`src/app/(home)`) on the design-system files in
+  `public/assets` (no Tailwind, no client router); the inner pages
+  (`src/app/(site)`) share its palette, header and footer. **Done.**
+- **No visible “Copy” on any copy button (2026-12-20).** The owner: “All copy
+  buttons must not have the word Copy.” Copy buttons are a clipboard icon
+  (a tick once it worked) with an accessible name; the page export reads
+  “Markdown”. **Done.**
+- **Simpler guide navigation (2026-12-20).** The owner: “In the Guides
+  section, simplify the navigation buttons.” Previous and next are two plain
+  links with a chevron on one line under a hairline. **Done.**
+- **No full-screen sections (2026-12-20).** The owner: “There are ridiculous
+  amount of space after each section.” Every section, the hero included, is
+  as tall as its content, with 64–96px between sections. **Done.**
+- *Superseded by the gallery redesign:* the dark mode toggle, glass surfaces,
+  cpnui motion glyphs, the Typewriter and GSAP orbs below are removed; the
+  site is light only and flat. The tool and provider lists fit one screen
+  each, so they are no longer paginated.
+
 - **Theme: white, black, silver, grey — Apple-style.** Neutral palette, no
   pink/purple/violet tints.
 - The uploaded logos are the brand; keep them monochrome (black/white/silver).

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, FileDown } from "lucide-react";
+import { Check, Clipboard, FileDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,15 +46,18 @@ export function CopyMarkdownButton({
       <button
         type="button"
         onClick={copy}
-        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-[var(--glass-bg)] px-3 py-1.5 text-xs text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-colors hover:border-foreground/25 hover:text-foreground"
+        aria-label={copied ? "Markdown on the clipboard" : "Put this page on the clipboard as Markdown"}
+        title={copied ? "On the clipboard" : "Markdown to clipboard"}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--glass-border-3)] bg-white px-3 text-xs text-foreground transition-colors hover:border-foreground/30"
       >
-        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-        {copied ? "Copied Markdown" : "Copy as Markdown"}
+        {copied ? <Check className="size-3.5 text-[#1a7f37]" /> : <Clipboard className="size-3.5" />}
+        Markdown
       </button>
       <a
         href={`/api/markdown/${slug}`}
         download={`onlybash-${slug}.md`}
-        className="inline-flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1.5 text-xs text-muted transition-colors hover:text-foreground"
+        aria-label="Download this page as Markdown"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-transparent px-2.5 text-xs text-muted transition-colors hover:text-foreground"
       >
         <FileDown className="size-3.5" /> .md
       </a>

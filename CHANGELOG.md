@@ -11,6 +11,13 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.124] - 2026-12-20
+
+### Changed
+
+- **The website is redesigned** in a light gallery style: fog-white ground, one blue action, the system typeface, pill buttons and a centred hero (P124). The landing page leads with "free and open source", a one-line install, the full tool list, 21 providers with their real logos and the daemon's clients, and it loads no Tailwind or client router. Sections are as tall as their content (P127). Inner pages share the palette, header and footer; dark mode, glass surfaces and GSAP motion are gone.
+- **Copy buttons show a clipboard icon** instead of the word "Copy" (P125), and the guide pager is two plain previous and next links (P126).
+
 ## [0.8.123] - 2026-12-20
 
 ### Changed
