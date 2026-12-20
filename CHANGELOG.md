@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.128] - 2026-12-20
+
 ### Added
 
 - **Extended prompt caching and wider cache-hit accounting across providers** (P133).
