@@ -120,3 +120,7 @@ the idle period the tunnel process is gone. Evidence saved.
   `$TMPDIR/ob-ssh-<uid>/` (0700).
 * `ssh` tests use `internal/remote/sshtest`, a shell-script stub that runs
   remote commands in a fake home and serves `-L` from the test binary.
+* The two fixes found in the live run (the master outliving the daemon
+  after an idle close, and the "too old" wording) were re-run live on
+  2026-12-20 against the same SSH-only host
+  ([evidence](../../evidence/remote-sessions-wave3/05-live-rerun-of-fixes.txt)).

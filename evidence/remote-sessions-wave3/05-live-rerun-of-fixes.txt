@@ -1,0 +1,56 @@
+# Live re-run of the two fixes found during the wave 3 live run (2026-12-20)
+#
+# Build: dev @ 3173862 (v0.8.117 + the ssh-command race fix), static, version v0.8.117-live.
+# Client: this machine, isolated ONLYBASH_HOME ($L/home). Host: the owner's instabox over
+# real SSH (Port=2222); the test build ran from ~/obtest with its own ONLYBASH_HOME, and
+# boxold points at the owner's own onlybash 0.8.110 (read only: `version --json`).
+# ~/obtest was deleted afterwards; the owner's 0.8.110 and ~/.onlybash were left unchanged.
+#
+# Fix 1: "onlybash ? there is too old" wording -> names the binary and the remedy.
+# Fix 2: the shared SSH ControlMaster ([mux]) used to outlive the daemon after an idle
+#        close; now it ends with the tunnel, on idle close and on daemon stop.
+
+== 1. remote test (CLI) ==
+$ onlybash remote test boxold
+  ssh       ok     <ssh-target>
+  onlybash  FAILED onlybash there is too old (it has no `version --json`): run `curl -fsSL https://onlybash.uvwx.ai/install.sh | sh` on <ssh-target>, or set remoteHosts.boxold.install to true
+✗ boxold: misconfigured (onlybash: onlybash there is too old (it has no `version --json`): run `curl -fsSL https://onlybash.uvwx.ai/install.sh | sh` on <ssh-target>, or set remoteHosts.boxold.install to true)
+  token: ssh
+exit 1
+
+$ onlybash remote test box
+  ssh       ok     <ssh-target>
+  onlybash  ok     v0.8.117-live (api 1)
+  daemon    ok     http://127.0.0.1:44055 (pid 11803, v0.8.117-live)
+  key       ok     read over ssh, kept in memory
+  tunnel    ok     $L/home/ssh/box.sock → 127.0.0.1:44055
+  handshake ok     ready · instabox-cosmic-glacier-6220
+✓ box: ready
+  version v0.8.117-live · machine instabox-cosmic-glacier-6220 · api 1 · sessions, spawn, events.stream, messages, notices, bundles
+  token: ssh
+exit 0
+
+after the CLI test: no ssh tunnel or [mux] master process left (pgrep empty)
+
+== 2. idle close through the daemon (ONLYBASH_REMOTE_IDLE_MS=20000) ==
+~06:04:25 $ onlybash remote list   # daemon opens tunnel pid 2126279 and master '[mux]' pid 2126257
+06:04:50 tunnel=2126279 master=2126257
+06:04:56 tunnel=2126279 master=2126257
+06:05:01 tunnel=2126279 master=2126257
+06:05:06 tunnel=2126279 master=2126257
+06:05:11 tunnel=2126279 master=2126257
+06:05:16 tunnel=2126279 master=2126257
+06:05:22 tunnel=2126279 master=2126257
+06:05:27 tunnel=gone master=gone
+{"time":"2026-12-20T06:04:23.887031875+01:00","level":"INFO","msg":"onlybash daemon listening","url":"http://127.0.0.1:37863","pid":2126205,"provider":"anthropic","version":"v0.8.117-live","idle_exit":"1h0m0s"}
+{"time":"2026-12-20T06:05:23.90880579+01:00","level":"INFO","msg":"closed idle SSH tunnel","host":"box"}
+(ob-ssh-1002/ control socket directory empty afterwards)
+
+== 3. daemon stop ends tunnel and master ==
+$ onlybash remote list   # through the daemon; opens tunnel + master
+NAME    URL                                                   STATUS         VERSION        MACHINE                       SPAWN  RUNNING
+box     ssh <ssh-target>  ready          v0.8.117-live  instabox-cosmic-glacier-6220  yes    0
+06:05:49 tunnel=2126975 master=2126916
+$ onlybash stop
+✓ daemon stopped
+06:05:52 after stop: tunnel=gone master=gone
