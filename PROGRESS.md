@@ -1113,3 +1113,5 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Owner authorized following the release process. Latest release is v0.8.125.
 - Merged current origin/dev into the isolated fix branch; resolved only changelog/record conflicts by retaining both histories. Renumbered runtime-error request to P130 and subagent request to P131 to avoid existing website record ids. Main checkout untouched.
 - Revalidating merged code before merging #168. Release cut and publication pending.
+- #168 merged after local build/vet/full race and CI Verify/Model gate passed. An earlier main merge (#167) was already releasing: waited for its successful run; it published v0.8.126. This error-feedback release therefore targets v0.8.127.
+- Ran scripts/changelog-cut.sh on the release branch based on dev; [Unreleased] is empty and the runtime-error notes are filed under [0.8.127]. Preparing changelog PR to dev, then dev → main.
