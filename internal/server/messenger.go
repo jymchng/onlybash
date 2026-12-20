@@ -226,6 +226,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		}
 		return nil, fmt.Errorf("no agent called %q; you can message: %s", to, strings.Join(names, ", "))
 	}
+	if r.mirror != nil && r.mirror.Remote.Via == mirrorViaFabric {
+		return m.sendFabric(ctx, r, message)
+	}
 	if r.mirror != nil {
 		return m.sendRemote(ctx, r, message)
 	}
@@ -322,6 +325,12 @@ func (m *messenger) startTurn(ctx context.Context, r *recipient, text string) (s
 // startMessageTurn runs a message as a new task in r's session; from is
 // recorded as the task's message_from (a session id or a socket address).
 func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, from string) (string, error) {
+	return e.startMessageTurnMeta(ctx, r, text, from, nil)
+}
+
+// startMessageTurnMeta is startMessageTurn with extra task metadata (a
+// fabric request's reply address, PRD-014).
+func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text, from string, extra map[string]string) (string, error) {
 	if r.agentID == "" {
 		return "", fmt.Errorf("%s has no agent to run the message", r.Name)
 	}
@@ -340,6 +349,9 @@ func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, fro
 		if r.last.Execution.Mode != "" {
 			exec = r.last.Execution
 		}
+	}
+	for k, v := range extra {
+		meta[k] = v
 	}
 	t := &core.Task{
 		ID:           core.NewID(core.PrefixTask),

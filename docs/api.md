@@ -361,8 +361,8 @@ Subagents inherit the parent session's mode.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/fabric/sessions` | Live registry view (local + cluster). |
-| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). |
+| `GET` | `/v1/fabric/sessions` | Live registry view (local + cluster). Each session carries its `machine_id` and `consuming`: whether this server consumes its inbox (PRD-014). Mirrors of sessions on other hosts are not endpoints and are not listed. |
+| `POST` | `/v1/fabric/messages` | Send an AMP message (location-transparent). The server signs it for the caller it authenticated: any `auth` the client sent is dropped, `source.machine_id` becomes this server's machine and `source.principal` becomes `api-token` (or `local` without a token), and the envelope is signed with `ONLYBASH_FABRIC_KEYS` when set. A destination with only `machine_id` goes to that machine's inbox. Answers 202 `{message_id}`. See `docs/protocol.md`, "Inbox consumers". |
 
 ## System
 

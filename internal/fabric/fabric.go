@@ -76,6 +76,19 @@ type Fabric interface {
 	// Heartbeat keeps this session's registration alive.
 	Heartbeat(ctx context.Context, sessionID string) error
 	Registry() Registry
+	// ReceiveMachine subscribes to this machine's inbox
+	// (core.MachineSubject): requests that create sessions here (PRD-014).
+	ReceiveMachine(ctx context.Context, h Handler) (Subscription, error)
+	// MachineID is the machine this fabric registers sessions for.
+	MachineID() string
+	// Keys is the cluster's signing keys (nil: envelopes are not signed).
+	Keys() *Keys
+	// Transport names the transport ("memory", "nats").
+	Transport() string
+	// OnRegistration calls fn after a session is registered (true) or
+	// unregistered (false) through Registry(), so a server can consume
+	// the inboxes of the sessions it hosts.
+	OnRegistration(fn func(s *core.Session, registered bool))
 	Close() error
 }
 
@@ -87,4 +100,11 @@ type Config struct {
 	LeaseTTL  time.Duration
 	MaxQueue  int
 	DedupTTL  time.Duration
+	// Keys signs every envelope Send and Publish write and is what inbox
+	// consumers verify against (PRD-014). Nil: unsigned.
+	Keys *Keys
+	// SharedTransport, when set, is used instead of building one from
+	// Transport (tests: two fabrics on one in-process transport). The
+	// fabric does not close it.
+	SharedTransport Transport
 }

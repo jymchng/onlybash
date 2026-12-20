@@ -84,6 +84,32 @@ What happens when:
 The remote daemon's control key never touches this machine's disk, logs or
 transcripts.
 
+## Cluster fabric keys
+
+The fabric consumers (PRD-014) verify every envelope against
+`ONLYBASH_FABRIC_KEYS`, which every server of the cluster must share. To
+deploy keys:
+
+- Generate a key with `openssl rand -base64 32`. Store it with your other
+  secrets (a secret store or a `0600` env file) and set
+  `ONLYBASH_FABRIC_KEYS=k1=<key>` on every server.
+- On NATS, a server without keys does not consume its inboxes. Its log says
+  `fabric inbox consumers are off: set ONLYBASH_FABRIC_KEYS`.
+- Refused envelopes are logged as `fabric: refused envelope` with the
+  reason: not signed, signature does not verify, or an unknown source
+  machine. They are not answered.
+
+To rotate a key:
+
+1. Set `ONLYBASH_FABRIC_KEYS=k2=<new>,k1=<old>` on every server and
+   restart. The servers sign with `k2` and still accept `k1`.
+2. Once the old envelopes are gone (JetStream keeps them at most 24 h; in
+   practice, once no consumer is behind), set `k2=<new>` alone and restart
+   again.
+
+A server accepts sessions from other machines only with settings
+`fabric.acceptSpawn: true` or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`.
+
 ## Backup and restore
 
 Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:

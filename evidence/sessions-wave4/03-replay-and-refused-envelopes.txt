@@ -1,0 +1,8 @@
+# Replay of the captured task.delegation.request (same envelope, new JetStream msg id so JetStream itself does not drop it)
+$ spy replay agent.machine.machine-b.inbox.durable req.json
+sessions spawned for machine-a: before=2 after=2; B logged nothing
+
+# Unsigned (auth removed) and tampered (payload.prompt changed after signing) copies
+{"time":"2026-12-20T07:12:51.760250489+01:00","level":"WARN","msg":"fabric: refused envelope","message_id":"msg_unsigned_live","type":"task.delegation.request","err":"envelope is not signed"}
+{"time":"2026-12-20T07:12:51.787530565+01:00","level":"WARN","msg":"fabric: refused envelope","message_id":"msg_tampered_live","type":"task.delegation.request","err":"envelope signature does not verify"}
+sessions spawned for machine-a: still 2

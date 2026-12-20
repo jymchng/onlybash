@@ -254,3 +254,67 @@ func TestConsumerName(t *testing.T) {
 		}
 	}
 }
+
+func TestIsInboxSubject(t *testing.T) {
+	for subject, want := range map[string]bool{
+		core.SubjectFor("ses_1"):        true,
+		core.MachineSubject("box"):      true,
+		"agent.machine.box.other":       false,
+		"task.completed":                false,
+		"agent.session.ses_1.inbox.dur": false,
+	} {
+		if got := isInboxSubject(subject); got != want {
+			t.Errorf("isInboxSubject(%q) = %v, want %v", subject, got, want)
+		}
+	}
+}
+
+// A durable request to a machine inbox crosses NATS signed and verifies on
+// the other machine (PRD-014).
+func TestNATSMachineInboxSignedDurable(t *testing.T) {
+	url := requireNATS(t)
+	keys, err := ParseKeys("k1=" + testKey(3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := newFakeStore()
+	machineB := "nats-b-" + strings.ToLower(core.NewID("m"))
+	fa, err := New(Config{MachineID: "nats-a", Transport: "nats", NATSURL: url, Keys: keys}, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fa.Close()
+	fb, err := New(Config{MachineID: machineB, Transport: "nats", NATSURL: url, Keys: keys}, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fb.Close()
+	got := make(chan *core.Message, 1)
+	if _, err := fb.ReceiveMachine(context.Background(), func(_ context.Context, m *core.Message) error {
+		select {
+		case got <- m:
+		default:
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := signedMsg()
+	m.Source.MachineID = ""
+	m.Destination = core.Party{MachineID: machineB}
+	m.Delivery.Mode = core.DeliveryDurable
+	if err := fa.Send(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case in := <-got:
+		if err := keys.Verify(in); err != nil {
+			t.Fatalf("verify after NATS: %v", err)
+		}
+		if in.Source.MachineID != "nats-a" {
+			t.Fatalf("source %+v", in.Source)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("machine inbox received nothing over NATS")
+	}
+}

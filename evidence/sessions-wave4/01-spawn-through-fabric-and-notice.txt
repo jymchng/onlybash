@@ -1,0 +1,36 @@
+# Run 1: a gpt-6-luna run on machine-a (per-user daemon) spawns a session on machine-b through the fabric
+$ onlybash -p 'Use spawn_session to start a session on host "machine-b" named fabcount, with project_dir "$J/tmp/live4/proj". Its task: run wc -l notes.txt and uname -n ... After spawning, tell me the session id and stop; do not poll it.' --permission-mode bypassPermissions
+Started `fabcount` on `machine-b`. Session ID: `machine-b:ses_mxvg5wqgdcb4e3be4595bf63`
+
+$ onlybash session list   # machine-a (one Postgres: B's own session row shows too)
+ID                                      AGENT                         STATUS   MACHINE     SPAWNED BY                                     CREATED
+ses_mxvg5ta5b69d21b8e2e2caaf            agt_mxvg5t9s1a9e21bd92604920  stopped  machine-a   -                                              2026-12-20 07:10:23
+ses_mxvg5wqgdcb4e3be4595bf63            agt_mxvg5wqec77e8ea3d78de161  stopped  machine-b   fabric:machine-a:ses_mxvg5ta5b69d21b8e2e2caaf  2026-12-20 07:10:28
+machine-b:ses_mxvg5wqgdcb4e3be4595bf63                                idle     @machine-b  ses_mxvg5ta5b69d21b8e2e2caaf                   2026-12-20 07:10:28
+ses_mxvg7b1c7b230e0057d02213            agt_mxvg7b12495bb0f4d8c05811  stopped  machine-a   -                                              2026-12-20 07:11:33
+ses_mxvg7cza710bec16fa16640e            agt_mxvg7cz9ee80909ae2e0cd2e  stopped  machine-b   fabric:machine-a:ses_mxvg7b1c7b230e0057d02213  2026-12-20 07:11:35
+
+== notice on A (spawner's events) ==
+session.spawned|machine-b:ses_mxvg5wqgdcb4e3be4595bf63||
+session.notice_delivered|machine-b:ses_mxvg5wqgdcb4e3be4595bf63|completed|```text
+
+== mirror on A ==
+{"via": "fabric", "host": "machine-b", "status": "idle", "notified": ["tsk_mxvg5wqe6e95086b93ae0d95"], "last_brief": "```text", "session_id": "ses_mxvg5wqgdcb4e3be4595bf63", "updated_at": "2026-12-20T06:10:32.727Z", "last_output": "```text\n3 notes.txt\nvmi1175516\n```", "project_dir": "$J/tmp/live4/proj", "last_task_id": "tsk_mxvg5wqe6e95086b93ae0d95", "last_task_state": "COMPLETED"}
+
+== B's turn: tool calls and answer ==
+task.completed|```text
+3 notes.txt
+vmi1175516
+```
+
+== idempotency claims for the envelopes ==
+amp:fabric-spawn:ses_mxvg5ta5b69d21b8e2e2caaf:call_b54970a72aea4202b3c64c1596e433ca
+amp:msg_mxvg5wpn85ad7ef6db15f165
+amp:msg_mxvg5wpzdff521007de8e2a2
+amp:msg_mxvg5wqtdbdb1458601e6b9e
+amp:msg_mxvg607j665b02eb403cacdb
+fabric-spawn:ses_mxvg5ta5b69d21b8e2e2caaf:call_b54970a72aea4202b3c64c1596e433ca
+
+B's log:
+{"time":"2026-12-20T07:10:28.22946707+01:00","level":"INFO","msg":"fabric: started a session for another machine","session_id":"ses_mxvg5wqgdcb4e3be4595bf63","task_id":"tsk_mxvg5wqe6e95086b93ae0d95","from":"machine-a"}
+{"time":"2026-12-20T07:11:35.934472408+01:00","level":"INFO","msg":"fabric: started a session for another machine","session_id":"ses_mxvg7cza710bec16fa16640e","task_id":"tsk_mxvg7cz9f9b3669f965d8daf","from":"machine-a"}

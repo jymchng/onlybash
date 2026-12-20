@@ -65,6 +65,9 @@ func (h *remoteHub) follow(host string) {
 func (h *remoteHub) startFollowers(ctx context.Context) {
 	seen := map[string]bool{}
 	for _, m := range h.mirrors(ctx, "") {
+		if m.Remote.Via == mirrorViaFabric {
+			continue // fed by answers on the fabric, not by polling a host
+		}
 		if !seen[m.Remote.Host] {
 			seen[m.Remote.Host] = true
 			h.follow(m.Remote.Host)

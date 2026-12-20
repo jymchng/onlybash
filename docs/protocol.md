@@ -16,7 +16,8 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
   "payload": { "task": "Analyze the collected research data" },
   "delivery": { "mode": "durable", "priority": "normal", "expires_at": "2026-12-10T16:00:00Z" },
   "timestamp": "2026-12-10T15:00:00Z",
-  "hops": 0
+  "hops": 0,
+  "auth": { "key_id": "k1", "sig": "base64 HMAC-SHA256" }
 }
 ```
 
@@ -27,12 +28,13 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 | `protocol_version` | yes | `1.0`. |
 | `message_id` | yes | Unique id; the dedup key for at-least-once delivery. |
 | `correlation_id` | no | Task or conversation this message belongs to. |
-| `source` / `destination` | yes | `agent_id` and/or `session_id`; `machine_id` for diagnostics. |
+| `source` / `destination` | yes | `agent_id` and/or `session_id`, and `machine_id`. A destination with only `machine_id` goes to that machine's inbox. The sending server always sets `source.machine_id`; it sets `source.principal` (`local` or `api-token`) for messages it signs for an API caller. |
 | `message_type` | yes | One of the categories below. |
 | `payload` | no | Type-specific body. Large data is referenced, not embedded. |
 | `delivery.mode` | no | `durable` (JetStream persistence) or `best_effort`. |
 | `delivery.expires_at` | no | Reject after this instant. |
 | `hops` | no | Incremented per delegation; capped at 16 to stop loops. |
+| `auth` | when keys are configured | `{key_id, sig}`: base64 HMAC-SHA256, under the cluster key `key_id`, of the envelope's JSON without `auth` (struct fields in order, map keys sorted). See "Inbox consumers". |
 
 ## Message types
 
@@ -50,6 +52,11 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 ## Addressing and routing
 
 * A **session inbox** is `agent.session.<session_id>.inbox`.
+* A **machine inbox** is `agent.machine.<machine_id>.inbox`. It takes requests
+  that create sessions, since a session inbox cannot receive before its
+  session exists. It also takes answers, and requests for sessions whose
+  lease has lapsed: when a destination session does not resolve but names a
+  `machine_id`, the envelope goes to that machine's inbox.
 * Broadcasts use the message type as subject, e.g. `agent.task.completed`.
 * Redis/registry entries carry an endpoint `{transport, address, subject}`.
 * Sending to an `agent_id` resolves to the best live session of that agent
@@ -64,6 +71,59 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 * **Durable when requested.** JetStream uses a `work`-style consumer with acks.
 * **Expiry.** Messages past `expires_at` are rejected with `ErrExpired`.
 * **Ordering** is guaranteed per `(session_id, correlation_id)` only.
+
+## Inbox consumers (PRD-014)
+
+Every server consumes its machine inbox and the inbox of every session it
+registers, and acts on these requests. Other types are acknowledged and
+ignored.
+
+| Type | Sent to | Action | Answers (to the source's machine inbox, same `correlation_id`) |
+| --- | --- | --- | --- |
+| `task.submit` | session | `payload.prompt` runs as a new turn in the session, or is queued into its running turn | `task.accepted{status: started\|queued, session_id, task_id}`, then `task.completed{session_id, task_id, output}` or `task.failed{reason, error}` when the turn ends |
+| `task.delegation.request` | machine | Starts a session as `spawn_session` does (`payload.{prompt, name, project_dir, workspace{dir, git{url, ref}}, model, effort, permission_mode, isolation, origin{session_id, task_id, tool_call_id, notify}}`). The new session's `spawned_by.host` is `fabric:<source machine>`. Only when settings `fabric.acceptSpawn` is true (default false). | `task.delegation.response{status: accepted, session_id, task_id, name, project_dir, origin}` or `{status: refused, reason, error}`, then `task.completed` / `task.failed` for the first turn |
+| `task.cancel`, `task.delegation.cancel` | session | Cancels `payload.task_id`, or every running turn of the session | `task.accepted{status: cancelling, task_ids}`; the turn's own `task.failed{reason: cancelled}` follows |
+| `session.close` | session | Closes the session, as `POST /v1/sessions/{id}/close` does, after stopping its turns | `session.status{status: stopped}` |
+| `health.ping` | machine | — | `health.pong{machine_id}` |
+
+Every answer names the requesting session in `payload.reply_to_session`. A
+`task.completed` carries at most 64 KiB of `output`. When the output is
+longer, it carries `truncated: true` and `output_bytes`, and the full answer
+stays in the session's transcript on its machine.
+
+Before acting on an envelope, a consumer checks four things:
+
+1. **Signature.** With `ONLYBASH_FABRIC_KEYS` set, an envelope without
+   `auth`, or whose signature does not verify under the key it names, is
+   dropped and not answered. A server signs with the first listed key and
+   accepts any listed key, so a key rotates in three steps. First add the
+   new key first on every server. Then wait out the old key's in-flight
+   messages. Then remove the old key.
+2. **Source.** `source.machine_id` must be named. A source session this
+   server knows must live on that machine. Otherwise the machine must be
+   known: this one, one with a live session in the registry, or one this
+   server has sent a request to.
+3. **Duplicates.** The consumer claims `amp:<idempotency_key or message_id>`
+   for 24 h. Answers always use their `message_id`. A redelivered or
+   replayed envelope is acknowledged and dropped.
+4. **Expiry.** An envelope past `delivery.expires_at` is answered with
+   `task.failed{reason: "expired"}`.
+
+On NATS, the consumers start only when keys are configured. Without keys,
+anyone on the bus could start work. In process (the memory transport) they
+always run, since only this server can publish there.
+
+The requesting side works like this. `spawn_session(host: "<machine_id>")`
+on a clustered server uses the fabric when no `remoteHosts` entry has that
+name and that machine answers a `health.ping` within 2 s. It waits up to
+20 s for the `task.delegation.response`, then records a mirror
+`<machine_id>:<session_id>` with `remote.via: "fabric"`. Each
+`task.completed` / `task.failed` then updates the mirror and becomes the
+spawner's notice (PRD-010), once per remote task. On a fabric mirror,
+`send_message` sends `task.submit`, `session_status stop` sends
+`task.delegation.cancel`, and `session_status output` returns the latest
+answer the machine reported. The machines of a cluster share one store
+(Postgres) and one NATS.
 
 ## Registry leases
 

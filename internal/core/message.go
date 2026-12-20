@@ -69,6 +69,18 @@ type Party struct {
 	AgentID   string `json:"agent_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
 	MachineID string `json:"machine_id,omitempty"`
+	// Principal is who asked for the message: the API caller a server
+	// signed it for (PRD-014). Set by the signing server, never trusted
+	// from a client.
+	Principal string `json:"principal,omitempty"`
+}
+
+// Auth authenticates an envelope (PRD-014): Sig is the base64 HMAC-SHA256,
+// under the cluster key KeyID, of the envelope's canonical JSON without
+// auth (see CanonicalBytes).
+type Auth struct {
+	KeyID string `json:"key_id"`
+	Sig   string `json:"sig"`
 }
 
 // Delivery describes how a message should be delivered.
@@ -101,6 +113,18 @@ type Message struct {
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// Hops records delegation/routing hops for loop protection.
 	Hops int `json:"hops,omitempty"`
+	// Auth signs the envelope; see Auth.
+	Auth *Auth `json:"auth,omitempty"`
+}
+
+// CanonicalBytes is the JSON a signature covers: the envelope without its
+// auth field. encoding/json writes struct fields in declaration order and
+// map keys sorted, so the bytes are the same wherever the envelope is
+// decoded and encoded again.
+func (m *Message) CanonicalBytes() ([]byte, error) {
+	cp := *m
+	cp.Auth = nil
+	return json.Marshal(&cp)
 }
 
 // MaxHops bounds delegation chains to prevent routing loops.
@@ -117,8 +141,8 @@ func (m *Message) Validate() error {
 	if m.Source.SessionID == "" && m.Source.AgentID == "" {
 		return fmt.Errorf("source agent_id or session_id is required")
 	}
-	if m.Destination.SessionID == "" && m.Destination.AgentID == "" {
-		return fmt.Errorf("destination agent_id or session_id is required")
+	if m.Destination.SessionID == "" && m.Destination.AgentID == "" && m.Destination.MachineID == "" {
+		return fmt.Errorf("destination agent_id, session_id or machine_id is required")
 	}
 	if m.Hops > MaxHops {
 		return fmt.Errorf("message exceeded max hops (%d)", MaxHops)
@@ -144,6 +168,13 @@ func UnmarshalMessage(b []byte) (*Message, error) {
 // SubjectFor returns the NATS subject for a session inbox.
 func SubjectFor(sessionID string) string {
 	return "agent.session." + sessionID + ".inbox"
+}
+
+// MachineSubject returns the subject of a machine's inbox: requests that
+// create sessions there go to it, since a session inbox cannot receive
+// before the session exists (PRD-014).
+func MachineSubject(machineID string) string {
+	return "agent.machine." + machineID + ".inbox"
 }
 
 // BroadcastSubject returns the subject used for task lifecycle events.

@@ -61,6 +61,9 @@ func (s *Server) spawnEnabled() bool {
 
 func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtime.SpawnResult, error) {
 	if h := strings.TrimSpace(req.Host); h != "" && h != "local" {
+		if sp.exec.srv.fabricMachine(ctx, h) {
+			return sp.spawnFabric(ctx, req)
+		}
 		return sp.spawnRemote(ctx, req)
 	}
 	key := ""
@@ -90,6 +93,9 @@ type spawnHow struct {
 	// dir is the folder when the caller resolved it (a remote host's
 	// workspace); else the request's project_dir is resolved.
 	dir string
+	// meta is added to the first task's metadata (a fabric request's
+	// reply address, PRD-014).
+	meta map[string]string
 }
 
 // spawnHere starts a background session in this daemon: for a run of its
@@ -147,6 +153,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	}
 	if effort != "" {
 		meta["effort"] = effort
+	}
+	for k, v := range how.meta {
+		meta[k] = v
 	}
 	workspace := dir
 	var wtPath string
@@ -533,6 +542,9 @@ func (sp *spawner) Status(ctx context.Context, ref string) (*runtime.SpawnedSess
 	if err != nil {
 		return nil, err
 	}
+	if s.Remote != nil && s.Remote.Via == mirrorViaFabric {
+		return describeMirror(s), nil
+	}
 	if s.Remote != nil {
 		return sp.remoteStatus(ctx, s), nil
 	}
@@ -555,6 +567,9 @@ func (sp *spawner) Stop(ctx context.Context, ref string) (*runtime.SpawnedSessio
 	s, err := sp.resolve(ctx, ref)
 	if err != nil {
 		return nil, err
+	}
+	if s.Remote != nil && s.Remote.Via == mirrorViaFabric {
+		return sp.fabricStop(ctx, s)
 	}
 	if s.Remote != nil {
 		return sp.remoteStop(ctx, s)
@@ -593,6 +608,9 @@ func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[strin
 	s, err := sp.resolve(ctx, ref)
 	if err != nil {
 		return nil, err
+	}
+	if s.Remote != nil && s.Remote.Via == mirrorViaFabric {
+		return fabricOutput(s), nil
 	}
 	if s.Remote != nil {
 		return sp.remoteOutput(ctx, s, limit)
