@@ -10,7 +10,9 @@ import (
 )
 
 // palette is a theme's colours for the styles buildThemedStyles builds.
-type palette struct{ goal, accent, dim, cyan, green, yellow, red string }
+// userBg is the background band behind the person's own messages, as in
+// Claude Code.
+type palette struct{ goal, accent, dim, cyan, green, yellow, red, userBg string }
 
 // themes are /theme's choices, named as Claude Code names its own.
 // Daltonized themes swap red and green for orange and blue; ANSI themes
@@ -19,12 +21,12 @@ var themes = []struct {
 	name, label string
 	p           palette
 }{
-	{"dark", "Dark mode", palette{"12", "205", "241", "37", "42", "214", "203"}},
-	{"light", "Light mode", palette{"25", "162", "244", "30", "28", "130", "160"}},
-	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"12", "205", "241", "37", "39", "220", "208"}},
-	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "162", "244", "30", "25", "136", "166"}},
-	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1"}},
-	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1"}},
+	{"dark", "Dark mode", palette{"12", "205", "241", "37", "42", "214", "203", "236"}},
+	{"light", "Light mode", palette{"25", "162", "244", "30", "28", "130", "160", "254"}},
+	{"dark-daltonized", "Dark mode (colorblind-friendly)", palette{"12", "205", "241", "37", "39", "220", "208", "236"}},
+	{"light-daltonized", "Light mode (colorblind-friendly)", palette{"25", "162", "244", "30", "25", "136", "166", "254"}},
+	{"dark-ansi", "Dark mode (ANSI colors only)", palette{"12", "13", "8", "6", "2", "3", "1", "0"}},
+	{"light-ansi", "Light mode (ANSI colors only)", palette{"4", "5", "8", "6", "2", "3", "1", "7"}},
 }
 
 var activeTheme atomic.Int32 // index into themes
@@ -66,7 +68,9 @@ func buildThemedStyles(p palette) *styles {
 	return &styles{
 		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: lipgloss.NewStyle(),
 		cyan: fg(p.cyan), green: fg(p.green), yellow: fg(p.yellow), red: fg(p.red),
-		bold: lipgloss.NewStyle().Bold(true),
+		bold:   lipgloss.NewStyle().Bold(true),
+		user:   lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
+		userFg: fg(p.accent).Background(lipgloss.Color(p.userBg)),
 	}
 }
 
