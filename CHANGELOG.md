@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.121] - 2026-12-20
+
 ### Added
 
 - **goal-flow wave 2: safe to leave running** (PRDs 022, 021 and 023, P121). Still experimental behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW=1`.
