@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Removed
+
+- **The website moved to its own repository**, `onlybash-website`, with its history (P129). `website/`, `netlify.toml` and the "Website links" CI job are gone from this repository; the site still reads the provider registry from this repository's main branch.
+
 ## [0.8.124] - 2026-12-20
 
 ### Changed

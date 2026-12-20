@@ -122,6 +122,7 @@ A change is done when:
 | Persistence | `internal/store/` |
 | HTTP API | `internal/api/` |
 | CLI/TUI | `cmd/onlybash/`, `internal/tui/` |
+| Website (onlybash.uvwx.ai) | Not here: its own repository, `onlybash-website` (split out with its history). It reads `internal/config/defaults/providers.json` from this repo's main branch, so a provider change here reaches the site on its next build. |
 
 ## Anti-patterns seen in this space
 
