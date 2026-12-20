@@ -1,5 +1,13 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Prompt caching across providers (P133) — 2026-12-20
+
+- OpenAI/Responses extended retention: `prompt_cache_retention: "24h"` when `TTL` is `1h`/`24h` (`PromptCache.retentionValue`), new `promptCacheTTL: "24h"` accepted by config check; Anthropic maps `24h` to `1h`.
+- Usage parsing widened: OpenAI chat-completions reads DeepSeek `prompt_cache_hit_tokens`, `input_tokens_details.cached_tokens`, `cache_creation_input_tokens`/`cache_write_input_tokens`; Codex Responses reads `input_tokens_details.cached_tokens` and normalizes against input tokens.
+- Runtime `BudgetMeter` now accumulates `CacheWrite`.
+- Tests: `TestPromptCacheTTLValues`, `TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage` (`internal/model/cache_test.go`), `TestMeterAccumulatesCacheWrites` (`internal/runtime/loop_test.go`); `go build ./...`, `go vet ./...`, `go test ./internal/model ./internal/runtime ./internal/config` green.
+- Docs: `docs/configuration.md` prompt-caching table, `docs/guides/questions-answered.md`, `REQUIREMENTS.md` P133, `ANSWERS.md`.
+
 ## User-message background and workspace sync (P122, P123) — 2026-12-20
 
 - P122: user messages render on a dark band (`internal/tui/render.go` `RenderUserTurn`, palette `userBg` in `theme.go`); `TestRenderUserTurnBackground`; `go test ./internal/tui/`.
@@ -1115,3 +1123,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Revalidating merged code before merging #168. Release cut and publication pending.
 - #168 merged after local build/vet/full race and CI Verify/Model gate passed. An earlier main merge (#167) was already releasing: waited for its successful run; it published v0.8.126. This error-feedback release therefore targets v0.8.127.
 - Ran scripts/changelog-cut.sh on the release branch based on dev; [Unreleased] is empty and the runtime-error notes are filed under [0.8.127]. Preparing changelog PR to dev, then dev → main.
+- Changelog PR #169 merged after CI success; release PR #170 (dev → main) merged after CI Verify/Model gate success. Main merge is `4a4204bee737f4fea538e7dcf5e02d99cc4f7667`.
+- Publishing workflow run `50639881515` is running for that main commit; verifying the tag, published assets and release notes before declaring release complete.
+- Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
+- CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.

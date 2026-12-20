@@ -41,6 +41,7 @@ func (m *BudgetMeter) Add(u model.Usage, pricing model.Pricing, now time.Time) e
 	m.used.InputTokens += u.InputTokens
 	m.used.OutputTokens += u.OutputTokens
 	m.used.CacheRead += u.CacheRead
+	m.used.CacheWrite += u.CacheWrite
 	m.cost += model.UsageCost(u, pricing)
 	tokens := m.used.Total()
 	cost := m.cost
