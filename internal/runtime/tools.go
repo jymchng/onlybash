@@ -226,6 +226,15 @@ func stringSchema(desc string) map[string]any {
 	return map[string]any{"type": "string", "description": desc}
 }
 
+// builtinNames are names a turn tool may never take, whether or not the
+// run offers that built-in.
+var builtinNames = map[string]bool{
+	"bash": true, "read": true, "write": true, "edit": true, "transcript": true, "todo_write": true,
+	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
+	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
+	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
+}
+
 // buildTools registers the standard tool set for a run.
 func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *toolRegistry {
 	r := newToolRegistry()
@@ -250,7 +259,8 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(spawnSessionTool(cfg))
 		r.register(sessionStatusTool(cfg))
 	}
-	if cfg.Ask != nil {
+	if cfg.Ask != nil && cfg.ModeCeiling == "" {
+		// Under a mode ceiling, leaving plan mode is not the model's call.
 		r.register(e.exitPlanModeTool(cfg))
 	}
 	if !cfg.NoWeb {
@@ -308,6 +318,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		if spec, ok := cfg.Task.Metadata["tools"]; ok {
 			keepTools(r, spec)
 		}
+	}
+	if len(cfg.TurnTools) > 0 {
+		registerTurnTools(r, cfg, builtinNames)
 	}
 	return r
 }

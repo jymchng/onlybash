@@ -8,14 +8,16 @@ import (
 
 // ID prefix constants. IDs are opaque to clients; only the prefix is meaningful.
 const (
-	PrefixAgent      = "agt_"
-	PrefixSession    = "ses_"
-	PrefixTask       = "tsk_"
-	PrefixCheckpoint = "ckpt_"
-	PrefixMessage    = "msg_"
-	PrefixArtifact   = "art_"
-	PrefixApproval   = "apr_"
-	PrefixEvent      = "evt_"
+	PrefixAgent       = "agt_"
+	PrefixSession     = "ses_"
+	PrefixTask        = "tsk_"
+	PrefixCheckpoint  = "ckpt_"
+	PrefixMessage     = "msg_"
+	PrefixArtifact    = "art_"
+	PrefixApproval    = "apr_"
+	PrefixEvent       = "evt_"
+	PrefixWorkflowRun = "wfr_"
+	PrefixGoal        = "gol_"
 )
 
 // NewID returns a prefixed, lexicographically sortable random identifier.

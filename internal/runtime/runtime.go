@@ -77,6 +77,13 @@ type Config struct {
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
+	// ModeCeiling, when set, narrows the run's permission mode to at most
+	// this one, whatever the session's mode (a workflow phase that must
+	// stay read-only runs with plan, PRD-018).
+	ModeCeiling core.PermissionMode
+	// TurnTools are offered for this run only (a workflow phase's tools,
+	// PRD-018); see TurnTool.
+	TurnTools []TurnTool
 	// Ask, when set, offers the ask_user_question tool: it asks the user
 	// and blocks until they answer. Nil for runs nobody is watching.
 	Ask AskFunc
