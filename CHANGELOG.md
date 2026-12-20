@@ -15,6 +15,19 @@ the GitHub release notes.
 
 - Runtime error feedback no longer loses buffered stream errors or labels an unconfirmed disconnect as successful completion. Partial answers stay above failures, empty failures have a diagnostic, and nested ChatGPT stream errors retain their reason. Quota exhaustion now explains checking limits, waiting for reset, or switching with `/model` rather than suggesting an immediate retry.
 
+## [0.8.125] - 2026-12-20
+
+### Removed
+
+- **The website moved to its own repository**, `onlybash-website`, with its history (P129). `website/`, `netlify.toml` and the "Website links" CI job are gone from this repository; the site still reads the provider registry from this repository's main branch.
+
+## [0.8.124] - 2026-12-20
+
+### Changed
+
+- **The website is redesigned** in a light gallery style: fog-white ground, one blue action, the system typeface, pill buttons and a centred hero (P124). The landing page leads with "free and open source", a one-line install, the full tool list, 21 providers with their real logos and the daemon's clients, and it loads no Tailwind or client router. Sections are as tall as their content (P127). Inner pages share the palette, header and footer; dark mode, glass surfaces and GSAP motion are gone.
+- **Copy buttons show a clipboard icon** instead of the word "Copy" (P125), and the guide pager is two plain previous and next links (P126).
+
 ## [0.8.123] - 2026-12-20
 
 ### Changed

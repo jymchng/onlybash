@@ -1015,7 +1015,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - Results over 64 KiB are truncated, not stored as an artifact.
   - `/goal-flow` (017–027) has not started.
 
-### 2026-12-20 — P124: runtime error feedback (investigation)
+### 2026-12-20 — P130: runtime error feedback (investigation)
 
 - Created isolated worktree `.local/worktrees/error-feedback` on `fix/runtime-error-feedback`, based on `dev` (`ff998bd`); main checkout changes left untouched.
 - Read architecture, protocol, API and TUI contracts.
@@ -1023,16 +1023,16 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Still investigating stream termination and session replay: no reproducer or fix yet. Auto mode refused the next read-only inspection command; waiting for permission to continue that inspection.
 - Validation and PR not yet performed.
 
-#### P124 investigation results
+#### P130 investigation results
 
-- Parallel read-only subagents completed the TUI and provider investigations (P125).
+- Parallel read-only subagents completed the TUI and provider investigations (P131).
 - Confirmed source-level reproducer: `internal/tui/app.go` `readStream` returns a nil error immediately when `Events` is closed, even when `Errs` holds a buffered transport error. Both channels are exported on `client.EventStream`, so this is deterministically testable with closed Events and a buffered error.
 - Confirmed false-success path: `streamEndMsg` with nil error while running calls `finishTurn(nil, nil, nil)`; absent output defaults to "task completed" despite no terminal event. Regression should require an explicit stream diagnostic rather than success.
 - Confirmed diagnostic-loss path: `internal/model/codex.go` SSE error handling reads only top-level message or response. A nested error object containing usage_limit_reached and a message becomes "chatgpt: " with no explanation.
 - Existing baseline PASS: `GOPATH=/root/golang_projects/onlybash/.local/go GOCACHE=/root/golang_projects/onlybash/.local/go-build go test ./internal/tui -run '^TestGoalTerminalFailure$' -count=1`. Default Go invocation failed because HOME/GOPATH were unset; workspace-local caches resolve it.
 - No production fix yet. Attempts to add/run focused reproducer tests and several further reads were refused by auto mode. No test file was created by the refused command. Executable reproduction and fixes require permission approval or a mode change; source-level reproduction is established above.
 
-#### P124 executable reproduction (permissions unblocked)
+#### P130 executable reproduction (permissions unblocked)
 
 - Added `internal/tui/error_feedback_test.go` with two regression tests; both FAIL against the unchanged production implementation:
   - `TestReadStreamPreservesBufferedErrorAfterEventsClose`: `readStream = (<nil>, true); want terminal error connection reset by peer`.
@@ -1040,7 +1040,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Command: `GOPATH=/root/golang_projects/onlybash/.local/go GOCACHE=/root/golang_projects/onlybash/.local/go-build go test ./internal/tui -run '^(TestReadStreamPreservesBufferedErrorAfterEventsClose|TestStreamEndWithoutTerminalEventIsNotSuccess)$' -count=1` (exit 1, expected reproducer failures).
 - Provider subagent is adding the quota-diagnostic reproducer independently. These failing tests are intentional intermediate reproduction, not a completed fix; they must pass before committing the work.
 
-#### P124 executable reproduction (permissions unblocked)
+#### P130 executable reproduction (permissions unblocked)
 
 - User explicitly approved local development and then confirmed "Unblocked"; test creation/execution now works.
 - Added `internal/tui/error_feedback_test.go`. Both focused tests fail against unchanged production code:
@@ -1054,7 +1054,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - HTTP 429 itself preserves the upstream type/message in `codexHTTPError` and is not transient-retried; the TUI nevertheless describes quota exhaustion as a temporary rate limit and advises immediate resend. The original interaction's exact timing has not been replayed against a live provider; the identified failure mechanisms now have local network-independent reproducers.
 - Investigation goal complete; next goal must fix the deliberately failing regressions before final validation/commit.
 
-#### P124 implementation
+#### P130 implementation
 
 - Fixed stream consumption to drain buffered events and retain the terminal error after Events closes. A stream end without a terminal event now reports a disconnect and explains that the task may still run; it never invents success.
 - Failed/cancelled turns retain partial answer text before the terminal block, and empty task failures have a useful fallback diagnostic.
@@ -1064,7 +1064,7 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Full validation and PR remain for goal 3.
 - Integrated validation PASS: `go test ./internal/model ./internal/tui -count=1` with workspace-local caches (model 2.192s, TUI 8.167s). `git diff --check` clean. Full build/vet/race suite is still pending for goal 3.
 
-#### P124 final validation and publication
+#### P130 final validation and publication
 
 - Full `go build ./...`, `go vet ./...`, and `go test -race ./... -count=1` PASS across all packages before final review.
 - Independent final review found a top-level SSE quota code lost when a message was also present; fixed by retaining the whole event when a top-level code exists. Added that regression plus clean channel closure and Errs-closes-before-Events tests. Re-running the full suite on this final code.
@@ -1072,3 +1072,44 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Final code PASS: `go build ./... && go vet ./... && go test -race ./... -count=1` (all packages; server 54.804s, TUI 19.892s). `git diff --check` clean. No live paid-provider call required; HTTP/SSE reproducers use local test servers.
 - Ready to commit and push `fix/runtime-error-feedback` and open the PR against `dev`.
 - Published: commit `5c8dd13` pushed to `origin/fix/runtime-error-feedback`; PR #168 targets `dev`: https://github.com/jymchng/onlybash/pull/168. Required local checks pass; no merge or release requested/performed.
+
+## 2026-12-20 — Website gallery redesign (P124–P128)
+
+- Done:
+  - Landing page rebuilt in the owner's Refero style ("Museum gallery in soft daylight") with the design-taste-frontend kit. It has its own root layout `website/src/app/(home)` on plain files in `website/public/assets`, with no Tailwind and no client router.
+  - Sections: hero ("Open-source coding agent for your terminal", a live-text terminal answering a web question), one-line install with platform marks, the full tool list beside the approval prompt, the "no workflow" statement (word-highlight moment), 21 providers with real logos, the daemon hub diagram, the closing install and footer columns.
+  - Inner pages moved to `website/src/app/(site)` on the same palette, with a new header and footer. Dark mode, glass, GSAP orbs and the old home sections were removed.
+  - Copy buttons are icon-only (P125). The guide pager is two plain links (P126). Sections are content height (P127).
+  - The code block strips JSX template indentation, which fixes the indented install lines on /docs.
+- Evidence:
+  - `npm run build`, `npm run lint` and `tsc --noEmit` pass.
+  - `scripts/check-links.mjs`: 209 links across 22 pages resolve.
+  - Screenshots in `website/screenshots/gallery-redesign/`.
+  - Skill gate: `GATE: OPEN 30` (rounds used up). Most open findings are the kit's one-screen-per-section rules (section-height, neighbour, one-section, hero-screen, hero-fold), which the owner overrode in P127. The rest are layout heuristics: split-pair, no-visual on the logo grid, card-layout, container-edges on the scrolling command, scroll-reveal on the kit diagram, hero-maxchars, and copy-headings on "The full tool list".
+- Open: none blocking. The headless Chrome on this host needs `--no-sandbox` (wrapper in the job tmp).
+
+## 2026-12-20 — Website split into its own repository (P129)
+
+- Done:
+  - `git subtree split --prefix=website` gives 22 commits with their messages and authors. On top, a commit makes the repo stand alone:
+    - `netlify.toml` at the root without `base`;
+    - `scripts/sync-providers.mjs` reads `ONLYBASH_REPO`, else GitHub main, else keeps the committed `src/data/providers.json`;
+    - `tui-frames` needs `ONLYBASH_REPO` and is out of the pre-build hooks;
+    - `.github/workflows/ci.yml` runs type-check, lint, build and links;
+    - LICENSE copied in.
+  - In this repo, `website/`, `netlify.toml`, the `website-links` CI job and the `.gitignore` exception were removed. An AGENTS.md row points to the new repo.
+- Evidence, in the new repo:
+  - `npm run typecheck`, `npm run lint` and `npm run build` pass.
+  - `npm run links`: 209 links across 22 pages resolve.
+  - The provider sync works from GitHub and from a local checkout.
+  - `tui-frames` with `ONLYBASH_REPO` reproduces the committed file byte for byte.
+- Open:
+  - Placed at `/root/typescript_projects/onlybash-website` once the owner granted access to the folder; it type-checks and lints there.
+  - Netlify (site `dulcet-figolla-4dfe05`) must be repointed to the new repository. Until then the last deploy stays live.
+  - No GitHub remote yet.
+
+### 2026-12-20 — P132: release runtime error feedback
+
+- Owner authorized following the release process. Latest release is v0.8.125.
+- Merged current origin/dev into the isolated fix branch; resolved only changelog/record conflicts by retaining both histories. Renumbered runtime-error request to P130 and subagent request to P131 to avoid existing website record ids. Main checkout untouched.
+- Revalidating merged code before merging #168. Release cut and publication pending.

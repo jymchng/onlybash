@@ -13,9 +13,8 @@
 
 # Local runtime state
 .onlybash/
-# runtime data directories at the repo root only; the website ships data
+# runtime data directories
 data/
-!website/src/data/
 workspaces/
 transcript*.json
 *.db
