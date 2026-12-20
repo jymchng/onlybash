@@ -311,6 +311,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
 		e.notifySpawner(ctx, task, session, "completed", result.Output)
+		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		task.Error = "cancelled"
@@ -320,10 +321,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": time.Since(started).Milliseconds()},
 		})
 		e.notifySpawner(ctx, task, session, "cancelled", "")
+		e.replyFabric(ctx, task, session, "cancelled", "cancelled")
 		e.report(out, "", err)
 	default:
 		e.fail(ctx, task, err)
 		e.notifySpawner(ctx, task, session, "failed", err.Error())
+		e.replyFabric(ctx, task, session, "failed", err.Error())
 		e.report(out, "", err)
 	}
 }

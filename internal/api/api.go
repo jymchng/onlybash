@@ -50,7 +50,14 @@ type Server struct {
 	controlSocket func(sessionID string) (string, error)
 	// remote serves the remote-host routes (PRDs 011, 012). Optional.
 	remote RemoteHosts
+	// consuming reports whether this server consumes a session's fabric
+	// inbox (PRD-014). Optional.
+	consuming func(sessionID string) bool
 }
+
+// SetFabricConsuming makes GET /v1/fabric/sessions report, per session,
+// whether this server consumes its inbox.
+func (s *Server) SetFabricConsuming(fn func(sessionID string) bool) { s.consuming = fn }
 
 // SetControlSocket makes GET /v1/sessions/{id} report the session's
 // control-socket address, or why the session has none.

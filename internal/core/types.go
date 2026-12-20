@@ -377,6 +377,12 @@ type RemoteRef struct {
 	// delivered, so a reconnect never sends one twice.
 	Notified  []string  `json:"notified,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
+	// Via is "fabric" for a session started through the cluster fabric
+	// (PRD-014): Host is then a machine id, and updates arrive as response
+	// envelopes instead of over the host's API.
+	Via string `json:"via,omitempty"`
+	// LastOutput is the latest answer a fabric session reported (capped).
+	LastOutput string `json:"last_output,omitempty"`
 }
 
 type SpawnOrigin struct {

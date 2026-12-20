@@ -1,6 +1,6 @@
 # PRD-014: Fabric inbox execution — act on AMP work requests across machines
 
-Status: proposed · Wave 4 · Depends on: 010 · Enables: cluster-wide spawning without per-host HTTP
+Status: implemented (v0.8.119) · Wave 4 · Depends on: 010 · Enables: cluster-wide spawning without per-host HTTP
 
 ## Problem
 
@@ -116,3 +116,44 @@ Two servers on one NATS and one Postgres (docker compose): a run on A spawns
 a session on B's machine through the fabric, B executes it, A's
 conversation receives the completion notice; replaying the same envelope
 does nothing.
+
+## Implementation notes (v0.8.119)
+
+* `internal/fabric/auth.go`: `Keys` (`ParseKeys`, `Sign`, `Verify`).
+  `Message.CanonicalBytes` is the envelope's JSON without `auth`. `Sign`
+  first gives the payload its JSON round-trip shape, so a struct in the
+  payload signs the same bytes the receiver re-encodes. Keys must be at
+  least 16 bytes.
+* The fabric stamps `source.machine_id` and signs in `Send` and `Publish`
+  when keys are configured (`Config.Keys`). A destination with only
+  `machine_id` goes to `agent.machine.<id>.inbox`. A session destination
+  that does not resolve but names a machine falls back to that machine's
+  inbox, so a session whose lease lapsed (idle) still receives. On NATS,
+  machine inboxes get the durable work queue too.
+* `OnRegistration` tells the server about registrations made through
+  `Registry()`. The server consumes the inbox of each session registered on
+  its machine (`internal/server/inbox.go`). The registry no longer treats
+  mirrors as endpoints.
+* **Answers go to the source's machine inbox**, not its session inbox, with
+  `payload.reply_to_session`. Sessions are registered only while they run
+  (no heartbeat between turns), so a session inbox is often not consumed
+  when a turn ends.
+* **Source check.** The PRD's "source machine in the registry" became:
+  `source.machine_id` is required, and a source session the server knows
+  must live on that machine. An unknown session's machine must be this one,
+  have a live registration, or be one this server sent a request to. A
+  machine with no live session is otherwise invisible, so `spawn_session`
+  first sends `health.ping` to the machine inbox (2 s) to decide whether
+  `host` is a fabric machine.
+* Results over 64 KiB are truncated (`truncated`, `output_bytes`), not
+  stored as an artifact. The full answer stays in the session's transcript
+  on its machine.
+* On B, the spawned session's `spawned_by.notify` is false: the notice
+  reaches the spawner through A's own `notifySpawner`, fed by
+  `task.completed`.
+* A fabric mirror (`remote.via: "fabric"`) has no follower. `session_status
+  output` returns the latest answer (`remote.last_output`). `attach`,
+  `logs` and `rm --on-host` with `<machine>:<id>` do not go through the
+  fabric; on a shared store the session's own id works from any server.
+* Live run (NATS 2.10 with JetStream, PostgreSQL 18, two servers,
+  gpt-6-luna): `evidence/sessions-wave4/`.

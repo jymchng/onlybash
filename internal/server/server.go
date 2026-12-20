@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/remote"
@@ -44,6 +45,7 @@ type Server struct {
 	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
 	remote     *remoteHub // remote hosts and mirrors (PRDs 011, 012)
+	inbox      *inbox     // fabric inbox consumers (PRD-014)
 }
 
 // Options control assembly, mainly for tests.
@@ -118,12 +120,17 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 
 	fab := opts.Fabric
 	if fab == nil {
-		var err error
+		keys, err := fabric.ParseKeys(envvar.Get("ONLYBASH_FABRIC_KEYS"))
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
 		fab, err = fabric.New(fabric.Config{
 			MachineID: cfg.MachineID,
 			Transport: cfg.Transport,
 			NATSURL:   cfg.NATSURL,
 			LeaseTTL:  cfg.LeaseTTL,
+			Keys:      keys,
 		}, st)
 		if err != nil {
 			s.Close()
@@ -189,6 +196,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if opts.ControlSockets && controlSocketsEnabled() {
 		s.startControlSockets()
 	}
+	s.startInbox(ctx)
 	return s, nil
 }
 

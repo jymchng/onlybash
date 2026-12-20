@@ -101,6 +101,8 @@ var Vars = []Var{
 	{"ONLYBASH_SANDBOX_MEMORY", "", "docker executor memory"},
 	{"ONLYBASH_TRANSPORT", "", "memory or nats"},
 	{"ONLYBASH_NATS_URL", "", "NATS URL"},
+	{"ONLYBASH_FABRIC_KEYS", "", "cluster keys that sign and verify fabric envelopes: `key_id=base64` pairs, comma-separated, the signing key first (PRD-014; required on NATS for the inbox consumers)"},
+	{"ONLYBASH_FABRIC_ACCEPT_SPAWN", "", "`1` lets other machines start sessions here through the fabric (settings `fabric.acceptSpawn`; default off)"},
 	{"ONLYBASH_DB_URL", "", "Postgres URL (default: in memory)"},
 	{"ONLYBASH_LOG_LEVEL", "", "debug, info, warn or error"},
 	{"ONLYBASH_LOG_FORMAT", "", "json or text"},

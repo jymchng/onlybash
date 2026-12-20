@@ -197,3 +197,12 @@ Yes. Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-opt
 ## Where do I see my session's socket address?
 
 In `/status`, on the `Control socket` row (`uds:/run/user/1000/onlybash/ses_….sock`). Before the first message it reads `(opens with the session)`. If the daemon cannot open the socket, the row reads `unavailable: <why>`; for example, an `$XDG_RUNTIME_DIR` you cannot write. `onlybash sockets` lists every session's socket, and `GET /v1/sessions/{id}` returns `control_socket`.
+
+## Can servers in a cluster start sessions on each other without HTTP?
+
+Yes, through the cluster fabric (PRD-014), when the servers share one Postgres and one NATS. To set it up:
+
+1. Give every server the same `ONLYBASH_FABRIC_KEYS=k1=<base64 key>`. Make the key with `openssl rand -base64 32`.
+2. Set `fabric.acceptSpawn: true` in the user settings (or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`) on each machine that should accept sessions from the others.
+
+A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. The other machine starts the session. It shows here as `<machine>:<id>`, and its finished turns come back as notices. `send_message` and `session_status` (status, stop, latest output) work on it. Every envelope is signed and verified, and envelopes that are unsigned, badly signed or from an unknown machine are dropped. A replayed envelope does nothing. On NATS, a server without keys does not act on its inbox at all. Setup and key rotation: `docs/configuration.md` ("Cluster fabric") and `docs/OPERATIONS.md` ("Cluster fabric keys").

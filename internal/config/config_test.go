@@ -412,3 +412,34 @@ func TestRemoteHostsFromUserSettingsOnly(t *testing.T) {
 		t.Fatalf("remote hosts: %+v", st.RemoteHosts)
 	}
 }
+
+// TestFabricAcceptSpawnUserScopeOnly: a project's settings cannot open this
+// machine to sessions from the cluster (PRD-014); user settings can, and
+// ONLYBASH_FABRIC_ACCEPT_SPAWN overrides both.
+func TestFabricAcceptSpawnUserScopeOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	t.Setenv("ONLYBASH_FABRIC_ACCEPT_SPAWN", "")
+	proj := t.TempDir()
+	t.Chdir(proj)
+	if err := os.MkdirAll(filepath.Join(proj, ".onlybash"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(proj, ".onlybash", "settings.json"), []byte(`{"fabric":{"acceptSpawn":true}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if FabricAcceptSpawnEnabled() {
+		t.Fatal("project settings turned fabric.acceptSpawn on")
+	}
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"fabric":{"acceptSpawn":true}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !FabricAcceptSpawnEnabled() {
+		t.Fatal("user settings fabric.acceptSpawn ignored")
+	}
+	t.Setenv("ONLYBASH_FABRIC_ACCEPT_SPAWN", "0")
+	if FabricAcceptSpawnEnabled() {
+		t.Fatal("ONLYBASH_FABRIC_ACCEPT_SPAWN=0 ignored")
+	}
+}
