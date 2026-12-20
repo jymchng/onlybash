@@ -7,6 +7,9 @@
 - Runtime `BudgetMeter` now accumulates `CacheWrite`.
 - Tests: `TestPromptCacheTTLValues`, `TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage` (`internal/model/cache_test.go`), `TestMeterAccumulatesCacheWrites` (`internal/runtime/loop_test.go`); `go build ./...`, `go vet ./...`, `go test ./internal/model ./internal/runtime ./internal/config` green.
 - Docs: `docs/configuration.md` prompt-caching table, `docs/guides/questions-answered.md`, `REQUIREMENTS.md` P133, `ANSWERS.md`.
+- PR #172 merged into `dev` after CI Verify and Model gate passed (merge `35a70b2`). Ran `scripts/changelog-cut.sh` on `dev`: [0.8.128] section cut; changelog PR #173 merged (`e168e0b`).
+- Release PR #174 (`dev` → `main`) merged (`04e448af74c15e8a135c9603530f52d1b21cc515`). CI run `50668116220` passed Verify, Model gate and Tag and publish.
+- Verified released v0.8.128: https://github.com/jymchng/onlybash/releases/tag/v0.8.128, not a draft/prerelease, 7 assets (6 platform archives plus `checksums.txt`), tag resolves to main merge `04e448a`; release notes match the [0.8.128] section. P133 complete.
 
 ## User-message background and workspace sync (P122, P123) — 2026-12-20
 
@@ -1127,3 +1130,14 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Publishing workflow run `50639881515` is running for that main commit; verifying the tag, published assets and release notes before declaring release complete.
 - Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
 - CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.
+
+
+### 2026-12-20 — P134: implicit execution and workflow limits audit
+
+- Found goal-flow imposed fixed per-phase `max_turns` (clarify 10, decide_goals 6, implement_goal 25, verify_goal 12, summarize 4) via `phaseInfo.maxTurns` → `PhaseSpec.MaxTurns` → `workflowHost.SubmitTask`, overriding agent execution limits and causing premature max-turn failures. Also found `onlybash agent create` defaulted `--max-budget=5` and `--max-runtime=3600`, silently adding caps the user did not request.
+- Removed `phaseInfo.maxTurns` (all five caps), `Spec()` assignment, `workflow.PhaseSpec.MaxTurns` and the server override; phases now inherit agent/session execution limits unchanged. Goal-flow attempt/give-up budgets stay as documented workflow behaviour (5 idle, 15 working, 3 continues).
+- Changed `onlybash agent create --max-budget` and `--max-runtime` defaults to `0` (unlimited), updated help and display (`formatBudget`/`formatRuntime`).
+- Preserved explicit user limits (`execution.*`, `--max-turns`, `--max-budget-usd`, `ONLYBASH_MAX_TURNS`, `maxOutputTokens`, `autoCompactTokens`, TUI tighter-cap precedence) and safety/resource bounds (64 KiB tool output, sandbox/bash timeouts, background shell 24 h / 1 MiB log, memory 16/48/8 KiB, emergency transcript guard, compaction 400k, delegation depth 4 and 64 KiB child answer, structured nudges 2, web/MCP/todo/ask limits).
+- Added regressions: `TestGoalFlowPhasePreservesExplicitExecutionLimits`, `TestGoalFlowPhaseAllowsMoreThan25Turns` (30 `list_goals` turns), CLI `TestAgentCreateDefaultsExecutionUnlimited` and `TestAgentCreateExplicitLimits`, runtime `TestEffectiveExecutionPreservesExplicitLimits`, `TestEffectiveExecutionOnlyBashMaxTurns`, `TestSafetyBoundsRemain`, TUI turn-cap precedence in `TestPrintBudgetPreservesAgentLimits`.
+- Documented the complete limits inventory in `docs/configuration.md` ("Limits: execution, workflow and safety bounds"), added the user guide entry in `docs/guides/questions-answered.md`, updated `docs/api.md`, `docs/reference.md`, `docs/AGENT_LIFECYCLE.md`, `docs/ARCHITECTURE.md`, `docs/OPERATIONS.md`, PRDs 018/019/023/026/027 and `CHANGELOG.md`.
+- Open: full validation, feature PR to `dev`, changelog cut, `dev` → `main` release and CI verification pending.

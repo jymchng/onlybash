@@ -228,3 +228,18 @@ To make the cache live longer, set `promptCacheTTL` in `~/.onlybash/settings.jso
 ```
 
 `"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").
+
+## What limits does OnlyBash impose on a run or a goal-flow phase?
+
+By default, none on tokens, cost, turns or wall time: a run is unlimited
+unless you configure `execution.max_turns`, `max_tokens`, `max_budget` or
+`max_runtime` on the agent/task, or pass `--max-turns` / `--max-budget-usd`
+in print mode, or set `ONLYBASH_MAX_TURNS`. `onlybash agent create` defaults
+`--max-budget` and `--max-runtime` to `0` (unlimited). Goal-flow phases have
+no fixed turn caps; each phase task uses the agent's/session's execution
+limits unchanged. The remaining safety bounds — the 64 KiB per-tool result
+cap, command timeouts, memory/compaction limits, 4-level delegation depth,
+MCP timeouts and output caps — are documented in "Limits" in
+`docs/configuration.md`. Goal-flow's 5 idle attempts (15 working attempts),
+3 continues and 15-minute give-up question are workflow behaviour, not run
+turn limits.

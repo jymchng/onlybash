@@ -55,7 +55,7 @@ func (t *toyInst) Decide(answer string) (workflow.Verdict, error) {
 	return workflow.Verdict{Fail: "gave_up"}, nil
 }
 func (t *toyInst) Spec() (workflow.PhaseSpec, error) {
-	return workflow.PhaseSpec{Phase: t.Ph, Input: "do " + t.Ph, ModeCeiling: core.PermPlan, MaxTurns: 3, Tools: []runtime.TurnTool{{
+	return workflow.PhaseSpec{Phase: t.Ph, Input: "do " + t.Ph, ModeCeiling: core.PermPlan, Tools: []runtime.TurnTool{{
 		Schema:   model.ToolSchema{Name: "next"},
 		EndsTurn: true,
 		Call: func(context.Context, json.RawMessage) (map[string]any, bool) {
@@ -218,7 +218,7 @@ func TestDriverRunsPhasesToCompletion(t *testing.T) {
 		h.metas[0][core.MetaWorkflowRunID] != run.ID || h.metas[0][core.MetaWorkflowAttempt] != "1" {
 		t.Fatalf("metadata %v", h.metas)
 	}
-	if h.specs[0].ModeCeiling != core.PermPlan || h.specs[0].MaxTurns != 3 {
+	if h.specs[0].ModeCeiling != core.PermPlan {
 		t.Fatalf("spec %+v", h.specs[0])
 	}
 	if _, err := d.Active("ses_1"); !errors.Is(err, workflow.ErrNotFound) {

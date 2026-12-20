@@ -56,8 +56,8 @@ func agentCreate(args []string, stdout, stderr io.Writer) int {
 	provider := fs.String("provider", defaultProvider(), "model provider")
 	description := fs.String("description", "", "human-readable description")
 	mode := fs.String("mode", string(core.ModeAutonomous), "autonomy mode: guided|adaptive|autonomous")
-	maxBudget := fs.Float64("max-budget", 5, "maximum spend in USD")
-	maxRuntime := fs.Int("max-runtime", 3600, "maximum wall-clock seconds")
+	maxBudget := fs.Float64("max-budget", 0, "maximum spend in USD (0 = unlimited)")
+	maxRuntime := fs.Int("max-runtime", 0, "maximum wall-clock seconds (0 = unlimited)")
 	capabilities := fs.String("capabilities", "", "comma-separated capability list")
 	systemPrompt := fs.String("system-prompt", "", "system prompt")
 
@@ -102,8 +102,8 @@ func agentCreate(args []string, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	}
-	fmt.Fprintf(stdout, "created agent %s  %s  mode=%s  max_budget=$%.2f\n",
-		ag.ID, ag.Name, ag.Execution.Mode, ag.Execution.MaxBudgetUSD)
+	fmt.Fprintf(stdout, "created agent %s  %s  mode=%s  max_budget=%s\n",
+		ag.ID, ag.Name, ag.Execution.Mode, formatBudget(ag.Execution.MaxBudgetUSD))
 	return exitOK
 }
 
@@ -176,7 +176,7 @@ func agentGet(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "  model      %s (%s)\n", ag.Model, ag.Provider)
 	fmt.Fprintf(stdout, "  runtime    %s\n", ag.Runtime)
 	fmt.Fprintf(stdout, "  mode       %s\n", ag.Execution.Mode)
-	fmt.Fprintf(stdout, "  budget     $%.2f / %ds\n", ag.Execution.MaxBudgetUSD, ag.Execution.MaxRuntimeSec)
+	fmt.Fprintf(stdout, "  budget     %s / %s\n", formatBudget(ag.Execution.MaxBudgetUSD), formatRuntime(ag.Execution.MaxRuntimeSec))
 	fmt.Fprintf(stdout, "  version    %d\n", ag.Version)
 	if ag.Description != "" {
 		fmt.Fprintf(stdout, "  about      %s\n", ag.Description)
@@ -212,6 +212,22 @@ func agentDelete(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "deleted agent %s\n", rest[0])
 	return exitOK
+}
+
+// formatBudget renders an execution budget, with 0 as unlimited.
+func formatBudget(usd float64) string {
+	if usd <= 0 {
+		return "unlimited"
+	}
+	return fmt.Sprintf("$%.2f", usd)
+}
+
+// formatRuntime renders an execution wall-clock limit, with 0 as unlimited.
+func formatRuntime(sec int) string {
+	if sec <= 0 {
+		return "unlimited"
+	}
+	return fmt.Sprintf("%ds", sec)
 }
 
 // splitCSV splits a comma-separated list, trimming blanks.

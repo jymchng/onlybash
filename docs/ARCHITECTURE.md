@@ -81,10 +81,10 @@ on `(state, version)`. Recovery is checkpoint + replay, not magic.
 references and checksums.
 
 **Delegation only narrows.** A subagent spawned by the `task` tool is a clone of
-its parent with budgets halved (floored at safe minimums), its own task, session
-and workspace, and a `maxDelegationDepth` cap on recursion. It never inherits
-the parent's transcript, credentials or permissions
-(`internal/server/delegator.go`).
+its parent with an unlimited run (`Unlimited: true`, all run limits `0`), its
+own task, session and workspace, and a `maxDelegationDepth` cap on recursion.
+It never inherits the parent's transcript, credentials or permissions
+(`internal/server/delegator.go`, limits in `docs/configuration.md`).
 
 ## Task state machine
 
