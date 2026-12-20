@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.120] - 2026-12-20
+
 ### Added
 
 - **goal-flow wave 1: the core loop** (PRDs 018–020, P121), experimental behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW=1`. There is no command or route yet: waves 2–3 add durability, the API and the TUI.
