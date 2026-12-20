@@ -133,7 +133,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | Wave | PRDs | Scenarios (027) | State | Live run | Released in | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 — Core loop (experimental gate) | 018, 019, 020 | S1–S3, S14 | 🚀 | — | v0.8.120 | behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` |
-| 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | 🚀 | v0.8.121 | — | S10 covered piecewise |
+| 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | 🚀 | — | v0.8.121 | S10 covered piecewise |
 | 3 — Usable by people | 024, 025 | S7, S8, S13 | ⏳ | ⏳ | — | removes the gate |
 | 4 — Everywhere else | 026 | S12, S15 | ⏳ | ⏳ (beside agenthicc) | — | |
 
