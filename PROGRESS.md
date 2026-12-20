@@ -1014,3 +1014,18 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - A fabric mirror has no `attach` / `logs` / `rm --on-host` through the fabric; on a shared store the session's own id works.
   - Results over 64 KiB are truncated, not stored as an artifact.
   - `/goal-flow` (017–027) has not started.
+
+## 2026-12-20 — Website gallery redesign (P124–P128)
+
+- Done:
+  - Landing page rebuilt in the owner's Refero style ("Museum gallery in soft daylight") with the design-taste-frontend kit. It has its own root layout `website/src/app/(home)` on plain files in `website/public/assets`, with no Tailwind and no client router.
+  - Sections: hero ("Open-source coding agent for your terminal", a live-text terminal answering a web question), one-line install with platform marks, the full tool list beside the approval prompt, the "no workflow" statement (word-highlight moment), 21 providers with real logos, the daemon hub diagram, the closing install and footer columns.
+  - Inner pages moved to `website/src/app/(site)` on the same palette, with a new header and footer. Dark mode, glass, GSAP orbs and the old home sections were removed.
+  - Copy buttons are icon-only (P125). The guide pager is two plain links (P126). Sections are content height (P127).
+  - The code block strips JSX template indentation, which fixes the indented install lines on /docs.
+- Evidence:
+  - `npm run build`, `npm run lint` and `tsc --noEmit` pass.
+  - `scripts/check-links.mjs`: 209 links across 22 pages resolve.
+  - Screenshots in `website/screenshots/gallery-redesign/`.
+  - Skill gate: `GATE: OPEN 30` (rounds used up). Most open findings are the kit's one-screen-per-section rules (section-height, neighbour, one-section, hero-screen, hero-fold), which the owner overrode in P127. The rest are layout heuristics: split-pair, no-visual on the logo grid, card-layout, container-edges on the scrolling command, scroll-reveal on the kit diagram, hero-maxchars, and copy-headings on "The full tool list".
+- Open: none blocking. The headless Chrome on this host needs `--no-sandbox` (wrapper in the job tmp).

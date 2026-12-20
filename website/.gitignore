@@ -45,3 +45,7 @@ next-env.d.ts
 
 # local env example
 !.env.example
+
+# design-skill working files
+/.taste-skill/
+/shots/

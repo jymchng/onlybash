@@ -9,7 +9,7 @@ const TONES = {
   light:
     "border-[var(--glass-border-3)] bg-[var(--glass-bg)] text-foreground hover:bg-surface",
   dark: "border-transparent bg-foreground text-background hover:opacity-90",
-  accent: "border-transparent bg-foreground text-background hover:opacity-90",
+  accent: "border-transparent bg-accent text-white hover:bg-[#0077ed]",
 } as const;
 
 export interface LiquidGlassButtonProps extends Omit<HTMLMotionProps<"button">, "children" | "ref"> {

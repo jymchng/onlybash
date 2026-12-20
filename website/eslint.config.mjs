@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The landing page's design-system files, served as plain static assets.
+    "public/assets/**",
+    ".taste-skill/**",
+    "shots/**",
   ]),
 ]);
 
