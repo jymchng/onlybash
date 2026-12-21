@@ -1222,4 +1222,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - 028 resumable event streams; 029 bounded event retention; 030 batched event persistence; 031 transcript save coalescing;
   - 032 list query semantics, complete filters and cursors; 033 hub refresh without full scans; 034 transcript search; 035 agent record lifecycle.
 - Evidence: `go build ./...`, `go vet ./...` and `go test -race ./...` pass with P141–P143. The PRDs are documents only; no source changed for them.
-- Open: the PRD set awaits owner review; no implementation started.
+- PRDs 028–035 merged into `dev` in PR #192. No implementation started.
