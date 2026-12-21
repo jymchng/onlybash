@@ -121,6 +121,9 @@ type styles struct {
 	// user is the background band behind the person's messages; userFg
 	// the ❯ glyph on it.
 	user, userFg lipgloss.Style
+	// find marks search matches in the transcript: the current match with
+	// the accent background, the others subtly.
+	find, findOther lipgloss.Style
 }
 
 // newStyles returns the shared, immutable style set for plain output or for
@@ -905,6 +908,9 @@ func RenderEvent(o Options, ev *core.Event) string {
 
 // stripANSI removes ANSI escape sequences from s.
 func stripANSI(s string) string {
+	if strings.IndexByte(s, 0x1b) < 0 {
+		return s // nothing to strip, no copy
+	}
 	var b strings.Builder
 	for i := 0; i < len(s); {
 		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {

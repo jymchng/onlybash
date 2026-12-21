@@ -26,6 +26,7 @@ var keyActions = map[string]string{
 	"history-next": "down",
 	"complete":     "tab",
 	"clear-screen": "ctrl+l",
+	"search":       "ctrl+f",
 }
 
 // keybindingsPath is ~/.onlybash/keybindings.json.
