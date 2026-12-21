@@ -69,10 +69,9 @@ func (m *model) applyDebouncedNote() tea.Cmd {
 		if e := m.viewedEntry(); e != nil {
 			cmds = append(cmds, m.loadView())
 		}
-	} else {
-		cmds = append(cmds, m.loadHub(true))
 	}
 	if m.overlay != nil {
+		// The hub refreshes only while it is on screen.
 		cmds = append(cmds, m.loadHub(true))
 	}
 	return tea.Batch(cmds...)

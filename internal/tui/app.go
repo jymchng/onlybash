@@ -190,6 +190,7 @@ type model struct {
 	provider    string          // the agent's provider, as /model shows it
 	polling     bool            // an agentPollMsg tick is scheduled
 	loading     bool            // a tree fetch is in flight
+	hubLoading  bool            // a hub fetch is in flight (one at a time)
 	queued      []string
 	// Consecutive tool calls fold into groups (tool_groups.go); ctrl+o
 	// expands them when a group is newer than any agent row.
@@ -1231,6 +1232,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case agentHubLoadedMsg:
+		m.hubLoading = false
+		for k, v := range msg.names {
+			m.agentNames[k] = v
+		}
 		if msg.err == nil {
 			m.agents = liveSessionCount(msg.sessions) // badge and hub agree
 			m.remoteAgents, m.remoteHost = liveRemoteCount(msg.sessions)
@@ -1244,6 +1249,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		o := m.overlay
 		o.err = msg.err
 		if msg.err == nil {
+			for i := range msg.sessions {
+				// The fetch resolved the names it did not know; the cache
+				// fills the rest without leaving the model.
+				if msg.sessions[i].Host == "" && msg.sessions[i].Name == "" {
+					msg.sessions[i].Name = m.agentNames[msg.sessions[i].AgentID]
+				}
+			}
 			var selected string
 			flat := o.flat()
 			if o.sel < len(flat) {
