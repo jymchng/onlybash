@@ -1,6 +1,6 @@
 # PRD-033: Hub refresh without full scans
 
-Status: proposed · Depends on: 032 · Enables: —
+Status: proposed · Wave: 3 · Depends on: 032 · Enables: —
 
 ## Problem
 

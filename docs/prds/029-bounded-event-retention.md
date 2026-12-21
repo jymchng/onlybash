@@ -1,6 +1,6 @@
 # PRD-029: Bounded event retention
 
-Status: proposed · Depends on: 028 (gap signalling) · Enables: —
+Status: proposed · Wave: 2 · Depends on: 028 (gap signalling) · Enables: —
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # PRD-030: Batched event persistence
 
-Status: proposed · Depends on: 003 · Enables: 029 (cheaper pruning)
+Status: proposed · Wave: 1 · Depends on: 003 · Enables: 029 (cheaper pruning)
 
 ## Problem
 

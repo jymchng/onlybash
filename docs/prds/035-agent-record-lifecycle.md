@@ -1,6 +1,6 @@
 # PRD-035: Agent record lifecycle
 
-Status: proposed · Depends on: 032 (agent list filters) · Enables: —
+Status: proposed · Wave: 3 · Depends on: 032 (agent list filters) · Enables: —
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # PRD-032: List query semantics, complete filters and cursors
 
-Status: proposed · Depends on: 003 · Enables: 033
+Status: proposed · Wave: 2 · Depends on: 003 · Enables: 033
 
 ## Problem
 
