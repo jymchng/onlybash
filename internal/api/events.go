@@ -122,7 +122,7 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 			if agentFilter != "" && n.AgentID != agentFilter {
 				continue
 			}
-			if err := sw.event(n); err != nil {
+			if err := sw.data(n); err != nil {
 				continue
 			}
 			_ = sw.flush()

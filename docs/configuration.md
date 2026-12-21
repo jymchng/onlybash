@@ -86,6 +86,7 @@ a provider and in `permissions`: it is ignored.
   "server": "",                       // use this API instead of the per-user daemon
   "apiToken": "",                     // bearer token for "server"
   "daemonIdleMinutes": 60,            // daemon exits after this long unused (-1 = never)
+  "agentRetentionDays": 7,           // delete unreferenced auto-created agents after this many days (-1 = never, 0 = as soon as unreferenced)
   "maxOutputTokens": 128000,          // cap on each model reply
   "promptCaching": true,              // send prompt-caching hints to providers
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose

@@ -31,6 +31,8 @@ type Executor struct {
 	// notifications to API stream subscribers (PRD-002).
 	onChange func(api.Notification)
 	srv      *Server
+	// events batches event persistence (PRD-030); one writer per server.
+	events *eventWriter
 
 	mu         sync.Mutex
 	inflight   map[string]context.CancelFunc
@@ -39,11 +41,13 @@ type Executor struct {
 
 // NewExecutor builds a task executor bound to the server.
 func (s *Server) NewExecutor() *Executor {
-	return &Executor{
+	e := &Executor{
 		srv:        s,
 		inflight:   make(map[string]context.CancelFunc),
 		engineOpts: runtime.Options{},
 	}
+	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
+	return e
 }
 
 // Run launches a task. It returns as soon as the task is accepted; execution
@@ -87,7 +91,8 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 }
 
 // Close cancels every in-flight task and waits briefly for the goroutines to
-// stop, so shutdown does not race with task output.
+// stop, so shutdown does not race with task output. It then drains and stops
+// the event writer.
 func (e *Executor) Close() {
 	e.mu.Lock()
 	cancels := make([]context.CancelFunc, 0, len(e.inflight))
@@ -104,9 +109,12 @@ func (e *Executor) Close() {
 		n := len(e.inflight)
 		e.mu.Unlock()
 		if n == 0 {
-			return
+			break
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	if e.events != nil {
+		_ = e.events.Close()
 	}
 }
 
@@ -150,6 +158,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		// A cancelled run during setup is a cancellation, not a failure.
 		if ctx.Err() != nil {
 			task.Error = "cancelled"
+			e.flushEvents(task.ID)
 			_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 			e.recordEvent(ctx, task, nil, core.Event{Type: "task.cancelled"})
 			e.report(out, "", ctx.Err())
@@ -327,6 +336,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		task.Error = "cancelled"
 		task.State = core.TaskRunning
+		e.flushEvents(task.ID)
 		_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 		e.recordEvent(ctx, task, session, core.Event{
 			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": time.Since(started).Milliseconds()},
@@ -367,6 +377,7 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 	task.State = core.TaskRunning
 	task.Result = res.Output
 	task.FinishedAt = &now
+	e.flushEvents(task.ID)
 	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskCompleted); err != nil {
 		slog.Warn("complete task", "task_id", task.ID, "err", err)
 	}
@@ -409,6 +420,7 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 			task.State = stored.State
 		}
 	}
+	e.flushEvents(task.ID)
 	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskFailed); err != nil {
 		slog.Warn("persist failed task", "task_id", task.ID, "err", err)
 	}
@@ -448,14 +460,36 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	if ev.At.IsZero() {
 		ev.At = core.Now()
 	}
-	// Best effort: events must never fail the run.
-	_ = e.srv.Store.AppendEvent(context.WithoutCancel(ctx), &ev)
-	if e.onChange != nil {
-		sessID := ""
-		if session != nil {
-			sessID = session.ID
+	// The notification is published after the write, from the writer's
+	// goroutine, with the sequence the store assigned (PRD-030). Capture what
+	// it reports now: the task may have moved on by the time it is stored.
+	agentID, state := task.AgentID, string(task.State)
+	onChange := e.onChange
+	notify := func(stored *core.Event) {
+		if onChange == nil {
+			return
 		}
-		e.onChange(api.Notification{Type: "task.changed", TaskID: ev.TaskID, SessionID: sessID, AgentID: task.AgentID, State: string(task.State), Seq: ev.Seq})
+		onChange(api.Notification{Type: "task.changed", TaskID: stored.TaskID, SessionID: stored.SessionID, AgentID: agentID, State: state, Seq: stored.Seq})
+	}
+	// Best effort: events must never fail the run. The run's own context may
+	// end before the write; persistence outlives it.
+	if e.events == nil { // an Executor built without NewExecutor
+		if err := e.srv.Store.AppendEvent(context.WithoutCancel(ctx), &ev); err == nil {
+			notify(&ev)
+		}
+		return
+	}
+	e.events.Record(context.WithoutCancel(ctx), &ev, notify)
+}
+
+// flushEvents stores what a task has queued before its state changes, so a
+// client that sees the new state can fetch every event that describes it.
+func (e *Executor) flushEvents(taskID string) {
+	if e.events == nil {
+		return
+	}
+	if err := e.events.FlushTask(taskID); err != nil {
+		slog.Warn("flush events", "task_id", taskID, "err", err)
 	}
 }
 
@@ -552,6 +586,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
+	e.stampAgentOwner(ctx, agent, sess.ID)
 	if e.onChange != nil {
 		e.onChange(api.Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
 	}
@@ -567,6 +602,29 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 		return nil, fmt.Errorf("attach session: %w", err)
 	}
 	return sess, nil
+}
+
+// stampAgentOwner records the session that owns a session-scoped auto agent
+// (a subagent's or spawned one's), so purging that session can delete the
+// agent once nothing references it (PRD-035). CLI agents are shared across
+// runs and stay unowned.
+func (e *Executor) stampAgentOwner(ctx context.Context, agent *core.Agent, sessionID string) {
+	if agent == nil || sessionID == "" || agent.Labels["auto"] != "true" || agent.Labels["auto_kind"] == "cli" {
+		return
+	}
+	cur, err := e.srv.Store.GetAgent(ctx, agent.ID)
+	if err != nil || cur.Labels["created_by"] != "" {
+		return
+	}
+	labels := make(map[string]string, len(cur.Labels)+1)
+	for k, v := range cur.Labels {
+		labels[k] = v
+	}
+	labels["created_by"] = sessionID
+	cur.Labels = labels
+	if err := e.srv.Store.UpdateAgent(ctx, cur, cur.Version); err != nil {
+		slog.Debug("record agent owner", "agent_id", agent.ID, "session_id", sessionID, "err", err)
+	}
 }
 
 func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {

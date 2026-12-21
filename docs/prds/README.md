@@ -190,22 +190,22 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | Wave | PRDs | State | Released in | Notes |
 | --- | --- | --- | --- | --- |
-| 1 — Streams, saves and batches | 028, 030, 031 | ⏳ | — | |
-| 2 — Retention, queries and search | 029, 032, 034 | ⏳ | — | |
-| 3 — Hub and agent records | 033, 035 | ⏳ | — | |
+| 1 — Streams, saves and batches | 028, 030, 031 | ✅ | — | merged in #217 |
+| 2 — Retention, queries and search | 029, 032, 034 | ✅ | v0.8.133 (029) | 029 shipped differently; 032 and 034 merged in #217 |
+| 3 — Hub and agent records | 033, 035 | ✅ | — | merged in #217 |
 
 **PRDs**
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 028 resumable event streams | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 030 batched event persistence | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 031 transcript save coalescing | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 028 resumable event streams | 1 | ✅ | #217 | `api/stream_test.go`, `client/stream_test.go`, `tui/stream_restart_test.go` | live tmux capture in the branch | ✅ `api.md`, `tui.md` | — |
+| 030 batched event persistence | 1 | ✅ | #217 | `server/event_writer_test.go`, store batch tests, `TestPostgresEventSequenceMigration` | — | ✅ `OPERATIONS.md` | — |
+| 031 transcript save coalescing | 1 | ✅ | #217 | `TestTranscriptSaveAsync*`, `BenchmarkTranscriptSaveAsyncBurst` | 707 KB/op from 35.6 MB | ✅ `OPERATIONS.md` | — |
 | 029 bounded event retention | 2 | 🚀 | #195 | `session_log_test.go`, `memory_session_log_test.go` | — | ✅ `OPERATIONS.md`, `api.md` | v0.8.133 (different design: per-session logs, P148) |
-| 032 list query semantics and cursors | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 034 transcript search | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 033 hub refresh without full scans | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 035 agent record lifecycle | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 032 list query semantics and cursors | 2 | ✅ | #217 | `api/list_query_test.go`, `store/*_list_query_test.go`, `client/list_cursor_test.go` | confirmed property test on 10k tasks | ✅ `api.md`, `OPERATIONS.md` | — |
+| 034 transcript search | 2 | ✅ | #217 | `tui/search_test.go`, `keybindings_test.go` | `BenchmarkSearchMatch100k` 16 ms | ✅ `tui.md` | — |
+| 033 hub refresh without full scans | 3 | ✅ | #217 | `tui/hub_refresh_test.go`, `agents_test.go` | 10–12× faster; task payload 15.4× smaller | — |
+| 035 agent record lifecycle | 3 | ✅ | #217 | `server/agent_reaper_test.go`, store/cmd/api tests | inventory golden updated | ✅ `api.md`, `configuration.md` | — |
 
 ## Binary size and performance (036–042)
 

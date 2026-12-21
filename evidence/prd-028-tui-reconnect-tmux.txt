@@ -1,0 +1,99 @@
+PRD-028 live TUI check (tmux)
+==============================
+
+Setup: a stub daemon on 127.0.0.1 served one task. Its first SSE connection for
+GET /v1/tasks/tsk_tui/events/stream sent events 1-2 and then hijacked and closed the
+connection without a terminal event; the next connection asserted after_seq=2 and
+sent events 3-4 (task.completed). The TUI ran as:
+
+  onlybash chat --server http://127.0.0.1:<port> --agent agt_1
+
+in a 120x40 tmux pane; "hello" was typed and Enter pressed. Captures were taken
+120 ms after Enter (mid-reconnect) and 5 s later (turn finished).
+
+--- capture 120 ms after Enter: the turn is kept, the notice row shows ---
+
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · m
+/tmp/opencode/prd028/work
+
+❯ hello
+
+Reconnecting… (1/3)
+
+● thinking
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+· Simmering… (0s · ↓ 3 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← 1 agent
+
+--- capture 5 s after Enter: the resumed stream finished the turn ---
+
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · m
+/tmp/opencode/prd028/work
+
+❯ hello
+
+Thought for 0s
+
+● the answer
+
+✻ Brewed for 0s · 0 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
+The stub's reconnect check printed nothing to stderr, so the resume request carried
+after_seq=2 (the last sequence rendered before the drop).

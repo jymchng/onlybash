@@ -11,6 +11,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/client"
 )
 
 // mention is one @-addressable target. Agents are the durable identities,
@@ -200,7 +202,7 @@ func (m model) loadMentionSources() tea.Cmd {
 		if c != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			if agents, err := c.ListAgents(ctx, nil); err == nil {
+			if agents, err := c.ListAgents(ctx, client.AgentListFilter{HideAuto: true}); err == nil {
 				for _, a := range agents {
 					out.agents = append(out.agents, agentSummary{
 						ID:    a.ID,

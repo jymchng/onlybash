@@ -159,6 +159,13 @@ func (m *Memory) hydrateSessionLogs() error {
 		return m.events[i].Seq < m.events[j].Seq
 	})
 	m.rebuildIndexesLocked()
+	// A crash between an event write and the next snapshot save can leave the
+	// log ahead of the saved event_seq; never hand out a sequence twice.
+	for _, e := range m.events {
+		if e.TaskID != "" && e.Seq > m.eventSeq[e.TaskID] {
+			m.eventSeq[e.TaskID] = e.Seq
+		}
+	}
 	m.firstSeq = make(map[string]int64)
 	m.streamBytes = make(map[string]int)
 	for _, e := range m.events {

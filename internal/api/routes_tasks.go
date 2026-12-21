@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
 	"time"
@@ -195,12 +196,42 @@ func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, err
 }
 
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	roots, err := queryBool(r, "roots", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	latest, err := queryBool(r, "latest_per_session", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	slim, err := queryBool(r, "slim", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	q, err := parseListQuery(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	f := store.TaskFilter{
-		AgentID:      r.URL.Query().Get("agent_id"),
-		SessionID:    r.URL.Query().Get("session_id"),
-		State:        core.TaskState(r.URL.Query().Get("state")),
-		ParentTaskID: r.URL.Query().Get("parent_task_id"),
-		Limit:        intQuery(r, "limit", 0),
+		AgentID:          queryString(r, "agent_id"),
+		SessionID:        queryString(r, "session_id"),
+		State:            core.TaskState(queryString(r, "state")),
+		ParentTaskID:     queryString(r, "parent_task_id"),
+		ProjectDir:       queryString(r, "project_dir"),
+		Roots:            roots,
+		LatestPerSession: latest,
+		Descending:       q.desc,
+		Page:             q.page,
+		Limit:            limit,
 	}
 	tasks, err := s.deps.Store.ListTasks(r.Context(), f)
 	if err != nil {
@@ -210,12 +241,23 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	if tasks == nil {
 		tasks = []*core.Task{}
 	}
-	if boolQuery(r, "slim", false) {
+	next := nextCursor(tasks, limit, q.desc, func(t *core.Task) (time.Time, string) {
+		return t.CreatedAt, t.ID
+	})
+	if slim {
+		rows := make([]map[string]any, 0, len(tasks))
 		for _, t := range tasks {
-			t.Result = ""
+			row, err := slimObject(t, "result", "execution", "artifact_refs", "idempotency_key")
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows = append(rows, row)
 		}
+		listPage(w, "tasks", rows, next)
+		return
 	}
-	list(w, "tasks", tasks)
+	listPage(w, "tasks", tasks, next)
 }
 
 func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
@@ -233,7 +275,17 @@ func (s *Server) listTaskEvents(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	events, err := s.deps.Store.ListEvents(r.Context(), id, int64Query(r, "after_seq", 0), intQuery(r, "limit", 0))
+	afterSeq, err := queryInt64(r, "after_seq", 0, math.MaxInt64)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	events, err := s.deps.Store.ListEvents(r.Context(), id, afterSeq, limit)
 	if err != nil {
 		respondError(w, r, err)
 		return
@@ -329,22 +381,38 @@ func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {
 }
 
 // listTaskSubagents returns the child tasks a task spawned through the `task`
-// tool. Stores that implement store.SubagentStore answer from a parent index;
-// others use the ParentTaskID filter (which also scans, but only for stores
-// without indexes). The parent must exist (404 otherwise).
+// tool. The parent index is used when the store has one; the ParentTaskID
+// filter scans otherwise. The parent must exist (404 otherwise).
 func (s *Server) listTaskSubagents(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "task_id")
 	if _, err := s.deps.Store.GetTask(r.Context(), id); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	limit := intQuery(r, "limit", 0)
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	q, err := parseListQuery(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	var subs []*core.Task
-	var err error
-	if ss, ok := s.deps.Store.(store.SubagentStore); ok {
-		subs, err = ss.ListSubagents(r.Context(), id, limit)
+	if q.page == nil && !q.desc {
+		if ss, ok := s.deps.Store.(store.SubagentStore); ok {
+			subs, err = ss.ListSubagents(r.Context(), id, limit)
+		} else {
+			subs, err = s.deps.Store.ListTasks(r.Context(), store.TaskFilter{ParentTaskID: id, Limit: limit})
+		}
 	} else {
-		subs, err = s.deps.Store.ListTasks(r.Context(), store.TaskFilter{ParentTaskID: id, Limit: limit})
+		subs, err = s.deps.Store.ListTasks(r.Context(), store.TaskFilter{
+			ParentTaskID: id,
+			Descending:   q.desc,
+			Page:         q.page,
+			Limit:        limit,
+		})
 	}
 	if err != nil {
 		respondError(w, r, err)
@@ -353,7 +421,10 @@ func (s *Server) listTaskSubagents(w http.ResponseWriter, r *http.Request) {
 	if subs == nil {
 		subs = []*core.Task{}
 	}
-	list(w, "subagents", subs)
+	next := nextCursor(subs, limit, q.desc, func(t *core.Task) (time.Time, string) {
+		return t.CreatedAt, t.ID
+	})
+	listPage(w, "subagents", subs, next)
 }
 
 func (s *Server) listTaskArtifacts(w http.ResponseWriter, r *http.Request) {

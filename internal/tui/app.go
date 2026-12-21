@@ -33,6 +33,7 @@ type (
 	streamOpenedMsg struct {
 		stream *client.EventStream
 		cancel context.CancelFunc
+		taskID string
 	}
 	// eventMsg is one decoded SSE event.
 	eventMsg struct{ ev *core.Event }
@@ -44,6 +45,12 @@ type (
 	}
 	// streamEndMsg reports the end of the stream.
 	streamEndMsg struct {
+		err    error
+		taskID string
+	}
+	// streamReconnectFailedMsg reports that reopening the event stream
+	// after a drop failed.
+	streamReconnectFailedMsg struct {
 		err    error
 		taskID string
 	}
@@ -82,6 +89,9 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// find is the transcript search (ctrl+f), kept behind a pointer like
+	// the other rarely-used structures.
+	find *searchState
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -110,6 +120,14 @@ type model struct {
 	viewPermSet   bool
 	stream        *client.EventStream
 	cancel        context.CancelFunc
+	// streamSeq is the last stored event sequence rendered in this turn;
+	// a reconnect resumes after it.
+	streamSeq int64
+	// reconnects counts consecutive failed reconnects (a successful open
+	// resets it); reconnectRow is the transcript row of the
+	// "Reconnecting…" notice, -1 when there is none.
+	reconnects   int
+	reconnectRow int
 	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
 	// until opened, and pushOff when the server does not support it.
 	notes             *client.NotificationStream
@@ -190,6 +208,7 @@ type model struct {
 	provider    string          // the agent's provider, as /model shows it
 	polling     bool            // an agentPollMsg tick is scheduled
 	loading     bool            // a tree fetch is in flight
+	hubLoading  bool            // a hub fetch is in flight (one at a time)
 	queued      []string
 	// Consecutive tool calls fold into groups (tool_groups.go); ctrl+o
 	// expands them when a group is newer than any agent row.
@@ -272,15 +291,16 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
-		metrics:   &viewMetrics{},
-		rc:        &renderCache{},
-		launched:  time.Now(),
-		opts:      o,
-		sessionID: o.SessionID,
-		styles:    newStyles(plain),
-		plain:     plain,
-		input:     ti,
-		turn:      -1,
+		metrics:      &viewMetrics{},
+		rc:           &renderCache{},
+		launched:     time.Now(),
+		opts:         o,
+		sessionID:    o.SessionID,
+		styles:       newStyles(plain),
+		plain:        plain,
+		input:        ti,
+		turn:         -1,
+		reconnectRow: -1,
 
 		agentNames:    map[string]string{},
 		stopRequested: map[string]bool{},
@@ -476,6 +496,11 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 	if sync := updated.syncGoals(); sync != nil {
 		cmd = tea.Batch(cmd, sync)
 	}
+	if updated.find != nil {
+		if search := updated.syncSearch(); search != nil {
+			cmd = tea.Batch(cmd, search)
+		}
+	}
 	return updated, cmd
 }
 
@@ -548,6 +573,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.permPanel != nil {
 			return m, m.handlePermissionsKey(msg)
+		}
+		if m.find != nil {
+			if cmd, handled := m.handleSearchKey(msg); handled {
+				return m, cmd
+			}
+		}
+		if key == "ctrl+f" {
+			return m, m.openSearch("")
 		}
 		if m.bgFocus {
 			switch msg.String() {
@@ -974,6 +1007,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case searchTickMsg:
+		// The debounced recompute of a large transcript: only the newest
+		// tick acts, older ones were superseded by later changes.
+		if f := m.find; f != nil && f.armed && f.gen == msg.gen {
+			f.armed = false
+			m.recomputeSearchLines(m.searchLines())
+		}
+		return m, nil
+
 	case turnStartedMsg:
 		m.taskID = msg.taskID
 		m.rootTasks = append(m.rootTasks, msg.taskID)
@@ -1042,9 +1084,31 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case streamOpenedMsg:
+		if !m.running || (msg.taskID != "" && msg.taskID != m.taskID) {
+			// A late open after the turn was interrupted or ended, or for
+			// a task this view moved on from.
+			if msg.stream != nil {
+				msg.stream.Close()
+			}
+			if msg.cancel != nil {
+				msg.cancel()
+			}
+			return m, nil
+		}
 		m.stream = msg.stream
 		m.cancel = msg.cancel
+		m.reconnects = 0
+		m.clearReconnect()
 		return m, m.readEvent()
+
+	case streamReconnectFailedMsg:
+		if msg.taskID != "" && msg.taskID != m.taskID {
+			return m, nil
+		}
+		if !m.running {
+			return m, nil
+		}
+		return m.reconnectOrFinish(msg.err)
 
 	case sessionLearnedMsg:
 		if msg.taskID == m.taskID && msg.sessionID != "" {
@@ -1231,6 +1295,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case agentHubLoadedMsg:
+		m.hubLoading = false
+		for k, v := range msg.names {
+			m.agentNames[k] = v
+		}
 		if msg.err == nil {
 			m.agents = liveSessionCount(msg.sessions) // badge and hub agree
 			m.remoteAgents, m.remoteHost = liveRemoteCount(msg.sessions)
@@ -1244,6 +1312,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		o := m.overlay
 		o.err = msg.err
 		if msg.err == nil {
+			for i := range msg.sessions {
+				// The fetch resolved the names it did not know; the cache
+				// fills the rest without leaving the model.
+				if msg.sessions[i].Host == "" && msg.sessions[i].Name == "" {
+					msg.sessions[i].Name = m.agentNames[msg.sessions[i].AgentID]
+				}
+			}
 			var selected string
 			flat := o.flat()
 			if o.sel < len(flat) {
@@ -1271,6 +1346,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case eventMsg:
 		if msg.ev.TaskID != "" && msg.ev.TaskID != m.taskID {
 			return m, nil
+		}
+		// After a reconnect the server may resend the last event: the
+		// sequence says whether it is new. events.gap is synthetic (it
+		// carries the oldest retained sequence, not a delivered one).
+		if msg.ev.Seq != 0 && msg.ev.Type != "events.gap" {
+			if msg.ev.Seq <= m.streamSeq {
+				return m, nil
+			}
+			m.streamSeq = msg.ev.Seq
 		}
 		if msg.ev.SessionID != "" {
 			m.sessionID = msg.ev.SessionID
@@ -1429,14 +1513,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.running {
-			err := msg.err
-			if err == nil {
-				err = fmt.Errorf("event stream closed before task completion; the task may still be running — reattach to check its status")
-			} else {
-				err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
-			}
-			m.finishTurn(nil, nil, err)
-			m.pauseGoalAfterFailure(err.Error())
+			// The task keeps running on the daemon; only this view of it
+			// dropped. Resume from the last event rendered instead of
+			// ending the turn.
+			m.closeStream()
+			return m.reconnectOrFinish(msg.err)
 		}
 		return m, nil
 
@@ -1477,7 +1558,7 @@ func (m model) burstIsText(runes []rune) bool {
 		m.mcpPanel != nil || m.permPanel != nil {
 		return false
 	}
-	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen {
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
 		return false
 	}
 	// Only the first rune meets an empty prompt: every printable rune is
@@ -1567,6 +1648,9 @@ func (m *model) startTurn() {
 	m.taskID = ""
 	m.err = nil
 	m.turn++
+	m.streamSeq = 0
+	m.reconnects = 0
+	m.reconnectRow = -1
 }
 
 // interrupt cancels the running turn, on the server too. Closing the
@@ -1583,6 +1667,7 @@ func (m *model) interrupt() tea.Cmd {
 	}
 	m.stream = nil
 	m.cancel = nil
+	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
 	m.running = false
 	m.interrupts++
@@ -1674,7 +1759,7 @@ func (m model) openStream(taskID string) tea.Cmd {
 			cancel()
 			return turnErrMsg{err: err}
 		}
-		return streamOpenedMsg{stream: s, cancel: cancel}
+		return streamOpenedMsg{stream: s, cancel: cancel, taskID: taskID}
 	}
 }
 
@@ -1955,6 +2040,7 @@ func (m *model) readUsage(ev *core.Event) {
 // finishTurn commits the completed turn to the transcript.
 func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error) {
 	m.running = false
+	m.clearReconnect()
 	m.closeStream()
 	if err != nil {
 		m.flushAnswer()
@@ -2081,102 +2167,108 @@ func (m model) layout() (string, []footerSpan) {
 		// And the /permissions dialog.
 		bottom.WriteString(m.renderPermissionsSheet(width))
 	} else {
-		// Stack completed paste rows above the live input line.
-		inputRows := append([]string{}, m.pasteHead...)
-		if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
-			if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
-				m.input.Placeholder = "Send a message to resume"
-				if m.goal.quotaExhausted {
-					m.input.Placeholder = "Check provider limits or use /model"
-				} else if m.goal.rateLimited {
-					m.input.Placeholder = "Resend your message to try again"
-				}
-			} else if m.running && m.input.Placeholder == defaultPlaceholder {
-				m.input.Placeholder = ""
-			}
-		}
-		input := m.input
-		if m.panelFocus || m.bgFocus {
-			// ↓ moved the focus to the agent (or shell) list below: the
-			// input bar shows no cursor until ↑ or esc brings it back.
-			input.Blur()
-		}
-		// The live input wraps onto as many rows as it needs; textinput's own
-		// View scrolls horizontally instead. The usable width per row is
-		// textinput's Width (the prompt glyph sits outside it), so the fit
-		// test matches exactly what textinput would show. A value that fits
-		// keeps textinput's view (it pads the row and draws the cursor); an
-		// overflowing one is folded here, keeping the cursor row visible when
-		// the terminal is too short for all the rows.
 		panel, panelSpans := m.renderAgentPanel(width)
-		hint := m.commandArgumentHint()
-		appendHint := func(rows []string) []string {
-			if hint == "" || len(rows) == 0 {
+		var inputRows []string
+		if m.find != nil && m.find.active {
+			// The search prompt takes the composer's place; its draft stays.
+			inputRows = []string{m.renderSearchPrompt(width)}
+		} else {
+			// Stack completed paste rows above the live input line.
+			inputRows = append(inputRows, m.pasteHead...)
+			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
+				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
+					m.input.Placeholder = "Send a message to resume"
+					if m.goal.quotaExhausted {
+						m.input.Placeholder = "Check provider limits or use /model"
+					} else if m.goal.rateLimited {
+						m.input.Placeholder = "Resend your message to try again"
+					}
+				} else if m.running && m.input.Placeholder == defaultPlaceholder {
+					m.input.Placeholder = ""
+				}
+			}
+			input := m.input
+			if m.panelFocus || m.bgFocus {
+				// ↓ moved the focus to the agent (or shell) list below: the
+				// input bar shows no cursor until ↑ or esc brings it back.
+				input.Blur()
+			}
+			// The live input wraps onto as many rows as it needs; textinput's own
+			// View scrolls horizontally instead. The usable width per row is
+			// textinput's Width (the prompt glyph sits outside it), so the fit
+			// test matches exactly what textinput would show. A value that fits
+			// keeps textinput's view (it pads the row and draws the cursor); an
+			// overflowing one is folded here, keeping the cursor row visible when
+			// the terminal is too short for all the rows.
+			hint := m.commandArgumentHint()
+			appendHint := func(rows []string) []string {
+				if hint == "" || len(rows) == 0 {
+					return rows
+				}
+				// The argument hint (a skill's argument-hint or a builtin's
+				// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
+				last := len(rows) - 1
+				sep := ""
+				if m.plain {
+					sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+				}
+				room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
+				if room > 1 {
+					rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+				}
 				return rows
 			}
-			// The argument hint (a skill's argument-hint or a builtin's
-			// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
-			last := len(rows) - 1
-			sep := ""
-			if m.plain {
-				sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+			if len(inputRows) > 0 {
+				// A prompt of several lines has the glyph on its first row and
+				// the rest indented under it, as Claude Code draws it.
+				prompt := input.Prompt
+				if !m.plain {
+					prompt = input.PromptStyle.Render(prompt)
+				}
+				inputRows[0] = prompt + inputRows[0]
+				input.Prompt, input.Placeholder = "", ""
 			}
-			room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
-			if room > 1 {
-				rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+			if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
+				inputRows = append(inputRows, input.View())
+			} else {
+				prompt := input.Prompt
+				if !m.plain {
+					prompt = input.PromptStyle.Render(prompt)
+				}
+				rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+				rows = appendHint(rows)
+				// Cap the wrapped rows to what the terminal height leaves after
+				// the fixed chrome: two rules, the footer (and the status line),
+				// any notes above the prompt, the live spinner/tip, the agent
+				// panel, and at least one transcript line.
+				overhead := 2 + 1 + 1 // rules + footer + body
+				if m.statusText != "" {
+					overhead++
+				}
+				if panel != "" {
+					overhead += strings.Count(panel, "\n")
+				}
+				live := ""
+				if m.viewKey == "" && m.animationVisible() {
+					live = m.liveView()
+					// The live block also carries the todo checklist when set.
+					live += RenderTodoBlock(m.opts, m.todos)
+				} else if s := m.agentLiveStatus(); s != "" {
+					live = s
+				}
+				if live != "" {
+					overhead += strings.Count(live, "\n")
+				}
+				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
+				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
+					overhead++ // the notes line above the prompt
+				}
+				maxRows := max(1, m.height-overhead)
+				if len(rows) > maxRows {
+					rows = windowRows(rows, cursorRow, maxRows)
+				}
+				inputRows = append(inputRows, rows...)
 			}
-			return rows
-		}
-		if len(inputRows) > 0 {
-			// A prompt of several lines has the glyph on its first row and
-			// the rest indented under it, as Claude Code draws it.
-			prompt := input.Prompt
-			if !m.plain {
-				prompt = input.PromptStyle.Render(prompt)
-			}
-			inputRows[0] = prompt + inputRows[0]
-			input.Prompt, input.Placeholder = "", ""
-		}
-		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
-			inputRows = append(inputRows, input.View())
-		} else {
-			prompt := input.Prompt
-			if !m.plain {
-				prompt = input.PromptStyle.Render(prompt)
-			}
-			rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
-			rows = appendHint(rows)
-			// Cap the wrapped rows to what the terminal height leaves after
-			// the fixed chrome: two rules, the footer (and the status line),
-			// any notes above the prompt, the live spinner/tip, the agent
-			// panel, and at least one transcript line.
-			overhead := 2 + 1 + 1 // rules + footer + body
-			if m.statusText != "" {
-				overhead++
-			}
-			if panel != "" {
-				overhead += strings.Count(panel, "\n")
-			}
-			live := ""
-			if m.viewKey == "" && m.animationVisible() {
-				live = m.liveView()
-				// The live block also carries the todo checklist when set.
-				live += RenderTodoBlock(m.opts, m.todos)
-			} else if s := m.agentLiveStatus(); s != "" {
-				live = s
-			}
-			if live != "" {
-				overhead += strings.Count(live, "\n")
-			}
-			overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-			if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
-				overhead++ // the notes line above the prompt
-			}
-			maxRows := max(1, m.height-overhead)
-			if len(rows) > maxRows {
-				rows = windowRows(rows, cursorRow, maxRows)
-			}
-			inputRows = append(inputRows, rows...)
 		}
 		viewed := m.viewedEntry()
 		fs := footerState{
@@ -2234,7 +2326,9 @@ func (m model) layout() (string, []footerSpan) {
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
-		inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
+		if m.find == nil || !m.find.active {
+			inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
+		}
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
 		bottom.WriteString(frame)
@@ -2345,6 +2439,7 @@ func (m model) bodyView(avail int, _ string) string {
 		start = end - avail
 	}
 	shown := lines[start:end]
+	shown = m.highlightSearch(shown, start)
 	var visible string
 	if m.scroll > 0 && end < len(lines) && len(shown) > 1 {
 		// Scrolled up: say so, and how to follow the conversation again.
@@ -2472,11 +2567,8 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	stream, err := opts.Client.StreamEvents(ctx, ref.TaskID)
-	if err != nil {
-		return err
-	}
-	defer stream.Close()
+	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
+	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
 		return printJSON(ctx, opts, ref.TaskID, stream)
 	}
@@ -2819,21 +2911,12 @@ func (m model) bodyLines() int {
 
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m model) maxScroll() int {
-	total := m.bodyLines()
-	avail := m.height - 8
-	if m.metrics != nil && m.metrics.avail > 0 {
-		avail = m.metrics.avail
-	}
-	return max(0, total-max(1, avail))
+	return max(0, m.bodyLines()-m.viewportHeight())
 }
 
 // page is a PgUp/PgDn step: the visible height less two lines of overlap.
 func (m model) page() int {
-	avail := m.height - 8
-	if m.metrics != nil && m.metrics.avail > 0 {
-		avail = m.metrics.avail
-	}
-	return max(1, avail-2)
+	return max(1, m.viewportHeight()-2)
 }
 
 // flushAnswer moves the text streamed so far into the transcript as its own

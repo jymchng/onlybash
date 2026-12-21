@@ -112,48 +112,66 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
-	f := store.SessionFilter{
-		AgentID:   r.URL.Query().Get("agent_id"),
-		MachineID: r.URL.Query().Get("machine_id"),
-		SpawnedBy: r.URL.Query().Get("spawned_by"),
-		Status:    core.SessionStatus(r.URL.Query().Get("status")),
-		AliveOnly: boolQuery(r, "alive", false),
-		Limit:     intQuery(r, "limit", 0),
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
 	}
-	// "alive=true" must actually filter by lease.
+	alive, err := queryBool(r, "alive", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	count, err := queryBool(r, "count", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	slim, err := queryBool(r, "slim", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	q, err := parseListQuery(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	f := store.SessionFilter{
+		AgentID:    queryString(r, "agent_id"),
+		MachineID:  queryString(r, "machine_id"),
+		SpawnedBy:  queryString(r, "spawned_by"),
+		Status:     core.SessionStatus(queryString(r, "status")),
+		ProjectDir: queryString(r, "project_dir"),
+		AliveOnly:  alive,
+		Descending: q.desc,
+		Page:       q.page,
+		Limit:      limit,
+	}
 	sessions, err := s.deps.Store.ListSessions(r.Context(), f)
 	if err != nil {
 		respondError(w, r, err)
 		return
 	}
-	out := make([]*core.Session, 0, len(sessions))
-	now := core.Now()
-	project := r.URL.Query().Get("project_dir")
-	prefix := ""
-	if project != "" {
-		prefix = strings.TrimSuffix(project, string(filepath.Separator)) + string(filepath.Separator)
+	out := sessions
+	if out == nil {
+		out = []*core.Session{}
 	}
-	for _, sess := range sessions {
-		if f.AliveOnly && !sess.IsAlive(now) {
-			continue
-		}
-		if project != "" && sess.Workspace != project && !strings.HasPrefix(sess.Workspace, prefix) {
-			continue
-		}
-		out = append(out, sess)
-	}
-	if boolQuery(r, "count", false) {
+	if count {
 		writeJSON(w, http.StatusOK, map[string]int{"count": len(out)})
 		return
 	}
-	if boolQuery(r, "slim", false) {
+	next := nextCursor(out, limit, q.desc, func(sess *core.Session) (time.Time, string) {
+		return sess.CreatedAt, sess.ID
+	})
+	if slim {
 		for _, sess := range out {
 			sess.Endpoint = core.Endpoint{}
 			sess.Capabilities = nil
 			sess.Resources = core.Resources{}
 		}
 	}
-	list(w, "sessions", out)
+	listPage(w, "sessions", out, next)
 }
 
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
@@ -259,7 +277,12 @@ func (s *Server) closeSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r, "session_id")
 	ctx := r.Context()
-	if boolQuery(r, "on_host", false) {
+	onHost, err := queryBool(r, "on_host", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if onHost {
 		// A mirror of a session on another host: delete it there too
 		// (without on_host only the mirror goes; the session keeps
 		// running on its host).
@@ -311,7 +334,12 @@ func (s *Server) listCheckpoints(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	cps, err := s.deps.Store.ListCheckpoints(r.Context(), id, intQuery(r, "limit", 0))
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	cps, err := s.deps.Store.ListCheckpoints(r.Context(), id, limit)
 	if err != nil {
 		respondError(w, r, err)
 		return

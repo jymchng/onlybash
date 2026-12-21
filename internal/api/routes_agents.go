@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -125,9 +126,38 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listAgents(w http.ResponseWriter, r *http.Request) {
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	labels, err := labelQuery(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	auto, err := queryBool(r, "auto", true)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	slim, err := queryBool(r, "slim", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	q, err := parseListQuery(r)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	f := store.AgentFilter{
-		Name:  r.URL.Query().Get("name"),
-		Limit: intQuery(r, "limit", 0),
+		Name:        queryString(r, "name"),
+		Label:       labels,
+		ExcludeAuto: !auto,
+		Descending:  q.desc,
+		Page:        q.page,
+		Limit:       limit,
 	}
 	agents, err := s.deps.Store.ListAgents(r.Context(), f)
 	if err != nil {
@@ -137,7 +167,23 @@ func (s *Server) listAgents(w http.ResponseWriter, r *http.Request) {
 	if agents == nil {
 		agents = []*core.Agent{}
 	}
-	list(w, "agents", agents)
+	next := nextCursor(agents, limit, q.desc, func(a *core.Agent) (time.Time, string) {
+		return a.CreatedAt, a.ID
+	})
+	if slim {
+		rows := make([]map[string]any, 0, len(agents))
+		for _, a := range agents {
+			row, err := slimObject(a, "system_prompt", "sandbox", "execution")
+			if err != nil {
+				respondError(w, r, err)
+				return
+			}
+			rows = append(rows, row)
+		}
+		listPage(w, "agents", rows, next)
+		return
+	}
+	listPage(w, "agents", agents, next)
 }
 
 func (s *Server) getAgent(w http.ResponseWriter, r *http.Request) {

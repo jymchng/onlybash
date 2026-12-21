@@ -60,6 +60,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		m.scroll = 0
 		m.history = append(m.history, headerMarker)
 		return nil
+	case "/search":
+		return m.openSearch(strings.TrimSpace(args))
 	case "/rename":
 		return m.renameCommand(args)
 	case "/export":

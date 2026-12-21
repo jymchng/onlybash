@@ -572,3 +572,45 @@ func TestTaskNewSessionID(t *testing.T) {
 		t.Fatalf("existing id: want 409 or 422 got %d", rec.Code)
 	}
 }
+
+// TestAgentListAutoFilter is S35-5: ?auto=false hides agents labelled
+// auto=true, while the default and ?auto=true list everything.
+func TestAgentListAutoFilter(t *testing.T) {
+	t.Parallel()
+	srv, mem := newTestAPI(t)
+	ctx := context.Background()
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, a := range []*core.Agent{
+		{ID: "agt_auto", Labels: map[string]string{"auto": "true", "auto_kind": "cli"}, CreatedAt: base},
+		{ID: "agt_user", Name: "hand-made", CreatedAt: base.Add(time.Second)},
+	} {
+		if err := mem.CreateAgent(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(path string) []string {
+		t.Helper()
+		rec := doReq(t, srv.Handler(), "GET", path, nil, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d: %s", path, rec.Code, rec.Body.String())
+		}
+		var body struct {
+			Agents []*core.Agent `json:"agents"`
+		}
+		decodeBody(t, rec, &body)
+		ids := make([]string, len(body.Agents))
+		for i, a := range body.Agents {
+			ids[i] = a.ID
+		}
+		return ids
+	}
+	if got := strings.Join(list("/v1/agents"), ","); got != "agt_auto,agt_user" {
+		t.Fatalf("default agents = %s, want both", got)
+	}
+	if got := strings.Join(list("/v1/agents?auto=true"), ","); got != "agt_auto,agt_user" {
+		t.Fatalf("auto=true agents = %s, want both", got)
+	}
+	if got := strings.Join(list("/v1/agents?auto=false"), ","); got != "agt_user" {
+		t.Fatalf("auto=false agents = %s, want agt_user", got)
+	}
+}
