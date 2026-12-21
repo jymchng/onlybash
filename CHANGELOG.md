@@ -11,6 +11,20 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Transcript search** (PRD-034, P154): `ctrl+f` finds text in the conversation incrementally, with a match counter, `n`/`N` jumps, `esc` restoring the old scroll and viewport-only highlighting; `/search <text>` and a remappable `search` action open the same.
+
+### Changed
+
+- **Resumable task event streams** (PRD-028, P154): the SSE stream accepts `after_seq`/`Last-Event-ID`, sends `id:` per frame, and the TUI, `run`, print mode and `task watch` reconnect from the last sequence instead of ending the turn; the server waits without a goroutine per wait.
+- **Batched event persistence** (PRD-030, P154): one store write per batch, one writer per task with contiguous unique sequences, the real sequence in notifications, and a unique `(task_id, seq)` index with a de-duplication migration.
+- **Coalesced transcript saves** (PRD-031, P154): `SaveAsync` records a version and the writer encodes at most once more per burst; no-op saves are skipped and `Save` stays the durability barrier.
+- **Strict list queries, complete filters and keyset cursors** (PRD-032, P154): invalid query values are 400s naming the parameter, filters run in the store before `limit`, the documented `label`/`auto` agent filters are wired, `slim` is a defined projection, and lists return `next_cursor`.
+- **Hub refresh without full scans** (PRD-033, P154): the hub refreshes only while visible, one fetch at a time, asks for one row per session plus the project filter, fetches both lists concurrently and shares the agent-name cache.
+- **Agent record lifecycle** (PRD-035, P154): auto-created agents are labelled, CLI agents are reused, purged sessions release their agents, a retention-bounded reaper removes unreferenced ones, and listings hide auto agents by default.
+
+
 ## [0.8.137] - 2026-12-21
 
 ### Changed

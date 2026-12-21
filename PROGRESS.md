@@ -1288,3 +1288,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 
 - Wave 4 shipped no runtime change (the PGO gate failed: TUI +10.70 % and store +14.06 % geomean, +147,456 B), but the objective asks for a release after each wave, so v0.8.137 records the evaluation: `scripts/pgo-profile.sh`, `evidence/168-pgo-gate.txt` and the PRD-038 decision note.
 - Released as v0.8.137 (tag `d54e0e8`, CI run 50845402145 passed Verify, Model gate and Tag and publish; 7 assets). P152 is complete: v0.8.134 (wave 1), v0.8.135 (wave 2), v0.8.136 (wave 3), v0.8.137 (wave 4 record).
+
+### 2026-12-21 — P154: PRDs 028, 030–035 implemented by subagents
+
+- Seven subagents, each in its own worktree/branch: 028 (resumable streams), 030 (batched persistence), 031 (coalesced saves), 032 (list queries/filters/cursors), 034 (transcript search) from `dev`; then 033 (hub refresh) and 035 (agent lifecycle) stacked on 032's branch.
+- Integration: one branch merged them in dependency order. Conflicts were only 030×032 (`log/slog` + `path/filepath` imports, and OPERATIONS keeps 032's schema-upgrade section with 030's sequence-migration note) and 035 (dropped the `streamNext` helper 028 had made dead, kept both test imports, restored `strconv`).
+- Evidence: `ONLYBASH_TEST_DB_URL=… go test -race -count=1 ./...` all packages ok; e2e ok; `make gate` ok; `scripts/binary-size.sh --json` 16,326,816 B, reproducible, within budget.
+- Highlights from the subagents' benchmarks: hub refresh 0.89–1.03 s → 73–100 ms (task payload 3.18 MB → 0.21 MB); async transcript burst 35.6 MB → 0.71 MB; Postgres event writes one transaction per batch; search 100k lines in 16 ms.
+- Honest notes: 033 applies `project_dir` to sessions as its PRD specifies, which hides out-of-scope background sessions in a scoped hub; 030's Memory path is memory-bound (no 2× win) while Postgres gains the transaction reduction; 035 has no `evidence/` reaper capture because the measured daemon's records predate the labels and are correctly never reaped.
+- Open: none.
