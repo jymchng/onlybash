@@ -1252,4 +1252,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Measured baseline it recorded and I re-checked: `go build ./cmd/onlybash` = 27,801,267 B on Go 1.27.4/linux-amd64; `-trimpath -ldflags="-s -w"` = 19,599,623 B; `CGO_ENABLED=0` = 19,550,368 B; 332 packages from 59 modules; `--version` ≈ 10 ms/14.8 MB RSS, server `/healthz` 118 ms.
 - Headline findings: the release recipes disagree and nothing gates size (036); pgx plus its transitive graph is 4.2 MB of the stripped file (037); the remaining wins are hot paths in stream decoding, the TUI render cache, store autosave and SSE delivery (039–042), then PGO (038).
 - Every PRD carries a Preservation section: no feature, provider, tool, command, platform or API removed; full race suite, e2e, model gate, six release targets and a feature-inventory golden.
-- Open: docs PR.
+- PR #199 carries it.
