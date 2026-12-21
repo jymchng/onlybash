@@ -1269,3 +1269,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - One test made timing-fair: `TestPostgresIdempotency` used a 50 ms TTL, shorter than a race-mode round trip; now 500 ms with a 600 ms expiry wait. No skips added.
 - Wave 1 is released as v0.8.134 (tag `b45cb0e`, CI run 50818927155, 7 assets).
 - Open: PR and the wave-2 release.
+
+### 2026-12-21 — P152 wave 3: hot paths (PRDs 039–042)
+
+- Done: (039) shared `sseReader` over `bufio.Reader`, reused event values and builder text for all three provider readers; (040) O(1) dynamic count, incrementally spliced flat lines, cached joined body and no full-window copy in `bodyView`; (041) struct encode keys, reused encode buffer and two swapped cache maps in store saves; (042) one buffered `sseWriter` with a reused JSON encoder for task and notification streams.
+- Evidence (`evidence/167-hot-paths-wave3.txt`): `AnthropicStreamParse` 5.33 ms → 1.85 ms (9.05 → 26.03 MB/s, 2,448 → 432 allocs); `ScrolledUpdate` 1.92 ms → 0.53–0.71 ms (271 KB → 59 KB); `MemorySave` 23.7 ms → 16.1 ms (5.15 MB → 350 KB, 10,130 → 33 allocs); `StreamDelivery` 6.09 ms → 5.13 ms (7,864 → 5,817 allocs). Stripped binary 16,261,280 B, reproducible, within the 19.7 MB budget.
+- Honest deviations, recorded in the PRDs: 040 does not cache expansions (the proposed key goes stale on tool/agent/error changes; the parity test caught it) and its 109 allocs are the bottom UI; 042's remaining allocs are on the appender side, not delivery.
+- Preservation: `ONLYBASH_TEST_DB_URL=… go test -race ./...`, e2e and `make gate` pass; the inventory goldens, provider stream tests, SSE tests and `TestRenderCacheMatchesLegacy` are unchanged and green.
+- Open: PR and the wave-3 release.

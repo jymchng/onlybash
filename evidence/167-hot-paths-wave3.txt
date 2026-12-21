@@ -1,0 +1,52 @@
+# 167 - Wave 3 hot paths (PRDs 039-042, P152)
+
+Date: 2026-12-21
+Branch: feat/hot-paths (worktree .local/worktrees/binary-wave3)
+Host: linux/amd64, Go 1.27.4, 8 cores. Benchmarks are `-benchmem` runs on the
+same machine; use the ranges, it is shared.
+
+## Results
+
+| PRD | Benchmark | Before | After | Change |
+| --- | --- | --- | --- | --- |
+| 039 | `BenchmarkAnthropicStreamParse` | 5,326,688 ns, 9.05 MB/s, 1,252,605 B, 2,448 allocs | 1,852,728 ns, 26.03 MB/s, 82,585 B, 432 allocs | 2.9x faster, 15x fewer bytes, 5.7x fewer allocs |
+| 040 | `BenchmarkScrolledUpdate` | 1,915,589 ns, 271,174 B, 109 allocs | 529,421-708,700 ns, 59,238 B, 109 allocs | ~3x faster, -78 % bytes |
+| 040 | `BenchmarkView1000` | 206,170 ns, 12,072 B, 59 allocs | 168,750-204,997 ns, 12,072 B, 59 allocs | unchanged to slightly faster |
+| 041 | `BenchmarkMemorySave` (10k events) | 23,691,894 ns, 5,155,390 B, 10,130 allocs | 16,066,401 ns, 350,713 B, 33 allocs | -32 % time, -93 % bytes, -99.7 % allocs |
+| 042 | `BenchmarkStreamDelivery` | 6,085,277 ns, 662,993 B, 7,864 allocs | 5,131,685 ns, 526,957 B, 5,817 allocs | -16 % time, -21 % bytes, -26 % allocs |
+
+Stripped linux/amd64 binary after the wave: 16,261,280 B (budget 19,700,000 B,
+reproducible sha256 `075e0ab8…`); wave 2 was 16,257,184 B, so the four changes
+cost +4,096 B while removing far more work.
+
+## What changed
+
+- 039: `internal/model/sse.go`, a shared SSE line reader over `bufio.Reader`
+  that yields the payload without per-line string copies; the Anthropic reader
+  reuses one event value and accumulates text in a `strings.Builder` (OpenAI
+  and Codex use the same reader).
+- 040: `internal/tui/render_cache.go` keeps an O(1) dynamic count, splices the
+  flat line list from the first changed entry, caches the joined body, and
+  `bodyView` no longer copies the whole line slice to replace one line. The
+  expansion cache itself was NOT taken: the PRD's key (raw text only) goes
+  stale when tool groups, agent rows or error folds change without the raw
+  entry changing, and the parity test caught it. Dynamic entries are still
+  expanded from live state each call; the flat splice and the body cache are
+  what pay. Allocation target (≤ 60) is not met: the remaining 109 allocs are
+  the bottom UI (footer, input frame, header), not the transcript.
+- 041: `internal/store/memory_persist.go` uses struct encode keys, a reused
+  encode buffer and two swapped cache maps.
+- 042: `internal/api/stream.go` and `events.go` write SSE frames through one
+  buffered writer and one reused `json.Encoder`; wire bytes are unchanged.
+  The remaining allocs in `BenchmarkStreamDelivery` are the appender side
+  (`cloneEvent`, the wait-channel wakeup, id formatting), not delivery.
+
+## Verification
+
+- `ONLYBASH_TEST_DB_URL=… go test -race -count=1 ./...` - PASS (all packages,
+  including the Postgres store suite against a real server).
+- `go test -race -count=1 -tags e2e ./test/e2e/...` - PASS.
+- `make gate` - model-gate: ok (4 tests).
+- `scripts/binary-size.sh`: within budget, reproducible.
+- Existing golden/parity tests unchanged: `TestRenderCacheMatchesLegacy`,
+  the provider streaming tests and the SSE stream tests.

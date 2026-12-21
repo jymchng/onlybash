@@ -9,8 +9,6 @@ package api
 // need (GET /v1/tasks/{id}, /subagents, ...).
 
 import (
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -107,6 +105,7 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	}
 	ch := s.notes.subscribe()
 	defer s.notes.unsubscribe(ch)
+	sw := newSSEWriter(w)
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
 	for {
@@ -114,7 +113,7 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
+			_ = sw.ping()
 			flusher.Flush()
 		case n := <-ch:
 			if len(sessionSet) > 0 && !sessionSet[n.SessionID] {
@@ -123,11 +122,10 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 			if agentFilter != "" && n.AgentID != agentFilter {
 				continue
 			}
-			b, err := json.Marshal(n)
-			if err != nil {
+			if err := sw.event(n); err != nil {
 				continue
 			}
-			fmt.Fprintf(w, "data: %s\n\n", b)
+			_ = sw.flush()
 			flusher.Flush()
 		}
 	}

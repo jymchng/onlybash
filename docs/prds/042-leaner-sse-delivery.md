@@ -157,3 +157,15 @@ This PRD proves it by:
 One PR for the writer and encoder in `stream.go`, one for `events.go`, and
 the optional store-encoding reuse only if S42-3 shows it is needed. No docs
 change: the wire format is unchanged.
+
+## Implementation note (P152 wave 3, 2026-12-21)
+
+Shipped: one `sseWriter` per stream (a 16 KiB `bufio.Writer` plus a reused
+`json.Encoder`) for task replay, live push and the notification stream; pings
+go through it too. Wire bytes are unchanged and the stream tests pass.
+Measured `BenchmarkStreamDelivery`: 6,085,277 ns → 5,131,685 ns, 662,993 B →
+526,957 B and 7,864 → 5,817 allocs. The ≤ 5,000 allocation target is not met
+because the remaining allocations are on the appender side
+(`store.cloneEvent`, the wait-channel wakeup, id formatting), not delivery -
+the delivery write itself no longer allocates. Evidence:
+`evidence/167-hot-paths-wave3.txt`.

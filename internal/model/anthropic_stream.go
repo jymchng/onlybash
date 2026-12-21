@@ -1,10 +1,8 @@
 package model
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -66,18 +64,24 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 
 	out := &anthropicResponse{}
 	var blocks []anthropicPart
-	var inputs []strings.Builder
-	sc := bufio.NewScanner(body)
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
+	var inputs, texts []strings.Builder
+	sse := newSSEReader(body)
+	sse.touch = func() { idle.Reset(streamIdleTimeout) }
+	var ev anthropicStreamEvent
 	done := false
-	for sc.Scan() {
-		idle.Reset(streamIdleTimeout)
-		line := sc.Text()
-		if !strings.HasPrefix(line, "data:") {
-			continue
+	for {
+		data, err := sse.next(16 << 20)
+		if err == io.EOF {
+			break
 		}
-		var ev anthropicStreamEvent
-		if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "data:"))), &ev); err != nil {
+		if err != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, cerr
+			}
+			return nil, fmt.Errorf("anthropic: read stream: %w (%w)", err, ErrTransient)
+		}
+		ev = anthropicStreamEvent{}
+		if err := json.Unmarshal(data, &ev); err != nil {
 			continue
 		}
 		switch ev.Type {
@@ -89,9 +93,12 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			for len(blocks) <= ev.Index {
 				blocks = append(blocks, anthropicPart{})
 				inputs = append(inputs, strings.Builder{})
+				texts = append(texts, strings.Builder{})
 			}
 			if ev.ContentBlock != nil {
 				blocks[ev.Index] = *ev.ContentBlock
+				texts[ev.Index].Reset()
+				texts[ev.Index].WriteString(ev.ContentBlock.Text)
 			}
 		case "content_block_delta":
 			if ev.Index >= len(blocks) {
@@ -99,7 +106,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			}
 			switch ev.Delta.Type {
 			case "text_delta":
-				blocks[ev.Index].Text += ev.Delta.Text
+				texts[ev.Index].WriteString(ev.Delta.Text)
 				st.text(ev.Delta.Text)
 			case "input_json_delta":
 				inputs[ev.Index].WriteString(ev.Delta.PartialJSON)
@@ -145,13 +152,13 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := sc.Err(); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("anthropic: read stream: %w (%w)", err, ErrTransient)
-	}
 	if !done {
 		return nil, fmt.Errorf("anthropic: stream ended early (no data for too long or connection closed): %w", ErrTransient)
 	}
 	for i := range blocks {
+		if texts[i].Len() > 0 {
+			blocks[i].Text = texts[i].String()
+		}
 		if blocks[i].Type == "tool_use" {
 			if s := inputs[i].String(); s != "" && json.Valid([]byte(s)) {
 				blocks[i].Input = json.RawMessage(s)
