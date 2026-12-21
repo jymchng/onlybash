@@ -592,7 +592,8 @@ provider gets the hints it understands:
 | xAI | the `x-grok-conv-id` header. |
 | Others (Gemini, DeepSeek, Groq, Mistral, local servers…) | nothing: they cache prompt prefixes automatically. |
 
-Cache hits are read back from every shape the providers use: OpenAI's
+Cache hits are read back from every shape the providers use, for both
+streamed and whole-body responses: OpenAI's
 `prompt_tokens_details.cached_tokens`, DeepSeek's `prompt_cache_hit_tokens`
 (and similar hit/miss counts), the Responses API's
 `input_tokens_details.cached_tokens`, gateways' `cache_read_input_tokens`

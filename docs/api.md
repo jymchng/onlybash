@@ -211,7 +211,7 @@ operate on the session transcript.
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 `{"permission_mode":"plan"}` changes the session's permission mode
-(shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; phase ceilings and managed restrictions still apply.
+(shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; phase mode ceilings and managed restrictions still apply.
 `{"model":"gpt-6-luna","provider":"gw"}` stores the model and provider the
 session's future turns run on (the TUI's `/model` choice); an empty string
 falls back to the session's agent. The session's stored model wins over its

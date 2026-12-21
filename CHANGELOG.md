@@ -19,7 +19,9 @@ the GitHub release notes.
 
 ### Fixed
 
-- Permission-mode changes during goal-flow persist across phase turns instead of being overwritten by inherited task settings. Workflow startup applies the selected session mode and reports failed permission updates. Read-only phase ceilings remain enforced.
+- Permission-mode changes during goal-flow persist across phase turns instead of being overwritten by inherited task settings. Workflow startup applies the selected session mode and reports failed permission updates. Read-only phase mode ceilings remain enforced.
+
+- Streamed OpenAI-compatible (`chat/completions`) responses now decode the same cache-usage shapes as whole-body responses (OpenAI `prompt_tokens_details.cached_tokens`, DeepSeek `prompt_cache_hit_tokens`, `input_tokens_details.cached_tokens`, gateway `cache_read_input_tokens` and cache-write fields), so cache-read/write reporting does not depend on streaming. Regression tests cover streamed usage shapes and that streamed requests keep the cache key, retention and gateway breakpoints with `stream_options.include_usage`.
 
 ## [0.8.129] - 2026-12-20
 
