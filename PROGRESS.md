@@ -1283,3 +1283,8 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Wave 3 released as v0.8.136 (PRs #208 feature, #209 changelog, #210 dev→main; CI run 50833708952 green; 7 assets verified).
 - Wave 4 (PRD-038, PGO): regenerated the profile after the hot-path work with `scripts/pgo-profile.sh` (52,484 B, merged TUI/store/runtime/model/api benchmark profiles). The statistical A/B is running before deciding whether to commit it.
 - Wave 4 outcome: PGO was measured, not assumed. The merged benchmark profile (52,484 B) made the TUI geomean 10.70 % and the store geomean 14.06 % slower (ScrolledUpdate +15.15 %, ListEvents +27.98 %) while costing +147,456 B, so the PRD's gate failed. No `default.pgo` is committed and no code changed; `scripts/pgo-profile.sh` and `evidence/168-pgo-gate.txt` keep the decision reproducible.
+
+### 2026-12-21 — P153: wave-4 release record
+
+- Wave 4 shipped no runtime change (the PGO gate failed: TUI +10.70 % and store +14.06 % geomean, +147,456 B), but the objective asks for a release after each wave, so v0.8.137 records the evaluation: `scripts/pgo-profile.sh`, `evidence/168-pgo-gate.txt` and the PRD-038 decision note.
+- The changelog → dev → main flow is running; the outcome is verified against the published tag and assets before this is closed.
