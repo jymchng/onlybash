@@ -2049,7 +2049,7 @@ func (m model) layout() (string, []footerSpan) {
 	}
 	// The command menu renders above the upper rule, as in the reference.
 	if m.menuOpen {
-		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.skillCmds...); menu != "" {
+		if menu := slashMenu(m.menuFilter(), m.menuSel, width, m.styles, m.currentModelName(), m.skillCmds...); menu != "" {
 			bottom.WriteString(menu)
 		}
 	}

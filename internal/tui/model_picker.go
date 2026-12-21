@@ -72,6 +72,16 @@ type modelSetMsg struct {
 	err     error
 }
 
+// currentModelName is the model of the conversation on screen: a viewed
+// agent's, else this terminal's launch model. It names the model in /model's
+// menu description.
+func (m model) currentModelName() string {
+	if e := m.viewedEntry(); e != nil && e.Model != "" {
+		return e.Model
+	}
+	return m.opts.Model
+}
+
 // openModelPicker starts /model. It targets the conversation on screen: a
 // session opened from the agents hub, else this terminal's session. Its
 // current model is read from the server when the catalog loads, so /model

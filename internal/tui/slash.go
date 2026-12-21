@@ -65,11 +65,28 @@ var slashCommands = []slashCommand{
 	{Name: "/quit", Description: "Exit OnlyBash"},
 }
 
+// slashCommandsWith is the command surface with /model's description naming
+// the conversation's current model, as Claude Code shows
+// "/model  Switch model (currently Opus 5.5)".
+func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
+	all := make([]slashCommand, 0, len(slashCommands)+len(extra))
+	all = append(all, slashCommands...)
+	all = append(all, extra...)
+	if current != "" {
+		for i := range all {
+			if all[i].Name == "/model" {
+				all[i].Description += " (currently " + current + ")"
+			}
+		}
+	}
+	return all
+}
+
 // slashMenu renders the filtered command list above the input rule, matching
 // the captured reference: the selected row carries the ❯ cursor, others are
 // indented, and the description sits in a second column.
-func slashMenu(filter string, selected int, width int, st *styles, extra ...slashCommand) string {
-	matches := filterSlash(filter, extra...)
+func slashMenu(filter string, selected int, width int, st *styles, current string, extra ...slashCommand) string {
+	matches := filterCommands(slashCommandsWith(current, extra...), filter)
 	if len(matches) == 0 {
 		return ""
 	}
@@ -125,10 +142,11 @@ func slashMenu(filter string, selected int, width int, st *styles, extra ...slas
 // filterSlash returns commands whose name contains the filter (case
 // insensitive). An empty filter returns everything.
 func filterSlash(filter string, extra ...slashCommand) []slashCommand {
-	all := slashCommands
-	if len(extra) > 0 {
-		all = append(append([]slashCommand{}, slashCommands...), extra...)
-	}
+	return filterCommands(slashCommandsWith("", extra...), filter)
+}
+
+// filterCommands narrows a command list by name.
+func filterCommands(all []slashCommand, filter string) []slashCommand {
 	f := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(filter, "/")))
 	if f == "" {
 		return all
