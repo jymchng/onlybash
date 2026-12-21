@@ -11,6 +11,16 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the redundant `Todos (completed/total)` label from the live checklist; task rows and status glyphs remain.
+
+- ChatGPT account sign-in is now advertised as `onlybash auth login codex`; the legacy `chatgpt` alias and existing stored credentials remain compatible.
+
+### Fixed
+
+- Permission-mode changes during goal-flow persist across phase turns instead of being overwritten by inherited task settings. Workflow startup applies the selected session mode and reports failed permission updates. Read-only phase ceilings remain enforced.
+
 ## [0.8.127] - 2026-12-20
 
 ### Fixed

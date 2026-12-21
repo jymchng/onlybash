@@ -194,7 +194,7 @@ func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 		return nil
 	}
 	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
-	c, sid, agent := m.opts.Client, m.sessionID, m.opts.AgentID
+	c, sid, agent, permission := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission
 	settings := taskMetadata(m.opts)
 	return func() tea.Msg {
 		if c == nil {
@@ -208,6 +208,11 @@ func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 				return flowStartedMsg{err: err}
 			}
 			sid = sess.ID
+		}
+		if permission != "" {
+			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {
+				return flowStartedMsg{err: fmt.Errorf("set goal-flow permission mode: %w", err)}
+			}
 		}
 		run, err := c.StartWorkflow(ctx, sid, client.StartWorkflowRequest{Intent: intent, Settings: settings})
 		return flowStartedMsg{run: run, sessionID: sid, err: err}

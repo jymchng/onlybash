@@ -22,7 +22,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash agent create\|list\|get\|delete` | Manage agents | [api.md](api.md) |
 | `onlybash task submit\|get\|list\|watch\|cancel\|result` | Manage tasks | [api.md](api.md) |
 | `onlybash session create\|list\|get\|close\|transcript` | Manage sessions | [api.md](api.md) |
-| `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login chatgpt` signs in with OAuth | [configuration.md](configuration.md) |
+| `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |

@@ -116,3 +116,14 @@ func TestCodexStreamNestedUsageLimitDiagnostic(t *testing.T) {
 		t.Fatalf("nested SSE diagnostic lost: got %q; want usage_limit_reached and %q", diagnostic, message)
 	}
 }
+
+func TestCodexSignInGuidanceUsesCodexCommand(t *testing.T) {
+	t.Parallel()
+	_, missing := NewCodex(ProviderConfig{})
+	refused := codexHTTPError(http.StatusUnauthorized, "test-model", []byte(`{"error":{"message":"expired"}}`))
+	for _, err := range []error{missing, refused} {
+		if err == nil || !strings.Contains(err.Error(), "onlybash auth login codex") || strings.Contains(err.Error(), "auth login chatgpt") {
+			t.Fatalf("guidance: %v", err)
+		}
+	}
+}

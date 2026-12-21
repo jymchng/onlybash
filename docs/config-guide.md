@@ -93,8 +93,10 @@ you want it to stay.
 
 ## ChatGPT sign-in
 
+`onlybash auth login codex` signs in with your ChatGPT account. The legacy `chatgpt` login name remains an alias; stored credentials and the `chatgpt` provider setting are unchanged. Use `onlybash auth logout codex` to remove that credential.
+
 ```sh
-onlybash auth login chatgpt         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json
+onlybash auth login codex         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json
 onlybash config set provider chatgpt
 onlybash restart
 ```

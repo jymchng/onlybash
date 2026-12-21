@@ -349,8 +349,8 @@ client per provider.
 
 ```sh
 onlybash auth                              # what is configured, from where (keys masked)
-onlybash auth login chatgpt                # ChatGPT subscription via OAuth
-onlybash auth login chatgpt --device-auth  # always use a device code
+onlybash auth login codex                # ChatGPT subscription via OAuth
+onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)
 onlybash auth login openrouter --key sk-…  # or pass it / pipe it on stdin
 onlybash auth logout openrouter

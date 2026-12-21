@@ -86,7 +86,7 @@ those:
 ```sh
 onlybash config set provider gw            # an Anthropic-API gateway
 onlybash -p "Remember the word PELICAN."   # conversation A, on gw
-onlybash auth login chatgpt
+onlybash auth login codex
 onlybash config set provider chatgpt && onlybash restart
 onlybash -p --resume <A's id> "Which word?"
 #  PELICAN                                 # still answered by gw
@@ -217,3 +217,7 @@ The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-flow`") has o
 Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
 
 If the event stream disconnects before a terminal event, OnlyBash reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
+
+## How much RAM does OnlyBash use?
+
+Measure the daemon and terminal separately with `ps -eo pid,comm,rss,args`; RSS is in KiB. Memory varies with session history and active work. A live sample measured about 44 MiB for the daemon and 22 MiB for a terminal (66 MiB combined). This is not a peak guarantee; summing RSS can double-count shared pages.

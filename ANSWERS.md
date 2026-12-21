@@ -293,3 +293,7 @@ routing to it was verified. Guide:
 ## 2026-12-20 — "why are you stuck."
 
 The reported turn failed with ChatGPT HTTP 429 `usage_limit_reached`, not an agent answer. Investigation also reproduced buffered transport errors being discarded, stream closure being reported as success without a terminal event, and nested ChatGPT SSE quota diagnostics reduced to `chatgpt: `. The error-feedback fix preserves those diagnostics and explains quota recovery separately from temporary rate limiting. Evidence: `internal/tui/error_feedback_test.go`, `internal/model/codex_error_feedback_test.go`, and `PROGRESS.md` P124. Full build, vet and race tests pass; PR publication is tracked in `PROGRESS.md`.
+
+## 2026-12-20 — "tell me how much ram onlybash uses"
+
+Measured live RSS with `ps -eo pid,comm,rss,args`: daemon PID 3779217 uses 45,224 KiB (44.2 MiB), current `onlybash -c` terminal PID 3779206 uses 22,700 KiB (22.2 MiB), together 66.3 MiB. Two other OnlyBash processes use 15,612 and 16,536 KiB; all four total 97.7 MiB. RSS is a point-in-time resident-memory measure; summing processes may double-count shared pages. This is not a peak-memory benchmark.

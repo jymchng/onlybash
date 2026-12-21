@@ -60,12 +60,6 @@ func RenderTodoBlock(o Options, todos []todoItem) string {
 	}
 	st := stylesFor(o)
 	var b strings.Builder
-	done := 0
-	for _, t := range todos {
-		if t.Status == "completed" {
-			done++
-		}
-	}
 	writeLine := func(style lipgloss.Style, line string) {
 		if o.Plain {
 			b.WriteString(line + "\n")
@@ -73,7 +67,6 @@ func RenderTodoBlock(o Options, todos []todoItem) string {
 			b.WriteString(style.Render(line) + "\n")
 		}
 	}
-	writeLine(st.dim, fmt.Sprintf("Todos (%d/%d)", done, len(todos)))
 	shown := todosVisible(todos, maxTodoRows)
 	for _, t := range shown {
 		glyph, label := todoGlyph(t)

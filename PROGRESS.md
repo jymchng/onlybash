@@ -1119,3 +1119,32 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Publishing workflow run `50639881515` is running for that main commit; verifying the tag, published assets and release notes before declaring release complete.
 - Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
 - CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.
+
+### 2026-12-20 — P133/P134: goal-flow mode switching, codex login, checklist label, then release
+
+- Isolated worktree `.local/worktrees/goalflow-modes`, branch `fix/goalflow-modes`, from current origin/dev (`85358d0`). Main checkout untouched.
+- Goal 1 investigation: workflow phase startup inherits a prior task's execution mode; runtime startup writes it back to the shared session mode, overwriting an explicit user change. Backend fix/regressions delegated; first subagent was provider-rate-limited before edits, replacement continuing.
+- TUI now persists the selected permission before starting a workflow (new or existing session); refusal prevents startup and is reported. Mid-turn mode update errors are surfaced instead of silently discarded. Tests cover request ordering, selected bypass mode and failure feedback.
+- Clarify/decide/summarize plan ceilings and managed setting restrictions remain intentional.
+- Owner requested final release goal P134; appended after implementation and validation. No release yet.
+- Goal 1 implemented: runtime `InheritPermissionMode` marks workflow-generated phase execution settings as fallback, not an explicit person choice; phase startup no longer overwrites shared live mode. Ordinary explicit turn choices retain their behavior.
+- Backend real-server regression PATCHes plan or bypass during a blocked implement phase, verifies next tool and later verify phase use the selected mode and session GET retains it after summarize. Runtime matrix covers inherited fallback, explicit override, plan ceilings, and managed no-auto/no-bypass restrictions.
+- PASS: targeted backend race regressions x3; backend vet/build; full TUI race tests; startup/failure TUI race regressions x3. One full backend race run failed existing remote `TestSendMessageForwardsToRemote` (queued vs started) without race reports; isolated repeat is being checked and full-suite verification remains goal 4.
+
+#### P133 goal 2: codex login command
+
+- Updated current README, installer, auth/provider errors and user guides to recommend `onlybash auth login codex`; kept historical evidence/owner request records unchanged.
+- CLI alias handling/tests delegated: codex and legacy chatgpt use the same OAuth credential, no credential-store or provider setting migration. No real account login performed.
+- Goal 2 guidance regression tests PASS under race: missing/expired auth and provider 401 errors recommend codex; starter configuration tests pass. Historical evidence remains unchanged. CLI network-free alias/OAuth tests are being finalized.
+
+#### P133 goal 3: checklist label
+
+- Removed the live checklist's `Todos (completed/total)` label and its now-unused count computation. Kept each task row, status glyph/activeForm, truncation tail and separate turn-summary count intact.
+- Checked plain and themed render output, empty lists, all three item states, >6-row active-item visibility and constrained composer height. Race-enabled focused TUI tests PASS (`TestTodo*`, `TestViewHeightBoundedWithTodoAndPaste`). Updated TUI guide/changelog; no design tokens, animation or interaction changes.
+
+### 2026-12-20 — P137: stale worktree cleanup
+
+- Fetched origin, checked each worktree for tracked/untracked changes, HEAD ancestry in current origin/dev and processes with cwd beneath it.
+- Removed 9 clean, merged, inactive worktrees without force: gf1, ub, web, onlybash-goalflow, error-feedback, execution-limits, release-0.8.126, ob-hub-agents, ob-session-id.
+- Kept main checkout; current goalflow-modes and ob-revamp have uncommitted changes. Kept onlybash-refero-dev and onlybash-refero-pr because their commits are not ancestors of dev and no merged PR evidence was found. No branches deleted, no uncommitted work discarded.
+- P138: owner explicitly requested removing the two Refero worktrees. Removed both with git worktree remove without force; retained feat/website-refero-dev-pr and feat/website-refero-redesign branches and their commits.

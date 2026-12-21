@@ -21,9 +21,10 @@ func init() { subcommands["auth"] = runAuth }
 
 const authUsage = `Usage:
   onlybash auth                          Show credentials for every provider
-  onlybash auth login chatgpt            Sign in with your ChatGPT account (OAuth): opens a
+  onlybash auth login codex              Sign in with your ChatGPT account (OAuth): opens a
                                          browser, or prints a device code on a headless machine
       --device-auth                      always use the device code
+      chatgpt                            accepted as a compatibility alias
   onlybash auth login PROVIDER           Store an API key (prompted, or --key KEY, or stdin)
   onlybash auth logout PROVIDER          Remove a stored credential
 
@@ -63,12 +64,19 @@ func runAuth(args []string, stdout, stderr io.Writer) int {
 }
 
 func canonicalProvider(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	// OAuth credentials retain their historical storage key, independently
+	// of provider aliases or overrides in the loaded settings.
+	switch name {
+	case "codex", auth.ChatGPTProvider, "chatgpt-oauth":
+		return auth.ChatGPTProvider
+	}
 	if cfg := loadedConfig(); cfg != nil {
 		if key, _, ok := cfg.LookupProvider(name); ok {
 			return key
 		}
 	}
-	return strings.ToLower(strings.TrimSpace(name))
+	return name
 }
 
 func authLogin(args []string, stdout, stderr io.Writer) int {
@@ -90,7 +98,7 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	if name == "" {
-		return usageError(stderr, "auth login PROVIDER  (e.g. chatgpt, anthropic, openai, openrouter)")
+		return usageError(stderr, "auth login PROVIDER  (e.g. codex, anthropic, openai, openrouter)")
 	}
 	name = canonicalProvider(name)
 	store := auth.NewStore(config.Home())
@@ -282,7 +290,7 @@ func authStatus(stdout, stderr io.Writer) int {
 	}
 	_ = tw.Flush()
 	if len(seen) == 0 {
-		fmt.Fprintln(stdout, "\nNo credentials yet. Try: onlybash auth login chatgpt   or   onlybash auth login anthropic")
+		fmt.Fprintln(stdout, "\nNo credentials yet. Try: onlybash auth login codex   or   onlybash auth login anthropic")
 	}
 	return exitOK
 }
