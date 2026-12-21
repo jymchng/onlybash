@@ -6,11 +6,17 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/lib/pq"
+
 	"github.com/jymchng/onlybash/internal/core"
 )
 
 // isUniqueViolation reports a Postgres unique-constraint error (23505).
 func isUniqueViolation(err error) bool {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) {
+		return pqErr.Code == "23505"
+	}
 	var coder interface{ SQLState() string }
 	return errors.As(err, &coder) && coder.SQLState() == "23505"
 }
@@ -25,7 +31,7 @@ func (p *Postgres) CreateWorkflowRun(ctx context.Context, r *core.WorkflowRun) e
 	if err != nil {
 		return fmt.Errorf("create workflow run: encode: %w", err)
 	}
-	_, err = p.pool.Exec(ctx,
+	_, err = p.db.ExecContext(ctx,
 		`INSERT INTO workflow_runs (id, session_id, workflow, state, version, created_at, data) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
 		r.ID, r.SessionID, r.Workflow, string(r.State), r.Version, r.CreatedAt, data)
 	if isUniqueViolation(err) {
@@ -40,7 +46,7 @@ func (p *Postgres) CreateWorkflowRun(ctx context.Context, r *core.WorkflowRun) e
 // GetWorkflowRun implements WorkflowStore.
 func (p *Postgres) GetWorkflowRun(ctx context.Context, id string) (*core.WorkflowRun, error) {
 	var data []byte
-	if err := p.pool.QueryRow(ctx, `SELECT data FROM workflow_runs WHERE id=$1`, id).Scan(&data); err != nil {
+	if err := p.db.QueryRowContext(ctx, `SELECT data FROM workflow_runs WHERE id=$1`, id).Scan(&data); err != nil {
 		return nil, notFoundOr("workflow run "+id, err)
 	}
 	var r core.WorkflowRun
@@ -62,7 +68,7 @@ func (p *Postgres) UpdateWorkflowRun(ctx context.Context, r *core.WorkflowRun, e
 	if err != nil {
 		return fmt.Errorf("update workflow run: encode: %w", err)
 	}
-	tag, err := p.pool.Exec(ctx,
+	tag, err := p.db.ExecContext(ctx,
 		`UPDATE workflow_runs SET state=$3, version=$4, data=$5 WHERE id=$1 AND version=$2`,
 		r.ID, expected, string(r.State), r.Version, data)
 	if isUniqueViolation(err) {
@@ -71,7 +77,7 @@ func (p *Postgres) UpdateWorkflowRun(ctx context.Context, r *core.WorkflowRun, e
 	if err != nil {
 		return fmt.Errorf("update workflow run: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if rowsAffected(tag) == 0 {
 		if _, gerr := p.GetWorkflowRun(ctx, r.ID); gerr != nil {
 			return gerr
 		}
@@ -101,7 +107,7 @@ func (p *Postgres) ListWorkflowRuns(ctx context.Context, f WorkflowRunFilter) ([
 		q += fmt.Sprintf(" AND state = ANY($%d)", len(args))
 	}
 	q += " ORDER BY created_at, id"
-	rows, err := p.pool.Query(ctx, q, args...)
+	rows, err := p.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list workflow runs: %w", err)
 	}

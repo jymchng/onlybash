@@ -10,7 +10,6 @@ import (
 	_ "github.com/charmbracelet/bubbletea"
 	_ "github.com/charmbracelet/lipgloss"
 	_ "github.com/go-chi/chi/v5"
-	_ "github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/nats-io/nats.go"
 	_ "gopkg.in/yaml.v3"
 )

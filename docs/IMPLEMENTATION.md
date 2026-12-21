@@ -58,13 +58,13 @@ func NewWorkspace(root, sessionID string) (*Workspace, error)
 
 * `Memory` is fully concurrent (one `sync.RWMutex`), deep-copies on read and
   write so callers cannot mutate stored state.
-* `Postgres` uses `pgx/v5/pgxpool`, creates its schema idempotently on open
+* `Postgres` uses `database/sql` with `github.com/lib/pq`, creates its schema idempotently on open
   (`CREATE TABLE IF NOT EXISTS ...`), and implements the same semantics.
 * `CompareAndSwapTask` must be atomic: update only where
   `state=$expected AND version=$version`, bump `version`, else `ErrConflict`.
 * `ClaimIdempotency` is atomic; a key is present at most once until its TTL.
 * `ExpireSessions` marks `offline` where `lease_expiry < now` and returns IDs.
-* `Get*` on a missing row returns `ErrNotFound` (wrap `pgx.ErrNoRows`).
+* `Get*` on a missing row returns `ErrNotFound` (wrap `sql.ErrNoRows`).
 * Tests: table-driven, `t.Parallel()`, no network. PostgreSQL tests skip unless
   `ONLYBASH_TEST_DB_URL` is set.
 
