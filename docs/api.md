@@ -33,6 +33,11 @@ POST /v1/agents
 ```
 
 An agent definition states identity and boundaries only — never a workflow.
+Every `execution` field is optional; omitted or `0` limits (`max_runtime`,
+`max_budget`, `max_tokens`, `max_turns`) mean unlimited. The only default
+bound is `max_tool_output` (`65536` bytes). See
+[configuration.md](configuration.md#limits-execution-workflow-and-safety-bounds)
+for the complete inventory.
 
 `provider` names a provider defined in the server's settings (built-in or
 custom; see [configuration.md](configuration.md)). Each task runs on its

@@ -106,10 +106,11 @@ another agent (`internal/runtime/tools_task.go`). The tool calls the injected
    **spawned on the fly**: a clone of the parent agent with the same model,
    provider, capabilities and sandbox policy, labelled `delegated=true` and
    `parent=<agent id>`.
-2. **Halved budgets.** The spawned child's execution config halves the
-   parent's, floored at safe minimums so delegation can never widen the
-   parent's blast radius: `MaxRuntimeSec/2` (floor 60), `MaxBudgetUSD/2`
-   (floor 0.5), `MaxTokens/2` (floor 200k), `MaxTurns/2` (floor 20).
+2. **Unlimited child execution.** The spawned child's execution config has no
+   run limits (`MaxTokens`, `MaxTurns`, `MaxRuntimeSec` and `MaxBudgetUSD` all
+   `0`, `Unlimited: true`); it keeps the parent's mode, per-tool output cap
+   and approval policy. See "Limits" in
+   [configuration.md](configuration.md) for all limits and bounds.
 3. **Parent linkage.** A child task is created with `ParentTaskID` set to the
    parent task, transitioned `CREATED → ACCEPTED` through
    `TaskState.TransitionTo`, and a `task.accepted` event is recorded with

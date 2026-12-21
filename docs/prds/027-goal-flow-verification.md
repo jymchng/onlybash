@@ -35,7 +35,7 @@ returning text and/or tool calls. Scripts are Go tables in
 | S3 | `append_goal` and `insert_goal(0, …)` mid-implement | ids stable; active goal unchanged; new goals run in order |
 | S4 | Controls: postpone pending, skip active, bring forward postponed, delete pending, only-unresolved postpone refused | 021 table; one receipt each; refusals evented |
 | S5 | Text-only model | retries 1..5, give-up question; Keep trying; Skip; Stop → failed; resume |
-| S6 | Busy model hitting `max_turns` | working count to 15, not idle |
+| S6 | Busy model hitting an explicitly configured `max_turns` | working count to 15, not idle (phases have no implicit cap since 2026-12-20) |
 | S7 | Person CRUD during a phase via API: add, edit, move, skip active | inbox notes; stale `If-Match` 409; phase cancelled at safe point for skip |
 | S8 | Esc / task cancel mid-phase | paused, no attempt counted; resume same phase |
 | S9 | Daemon restart mid-implement (server stopped and recreated on the same file store) | run resumes unattended; no duplicate phase task |

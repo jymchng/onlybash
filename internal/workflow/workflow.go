@@ -31,8 +31,8 @@ type PhaseSpec struct {
 	// ModeCeiling narrows the session's permission mode for this phase
 	// (empty: the session's mode).
 	ModeCeiling core.PermissionMode
-	// MaxTurns is the phase task's turn limit (0: the agent's).
-	MaxTurns int
+	// A phase never sets or overrides the task's Execution limits: the
+	// agent's (or the session's explicit) limits apply unchanged.
 	// Model overrides the session's model for this phase (empty: none).
 	Model string
 	// Tools are the phase's turn tools, fresh for each task.

@@ -247,7 +247,6 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 	spec := workflow.PhaseSpec{
 		Phase:        string(s),
 		SystemPrompt: systemPrompt(f.c.Intent, s),
-		MaxTurns:     info.maxTurns,
 		Tools:        f.tools(s),
 	}
 	if info.plan {

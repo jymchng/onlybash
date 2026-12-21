@@ -112,6 +112,9 @@ func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler
 		// As the Codex CLI does: one key per conversation keeps its turns on
 		// the same prompt cache.
 		body["prompt_cache_key"] = k
+		if r := req.Cache.retentionValue(); r != "" {
+			body["prompt_cache_retention"] = r
+		}
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]map[string]any, 0, len(req.Tools))
@@ -290,6 +293,10 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 		Usage  struct {
 			InputTokens  int64 `json:"input_tokens"`
 			OutputTokens int64 `json:"output_tokens"`
+			// input_tokens includes the cached subset, as on the Chat API.
+			InputTokensDetails struct {
+				CachedTokens int64 `json:"cached_tokens"`
+			} `json:"input_tokens_details"`
 		} `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
@@ -323,8 +330,12 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 		stop = "max_tokens"
 	}
 	return &Response{
-		Message:    Message{Role: RoleAssistant, Content: text, ToolCalls: calls},
-		Usage:      Usage{InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens},
+		Message: Message{Role: RoleAssistant, Content: text, ToolCalls: calls},
+		Usage: NormalizeUsage(Usage{
+			InputTokens:  r.Usage.InputTokens,
+			OutputTokens: r.Usage.OutputTokens,
+			CacheRead:    r.Usage.InputTokensDetails.CachedTokens,
+		}, true),
 		StopReason: stop,
 		Model:      modelName,
 	}, nil

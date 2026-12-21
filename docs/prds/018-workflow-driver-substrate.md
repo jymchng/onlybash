@@ -97,7 +97,7 @@ same internal path as `POST /v1/sessions/{id}/tasks` (no HTTP hop), with:
 | `append_system_prompt` | the workflow's stable contract + phase prompt (stable part first, for prompt caching) |
 | `execution.permission_mode` | the phase's mode, **narrowed**: `min(session mode, phase mode)` on the order `plan < manual < acceptEdits < auto < dontAsk < bypassPermissions` |
 | `model` (task model override) | per-phase override from settings, if any (026) |
-| `execution.max_turns` | the phase's turn limit (019); enforced by the meter like any `max_turns` |
+| `execution` | the agent/session execution limits, unchanged; phases set no turn cap of their own (updated 2026-12-20) |
 
 `TurnTools` cannot travel in metadata (they are Go closures), so the
 executor asks the driver for them: `Executor` gets an optional

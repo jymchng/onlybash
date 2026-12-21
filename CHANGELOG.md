@@ -21,6 +21,25 @@ the GitHub release notes.
 
 - Permission-mode changes during goal-flow persist across phase turns instead of being overwritten by inherited task settings. Workflow startup applies the selected session mode and reports failed permission updates. Read-only phase ceilings remain enforced.
 
+## [0.8.129] - 2026-12-20
+
+### Changed
+
+- **No implicit execution caps for goal-flow phases or new CLI agents** (P134).
+  - Goal-flow phases no longer impose fixed per-phase turn caps (clarify 10, decide_goals 6, implement_goal 25, verify_goal 12, summarize 4). Each phase task inherits the agent's or session's explicit `execution` limits unchanged; an unlimited agent is never cut off by the workflow.
+  - `onlybash agent create --max-budget` and `--max-runtime` now default to `0` (unlimited) instead of `$5` and `3600` seconds; `onlybash agent get` prints `0` as `unlimited`.
+  - Explicit limits remain opt-in (`execution.max_turns`/`max_tokens`/`max_budget`/`max_runtime`, `--max-turns`, `--max-budget-usd`, `ONLYBASH_MAX_TURNS`, `maxOutputTokens`, `autoCompactTokens`), and safety/resource bounds are unchanged (64 KiB per-tool result cap, command/background-shell timeouts, memory and compaction caps, 4-level delegation depth, MCP timeouts and output caps).
+  - Documented the complete limits inventory in `docs/configuration.md` and reconciled stale lifecycle, architecture, API, CLI, operations, PRD and guide references.
+
+## [0.8.128] - 2026-12-20
+
+### Added
+
+- **Extended prompt caching and wider cache-hit accounting across providers** (P133).
+  - OpenAI/Azure chat-completions and the ChatGPT Responses API send `prompt_cache_retention: "24h"` when `promptCacheTTL` is `"1h"` or the new `"24h"`; `"24h"` is also accepted in settings (`24h` maps to Anthropic's 1-hour maximum there).
+  - Cache hits are read from OpenAI (`prompt_tokens_details.cached_tokens`), DeepSeek (`prompt_cache_hit_tokens`), the Responses API (`input_tokens_details.cached_tokens`), gateways (`cache_read_input_tokens`, `cache_creation_input_tokens`, `cache_write_input_tokens`) and Anthropic; cached tokens are not billed twice.
+  - The runtime meter accumulates `cache_write_tokens` and bills them at the model's `cacheWrite` price.
+
 ## [0.8.127] - 2026-12-20
 
 ### Fixed

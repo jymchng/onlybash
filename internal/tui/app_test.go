@@ -323,6 +323,21 @@ func TestPrintBudgetPreservesAgentLimits(t *testing.T) {
 	if exec := opts.turnExecution(); exec.MaxBudgetUSD != 0 {
 		t.Fatalf("unlimited run got a budget: %+v", exec)
 	}
+	// --max-turns caps an unlimited run, and a tighter explicit agent cap wins.
+	opts.MaxTurns = 2
+	if exec := opts.turnExecution(); exec.MaxTurns != 2 {
+		t.Fatalf("print turn cap not applied: %+v", exec)
+	}
+	opts.Execution.MaxTurns = 1
+	opts.MaxTurns = 5
+	if exec := opts.turnExecution(); exec.MaxTurns != 1 {
+		t.Fatalf("did not keep the tighter agent turn cap: %+v", exec)
+	}
+	opts.Execution.MaxTurns = 0
+	opts.MaxTurns = 0
+	if exec := opts.turnExecution(); exec.MaxTurns != 0 {
+		t.Fatalf("unlimited run got a turn cap: %+v", exec)
+	}
 }
 
 func TestHelpSheetNavigation(t *testing.T) {

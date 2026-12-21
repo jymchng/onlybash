@@ -121,7 +121,8 @@ type Settings struct {
 	// PromptCaching sends prompt-caching hints to providers (default on).
 	PromptCaching *bool `json:"promptCaching,omitempty"`
 	// PromptCacheTTL is the cache lifetime where a provider lets the caller
-	// choose: "5m" (default) or "1h" (writes cost more, reads last longer).
+	// choose: "5m" (default), "1h" (writes cost more, reads last longer) or
+	// "24h" (OpenAI/Responses extended retention; Anthropic gets its 1h max).
 	PromptCacheTTL string `json:"promptCacheTTL,omitempty"`
 
 	// MCPServers configures Model Context Protocol servers, in Claude

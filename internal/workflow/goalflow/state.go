@@ -57,18 +57,18 @@ func (s State) TransitionTo(next State) (State, error) {
 	return s, fmt.Errorf("%w: %s -> %s", ErrIllegalEdge, s, next)
 }
 
-// phaseInfo is a phase's fixed specification (019 §2).
+// phaseInfo is a phase's fixed specification (019 §2). A phase imposes no
+// turn cap of its own: it uses the agent's configured limit (0 = unlimited).
 type phaseInfo struct {
-	plan     bool // narrowed to plan mode
-	maxTurns int
-	tool     string // the transition tool
-	call     string // how prompts name the call
+	plan bool   // narrowed to plan mode
+	tool string // the transition tool
+	call string // how prompts name the call
 }
 
 var phases = map[State]phaseInfo{
-	Clarify:       {plan: true, maxTurns: 10, tool: "complete_clarification", call: "complete_clarification(notes)"},
-	DecideGoals:   {plan: true, maxTurns: 6, tool: "finalize_goals", call: "finalize_goals(goals)"},
-	ImplementGoal: {maxTurns: 25, tool: "goal_implemented", call: "goal_implemented(summary, files)"},
-	VerifyGoal:    {maxTurns: 12, tool: "verify_goal", call: "verify_goal(satisfied, evidence)"},
-	Summarize:     {plan: true, maxTurns: 4, tool: "complete_workflow", call: "complete_workflow(summary, files)"},
+	Clarify:       {plan: true, tool: "complete_clarification", call: "complete_clarification(notes)"},
+	DecideGoals:   {plan: true, tool: "finalize_goals", call: "finalize_goals(goals)"},
+	ImplementGoal: {tool: "goal_implemented", call: "goal_implemented(summary, files)"},
+	VerifyGoal:    {tool: "verify_goal", call: "verify_goal(satisfied, evidence)"},
+	Summarize:     {plan: true, tool: "complete_workflow", call: "complete_workflow(summary, files)"},
 }

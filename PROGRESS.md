@@ -1,5 +1,16 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Prompt caching across providers (P133) — 2026-12-20
+
+- OpenAI/Responses extended retention: `prompt_cache_retention: "24h"` when `TTL` is `1h`/`24h` (`PromptCache.retentionValue`), new `promptCacheTTL: "24h"` accepted by config check; Anthropic maps `24h` to `1h`.
+- Usage parsing widened: OpenAI chat-completions reads DeepSeek `prompt_cache_hit_tokens`, `input_tokens_details.cached_tokens`, `cache_creation_input_tokens`/`cache_write_input_tokens`; Codex Responses reads `input_tokens_details.cached_tokens` and normalizes against input tokens.
+- Runtime `BudgetMeter` now accumulates `CacheWrite`.
+- Tests: `TestPromptCacheTTLValues`, `TestOpenAIPromptCacheRetention`, `TestOpenAIUsageCacheAccounting`, `TestCodexCacheKeyRetentionAndUsage` (`internal/model/cache_test.go`), `TestMeterAccumulatesCacheWrites` (`internal/runtime/loop_test.go`); `go build ./...`, `go vet ./...`, `go test ./internal/model ./internal/runtime ./internal/config` green.
+- Docs: `docs/configuration.md` prompt-caching table, `docs/guides/questions-answered.md`, `REQUIREMENTS.md` P133, `ANSWERS.md`.
+- PR #172 merged into `dev` after CI Verify and Model gate passed (merge `35a70b2`). Ran `scripts/changelog-cut.sh` on `dev`: [0.8.128] section cut; changelog PR #173 merged (`e168e0b`).
+- Release PR #174 (`dev` → `main`) merged (`04e448af74c15e8a135c9603530f52d1b21cc515`). CI run `50668116220` passed Verify, Model gate and Tag and publish.
+- Verified released v0.8.128: https://github.com/jymchng/onlybash/releases/tag/v0.8.128, not a draft/prerelease, 7 assets (6 platform archives plus `checksums.txt`), tag resolves to main merge `04e448a`; release notes match the [0.8.128] section. P133 complete.
+
 ## User-message background and workspace sync (P122, P123) — 2026-12-20
 
 - P122: user messages render on a dark band (`internal/tui/render.go` `RenderUserTurn`, palette `userBg` in `theme.go`); `TestRenderUserTurnBackground`; `go test ./internal/tui/`.
@@ -1120,24 +1131,37 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
 - CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.
 
-### 2026-12-20 — P133/P134: goal-flow mode switching, codex login, checklist label, then release
+### 2026-12-20 — P134: implicit execution and workflow limits audit
+
+- Found goal-flow imposed fixed per-phase `max_turns` (clarify 10, decide_goals 6, implement_goal 25, verify_goal 12, summarize 4) via `phaseInfo.maxTurns` → `PhaseSpec.MaxTurns` → `workflowHost.SubmitTask`, overriding agent execution limits and causing premature max-turn failures. Also found `onlybash agent create` defaulted `--max-budget=5` and `--max-runtime=3600`, silently adding caps the user did not request.
+- Removed `phaseInfo.maxTurns` (all five caps), `Spec()` assignment, `workflow.PhaseSpec.MaxTurns` and the server override; phases now inherit agent/session execution limits unchanged. Goal-flow attempt/give-up budgets stay as documented workflow behaviour (5 idle, 15 working, 3 continues).
+- Changed `onlybash agent create --max-budget` and `--max-runtime` defaults to `0` (unlimited), updated help and display (`formatBudget`/`formatRuntime`).
+- Preserved explicit user limits (`execution.*`, `--max-turns`, `--max-budget-usd`, `ONLYBASH_MAX_TURNS`, `maxOutputTokens`, `autoCompactTokens`, TUI tighter-cap precedence) and safety/resource bounds (64 KiB tool output, sandbox/bash timeouts, background shell 24 h / 1 MiB log, memory 16/48/8 KiB, emergency transcript guard, compaction 400k, delegation depth 4 and 64 KiB child answer, structured nudges 2, web/MCP/todo/ask limits).
+- Added regressions: `TestGoalFlowPhasePreservesExplicitExecutionLimits`, `TestGoalFlowPhaseAllowsMoreThan25Turns` (30 `list_goals` turns), CLI `TestAgentCreateDefaultsExecutionUnlimited` and `TestAgentCreateExplicitLimits`, runtime `TestEffectiveExecutionPreservesExplicitLimits`, `TestEffectiveExecutionOnlyBashMaxTurns`, `TestSafetyBoundsRemain`, TUI turn-cap precedence in `TestPrintBudgetPreservesAgentLimits`.
+- Documented the complete limits inventory in `docs/configuration.md` ("Limits: execution, workflow and safety bounds"), added the user guide entry in `docs/guides/questions-answered.md`, updated `docs/api.md`, `docs/reference.md`, `docs/AGENT_LIFECYCLE.md`, `docs/ARCHITECTURE.md`, `docs/OPERATIONS.md`, PRDs 018/019/023/026/027 and `CHANGELOG.md`.
+- Validated in the isolated worktree: `gofmt -l .` clean, `go build ./...`, `go vet ./...`, `go test -race ./... -count=1` and `make e2e` all pass.
+- Feature PR #176 (`fix/execution-limits` → `dev`) passed Model gate and Verify and was squash-merged as `256b910`. Changelog PR #177 cut `[Unreleased]` into `[0.8.129]` on `dev` (merge `03e0e43`). Release PR #178 (`dev` → `main`) passed checks and was merged as `1e9a9cc`.
+- CI run `50671971408` on main concluded success (Model gate, Verify, Tag and publish). Verified published release `v0.8.129` at https://github.com/jymchng/onlybash/releases/tag/v0.8.129 (not draft or prerelease; 7 assets: 5 platform archives, 2 Windows zips, checksums.txt; notes match the `[0.8.129]` changelog), tag resolves to main merge `1e9a9cc` and is an ancestor of `origin/main`. P134 complete.
+
+### 2026-12-20 — P135/P139: goal-flow mode switching, codex login, checklist label, then release
 
 - Isolated worktree `.local/worktrees/goalflow-modes`, branch `fix/goalflow-modes`, from current origin/dev (`85358d0`). Main checkout untouched.
+- Read-only review against current origin/dev (`d69da86`) found this branch 11 commits behind: P133 prompt caching (v0.8.128) and P134 implicit-limits fix/inventory (v0.8.129) had already shipped. Preserved the uncommitted P135 work in a commit, then merged `origin/dev`, resolving only record/guide conflicts; renumbered this work P135 (mode/codex/checklist) and P139 (release); dropped the superseded P135/P136 placeholders because P134 covers the limits goal and P133 covers the initial caching goal.
 - Goal 1 investigation: workflow phase startup inherits a prior task's execution mode; runtime startup writes it back to the shared session mode, overwriting an explicit user change. Backend fix/regressions delegated; first subagent was provider-rate-limited before edits, replacement continuing.
 - TUI now persists the selected permission before starting a workflow (new or existing session); refusal prevents startup and is reported. Mid-turn mode update errors are surfaced instead of silently discarded. Tests cover request ordering, selected bypass mode and failure feedback.
 - Clarify/decide/summarize plan ceilings and managed setting restrictions remain intentional.
-- Owner requested final release goal P134; appended after implementation and validation. No release yet.
+- Owner requested final release goal P139; appended after implementation and validation. No release yet.
 - Goal 1 implemented: runtime `InheritPermissionMode` marks workflow-generated phase execution settings as fallback, not an explicit person choice; phase startup no longer overwrites shared live mode. Ordinary explicit turn choices retain their behavior.
 - Backend real-server regression PATCHes plan or bypass during a blocked implement phase, verifies next tool and later verify phase use the selected mode and session GET retains it after summarize. Runtime matrix covers inherited fallback, explicit override, plan ceilings, and managed no-auto/no-bypass restrictions.
 - PASS: targeted backend race regressions x3; backend vet/build; full TUI race tests; startup/failure TUI race regressions x3. One full backend race run failed existing remote `TestSendMessageForwardsToRemote` (queued vs started) without race reports; isolated repeat is being checked and full-suite verification remains goal 4.
 
-#### P133 goal 2: codex login command
+#### P135 goal 2: codex login command
 
 - Updated current README, installer, auth/provider errors and user guides to recommend `onlybash auth login codex`; kept historical evidence/owner request records unchanged.
 - CLI alias handling/tests delegated: codex and legacy chatgpt use the same OAuth credential, no credential-store or provider setting migration. No real account login performed.
 - Goal 2 guidance regression tests PASS under race: missing/expired auth and provider 401 errors recommend codex; starter configuration tests pass. Historical evidence remains unchanged. CLI network-free alias/OAuth tests are being finalized.
 
-#### P133 goal 3: checklist label
+#### P135 goal 3: checklist label
 
 - Removed the live checklist's `Todos (completed/total)` label and its now-unused count computation. Kept each task row, status glyph/activeForm, truncation tail and separate turn-summary count intact.
 - Checked plain and themed render output, empty lists, all three item states, >6-row active-item visibility and constrained composer height. Race-enabled focused TUI tests PASS (`TestTodo*`, `TestViewHeightBoundedWithTodoAndPaste`). Updated TUI guide/changelog; no design tokens, animation or interaction changes.
