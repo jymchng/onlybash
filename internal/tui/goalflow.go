@@ -4,13 +4,13 @@ package tui
 // and steer it.
 //
 //	❯ /goal-flow add rate limiting to the public API
-//	  ⎿  Goal-flow started · clarify
+//	⎿  Goal-flow started · clarify
 //	◆ Clarify
 //	● …the phase turn…
-//	  ⎿  Clarification recorded
+//	⎿  Clarification recorded
 //	◆ Decide goals
-//	  ⎿  4 goals
-//	     1. Add the limiter middleware
+//	⎿  4 goals
+//	   1. Add the limiter middleware
 //	◆ Goal 1 of 4 · Implement · Add the limiter middleware
 //
 // The daemon drives the run; this terminal follows it. The run's events
@@ -548,9 +548,9 @@ func (m model) flowReply(text string, failed bool) string {
 	if failed {
 		style = m.styles.red
 	}
-	const indent = "     "
+	const indent = "   "
 	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
-	return m.styles.dim.Render("  ⎿  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
+	return m.styles.dim.Render("⎿  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
 }
 
 // flowWhere is "implement · goal 3 of 7".
@@ -975,7 +975,16 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		}
 		return strings.Join(lines, "\n"+indent)
 	}
-	sub := func(text string) string { return st.dim.Render("  ⎿  ") + wrap(text, st.dim.Render) + "\n\n" }
+	// sub rows are flush left, in line with the phase's ◆ header; their
+	// wrapped lines line up after the connector.
+	sub := func(text string) string {
+		const indent = "   "
+		lines := strings.Split(ansi.Wrap(text, max(1, width-len(indent)), ""), "\n")
+		for i, l := range lines {
+			lines[i] = st.dim.Render(l)
+		}
+		return st.dim.Render("⎿  ") + strings.Join(lines, "\n"+indent) + "\n\n"
+	}
 	header := func(text string) string {
 		return st.goal.Render("◆ ") + st.bold.Render(truncate(text, max(10, width-2))) + "\n\n"
 	}
@@ -1040,16 +1049,16 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		}[str("operation")]
 		row := strings.TrimSuffix(header(by+" · "+what), "\n")
 		if t := str("text"); t != "" && str("operation") != "move" {
-			row += st.dim.Render("  ⎿  "+truncate(t, max(10, width-6))) + "\n"
+			row += st.dim.Render("⎿  "+truncate(t, max(10, width-4))) + "\n"
 		}
 		if str("active_goal_id") != "" && str("source") == "model" {
-			row += st.dim.Render("  ⎿  the current goal continues") + "\n"
+			row += st.dim.Render("⎿  the current goal continues") + "\n"
 		}
 		return row + "\n"
 	case "goal.control_requested":
-		row := st.dim.Render("  ⎿  ") + fmt.Sprintf("%s goal %d requested · applied when this turn ends", capitalize(strings.ReplaceAll(opWord(str("operation")), "_", " ")), intOf(d["index"])+1) + "\n"
+		row := st.dim.Render("⎿  ") + fmt.Sprintf("%s goal %d requested · applied when this turn ends", capitalize(strings.ReplaceAll(opWord(str("operation")), "_", " ")), intOf(d["index"])+1) + "\n"
 		if r := str("reason"); r != "" && r != "by the person" {
-			row += st.dim.Render("     "+truncate(r, max(10, width-6))) + "\n"
+			row += st.dim.Render("   "+truncate(r, max(10, width-4))) + "\n"
 		}
 		return row + "\n"
 	case "goal.plan_mutated":

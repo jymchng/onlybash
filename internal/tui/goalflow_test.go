@@ -33,22 +33,22 @@ func TestFlowEventRows(t *testing.T) {
 		{flowEv("workflow.phase", map[string]any{"phase": "decide_goals"}), "◆ Decide goals\n\n"},
 		{flowEv("workflow.phase", map[string]any{"phase": "implement_goal", "goal_index": 0.0, "goal_count": 4.0, "goal_text": "Add the limiter middleware"}),
 			"◆ Goal 1 of 4 · Implement · Add the limiter middleware\n\n"},
-		{flowEv("workflow.transition", map[string]any{"from": "clarify", "to": "decide_goals"}), "  ⎿  Clarification recorded\n\n"},
-		{flowEv("workflow.transition", map[string]any{"from": "implement_goal", "to": "verify_goal", "files": []any{"a.go", "b.go", "c.go"}}), "  ⎿  Implemented · 3 files\n\n"},
+		{flowEv("workflow.transition", map[string]any{"from": "clarify", "to": "decide_goals"}), "⎿  Clarification recorded\n\n"},
+		{flowEv("workflow.transition", map[string]any{"from": "implement_goal", "to": "verify_goal", "files": []any{"a.go", "b.go", "c.go"}}), "⎿  Implemented · 3 files\n\n"},
 		{flowEv("workflow.transition", map[string]any{"from": "verify_goal", "to": "implement_goal", "satisfied": false, "attempt": 2.0, "evidence": "tests fail\nmore"}),
 			"  ✗ Not satisfied yet · back to implementing (attempt 2)\n     tests fail\n\n"},
 		{flowEv("workflow.transition", map[string]any{"from": "verify_goal", "to": "implement_goal", "satisfied": true}), ""},
 		{flowEv("goal.list_initialized", map[string]any{"goal_count": 2.0, "goals": []any{map[string]any{"text": "one"}, map[string]any{"text": "two"}}}),
-			"  ⎿  2 goals\n     1. one\n     2. two\n\n"},
+			"⎿  2 goals\n   1. one\n   2. two\n\n"},
 		{flowEv("goal.verified", map[string]any{"index": 0.0, "goal_count": 4.0, "attempts": 2.0}), "  ✔ Goal 1 of 4 verified (2 attempts)\n\n"},
 		{flowEv("goal.list_mutated", map[string]any{"operation": "append", "index": 4.0, "goal_count": 5.0, "source": "model", "active_goal_id": "gol_1", "text": "Benchmark"}),
-			"◆ Plan updated · goal 5 of 5, added at the end\n  ⎿  Benchmark\n  ⎿  the current goal continues\n\n"},
+			"◆ Plan updated · goal 5 of 5, added at the end\n⎿  Benchmark\n⎿  the current goal continues\n\n"},
 		{flowEv("goal.list_mutated", map[string]any{"operation": "edit", "index": 2.0, "source": "person", "text": "New text"}),
-			"◆ Plan updated by you · goal 3 edited\n  ⎿  New text\n\n"},
+			"◆ Plan updated by you · goal 3 edited\n⎿  New text\n\n"},
 		{flowEv("goal.control_requested", map[string]any{"operation": "skip", "index": 2.0, "reason": "blocked upstream"}),
-			"  ⎿  Skip goal 3 requested · applied when this turn ends\n     blocked upstream\n\n"},
-		{flowEv("goal.plan_mutated", map[string]any{"operation": "skip", "index": 2.0, "reason": "not needed"}), "  ⎿  Goal 3 skipped · «not needed»\n\n"},
-		{flowEv("goal.plan_mutated", map[string]any{"operation": "bring_forward", "index": 3.0, "reason": "by the person"}), "  ⎿  Goal 4 moved first\n\n"},
+			"⎿  Skip goal 3 requested · applied when this turn ends\n   blocked upstream\n\n"},
+		{flowEv("goal.plan_mutated", map[string]any{"operation": "skip", "index": 2.0, "reason": "not needed"}), "⎿  Goal 3 skipped · «not needed»\n\n"},
+		{flowEv("goal.plan_mutated", map[string]any{"operation": "bring_forward", "index": 3.0, "reason": "by the person"}), "⎿  Goal 4 moved first\n\n"},
 		{flowEv("workflow.phase_retry", map[string]any{"phase": "implement_goal", "kind": "idle", "count": 2.0, "limit": 5.0, "expected_tool": "goal_implemented"}),
 			"⟳ implement · retry 2 of 5 · the turn ended before goal_implemented was called\n\n"},
 		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-flow paused · rate limited · /goal-flow resume\n\n"},
@@ -67,6 +67,26 @@ func TestFlowEventRows(t *testing.T) {
 	for _, c := range cases {
 		if got := stripANSI(flowEventRow(newStyles(false), c.ev, 120, run)); got != c.want {
 			t.Errorf("themed %s: %q", c.ev.Type, got)
+		}
+	}
+}
+
+// Command replies share the flush-left connector, and wrapped lines line up
+// after it.
+func TestFlowReplyRows(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width = 80
+	if got := m.flowReply("Goal-flow started · clarify", false); got != "⎿  Goal-flow started · clarify\n\n" {
+		t.Fatalf("reply %q", got)
+	}
+	m.width = 20
+	lines := strings.Split(strings.TrimSuffix(m.flowReply("Goal-flow resumed · implement", false), "\n\n"), "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "⎿  ") {
+		t.Fatalf("narrow reply %q", lines)
+	}
+	for _, l := range lines[1:] {
+		if !strings.HasPrefix(l, "   ") {
+			t.Fatalf("continuation not aligned: %q in %q", l, lines)
 		}
 	}
 }

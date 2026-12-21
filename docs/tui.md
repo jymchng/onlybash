@@ -88,11 +88,11 @@ the terminal streams like any other; its prompt is not shown.
 
 ```text
 ❯ /goal-flow add rate limiting to the public API
-  ⎿  Goal-flow started · clarify
+⎿  Goal-flow started · clarify
 ◆ Clarify
-  ⎿  Clarification recorded
+⎿  Clarification recorded
 ◆ Decide goals
-  ⎿  3 goals
+⎿  3 goals
 ◆ Goal 1 of 3 · Implement · Add the limiter middleware
   …
 ✔ Goal-flow complete (45s · 9 phase turns) · 3 verified

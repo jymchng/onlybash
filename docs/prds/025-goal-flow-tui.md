@@ -52,17 +52,17 @@ prompt (P89).
 
 ```
 ❯ /goal-flow add rate limiting to the public API
-  ⎿  Goal-flow started · clarify
+⎿  Goal-flow started · clarify
 ◆ Clarify
 ● I have a couple of questions first…
   [ask_user_question sheet]
-  ⎿  Clarification recorded
+⎿  Clarification recorded
 ◆ Decide goals
-  ⎿  4 goals
-     1. Add the limiter middleware
-     2. Make the limits configurable
-     3. Cover the limiter with table tests
-     4. Document the limit settings
+⎿  4 goals
+   1. Add the limiter middleware
+   2. Make the limits configurable
+   3. Cover the limiter with table tests
+   4. Document the limit settings
 ◆ Goal 1 of 4 · Implement · Add the limiter middleware
 ● …
 ```
@@ -75,14 +75,14 @@ for any turn, under the header.
 
 | Event | Row |
 | --- | --- |
-| `workflow.transition` implement→verify | `  ⎿  Implemented · 3 files` (files in ctrl+o detail) |
+| `workflow.transition` implement→verify | `⎿  Implemented · 3 files` (files in ctrl+o detail) |
 | verify false | `  ✗ Not satisfied yet · back to implementing (attempt 2)` + evidence first line, dim |
 | `goal.verified` | `  ✔ Goal 1 of 4 verified (2 attempts)` |
-| `goal.list_mutated` (model) | `◆ Plan updated · goal 5 of 5, added at the end` / `  ⎿  the current goal continues` (agenthicc's row) |
+| `goal.list_mutated` (model) | `◆ Plan updated · goal 5 of 5, added at the end` / `⎿  the current goal continues` (agenthicc's row) |
 | `goal.list_mutated` (person) | `◆ Plan updated by you · …` |
-| `goal.control_requested` | `  ⎿  Skip goal 3 requested · applied when this turn ends` + reason dim |
-| `goal.plan_mutated` | `  ⎿  Goal 3 skipped · «reason»` / `postponed` / `moved first` / `deleted` |
-| `goal.*_rejected` | `  ⎿  Plan change refused · skip goal 9 (goal_id_unknown)` in the error colour, folded like other errors |
+| `goal.control_requested` | `⎿  Skip goal 3 requested · applied when this turn ends` + reason dim |
+| `goal.plan_mutated` | `⎿  Goal 3 skipped · «reason»` / `postponed` / `moved first` / `deleted` |
+| `goal.*_rejected` | `⎿  Plan change refused · skip goal 9 (goal_id_unknown)` in the error colour, folded like other errors |
 | `workflow.phase_retry` | `⟳ implement · retry 2 of 5 · the turn ended before goal_implemented was called` |
 | `workflow.paused` | `∷ Goal-flow paused · <reason> · /goal-flow resume` |
 | `workflow.gave_up` | the question sheet (023 §4); if not asked: `✗ Goal-flow stopped · <reason>` |
