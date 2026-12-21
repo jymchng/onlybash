@@ -45,6 +45,9 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
+		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
+	}
 	names := make([]string, 0, len(s.Providers))
 	for n := range s.Providers {
 		names = append(names, n)

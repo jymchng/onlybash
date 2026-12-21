@@ -3,30 +3,33 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-// openTestPostgres opens the database named by ONLYBASH_TEST_DB_URL inside a
-// private schema so tests can run in parallel. Tests skip when the variable is
-// unset.
-func openTestPostgres(t *testing.T) *Postgres {
+// testPostgresDSN returns the test database URL and a private schema created
+// for one test (dropped at cleanup), so tests run in parallel.
+func testPostgresDSN(t *testing.T) (dsn, schemaName string) {
 	t.Helper()
-	dsn := os.Getenv("ONLYBASH_TEST_DB_URL")
+	dsn = os.Getenv("ONLYBASH_TEST_DB_URL")
 	if dsn == "" {
 		t.Skip("ONLYBASH_TEST_DB_URL not set; skipping PostgreSQL tests")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	schema := "onlybash_test_" + core.NewID("")
+	schemaName = "onlybash_test_" + core.NewID("")
 	admin, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatalf("open admin connection: %v", err)
@@ -35,24 +38,44 @@ func openTestPostgres(t *testing.T) *Postgres {
 		admin.Close()
 		t.Fatalf("ping admin connection: %v", err)
 	}
-	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schemaName); err != nil {
 		admin.Close()
 		t.Fatalf("create schema: %v", err)
 	}
 	admin.Close()
+	t.Cleanup(func() {
+		admin, err := sql.Open("postgres", dsn)
+		if err != nil {
+			return
+		}
+		defer admin.Close()
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schemaName+" CASCADE")
+	})
+	return dsn, schemaName
+}
 
+// dsnInSchema points a DSN at schemaName through search_path.
+func dsnInSchema(dsn, schemaName string) string {
 	sep := "?"
 	if strings.Contains(dsn, "?") {
 		sep = "&"
 	}
-	p, err := OpenPostgres(ctx, dsn+sep+"search_path="+schema)
+	return dsn + sep + "search_path=" + schemaName
+}
+
+// openTestPostgres opens the database named by ONLYBASH_TEST_DB_URL inside a
+// private schema so tests can run in parallel. Tests skip when the variable is
+// unset.
+func openTestPostgres(t *testing.T) *Postgres {
+	t.Helper()
+	dsn, schemaName := testPostgresDSN(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	p, err := OpenPostgres(ctx, dsnInSchema(dsn, schemaName))
 	if err != nil {
 		t.Fatalf("open postgres: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = p.db.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
-		p.Close()
-	})
+	t.Cleanup(func() { p.Close() })
 	return p
 }
 
@@ -529,5 +552,207 @@ func TestPostgresPingClose(t *testing.T) {
 	p := openTestPostgres(t)
 	if err := p.Ping(context.Background()); err != nil {
 		t.Fatalf("ping: %v", err)
+	}
+}
+
+// TestPostgresPurgeReapsAgents runs S35-3 against PostgreSQL.
+func TestPostgresPurgeReapsAgents(t *testing.T) {
+	t.Parallel()
+	testPurgeReapsAgents(t, openTestPostgres(t))
+}
+
+// TestPostgresReapAgents runs S35-4 against PostgreSQL.
+func TestPostgresReapAgents(t *testing.T) {
+	t.Parallel()
+	testReapAgents(t, openTestPostgres(t))
+}
+
+// countingDriver wraps lib/pq and records every statement its connections
+// run, so S35-7 can count the statements of one reap.
+type countingDriver struct {
+	base driver.Driver
+	mu   sync.Mutex
+	got  []string
+}
+
+func (d *countingDriver) Open(name string) (driver.Conn, error) {
+	c, err := d.base.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return &countingConn{Conn: c, d: d}, nil
+}
+
+func (d *countingDriver) record(q string) {
+	d.mu.Lock()
+	d.got = append(d.got, q)
+	d.mu.Unlock()
+}
+
+func (d *countingDriver) statements() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]string(nil), d.got...)
+}
+
+func (d *countingDriver) reset() {
+	d.mu.Lock()
+	d.got = nil
+	d.mu.Unlock()
+}
+
+type countingConn struct {
+	driver.Conn
+	d *countingDriver
+}
+
+func (c *countingConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	c.d.record(q)
+	if e, ok := c.Conn.(driver.ExecerContext); ok {
+		return e.ExecContext(ctx, q, args)
+	}
+	return nil, driver.ErrSkip
+}
+
+func (c *countingConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
+	c.d.record(q)
+	if e, ok := c.Conn.(driver.QueryerContext); ok {
+		return e.QueryContext(ctx, q, args)
+	}
+	return nil, driver.ErrSkip
+}
+
+func (c *countingConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	c.d.record("BEGIN")
+	b, ok := c.Conn.(driver.ConnBeginTx)
+	if !ok {
+		return nil, driver.ErrSkip
+	}
+	tx, err := b.BeginTx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &countingTx{Tx: tx, d: c.d}, nil
+}
+
+func (c *countingConn) Ping(ctx context.Context) error {
+	if p, ok := c.Conn.(driver.Pinger); ok {
+		return p.Ping(ctx)
+	}
+	return nil
+}
+
+type countingTx struct {
+	driver.Tx
+	d *countingDriver
+}
+
+func (t *countingTx) Commit() error   { t.d.record("COMMIT"); return t.Tx.Commit() }
+func (t *countingTx) Rollback() error { t.d.record("ROLLBACK"); return t.Tx.Rollback() }
+
+var countingDriverSeq atomic.Int64
+
+// newCountingDriver registers a fresh counting driver and returns its name.
+func newCountingDriver() (string, *countingDriver) {
+	d := &countingDriver{base: &pq.Driver{}}
+	name := fmt.Sprintf("postgres-counting-%d", countingDriverSeq.Add(1))
+	sql.Register(name, d)
+	return name, d
+}
+
+// TestPostgresReapUsesIndexAndOneTransaction is S35-7: the reference check
+// uses the new sessions(agent_id) index, and one reap is BEGIN, one DELETE and
+// COMMIT.
+func TestPostgresReapUsesIndexAndOneTransaction(t *testing.T) {
+	t.Parallel()
+	dsn, schemaName := testPostgresDSN(t)
+	driverName, counter := newCountingDriver()
+	db, err := sql.Open(driverName, dsnInSchema(dsn, schemaName))
+	if err != nil {
+		t.Fatalf("open counting postgres: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ctx := context.Background()
+	if _, err := db.ExecContext(ctx, schema); err != nil {
+		t.Fatalf("create schema: %v", err)
+	}
+	p := &Postgres{db: db}
+
+	now := time.Now().UTC()
+	old := now.Add(-30 * 24 * time.Hour)
+	for _, a := range []*core.Agent{
+		{ID: "agt_reap", Labels: map[string]string{"auto": "true"}, CreatedAt: old},
+		{ID: "agt_keep", Labels: map[string]string{"auto": "true"}, CreatedAt: old},
+		{ID: "agt_hand", CreatedAt: old},
+	} {
+		if err := p.CreateAgent(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.CreateSession(ctx, &core.Session{ID: "ses_keep", AgentID: "agt_keep", CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	counter.reset()
+	ids, err := p.ReapAgents(ctx, AgentReapOptions{Before: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertIDs(t, ids, []string{"agt_reap"})
+
+	var begins, commits, deletes int
+	for _, q := range counter.statements() {
+		q = strings.TrimSpace(q)
+		switch {
+		case q == "BEGIN":
+			begins++
+		case q == "COMMIT":
+			commits++
+		case strings.HasPrefix(strings.ToUpper(q), "DELETE"):
+			deletes++
+		default:
+			t.Errorf("unexpected statement %q", q)
+		}
+	}
+	if begins != 1 || commits != 1 || deletes != 1 {
+		t.Fatalf("reap statements: %d BEGIN, %d DELETE, %d COMMIT; want one each", begins, deletes, commits)
+	}
+
+	// The index exists and serves the reference lookup.
+	var index string
+	if err := db.QueryRowContext(ctx,
+		`SELECT indexname FROM pg_indexes
+		 WHERE schemaname = current_schema() AND tablename = 'sessions' AND indexname = 'sessions_agent_idx'`).Scan(&index); err != nil {
+		t.Fatalf("sessions_agent_idx missing: %v", err)
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := tx.QueryContext(ctx, `EXPLAIN SELECT a.id FROM agents a WHERE `+reapAgentsWhere, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plan []string
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, line)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(plan, "\n")
+	for _, want := range []string{"sessions_agent_idx", "tasks_agent_idx"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("reference check does not use %s:\n%s", want, got)
+		}
 	}
 }

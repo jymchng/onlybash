@@ -164,6 +164,7 @@ them and skips them):
 
 ```sql
 CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_agent_idx ON sessions (agent_id);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
 ```
 
@@ -197,3 +198,23 @@ on timing. Before/after numbers: `evidence/158` (baseline) and `evidence/163`.
 Closed sessions leave their workspace on disk for inspection. Reclaim space with
 a periodic job that removes `$ONLYBASH_DATA_DIR/sessions/<id>` for sessions that are
 `stopped` and older than your retention window.
+
+**Agent records.** `onlybash run`, `chat`, `task submit`, the subagent
+delegator and `spawn_session` label the agents they create (`auto=true`,
+`auto_kind=cli|subagent|spawn`, and `created_by` for the session-scoped
+ones). These records used to accumulate forever. Now:
+
+* Purging a session (`DELETE /v1/sessions/{id}`, `onlybash rm`) also deletes the
+  auto-created agents that session owned when no remaining session, task or
+  approval references them.
+* A reaper runs when a server or the per-user daemon starts and every 24 h. It
+  deletes unreferenced auto agents older than `agentRetentionDays` (settings,
+  default 7; `-1` keeps them forever, `0` deletes as soon as one is
+  unreferenced) and logs how many it deleted. Hand-made agents, and agents a
+  session or task still references, are never deleted.
+* `onlybash agent list` hides auto agents; `onlybash agent list --all` shows
+  them. `GET /v1/agents?auto=false` does the same for API clients.
+
+With a large database the reaper's reference check uses
+`sessions_agent_idx`; create it concurrently in a maintenance window as
+described under "Schema upgrades".

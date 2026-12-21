@@ -706,6 +706,162 @@ func TestMemoryInvalidArguments(t *testing.T) {
 	}
 }
 
+// testPurgeReapsAgents is S35-3: purging a child session deletes its
+// auto-created agent when nothing references it, keeps one another session or
+// task still references, and never deletes an unlabeled agent.
+func testPurgeReapsAgents(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	auto := func(id, kind, createdBy string) *core.Agent {
+		return &core.Agent{ID: id, Labels: map[string]string{"auto": "true", "auto_kind": kind, "created_by": createdBy}, CreatedAt: base}
+	}
+	for _, a := range []*core.Agent{
+		auto("agt_owned", "subagent", "ses_child"),
+		auto("agt_shared", "subagent", "ses_child"),
+		auto("agt_task_ref", "spawn", "ses_child"),
+		{ID: "agt_hand", CreatedAt: base},
+	} {
+		if err := st.CreateAgent(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, s := range []*core.Session{
+		{ID: "ses_child", AgentID: "agt_owned", CreatedAt: base},
+		{ID: "ses_other", AgentID: "agt_shared", CreatedAt: base},
+	} {
+		if err := st.CreateSession(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, task := range []*core.Task{
+		{ID: "tsk_child", AgentID: "agt_owned", SessionID: "ses_child", CreatedAt: base},
+		{ID: "tsk_other", AgentID: "agt_task_ref", SessionID: "ses_other", CreatedAt: base},
+	} {
+		if err := st.CreateTask(ctx, task); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := st.PurgeSession(ctx, "ses_child"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.GetAgent(ctx, "agt_owned"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("owned auto agent after purge = %v, want ErrNotFound", err)
+	}
+	for _, keep := range []string{"agt_shared", "agt_task_ref", "agt_hand"} {
+		if _, err := st.GetAgent(ctx, keep); err != nil {
+			t.Fatalf("%s after purge = %v, want kept", keep, err)
+		}
+	}
+}
+
+// TestMemoryPurgeReapsAgents runs S35-3 against the in-memory store.
+func TestMemoryPurgeReapsAgents(t *testing.T) {
+	t.Parallel()
+	testPurgeReapsAgents(t, NewMemory())
+}
+
+// testReapAgents is S35-4: the reaper deletes old unreferenced auto agents,
+// keeps referenced and unlabeled ones, and honours the retention window and
+// the created_by scope.
+func testReapAgents(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	old := now.Add(-10 * 24 * time.Hour)
+	young := now.Add(-24 * time.Hour)
+	mk := func(id string, labels map[string]string, at time.Time) *core.Agent {
+		return &core.Agent{ID: id, Labels: labels, CreatedAt: at}
+	}
+	for _, a := range []*core.Agent{
+		mk("agt_old", map[string]string{"auto": "true", "auto_kind": "cli"}, old),
+		mk("agt_old_ref", map[string]string{"auto": "true", "auto_kind": "subagent", "created_by": "ses_keep"}, old),
+		mk("agt_young", map[string]string{"auto": "true", "auto_kind": "cli"}, young),
+		mk("agt_hand", nil, old),
+		mk("agt_other_owner", map[string]string{"auto": "true", "auto_kind": "spawn", "created_by": "ses_x"}, old),
+	} {
+		if err := st.CreateAgent(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.CreateSession(ctx, &core.Session{ID: "ses_keep", AgentID: "agt_old_ref", CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	cutoff, ok := AgentRetentionCutoff(7, now)
+	if !ok {
+		t.Fatal("7 days must enable the reaper")
+	}
+	want := []string{"agt_old", "agt_other_owner"}
+
+	// A dry run reports without deleting.
+	got, err := st.ReapAgents(ctx, AgentReapOptions{Before: cutoff, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertIDs(t, got, want)
+	for _, id := range want {
+		if _, err := st.GetAgent(ctx, id); err != nil {
+			t.Fatalf("dry run deleted %s: %v", id, err)
+		}
+	}
+
+	got, err = st.ReapAgents(ctx, AgentReapOptions{Before: cutoff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertIDs(t, got, want)
+	for _, id := range want {
+		if _, err := st.GetAgent(ctx, id); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s after reap = %v, want ErrNotFound", id, err)
+		}
+	}
+	for _, keep := range []string{"agt_old_ref", "agt_young", "agt_hand"} {
+		if _, err := st.GetAgent(ctx, keep); err != nil {
+			t.Fatalf("%s after reap = %v, want kept", keep, err)
+		}
+	}
+
+	// The created_by scope limits a reap to one owner's agents.
+	if err := st.CreateAgent(ctx, mk("agt_old2", map[string]string{"auto": "true", "auto_kind": "cli", "created_by": "ses_y"}, old)); err != nil {
+		t.Fatal(err)
+	}
+	got, err = st.ReapAgents(ctx, AgentReapOptions{CreatedBy: []string{"ses_y"}, Before: cutoff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertIDs(t, got, []string{"agt_old2"})
+	if _, err := st.GetAgent(ctx, "agt_young"); err != nil {
+		t.Fatalf("unscoped agent deleted by a scoped reap: %v", err)
+	}
+
+	// Zero days deletes as soon as an auto agent is unreferenced.
+	cutoff0, ok := AgentRetentionCutoff(0, now)
+	if !ok || !cutoff0.Equal(now) {
+		t.Fatalf("0 days cutoff = %v, %v", cutoff0, ok)
+	}
+	got, err = st.ReapAgents(ctx, AgentReapOptions{Before: cutoff0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertIDs(t, got, []string{"agt_young"})
+	if _, err := st.GetAgent(ctx, "agt_old_ref"); err != nil {
+		t.Fatalf("referenced agent deleted: %v", err)
+	}
+
+	// -1 disables the reaper.
+	if _, ok := AgentRetentionCutoff(-1, now); ok {
+		t.Fatal("-1 must disable the reaper")
+	}
+}
+
+// TestMemoryReapAgents runs S35-4 against the in-memory store.
+func TestMemoryReapAgents(t *testing.T) {
+	t.Parallel()
+	testReapAgents(t, NewMemory())
+}
+
 func assertIDs(t *testing.T, got, want []string) {
 	t.Helper()
 	if len(got) != len(want) {

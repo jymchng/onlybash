@@ -44,6 +44,33 @@ type AgentFilter struct {
 	Limit      int
 }
 
+// AgentReapOptions selects the auto-created agents a reap may delete
+// (PRD-035). Only agents labelled auto=true are ever candidates: hand-made
+// agents are never reaped.
+type AgentReapOptions struct {
+	// CreatedBy limits the reap to agents whose created_by label is one of
+	// these session ids. PurgeSession passes the sessions it removed so a
+	// purge only touches the agents those sessions owned. Empty means any
+	// auto agent.
+	CreatedBy []string
+	// Before deletes only agents created before it. Zero means no age
+	// limit.
+	Before time.Time
+	// DryRun reports the agents that would be deleted without deleting
+	// them.
+	DryRun bool
+}
+
+// AgentRetentionCutoff is the creation-time bound for a retention window in
+// days: -1 disables the reaper (ok=false), 0 reaps any unreferenced agent, and
+// n keeps agents younger than n days.
+func AgentRetentionCutoff(days int, now time.Time) (before time.Time, ok bool) {
+	if days < 0 {
+		return time.Time{}, false
+	}
+	return now.Add(-time.Duration(days) * 24 * time.Hour), true
+}
+
 // TaskFilter narrows task listing.
 type TaskFilter struct {
 	AgentID   string
@@ -108,6 +135,10 @@ type AgentStore interface {
 	UpdateAgent(ctx context.Context, a *core.Agent, expectedVersion int64) error
 	DeleteAgent(ctx context.Context, id string) error
 	ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, error)
+	// ReapAgents deletes auto-created agents that no session, task or
+	// approval references, returning their ids (oldest first). It is the
+	// periodic reaper and the agent half of a session purge (PRD-035).
+	ReapAgents(ctx context.Context, opts AgentReapOptions) ([]string, error)
 }
 
 // SessionStore manages session registrations and leases.
@@ -118,9 +149,11 @@ type SessionStore interface {
 	HeartbeatSession(ctx context.Context, id string, at time.Time, leaseTTL time.Duration) error
 	DeleteSession(ctx context.Context, id string) error
 	// PurgeSession deletes a session completely: its record, its tasks and
-	// their subagent tasks (with those subagents' sessions), and every
-	// event, artifact, checkpoint and approval of them. It returns the
-	// session ids removed, or ErrNotFound when nothing belonged to id.
+	// their subagent tasks (with those subagents' sessions), every event,
+	// artifact, checkpoint and approval of them, and the auto-created agents
+	// those sessions owned that nothing else references (PRD-035). It
+	// returns the session ids removed, or ErrNotFound when nothing belonged
+	// to id.
 	PurgeSession(ctx context.Context, id string) ([]string, error)
 	ListSessions(ctx context.Context, f SessionFilter) ([]*core.Session, error)
 	// ExpireSessions marks sessions whose lease elapsed as offline, returning

@@ -186,7 +186,7 @@ func resolveAttachment(ctx context.Context, c *client.Client, query string) (*co
 			return session, nil
 		}
 	}
-	agents, err := c.ListAgents(ctx, nil)
+	agents, err := c.ListAgents(ctx, client.AgentListFilter{})
 	if err != nil {
 		return nil, err
 	}

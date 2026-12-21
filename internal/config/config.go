@@ -42,6 +42,10 @@ type Config struct {
 	// DaemonIdle stops the per-user daemon after this long without a
 	// client or a running task; 0 means never.
 	DaemonIdle time.Duration
+	// AgentRetentionDays is settings agentRetentionDays: the reaper deletes
+	// unreferenced auto-created agents older than this (default 7, -1
+	// disables it, 0 deletes as soon as unreferenced).
+	AgentRetentionDays int
 
 	// SettingsFiles lists the settings files that exist, lowest precedence
 	// first; EnvApplied names variables set from their "env" blocks.
@@ -130,6 +134,7 @@ func Load() (*Config, error) {
 	default:
 		c.DaemonIdle = time.Duration(idle) * time.Minute
 	}
+	c.AgentRetentionDays = st.AgentRetention()
 
 	c.settings = st
 	if err := c.resolveProvider(); err != nil {

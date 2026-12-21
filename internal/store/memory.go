@@ -363,6 +363,71 @@ func (m *Memory) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, 
 	return limitAgents(out, f.Limit), nil
 }
 
+// ReapAgents implements AgentStore: it deletes auto-created agents that no
+// session, task or approval references (PRD-035).
+func (m *Memory) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.reapAgentsLocked(opts), nil
+}
+
+// reapAgentsLocked deletes (or, with DryRun, reports) unreferenced auto
+// agents. Hold mu: the reference check and the delete are one critical
+// section, so a concurrently created session cannot be orphaned.
+func (m *Memory) reapAgentsLocked(opts AgentReapOptions) []string {
+	if len(m.agents) == 0 {
+		return nil
+	}
+	createdBy := make(map[string]bool, len(opts.CreatedBy))
+	for _, id := range opts.CreatedBy {
+		createdBy[id] = true
+	}
+	referenced := make(map[string]bool, len(m.sessions)+len(m.tasks))
+	for _, s := range m.sessions {
+		if s.AgentID != "" {
+			referenced[s.AgentID] = true
+		}
+	}
+	for _, t := range m.tasks {
+		if t.AgentID != "" {
+			referenced[t.AgentID] = true
+		}
+	}
+	for _, a := range m.approvals {
+		if t := m.tasks[a.TaskID]; t != nil && t.AgentID != "" {
+			referenced[t.AgentID] = true
+		}
+		if s := m.sessions[a.SessionID]; s != nil && s.AgentID != "" {
+			referenced[s.AgentID] = true
+		}
+	}
+	var out []string
+	for id, a := range m.agents {
+		if a.Labels["auto"] != "true" {
+			continue // hand-made agents are never reaped
+		}
+		if len(createdBy) > 0 && !createdBy[a.Labels["created_by"]] {
+			continue
+		}
+		if !opts.Before.IsZero() && !a.CreatedAt.Before(opts.Before) {
+			continue
+		}
+		if referenced[id] {
+			continue
+		}
+		out = append(out, id)
+		if !opts.DryRun {
+			delete(m.agents, id)
+			m.invalidateEncodeLocked('a', id)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // CreateSession stores a new session. A duplicate ID returns ErrConflict.
 func (m *Memory) CreateSession(ctx context.Context, s *core.Session) error {
 	if err := ctx.Err(); err != nil {
@@ -539,6 +604,9 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			_ = m.logs.Delete(sid)
 		}
 	}
+	// The sessions' own auto-created agents go with them, unless something
+	// that remains still references them (PRD-035).
+	m.reapAgentsLocked(AgentReapOptions{CreatedBy: removed})
 	sort.Strings(removed)
 	return removed, nil
 }

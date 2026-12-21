@@ -171,14 +171,15 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		workspace, wtPath = w.Dir, w.Path
 	}
 
-	agent, err := sp.newAgent(ctx, req.Model)
+	sessID := core.NewID(core.PrefixSession)
+	agent, err := sp.newAgent(ctx, req.Model, sessID)
 	if err != nil {
 		return nil, err
 	}
 	name := strings.TrimSpace(req.Name)
 	origin := how.origin
 	origin.At = core.Now()
-	sess, err := sp.newSession(ctx, agent, workspace, name, &origin)
+	sess, err := sp.newSession(ctx, agent, workspace, name, &origin, sessID)
 	if err != nil {
 		return nil, err
 	}
@@ -248,8 +249,9 @@ func (sp *spawner) resolveDir(dir string) (string, error) {
 
 // newAgent is the spawned session's own agent, as `onlybash --bg` creates
 // one: the daemon's default provider and model unless the call names a
-// model ("model" or "provider/model").
-func (sp *spawner) newAgent(ctx context.Context, modelRef string) (*core.Agent, error) {
+// model ("model" or "provider/model"). createdBy is the session it is created
+// for, so purging that session can delete the agent (PRD-035).
+func (sp *spawner) newAgent(ctx context.Context, modelRef, createdBy string) (*core.Agent, error) {
 	s := sp.exec.srv
 	provider, modelName := "", strings.TrimSpace(modelRef)
 	if s.Config != nil {
@@ -271,6 +273,7 @@ func (sp *spawner) newAgent(ctx context.Context, modelRef string) (*core.Agent, 
 		Provider:  provider,
 		Runtime:   core.RuntimeFreehand,
 		Execution: core.DefaultExecutionConfig(),
+		Labels:    map[string]string{"auto": "true", "auto_kind": "spawn", "created_by": createdBy},
 		Version:   1,
 		CreatedAt: now,
 		UpdatedAt: now,
@@ -283,7 +286,7 @@ func (sp *spawner) newAgent(ctx context.Context, modelRef string) (*core.Agent, 
 
 // newSession creates the background project session, as POST
 // /v1/agents/{id}/sessions and PATCH background do for `onlybash --bg`.
-func (sp *spawner) newSession(ctx context.Context, agent *core.Agent, workspace, title string, origin *core.SpawnOrigin) (*core.Session, error) {
+func (sp *spawner) newSession(ctx context.Context, agent *core.Agent, workspace, title string, origin *core.SpawnOrigin, id string) (*core.Session, error) {
 	s := sp.exec.srv
 	now := core.Now()
 	machine, transport, ttl := "machine-local", "memory", 30*time.Second
@@ -294,7 +297,7 @@ func (sp *spawner) newSession(ctx context.Context, agent *core.Agent, workspace,
 		}
 	}
 	sess := &core.Session{
-		ID:         core.NewID(core.PrefixSession),
+		ID:         id,
 		AgentID:    agent.ID,
 		Background: true,
 		Title:      title,

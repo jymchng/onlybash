@@ -552,6 +552,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	if err := e.srv.Store.CreateSession(ctx, sess); err != nil {
 		return nil, fmt.Errorf("create session: %w", err)
 	}
+	e.stampAgentOwner(ctx, agent, sess.ID)
 	if e.onChange != nil {
 		e.onChange(api.Notification{Type: "session.changed", SessionID: sess.ID, AgentID: sess.AgentID})
 	}
@@ -567,6 +568,29 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 		return nil, fmt.Errorf("attach session: %w", err)
 	}
 	return sess, nil
+}
+
+// stampAgentOwner records the session that owns a session-scoped auto agent
+// (a subagent's or spawned one's), so purging that session can delete the
+// agent once nothing references it (PRD-035). CLI agents are shared across
+// runs and stay unowned.
+func (e *Executor) stampAgentOwner(ctx context.Context, agent *core.Agent, sessionID string) {
+	if agent == nil || sessionID == "" || agent.Labels["auto"] != "true" || agent.Labels["auto_kind"] == "cli" {
+		return
+	}
+	cur, err := e.srv.Store.GetAgent(ctx, agent.ID)
+	if err != nil || cur.Labels["created_by"] != "" {
+		return
+	}
+	labels := make(map[string]string, len(cur.Labels)+1)
+	for k, v := range cur.Labels {
+		labels[k] = v
+	}
+	labels["created_by"] = sessionID
+	cur.Labels = labels
+	if err := e.srv.Store.UpdateAgent(ctx, cur, cur.Version); err != nil {
+		slog.Debug("record agent owner", "agent_id", agent.ID, "session_id", sessionID, "err", err)
+	}
 }
 
 func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {

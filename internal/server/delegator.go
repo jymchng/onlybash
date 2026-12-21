@@ -264,7 +264,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		Capabilities: parent.Capabilities,
 		Execution:    childExecution(parent.Execution, input),
 		Sandbox:      parent.Sandbox,
-		Labels:       map[string]string{"delegated": "true", "parent": parent.ID},
+		Labels:       map[string]string{"delegated": "true", "parent": parent.ID, "auto": "true", "auto_kind": "subagent"},
 		Version:      1,
 		CreatedAt:    core.Now(),
 		UpdatedAt:    core.Now(),

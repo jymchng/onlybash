@@ -50,6 +50,7 @@ func runServer(args []string) error {
 		return err
 	}
 	defer srv.Close()
+	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
 
 	slog.Info("onlybash server listening",
 		"addr", cfg.APIAddr,
@@ -109,6 +110,7 @@ func runDaemon() error {
 		return err
 	}
 	defer srv.Close()
+	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
