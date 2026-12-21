@@ -207,9 +207,9 @@ Yes, through the cluster fabric (PRD-014), when the servers share one Postgres a
 
 A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. The other machine starts the session. It shows here as `<machine>:<id>`, and its finished turns come back as notices. `send_message` and `session_status` (status, stop, latest output) work on it. Every envelope is signed and verified, and envelopes that are unsigned, badly signed or from an unknown machine are dropped. A replayed envelope does nothing. On NATS, a server without keys does not act on its inbox at all. Setup and key rotation: `docs/configuration.md` ("Cluster fabric") and `docs/OPERATIONS.md` ("Cluster fabric keys").
 
-## How do I follow a goal-flow wave's progress?
+## How do I follow a goal-max wave's progress?
 
-The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-flow`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-flow` in the API and TUI) is merged; its live run is in `evidence/goal-flow-wave3/`. To use goal-flow itself, see "Goal-flow" in `docs/tui.md`.
+The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-max`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-max` in the API and TUI) is merged; its live run is in `evidence/goal-max-wave3/`. To use goal-max itself, see "Goal-max" in `docs/tui.md`.
 
 ## Why does a turn look stuck when the provider has failed?
 
@@ -233,24 +233,24 @@ To make the cache live longer, set `promptCacheTTL` in `~/.onlybash/settings.jso
 
 `"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape (streamed and whole-body) are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").
 
-## What limits does OnlyBash impose on a run or a goal-flow phase?
+## What limits does OnlyBash impose on a run or a goal-max phase?
 
 By default, none on tokens, cost, turns or wall time: a run is unlimited
 unless you configure `execution.max_turns`, `max_tokens`, `max_budget` or
 `max_runtime` on the agent/task, or pass `--max-turns` / `--max-budget-usd`
 in print mode, or set `ONLYBASH_MAX_TURNS`. `onlybash agent create` defaults
-`--max-budget` and `--max-runtime` to `0` (unlimited). Goal-flow phases have
+`--max-budget` and `--max-runtime` to `0` (unlimited). Goal-max phases have
 no fixed turn caps; each phase task uses the agent's/session's execution
 limits unchanged. The remaining safety bounds — the 64 KiB per-tool result
 cap, command timeouts, memory/compaction limits, 4-level delegation depth,
 MCP timeouts and output caps — are documented in "Limits" in
-`docs/configuration.md`. Goal-flow's 5 idle attempts (15 working attempts),
+`docs/configuration.md`. Goal-max's 5 idle attempts (15 working attempts),
 3 continues and 15-minute give-up question are workflow behaviour, not run
 turn limits.
 
-## How do I change permission mode while `/goal-flow` is running?
+## How do I change permission mode while `/goal-max` is running?
 
-Press Shift+Tab to select the session's mode; it also works while the Goals tab or a phase's question dialog is open. A change made during an active goal-flow applies at the running phase's next tool call — including the clarify, goal-decision and summary phases, where it overrides their default plan-mode ceiling — and persists across later phase turns instead of being reset by a phase task's older execution settings. A mode selected before the flow starts still respects those read-only phase ceilings for that run. Managed settings restrictions still apply, and a refused permission update is shown as an error.
+Press Shift+Tab to select the session's mode; it also works while the Goals tab or a phase's question dialog is open. A change made during an active goal-max applies at the running phase's next tool call — including the clarify, goal-decision and summary phases, where it overrides their default plan-mode ceiling — and persists across later phase turns instead of being reset by a phase task's older execution settings. A mode selected before the flow starts still respects those read-only phase ceilings for that run. Managed settings restrictions still apply, and a refused permission update is shown as an error.
 
 ## How do I sign in with my ChatGPT subscription?
 

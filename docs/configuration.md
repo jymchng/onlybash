@@ -623,7 +623,7 @@ long is compacted and retried either way.
 ## Limits: execution, workflow and safety bounds
 
 OnlyBash imposes **no implicit run budget**. A task's tokens, cost, turns
-and wall time are unlimited unless you configure a limit, and goal-flow
+and wall time are unlimited unless you configure a limit, and goal-max
 phases no longer impose their own per-phase turn caps. Explicit limits and
 the safety/resource bounds below remain in force.
 
@@ -670,7 +670,7 @@ retried at the model's limit, and later requests remember it
 
 ### Workflow limits
 
-Goal-flow phases have **no turn cap of their own**. A phase task receives the
+Goal-max phases have **no turn cap of their own**. A phase task receives the
 agent's (or session's explicit) execution config unchanged. The workflow
 driver does have deliberate behaviour limits for progress, not run caps:
 

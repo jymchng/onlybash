@@ -146,7 +146,7 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.question
 	key := msg.String()
 	if key == "shift+tab" {
-		// Keep the footer's permission cycle reachable while a goal-flow
+		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
 		return m.cyclePermission()
 	}

@@ -54,7 +54,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.info
 	if msg.String() == "shift+tab" {
 		// The footer's permission cycle stays available while a sheet is
-		// open, including the goal-flow Goals tab.
+		// open, including the goal-max Goals tab.
 		return m.cyclePermission()
 	}
 	if s.tabs[s.tab] == "Goals" {
@@ -99,7 +99,7 @@ func (m model) renderInfoSheet(width int) string {
 	if len(s.tabs) == 1 {
 		title := s.tabs[0]
 		if title == "Goals" {
-			title = "Goal-flow"
+			title = "Goal-max"
 		}
 		if title == "Goal" && m.goal != nil {
 			b.WriteString("  " + st.bold.Render("Goal "+m.goal.status()) + "\n")

@@ -647,7 +647,7 @@ type footerState struct {
 	Manage bool
 	// EscToStop replaces "esc to interrupt" while viewing a live agent.
 	EscToStop bool
-	// FlowPauses: the running turn is a goal-flow phase, which esc pauses.
+	// FlowPauses: the running turn is a goal-max phase, which esc pauses.
 	FlowPauses bool
 	// Hint, when set, replaces the status line (agent panel focus).
 	Hint string
@@ -756,7 +756,7 @@ func footerStatusText(fs footerState) string {
 	case fs.EscToStop:
 		parts = append(parts, "esc to stop")
 	case fs.Running && fs.FlowPauses:
-		parts = append(parts, "esc to interrupt · goal-flow pauses")
+		parts = append(parts, "esc to interrupt · goal-max pauses")
 	case fs.Running:
 		parts = append(parts, "esc to interrupt")
 	}

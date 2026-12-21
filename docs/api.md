@@ -248,9 +248,9 @@ that set the goal). It stores the goal once with `PUT`, then reports
 progress with `PATCH`, and before each check reads the session: a goal gone
 or replaced there means another terminal cleared it, and the loop stops.
 
-## Workflow runs (`/goal-flow`)
+## Workflow runs (`/goal-max`)
 
-PRD-024. Goal-flow is no longer behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW`
+PRD-024. Goal-max is no longer behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW`
 (the variable is gone). A session without a run sees no phase tool, phase
 prompt or workflow event.
 
@@ -520,7 +520,7 @@ Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,
 `--append-system-prompt`).
 
-Workflow phase tasks (goal-flow, PRD-018) carry the read-only
+Workflow phase tasks (goal-max, PRD-018) carry the read-only
 labels `workflow_run_id` (`wfr_…`), `workflow_phase` (e.g. `implement_goal`)
 and `workflow_attempt` (1-based) in their metadata, which clients may show.
 They also carry `append_system_prompt` (the workflow's contract and phase
@@ -535,7 +535,7 @@ A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
-`created_at`, `updated_at` and `finished_at`. See *Workflow runs (`/goal-flow`)* for the routes.
+`created_at`, `updated_at` and `finished_at`. See *Workflow runs (`/goal-max`)* for the routes.
 
 `task.completed` carries `ended_by_tool` when a workflow's turn-ending tool
 (for example `verify_goal`) completed the run.

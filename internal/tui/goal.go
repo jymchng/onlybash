@@ -116,7 +116,7 @@ func (m *model) goalCommand(args string) tea.Cmd {
 		return nil
 	}
 	if m.flow.active() {
-		m.history = append(m.history, command, reply(fmt.Sprintf("A goal-flow is running on this session (%s); /goal-flow cancel first, then /goal", m.flowWhere())))
+		m.history = append(m.history, command, reply(fmt.Sprintf("A goal-max is running on this session (%s); /goal-max cancel first, then /goal", m.flowWhere())))
 		return nil
 	}
 	m.mainRemote = nil // replaced: its driver stops at its next check

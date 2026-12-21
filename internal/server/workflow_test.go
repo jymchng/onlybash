@@ -268,7 +268,7 @@ func (f *flowServer) answer(t *testing.T, runID, answer string) {
 		if n := len(r.PhaseTasks); n > 0 {
 			aprs, _ := f.st.ListApprovals(ctx, r.PhaseTasks[n-1], string(core.ApprovalPending))
 			for _, a := range aprs {
-				if a.Kind == core.ApprovalKindQuestion && len(a.Questions) == 1 && a.Questions[0].Header == "Goal-flow" {
+				if a.Kind == core.ApprovalKindQuestion && len(a.Questions) == 1 && a.Questions[0].Header == "Goal-max" {
 					if err := f.st.AnswerApproval(ctx, a.ID, map[string]string{a.Questions[0].Question: answer}, "test", core.Now()); err != nil {
 						t.Fatal(err)
 					}

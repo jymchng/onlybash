@@ -379,7 +379,7 @@ func (f *Flow) giveUp() (workflow.Verdict, error) {
 		opts = append(opts, core.QuestionOption{Label: GiveUpSkip, Description: "mark it skipped and go on"})
 	}
 	opts = append(opts, core.QuestionOption{Label: GiveUpStop, Description: "pause it; resume later"})
-	q := &core.Question{Header: "Goal-flow", Question: "goal-flow: " + reason + ". What should it do?", Options: opts}
+	q := &core.Question{Header: "Goal-max", Question: "goal-max: " + reason + ". What should it do?", Options: opts}
 	return workflow.Verdict{Ask: q}, f.saved()
 }
 

@@ -1,23 +1,23 @@
 package tui
 
-// /goal-flow (PRD-025): start a goal-flow run on this session, follow it,
+// /goal-max (PRD-025): start a goal-max run on this session, follow it,
 // and steer it.
 //
-//	❯ /goal-flow add rate limiting to the public API
-//	  ⎿  Goal-flow started · clarify
+//	❯ /goal-max add rate limiting to the public API
+//	■  Goal-max started · clarify
 //	◆ Clarify
 //	● …the phase turn…
-//	  ⎿  Clarification recorded
+//	■  Clarification recorded
 //	◆ Decide goals
-//	  ⎿  4 goals
-//	     1. Add the limiter middleware
+//	■  4 goals
+//	   1. Add the limiter middleware
 //	◆ Goal 1 of 4 · Implement · Add the limiter middleware
 //
 // The daemon drives the run; this terminal follows it. The run's events
 // (GET /v1/workflow-runs/{id}/events, long-polled) become transcript rows,
 // and each phase task is streamed like a turn a message started (inbox.go).
-// "◆ goal-flow · implement · goal 3/7 · attempt 1/5 (12m)" sits flush right
-// above the prompt while a run is active; /goal-flow opens the Goals tab.
+// "◆ goal-max · implement · goal 3/7 · attempt 1/5 (12m)" sits flush right
+// above the prompt while a run is active; /goal-max opens the Goals tab.
 
 import (
 	"context"
@@ -37,7 +37,7 @@ import (
 
 const flowHint = "[<intent> | status | goals | pause | resume | cancel | add | edit | move | skip | postpone | delete | first]"
 
-// flowState is the session's goal-flow run as this terminal follows it.
+// flowState is the session's goal-max run as this terminal follows it.
 type flowState struct {
 	run   *core.WorkflowRun
 	goals *client.GoalList
@@ -58,7 +58,7 @@ type flowState struct {
 	// Goals tab.
 	sel    int
 	detail bool
-	// confirmCancel: the next line answers "Cancel the goal-flow? (y/n)".
+	// confirmCancel: the next line answers "Cancel the goal-max? (y/n)".
 	confirmCancel bool
 }
 
@@ -72,7 +72,7 @@ type (
 	}
 	flowFoundMsg struct {
 		run *core.WorkflowRun
-		// then re-runs a /goal-flow command once the run is known.
+		// then re-runs a /goal-max command once the run is known.
 		then    *string
 		resumed bool
 	}
@@ -122,15 +122,15 @@ func phaseShort(p string) string {
 	return strings.ReplaceAll(p, "_", " ")
 }
 
-// goalFlowCommand runs /goal-flow [intent|subcommand].
+// goalFlowCommand runs /goal-max [intent|subcommand].
 func (m *model) goalFlowCommand(args string) tea.Cmd {
 	args = strings.TrimSpace(args)
-	command := "/goal-flow " + args
+	command := "/goal-max " + args
 	word, rest, _ := strings.Cut(args, " ")
 	rest = strings.TrimSpace(rest)
 	// "status", "goals", "pause", "resume" and "cancel" are commands only
 	// alone; "add", "edit", … change goals only while a run is active.
-	// Anything else, "/goal-flow add rate limiting to the API" included
+	// Anything else, "/goal-max add rate limiting to the API" included
 	// when no run is active, is an intent.
 	control := rest == "" && map[string]bool{"status": true, "goals": true, "pause": true, "resume": true, "cancel": true}[word]
 	goalOp := map[string]bool{"add": true, "edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true}[word]
@@ -157,11 +157,11 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		return m.fetchFlowGoalsThen(func(l *client.GoalList) string { return m.renderGoalsBlock(l) })
 	case "pause", "resume", "cancel":
 		if f.run.State.Terminal() {
-			m.sessionReply(command, "The goal-flow has "+string(f.run.State)+"; /goal-flow <intent> starts a new one", true)
+			m.sessionReply(command, "The goal-max has "+string(f.run.State)+"; /goal-max <intent> starts a new one", true)
 			return nil
 		}
 		if word == "cancel" {
-			m.sessionReply(command, "Cancel the goal-flow? Goals stay listed. (y/n)", false)
+			m.sessionReply(command, "Cancel the goal-max? Goals stay listed. (y/n)", false)
 			f.confirmCancel = true
 			return nil
 		}
@@ -170,7 +170,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 	}
 	// Goal changes.
 	if f.run.State.Terminal() {
-		m.sessionReply(command, "The goal-flow has "+string(f.run.State)+"; its goals can no longer change", true)
+		m.sessionReply(command, "The goal-max has "+string(f.run.State)+"; its goals can no longer change", true)
 		return nil
 	}
 	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
@@ -181,16 +181,16 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 	switch {
 	case m.viewKey != "":
-		m.sessionReply(command, "Open your own conversation to start a goal-flow (esc leaves the agent's view)", true)
+		m.sessionReply(command, "Open your own conversation to start a goal-max (esc leaves the agent's view)", true)
 		return nil
 	case m.flow.active():
-		m.sessionReply(command, fmt.Sprintf("A goal-flow is already running on this session (%s). /goal-flow cancel first.", m.flowWhere()), true)
+		m.sessionReply(command, fmt.Sprintf("A goal-max is already running on this session (%s). /goal-max cancel first.", m.flowWhere()), true)
 		return nil
 	case m.goal != nil || m.mainRemote != nil:
-		m.sessionReply(command, "A /goal is set on this session; /goal clear first, then /goal-flow", true)
+		m.sessionReply(command, "A /goal is set on this session; /goal clear first, then /goal-max", true)
 		return nil
 	case m.running:
-		m.sessionReply(command, "Wait for this turn to finish (or esc it), then /goal-flow", true)
+		m.sessionReply(command, "Wait for this turn to finish (or esc it), then /goal-max", true)
 		return nil
 	}
 	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
@@ -211,7 +211,7 @@ func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 		}
 		if permission != "" {
 			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {
-				return flowStartedMsg{err: fmt.Errorf("set goal-flow permission mode: %w", err)}
+				return flowStartedMsg{err: fmt.Errorf("set goal-max permission mode: %w", err)}
 			}
 		}
 		run, err := c.StartWorkflow(ctx, sid, client.StartWorkflowRequest{Intent: intent, Settings: settings})
@@ -220,7 +220,7 @@ func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 }
 
 // findFlow looks up the session's active run (another terminal's, or one
-// this terminal resumed); then re-runs a /goal-flow command.
+// this terminal resumed); then re-runs a /goal-max command.
 func (m model) findFlow(then *string, resumed bool) tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	return func() tea.Msg {
@@ -237,14 +237,14 @@ func (m model) findFlow(then *string, resumed bool) tea.Cmd {
 	}
 }
 
-// updateFlow folds a goal-flow message into the model.
+// updateFlow folds a goal-max message into the model.
 func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case flowStartedMsg:
 		if msg.err != nil {
 			text := msg.err.Error()
 			if client.IsWorkflowRunActive(msg.err) {
-				text = "A goal-flow is already running on this session. /goal-flow cancel first."
+				text = "A goal-max is already running on this session. /goal-max cancel first."
 			}
 			m.history = append(m.history, m.flowReply(text, true))
 			return m, nil
@@ -253,7 +253,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionID = msg.sessionID
 		}
 		m.flow = &flowState{run: msg.run, here: true, phase: msg.run.Phase, phaseAt: time.Now()}
-		m.history = append(m.history, m.flowReply("Goal-flow started · "+phaseShort(msg.run.Phase), false))
+		m.history = append(m.history, m.flowReply("Goal-max started · "+phaseShort(msg.run.Phase), false))
 		return m, m.pollFlow()
 	case flowFoundMsg:
 		if msg.run != nil && (m.flow == nil || m.flow.run == nil || m.flow.run.ID != msg.run.ID) {
@@ -265,18 +265,18 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if msg.resumed && m.flow.active() && m.flow.run.State != core.WorkflowRunning {
-			m.history = append(m.history, m.styles.goal.Render(fmt.Sprintf("◆ This session has a %s goal-flow (%s). /goal-flow resume to continue.",
+			m.history = append(m.history, m.styles.goal.Render(fmt.Sprintf("◆ This session has a %s goal-max (%s). /goal-max resume to continue.",
 				m.flow.run.State, m.flowWhere()))+"\n\n")
 		}
 		cmds := []tea.Cmd{m.pollFlow()}
 		if msg.then != nil {
 			if m.flow == nil || m.flow.run == nil {
-				command := strings.TrimSpace("/goal-flow " + *msg.then)
+				command := strings.TrimSpace("/goal-max " + *msg.then)
 				if w, rest, _ := strings.Cut(*msg.then, " "); strings.TrimSpace(rest) != "" && w != "" {
 					// "add …" with no run: an intent.
 					return m, m.startFlowCommand(command, *msg.then)
 				}
-				m.sessionReply(command, "No goal-flow on this session. /goal-flow <intent> starts one.", true)
+				m.sessionReply(command, "No goal-max on this session. /goal-max <intent> starts one.", true)
 				return m, nil
 			}
 			cmds = append(cmds, m.goalFlowCommand(*msg.then))
@@ -340,11 +340,11 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.verb {
 		case "pause":
-			m.history = append(m.history, m.flowReply("Pausing · the phase turn finishes first; /goal-flow resume continues", false))
+			m.history = append(m.history, m.flowReply("Pausing · the phase turn finishes first; /goal-max resume continues", false))
 		case "resume":
 			m.history = append(m.history, m.flowReply("Resumed · "+phaseShort(msg.run.Phase), false))
 		case "cancel":
-			m.history = append(m.history, m.flowReply("Goal-flow cancelled · goals stay listed (/goal-flow goals)", false))
+			m.history = append(m.history, m.flowReply("Goal-max cancelled · goals stay listed (/goal-max goals)", false))
 		}
 		return m, m.pollFlow()
 	case flowOpMsg:
@@ -548,9 +548,9 @@ func (m model) flowReply(text string, failed bool) string {
 	if failed {
 		style = m.styles.red
 	}
-	const indent = "     "
+	const indent = "   "
 	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
-	return m.styles.dim.Render("  ⎿  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
+	return m.styles.dim.Render("■  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
 }
 
 // flowWhere is "implement · goal 3 of 7".
@@ -572,9 +572,9 @@ func (m model) flowWhere() string {
 func (m model) flowStatusText() string {
 	f := m.flow
 	if f == nil || f.run == nil {
-		return "No goal-flow on this session"
+		return "No goal-max on this session"
 	}
-	s := fmt.Sprintf("Goal-flow %s · %s", f.run.State, m.flowWhere())
+	s := fmt.Sprintf("Goal-max %s · %s", f.run.State, m.flowWhere())
 	if f.attempt > 1 && f.limit > 0 {
 		s += fmt.Sprintf(" · attempt %d/%d", f.attempt, f.limit)
 	}
@@ -590,7 +590,7 @@ func (m model) flowIndicator() string {
 	if !f.active() {
 		return ""
 	}
-	parts := []string{"◆ goal-flow"}
+	parts := []string{"◆ goal-max"}
 	switch {
 	case f.run.State == core.WorkflowPaused:
 		parts = append(parts, "paused")
@@ -636,14 +636,14 @@ func (m model) flowRunAction(verb string) tea.Cmd {
 	}
 }
 
-// confirmFlowCancel answers "Cancel the goal-flow? (y/n)".
+// confirmFlowCancel answers "Cancel the goal-max? (y/n)".
 func (m *model) confirmFlowCancel(text string) tea.Cmd {
 	m.flow.confirmCancel = false
 	m.addPrompt(text)
 	if a := strings.ToLower(strings.TrimSpace(text)); a == "y" || a == "yes" {
 		return m.flowRunAction("cancel")
 	}
-	m.history = append(m.history, m.flowReply("Kept the goal-flow running", false))
+	m.history = append(m.history, m.flowReply("Kept the goal-max running", false))
 	return nil
 }
 
@@ -681,9 +681,9 @@ func (m model) flowGoalCommand(word, rest string) tea.Cmd {
 	c, id := m.opts.Client, f.run.ID
 	shown := f.goals
 	usage := map[string]string{
-		"add": "/goal-flow add [@N] <text>", "edit": "/goal-flow edit <N> <text>", "move": "/goal-flow move <N> <M>",
-		"skip": "/goal-flow skip <N> [reason]", "postpone": "/goal-flow postpone <N> [reason]",
-		"delete": "/goal-flow delete <N> [reason]", "first": "/goal-flow first <N> [reason]",
+		"add": "/goal-max add [@N] <text>", "edit": "/goal-max edit <N> <text>", "move": "/goal-max move <N> <M>",
+		"skip": "/goal-max skip <N> [reason]", "postpone": "/goal-max postpone <N> [reason]",
+		"delete": "/goal-max delete <N> [reason]", "first": "/goal-max first <N> [reason]",
 	}[word]
 	bad := func() tea.Cmd {
 		return func() tea.Msg { return flowOpMsg{err: fmt.Errorf("usage: %s", usage)} }
@@ -823,9 +823,9 @@ func goalNote(g client.WorkflowGoal, phase string) string {
 func (m model) goalsTab(width int) []string {
 	st, f := m.styles, m.flow
 	if f == nil || f.run == nil {
-		return []string{st.dim.Render("No goal-flow on this session. /goal-flow <intent> starts one.")}
+		return []string{st.dim.Render("No goal-max on this session. /goal-max <intent> starts one.")}
 	}
-	head := fmt.Sprintf("Goal-flow · %s · %s", f.run.State, phaseShort(f.phase))
+	head := fmt.Sprintf("Goal-max · %s · %s", f.run.State, phaseShort(f.phase))
 	if f.goals != nil {
 		head += fmt.Sprintf(" · revision %d", f.goals.Revision)
 	}
@@ -923,27 +923,27 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		f.detail = !f.detail
 		return nil, true
 	case "a":
-		return prefill("/goal-flow add ")
+		return prefill("/goal-max add ")
 	case "e":
 		if len(vis) > 0 {
-			return prefill("/goal-flow edit " + n + " " + vis[f.sel].Text)
+			return prefill("/goal-max edit " + n + " " + vis[f.sel].Text)
 		}
 	case "m":
 		if len(vis) > 0 {
-			return prefill("/goal-flow move " + n + " ")
+			return prefill("/goal-max move " + n + " ")
 		}
 	case "s", "p", "d", "f":
 		if len(vis) == 0 || !f.active() {
 			return nil, true
 		}
 		word := map[string]string{"s": "skip", "p": "postpone", "d": "delete", "f": "first"}[msg.String()]
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-flow "+word+" "+n, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, m.contentWidth())), "\n"))
 		return m.flowGoalCommand(word, n), true
 	}
 	return nil, false
 }
 
-// renderGoalsBlock is /goal-flow goals: the list as a transcript block.
+// renderGoalsBlock is /goal-max goals: the list as a transcript block.
 func (m model) renderGoalsBlock(l *client.GoalList) string {
 	st := m.styles
 	vis := l.Visible()
@@ -975,7 +975,16 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		}
 		return strings.Join(lines, "\n"+indent)
 	}
-	sub := func(text string) string { return st.dim.Render("  ⎿  ") + wrap(text, st.dim.Render) + "\n\n" }
+	// sub rows are flush left, in line with the phase's ◆ header; their
+	// wrapped lines line up after the connector.
+	sub := func(text string) string {
+		const indent = "   "
+		lines := strings.Split(ansi.Wrap(text, max(1, width-len(indent)), ""), "\n")
+		for i, l := range lines {
+			lines[i] = st.dim.Render(l)
+		}
+		return st.dim.Render("■  ") + strings.Join(lines, "\n"+indent) + "\n\n"
+	}
 	header := func(text string) string {
 		return st.goal.Render("◆ ") + st.bold.Render(truncate(text, max(10, width-2))) + "\n\n"
 	}
@@ -1023,7 +1032,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 			fmt.Fprintf(&b, "\n%d. %s", i+1, t)
 		}
 		if n > len(goals) {
-			fmt.Fprintf(&b, "\n… %d more (/goal-flow goals)", n-len(goals))
+			fmt.Fprintf(&b, "\n… %d more (/goal-max goals)", n-len(goals))
 		}
 		return sub(b.String())
 	case "goal.list_mutated":
@@ -1040,16 +1049,16 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		}[str("operation")]
 		row := strings.TrimSuffix(header(by+" · "+what), "\n")
 		if t := str("text"); t != "" && str("operation") != "move" {
-			row += st.dim.Render("  ⎿  "+truncate(t, max(10, width-6))) + "\n"
+			row += st.dim.Render("■  "+truncate(t, max(10, width-4))) + "\n"
 		}
 		if str("active_goal_id") != "" && str("source") == "model" {
-			row += st.dim.Render("  ⎿  the current goal continues") + "\n"
+			row += st.dim.Render("■  the current goal continues") + "\n"
 		}
 		return row + "\n"
 	case "goal.control_requested":
-		row := st.dim.Render("  ⎿  ") + fmt.Sprintf("%s goal %d requested · applied when this turn ends", capitalize(strings.ReplaceAll(opWord(str("operation")), "_", " ")), intOf(d["index"])+1) + "\n"
+		row := st.dim.Render("■  ") + fmt.Sprintf("%s goal %d requested · applied when this turn ends", capitalize(strings.ReplaceAll(opWord(str("operation")), "_", " ")), intOf(d["index"])+1) + "\n"
 		if r := str("reason"); r != "" && r != "by the person" {
-			row += st.dim.Render("     "+truncate(r, max(10, width-6))) + "\n"
+			row += st.dim.Render("   "+truncate(r, max(10, width-4))) + "\n"
 		}
 		return row + "\n"
 	case "goal.plan_mutated":
@@ -1079,21 +1088,21 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		if reason == "" || reason == "person" {
 			reason = "by you"
 		}
-		return st.yellow.Render("∷ ") + fmt.Sprintf("Goal-flow paused · %s · /goal-flow resume", strings.ReplaceAll(reason, "_", " ")) + "\n\n"
+		return st.yellow.Render("∷ ") + fmt.Sprintf("Goal-max paused · %s · /goal-max resume", strings.ReplaceAll(reason, "_", " ")) + "\n\n"
 	case "workflow.resumed":
-		return sub("Goal-flow resumed · " + phaseShort(str("phase")))
+		return sub("Goal-max resumed · " + phaseShort(str("phase")))
 	case "workflow.failed":
 		reason := str("fail_reason")
 		if reason == "" {
 			reason = str("reason")
 		}
-		row := st.red.Render("✗ ") + "Goal-flow stopped · /goal-flow resume tries again\n"
+		row := st.red.Render("✗ ") + "Goal-max stopped · /goal-max resume tries again\n"
 		if r := flowFirstLine(reason); r != "" {
 			row += st.dim.Render("     ") + wrap(r, st.dim.Render) + "\n"
 		}
 		return row + "\n"
 	case "workflow.cancelled":
-		return st.red.Render("✗ ") + "Goal-flow cancelled · goals stay listed (/goal-flow goals)" + "\n\n"
+		return st.red.Render("✗ ") + "Goal-max cancelled · goals stay listed (/goal-max goals)" + "\n\n"
 	case "workflow.completed":
 		g, _ := d["goals"].(map[string]any)
 		counts := []string{fmt.Sprintf("%d verified", intOf(g["verified"]))}
@@ -1112,7 +1121,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 			}
 			took = " (" + took + ")"
 		}
-		return st.green.Render("✔ ") + st.bold.Render("Goal-flow complete"+took) + " · " + strings.Join(counts, ", ") + "\n\n"
+		return st.green.Render("✔ ") + st.bold.Render("Goal-max complete"+took) + " · " + strings.Join(counts, ", ") + "\n\n"
 	}
 	return ""
 }
@@ -1157,17 +1166,17 @@ func strList(v any) []string {
 	return nil
 }
 
-// phaseTaskBrief is a phase task's row in the agents hub: "goal-flow ·
+// phaseTaskBrief is a phase task's row in the agents hub: "goal-max ·
 // implement · goal 3/7".
 func phaseTaskBrief(md map[string]string) string {
-	s := "goal-flow · " + phaseShort(md[core.MetaWorkflowPhase])
+	s := "goal-max · " + phaseShort(md[core.MetaWorkflowPhase])
 	if g := md["workflow_goal"]; g != "" {
 		s += " · goal " + g
 	}
 	return s
 }
 
-// resumeFlowAfterPrompt resumes a paused goal-flow once the person's
+// resumeFlowAfterPrompt resumes a paused goal-max once the person's
 // message has started (023 §5): the run waits for that turn, then goes on.
 func (m model) resumeFlowAfterPrompt() tea.Cmd {
 	f := m.flow
@@ -1177,7 +1186,7 @@ func (m model) resumeFlowAfterPrompt() tea.Cmd {
 	return m.flowRunAction("resume")
 }
 
-// flowPhaseTask reports whether the turn on screen is a goal-flow phase
+// flowPhaseTask reports whether the turn on screen is a goal-max phase
 // task (followed, not started here).
 func (m model) flowPhaseTask() bool {
 	return m.running && m.autoTurn && m.taskID != "" && m.flow != nil && m.flow.run != nil && containsID(m.flow.run.PhaseTasks, m.taskID, m.flow.lastTask)
