@@ -598,3 +598,82 @@ func TestNoApprovalQueue(t *testing.T) {
 		t.Fatalf("child did not inherit no_approval_queue: %v", child.Metadata)
 	}
 }
+
+// TestDelegatorSubagentSessionsReleaseTheirAgents is S35-6: ten subagent
+// sessions create ten auto agents, each owned by its child session, and
+// purging those sessions returns the agent count to what it was.
+func TestDelegatorSubagentSessionsReleaseTheirAgents(t *testing.T) {
+	script := make([]model.FakeTurn, 20)
+	for i := range script {
+		script[i] = model.FakeTurn{Text: "child done"}
+	}
+	srv, exec := executorHarness(t, script)
+	_, task := seedAgentAndTask(t, srv, "delegate please")
+	ctx := context.Background()
+	before, err := srv.Store.ListAgents(ctx, store.AgentFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const children = 10
+	var wg sync.WaitGroup
+	errs := make(chan error, children)
+	for i := 0; i < children; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			d := &delegator{exec: exec, parent: task, depth: 0}
+			if _, err := d.Delegate(ctx, fmt.Sprintf("helper-%d", i), "work"); err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("delegate: %v", err)
+	}
+
+	agents, err := srv.Store.ListAgents(ctx, store.AgentFilter{Label: map[string]string{"auto_kind": "subagent"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(agents) != children {
+		t.Fatalf("subagent agents = %d, want %d", len(agents), children)
+	}
+	for _, ag := range agents {
+		if ag.Labels["auto"] != "true" {
+			t.Fatalf("agent %s labels = %v, want auto=true", ag.ID, ag.Labels)
+		}
+		createdBy := ag.Labels["created_by"]
+		if createdBy == "" {
+			t.Fatalf("agent %s has no created_by", ag.ID)
+		}
+		sessions, err := srv.Store.ListSessions(ctx, store.SessionFilter{AgentID: ag.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(sessions) != 1 || sessions[0].ID != createdBy {
+			var got []string
+			for _, s := range sessions {
+				got = append(got, s.ID)
+			}
+			t.Fatalf("agent %s owned by %q, sessions = %v", ag.ID, createdBy, got)
+		}
+	}
+
+	// Purging each subagent's session removes its agent too.
+	for _, ag := range agents {
+		sessions, _ := srv.Store.ListSessions(ctx, store.SessionFilter{AgentID: ag.ID})
+		if _, err := srv.Store.PurgeSession(ctx, sessions[0].ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after, err := srv.Store.ListAgents(ctx, store.AgentFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("agents after purging the subagent sessions = %d, want %d", len(after), len(before))
+	}
+}

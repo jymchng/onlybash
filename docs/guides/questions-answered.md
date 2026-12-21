@@ -255,3 +255,32 @@ Press Shift+Tab to select the session's mode; it also works while the Goals tab 
 ## How do I sign in with my ChatGPT subscription?
 
 Run `onlybash auth login codex` (add `--device-auth` on a headless machine). The legacy `onlybash auth login chatgpt` name is accepted as a compatibility alias, and existing stored ChatGPT OAuth credentials continue to work without migration.
+
+## Why did some agents disappear from `onlybash agent list`?
+
+Agents that OnlyBash creates for you are labelled `auto=true`, and `agent
+list` hides them by default: `onlybash run`, `chat` and `task submit` share one
+ephemeral CLI agent per provider/model, and subagents and spawned sessions get
+their own. Show them with:
+
+```sh
+onlybash agent list --all      # every agent, auto-created ones too
+onlybash agent list --json --all
+```
+
+The HTTP equivalent is `GET /v1/agents?auto=false` (the default, `auto=true`,
+lists everything).
+
+Auto-created agents are cleaned up, which is why old ones may be gone:
+
+* Purging a session (`onlybash rm <id>`, `DELETE /v1/sessions/{id}`) also
+  deletes the auto agents that session owned when nothing else references
+  them.
+* A reaper on the server or daemon deletes unreferenced auto agents older than
+  `agentRetentionDays` (default 7). Set it in `~/.onlybash/settings.json`:
+  `{"agentRetentionDays": 30}` to keep them longer, `0` to delete them as soon
+  as they are unreferenced, or `-1` to keep them forever. Restart the daemon
+  (`onlybash restart`) after changing it.
+
+Agents you create yourself (`onlybash agent create`) are never reaped, and an
+agent any session, task or approval references is kept.

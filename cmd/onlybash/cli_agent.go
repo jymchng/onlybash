@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -41,7 +42,7 @@ const agentUsage = `usage: onlybash agent <command> [flags]
 
 Commands:
   create   Create an agent
-  list     List agents
+  list     List agents (auto-created agents are hidden; --all shows them)
   get      Show one agent
   delete   Delete an agent
 `
@@ -114,12 +115,21 @@ func agentList(args []string, stdout, stderr io.Writer) int {
 	addCommon(fs, &cf)
 	name := fs.String("name", "", "filter by name")
 	limit := fs.String("limit", "", "maximum results")
+	all := fs.Bool("all", false, "include auto-created agents (hidden by default)")
 
 	code, ok, _ := parseFlags(fs, args, stderr)
 	if !ok {
 		return code
 	}
-	filter := map[string]string{"name": *name, "limit": *limit}
+	limitN := 0
+	if *limit != "" {
+		n, err := strconv.Atoi(*limit)
+		if err != nil || n < 0 {
+			return usageError(stderr, "agent list: --limit must be a non-negative number")
+		}
+		limitN = n
+	}
+	filter := client.AgentListFilter{Name: *name, HideAuto: !*all, Limit: limitN}
 
 	ctx, cancel := signalContext()
 	defer cancel()

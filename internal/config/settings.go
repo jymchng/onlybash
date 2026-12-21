@@ -97,6 +97,10 @@ type Settings struct {
 	// DaemonIdleMinutes stops the per-user daemon after this many minutes
 	// with no client and no running task (0 = default 60, -1 = never).
 	DaemonIdleMinutes int `json:"daemonIdleMinutes,omitempty"`
+	// AgentRetentionDays is how long an unreferenced auto-created agent is
+	// kept before the reaper deletes it (default 7, -1 = never, 0 = as soon
+	// as it is unreferenced). Hand-made agents are never reaped.
+	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -440,6 +444,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.DaemonIdleMinutes != 0 {
 		s.DaemonIdleMinutes = o.DaemonIdleMinutes
 	}
+	if o.AgentRetentionDays != nil {
+		s.AgentRetentionDays = o.AgentRetentionDays
+	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact
 	}
@@ -551,6 +558,15 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.Providers[name] = cur
 	}
+}
+
+// AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
+// disables the reaper, 0 deletes an auto agent as soon as it is unreferenced.
+func (s *Settings) AgentRetention() int {
+	if s.AgentRetentionDays == nil {
+		return 7
+	}
+	return *s.AgentRetentionDays
 }
 
 // LookupProvider resolves a provider name or alias (case-insensitive) to its

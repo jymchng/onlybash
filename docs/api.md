@@ -62,7 +62,7 @@ are ordered by sequence number, not creation time.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents` | Create an agent. |
-| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v` repeated, `?auto=`, `?slim=`, `?limit=`, `?after=`, `?order=`). `auto=false` hides agents labelled `auto=true`. |
+| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v` repeated, `?auto=`, `?slim=`, `?limit=`, `?after=`, `?order=`). `auto=false` hides agents labelled `auto=true` (auto-created ones); the default, `auto=true`, lists all. |
 | `GET` | `/v1/agents/{agent_id}` | Fetch an agent. |
 | `PATCH` | `/v1/agents/{agent_id}` | Update fields (optimistic: send `version`). |
 | `DELETE` | `/v1/agents/{agent_id}` | Delete an agent. |

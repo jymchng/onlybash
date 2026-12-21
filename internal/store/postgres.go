@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
 CREATE INDEX IF NOT EXISTS sessions_spawned_by_idx ON sessions ((data->'spawned_by'->>'session_id'));
+CREATE INDEX IF NOT EXISTS sessions_agent_idx ON sessions (agent_id);
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS workspace text GENERATED ALWAYS AS (data->>'workspace') STORED;
 CREATE INDEX IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
 
@@ -317,6 +318,68 @@ func (p *Postgres) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent
 	return out, rows.Err()
 }
 
+// reapAgentsWhere selects auto-created agents that nothing references. The
+// anti-joins use sessions_agent_idx (sessions) and tasks_agent_idx (tasks)
+// (PRD-035).
+const reapAgentsWhere = `a.data->'labels'->>'auto' = 'true'
+	AND ($1::text[] IS NULL OR a.data->'labels'->>'created_by' = ANY($1::text[]))
+	AND ($2::timestamptz IS NULL OR a.created_at < $2::timestamptz)
+	AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.agent_id = a.id)
+	AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.agent_id = a.id)
+	AND NOT EXISTS (SELECT 1 FROM approvals ap JOIN tasks t ON t.id = ap.task_id WHERE t.agent_id = a.id)`
+
+// ReapAgents implements AgentStore: it deletes auto-created agents that no
+// session, task or approval references, in one transaction.
+func (p *Postgres) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]string, error) {
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("reap agents: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := reapAgentsTx(ctx, tx, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("reap agents: commit: %w", err)
+	}
+	return ids, nil
+}
+
+// reapAgentsTx runs one reap statement inside tx. Hold one transaction: the
+// reference check and the delete see the same snapshot.
+func reapAgentsTx(ctx context.Context, tx *sql.Tx, opts AgentReapOptions) ([]string, error) {
+	var createdBy, before any
+	if len(opts.CreatedBy) > 0 {
+		createdBy = pq.Array(opts.CreatedBy)
+	}
+	if !opts.Before.IsZero() {
+		before = opts.Before
+	}
+	q := `DELETE FROM agents a WHERE ` + reapAgentsWhere + ` RETURNING a.id`
+	if opts.DryRun {
+		q = `SELECT a.id FROM agents a WHERE ` + reapAgentsWhere
+	}
+	rows, err := tx.QueryContext(ctx, q, createdBy, before)
+	if err != nil {
+		return nil, fmt.Errorf("reap agents: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("reap agents: scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reap agents: rows: %w", err)
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
 // CreateSession stores a new session, returning ErrConflict on a duplicate ID.
 func (p *Postgres) CreateSession(ctx context.Context, s *core.Session) error {
 	if s == nil || s.ID == "" {
@@ -482,6 +545,12 @@ func (p *Postgres) PurgeSession(ctx context.Context, id string) ([]string, error
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM checkpoints WHERE session_id = ANY($1)`, sids); err != nil {
 		return nil, fmt.Errorf("purge session: checkpoints: %w", err)
+	}
+	// The sessions' own auto-created agents go with them, unless something
+	// that remains still references them (PRD-035). Same transaction: the
+	// check and the delete cannot be split by a concurrent create.
+	if _, err := reapAgentsTx(ctx, tx, AgentReapOptions{CreatedBy: sids}); err != nil {
+		return nil, fmt.Errorf("purge session: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("purge session: commit: %w", err)

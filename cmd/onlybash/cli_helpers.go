@@ -217,8 +217,11 @@ func defaultProvider() string {
 	return envOr("ONLYBASH_PROVIDER", "anthropic")
 }
 
-// ensureAgent returns agentID, or creates an ephemeral agent when it is empty.
-// It is used by `onlybash run` and `onlybash chat` so both work without prior setup.
+// ensureAgent returns agentID, or finds (preferring the oldest) an ephemeral
+// CLI agent for the run's provider, model and runtime, creating one only when
+// none exists. It is used by `onlybash run`, `chat` and `task submit` so they
+// work without prior setup, and repeated launches do not pile up agent records
+// (PRD-035).
 func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provider, mode string) (string, error) {
 	if agentRef != "" {
 		return resolveAgent(ctx, c, agentRef)
@@ -230,17 +233,73 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		provider = defaultProvider()
 	}
 	exec := coreDefaultExecution(mode)
+	labels := map[string]string{"auto": "true", "auto_kind": "cli"}
+
+	// oldestMatch is the first auto CLI agent this run can use: same
+	// provider, model (when one was asked for; an empty model is resolved by
+	// the server, so it matches any) and runtime. ListAgents is oldest-first.
+	oldestMatch := func() (*core.Agent, error) {
+		agents, err := c.ListAgents(ctx, client.AgentListFilter{Labels: labels})
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range agents {
+			if a.Provider != provider {
+				continue
+			}
+			if model != "" && a.Model != model {
+				continue
+			}
+			if a.Runtime != "" && a.Runtime != core.RuntimeFreehand {
+				continue
+			}
+			return a, nil
+		}
+		return nil, nil
+	}
+	if a, err := oldestMatch(); err != nil {
+		return "", fmt.Errorf("list ephemeral agents: %w", err)
+	} else if a != nil {
+		return a.ID, nil
+	}
 	ag, err := c.CreateAgent(ctx, client.AgentCreate{
 		Name:      "onlybash-cli",
 		Model:     model,
 		Provider:  provider,
 		Runtime:   "freehand",
 		Execution: exec,
+		Labels:    labels,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create ephemeral agent: %w", err)
 	}
+	// Concurrent launches may each have created one: every launch reuses the
+	// oldest, and a loser deletes its own record while nothing uses it yet.
+	// The result converges to one agent per configuration without a lock,
+	// and a failed re-list keeps the agent this run created (PRD-035).
+	if a, lerr := oldestMatch(); lerr == nil && a != nil && a.ID != ag.ID {
+		if agentUnreferenced(ctx, c, ag.ID) {
+			_ = c.DeleteAgent(ctx, ag.ID)
+		}
+		return a.ID, nil
+	}
 	return ag.ID, nil
+}
+
+// agentUnreferenced reports whether no session or task references agentID
+// yet (a just-created agent cannot have approvals). On a read error it
+// reports false: keeping an agent for the reaper is better than deleting one
+// under a run that is starting.
+func agentUnreferenced(ctx context.Context, c *client.Client, agentID string) bool {
+	sessions, err := c.ListSessions(ctx, map[string]string{"agent_id": agentID, "limit": "1"})
+	if err != nil || len(sessions) > 0 {
+		return false
+	}
+	tasks, err := c.ListTasks(ctx, map[string]string{"agent_id": agentID, "limit": "1"})
+	if err != nil || len(tasks) > 0 {
+		return false
+	}
+	return true
 }
 
 // resolveAgent accepts an agent id or a unique agent name and returns the id.
@@ -250,7 +309,7 @@ func resolveAgent(ctx context.Context, c *client.Client, ref string) (string, er
 	} else if !client.IsNotFound(err) {
 		return "", err
 	}
-	agents, err := c.ListAgents(ctx, map[string]string{"name": ref})
+	agents, err := c.ListAgents(ctx, client.AgentListFilter{Name: ref})
 	if err != nil {
 		return "", err
 	}

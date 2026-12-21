@@ -35,7 +35,7 @@ func TestListDecodersIgnoreNextCursor(t *testing.T) {
 	if err != nil || len(sessions) != 1 || sessions[0].ID != "ses_1" {
 		t.Fatalf("sessions = %v, %v", sessions, err)
 	}
-	agents, err := c.ListAgents(ctx, nil)
+	agents, err := c.ListAgents(ctx, AgentListFilter{})
 	if err != nil || len(agents) != 1 || agents[0].ID != "agt_1" {
 		t.Fatalf("agents = %v, %v", agents, err)
 	}
