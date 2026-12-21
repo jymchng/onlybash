@@ -1,7 +1,13 @@
 GO      ?= go
 BIN     ?= ./bin/onlybash
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -X main.version=$(VERSION)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+DATE    ?= $(shell git log -1 --format=%cI 2>/dev/null || echo unknown)
+# One release recipe everywhere (PRD-036): stripped, trimmed and
+# deterministic, so the Makefile, goreleaser and CI build the same bytes.
+LDFLAGS := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
+GOFLAGS_BUILD := -trimpath
+CGO_ENABLED ?= 0
 
 .PHONY: all build test lint vet fmt e2e gate run tidy clean install
 
@@ -9,10 +15,10 @@ all: lint test build
 
 build:
 	@mkdir -p ./bin
-	$(GO) build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/onlybash
+	CGO_ENABLED=$(CGO_ENABLED) $(GO) build $(GOFLAGS_BUILD) -ldflags '$(LDFLAGS)' -o $(BIN) ./cmd/onlybash
 
 install:
-	$(GO) install -trimpath -ldflags '$(LDFLAGS)' ./cmd/onlybash
+	CGO_ENABLED=$(CGO_ENABLED) $(GO) install $(GOFLAGS_BUILD) -ldflags '$(LDFLAGS)' ./cmd/onlybash
 
 test:
 	$(GO) test -race -count=1 ./...

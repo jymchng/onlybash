@@ -48,7 +48,7 @@ jobs:
         run: go test -race -count=1 -tags e2e ./test/e2e/...
 
       - name: build binary
-        run: go build -trimpath -o bin/onlybash ./cmd/onlybash && ./bin/onlybash version
+        run: make build && ./bin/onlybash version
 
       - name: cross-compile (release targets)
         run: |
@@ -56,12 +56,28 @@ jobs:
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
             export GOOS="${target%/*}" GOARCH="${target#*/}"
             echo "building $GOOS/$GOARCH"
-            CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/onlybash
+            CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/onlybash
           done
+
+  size:
+    name: Binary size
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - name: Size budget and reproducibility
+        run: ./scripts/binary-size.sh --check
 
   release:
     name: Tag and publish
-    needs: verify
+    needs: [verify, size]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:

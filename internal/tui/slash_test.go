@@ -42,7 +42,7 @@ func TestFilterSlashNoMatch(t *testing.T) {
 func TestSlashMenuRendersCursor(t *testing.T) {
 	t.Parallel()
 	st := newStyles(true)
-	got := slashMenu("/c", 0, 80, st)
+	got := slashMenu("/c", 0, 80, st, "")
 	if !strings.Contains(got, "❯") {
 		t.Fatalf("menu missing cursor:\n%s", got)
 	}
@@ -54,7 +54,7 @@ func TestSlashMenuRendersCursor(t *testing.T) {
 func TestSlashMenuSelectedMoves(t *testing.T) {
 	t.Parallel()
 	st := newStyles(true)
-	got := slashMenu("", 1, 80, st)
+	got := slashMenu("", 1, 80, st, "")
 	lines := strings.Split(strings.TrimRight(got, "\n"), "\n")
 	if len(lines) < 2 {
 		t.Fatalf("menu too short:\n%s", got)
@@ -193,5 +193,34 @@ func TestDisableSlashCommands(t *testing.T) {
 	}
 	if md := taskMetadata(o); md["disable_skills"] != "true" {
 		t.Fatalf("metadata %v", md)
+	}
+}
+
+// /model's menu description names the conversation's current model, as in
+// Claude Code's "Switch model (currently …)"; with none known it does not.
+func TestSlashMenuShowsCurrentModel(t *testing.T) {
+	t.Parallel()
+	st := newStyles(true)
+	got := slashMenu("/model", 0, 120, st, "gpt-6-luna")
+	if !strings.Contains(got, "(currently gpt-6-luna)") {
+		t.Fatalf("current model missing from the menu:\n%s", got)
+	}
+	if got := slashMenu("/model", 0, 120, st, ""); strings.Contains(got, "currently") {
+		t.Fatalf("no model known, but the menu says otherwise:\n%s", got)
+	}
+}
+
+// The description follows the conversation on screen.
+func TestCurrentModelName(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.opts.Model = "launch-model"
+	if got := m.currentModelName(); got != "launch-model" {
+		t.Fatalf("launch model %q", got)
+	}
+	m.viewKey = "agent-1"
+	m.viewEntry = &subagentEntry{SessionID: "ses_1", Model: "viewed-model"}
+	if got := m.currentModelName(); got != "viewed-model" {
+		t.Fatalf("viewed model %q", got)
 	}
 }

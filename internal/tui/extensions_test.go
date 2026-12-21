@@ -24,7 +24,7 @@ func TestSkillsBecomeSlashCommands(t *testing.T) {
 	if len(m.skillCmds) != 2 {
 		t.Fatalf("skill commands %+v", m.skillCmds)
 	}
-	menu := slashMenu("/rev", 0, 100, m.styles, m.skillCmds...)
+	menu := slashMenu("/rev", 0, 100, m.styles, "", m.skillCmds...)
 	if !strings.Contains(menu, "/review") || !strings.Contains(menu, "Review a diff (project)") {
 		t.Fatalf("menu:\n%s", menu)
 	}

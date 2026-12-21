@@ -165,6 +165,11 @@ roughly 4× headroom over measured costs, and time bounds are 10× looser under
 | `Transcript.Size`, 1,000 entries | ≤ 50 µs/op | ~60 ns | PRD-004 |
 | `Transcript.Prune`, 1,000 entries to half | ≤ 100 ms | ~20 µs | PRD-004 |
 | SSE delivery of an appended event | ≤ 200 ms (400 ms under `-race`) | push, ms | PRD-002 |
+| Binary size, linux/amd64 | ≤ 19,700,000 B | 19,550,368 B | PRD-036 |
+
+`scripts/binary-size.sh` builds the canonical release shape, reports the size,
+sections and per-module attribution, checks reproducibility, and enforces the
+size budget in CI (`--check`); `--timing` probes startup. See PRD-036.
 
 Benchmarks (`go test -run '^$' -bench . -benchmem ./internal/...`) report
 the same workloads; CI runs a one-iteration benchmark smoke that never fails

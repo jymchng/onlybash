@@ -29,7 +29,7 @@ func (m model) helpCommands() []slashCommand {
 	var commands []slashCommand
 	switch m.info.tab {
 	case 1:
-		commands = append(commands, slashCommands...)
+		commands = append(commands, slashCommandsWith(m.currentModelName())...)
 	case 2:
 		commands = append(commands, m.skillCmds...)
 	}
