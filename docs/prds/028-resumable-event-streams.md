@@ -1,6 +1,6 @@
 # PRD-028: Resumable event streams
 
-Status: proposed · Depends on: 002, 005 · Enables: 029
+Status: proposed · Wave: 1 · Depends on: 002, 005 · Enables: 029
 
 ## Problem
 

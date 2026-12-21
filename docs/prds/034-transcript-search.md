@@ -1,6 +1,6 @@
 # PRD-034: Search the transcript
 
-Status: proposed · Depends on: 001, 006 · Enables: —
+Status: proposed · Wave: 2 · Depends on: 001, 006 · Enables: —
 
 ## Problem
 

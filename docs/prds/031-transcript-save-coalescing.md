@@ -1,6 +1,6 @@
 # PRD-031: Coalesced transcript saves
 
-Status: proposed · Depends on: 004 · Enables: —
+Status: proposed · Wave: 1 · Depends on: 004 · Enables: —
 
 ## Problem
 

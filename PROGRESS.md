@@ -1223,3 +1223,9 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
   - 032 list query semantics, complete filters and cursors; 033 hub refresh without full scans; 034 transcript search; 035 agent record lifecycle.
 - Evidence: `go build ./...`, `go vet ./...` and `go test -race ./...` pass with P141–P143. The PRDs are documents only; no source changed for them.
 - PRDs 028–035 merged into `dev` in PR #192. No implementation started.
+
+### 2026-12-21 — P147: PRDs organized into waves
+
+- Done: PRDs 028–035 are grouped by their stated dependencies into three waves, each independently shippable: wave 1 "Streams, saves and batches" (028 → 030 → 031), wave 2 "Retention, queries and search" (029, 032, 034), wave 3 "Hub and agent records" (033, 035). `docs/prds/README.md` gained the PRD table, the waves table with exit criteria, a suggested landing order and a progress tracker (all ⏳); each PRD header now names its wave.
+- Evidence: dependency check against the PRDs' own `Depends on` lines: 029 needs 028 and 030 (wave 1), 033 and 035 need 032 (wave 2); 031, 034 only need released PRDs. Docs only, no source changed.
+- PR #194 carries the change for review.
