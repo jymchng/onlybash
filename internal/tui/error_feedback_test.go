@@ -29,8 +29,15 @@ func TestStreamEndWithoutTerminalEventIsNotSuccess(t *testing.T) {
 	m.width, m.height = 120, 40
 	m.running = true
 	m = update(t, m, streamEndMsg{})
+	if !m.running {
+		t.Fatal("a dropped stream ended the turn instead of reconnecting")
+	}
+	// Three failed reconnects end the turn with a diagnostic, never success.
+	for i := 0; i < streamReconnectAttempts; i++ {
+		m = update(t, m, streamReconnectFailedMsg{err: errors.New("connection refused")})
+	}
 	out := m.View()
-	if strings.Contains(out, "task completed") || !strings.Contains(out, "stream") {
+	if m.running || strings.Contains(out, "task completed") || !strings.Contains(out, "stream") {
 		t.Fatalf("unconfirmed stream end rendered as success or without diagnostic: %q", out)
 	}
 }

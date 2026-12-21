@@ -189,7 +189,7 @@ error, then folded tool groups, then the latest agent. The provider error
 body bound is generous (8 kB) so expansion shows the real reason, not a
 pre-cut one.
 
-An event stream ending before a terminal task event is a disconnect, not a successful answer. The error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
+An event stream ending before a terminal task event is a disconnect, not a successful answer. The turn reconnects from the last event it rendered (a single `Reconnecting… (n/3)` row shows while it retries), so a dropped connection does not end a healthy turn; after three failed reconnects the error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
 compacted · N → M tokens` are block openers like the turn summary: at column

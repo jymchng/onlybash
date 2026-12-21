@@ -207,7 +207,7 @@ settings, onlybash restart)`.
 | `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
-| `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream. |
+| `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
@@ -672,23 +672,41 @@ curl -s localhost:8080/v1/tasks/$TASK/result | jq -r .output
 
 ## Streaming format
 
-`GET /v1/tasks/{task_id}/events/stream` responds with
-`Content-Type: text/event-stream`:
+`GET /v1/tasks/{task_id}/events/stream?after_seq=<n>` responds with
+`Content-Type: text/event-stream`. `after_seq` (integer ≥ 0) resumes after that
+sequence. Without it the `Last-Event-ID` request header is used (an
+EventSource client sends it automatically on reconnect); when both are
+present the query wins. The default 0 replays the whole retained log, and a
+cursor past the newest event is valid: the stream waits for new ones.
 
 ```
-: ping
+retry: 1000
 
-data: {"event_id":"evt_...","type":"task.started","task_id":"tsk_...","at":"2026-12-10T18:00:00Z"}
+id: 12
+data: {"event_id":"evt_...","task_id":"tsk_...","seq":12,"type":"tool.start","data":{"tool":"bash","command":"ls"},"at":"..."}
 
-data: {"event_id":"evt_...","type":"tool.start","data":{"tool":"bash","command":"ls"},"at":"..."}
+id: 13
+data: {"event_id":"evt_...","task_id":"tsk_...","seq":13,"type":"task.completed","data":{"turns":3,"cost_usd":0.02},"at":"..."}
+```
 
-data: {"event_id":"evt_...","type":"task.completed","data":{"turns":3,"cost_usd":0.02},"at":"..."}
+The stream opens with `retry: 1000` (a 1 s reconnect delay), and every frame
+carries its sequence as `id:`, so a standard SSE client can resume with
+`Last-Event-ID`. When the cursor is below the retained window (stream frames
+are kept as a bounded tail per task), the stream first sends one synthetic
+`events.gap` event carrying `data.requested_after` and `data.oldest_seq`. It
+has no `event_id` of its own and is never stored:
+
+```
+id: 500
+data: {"task_id":"tsk_...","seq":500,"type":"events.gap","data":{"requested_after":12,"oldest_seq":500},"at":"..."}
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
 `task.cancelled`) or when the client disconnects. Events are pushed as they
 are appended (no polling interval); keep-alive `: ping` comments are written
-every 15 s while idle.
+every 15 s while idle. The `onlybash` client reconnects from the last event it
+saw with a capped backoff, so a dropped connection does not end a turn whose
+task is still running.
 
 ## Change notifications (`GET /v1/events/stream`)
 
