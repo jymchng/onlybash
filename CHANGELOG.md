@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **goal-flow rows start flush left with a `■` connector** (P141, P142). The connector rows in the `/goal-flow` transcript (clarification recorded, goals decided, implemented, plan updates, control requests and command replies) use `■` and line up with the phase's `◆` header instead of being indented two spaces; wrapped lines align after the connector. `docs/tui.md` and PRD-025 follow.
+- **`/goal-flow` is renamed `/goal-max`** (P143). The TUI command, its hints, prompts, transcript labels, status line and the Goals sheet use the new name. The internal workflow name `goal_flow`, the `goal.*` events and the `[goal-flow phase: …]` prompt markers are unchanged, so existing runs and the API keep working. Docs updated.
+
 ## [0.8.131] - 2026-12-21
 
 ### Fixed

@@ -1,6 +1,6 @@
 package client
 
-// Workflow runs (PRD-024): start, follow and steer a /goal-flow run, and
+// Workflow runs (PRD-024): start, follow and steer a /goal-max run, and
 // change its goal list as the person.
 
 import (

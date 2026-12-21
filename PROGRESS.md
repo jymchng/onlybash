@@ -1194,3 +1194,17 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Validation in isolated worktree: `gofmt -l .` clean, `go build ./...`, `go vet ./...`, `go test -race -count=1 ./...` and `make e2e` all pass.
 - Feature PR #184 (`fix/goalflow-live-permissions` → `dev`) passed Model gate and Verify and was squash-merged as `09eebb5`. Changelog PR #185 cut `[Unreleased]` into `[0.8.131]` on `dev` (merge `3170e31`). Release PR #186 (`dev` → `main`) passed checks and was merged as `1a0f9fa`.
 - CI run `50727220645` on main concluded success (Model gate, Verify, Tag and publish). Verified published release `v0.8.131` at https://github.com/jymchng/onlybash/releases/tag/v0.8.131 (7 assets: 5 platform archives, 2 Windows zips, checksums.txt; notes match the `[0.8.131]` changelog), tag resolves to main merge `1a0f9fa` and is an ancestor of `origin/main`. P140 complete.
+
+### 2026-12-21 — P141: goal-flow rows flush left
+
+- Done: `/goal-flow`'s `⎿` connector rows are no longer indented by two spaces. `flowEventRow`'s `sub` helper (Clarification recorded, goals initialized, Implemented · N files, plan mutations, resumed), the `goal.list_mutated` text and "the current goal continues" rows, `goal.control_requested`, and `flowReply` command replies all start at column 0, under the phase's `◆` header. Wrapped lines and reason details align three spaces after the connector (`⎿  ` is three cells).
+- Evidence: `go build ./...`, `go vet ./...`, `gofmt -l` empty, `go test -race ./...`, the e2e suite and `make gate` pass; `TestFlowEventRows` and `TestFlowReplyRows` assert the exact unindented rows and `TestFlowAgainstServer` the end-to-end order.
+- Docs: `docs/tui.md` (Goal-flow example), `docs/prds/025-goal-flow-tui.md` (example and event-row table), `CHANGELOG.md` under Unreleased.
+- Open: none.
+
+### 2026-12-21 — P142–P143: `■` connector and `/goal-max`
+
+- Done: goal-flow connector rows (and only those) use `■` instead of `⎿`. The slash command is `/goal-max`: `internal/tui/slash.go`, `commands.go`, `app.go` and every prompt, hint, prefill and label in `goalflow.go`, `goal.go`, `render.go` and `infosheet.go`. The give-up question's header reads Goal-max. Internal names stay: workflow `goal_flow`, package `goalflow`, `goal.*` events, `[goal-flow phase: …]` markers.
+- Evidence: `go build ./...`; `go test -race ./internal/tui ./internal/workflow/goalflow ./internal/model` and the server workflow tests pass; `grep -rn '/goal-flow' internal cmd` finds only historical/internal references.
+- Docs: `docs/tui.md`, `docs/api.md`, `docs/OPERATIONS.md`, `docs/configuration.md`, `docs/prompts.md`, `docs/ARCHITECTURE.md`, `docs/README.md` and `docs/guides/questions-answered.md`; PRDs keep the old name.
+- Open: none.
