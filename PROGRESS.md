@@ -1260,3 +1260,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence (this worktree, Go 1.27.4, linux/amd64): unstripped local artifact 27,801,267 B → 19,550,368 B stripped, sha256 `be38cc83…`, reproducible across two builds, 332 packages / 59 modules; `--check` passes; `--timing` shows `--version` 0.01 s / 13,188 KB max RSS and `/healthz` ready in 49 ms. Inventory tests pass without `-update`.
 - Preservation: no source behaviour changed; the full race suite, e2e and model gate run before the PR.
 - The v0.8.134 main run tagged v0.8.134 but goreleaser rejected `trimpath: true` (not a v2 build field). Fixed with `flags: [-trimpath]`; the tag is deleted and the release re-run from a green main so v0.8.134 is the wave-1 release.
+
+### 2026-12-21 — P152 wave 2: Postgres driver footprint (PRD-037)
+
+- Done: replaced pgx/pgxpool with `database/sql` + `github.com/lib/pq` in `internal/store/postgres.go`, `workflow_postgres.go` and the Postgres test setup; removed the pgx pin from `tools.go`; `go mod tidy` dropped pgx, puddle, pgpassfile and pgservicefile. Pool bounded explicitly; `RowsAffected` errors handled; unique violations map from lib/pq's 23505 with the old SQLState fallback.
+- Evidence (`evidence/166-postgres-driver-swap.txt`): stripped binary 19,550,368 B → **16,257,184 B (−3,293,184 B, −16.8 %)**, 332→309 packages, 59→54 modules, reproducible (`6e40b585…`). The full Postgres suite against a local PostgreSQL 18 passes under `-race`, as do the full race suite, e2e and the model gate; inventory goldens unchanged.
+- Correction recorded in the PRD: x/text stays via bubbletea → go-localereader, not pgx.
+- One test made timing-fair: `TestPostgresIdempotency` used a 50 ms TTL, shorter than a race-mode round trip; now 500 ms with a 600 ms expiry wait. No skips added.
+- Wave 1 is released as v0.8.134 (tag `b45cb0e`, CI run 50818927155, 7 assets).
+- Open: PR and the wave-2 release.
