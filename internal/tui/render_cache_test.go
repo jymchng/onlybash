@@ -3,6 +3,9 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 // TestRenderCacheMatchesLegacy checks the incremental renderer produces
@@ -73,6 +76,59 @@ func TestRenderCacheMatchesLegacy(t *testing.T) {
 	check("tail cleared")
 	m.history = m.history[:2]
 	check("truncated")
+}
+
+// S34-6: a View with an active search highlights only the visible window and
+// leaves the cached flat lines untouched.
+func TestSearchViewDoesNotMutateCache(t *testing.T) {
+	prevProfile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(prevProfile)
+	o := plainOpts()
+	m := newModel(o)
+	m.width, m.height = 100, 30
+	m.history = nil
+	m.history = append(m.history, headerMarker)
+	m.history = append(m.history, RenderUserTurn(o, wrapPrompt("hello there", m.contentWidth())))
+	m.history = append(m.history, RenderAssistant(o, strings.Repeat("answer text ", 40), m.contentWidth()))
+	m.history = append(m.history, RenderTool(o, "bash", "echo hi"))
+	m.history = append(m.history, RenderToolResult(o, "hi", nil))
+	// A theme, so highlighting actually styles (plain output is a no-op).
+	m.plain = false
+	m.styles = newStyles(false)
+	_ = m.View() // warm the cache, as a running TUI has
+	flat := append([]string(nil), m.rc.flat...)
+	lines, ok := m.conversationLines()
+	if !ok || len(lines) == 0 {
+		t.Fatalf("conversationLines: ok=%v lines=%d", ok, len(lines))
+	}
+	linesCopy := append([]string(nil), lines...)
+	before := m.bodyView(20, "")
+
+	m.find = &searchState{active: true, query: "answer"}
+	m.recomputeSearchLines(lines)
+	if len(m.find.matches) == 0 {
+		t.Fatal("the query matches nothing, the test would be vacuous")
+	}
+	after := m.bodyView(20, "")
+	if after == before {
+		t.Fatal("the visible window was not highlighted")
+	}
+	if stripANSI(after) != stripANSI(before) {
+		t.Fatalf("highlighting changed the visible text:\n got %q\nwant %q", stripANSI(after), stripANSI(before))
+	}
+	_ = m.View()
+
+	afterLines, ok := m.conversationLines()
+	if !ok {
+		t.Fatal("conversationLines fell back after the search View")
+	}
+	if strings.Join(afterLines, "\n") != strings.Join(linesCopy, "\n") {
+		t.Fatalf("the search View changed the drawn lines:\n got %q\nwant %q", afterLines, linesCopy)
+	}
+	if strings.Join(m.rc.flat, "\n") != strings.Join(flat, "\n") {
+		t.Fatalf("the search View changed the cached flat lines:\n got %q\nwant %q", m.rc.flat, flat)
+	}
 }
 
 // TestConversationLinesWithQueueAndTail checks queued prompts and live shells

@@ -82,6 +82,9 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// find is the transcript search (ctrl+f), kept behind a pointer like
+	// the other rarely-used structures.
+	find *searchState
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -476,6 +479,11 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 	if sync := updated.syncGoals(); sync != nil {
 		cmd = tea.Batch(cmd, sync)
 	}
+	if updated.find != nil {
+		if search := updated.syncSearch(); search != nil {
+			cmd = tea.Batch(cmd, search)
+		}
+	}
 	return updated, cmd
 }
 
@@ -548,6 +556,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.permPanel != nil {
 			return m, m.handlePermissionsKey(msg)
+		}
+		if m.find != nil {
+			if cmd, handled := m.handleSearchKey(msg); handled {
+				return m, cmd
+			}
+		}
+		if key == "ctrl+f" {
+			return m, m.openSearch("")
 		}
 		if m.bgFocus {
 			switch msg.String() {
@@ -971,6 +987,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.animScheduled = false
 		if m.animationVisible() {
 			m.advanceAnimation(time.Now())
+		}
+		return m, nil
+
+	case searchTickMsg:
+		// The debounced recompute of a large transcript: only the newest
+		// tick acts, older ones were superseded by later changes.
+		if f := m.find; f != nil && f.armed && f.gen == msg.gen {
+			f.armed = false
+			m.recomputeSearchLines(m.searchLines())
 		}
 		return m, nil
 
@@ -1477,7 +1502,7 @@ func (m model) burstIsText(runes []rune) bool {
 		m.mcpPanel != nil || m.permPanel != nil {
 		return false
 	}
-	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen {
+	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
 		return false
 	}
 	// Only the first rune meets an empty prompt: every printable rune is
@@ -2081,102 +2106,108 @@ func (m model) layout() (string, []footerSpan) {
 		// And the /permissions dialog.
 		bottom.WriteString(m.renderPermissionsSheet(width))
 	} else {
-		// Stack completed paste rows above the live input line.
-		inputRows := append([]string{}, m.pasteHead...)
-		if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
-			if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
-				m.input.Placeholder = "Send a message to resume"
-				if m.goal.quotaExhausted {
-					m.input.Placeholder = "Check provider limits or use /model"
-				} else if m.goal.rateLimited {
-					m.input.Placeholder = "Resend your message to try again"
-				}
-			} else if m.running && m.input.Placeholder == defaultPlaceholder {
-				m.input.Placeholder = ""
-			}
-		}
-		input := m.input
-		if m.panelFocus || m.bgFocus {
-			// ↓ moved the focus to the agent (or shell) list below: the
-			// input bar shows no cursor until ↑ or esc brings it back.
-			input.Blur()
-		}
-		// The live input wraps onto as many rows as it needs; textinput's own
-		// View scrolls horizontally instead. The usable width per row is
-		// textinput's Width (the prompt glyph sits outside it), so the fit
-		// test matches exactly what textinput would show. A value that fits
-		// keeps textinput's view (it pads the row and draws the cursor); an
-		// overflowing one is folded here, keeping the cursor row visible when
-		// the terminal is too short for all the rows.
 		panel, panelSpans := m.renderAgentPanel(width)
-		hint := m.commandArgumentHint()
-		appendHint := func(rows []string) []string {
-			if hint == "" || len(rows) == 0 {
+		var inputRows []string
+		if m.find != nil && m.find.active {
+			// The search prompt takes the composer's place; its draft stays.
+			inputRows = []string{m.renderSearchPrompt(width)}
+		} else {
+			// Stack completed paste rows above the live input line.
+			inputRows = append(inputRows, m.pasteHead...)
+			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
+				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
+					m.input.Placeholder = "Send a message to resume"
+					if m.goal.quotaExhausted {
+						m.input.Placeholder = "Check provider limits or use /model"
+					} else if m.goal.rateLimited {
+						m.input.Placeholder = "Resend your message to try again"
+					}
+				} else if m.running && m.input.Placeholder == defaultPlaceholder {
+					m.input.Placeholder = ""
+				}
+			}
+			input := m.input
+			if m.panelFocus || m.bgFocus {
+				// ↓ moved the focus to the agent (or shell) list below: the
+				// input bar shows no cursor until ↑ or esc brings it back.
+				input.Blur()
+			}
+			// The live input wraps onto as many rows as it needs; textinput's own
+			// View scrolls horizontally instead. The usable width per row is
+			// textinput's Width (the prompt glyph sits outside it), so the fit
+			// test matches exactly what textinput would show. A value that fits
+			// keeps textinput's view (it pads the row and draws the cursor); an
+			// overflowing one is folded here, keeping the cursor row visible when
+			// the terminal is too short for all the rows.
+			hint := m.commandArgumentHint()
+			appendHint := func(rows []string) []string {
+				if hint == "" || len(rows) == 0 {
+					return rows
+				}
+				// The argument hint (a skill's argument-hint or a builtin's
+				// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
+				last := len(rows) - 1
+				sep := ""
+				if m.plain {
+					sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+				}
+				room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
+				if room > 1 {
+					rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+				}
 				return rows
 			}
-			// The argument hint (a skill's argument-hint or a builtin's
-			// syntax) follows the prompt dim: ❯ /goal  [<condition> | clear].
-			last := len(rows) - 1
-			sep := ""
-			if m.plain {
-				sep = " " // wrapInput leaves out the cursor cell plain mode does not draw
+			if len(inputRows) > 0 {
+				// A prompt of several lines has the glyph on its first row and
+				// the rest indented under it, as Claude Code draws it.
+				prompt := input.Prompt
+				if !m.plain {
+					prompt = input.PromptStyle.Render(prompt)
+				}
+				inputRows[0] = prompt + inputRows[0]
+				input.Prompt, input.Placeholder = "", ""
 			}
-			room := width - lipgloss.Width(rows[last]) - lipgloss.Width(sep)
-			if room > 1 {
-				rows[last] += sep + m.styles.dim.Render(fitWidth(hint, room))
+			if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
+				inputRows = append(inputRows, input.View())
+			} else {
+				prompt := input.Prompt
+				if !m.plain {
+					prompt = input.PromptStyle.Render(prompt)
+				}
+				rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+				rows = appendHint(rows)
+				// Cap the wrapped rows to what the terminal height leaves after
+				// the fixed chrome: two rules, the footer (and the status line),
+				// any notes above the prompt, the live spinner/tip, the agent
+				// panel, and at least one transcript line.
+				overhead := 2 + 1 + 1 // rules + footer + body
+				if m.statusText != "" {
+					overhead++
+				}
+				if panel != "" {
+					overhead += strings.Count(panel, "\n")
+				}
+				live := ""
+				if m.viewKey == "" && m.animationVisible() {
+					live = m.liveView()
+					// The live block also carries the todo checklist when set.
+					live += RenderTodoBlock(m.opts, m.todos)
+				} else if s := m.agentLiveStatus(); s != "" {
+					live = s
+				}
+				if live != "" {
+					overhead += strings.Count(live, "\n")
+				}
+				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
+				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
+					overhead++ // the notes line above the prompt
+				}
+				maxRows := max(1, m.height-overhead)
+				if len(rows) > maxRows {
+					rows = windowRows(rows, cursorRow, maxRows)
+				}
+				inputRows = append(inputRows, rows...)
 			}
-			return rows
-		}
-		if len(inputRows) > 0 {
-			// A prompt of several lines has the glyph on its first row and
-			// the rest indented under it, as Claude Code draws it.
-			prompt := input.Prompt
-			if !m.plain {
-				prompt = input.PromptStyle.Render(prompt)
-			}
-			inputRows[0] = prompt + inputRows[0]
-			input.Prompt, input.Placeholder = "", ""
-		}
-		if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
-			inputRows = append(inputRows, input.View())
-		} else {
-			prompt := input.Prompt
-			if !m.plain {
-				prompt = input.PromptStyle.Render(prompt)
-			}
-			rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
-			rows = appendHint(rows)
-			// Cap the wrapped rows to what the terminal height leaves after
-			// the fixed chrome: two rules, the footer (and the status line),
-			// any notes above the prompt, the live spinner/tip, the agent
-			// panel, and at least one transcript line.
-			overhead := 2 + 1 + 1 // rules + footer + body
-			if m.statusText != "" {
-				overhead++
-			}
-			if panel != "" {
-				overhead += strings.Count(panel, "\n")
-			}
-			live := ""
-			if m.viewKey == "" && m.animationVisible() {
-				live = m.liveView()
-				// The live block also carries the todo checklist when set.
-				live += RenderTodoBlock(m.opts, m.todos)
-			} else if s := m.agentLiveStatus(); s != "" {
-				live = s
-			}
-			if live != "" {
-				overhead += strings.Count(live, "\n")
-			}
-			overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-			if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
-				overhead++ // the notes line above the prompt
-			}
-			maxRows := max(1, m.height-overhead)
-			if len(rows) > maxRows {
-				rows = windowRows(rows, cursorRow, maxRows)
-			}
-			inputRows = append(inputRows, rows...)
 		}
 		viewed := m.viewedEntry()
 		fs := footerState{
@@ -2234,7 +2265,9 @@ func (m model) layout() (string, []footerSpan) {
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
-		inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
+		if m.find == nil || !m.find.active {
+			inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
+		}
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
 		bottom.WriteString(frame)
@@ -2345,6 +2378,7 @@ func (m model) bodyView(avail int, _ string) string {
 		start = end - avail
 	}
 	shown := lines[start:end]
+	shown = m.highlightSearch(shown, start)
 	var visible string
 	if m.scroll > 0 && end < len(lines) && len(shown) > 1 {
 		// Scrolled up: say so, and how to follow the conversation again.
@@ -2819,21 +2853,12 @@ func (m model) bodyLines() int {
 
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m model) maxScroll() int {
-	total := m.bodyLines()
-	avail := m.height - 8
-	if m.metrics != nil && m.metrics.avail > 0 {
-		avail = m.metrics.avail
-	}
-	return max(0, total-max(1, avail))
+	return max(0, m.bodyLines()-m.viewportHeight())
 }
 
 // page is a PgUp/PgDn step: the visible height less two lines of overlap.
 func (m model) page() int {
-	avail := m.height - 8
-	if m.metrics != nil && m.metrics.avail > 0 {
-		avail = m.metrics.avail
-	}
-	return max(1, avail-2)
+	return max(1, m.viewportHeight()-2)
 }
 
 // flushAnswer moves the text streamed so far into the transcript as its own
