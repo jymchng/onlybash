@@ -213,28 +213,20 @@ func taskWatch(args []string, stdout, stderr io.Writer) int {
 // watchTask streams task events to out until a terminal event. In JSON mode it
 // writes one JSON object per line; otherwise it prints human-readable progress.
 func watchTask(ctx context.Context, c *client.Client, taskID string, stdout, stderr io.Writer, asJSON bool) int {
-	stream, err := c.StreamEvents(ctx, taskID)
-	if err != nil {
-		return fail(stderr, err)
-	}
-	defer stream.Close()
-
 	st := newStyle(stdout)
 	start := time.Now()
 	var tools int
 	var tokens int64
 	var cost float64
-	for {
-		ev, serr, done := streamNext(stream)
-		if done {
-			if serr != nil {
-				return fail(stderr, serr)
-			}
-			return watchFinish(ctx, c, taskID, stdout, stderr, asJSON, start, tools, tokens, cost)
+	var failed, cancelled, terminal bool
+	err := c.FollowEvents(ctx, taskID, 0, func(ev *core.Event) {
+		switch ev.Type {
+		case "task.completed", "task.failed", "task.cancelled":
+			terminal = true
 		}
 		if asJSON {
 			_ = emitJSON(stdout, ev)
-			continue
+			return
 		}
 		switch ev.Type {
 		case "tool.start":
@@ -259,14 +251,26 @@ func watchTask(ctx context.Context, c *client.Client, taskID string, stdout, std
 		case "approval.required":
 			fmt.Fprintln(stdout, st.accent("  ⚠ approval required"))
 		case "task.failed":
+			failed = true
 			msg, _ := ev.Data["error"].(string)
 			fmt.Fprintf(stderr, "onlybash: task failed: %s\n", msg)
-			return exitError
 		case "task.cancelled":
+			cancelled = true
 			fmt.Fprintln(stdout, "■ CANCELLED")
-			return exitOK
 		}
+	})
+	if failed {
+		return exitError
 	}
+	if cancelled {
+		return exitOK
+	}
+	// JSON mode keeps its old behaviour: a terminal event is reported as
+	// the task's result, only a connection error is a failure.
+	if err != nil && !(asJSON && terminal) {
+		return fail(stderr, err)
+	}
+	return watchFinish(ctx, c, taskID, stdout, stderr, asJSON, start, tools, tokens, cost)
 }
 
 // watchFinish prints a final summary once the stream closes.

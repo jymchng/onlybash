@@ -33,6 +33,7 @@ type (
 	streamOpenedMsg struct {
 		stream *client.EventStream
 		cancel context.CancelFunc
+		taskID string
 	}
 	// eventMsg is one decoded SSE event.
 	eventMsg struct{ ev *core.Event }
@@ -44,6 +45,12 @@ type (
 	}
 	// streamEndMsg reports the end of the stream.
 	streamEndMsg struct {
+		err    error
+		taskID string
+	}
+	// streamReconnectFailedMsg reports that reopening the event stream
+	// after a drop failed.
+	streamReconnectFailedMsg struct {
 		err    error
 		taskID string
 	}
@@ -110,6 +117,14 @@ type model struct {
 	viewPermSet   bool
 	stream        *client.EventStream
 	cancel        context.CancelFunc
+	// streamSeq is the last stored event sequence rendered in this turn;
+	// a reconnect resumes after it.
+	streamSeq int64
+	// reconnects counts consecutive failed reconnects (a successful open
+	// resets it); reconnectRow is the transcript row of the
+	// "Reconnecting…" notice, -1 when there is none.
+	reconnects   int
+	reconnectRow int
 	// notes is the long-lived /v1/events/stream subscription (PRD-002); nil
 	// until opened, and pushOff when the server does not support it.
 	notes             *client.NotificationStream
@@ -272,15 +287,16 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
-		metrics:   &viewMetrics{},
-		rc:        &renderCache{},
-		launched:  time.Now(),
-		opts:      o,
-		sessionID: o.SessionID,
-		styles:    newStyles(plain),
-		plain:     plain,
-		input:     ti,
-		turn:      -1,
+		metrics:      &viewMetrics{},
+		rc:           &renderCache{},
+		launched:     time.Now(),
+		opts:         o,
+		sessionID:    o.SessionID,
+		styles:       newStyles(plain),
+		plain:        plain,
+		input:        ti,
+		turn:         -1,
+		reconnectRow: -1,
 
 		agentNames:    map[string]string{},
 		stopRequested: map[string]bool{},
@@ -1042,9 +1058,31 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case streamOpenedMsg:
+		if !m.running || (msg.taskID != "" && msg.taskID != m.taskID) {
+			// A late open after the turn was interrupted or ended, or for
+			// a task this view moved on from.
+			if msg.stream != nil {
+				msg.stream.Close()
+			}
+			if msg.cancel != nil {
+				msg.cancel()
+			}
+			return m, nil
+		}
 		m.stream = msg.stream
 		m.cancel = msg.cancel
+		m.reconnects = 0
+		m.clearReconnect()
 		return m, m.readEvent()
+
+	case streamReconnectFailedMsg:
+		if msg.taskID != "" && msg.taskID != m.taskID {
+			return m, nil
+		}
+		if !m.running {
+			return m, nil
+		}
+		return m.reconnectOrFinish(msg.err)
 
 	case sessionLearnedMsg:
 		if msg.taskID == m.taskID && msg.sessionID != "" {
@@ -1272,6 +1310,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.ev.TaskID != "" && msg.ev.TaskID != m.taskID {
 			return m, nil
 		}
+		// After a reconnect the server may resend the last event: the
+		// sequence says whether it is new. events.gap is synthetic (it
+		// carries the oldest retained sequence, not a delivered one).
+		if msg.ev.Seq != 0 && msg.ev.Type != "events.gap" {
+			if msg.ev.Seq <= m.streamSeq {
+				return m, nil
+			}
+			m.streamSeq = msg.ev.Seq
+		}
 		if msg.ev.SessionID != "" {
 			m.sessionID = msg.ev.SessionID
 		}
@@ -1429,14 +1476,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.running {
-			err := msg.err
-			if err == nil {
-				err = fmt.Errorf("event stream closed before task completion; the task may still be running — reattach to check its status")
-			} else {
-				err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
-			}
-			m.finishTurn(nil, nil, err)
-			m.pauseGoalAfterFailure(err.Error())
+			// The task keeps running on the daemon; only this view of it
+			// dropped. Resume from the last event rendered instead of
+			// ending the turn.
+			m.closeStream()
+			return m.reconnectOrFinish(msg.err)
 		}
 		return m, nil
 
@@ -1567,6 +1611,9 @@ func (m *model) startTurn() {
 	m.taskID = ""
 	m.err = nil
 	m.turn++
+	m.streamSeq = 0
+	m.reconnects = 0
+	m.reconnectRow = -1
 }
 
 // interrupt cancels the running turn, on the server too. Closing the
@@ -1583,6 +1630,7 @@ func (m *model) interrupt() tea.Cmd {
 	}
 	m.stream = nil
 	m.cancel = nil
+	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
 	m.running = false
 	m.interrupts++
@@ -1674,7 +1722,7 @@ func (m model) openStream(taskID string) tea.Cmd {
 			cancel()
 			return turnErrMsg{err: err}
 		}
-		return streamOpenedMsg{stream: s, cancel: cancel}
+		return streamOpenedMsg{stream: s, cancel: cancel, taskID: taskID}
 	}
 }
 
@@ -1955,6 +2003,7 @@ func (m *model) readUsage(ev *core.Event) {
 // finishTurn commits the completed turn to the transcript.
 func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error) {
 	m.running = false
+	m.clearReconnect()
 	m.closeStream()
 	if err != nil {
 		m.flushAnswer()
@@ -2472,11 +2521,8 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	stream, err := opts.Client.StreamEvents(ctx, ref.TaskID)
-	if err != nil {
-		return err
-	}
-	defer stream.Close()
+	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
+	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
 		return printJSON(ctx, opts, ref.TaskID, stream)
 	}

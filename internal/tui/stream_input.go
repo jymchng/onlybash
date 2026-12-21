@@ -48,12 +48,9 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 		if err != nil {
 			return err
 		}
-		stream, err := opts.Client.StreamEvents(ctx, ref.TaskID)
-		if err != nil {
-			return err
-		}
+		stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 		sid, perr := printJSONTurn(ctx, opts, ref.TaskID, stream, first)
-		stream.Close()
+		stop()
 		first = false
 		if sid != "" {
 			opts.SessionID = sid // the next message continues this session

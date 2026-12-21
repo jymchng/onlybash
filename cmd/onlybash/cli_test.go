@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -301,6 +302,64 @@ func TestTaskWatchJSON(t *testing.T) {
 	}
 	if !strings.Contains(out, `"type":"tool.start"`) && !strings.Contains(out, `"type": "tool.start"`) {
 		t.Fatalf("missing JSON event: %q", out)
+	}
+}
+
+// S28-8: `onlybash run` survives a dropped stream. The first connection is
+// hijacked after two events; the client resumes from the last sequence and
+// the run still prints the result.
+func TestRunSurvivesStreamDrop(t *testing.T) {
+	var streams atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/agents/agt_1", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"agt_1","name":"researcher","model":"m","execution":{"mode":"autonomous"}}`)
+	})
+	mux.HandleFunc("/v1/agents/agt_1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"task_id":"tsk_drop","state":"CREATED"}`)
+	})
+	mux.HandleFunc("/v1/tasks/tsk_drop/events/stream", func(w http.ResponseWriter, r *http.Request) {
+		n := streams.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fl := w.(http.Flusher)
+		if n == 1 {
+			_, _ = io.WriteString(w, "id: 1\ndata: {\"seq\":1,\"type\":\"task.started\"}\n\n")
+			_, _ = io.WriteString(w, "id: 2\ndata: {\"seq\":2,\"type\":\"tool.start\",\"data\":{\"tool\":\"bash\",\"command\":\"rg foo\"}}\n\n")
+			fl.Flush()
+			hj, ok := w.(http.Hijacker)
+			if !ok {
+				t.Error("server cannot hijack")
+				return
+			}
+			conn, _, err := hj.Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = conn.Close()
+			return
+		}
+		if got := r.URL.Query().Get("after_seq"); got != "2" {
+			t.Errorf("resume after_seq = %q, want 2", got)
+		}
+		_, _ = io.WriteString(w, "id: 3\ndata: {\"seq\":3,\"type\":\"task.completed\",\"data\":{\"output\":\"done\"}}\n\n")
+		fl.Flush()
+	})
+	mux.HandleFunc("/v1/tasks/tsk_drop/result", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"task_id":"tsk_drop","state":"COMPLETED","output":"the answer"}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	code, out, errOut := run("run", "--server", srv.URL, "--agent", "agt_1", "hello")
+	if code != exitOK {
+		t.Fatalf("code %d err %q", code, errOut)
+	}
+	if !strings.Contains(out, "the answer") {
+		t.Fatalf("result missing from %q", out)
+	}
+	if streams.Load() < 2 {
+		t.Fatalf("stream opened %d times, want a reconnect", streams.Load())
 	}
 }
 

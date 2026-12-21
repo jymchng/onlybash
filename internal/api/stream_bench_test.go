@@ -47,6 +47,49 @@ func BenchmarkStreamDelivery(b *testing.B) {
 	}
 }
 
+// BenchmarkStreamReconnect measures bytes and allocations for resuming at
+// event 900 of 1,000 (PRD-028): a reconnect transfers only the tail.
+func BenchmarkStreamReconnect(b *testing.B) {
+	b.ReportAllocs()
+	srv, mem := newTestAPI(b)
+	ctx := context.Background()
+	const id = "tsk_bench_resume"
+	if err := mem.CreateTask(ctx, &core.Task{ID: id, State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1}); err != nil {
+		b.Fatal(err)
+	}
+	for j := 0; j < 1000; j++ {
+		if err := mem.AppendEvent(ctx, &core.Event{ID: fmt.Sprintf("e%d", j), TaskID: id, Type: "model.delta", Data: map[string]any{"text": "chunk"}, At: core.Now()}); err != nil {
+			b.Fatal(err)
+		}
+	}
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	var total int64
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		resp, err := http.Get(ts.URL + "/v1/tasks/" + id + "/events/stream?after_seq=900")
+		if err != nil {
+			b.Fatal(err)
+		}
+		cr := &countingReader{r: resp.Body}
+		sc := bufio.NewScanner(cr)
+		got := 0
+		for got < 100 && sc.Scan() {
+			if strings.HasPrefix(sc.Text(), "data: ") {
+				got++
+			}
+		}
+		resp.Body.Close()
+		if got != 100 {
+			b.Fatalf("delivered %d of the 100 resumed events", got)
+		}
+		total += cr.n
+	}
+	b.StopTimer()
+	b.SetBytes(total / int64(b.N))
+}
+
 // TestPerformanceBudgetStreamLatency: an appended event reaches an SSE
 // subscriber within 200 ms (PRD-002 push; the old poll was 250 ms).
 func TestPerformanceBudgetStreamLatency(t *testing.T) {

@@ -215,7 +215,7 @@ The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-max`") has on
 
 Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` or `insufficient_quota` means quota is exhausted: check your provider limits, wait for the reset, or choose another available provider/model with `/model`. Sending the same request immediately does not restore quota. A temporary rate limit can be retried later.
 
-If the event stream disconnects before a terminal event, OnlyBash reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
+If the event stream disconnects before a terminal event, OnlyBash reconnects from the last event it received and keeps the turn running; a "Reconnecting…" row shows while it retries. After three failed reconnects in a row it reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
 
 ## How much RAM does OnlyBash use?
 

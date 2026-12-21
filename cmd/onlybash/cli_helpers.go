@@ -319,38 +319,3 @@ func atoi(s string) int64 {
 	}
 	return n
 }
-
-// streamNext reads the next event from a live stream, preferring buffered
-// events over the error channel (both close together at end of stream). It
-// returns done=true when the stream has ended, with err set for a real error.
-func streamNext(s *client.EventStream) (ev *core.Event, err error, done bool) {
-	// Fast path: a buffered event wins over any simultaneous close.
-	select {
-	case e, ok := <-s.Events:
-		if !ok {
-			return nil, nil, true
-		}
-		return e, nil, false
-	default:
-	}
-	select {
-	case e, ok := <-s.Events:
-		if !ok {
-			return nil, nil, true
-		}
-		return e, nil, false
-	case e, ok := <-s.Errs:
-		if ok && e != nil {
-			return nil, e, true
-		}
-		// Error channel closed; drain any event buffered behind it.
-		select {
-		case e, ok := <-s.Events:
-			if ok {
-				return e, nil, false
-			}
-		default:
-		}
-		return nil, nil, true
-	}
-}
