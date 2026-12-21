@@ -706,8 +706,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			// Claude Code's permission modes; a running turn follows at
 			// its next tool call.
-			m.opts.Permission = nextPerm(m.opts.Permission, m.opts.AllowBypass)
-			return m, m.pushPermission()
+			cmd := m.cyclePermission()
+			return m, cmd
 		case "?":
 			if m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0 {
 				m.showHelp = !m.showHelp
@@ -2691,6 +2691,13 @@ type exitDisarmMsg struct{ at time.Time }
 const headerMarker = "\x00onlybash-header\x00"
 
 type permissionFailMsg struct{ err error }
+
+// cyclePermission advances shift+tab's permission cycle and tells the
+// server, so a running turn or workflow phase follows at its next tool call.
+func (m *model) cyclePermission() tea.Cmd {
+	m.opts.Permission = nextPerm(m.opts.Permission, m.opts.AllowBypass)
+	return m.pushPermission()
+}
 
 // pushPermission tells the server the session's new permission mode, so a
 // running turn follows it at its next tool call.

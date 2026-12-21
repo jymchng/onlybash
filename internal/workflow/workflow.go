@@ -29,7 +29,8 @@ type PhaseSpec struct {
 	// SystemPrompt travels in the task's append_system_prompt.
 	SystemPrompt string
 	// ModeCeiling narrows the session's permission mode for this phase
-	// (empty: the session's mode).
+	// unless the person changed the session's mode during the active
+	// workflow (empty: the session's mode).
 	ModeCeiling core.PermissionMode
 	// A phase never sets or overrides the task's Execution limits: the
 	// agent's (or the session's explicit) limits apply unchanged.

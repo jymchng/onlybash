@@ -52,6 +52,11 @@ func (m *model) openInfo(tab string) {
 
 func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.info
+	if msg.String() == "shift+tab" {
+		// The footer's permission cycle stays available while a sheet is
+		// open, including the goal-flow Goals tab.
+		return m.cyclePermission()
+	}
 	if s.tabs[s.tab] == "Goals" {
 		if cmd, ok := m.handleGoalsKey(msg); ok {
 			return cmd
@@ -64,7 +69,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "esc", "ctrl+c":
 		m.info = nil
-	case "left", "shift+tab":
+	case "left":
 		s.tab = (s.tab + len(s.tabs) - 1) % len(s.tabs)
 		s.scroll = 0
 	case "right", "tab":

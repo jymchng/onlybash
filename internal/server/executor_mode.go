@@ -11,6 +11,8 @@ import (
 //   - the session's mode if one was set (shift+tab), else
 //   - the task's execution mode, else
 //   - permissions.defaultMode from the settings, else auto;
+//   - a phase's mode ceiling applies unless the person changed the session
+//     mode while the workflow was active;
 //   - bypass/auto are downgraded to manual where the settings forbid them
 //     (disableBypassPermissionsMode / disableAutoMode) — this applies to every
 //     resolved mode, as effectiveMode does;
@@ -18,10 +20,17 @@ import (
 //     disable flags), matching applyPermissionSettings' `if !bare` skip.
 func runPermissionMode(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
 	m := basePermissionModeFor(e, task, session)
-	if task != nil {
+	if task != nil && !sessionOverridesCeiling(e, session) {
 		m = core.NarrowPermissionMode(m, core.PermissionMode(task.Metadata[metaModeCeiling]))
 	}
 	return m
+}
+
+func sessionOverridesCeiling(e *Executor, session *core.Session) bool {
+	if e == nil || e.srv == nil || session == nil {
+		return false
+	}
+	return e.srv.modes.OverridesCeiling(session.ID)
 }
 
 func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {

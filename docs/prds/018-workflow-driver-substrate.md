@@ -225,6 +225,10 @@ documented in `docs/api.md` as read-only labels clients may show.
   runtime. Under a ceiling the plan reminder and `exit_plan_mode` are left
   out: the phase prompt states the task, and leaving plan is not the model's
   call.
+* **Updated 2026-12-21:** a mode the person changes while the run is active
+  (`PATCH /v1/sessions/{id}`, shift+tab) overrides the ceiling for that run's
+  phases. A mode set before the run starts still respects it, and starting a
+  new run clears the override.
 * Phase tasks carry `interactive: true`, so `ask_user_question` is offered.
   With nobody attached, the question waits in the hub.
 * The driver learns of a task's end from the executor (`TaskEnded`) and, as a

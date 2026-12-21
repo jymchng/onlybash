@@ -110,7 +110,7 @@ above the prompt.
 | `/goal-flow pause` · `resume` · `cancel` | Pause lets the phase turn finish; cancel asks first and keeps the goals |
 | `/goal-flow add <text>` · `edit` · `move` · `skip` · `postpone` · `delete` · `first` | Change the list while a run is active; the running phase turn is told at its next tool call |
 
-Permission changes with Shift+Tab apply at the next tool boundary and persist across goal-flow phase turns. Starting a flow uses the currently selected session mode. Read-only clarify, goal-decision and summary phases still apply their plan-mode ceiling; switching to bypass does not remove that ceiling or managed settings restrictions. A refused permission update is shown as an error.
+Permission changes with Shift+Tab apply at the next tool boundary and persist across goal-flow phase turns; Shift+Tab also works while the Goals tab or a phase's question dialog is open. A change made during an active flow overrides that run's phase mode ceilings, including the read-only clarify, goal-decision and summary phases. A mode selected before the flow starts still respects those ceilings for that run. Managed settings restrictions still apply, and a refused permission update is shown as an error.
 
 The control words are commands only alone (`status`, `goals`, …) or, for
 `add` and the rest, only while a run is active, so `/goal-flow add rate
@@ -295,7 +295,8 @@ auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
 `--dangerously-skip-permissions` starts in it. `/permissions list` names the
 cycle on its `Mode:` line. `onlybash chat --permission-mode <mode>` picks the
-first one. A change reaches a running turn at its next tool call.
+first one. A change reaches a running turn at its next tool call. Shift+Tab
+also cycles the mode while a settings or Goals sheet is open.
 
 **Permission prompt.** In the prompt box's place, as Claude Code's:
 `Bash command` / the command / `Do you want to proceed?` / `1. Yes`,

@@ -164,6 +164,16 @@ func (w workflowService) Start(ctx context.Context, sessionID string, req api.St
 	if _, err := w.s.Store.GetSession(ctx, sessionID); err != nil {
 		return nil, err
 	}
+	active := false
+	for _, r := range w.s.workflows.List(sessionID) {
+		if !r.State.Terminal() {
+			active = true
+			break
+		}
+	}
+	if !active {
+		w.s.modes.ClearCeilingOverride(sessionID)
+	}
 	run, err := w.s.workflows.Start(ctx, sessionID, req.Workflow, req.Intent, workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals, Settings: req.Settings})
 	var merr *goalflow.MutationError
 	if errors.As(err, &merr) {

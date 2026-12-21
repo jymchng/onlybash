@@ -144,6 +144,171 @@ func TestWorkflowAPIRunAndEvents(t *testing.T) {
 	}
 }
 
+// A permission-mode change made while a plan-ceiling phase is running
+// overrides that phase's default ceiling; without a live mode the ceiling
+// still keeps clarify read-only (TestGoalFlowHappyPath).
+func TestWorkflowPermissionChangeDuringPlanPhase(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	entered, release := make(chan struct{}), make(chan struct{})
+	script := model.NewScript(
+		model.ScriptStep{Phase: "clarify", Calls: func(model.Request) []model.ToolCall {
+			close(entered)
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+			return []model.ToolCall{tc("bash", map[string]any{"command": "touch clarify-allowed.txt"})}
+		}},
+		step("clarify", tc("complete_clarification", map[string]any{"notes": "no questions"})),
+		step("decide_goals", tc("finalize_goals", map[string]any{"goals": []string{"one"}})),
+		implemented("one"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "one goal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("clarify phase never reached provider")
+	}
+	if err := c.SetPermissionMode(ctx, f.sess.ID, string(core.PermBypass)); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	if len(done.PhaseTasks) != 5 {
+		t.Fatalf("phase tasks = %v", done.PhaseTasks)
+	}
+	reqs := script.Requests()
+	if len(reqs) < 2 {
+		t.Fatalf("requests = %d", len(reqs))
+	}
+	last := reqs[1].Messages[len(reqs[1].Messages)-1]
+	if last.Role != model.RoleTool || !strings.Contains(last.Content, `"exit_code":0`) {
+		t.Fatalf("clarify bash after bypass: %s %q", last.Role, last.Content)
+	}
+	sess, err := c.GetSession(ctx, f.sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.PermissionMode != core.PermBypass {
+		t.Fatalf("session mode = %q after phases, want bypass", sess.PermissionMode)
+	}
+}
+
+// A mode changed during one workflow does not disable the read-only phase
+// ceilings of the next workflow on the same session.
+func TestWorkflowOverrideClearedForNextRun(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	entered, release := make(chan struct{}), make(chan struct{})
+	script := model.NewScript(
+		model.ScriptStep{Phase: "clarify", Calls: func(model.Request) []model.ToolCall {
+			close(entered)
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+			return []model.ToolCall{tc("bash", map[string]any{"command": "touch first-allowed.txt"})}
+		}},
+		step("clarify", tc("complete_clarification", map[string]any{"notes": "no questions"})),
+		step("decide_goals", tc("finalize_goals", map[string]any{"goals": []string{"one"}})),
+		implemented("one"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "one done", "files": []string{}})),
+		step("clarify", tc("bash", map[string]any{"command": "touch second-refused.txt"})),
+		step("clarify", tc("complete_clarification", map[string]any{"notes": "no questions"})),
+		step("decide_goals", tc("finalize_goals", map[string]any{"goals": []string{"two"}})),
+		implemented("two"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "two done", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	first, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("first clarify never reached provider")
+	}
+	if err := c.SetPermissionMode(ctx, f.sess.ID, string(core.PermBypass)); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	f.wait(t, first.ID, core.WorkflowCompleted)
+	second, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.wait(t, second.ID, core.WorkflowCompleted)
+	reqs := script.Requests()
+	if len(reqs) < 12 {
+		t.Fatalf("requests = %d", len(reqs))
+	}
+	allowed := reqs[1].Messages[len(reqs[1].Messages)-1]
+	if allowed.Role != model.RoleTool || !strings.Contains(allowed.Content, `"exit_code":0`) {
+		t.Fatalf("first clarify bash after bypass: %s %q", allowed.Role, allowed.Content)
+	}
+	refused := reqs[7].Messages[len(reqs[7].Messages)-1]
+	if refused.Role != model.RoleTool || !strings.Contains(strings.ToLower(refused.Content), "plan mode") {
+		t.Fatalf("second clarify bash under ceiling: %s %q", refused.Role, refused.Content)
+	}
+}
+
+// A mode selected before a workflow starts still respects the read-only
+// phase ceilings: clarify stays in plan while implement uses the selected
+// bypass mode.
+func TestWorkflowStartModeStaysUnderPlanCeiling(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	script := model.NewScript(
+		step("clarify", tc("bash", map[string]any{"command": "touch start-should-not-exist"})),
+		step("clarify", tc("complete_clarification", map[string]any{"notes": "no questions"})),
+		step("decide_goals", tc("finalize_goals", map[string]any{"goals": []string{"one"}})),
+		step("implement_goal", tc("bash", map[string]any{"command": "touch implement-allowed.txt"})),
+		implemented("one"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	if err := c.SetPermissionMode(ctx, f.sess.ID, string(core.PermBypass)); err != nil {
+		t.Fatal(err)
+	}
+	run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "one goal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := f.wait(t, run.ID, core.WorkflowCompleted)
+	if len(done.PhaseTasks) != 5 {
+		t.Fatalf("phase tasks = %v", done.PhaseTasks)
+	}
+	reqs := script.Requests()
+	if len(reqs) < 5 {
+		t.Fatalf("requests = %d", len(reqs))
+	}
+	clarify := reqs[1].Messages[len(reqs[1].Messages)-1]
+	if clarify.Role != model.RoleTool || !strings.Contains(strings.ToLower(clarify.Content), "plan mode") {
+		t.Fatalf("clarify bash under start bypass: %s %q", clarify.Role, clarify.Content)
+	}
+	implement := reqs[4].Messages[len(reqs[4].Messages)-1]
+	if implement.Role != model.RoleTool || !strings.Contains(implement.Content, `"exit_code":0`) {
+		t.Fatalf("implement bash under bypass: %s %q", implement.Role, implement.Content)
+	}
+	sess, err := c.GetSession(ctx, f.sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.PermissionMode != core.PermBypass {
+		t.Fatalf("session mode = %q after phases, want bypass", sess.PermissionMode)
+	}
+}
+
 // Person-side goal CRUD over HTTP: If-Match required (428), stale (409),
 // add/edit/move/controls, and a control of the active goal ends its turn.
 func TestWorkflowAPIGoalWrites(t *testing.T) {
