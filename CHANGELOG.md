@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.134] - 2026-12-21
+
 ### Changed
 
 - **One canonical, reproducible release build with a binary-size budget** (PRD-036, P152). `make build`/`install` and goreleaser now share `CGO_ENABLED=0 -trimpath -ldflags "-s -w -X …"` with deterministic version, commit and commit-date values: the local artifact drops from 27,801,267 B to 19,550,368 B and two builds are byte-identical. `scripts/binary-size.sh` reports the size, sections and per-module attribution, checks reproducibility and enforces a 19,700,000 B linux/amd64 budget in CI; feature-inventory goldens pin the API routes, tool names, CLI commands, providers and settings keys.
