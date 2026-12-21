@@ -1214,3 +1214,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Feature PR #188 merged into `dev` (`b216a23`), changelog cut in PR #189 (`68c5fb5`), `dev` → `main` in PR #190 (`1392c40`).
 - CI run 50778311058 passed Verify, Model gate and Tag and publish. Tag `v0.8.132` (`e03d9e9`) contains the feature commit `a2cc084`; the GitHub release is published with 7 assets and the `[0.8.132]` notes.
 - Open: none.
+
+### 2026-12-21 — P145–P146: review and ergonomics/performance PRDs
+
+- P145: a review subagent approved the goal-flow row change (flush-left `■` connector, rename); its only actionable gap, no exact assertion for `flowReply`, is closed by `TestFlowReplyRows`.
+- P146: a second subagent reviewed the codebase and wrote PRDs 028–035, each grounded in cited files and line-level behaviour:
+  - 028 resumable event streams; 029 bounded event retention; 030 batched event persistence; 031 transcript save coalescing;
+  - 032 list query semantics, complete filters and cursors; 033 hub refresh without full scans; 034 transcript search; 035 agent record lifecycle.
+- Evidence: `go build ./...`, `go vet ./...` and `go test -race ./...` pass with P141–P143. The PRDs are documents only; no source changed for them.
+- Open: the PRD set awaits owner review; no implementation started.
