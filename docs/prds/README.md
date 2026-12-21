@@ -151,3 +151,58 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 025 TUI | 3 | 🚀 | #155, `feat/goal-flow-wave3` | `tui/goalflow_test.go` (rows, refusals, add-as-intent, row order, Goals tab, status line, hub brief) | [wave 3](../../evidence/goal-flow-wave3/) (S13 live) | ✅ `tui.md` | v0.8.122 |
 | 026 CLI, background, settings | 4 | ⏳ | — | — | — | ⏳ | — |
 | 027 verification | 1–4 | 🚧 | waves 1–3 | `model.Script`; S1–S11, S13, S14 | [wave 3](../../evidence/goal-flow-wave3/) | ⏳ | — |
+
+## Ergonomics and performance (028–035)
+
+Planning documents from a codebase review for making OnlyBash more ergonomic
+and faster: resumable streams, bounded retention, batched writes, cheaper
+transcript saves, honest list queries, a lighter hub, transcript search and
+agent-record hygiene. Each is grounded in the code it cites.
+
+| PRD | Wave | Scope | Depends on |
+| --- | --- | --- | --- |
+| [028](028-resumable-event-streams.md) | 1 | Resumable task event streams: `after_seq` and SSE `id:`, a client cursor, reconnect instead of ending the turn, bounded waits | 002, 005 |
+| [030](030-batched-event-persistence.md) | 1 | Batched event persistence: one write per batch, collision-free `(task_id, seq)`, notifications carry the sequence | 003 |
+| [031](031-transcript-save-coalescing.md) | 1 | Coalesced transcript saves: encode once after coalescing, benchmark and budget the async path | 004 |
+| [029](029-bounded-event-retention.md) | 2 | Bounded event retention: configurable caps in Memory and Postgres, pruning, replay cost | 028, 030 |
+| [032](032-list-query-semantics-and-cursors.md) | 2 | List query semantics: reject invalid values, filter before `limit`, wire `label`, real `slim`, cursors | 003 |
+| [034](034-transcript-search.md) | 2 | Transcript search: find text in a long conversation and jump to it | 001, 006 |
+| [033](033-hub-refresh-without-full-scans.md) | 3 | Hub refresh without full scans: fetch only what is shown, filter server-side, no overlapping fetches | 032 |
+| [035](035-agent-record-lifecycle.md) | 3 | Agent record lifecycle: reuse, archive and prune records instead of accumulating them forever | 032 (agent list filters) |
+
+**Waves** (each ships on its own and is released before the next):
+
+| Wave | Theme | PRDs | Exit criterion |
+| --- | --- | --- | --- |
+| 1 | Streams, saves and batches | 028 → 030 → 031 | A dropped stream resumes from its cursor; event writes are batched; a long run's transcript is encoded once per coalesced save; benchmarks hold the budgets |
+| 2 | Retention, queries and search | 029, 032, 034 | Event logs stay bounded with gap signalling; list filters and cursors match their docs; transcript search finds and jumps |
+| 3 | Hub and agent records | 033, 035 | The hub refreshes only what is shown; agent records are reused and pruned |
+
+Suggested landing order: **028 → 030 → 031 → 029 → 032 → 034 → 033 → 035**.
+Waves 2 and 3 stay shippable in any order within themselves once their
+dependencies have landed. All are *proposed*; no implementation has started.
+
+### Progress tracker — ergonomics and performance
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released. Update the row in the same PR that changes the state; the Evidence column names tests and `evidence/` captures, and a wave's state is that of its least-advanced PRD.
+
+**Waves**
+
+| Wave | PRDs | State | Released in | Notes |
+| --- | --- | --- | --- | --- |
+| 1 — Streams, saves and batches | 028, 030, 031 | ⏳ | — | |
+| 2 — Retention, queries and search | 029, 032, 034 | ⏳ | — | |
+| 3 — Hub and agent records | 033, 035 | ⏳ | — | |
+
+**PRDs**
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 028 resumable event streams | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 030 batched event persistence | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 031 transcript save coalescing | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 029 bounded event retention | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 032 list query semantics and cursors | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 034 transcript search | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 033 hub refresh without full scans | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 035 agent record lifecycle | 3 | ⏳ | — | ⏳ | — | ⏳ | — |

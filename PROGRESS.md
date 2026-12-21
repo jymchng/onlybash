@@ -1208,3 +1208,33 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go build ./...`; `go test -race ./internal/tui ./internal/workflow/goalflow ./internal/model` and the server workflow tests pass; `grep -rn '/goal-flow' internal cmd` finds only historical/internal references.
 - Docs: `docs/tui.md`, `docs/api.md`, `docs/OPERATIONS.md`, `docs/configuration.md`, `docs/prompts.md`, `docs/ARCHITECTURE.md`, `docs/README.md` and `docs/guides/questions-answered.md`; PRDs keep the old name.
 - Open: none.
+
+### 2026-12-21 — P144: released v0.8.132
+
+- Feature PR #188 merged into `dev` (`b216a23`), changelog cut in PR #189 (`68c5fb5`), `dev` → `main` in PR #190 (`1392c40`).
+- CI run 50778311058 passed Verify, Model gate and Tag and publish. Tag `v0.8.132` (`e03d9e9`) contains the feature commit `a2cc084`; the GitHub release is published with 7 assets and the `[0.8.132]` notes.
+- Open: none.
+
+### 2026-12-21 — P145–P146: review and ergonomics/performance PRDs
+
+- P145: a review subagent approved the goal-flow row change (flush-left `■` connector, rename); its only actionable gap, no exact assertion for `flowReply`, is closed by `TestFlowReplyRows`.
+- P146: a second subagent reviewed the codebase and wrote PRDs 028–035, each grounded in cited files and line-level behaviour:
+  - 028 resumable event streams; 029 bounded event retention; 030 batched event persistence; 031 transcript save coalescing;
+  - 032 list query semantics, complete filters and cursors; 033 hub refresh without full scans; 034 transcript search; 035 agent record lifecycle.
+- Evidence: `go build ./...`, `go vet ./...` and `go test -race ./...` pass with P141–P143. The PRDs are documents only; no source changed for them.
+- PRDs 028–035 merged into `dev` in PR #192. No implementation started.
+
+### 2026-12-21 — P147: PRDs organized into waves
+
+- Done: PRDs 028–035 are grouped by their stated dependencies into three waves, each independently shippable: wave 1 "Streams, saves and batches" (028 → 030 → 031), wave 2 "Retention, queries and search" (029, 032, 034), wave 3 "Hub and agent records" (033, 035). `docs/prds/README.md` gained the PRD table, the waves table with exit criteria, a suggested landing order and a progress tracker (all ⏳); each PRD header now names its wave.
+- Evidence: dependency check against the PRDs' own `Depends on` lines: 029 needs 028 and 030 (wave 1), 033 and 035 need 032 (wave 2); 031, 034 only need released PRDs. Docs only, no source changed.
+- PR #194 carries the change for review.
+
+### 2026-12-21 — P148: PRD-029 as per-session event logs
+
+- Studied Claude Code on this machine (`~/.claude`): one append-only JSONL per session in `projects/<cwd-slug>/<session-uuid>.jsonl`, a sibling `<session-uuid>/` with `subagents/agent-*.jsonl` and `.meta.json`, `custom-title.json`, project `memory/`, plus per-session `todos/`, `file-history/` and `session-env/`; sizes `projects/` 1.2 GB, `jobs/` 1.3 GB. Recorded in `research/claude-code-agent-ux/session-storage.md`.
+- Implemented `store.SessionLogs`: `<root>/<sessionID>/events.jsonl`, stream frames bounded to a 64 KiB tail per task (compacted to half so rewrites amortise), record events kept, damaged tails dropped, first retained sequence recovered after a restart.
+- `store.Memory` integration: `OpenMemoryFileWithSessionLogs`, live stream-frame bound with `events.gap` on `ListEvents`/`WaitEvents`, snapshot events migrated once and no longer saved in `state.json`, `PurgeSession` deletes the log. The daemon (no `ONLYBASH_DB_URL`) uses it via `server.New`.
+- Deliberately not shipped from PRD-029: the settings block, record/age caps and the Postgres changes (documented in the PRD's implementation note).
+- Evidence: `go build ./...`, `go vet ./...`, `go test -race ./...` pass; the new tests cover per-session files, frame bounding, restart, damaged tails, migration, gap and purge.
+- PR #195 carries it; CI green.

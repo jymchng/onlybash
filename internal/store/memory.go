@@ -50,6 +50,16 @@ type Memory struct {
 	// of polling. Guarded by mu.
 	eventWait chan struct{}
 
+	// logs, when set, keeps events in per-session files (memory_persist.go,
+	// PRD-029): firstSeq is the oldest retained sequence per task,
+	// streamBytes the retained stream-frame bytes per task, and pruned the
+	// events dropped from the live indexes but not yet from events.
+	// Guarded by mu.
+	logs        *SessionLogs
+	firstSeq    map[string]int64
+	streamBytes map[string]int
+	pruned      map[string]bool
+
 	// encodeMu guards encodeCache, the per-record JSON cache used by Save.
 	encodeMu    sync.Mutex
 	encodeCache map[string]json.RawMessage
@@ -115,6 +125,15 @@ func (m *Memory) initLocked() {
 	}
 	if m.eventWait == nil {
 		m.eventWait = make(chan struct{})
+	}
+	if m.firstSeq == nil {
+		m.firstSeq = make(map[string]int64)
+	}
+	if m.streamBytes == nil {
+		m.streamBytes = make(map[string]int)
+	}
+	if m.pruned == nil {
+		m.pruned = make(map[string]bool)
 	}
 }
 
@@ -194,6 +213,9 @@ func (m *Memory) indexSessionLocked(s *core.Session) {
 func (m *Memory) rebuildIndexesLocked() {
 	m.eventsByTask = make(map[string][]*core.Event)
 	for _, e := range m.events {
+		if m.pruned[e.ID] {
+			continue // dropped from the live window, compacted at the next save
+		}
 		m.indexEventLocked(e)
 	}
 	m.tasksBySession = make(map[string]map[string]bool)
@@ -504,6 +526,11 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	m.encodeMu.Lock()
 	m.encodeCache = make(map[string]json.RawMessage)
 	m.encodeMu.Unlock()
+	if m.logs != nil {
+		for sid := range sessions {
+			_ = m.logs.Delete(sid)
+		}
+	}
 	sort.Strings(removed)
 	return removed, nil
 }
@@ -754,8 +781,89 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
+	if m.logs != nil {
+		m.retainLocked(cp)
+		if err := m.logs.Append(m.sessionOfLocked(cp), cp); err != nil {
+			return fmt.Errorf("append event to session log: %w", err)
+		}
+	}
 	m.notifyEventWaitLocked()
 	return nil
+}
+
+// sessionOfLocked is the session an event belongs to: its own, else its
+// task's, else the shared "_unassigned" log. Hold mu.
+func (m *Memory) sessionOfLocked(e *core.Event) string {
+	if e.SessionID != "" {
+		return e.SessionID
+	}
+	if t := m.tasks[e.TaskID]; t != nil && t.SessionID != "" {
+		return t.SessionID
+	}
+	return "_unassigned"
+}
+
+// retainLocked bounds the live stream-frame tail of an event's task to the
+// session log's DeltaBytes. The dropped events stay in m.events until the
+// next Save compacts them (PRD-029). Hold mu.
+func (m *Memory) retainLocked(e *core.Event) {
+	task := e.TaskID
+	if task == "" {
+		return
+	}
+	if m.firstSeq[task] == 0 {
+		m.firstSeq[task] = e.Seq
+	}
+	if !core.EventIsStreamFrame(e) {
+		return
+	}
+	m.streamBytes[task] += eventLineLen(e)
+	bound := m.logs.DeltaBytes
+	if m.streamBytes[task] <= bound {
+		return
+	}
+	all := m.eventsByTask[task]
+	keep := all[:0]
+	kept := 0
+	// Newest first: find the frames to keep, then filter in order.
+	drop := make(map[string]bool)
+	for i := len(all) - 1; i >= 0; i-- {
+		old := all[i]
+		if core.EventIsStreamFrame(old) {
+			n := eventLineLen(old)
+			if kept > 0 && kept+n > bound/2 {
+				drop[old.ID] = true
+				continue
+			}
+			kept += n
+		}
+	}
+	for _, old := range all {
+		if drop[old.ID] {
+			m.pruned[old.ID] = true
+			continue
+		}
+		keep = append(keep, old)
+	}
+	m.eventsByTask[task] = keep
+	m.streamBytes[task] = kept
+	m.firstSeq[task] = 0
+	for _, old := range keep {
+		if m.firstSeq[task] == 0 || old.Seq < m.firstSeq[task] {
+			m.firstSeq[task] = old.Seq
+		}
+	}
+}
+
+// gapEvent tells a reader once that its cursor is below the retained window.
+func gapEvent(taskID string, afterSeq, oldest int64) *core.Event {
+	return &core.Event{
+		TaskID: taskID,
+		Seq:    oldest,
+		Type:   "events.gap",
+		Data:   map[string]any{"requested_after": afterSeq, "oldest_seq": oldest},
+		At:     time.Now().UTC(),
+	}
 }
 
 // notifyEventWaitLocked wakes every WaitEvents waiter. Hold mu.
@@ -778,7 +886,10 @@ func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, 
 			if limit > 0 && end-i > limit {
 				end = i + limit
 			}
-			out := make([]*core.Event, 0, end-i)
+			out := make([]*core.Event, 0, end-i+1)
+			if first := m.firstSeq[taskID]; first > 1 && afterSeq < first {
+				out = append(out, gapEvent(taskID, afterSeq, first))
+			}
 			for _, e := range all[i:end] {
 				out = append(out, cloneEvent(e))
 			}
@@ -815,7 +926,10 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 	if limit > 0 && end-i > limit {
 		end = i + limit
 	}
-	out := make([]*core.Event, 0, end-i)
+	out := make([]*core.Event, 0, end-i+1)
+	if first := m.firstSeq[taskID]; first > 1 && afterSeq < first {
+		out = append(out, gapEvent(taskID, afterSeq, first))
+	}
 	for _, e := range all[i:end] {
 		out = append(out, cloneEvent(e))
 	}
