@@ -155,3 +155,20 @@ Land the per-entry dynamic cache and the splice behind the existing
 `renderCache` in one PR, with the golden corpus first (it is the oracle). The
 fallback `legacyHistoryBody` path stays: layouts the cache cannot represent
 keep using it, as today.
+
+## Implementation note (P152 wave 3, 2026-12-21)
+
+Mostly shipped, with one deliberate deviation. `renderCache` now keeps an O(1)
+dynamic count, splices the flat list from the first changed entry, caches the
+joined body, and `bodyView` stops copying the whole line slice to replace one
+line. The per-entry **expansion cache was not taken**: the proposed key hashes
+only the raw entry and width, so it goes stale when `toolGroups`, `agentRows`
+or `expandedErrs` change while the raw entry does not - `TestRenderCacheMatchesLegacy`
+caught exactly that. Dynamic entries are still expanded from live state every
+call; the splice and body cache are what pay.
+
+Measured: `BenchmarkScrolledUpdate` 1,915,589 ns → 529,421-708,700 ns and
+271,174 B → 59,238 B, with `BenchmarkView1000` unchanged or slightly faster.
+The ≤ 60 allocation target is not met (109 remain, all in the bottom UI -
+footer, input frame, header - not the transcript). Evidence:
+`evidence/167-hot-paths-wave3.txt`.

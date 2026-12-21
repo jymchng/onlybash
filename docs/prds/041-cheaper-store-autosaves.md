@@ -158,3 +158,12 @@ This PRD proves it by:
 One PR: key type first (mechanical), then buffer reuse, then map reuse, each
 with the benchmark in the commit message. No user-visible change; no docs
 change beyond a line in `docs/OPERATIONS.md` if the save cadence notes need it.
+
+## Implementation note (P152 wave 3, 2026-12-21)
+
+All four changes shipped: `encKey{kind, id, ver}` cache keys, a reused encode
+buffer (`Memory.encBuf`), two swapped cache maps cleared in place, and a
+pre-sized raws slice. Measured `BenchmarkMemorySave` at 10k events:
+23,691,894 ns → 16,066,401 ns, 5,155,390 B → 350,713 B and 10,130 → 33
+allocs, against targets of ≥ 30 % faster, ≤ 2 MB and ≤ 2,500 allocs. Evidence:
+`evidence/167-hot-paths-wave3.txt`.
