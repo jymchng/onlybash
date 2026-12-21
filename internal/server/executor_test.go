@@ -4,9 +4,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -134,6 +137,139 @@ func TestExecutorCompletesTask(t *testing.T) {
 	}
 	if _, ok := completed["output"]; !ok {
 		t.Fatalf("completion missing output: %v", completed)
+	}
+}
+
+// TestExecutorEventNotificationCarriesSequence (S30-5): the change
+// notification for a stored event carries the sequence the store assigned.
+func TestExecutorEventNotificationCarriesSequence(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "hello"}})
+	var mu sync.Mutex
+	var notes []api.Notification
+	exec.onChange = func(n api.Notification) {
+		if n.Seq == 0 {
+			return
+		}
+		mu.Lock()
+		notes = append(notes, n)
+		mu.Unlock()
+	}
+	_, task := seedAgentAndTask(t, srv, "say hi")
+	if err := exec.Run(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, task.ID)
+
+	// waitTask returns on the state change; the completion event follows it.
+	var completed *core.Event
+	deadline := time.Now().Add(10 * time.Second)
+	for completed == nil && time.Now().Before(deadline) {
+		evs, _ := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+		for _, ev := range evs {
+			if ev.Type == "task.completed" {
+				completed = ev
+			}
+		}
+		if completed == nil {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if completed == nil {
+		t.Fatal("no task.completed event")
+	}
+
+	// The notification is published after the append; wait for it.
+	deadline = time.Now().Add(10 * time.Second)
+	for {
+		mu.Lock()
+		found := false
+		for _, n := range notes {
+			if n.TaskID == task.ID && n.Seq == completed.Seq {
+				found = true
+			}
+		}
+		mu.Unlock()
+		if found {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no notification for %s seq %d", task.ID, completed.Seq)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Every notified sequence belongs to a stored event.
+	evs, _ := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+	bySeq := make(map[int64]*core.Event, len(evs))
+	for _, ev := range evs {
+		bySeq[ev.Seq] = ev
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, n := range notes {
+		if ev := bySeq[n.Seq]; ev == nil || ev.TaskID != n.TaskID {
+			t.Fatalf("notification %s/%d has no stored event", n.TaskID, n.Seq)
+		}
+	}
+}
+
+// TestExecutorBatchesStreamFrames: the executor's events go through the
+// batched writer, so a long streamed answer costs far fewer store calls than
+// events.
+func TestExecutorBatchesStreamFrames(t *testing.T) {
+	fake := model.NewFake([]model.FakeTurn{
+		{Text: strings.Repeat("x", 96*100), Usage: model.Usage{InputTokens: 10, OutputTokens: 5}},
+	})
+	fake.StreamChunk = 1 // one model.delta per 96 bytes
+	cfg := &config.Config{
+		APIAddr: "127.0.0.1:0", MachineID: "machine-test", DataDir: t.TempDir(),
+		Transport: "memory", LeaseTTL: 30 * time.Second, Executor: "local",
+		Provider: "fake", Model: "fake-1",
+	}
+	srv, err := New(context.Background(), cfg, Options{Version: "test", Provider: fake})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+
+	mem, ok := srv.Store.(*store.Memory)
+	if !ok {
+		t.Fatalf("store = %T, want *store.Memory", srv.Store)
+	}
+	counting := &countingBatchStore{Memory: mem}
+	srv.Store = counting
+
+	_, task := seedAgentAndTask(t, srv, "stream a lot")
+	if err := srv.executor.Run(context.Background(), task.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, task.ID)
+
+	// The completion event is durable and written after the state; once it is
+	// stored, every delta before it is too.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		evs, _ := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
+		done := false
+		for _, ev := range evs {
+			if ev.Type == "task.completed" {
+				done = true
+			}
+		}
+		if done {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("task.completed never stored")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	calls, events := counting.counts()
+	if events < 100 {
+		t.Fatalf("events = %d, want the streamed answer's deltas", events)
+	}
+	if calls >= events/2 {
+		t.Fatalf("%d AppendEvents calls for %d events: not batched", calls, events)
 	}
 }
 

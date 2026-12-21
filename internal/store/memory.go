@@ -73,6 +73,9 @@ type Memory struct {
 // Compile-time assertion that Memory satisfies the full Store interface.
 var _ Store = (*Memory)(nil)
 
+// And the optional batched event path (PRD-030).
+var _ EventBatchStore = (*Memory)(nil)
+
 // NewMemory returns an empty, ready-to-use in-memory store.
 func NewMemory() *Memory {
 	m := &Memory{}
@@ -846,15 +849,38 @@ func pathWithin(p, dir string) bool {
 // AppendEvent records an event, assigning a per-task sequence number when the
 // event does not carry a newer one.
 func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
+	return m.AppendEvents(ctx, []*core.Event{e})
+}
+
+// AppendEvents records a batch of events under one lock, assigning per-task
+// sequence numbers in input order and waking event waiters once (PRD-030).
+func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if e == nil {
-		return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+	for _, e := range events {
+		if e == nil {
+			return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+		}
+	}
+	if len(events) == 0 {
+		return nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
+	// Waiters are woken even on error: the events before it are stored.
+	defer m.notifyEventWaitLocked()
+	for _, e := range events {
+		if err := m.appendEventLocked(e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// appendEventLocked stores one event and reports its sequence on e. Hold mu.
+func (m *Memory) appendEventLocked(e *core.Event) error {
 	cp := cloneEvent(e)
 	if cp.ID == "" {
 		cp.ID = core.NewID(core.PrefixEvent)
@@ -864,6 +890,7 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 		next = cp.Seq
 	}
 	cp.Seq = next
+	e.Seq = next
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
@@ -873,7 +900,6 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 			return fmt.Errorf("append event to session log: %w", err)
 		}
 	}
-	m.notifyEventWaitLocked()
 	return nil
 }
 

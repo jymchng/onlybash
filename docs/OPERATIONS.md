@@ -167,6 +167,19 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_workspace_idx ON sessions (work
 CREATE INDEX CONCURRENTLY IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
 ```
 
+**Event sequence migration (PRD-030).** On Postgres, `(task_id, seq)` is now
+unique. The first start of a new server against an existing database runs a
+one-time migration inside a transaction: it deletes historical duplicate
+`(task_id, seq)` rows, keeping the lowest `event_id` of each pair, logs
+`store: removed duplicate event sequences` with the count, then creates the
+unique index `events_task_seq_uniq`. Duplicates could only come from two
+appenders racing for the same sequence, and one of each pair was already
+unreachable through `after_seq`, so no event a reader could see is lost. The
+migration locks the `events` table briefly (concurrent event writes wait), is
+idempotent, and needs no manual step; back the database up first if you want to
+inspect the removed rows. A duplicate insert after it fails instead of being
+lost silently.
+
 ## Performance budgets
 
 `go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`
