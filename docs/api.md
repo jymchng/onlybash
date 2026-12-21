@@ -9,12 +9,60 @@ Base path: `/v1`. All bodies are JSON. Errors use:
 When `ONLYBASH_API_TOKEN` is set, every `/v1` request must send
 `Authorization: Bearer <token>`. `GET /healthz` is always unauthenticated.
 
+## List queries
+
+The list routes share one query grammar. Unknown parameters are ignored
+(forward compatibility), but a known parameter with a bad value is
+`400 invalid_request` naming it:
+
+- `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
+  larger value is refused rather than silently truncated.
+- `after_seq` and `wait` are non-negative integers.
+- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
+  `on_host` are `true` or `false` only.
+- `order` is `asc` (the default) or `desc`.
+- `project_dir` matches the folder itself or anything below it.
+- `label=k=v` may be repeated; a later value for the same key wins.
+
+Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
+Filters are applied in the store before `limit`.
+
+### Cursors
+
+A full page (as many rows as `limit`) carries `next_cursor` beside the array:
+
+```json
+{"tasks": [ … ], "next_cursor": "eyJ0IjoiMjAyNi0xMi0yMVQxMDoxMToxMloiLCJpIjoidHNrXy4uLiJ9"}
+```
+
+Pass it back as `after=` to read the next page; a short page has no
+`next_cursor`, so its absence is the end marker. The cursor is the base64url
+of `{"t": "<created_at, RFC3339Nano>", "i": "<id>"}`; a cursor made under
+`order=desc` also carries `"o": "desc"`. It is self-contained (no lookup), so
+a row deleted between pages does not break the next one. A cursor made under
+one order is refused (`400`) with the other. `count=true` answers
+`{"count": N}` and no cursor. Event logs page with `after_seq` instead: they
+are ordered by sequence number, not creation time.
+
+### Slim projections
+
+`slim=true` returns a defined projection rather than the full row:
+
+| Route | `slim=true` omits |
+| --- | --- |
+| `GET /v1/tasks` | `result`, `execution`, `artifact_refs`, `idempotency_key` |
+| `GET /v1/sessions` | `endpoint`, `capabilities`, `resources` |
+| `GET /v1/agents` | `system_prompt`, `sandbox`, `execution` |
+
+`input` and `metadata` stay on tasks: the hub shows a brief and needs
+`project_dir`.
+
 ## Agent management
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents` | Create an agent. |
-| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v`, `?limit=`). |
+| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v` repeated, `?auto=`, `?slim=`, `?limit=`, `?after=`, `?order=`). `auto=false` hides agents labelled `auto=true`. |
 | `GET` | `/v1/agents/{agent_id}` | Fetch an agent. |
 | `PATCH` | `/v1/agents/{agent_id}` | Update fields (optimistic: send `version`). |
 | `DELETE` | `/v1/agents/{agent_id}` | Delete an agent. |
@@ -123,7 +171,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -156,7 +204,7 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&limit=&slim=`). `slim=true` omits `result`; `parent_task_id` narrows to a task's subagents. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream. |
@@ -164,7 +212,7 @@ settings, onlybash restart)`.
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
-| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=`), or `404` if unknown. Answered from the store's parent index where available. |
+| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
 
 The event log of a task on the per-user daemon is the session's own
 append-only file, `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl`. Stream

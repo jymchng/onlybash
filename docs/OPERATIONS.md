@@ -150,6 +150,23 @@ record events are kept. A reader asking below the retained window gets one
 `events.gap` event with `requested_after` and `oldest_seq`. Purging a session
 removes its log. There is no setting yet; the bound is `store.DefaultDeltaBytes`.
 
+## Schema upgrades
+
+`OpenPostgres` applies the schema idempotently: it creates missing tables,
+columns and indexes, including the generated `sessions.workspace` and
+`tasks.project_dir` columns and their `text_pattern_ops` indexes that the
+`project_dir` list filters use (PRD-032).
+
+Adding a stored generated column rewrites the table once, and `CREATE INDEX`
+holds a lock while it builds. On a large database, do both in a maintenance
+window, creating the indexes concurrently beforehand (the schema then finds
+them and skips them):
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
+```
+
 ## Performance budgets
 
 `go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`

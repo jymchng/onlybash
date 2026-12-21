@@ -21,11 +21,27 @@ var (
 	ErrNoEventWait = errors.New("event wait unsupported")
 )
 
+// Page is a keyset cursor. It continues a list after the row with
+// (AfterCreatedAt, AfterID), matching the (created_at, id) order every list
+// uses. Because the cursor is self-contained, a row deleted between pages
+// does not break the next page.
+type Page struct {
+	AfterCreatedAt time.Time
+	AfterID        string
+}
+
 // AgentFilter narrows agent listing.
 type AgentFilter struct {
 	Name  string
 	Label map[string]string
-	Limit int
+	// ExcludeAuto skips agents labelled auto=true (the ones a CLI session
+	// creates for itself; PRD-035).
+	ExcludeAuto bool
+	// Descending reverses the (created_at, id) order; Page is compared
+	// against that order.
+	Descending bool
+	Page       *Page
+	Limit      int
 }
 
 // TaskFilter narrows task listing.
@@ -35,7 +51,20 @@ type TaskFilter struct {
 	State     core.TaskState
 	// ParentTaskID narrows to subagent tasks spawned by this task.
 	ParentTaskID string
-	Limit        int
+	// ProjectDir keeps tasks whose metadata project_dir is that folder or
+	// below it.
+	ProjectDir string
+	// Roots keeps top-level tasks only (parent_task_id == "").
+	Roots bool
+	// LatestPerSession keeps one task per session: the newest by
+	// (created_at, id). Applied after the other filters, before Page and
+	// Limit.
+	LatestPerSession bool
+	// Descending reverses the (created_at, id) order; Page is compared
+	// against that order.
+	Descending bool
+	Page       *Page
+	Limit      int
 }
 
 // SessionFilter narrows session listing.
@@ -47,7 +76,13 @@ type SessionFilter struct {
 	SpawnedBy string
 	Status    core.SessionStatus
 	AliveOnly bool
-	Limit     int
+	// ProjectDir keeps sessions whose workspace is that folder or below it.
+	ProjectDir string
+	// Descending reverses the (created_at, id) order; Page is compared
+	// against that order.
+	Descending bool
+	Page       *Page
+	Limit      int
 }
 
 // Store is the full persistence interface. Implementations must be safe for
