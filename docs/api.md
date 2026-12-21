@@ -64,7 +64,7 @@ switches an agent; an empty provider means the server default.
     {
       "name": "chatgpt", "title": "ChatGPT subscription", "active": false, "configured": false,
       "auth": "chatgpt-oauth", "models": [], "source": "live",
-      "error": "sign in first: onlybash auth login chatgpt"
+      "error": "sign in first: onlybash auth login codex"
     }
   ]
 }
@@ -211,7 +211,7 @@ operate on the session transcript.
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 `{"permission_mode":"plan"}` changes the session's permission mode
-(shift+tab); a running turn follows it from its next tool call.
+(shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; phase mode ceilings and managed restrictions still apply.
 `{"model":"gpt-6-luna","provider":"gw"}` stores the model and provider the
 session's future turns run on (the TUI's `/model` choice); an empty string
 falls back to the session's agent. The session's stored model wins over its

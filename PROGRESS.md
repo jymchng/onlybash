@@ -1131,7 +1131,6 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Verified released v0.8.127 at 2026-12-20T14:57:35Z: https://github.com/jymchng/onlybash/releases/tag/v0.8.127. Not a draft; 6 platform archives plus checksums.txt uploaded. Release notes match [0.8.127] runtime-error fixes.
 - CI run 50639881515 concluded success (Model gate, Verify, Tag and publish). Tag resolves to main merge `4a4204bee737f4fea538e7dcf5e02d99cc4f7667` and contains fix commit `5c8dd13` (ancestry checked). P132 complete. Main checkout changes remain untouched.
 
-
 ### 2026-12-20 — P134: implicit execution and workflow limits audit
 
 - Found goal-flow imposed fixed per-phase `max_turns` (clarify 10, decide_goals 6, implement_goal 25, verify_goal 12, summarize 4) via `phaseInfo.maxTurns` → `PhaseSpec.MaxTurns` → `workflowHost.SubmitTask`, overriding agent execution limits and causing premature max-turn failures. Also found `onlybash agent create` defaulted `--max-budget=5` and `--max-runtime=3600`, silently adding caps the user did not request.
@@ -1143,3 +1142,42 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Validated in the isolated worktree: `gofmt -l .` clean, `go build ./...`, `go vet ./...`, `go test -race ./... -count=1` and `make e2e` all pass.
 - Feature PR #176 (`fix/execution-limits` → `dev`) passed Model gate and Verify and was squash-merged as `256b910`. Changelog PR #177 cut `[Unreleased]` into `[0.8.129]` on `dev` (merge `03e0e43`). Release PR #178 (`dev` → `main`) passed checks and was merged as `1e9a9cc`.
 - CI run `50671971408` on main concluded success (Model gate, Verify, Tag and publish). Verified published release `v0.8.129` at https://github.com/jymchng/onlybash/releases/tag/v0.8.129 (not draft or prerelease; 7 assets: 5 platform archives, 2 Windows zips, checksums.txt; notes match the `[0.8.129]` changelog), tag resolves to main merge `1e9a9cc` and is an ancestor of `origin/main`. P134 complete.
+
+### 2026-12-20 — P135/P139: goal-flow mode switching, codex login, checklist label, then release
+
+- Isolated worktree `.local/worktrees/goalflow-modes`, branch `fix/goalflow-modes`, from current origin/dev (`85358d0`). Main checkout untouched.
+- Read-only review against current origin/dev (`d69da86`) found this branch 11 commits behind: P133 prompt caching (v0.8.128) and P134 implicit-limits fix/inventory (v0.8.129) had already shipped. Preserved the uncommitted P135 work in a commit, then merged `origin/dev`, resolving only record/guide conflicts; renumbered this work P135 (mode/codex/checklist) and P139 (release); verified P134 covers the limits goal and P133 covers the initial caching goal, and assigned P136 to the streaming cache-usage follow-up.
+- Goal 1 investigation: workflow phase startup inherits a prior task's execution mode; runtime startup writes it back to the shared session mode, overwriting an explicit user change. Backend fix/regressions delegated; first subagent was provider-rate-limited before edits, replacement continuing.
+- TUI now persists the selected permission before starting a workflow (new or existing session); refusal prevents startup and is reported. Mid-turn mode update errors are surfaced instead of silently discarded. Tests cover request ordering, selected bypass mode and failure feedback.
+- Clarify/decide/summarize plan ceilings and managed setting restrictions remain intentional.
+- Owner requested final release goal P139; appended after implementation and validation. No release yet.
+- Goal 1 implemented: runtime `InheritPermissionMode` marks workflow-generated phase execution settings as fallback, not an explicit person choice; phase startup no longer overwrites shared live mode. Ordinary explicit turn choices retain their behavior.
+- Backend real-server regression PATCHes plan or bypass during a blocked implement phase, verifies next tool and later verify phase use the selected mode and session GET retains it after summarize. Runtime matrix covers inherited fallback, explicit override, plan ceilings, and managed no-auto/no-bypass restrictions.
+- PASS: targeted backend race regressions x3; backend vet/build; full TUI race tests; startup/failure TUI race regressions x3. One full backend race run failed existing remote `TestSendMessageForwardsToRemote` (queued vs started) without race reports; isolated repeat is being checked and full-suite verification remains goal 4.
+
+#### P135 goal 2: codex login command
+
+- Updated current README, installer, auth/provider errors and user guides to recommend `onlybash auth login codex`; kept historical evidence/owner request records unchanged.
+- CLI alias handling/tests delegated: codex and legacy chatgpt use the same OAuth credential, no credential-store or provider setting migration. No real account login performed.
+- Goal 2 guidance regression tests PASS under race: missing/expired auth and provider 401 errors recommend codex; starter configuration tests pass. Historical evidence remains unchanged. CLI network-free alias/OAuth tests are being finalized.
+
+#### P135 goal 3: checklist label
+
+- Removed the live checklist's `Todos (completed/total)` label and its now-unused count computation. Kept each task row, status glyph/activeForm, truncation tail and separate turn-summary count intact.
+- Checked plain and themed render output, empty lists, all three item states, >6-row active-item visibility and constrained composer height. Race-enabled focused TUI tests PASS (`TestTodo*`, `TestViewHeightBoundedWithTodoAndPaste`). Updated TUI guide/changelog; no design tokens, animation or interaction changes.
+
+### 2026-12-20 — P137: stale worktree cleanup
+
+- Fetched origin, checked each worktree for tracked/untracked changes, HEAD ancestry in current origin/dev and processes with cwd beneath it.
+- Removed 9 clean, merged, inactive worktrees without force: gf1, ub, web, onlybash-goalflow, error-feedback, execution-limits, release-0.8.126, ob-hub-agents, ob-session-id.
+- Kept main checkout; current goalflow-modes and ob-revamp have uncommitted changes. Kept onlybash-refero-dev and onlybash-refero-pr because their commits are not ancestors of dev and no merged PR evidence was found. No branches deleted, no uncommitted work discarded.
+- P138: owner explicitly requested removing the two Refero worktrees. Removed both with git worktree remove without force; retained feat/website-refero-dev-pr and feat/website-refero-redesign branches and their commits.
+
+### 2026-12-21 — P135/P136: reconcile with dev, finish OpenAI streaming cache reporting
+
+- Merged origin/dev (`d69da86`, v0.8.128/v0.8.129 releases) into `fix/goalflow-modes`; resolved record/guide conflicts and verified P134's goal-flow limit removal is present (phase specs carry no turn caps; `TestGoalFlowPhaseAllowsMoreThan25Turns`, `TestEffectiveExecutionPreservesExplicitLimits` pass in the merged tree).
+- P135 work validated in merged tree: `go build ./...`, `go vet ./...`, `gofmt -l internal cmd` clean; targeted package tests pass (`auth`, `model`, `runtime`, `workflow/...`, `server`, `tui`, `cmd/onlybash`).
+- P136: chat-completions usage moved to one shared `openAIUsage` type decoded by both whole-body responses and streamed chunks (`internal/model/openai.go`, `internal/model/openai_stream.go`). Streamed turns now report the same cache-read/cache-write shapes as non-streaming turns (OpenAI `prompt_tokens_details.cached_tokens`, DeepSeek `prompt_cache_hit_tokens`, `input_tokens_details.cached_tokens`, gateway `cache_read_input_tokens*`, `cache_creation_input_tokens`, `cache_write_input_tokens`).
+- Added regression tests `TestOpenAIStreamUsageCacheShapes` (five cache-usage shapes over SSE) and `TestOpenAIStreamRequestCacheCompatibility` (streamed requests keep `prompt_cache_key`/`prompt_cache_retention` for OpenAI/Azure, `cache_control` breakpoints for gateways, no hints when disabled/automatic, plus `stream`/`stream_options.include_usage` and streamed cache-read reporting) in `internal/model/openai_stream_cache_test.go`.
+- Docs updated: prompt-caching cache accounting now states streamed and whole-body responses in `docs/configuration.md` and `docs/guides/questions-answered.md`; added guide answers for goal-flow permission changes and codex login; CHANGELOG entry under [Unreleased].
+- Validation in merged tree: `go build ./...`, `go vet ./...`, `gofmt -l .` clean; targeted package tests pass (`auth`, `model`, `runtime`, `workflow/...`, `server`, `tui`, `cmd/onlybash`). Full `go test -race -count=1 ./...` failed only two pre-existing host-load timing tests: `internal/api.TestStreamEventsPush` (607ms > 500ms push threshold) and `internal/server.TestSendMessageForwardsToRemote` (queued send returned `started` under load); both pass isolated with `-race -count=1`, and no race detector reports occurred. Merge commit `23a6e2e` plus P136 commit published via PR to dev.

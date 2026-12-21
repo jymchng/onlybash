@@ -133,3 +133,13 @@ func TestDeviceLoginAndRefresh(t *testing.T) {
 		t.Fatalf("err = %v, want ErrSignInAgain", err)
 	}
 }
+
+func TestSignInGuidanceUsesCodexCommand(t *testing.T) {
+	t.Parallel()
+	_, _, err := NewStore(t.TempDir()).TokenSource()(context.Background())
+	for _, got := range []error{err, ErrSignInAgain} {
+		if got == nil || !strings.Contains(got.Error(), "onlybash auth login codex") || strings.Contains(got.Error(), "auth login chatgpt") {
+			t.Fatalf("guidance: %v", got)
+		}
+	}
+}

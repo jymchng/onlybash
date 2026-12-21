@@ -246,7 +246,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
 
 	prompt := userPrompt(&cfg)
-	if cfg.Session != nil && cfg.Execution.PermissionMode != "" {
+	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}

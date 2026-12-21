@@ -331,3 +331,76 @@ func TestWorkflowCancelPhasePausesWithoutAttempt(t *testing.T) {
 		t.Fatalf("attempts %d", cx.Goals.Goals[0].Attempts)
 	}
 }
+
+// A PATCH during a phase applies at its next tool boundary and remains the
+// session's choice when later phase tasks inherit an older execution config.
+func TestWorkflowPermissionPatchSurvivesPhases(t *testing.T) {
+	for _, mode := range []core.PermissionMode{core.PermPlan, core.PermBypass} {
+		t.Run(string(mode), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			entered, release := make(chan struct{}), make(chan struct{})
+			script := model.NewScript(
+				model.ScriptStep{Phase: "implement_goal", Calls: func(model.Request) []model.ToolCall {
+					close(entered)
+					select {
+					case <-release:
+					case <-ctx.Done():
+					}
+					return []model.ToolCall{tc("bash", map[string]any{"command": "touch during-phase.txt"})}
+				}},
+				implemented("first"),
+				step("verify_goal", tc("bash", map[string]any{"command": "touch later-phase.txt"})),
+				verified(true),
+				step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}})),
+			)
+			f := newFlowServer(t, script, true)
+			c := f.client(t)
+			run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "one goal", Goals: []string{"first"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-entered:
+			case <-ctx.Done():
+				t.Fatal("phase never reached provider")
+			}
+			if err := c.SetPermissionMode(ctx, f.sess.ID, string(mode)); err != nil {
+				t.Fatal(err)
+			}
+			close(release)
+			done := f.wait(t, run.ID, core.WorkflowCompleted)
+			if len(done.PhaseTasks) != 3 {
+				t.Fatalf("phase tasks = %v, want implement, verify, summarize", done.PhaseTasks)
+			}
+			for _, name := range []string{"during-phase.txt", "later-phase.txt"} {
+				found := false
+				for _, req := range script.Requests() {
+					for _, msg := range req.Messages {
+						if msg.Role == model.RoleTool && ((mode == core.PermPlan && strings.Contains(msg.Content, "Plan mode is on")) || (mode == core.PermBypass && strings.Contains(msg.Content, `"exit_code":0`))) {
+							// Check the result belongs to this write rather than an older
+							// refusal retained in the shared conversation.
+							for _, prior := range req.Messages {
+								for _, call := range prior.ToolCalls {
+									if call.ID == msg.ToolCallID && strings.Contains(call.Arguments, name) {
+										found = true
+									}
+								}
+							}
+						}
+					}
+				}
+				if !found {
+					t.Errorf("no expected %s tool result for %s", mode, name)
+				}
+			}
+			sess, err := c.GetSession(ctx, f.sess.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sess.PermissionMode != mode {
+				t.Fatalf("session mode = %q after later phases, want %s", sess.PermissionMode, mode)
+			}
+		})
+	}
+}

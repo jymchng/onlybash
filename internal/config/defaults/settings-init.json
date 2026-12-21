@@ -7,7 +7,7 @@
     "./.onlybash/settings.local.json, ./.onlybash/settings.json, this file, built-ins.",
     "Guide: docs/configuration.md. Environment variables: `onlybash config env`.",
     "",
-    "PROVIDERS. Built in: anthropic, openai, chatgpt (sign in with `onlybash auth login`),",
+    "PROVIDERS. Built in: anthropic, openai, chatgpt (sign in with `onlybash auth login codex`),",
     "openrouter, gemini, xai, mistral, deepseek, groq, together, fireworks, cerebras,",
     "moonshot, opencode, commandcode, azure, ollama, lmstudio, vllm, llamacpp.",
     "`onlybash config providers` shows which are ready. Choose one with \"provider\".",
