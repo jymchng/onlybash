@@ -439,6 +439,122 @@ func TestPostgresEvents(t *testing.T) {
 	}
 }
 
+func TestPostgresAppendEventsConcurrent(t *testing.T) {
+	t.Parallel()
+	p := openTestPostgres(t)
+	checkConcurrentAppends(t, p)
+}
+
+// TestPostgresEventSequenceMigration: an old database can hold duplicate
+// (task_id, seq) rows from the unlocked MAX(seq)+1 race. Opening it removes
+// them (keeping the lowest event id) and the unique index then rejects new
+// ones (S30-7).
+func TestPostgresEventSequenceMigration(t *testing.T) {
+	t.Parallel()
+	dsn := os.Getenv("ONLYBASH_TEST_DB_URL")
+	if dsn == "" {
+		t.Skip("ONLYBASH_TEST_DB_URL not set; skipping PostgreSQL tests")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	schema := "onlybash_test_" + core.NewID("")
+	admin, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatalf("open admin connection: %v", err)
+	}
+	if err := admin.PingContext(ctx); err != nil {
+		admin.Close()
+		t.Fatalf("ping admin connection: %v", err)
+	}
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
+		admin.Close()
+		t.Fatalf("create schema: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		admin.Close()
+	})
+
+	// The pre-PRD-030 events table, with three rows at (tsk_1, 1) and one at
+	// (tsk_2, 1).
+	if _, err := admin.ExecContext(ctx, `CREATE TABLE `+schema+`.events (
+		id      text PRIMARY KEY,
+		task_id text NOT NULL DEFAULT '',
+		seq     bigint NOT NULL,
+		at      timestamptz NOT NULL,
+		data    jsonb NOT NULL)`); err != nil {
+		t.Fatalf("create old events table: %v", err)
+	}
+	at := time.Unix(1, 0).UTC()
+	for _, row := range [][2]string{
+		{"evt_b", "tsk_1"}, {"evt_a", "tsk_1"}, {"evt_c", "tsk_1"}, {"evt_d", "tsk_2"},
+	} {
+		if _, err := admin.ExecContext(ctx,
+			`INSERT INTO `+schema+`.events (id, task_id, seq, at, data) VALUES ($1,$2,1,$3,'{}')`,
+			row[0], row[1], at); err != nil {
+			t.Fatalf("insert %s: %v", row[0], err)
+		}
+	}
+
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		sep = "&"
+	}
+	p, err := OpenPostgres(ctx, dsn+sep+"search_path="+schema)
+	if err != nil {
+		t.Fatalf("open postgres: %v", err)
+	}
+	defer p.Close()
+
+	kept := func(task string) []string {
+		t.Helper()
+		rows, err := p.db.QueryContext(ctx, `SELECT id FROM events WHERE task_id=$1 ORDER BY id`, task)
+		if err != nil {
+			t.Fatalf("select %s: %v", task, err)
+		}
+		defer rows.Close()
+		var ids []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	if got := kept("tsk_1"); len(got) != 1 || got[0] != "evt_a" {
+		t.Fatalf("tsk_1 kept %v, want the lowest id evt_a", got)
+	}
+	if got := kept("tsk_2"); len(got) != 1 || got[0] != "evt_d" {
+		t.Fatalf("tsk_2 kept %v", got)
+	}
+
+	var indexes int
+	if err := p.db.QueryRowContext(ctx,
+		`SELECT count(*) FROM pg_indexes WHERE schemaname=$1 AND indexname='events_task_seq_uniq'`, schema).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if indexes != 1 {
+		t.Fatalf("unique index count = %d, want 1", indexes)
+	}
+	if _, err := p.db.ExecContext(ctx,
+		`INSERT INTO events (id, task_id, seq, at, data) VALUES ('evt_new','tsk_1',1,$1,'{}')`, at); err == nil {
+		t.Fatal("duplicate (task_id, seq) accepted after the migration")
+	}
+
+	// Idempotent: a second open keeps the de-duplicated rows.
+	again, err := OpenPostgres(ctx, dsn+sep+"search_path="+schema)
+	if err != nil {
+		t.Fatalf("second open: %v", err)
+	}
+	again.Close()
+	if got := kept("tsk_1"); len(got) != 1 || got[0] != "evt_a" {
+		t.Fatalf("after reopen tsk_1 kept %v", got)
+	}
+}
+
 func TestPostgresArtifacts(t *testing.T) {
 	t.Parallel()
 	p := openTestPostgres(t)

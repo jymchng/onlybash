@@ -542,6 +542,92 @@ func TestMemoryEvents(t *testing.T) {
 	}
 }
 
+// checkConcurrentAppends is the S30-3 body shared by the Memory and Postgres
+// tests: two goroutines append to one task concurrently and every event is
+// listed once, in order, with a contiguous sequence.
+func checkConcurrentAppends(t *testing.T, st interface {
+	EventStore
+	EventBatchStore
+}) {
+	t.Helper()
+	ctx := context.Background()
+	const (
+		workers  = 2
+		rounds   = 100
+		perBatch = 5
+	)
+	var wg sync.WaitGroup
+	for g := 0; g < workers; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for r := 0; r < rounds; r++ {
+				batch := make([]*core.Event, perBatch)
+				for i := range batch {
+					batch[i] = &core.Event{TaskID: "tsk_conc", Type: "model.delta", Data: map[string]any{"g": g, "r": r, "i": i}}
+				}
+				if err := st.AppendEvents(ctx, batch); err != nil {
+					t.Errorf("append: %v", err)
+					return
+				}
+				for _, e := range batch {
+					if e.Seq == 0 {
+						t.Error("AppendEvents did not set the caller's Seq")
+					}
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+
+	evs, err := st.ListEvents(ctx, "tsk_conc", 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := workers * rounds * perBatch; len(evs) != want {
+		t.Fatalf("events = %d, want %d", len(evs), want)
+	}
+	seen := make(map[int64]bool, len(evs))
+	for i, e := range evs {
+		if seen[e.Seq] {
+			t.Fatalf("duplicate sequence %d", e.Seq)
+		}
+		seen[e.Seq] = true
+		if e.Seq != int64(i+1) {
+			t.Fatalf("event %d has seq %d, want %d", i, e.Seq, i+1)
+		}
+	}
+}
+
+func TestMemoryAppendEventsConcurrent(t *testing.T) {
+	t.Parallel()
+	checkConcurrentAppends(t, NewMemory())
+}
+
+func TestMemoryAppendEvents(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m := NewMemory()
+	events := []*core.Event{
+		{TaskID: "tsk_a", Type: "one"},
+		{TaskID: "tsk_b", Type: "one"},
+		{TaskID: "tsk_a", Type: "two"},
+		{TaskID: "tsk_a", Type: "three"},
+	}
+	if err := m.AppendEvents(ctx, events); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int64{1, 1, 2, 3} {
+		if events[i].Seq != want {
+			t.Fatalf("event %d seq = %d, want %d", i, events[i].Seq, want)
+		}
+	}
+	a, _ := m.ListEvents(ctx, "tsk_a", 0, 0)
+	if len(a) != 3 || a[0].Type != "one" || a[1].Type != "two" || a[2].Type != "three" {
+		t.Fatalf("tsk_a = %+v", a)
+	}
+}
+
 func TestMemoryArtifacts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

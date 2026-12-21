@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
@@ -24,6 +26,9 @@ type Postgres struct {
 
 // Compile-time assertion that Postgres satisfies the full Store interface.
 var _ Store = (*Postgres)(nil)
+
+// And the optional batched event path (PRD-030).
+var _ EventBatchStore = (*Postgres)(nil)
 
 // schema is the idempotent DDL applied on open. It is intentionally portable to
 // plain PostgreSQL without extensions.
@@ -145,7 +150,52 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		db.Close()
 		return nil, fmt.Errorf("store: create schema: %w", err)
 	}
+	// (task_id, seq) must be unique before batched appends rely on it; old
+	// databases may hold duplicates from the unlocked MAX(seq)+1 race.
+	if err := migrateEventSequences(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return &Postgres{db: db}, nil
+}
+
+// migrateEventSequences de-duplicates (task_id, seq) rows and makes the pair
+// unique (PRD-030). It keeps the lowest event id of each pair: before the fix a
+// duplicate was already unreachable through after_seq, so no readable event is
+// lost. The table lock serialises servers opening the same database; the
+// migration is idempotent.
+func migrateEventSequences(ctx context.Context, db *sql.DB) error {
+	// The common case: nothing to do once the index exists.
+	var done bool
+	if err := db.QueryRowContext(ctx,
+		`SELECT to_regclass('events_task_seq_uniq') IS NOT NULL`).Scan(&done); err != nil {
+		return fmt.Errorf("store: migrate event sequences: check: %w", err)
+	}
+	if done {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: migrate event sequences: begin: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return fmt.Errorf("store: migrate event sequences: lock: %w", err)
+	}
+	tag, err := tx.ExecContext(ctx,
+		`DELETE FROM events e USING events d
+		 WHERE e.task_id = d.task_id AND e.seq = d.seq AND e.id > d.id`)
+	if err != nil {
+		return fmt.Errorf("store: migrate event sequences: dedupe: %w", err)
+	}
+	if n := rowsAffected(tag); n > 0 {
+		slog.Warn("store: removed duplicate event sequences", "rows", n)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`CREATE UNIQUE INDEX IF NOT EXISTS events_task_seq_uniq ON events (task_id, seq)`); err != nil {
+		return fmt.Errorf("store: migrate event sequences: unique index: %w", err)
+	}
+	return tx.Commit()
 }
 
 // Ping verifies database connectivity.
@@ -667,36 +717,82 @@ func (p *Postgres) FindTaskByIdempotencyKey(ctx context.Context, key string) (*c
 
 // AppendEvent records an event, assigning a per-task sequence number.
 func (p *Postgres) AppendEvent(ctx context.Context, e *core.Event) error {
-	if e == nil {
-		return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+	return p.AppendEvents(ctx, []*core.Event{e})
+}
+
+// AppendEvents records a batch of events in one transaction (PRD-030). Per
+// task it takes an advisory lock, reads the maximum sequence once and assigns
+// the batch's sequences in input order, so concurrent appenders (goroutines or
+// servers) never pick the same (task_id, seq).
+func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, e := range events {
+		if e == nil {
+			return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+		}
+	}
+	if len(events) == 0 {
+		return nil
 	}
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("append event: begin: %w", err)
+		return fmt.Errorf("append events: begin: %w", err)
 	}
 	defer tx.Rollback()
 
-	var next int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(seq),0)+1 FROM events WHERE task_id=$1`, e.TaskID).Scan(&next); err != nil {
-		return fmt.Errorf("append event: next seq: %w", err)
+	tasks := make([]string, 0, len(events))
+	seen := make(map[string]bool, len(events))
+	for _, e := range events {
+		if !seen[e.TaskID] {
+			seen[e.TaskID] = true
+			tasks = append(tasks, e.TaskID)
+		}
 	}
-	if e.Seq > next {
-		next = e.Seq
+	// One lock order for every caller: two batches holding X and Y would
+	// deadlock if they took them in opposite orders.
+	sort.Strings(tasks)
+	next := make(map[string]int64, len(tasks))
+	for _, task := range tasks {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, task); err != nil {
+			return fmt.Errorf("append events: lock %s: %w", task, err)
+		}
+		var maxSeq int64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COALESCE(MAX(seq),0) FROM events WHERE task_id=$1`, task).Scan(&maxSeq); err != nil {
+			return fmt.Errorf("append events: next seq: %w", err)
+		}
+		next[task] = maxSeq
 	}
-	cp := cloneEvent(e)
-	if cp.ID == "" {
-		cp.ID = core.NewID(core.PrefixEvent)
-	}
-	cp.Seq = next
-	data, err := json.Marshal(cp)
-	if err != nil {
-		return fmt.Errorf("append event: encode: %w", err)
+
+	var values strings.Builder
+	args := make([]any, 0, len(events)*5)
+	for i, e := range events {
+		seq := next[e.TaskID] + 1
+		if e.Seq > seq {
+			seq = e.Seq
+		}
+		next[e.TaskID] = seq
+		e.Seq = seq
+		cp := cloneEvent(e)
+		if cp.ID == "" {
+			cp.ID = core.NewID(core.PrefixEvent)
+		}
+		data, err := json.Marshal(cp)
+		if err != nil {
+			return fmt.Errorf("append events: encode: %w", err)
+		}
+		if i > 0 {
+			values.WriteString(",")
+		}
+		n := i * 5
+		fmt.Fprintf(&values, "($%d,$%d,$%d,$%d,$%d)", n+1, n+2, n+3, n+4, n+5)
+		args = append(args, cp.ID, cp.TaskID, cp.Seq, cp.At, data)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO events (id, task_id, seq, at, data) VALUES ($1,$2,$3,$4,$5)`,
-		cp.ID, cp.TaskID, cp.Seq, cp.At, data); err != nil {
-		return fmt.Errorf("append event: insert: %w", err)
+		`INSERT INTO events (id, task_id, seq, at, data) VALUES `+values.String(), args...); err != nil {
+		return fmt.Errorf("append events: insert: %w", err)
 	}
 	return tx.Commit()
 }

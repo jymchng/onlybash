@@ -134,6 +134,14 @@ type EventStore interface {
 	ListEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error)
 }
 
+// EventBatchStore is implemented by stores that persist events in batches.
+// AppendEvents assigns each event its sequence and returns them in input
+// order (e.Seq is set on the caller's value); on error no event is assumed
+// stored.
+type EventBatchStore interface {
+	AppendEvents(ctx context.Context, events []*core.Event) error
+}
+
 // ArtifactStore records artifact references.
 type ArtifactStore interface {
 	PutArtifact(ctx context.Context, a *core.Artifact) error

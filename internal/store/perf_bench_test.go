@@ -49,6 +49,24 @@ func BenchmarkAppendEvent(b *testing.B) {
 	}
 }
 
+// BenchmarkAppendEvents is the batched path: one store call for 64 events.
+func BenchmarkAppendEvents(b *testing.B) {
+	m := NewMemory()
+	seedEvents(b, m, 100_000)
+	ctx := context.Background()
+	batch := make([]*core.Event, 64)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		for j := range batch {
+			batch[j] = &core.Event{ID: fmt.Sprintf("evt_b%d_%d", i, j), TaskID: "tsk_bench", Type: "model.delta", At: core.Now()}
+		}
+		if err := m.AppendEvents(ctx, batch); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 func seedTasks(tb testing.TB, m *Memory, n int) {
 	tb.Helper()
 	ctx := context.Background()
