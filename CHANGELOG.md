@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.132] - 2026-12-21
+
 ### Changed
 
 - **goal-flow rows start flush left with a `■` connector** (P141, P142). The connector rows in the `/goal-flow` transcript (clarification recorded, goals decided, implemented, plan updates, control requests and command replies) use `■` and line up with the phase's `◆` header instead of being indented two spaces; wrapped lines align after the connector. `docs/tui.md` and PRD-025 follow.
