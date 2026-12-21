@@ -206,3 +206,62 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 034 transcript search | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 033 hub refresh without full scans | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 035 agent record lifecycle | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+
+## Binary size and performance (036–042)
+
+Planning documents for making the shipped `onlybash` smaller and faster
+without removing anything: one canonical release build with a size budget, a
+driver-footprint spike, and hot-path work in the model stream decoder, the
+TUI transcript cache, the store autosave and SSE delivery, closed by
+profile-guided optimization. Written from measurements on the v0.8.133 dev
+tree (Go 1.27.4, linux/amd64): the unstripped binary is 27,801,267 B, the
+stripped release shape 19,599,623 B, with 332 packages from 59 modules.
+
+| PRD | Wave | Scope | Depends on |
+| --- | --- | --- | --- |
+| [036](036-release-build-reproducibility-and-size-budget.md) | 1 | One release build recipe, reproducible artifacts, a CI size budget and a feature-inventory golden | — |
+| [037](037-postgres-driver-footprint.md) | 2 | Postgres driver footprint: the pgx graph is 4.2 MB of the stripped binary; spike a smaller driver behind the same store | 036 |
+| [039](039-streaming-model-decoding.md) | 3 | Streaming model decoding: read lines as bytes, reuse the event value, builder-based text | 007 |
+| [040](040-incremental-transcript-cache.md) | 3 | Incremental transcript cache: O(1) dynamic detection, cached expansions, spliced flat lines | 001, 006, 007 |
+| [041](041-cheaper-store-autosaves.md) | 3 | Cheaper store autosaves: struct cache keys, a reused pre-sized buffer and cache map | 003, 004, 031 |
+| [042](042-leaner-sse-delivery.md) | 3 | Leaner SSE delivery: one writer, no `fmt`, one encoder per stream | 002, 028 |
+| [038](038-profile-guided-optimization.md) | 4 | Profile-guided optimization: a committed profile, a regeneration script and a benchstat gate | 036, 039–042 |
+
+**Waves** (each ships on its own and is released before the next):
+
+| Wave | Theme | PRDs | Exit criterion |
+| --- | --- | --- | --- |
+| 1 | Measure and build | 036 | Makefile, goreleaser and CI share one recipe; `scripts/binary-size.sh --check` is in CI and fails on a +1 MB patch; two builds hash identically; `testdata/inventory.golden` is committed |
+| 2 | Link-graph weight | 037 | The stripped linux/amd64 binary is ≥ 2,000,000 B smaller with the full Postgres suite green on a real server, or the PRD is closed with its evidence |
+| 3 | Hot paths | 039, 040, 041, 042 | Every benchmark gate hits its target with benchstat (stream throughput ×2, scrolled update −30 %, autosave −30 %, SSE −25 %) and no budget regresses |
+| 4 | Profile-guided build | 038 | benchstat shows ≥ 5 % geomean speedup with no benchmark worse by > 3 % and binary growth ≤ 2 % |
+
+Suggested landing order: **036 → 037 → 039 → 040 → 041 → 042 → 038**.
+037 is a spike: it lands only if its gate passes. 038 is last so its profile
+reflects the optimised code. All are *proposed*; no implementation has
+started.
+
+### Progress tracker — binary size and performance
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released. Update the row in the same PR that changes the state; the Evidence column names tests and `evidence/` captures, and a wave's state is that of its least-advanced PRD.
+
+**Waves**
+
+| Wave | PRDs | State | Released in | Notes |
+| --- | --- | --- | --- | --- |
+| 1 — Measure and build | 036 | ⏳ | — | |
+| 2 — Link-graph weight | 037 | ⏳ | — | spike; closes with evidence if the gate fails |
+| 3 — Hot paths | 039, 040, 041, 042 | ⏳ | — | |
+| 4 — Profile-guided build | 038 | ⏳ | — | regenerate after wave 3 |
+
+**PRDs**
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 036 release build and size budget | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 037 Postgres driver footprint | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 039 streaming model decoding | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 040 incremental transcript cache | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 041 cheaper store autosaves | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 042 leaner SSE delivery | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 038 profile-guided optimization | 4 | ⏳ | — | ⏳ | — | ⏳ | — |
