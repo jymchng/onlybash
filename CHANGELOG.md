@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **PGO was evaluated and dropped** (PRD-038, P152). A merged benchmark profile was A/B'd with benchstat over 10 runs: the TUI geomean was 10.70 % slower and the store geomean 14.06 % slower (`ScrolledUpdate` +15.15 %, `ListEvents` +27.98 %), while the binary grew by 147,456 B. The gate needs a ≥ 5 % geomean improvement with no benchmark worse by > 3 %, so no `default.pgo` is committed and no runtime code changed; `scripts/pgo-profile.sh` and `evidence/168-pgo-gate.txt` keep the decision reproducible.
+
+
 ## [0.8.136] - 2026-12-21
 
 ### Changed
