@@ -201,7 +201,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 028 resumable event streams | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 030 batched event persistence | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 031 transcript save coalescing | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 029 bounded event retention | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 029 bounded event retention | 2 | 🚀 | #195 | `session_log_test.go`, `memory_session_log_test.go` | — | ✅ `OPERATIONS.md`, `api.md` | v0.8.133 (different design: per-session logs, P148) |
 | 032 list query semantics and cursors | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 034 transcript search | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
 | 033 hub refresh without full scans | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
@@ -249,19 +249,19 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | Wave | PRDs | State | Released in | Notes |
 | --- | --- | --- | --- | --- |
-| 1 — Measure and build | 036 | ⏳ | — | |
-| 2 — Link-graph weight | 037 | ⏳ | — | spike; closes with evidence if the gate fails |
-| 3 — Hot paths | 039, 040, 041, 042 | ⏳ | — | |
-| 4 — Profile-guided build | 038 | ⏳ | — | regenerate after wave 3 |
+| 1 — Measure and build | 036 | 🚀 | v0.8.134 | canonical build, size budget, CI size job, inventory goldens |
+| 2 — Link-graph weight | 037 | 🚀 | v0.8.135 | pgx → database/sql + lib/pq; stripped binary −3,293,184 B |
+| 3 — Hot paths | 039, 040, 041, 042 | 🚀 | v0.8.136 | parse 2.9× faster, scrolled update ~3× faster, save 33 allocs, SSE delivery allocation-free |
+| 4 — Profile-guided build | 038 | ✅ closed | — | PGO gate failed (+10.70 % TUI and +14.06 % store geomean, +147,456 B); no profile committed, no code change |
 
 **PRDs**
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 036 release build and size budget | 1 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 037 Postgres driver footprint | 2 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 039 streaming model decoding | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 040 incremental transcript cache | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 041 cheaper store autosaves | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 042 leaner SSE delivery | 3 | ⏳ | — | ⏳ | — | ⏳ | — |
-| 038 profile-guided optimization | 4 | ⏳ | — | ⏳ | — | ⏳ | — |
+| 036 release build and size budget | 1 | 🚀 | #200, release #201–#202 | `TestRouteInventory`, `TestToolInventory`, `TestCLIInventory`, `scripts/binary-size.sh` | `--json` + `--timing` in the PR | ✅ `OPERATIONS.md` | v0.8.134 |
+| 037 Postgres driver footprint | 2 | 🚀 | #205, release #206–#207 | full Postgres suite under `-race` against a real server | [166](../../evidence/166-postgres-driver-swap.txt) | ✅ `IMPLEMENTATION.md` | v0.8.135 |
+| 039 streaming model decoding | 3 | 🚀 | #208, release #209–#210 | `internal/model` suite + `TestSSEReaderLineLimit` | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
+| 040 incremental transcript cache | 3 | 🚀 | #208 | `TestRenderCacheMatchesLegacy` + benchmarks | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
+| 041 cheaper store autosaves | 3 | 🚀 | #208 | `internal/store` suite + `BenchmarkMemorySave` | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
+| 042 leaner SSE delivery | 3 | 🚀 | #208 | `internal/api` stream tests + `BenchmarkStreamDelivery` | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
+| 038 profile-guided optimization | 4 | ✅ closed | #211 | benchstat A/B, 10 runs | [168](../../evidence/168-pgo-gate.txt) | ✅ PRD note | not released (gate failed, no change) |
