@@ -1245,3 +1245,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - P150: Claude Code 2.1.353's menu was captured live in tmux: `/model  Switch model (currently Opus 5.5)`. OnlyBash now renders `Choose a Provider and Model (currently <model>)` in the slash menu and help sheet via `slashCommandsWith`; `model.currentModelName()` returns a viewed agent's model or this terminal's launch model.
 - Evidence: `go test ./internal/tui` passes, including the two new tests.
 - Open: PR.
+
+### 2026-12-21 — P151: binary size and performance PRDs
+
+- A subagent studied the shipped binary and wrote PRDs 036–042 plus a "Binary size and performance (036–042)" section in `docs/prds/README.md` with waves (1: 036; 2: 037; 3: 039–042; 4: 038), exit criteria, landing order and an all-⏳ tracker.
+- Measured baseline it recorded and I re-checked: `go build ./cmd/onlybash` = 27,801,267 B on Go 1.27.4/linux-amd64; `-trimpath -ldflags="-s -w"` = 19,599,623 B; `CGO_ENABLED=0` = 19,550,368 B; 332 packages from 59 modules; `--version` ≈ 10 ms/14.8 MB RSS, server `/healthz` 118 ms.
+- Headline findings: the release recipes disagree and nothing gates size (036); pgx plus its transitive graph is 4.2 MB of the stripped file (037); the remaining wins are hot paths in stream decoding, the TUI render cache, store autosave and SSE delivery (039–042), then PGO (038).
+- Every PRD carries a Preservation section: no feature, provider, tool, command, platform or API removed; full race suite, e2e, model gate, six release targets and a feature-inventory golden.
+- PR #199 carries it.
