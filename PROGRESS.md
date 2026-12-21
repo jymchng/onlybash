@@ -1287,4 +1287,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 ### 2026-12-21 — P153: wave-4 release record
 
 - Wave 4 shipped no runtime change (the PGO gate failed: TUI +10.70 % and store +14.06 % geomean, +147,456 B), but the objective asks for a release after each wave, so v0.8.137 records the evaluation: `scripts/pgo-profile.sh`, `evidence/168-pgo-gate.txt` and the PRD-038 decision note.
-- The changelog → dev → main flow is running; the outcome is verified against the published tag and assets before this is closed.
+- Released as v0.8.137 (tag `d54e0e8`, CI run 50845402145 passed Verify, Model gate and Tag and publish; 7 assets). P152 is complete: v0.8.134 (wave 1), v0.8.135 (wave 2), v0.8.136 (wave 3), v0.8.137 (wave 4 record).
