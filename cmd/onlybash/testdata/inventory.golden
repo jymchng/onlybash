@@ -1,0 +1,227 @@
+commands:
+  agent
+  agents
+  attach
+  auth
+  chat
+  config
+  daemon
+  doctor
+  kill
+  logs
+  mcp
+  msg
+  remote
+  restart
+  rm
+  run
+  session
+  skills
+  sockets
+  status
+  stop
+  task
+  update
+providers:
+  anthropic
+  azure
+  cerebras
+  chatgpt
+  commandcode
+  deepseek
+  fireworks
+  gemini
+  groq
+  llamacpp
+  lmstudio
+  mistral
+  moonshot
+  ollama
+  openai
+  openai-compatible
+  opencode
+  openrouter
+  together
+  vllm
+  xai
+settings:
+  $comment[]
+  $comment[].
+  $schema
+  acceptRemoteSpawn
+  apiAddr
+  apiKeyHelper
+  apiToken
+  autoCompact
+  autoCompactTokens
+  autoMemoryDirectory
+  autoMemoryEnabled
+  availableModels[]
+  availableModels[].
+  daemonIdleMinutes
+  dataDir
+  dbUrl
+  disabledMcpjsonServers[]
+  disabledMcpjsonServers[].
+  enableAllProjectMcpServers
+  enabledMcpjsonServers[]
+  enabledMcpjsonServers[].
+  env{}
+  env{}.
+  executor
+  fabric.acceptSpawn
+  logFormat
+  logLevel
+  maxOutputTokens
+  mcpServers{}
+  mcpServers{}..args[]
+  mcpServers{}..args[].
+  mcpServers{}..auth
+  mcpServers{}..command
+  mcpServers{}..disabled
+  mcpServers{}..env{}
+  mcpServers{}..env{}.
+  mcpServers{}..headers{}
+  mcpServers{}..headers{}.
+  mcpServers{}..oauth.AuthorizeURL
+  mcpServers{}..oauth.ClientID
+  mcpServers{}..oauth.RegistrationURL
+  mcpServers{}..oauth.Scopes[]
+  mcpServers{}..oauth.Scopes[].
+  mcpServers{}..oauth.TokenURL
+  mcpServers{}..type
+  mcpServers{}..url
+  mode
+  model
+  modelPricing{}
+  modelPricing{}..cacheRead
+  modelPricing{}..cacheWrite
+  modelPricing{}..input
+  modelPricing{}..output
+  natsUrl
+  notifySpawner
+  permissions.$comment[]
+  permissions.$comment[].
+  permissions.additionalDirectories[]
+  permissions.additionalDirectories[].
+  permissions.allow[]
+  permissions.allow[].
+  permissions.ask[]
+  permissions.ask[].
+  permissions.defaultMode
+  permissions.deny[]
+  permissions.deny[].
+  permissions.disableAutoMode
+  permissions.disableBypassPermissionsMode
+  projectWorkspace
+  promptCacheTTL
+  promptCaching
+  provider
+  providers{}
+  providers{}..$comment[]
+  providers{}..$comment[].
+  providers{}..aliases[]
+  providers{}..aliases[].
+  providers{}..api
+  providers{}..apiKey
+  providers{}..apiKeyEnv[]
+  providers{}..apiKeyEnv[].
+  providers{}..apiKeyHelper
+  providers{}..auth
+  providers{}..authHeader
+  providers{}..baseUrl
+  providers{}..disabled
+  providers{}..discoverModels
+  providers{}..headers{}
+  providers{}..headers{}.
+  providers{}..hidden
+  providers{}..local
+  providers{}..model
+  providers{}..modelPricing{}
+  providers{}..modelPricing{}..cacheRead
+  providers{}..modelPricing{}..cacheWrite
+  providers{}..modelPricing{}..input
+  providers{}..modelPricing{}..output
+  providers{}..models[]
+  providers{}..models[].
+  providers{}..promptCache
+  providers{}..title
+  remoteHosts{}
+  remoteHosts{}..allowSpawn
+  remoteHosts{}..binary
+  remoteHosts{}..caFile
+  remoteHosts{}..defaultProjectDir
+  remoteHosts{}..description
+  remoteHosts{}..install
+  remoteHosts{}..maxSessions
+  remoteHosts{}..ssh
+  remoteHosts{}..sshOptions[]
+  remoteHosts{}..sshOptions[].
+  remoteHosts{}..token
+  remoteHosts{}..tokenEnv
+  remoteHosts{}..tokenHelper
+  remoteHosts{}..url
+  sandboxImage
+  sandboxNetwork
+  server
+  skillOverrides{}
+  skillOverrides{}.
+  spawnSessions
+  statusLine.command
+  statusLine.padding
+  statusLine.type
+  subagentWorktrees
+  theme
+  transport
+  webTools
+usage:
+  onlybash — autonomous agent infrastructure
+  
+  Usage:
+    onlybash [options] [prompt]   Start the TUI (runs a local server if none is reachable)
+    onlybash --bg [-n name] [prompt]  Launch a background session
+    onlybash -p [prompt]          Print the response and exit (accepts piped input)
+    onlybash --continue            Continue the latest conversation in this directory
+    onlybash --resume [session]    Pick a conversation or resume its ID
+    onlybash <command> [flags] [args]
+  
+  Commands:
+    server     Run the Agent API server
+    run        Run a single task and print the result
+    chat       Interactive terminal client
+    agents     Open the agent hub or list sessions with --json
+    attach ID|NAME  Open a session by ID or part of its display name
+    agent      Manage agents (create, list, get, delete)
+    task       Manage tasks (submit, get, list, watch, cancel, result)
+    session    Manage sessions (create, list, get, close, transcript)
+    auth       Sign in (ChatGPT OAuth) and manage API keys
+    config     Show or change settings (~/.onlybash/settings.json) and list providers
+    mcp        Add, list and approve MCP servers (as "claude mcp")
+    skills     List the skills agents can use (SKILL.md, shared with Claude Code)
+    status     Show the per-user daemon (pid, version, uptime)
+    doctor     Check the installation: settings, daemon, provider and its API
+    rm ID|NAME  Take a finished background session off the list (its conversation is kept)
+    restart    Restart the daemon (picks up a new binary, settings or credentials)
+    stop [ID]  Stop a session, or the daemon when called without arguments
+    kill ID    Stop a session and keep its conversation
+    logs [ID|NAME]  Print a session's recent conversation, or the daemon log
+    msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
+    sockets    List sessions with their control sockets
+    remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+    update     Install the latest release (--check to only look)
+    version    Print build information
+    help       Show this help
+  
+  Global flags:
+    --server URL   API base URL (default: the per-user daemon, started on demand)
+    --token TOKEN  Bearer token for the API
+    --json         Emit machine-readable JSON
+  
+  Settings:
+    ~/.onlybash/settings.json, then ./.onlybash/settings.json and
+    ./.onlybash/settings.local.json; see "onlybash config help".
+  
+  Environment (overrides settings):
+    ONLYBASH_HOME, ONLYBASH_PROVIDER, ONLYBASH_MODEL, ONLYBASH_API_KEY,
+    ONLYBASH_BASE_URL, ONLYBASH_SERVER, ONLYBASH_API_ADDR, ONLYBASH_DATA_DIR,
+    ONLYBASH_TRANSPORT, ONLYBASH_DB_URL, ONLYBASH_EXECUTOR, ONLYBASH_API_TOKEN

@@ -9,6 +9,7 @@ builds:
     main: ./cmd/onlybash
     binary: onlybash
     env: [CGO_ENABLED=0]
+    trimpath: true
     goos: [linux, darwin, windows]
     goarch: [amd64, arm64]
     ldflags:
