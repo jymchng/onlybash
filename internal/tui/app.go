@@ -1297,6 +1297,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.applyPostResult(msg.results[i])
 		}
 		return m, nil
+	case permissionFailMsg:
+		m.history = append(m.history, m.errorLine("could not change permission mode: "+msg.err.Error()))
+		return m, nil
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
@@ -2687,6 +2690,8 @@ type exitDisarmMsg struct{ at time.Time }
 // rendered at view time.
 const headerMarker = "\x00onlybash-header\x00"
 
+type permissionFailMsg struct{ err error }
+
 // pushPermission tells the server the session's new permission mode, so a
 // running turn follows it at its next tool call.
 func (m model) pushPermission() tea.Cmd {
@@ -2700,7 +2705,9 @@ func (m model) pushPermission() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = c.SetPermissionMode(ctx, sid, string(p))
+		if err := c.SetPermissionMode(ctx, sid, string(p)); err != nil {
+			return permissionFailMsg{err: err}
+		}
 		return nil
 	}
 }

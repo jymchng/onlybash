@@ -17,7 +17,7 @@ import (
 
 // Codex is the ChatGPT-subscription provider: the Responses API served at
 // chatgpt.com/backend-api/codex, authenticated with a ChatGPT OAuth session
-// (`onlybash auth login chatgpt`). Measured requirements (2026-12-06):
+// (`onlybash auth login codex`). Measured requirements (2026-12-06):
 // store:false, stream:true, flat function tools, and the headers
 // chatgpt-account-id, openai-beta, originator and session_id. A successful
 // stream may carry no content-type, so the body decides how it is read.
@@ -34,7 +34,7 @@ const CodexBaseURL = "https://chatgpt.com/backend-api/codex"
 // NewCodex builds the provider. cfg.TokenSource is required.
 func NewCodex(cfg ProviderConfig) (*Codex, error) {
 	if cfg.TokenSource == nil {
-		return nil, errors.New("chatgpt: not signed in; run `onlybash auth login chatgpt`")
+		return nil, errors.New("chatgpt: not signed in; run `onlybash auth login codex`")
 	}
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
@@ -457,7 +457,7 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 		return fmt.Errorf("chatgpt: model %q is not available on this ChatGPT plan (HTTP %d %s). "+
 			"Pick one your account offers with /model: %s", modelName, status, code, truncateStr(msg, 300))
 	case status == http.StatusUnauthorized:
-		return fmt.Errorf("chatgpt: the ChatGPT session was refused (HTTP 401): %s. Run `onlybash auth login chatgpt`", truncateStr(msg, 300))
+		return fmt.Errorf("chatgpt: the ChatGPT session was refused (HTTP 401): %s. Run `onlybash auth login codex`", truncateStr(msg, 300))
 	}
 	if code != "" {
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s", status, code, truncateStr(msg, 600))

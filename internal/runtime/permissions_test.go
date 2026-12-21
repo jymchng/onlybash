@@ -302,3 +302,54 @@ func TestSubagentPermissionPrompts(t *testing.T) {
 		}
 	}
 }
+
+func TestTurnPermissionModeSelection(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		inherited bool
+		live      core.PermissionMode
+		task      core.PermissionMode
+		ceiling   core.PermissionMode
+		noBypass  bool
+		noAuto    bool
+		wantMode  core.PermissionMode
+		wantWrite bool
+	}{
+		{name: "explicit turn replaces live mode", live: core.PermPlan, task: core.PermBypass, wantMode: core.PermBypass, wantWrite: true},
+		{name: "inherited turn keeps live mode", inherited: true, live: core.PermPlan, task: core.PermAuto, wantMode: core.PermPlan},
+		{name: "inherited bypass remains active", inherited: true, live: core.PermBypass, task: core.PermAuto, wantMode: core.PermBypass, wantWrite: true},
+		{name: "inherited turn uses fallback", inherited: true, task: core.PermAuto, wantWrite: true},
+		{name: "phase ceiling stays read only", inherited: true, live: core.PermBypass, task: core.PermAuto, ceiling: core.PermPlan, wantMode: core.PermBypass},
+		{name: "managed bypass restriction stays active", inherited: true, live: core.PermBypass, task: core.PermAuto, noBypass: true, wantMode: core.PermBypass},
+		{name: "managed auto restriction stays active", inherited: true, live: core.PermAuto, task: core.PermBypass, noAuto: true, wantMode: core.PermAuto},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			tr := newTestRun(t,
+				toolTurn(call("write", "write", map[string]any{"path": "a.txt", "content": "x"})),
+				textTurn("done", model.Usage{}),
+			)
+			tr.cfg.Session = &core.Session{ID: "ses_mode"}
+			tr.cfg.Modes = runtime.NewModes()
+			if tt.live != "" {
+				tr.cfg.Modes.Set(tr.cfg.Session.ID, tt.live)
+			}
+			tr.cfg.Execution.PermissionMode = tt.task
+			tr.cfg.InheritPermissionMode = tt.inherited
+			tr.cfg.ModeCeiling = tt.ceiling
+			tr.cfg.NoBypass, tr.cfg.NoAuto = tt.noBypass, tt.noAuto
+			tr.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+				// Manual mode under managed restrictions must not auto-approve.
+				return map[string]string{qs[0].Question: "No"}, nil
+			}
+			if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
+				t.Fatal(err)
+			}
+			if got := exists(tr, "a.txt"); got != tt.wantWrite {
+				t.Fatalf("file written = %v, want %v", got, tt.wantWrite)
+			}
+			if got, _ := tr.cfg.Modes.Get(tr.cfg.Session.ID); got != tt.wantMode {
+				t.Fatalf("session mode = %q, want %q", got, tt.wantMode)
+			}
+		})
+	}
+}

@@ -3,7 +3,7 @@
 //
 // Two kinds of credential live there: API keys pasted by the user
 // (`onlybash auth login <provider>`), and ChatGPT OAuth sessions
-// (`onlybash auth login chatgpt`), which are refreshed on use. Nothing in
+// (`onlybash auth login codex`), which are refreshed on use. Nothing in
 // this package logs or prints a secret.
 package auth
 

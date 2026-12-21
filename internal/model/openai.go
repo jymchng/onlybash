@@ -101,34 +101,62 @@ type openAIResponse struct {
 		} `json:"message"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
-	Usage struct {
-		PromptTokens     int64 `json:"prompt_tokens"`
-		CompletionTokens int64 `json:"completion_tokens"`
-		CacheReadTokens  int64 `json:"cache_read_input_tokens"`
-		// OpenAI-compatible servers report cached prompt tokens here.
-		PromptTokensDetails struct {
-			CachedTokens int64 `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-		// Responses-style details, also seen on some chat-completions proxies.
-		InputTokensDetails struct {
-			CachedTokens int64 `json:"cached_tokens"`
-		} `json:"input_tokens_details"`
-		// Some gateways (including the local proxy) use this key instead.
-		CacheReadInputTokens int64 `json:"cache_read_input_tokens_detail"`
-		// DeepSeek and compatible servers split the prompt into cache hits
-		// and misses; hit tokens are the cached part of prompt_tokens.
-		PromptCacheHitTokens  int64 `json:"prompt_cache_hit_tokens"`
-		PromptCacheMissTokens int64 `json:"prompt_cache_miss_tokens"`
-		PromptTokensCached    int64 `json:"prompt_tokens_cached"`
-		// Gateways fronting Anthropic report cache writes under these names.
-		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-		CacheWriteInputTokens    int64 `json:"cache_write_input_tokens"`
-	} `json:"usage"`
+	Usage openAIUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
 		Code    string `json:"code"`
 	} `json:"error"`
+}
+
+// openAIUsage is the usage object of chat-completions responses and stream
+// chunks. Every OpenAI-compatible server reports cache accounting in one of
+// these shapes; both the streamed and whole-body paths decode the same type
+// so cache reports never depend on whether the answer streamed.
+type openAIUsage struct {
+	PromptTokens     int64 `json:"prompt_tokens"`
+	CompletionTokens int64 `json:"completion_tokens"`
+	CacheReadTokens  int64 `json:"cache_read_input_tokens"`
+	// OpenAI-compatible servers report cached prompt tokens here.
+	PromptTokensDetails struct {
+		CachedTokens int64 `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
+	// Responses-style details, also seen on some chat-completions proxies.
+	InputTokensDetails struct {
+		CachedTokens int64 `json:"cached_tokens"`
+	} `json:"input_tokens_details"`
+	// Some gateways (including the local proxy) use this key instead.
+	CacheReadInputTokens int64 `json:"cache_read_input_tokens_detail"`
+	// DeepSeek and compatible servers split the prompt into cache hits
+	// and misses; hit tokens are the cached part of prompt_tokens.
+	PromptCacheHitTokens  int64 `json:"prompt_cache_hit_tokens"`
+	PromptCacheMissTokens int64 `json:"prompt_cache_miss_tokens"`
+	PromptTokensCached    int64 `json:"prompt_tokens_cached"`
+	// Gateways fronting Anthropic report cache writes under these names.
+	CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+	CacheWriteInputTokens    int64 `json:"cache_write_input_tokens"`
+}
+
+// usage converts a provider usage object to the normalized runtime form.
+func (u openAIUsage) usage() Usage {
+	// OpenAI-compatible APIs report prompt_tokens as the total including
+	// cached tokens; normalize so cached tokens are not billed twice.
+	return NormalizeUsage(Usage{
+		InputTokens:  u.PromptTokens,
+		OutputTokens: u.CompletionTokens,
+		CacheRead: cachedTokens(
+			u.PromptTokensDetails.CachedTokens,
+			u.InputTokensDetails.CachedTokens,
+			u.CacheReadTokens,
+			u.CacheReadInputTokens,
+			u.PromptCacheHitTokens,
+			u.PromptTokensCached,
+		),
+		CacheWrite: cachedTokens(
+			u.CacheCreationInputTokens,
+			u.CacheWriteInputTokens,
+		),
+	}, true)
 }
 
 // cachedTokens picks the first non-zero cached-token count; providers disagree
@@ -342,25 +370,8 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		stop = "tool_use"
 	}
 	return &Response{
-		Message: msg,
-		// OpenAI-compatible APIs report prompt_tokens as the total including
-		// cached tokens; normalize so cached tokens are not billed twice.
-		Usage: NormalizeUsage(Usage{
-			InputTokens:  in.Usage.PromptTokens,
-			OutputTokens: in.Usage.CompletionTokens,
-			CacheRead: cachedTokens(
-				in.Usage.PromptTokensDetails.CachedTokens,
-				in.Usage.InputTokensDetails.CachedTokens,
-				in.Usage.CacheReadTokens,
-				in.Usage.CacheReadInputTokens,
-				in.Usage.PromptCacheHitTokens,
-				in.Usage.PromptTokensCached,
-			),
-			CacheWrite: cachedTokens(
-				in.Usage.CacheCreationInputTokens,
-				in.Usage.CacheWriteInputTokens,
-			),
-		}, true),
+		Message:    msg,
+		Usage:      in.Usage.usage(),
 		StopReason: stop,
 		Model:      in.Model,
 	}

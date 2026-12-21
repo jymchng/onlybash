@@ -17,7 +17,7 @@ func todoEvent(items ...[3]string) *core.Event {
 }
 
 // TestTodoRows: the checklist renders with the status glyphs, the in-progress
-// item's activeForm, a tally, and folds past six rows to "… +N more".
+// item's activeForm, no redundant header, and folds past six rows to "… +N more".
 func TestTodoRows(t *testing.T) {
 	t.Parallel()
 	o := plainOpts()
@@ -27,7 +27,7 @@ func TestTodoRows(t *testing.T) {
 		{Content: "Write the docs", Status: "pending"},
 	}
 	got := RenderTodoBlock(o, items)
-	want := "Todos (1/3)\n■ Read the code\n▸ Running the tests\n□ Write the docs\n"
+	want := "■ Read the code\n▸ Running the tests\n□ Write the docs\n"
 	if got != want {
 		t.Fatalf("block:\ngot  %q\nwant %q", got, want)
 	}
@@ -39,7 +39,7 @@ func TestTodoRows(t *testing.T) {
 	}
 	many[7] = todoItem{Content: "the current one", Status: "in_progress", ActiveForm: "Doing the current one"}
 	folded := RenderTodoBlock(o, many)
-	if rows := strings.Count(folded, "\n"); rows != maxTodoRows+2 { // header + 6 rows + tail
+	if rows := strings.Count(folded, "\n"); rows != maxTodoRows+1 { // 6 rows + tail
 		t.Fatalf("folded to %d lines:\n%s", rows, folded)
 	}
 	if !strings.Contains(folded, "▸ Doing the current one") || !strings.Contains(folded, "… +2 more") {
@@ -78,5 +78,22 @@ func TestTodoEventUpdatesModelInPlace(t *testing.T) {
 	}
 	if done, total := m.todoCounts(); done != 2 || total != 3 {
 		t.Fatalf("counts = %d/%d, want 2/3", done, total)
+	}
+}
+
+func TestTodoBlockHasNoCounterLabel(t *testing.T) {
+	t.Parallel()
+	for _, plain := range []bool{true, false} {
+		m := newModel(plainOpts())
+		m.width, m.height = 80, 30
+		m.opts.Plain = plain
+		m.todos = []todoItem{{Content: "First", Status: "completed"}, {Content: "Second", Status: "in_progress", ActiveForm: "Doing second"}, {Content: "Third", Status: "pending"}}
+		out := stripANSI(RenderTodoBlock(m.opts, m.todos))
+		if strings.Contains(out, "Todos (") || !strings.HasPrefix(out, "■ First\n") || !strings.Contains(out, "▸ Doing second") || !strings.Contains(out, "□ Third") {
+			t.Fatalf("block: %q", out)
+		}
+		if strings.Contains(m.View(), "Todos (") {
+			t.Fatal(m.View())
+		}
 	}
 }

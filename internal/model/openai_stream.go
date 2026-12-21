@@ -30,13 +30,7 @@ type openAIChunk struct {
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
-	Usage *struct {
-		PromptTokens        int64 `json:"prompt_tokens"`
-		CompletionTokens    int64 `json:"completion_tokens"`
-		PromptTokensDetails struct {
-			CachedTokens int64 `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-	} `json:"usage"`
+	Usage *openAIUsage `json:"usage"`
 	Error *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
@@ -89,9 +83,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 			out.Model = ch.Model
 		}
 		if u := ch.Usage; u != nil {
-			out.Usage.PromptTokens = u.PromptTokens
-			out.Usage.CompletionTokens = u.CompletionTokens
-			out.Usage.PromptTokensDetails.CachedTokens = u.PromptTokensDetails.CachedTokens
+			out.Usage = *u
 		}
 		for _, c := range ch.Choices {
 			if c.Index != 0 {

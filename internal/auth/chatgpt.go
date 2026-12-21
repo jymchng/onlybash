@@ -221,7 +221,7 @@ func RefreshChatGPT(ctx context.Context, c Credential) (Credential, error) {
 }
 
 // ErrSignInAgain means the stored ChatGPT session can no longer be renewed.
-var ErrSignInAgain = errors.New("the ChatGPT session expired; run `onlybash auth login chatgpt`")
+var ErrSignInAgain = errors.New("the ChatGPT session expired; run `onlybash auth login codex`")
 
 func tokenRequest(ctx context.Context, form url.Values, oldRefresh string) (Credential, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, chatgptOrigin+"/oauth/token", strings.NewReader(form.Encode()))
@@ -285,7 +285,7 @@ func (s *Store) TokenSource() func(ctx context.Context) (string, string, error) 
 			return "", "", err
 		}
 		if !ok || c.Type != "oauth" {
-			return "", "", errors.New("not signed in to ChatGPT; run `onlybash auth login chatgpt`")
+			return "", "", errors.New("not signed in to ChatGPT; run `onlybash auth login codex`")
 		}
 		if time.Until(c.ExpiresAt) < 2*time.Minute {
 			fresh, err := RefreshChatGPT(ctx, c)

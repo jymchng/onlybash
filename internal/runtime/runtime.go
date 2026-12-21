@@ -81,6 +81,9 @@ type Config struct {
 	// this one, whatever the session's mode (a workflow phase that must
 	// stay read-only runs with plan, PRD-018).
 	ModeCeiling core.PermissionMode
+	// InheritPermissionMode keeps Execution.PermissionMode as a fallback, not
+	// an explicit turn choice that replaces the live session mode.
+	InheritPermissionMode bool
 	// TurnTools are offered for this run only (a workflow phase's tools,
 	// PRD-018); see TurnTool.
 	TurnTools []TurnTool

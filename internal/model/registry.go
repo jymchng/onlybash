@@ -23,7 +23,7 @@ const (
 	// local servers implement.
 	WireOpenAI Wire = "openai"
 	// WireCodex is the ChatGPT subscription's Responses API, signed in with
-	// `onlybash auth login chatgpt`.
+	// `onlybash auth login codex`.
 	WireCodex Wire = "codex"
 	// WireFake is the in-process scripted provider used for tests.
 	WireFake Wire = "fake"

@@ -77,7 +77,7 @@ go install github.com/jymchng/onlybash/cmd/onlybash@latest
 ## Quick start
 
 ```sh
-onlybash auth login chatgpt      # or: export ANTHROPIC_API_KEY=sk-ant-...
+onlybash auth login codex      # or: export ANTHROPIC_API_KEY=sk-ant-...
 onlybash "Explain how this project starts"
 ```
 

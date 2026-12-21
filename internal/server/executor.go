@@ -267,6 +267,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 	}
+	// Generated phases inherit a fallback mode, not a new user choice.
+	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
 	if depth == 0 && s.workflows != nil {
 		cfg.TurnTools = s.workflows.TurnTools(task)
 	}

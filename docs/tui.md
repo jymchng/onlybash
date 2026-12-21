@@ -110,6 +110,8 @@ above the prompt.
 | `/goal-flow pause` · `resume` · `cancel` | Pause lets the phase turn finish; cancel asks first and keeps the goals |
 | `/goal-flow add <text>` · `edit` · `move` · `skip` · `postpone` · `delete` · `first` | Change the list while a run is active; the running phase turn is told at its next tool call |
 
+Permission changes with Shift+Tab apply at the next tool boundary and persist across goal-flow phase turns. Starting a flow uses the currently selected session mode. Read-only clarify, goal-decision and summary phases still apply their plan-mode ceiling; switching to bypass does not remove that ceiling or managed settings restrictions. A refused permission update is shown as an error.
+
 The control words are commands only alone (`status`, `goals`, …) or, for
 `add` and the rest, only while a run is active, so `/goal-flow add rate
 limiting to the API` with no run starts one with that intent. Esc during a
@@ -194,8 +196,7 @@ compacted · N → M tokens` are block openers like the turn summary: at column
 0, never indented under a tool row.
 
 **Todo list.** When the agent calls `todo_write`, the checklist is drawn above
-the composer (below the working spinner) and updates in place: `Todos (3/7)`
-then one row per item — `■` completed (dim), `▸` in progress (accent, showing
+the composer (below the working spinner) and updates in place with one row per item (no redundant `Todos (3/7)` label) — `■` completed (dim), `▸` in progress (accent, showing
 the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into

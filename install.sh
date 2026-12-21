@@ -95,6 +95,6 @@ if "$install_target" status 2>/dev/null | grep -q '^daemon:  running'; then
 fi
 say ""
 say "Get started:"
-say "  onlybash auth login chatgpt        # use your ChatGPT subscription, or"
+say "  onlybash auth login codex        # use your ChatGPT subscription, or"
 say "  export ANTHROPIC_API_KEY=sk-...    # any provider: onlybash config providers"
 say "  onlybash                           # start the TUI"

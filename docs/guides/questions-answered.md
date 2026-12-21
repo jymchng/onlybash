@@ -86,7 +86,7 @@ those:
 ```sh
 onlybash config set provider gw            # an Anthropic-API gateway
 onlybash -p "Remember the word PELICAN."   # conversation A, on gw
-onlybash auth login chatgpt
+onlybash auth login codex
 onlybash config set provider chatgpt && onlybash restart
 onlybash -p --resume <A's id> "Which word?"
 #  PELICAN                                 # still answered by gw
@@ -217,6 +217,10 @@ Read the error block for the provider's reason. A ChatGPT `usage_limit_reached` 
 
 If the event stream disconnects before a terminal event, OnlyBash reports the disconnect rather than success. Reattach to check the task's state; the task may still be running on the daemon. Partial response text remains above the error.
 
+## How much RAM does OnlyBash use?
+
+Measure the daemon and terminal separately with `ps -eo pid,comm,rss,args`; RSS is in KiB. Memory varies with session history and active work. A live sample measured about 44 MiB for the daemon and 22 MiB for a terminal (66 MiB combined). This is not a peak guarantee; summing RSS can double-count shared pages.
+
 ## How do I keep prompt caching on and make it last longer?
 
 Caching is on by default and OnlyBash sends each provider the hints it understands: `prompt_cache_key` for OpenAI, Azure and ChatGPT (plus the `x-grok-conv-id` header for xAI), `cache_control` breakpoints for Anthropic and gateways that front Anthropic models (OpenRouter, OpenCode Zen, Command Code), and nothing extra for providers that cache prefixes automatically (DeepSeek, Gemini, Groq and local servers).
@@ -227,7 +231,7 @@ To make the cache live longer, set `promptCacheTTL` in `~/.onlybash/settings.jso
 { "promptCacheTTL": "1h" }
 ```
 
-`"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").
+`"1h"` requests Anthropic's 1-hour cache and asks OpenAI/Responses for extended retention; `"24h"` asks OpenAI and the Responses API for their 24-hour cache (Anthropic still uses its 1-hour maximum). Cache reads from every provider's usage shape (streamed and whole-body) are reported as `cache_read_tokens` and priced at the model's `cacheRead` rate; cache writes appear as `cache_write_tokens` and are priced at `cacheWrite`. To turn hints off, set `promptCaching: false`, `DISABLE_PROMPT_CACHING=1`, or a provider's `"promptCache": "off"`. For a custom gateway, `"promptCache"` accepts `auto`, `cache_control`, `key` or `off`. See `docs/configuration.md` ("Context: output cap, prompt caching, compaction").
 
 ## What limits does OnlyBash impose on a run or a goal-flow phase?
 
@@ -243,3 +247,11 @@ MCP timeouts and output caps — are documented in "Limits" in
 `docs/configuration.md`. Goal-flow's 5 idle attempts (15 working attempts),
 3 continues and 15-minute give-up question are workflow behaviour, not run
 turn limits.
+
+## How do I change permission mode while `/goal-flow` is running?
+
+Press Shift+Tab to select the session's mode. A change made mid-turn applies at the running phase's next tool boundary and persists across later phase turns instead of being reset by a phase task's older execution settings. Starting a flow uses the mode selected when it starts. The read-only clarify, goal-decision and summary phases still apply their plan-mode ceiling, and managed settings restrictions still apply; a refused permission update is shown as an error.
+
+## How do I sign in with my ChatGPT subscription?
+
+Run `onlybash auth login codex` (add `--device-auth` on a headless machine). The legacy `onlybash auth login chatgpt` name is accepted as a compatibility alias, and existing stored ChatGPT OAuth credentials continue to work without migration.
