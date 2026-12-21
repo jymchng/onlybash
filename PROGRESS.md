@@ -1208,3 +1208,9 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go build ./...`; `go test -race ./internal/tui ./internal/workflow/goalflow ./internal/model` and the server workflow tests pass; `grep -rn '/goal-flow' internal cmd` finds only historical/internal references.
 - Docs: `docs/tui.md`, `docs/api.md`, `docs/OPERATIONS.md`, `docs/configuration.md`, `docs/prompts.md`, `docs/ARCHITECTURE.md`, `docs/README.md` and `docs/guides/questions-answered.md`; PRDs keep the old name.
 - Open: none.
+
+### 2026-12-21 — P144: released v0.8.132
+
+- Feature PR #188 merged into `dev` (`b216a23`), changelog cut in PR #189 (`68c5fb5`), `dev` → `main` in PR #190 (`1392c40`).
+- CI run 50778311058 passed Verify, Model gate and Tag and publish. Tag `v0.8.132` (`e03d9e9`) contains the feature commit `a2cc084`; the GitHub release is published with 7 assets and the `[0.8.132]` notes.
+- Open: none.
