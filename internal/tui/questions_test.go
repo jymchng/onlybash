@@ -271,3 +271,23 @@ func TestQuestionDigitBeyondNumberedRowsIgnored(t *testing.T) {
 		t.Fatalf("5 hit the unnumbered Next row: %+v", m.question)
 	}
 }
+
+func TestShiftTabCyclesPermissionWithQuestionOpen(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.opts.Permission = core.PermAuto
+	mm, _ := m.handleEvent(questionEvent(q("Which approach?", "Approach", false, "One", "Two")))
+	m = mm.(model)
+	if m.question == nil {
+		t.Fatal("dialog did not open")
+	}
+	mm, _ = m.Update(keyMsg("shift+tab"))
+	m = mm.(model)
+	if m.opts.Permission != core.PermManual {
+		t.Fatalf("mode = %q, want manual", m.opts.Permission)
+	}
+	if m.question == nil {
+		t.Fatal("question dialog closed on shift+tab")
+	}
+}

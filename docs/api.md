@@ -211,7 +211,7 @@ operate on the session transcript.
 `PATCH /v1/sessions/{session_id}` with `{"title":"tests run"}` renames a
 session (the hub's ctrl+r); `""` clears it. Sessions carry `title` when set.
 `{"permission_mode":"plan"}` changes the session's permission mode
-(shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; phase mode ceilings and managed restrictions still apply.
+(shift+tab); a running turn follows it from its next tool call. Generated workflow phase tasks inherit that session choice rather than resetting it from older execution settings; a change made while a workflow run is active overrides that run's phase mode ceilings (a mode set before the run starts still respects them), and managed restrictions still apply.
 `{"model":"gpt-6-luna","provider":"gw"}` stores the model and provider the
 session's future turns run on (the TUI's `/model` choice); an empty string
 falls back to the session's agent. The session's stored model wins over its
@@ -525,7 +525,8 @@ labels `workflow_run_id` (`wfr_…`), `workflow_phase` (e.g. `implement_goal`)
 and `workflow_attempt` (1-based) in their metadata, which clients may show.
 They also carry `append_system_prompt` (the workflow's contract and phase
 prompt) and `workflow_mode_ceiling` (the phase's mode ceiling, e.g. `plan`:
-the run's mode is the more restrictive of the session's and this one).
+the run's mode is the more restrictive of the session's and this one, unless
+the session's mode was changed during the active run).
 
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,

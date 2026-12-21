@@ -36,14 +36,15 @@ import (
 // rules granted in it. The server keeps one for all runs, so a mode the
 // user changes mid-run applies at the next tool call.
 type Modes struct {
-	mu    sync.Mutex
-	modes map[string]core.PermissionMode
-	rules map[string]map[string]bool
+	mu       sync.Mutex
+	modes    map[string]core.PermissionMode
+	rules    map[string]map[string]bool
+	override map[string]bool
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}}
 }
 
 // Get returns a session's mode, if one was set.
@@ -65,6 +66,39 @@ func (r *Modes) Set(sessionID string, m core.PermissionMode) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.modes[sessionID] = m
+}
+
+// SetDuringWorkflow records a mode the person chose while a workflow was
+// active. It overrides the phase's permission-mode ceiling.
+func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.modes[sessionID] = m
+	r.override[sessionID] = true
+}
+
+// OverridesCeiling reports whether the session's mode was chosen during an
+// active workflow, so phase ceilings no longer narrow it.
+func (r *Modes) OverridesCeiling(sessionID string) bool {
+	if r == nil || sessionID == "" {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.override[sessionID]
+}
+
+// ClearCeilingOverride makes a later workflow's phase ceilings apply again.
+func (r *Modes) ClearCeilingOverride(sessionID string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.override, sessionID)
 }
 
 func (r *Modes) allowed(sessionID, key string) bool {
@@ -98,9 +132,16 @@ const (
 	permExternal                  // MCP and other external tools
 )
 
-// permissionMode is the mode in force for this run right now.
+// permissionMode is the mode in force for this run right now. A mode the
+// person changes during an active workflow overrides that phase's ceiling,
+// so permission modes stay changeable during a goal flow; a mode selected
+// before the flow starts still respects the read-only phase ceilings.
 func permissionMode(cfg *Config) core.PermissionMode {
-	return core.NarrowPermissionMode(basePermissionMode(cfg), cfg.ModeCeiling)
+	m := basePermissionMode(cfg)
+	if cfg.Session != nil && cfg.Modes.OverridesCeiling(cfg.Session.ID) {
+		return m
+	}
+	return core.NarrowPermissionMode(m, cfg.ModeCeiling)
 }
 
 func basePermissionMode(cfg *Config) core.PermissionMode {
