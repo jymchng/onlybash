@@ -1201,3 +1201,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go build ./...`, `go vet ./...`, `gofmt -l` empty, `go test -race ./...`, the e2e suite and `make gate` pass; `TestFlowEventRows` and `TestFlowReplyRows` assert the exact unindented rows and `TestFlowAgainstServer` the end-to-end order.
 - Docs: `docs/tui.md` (Goal-flow example), `docs/prds/025-goal-flow-tui.md` (example and event-row table), `CHANGELOG.md` under Unreleased.
 - Open: none.
+
+### 2026-12-21 — P142–P143: `■` connector and `/goal-max`
+
+- Done: goal-flow connector rows (and only those) use `■` instead of `⎿`. The slash command is `/goal-max`: `internal/tui/slash.go`, `commands.go`, `app.go` and every prompt, hint, prefill and label in `goalflow.go`, `goal.go`, `render.go` and `infosheet.go`. The give-up question's header reads Goal-max. Internal names stay: workflow `goal_flow`, package `goalflow`, `goal.*` events, `[goal-flow phase: …]` markers.
+- Evidence: `go build ./...`; `go test -race ./internal/tui ./internal/workflow/goalflow ./internal/model` and the server workflow tests pass; `grep -rn '/goal-flow' internal cmd` finds only historical/internal references.
+- Docs: `docs/tui.md`, `docs/api.md`, `docs/OPERATIONS.md`, `docs/configuration.md`, `docs/prompts.md`, `docs/ARCHITECTURE.md`, `docs/README.md` and `docs/guides/questions-answered.md`; PRDs keep the old name.
+- Open: none.

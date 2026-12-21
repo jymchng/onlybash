@@ -112,7 +112,7 @@ To rotate a key:
 A server accepts sessions from other machines only with settings
 `fabric.acceptSpawn: true` or `ONLYBASH_FABRIC_ACCEPT_SPAWN=1`.
 
-## Workflow runs (goal-flow)
+## Workflow runs (goal-max)
 
 Runs are stored with the daemon's other state: in the state file, or in
 the `workflow_runs` table on Postgres. Each run is claimed by one daemon

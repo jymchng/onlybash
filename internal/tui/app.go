@@ -158,7 +158,7 @@ type model struct {
 	autoTurn       bool       // the running turn was started by a shell's end
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
-	flow           *flowState // /goal-flow: the session's run, while followed
+	flow           *flowState // /goal-max: the session's run, while followed
 	// Shared goals (goal_shared.go): clientID names this terminal as a
 	// driver; goalSynced/viewGoalSynced are what was last stored, and on
 	// which session; mainRemote/viewRemote are goals other terminals
@@ -353,7 +353,7 @@ func (m model) Init() tea.Cmd {
 	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
-		m.findFlow(nil, true)) // and its goal-flow
+		m.findFlow(nil, true)) // and its goal-max
 }
 
 // openNotes subscribes to GET /v1/events/stream once. When the server is too
@@ -868,7 +868,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
-				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal" || name == "/goal-flow") {
+				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal" || name == "/goal-max") {
 					m.input.Reset()
 					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false
@@ -931,7 +931,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.addPrompt(text)
 			m.startTurn()
-			// A message while the goal-flow is paused resumes it after
+			// A message while the goal-max is paused resumes it after
 			// this turn (023 §5).
 			return m, tea.Batch(m.submit(text), m.resumeFlowAfterPrompt())
 		}

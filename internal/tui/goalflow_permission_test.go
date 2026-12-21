@@ -42,7 +42,7 @@ func TestFlowStartPersistsPermissionBeforeWorkflow(t *testing.T) {
 			if existing {
 				m.sessionID = "ses_1"
 			}
-			msg := m.startFlowCommand("/goal-flow fix", "fix")().(flowStartedMsg)
+			msg := m.startFlowCommand("/goal-max fix", "fix")().(flowStartedMsg)
 			if msg.err != nil {
 				t.Fatal(msg.err)
 			}
@@ -64,8 +64,8 @@ func TestFlowPermissionFailureIsVisible(t *testing.T) {
 	m.sessionID = "ses_1"
 	m.opts.Client = client.New(srv.URL)
 	m.opts.Permission = core.PermBypass
-	msg := m.startFlowCommand("/goal-flow fix", "fix")().(flowStartedMsg)
-	if msg.err == nil || !strings.Contains(msg.err.Error(), "set goal-flow permission mode") {
+	msg := m.startFlowCommand("/goal-max fix", "fix")().(flowStartedMsg)
+	if msg.err == nil || !strings.Contains(msg.err.Error(), "set goal-max permission mode") {
 		t.Fatalf("%v", msg.err)
 	}
 	m = update(t, m, m.pushPermission()())

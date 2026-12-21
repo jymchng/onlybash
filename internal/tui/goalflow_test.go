@@ -33,28 +33,28 @@ func TestFlowEventRows(t *testing.T) {
 		{flowEv("workflow.phase", map[string]any{"phase": "decide_goals"}), "◆ Decide goals\n\n"},
 		{flowEv("workflow.phase", map[string]any{"phase": "implement_goal", "goal_index": 0.0, "goal_count": 4.0, "goal_text": "Add the limiter middleware"}),
 			"◆ Goal 1 of 4 · Implement · Add the limiter middleware\n\n"},
-		{flowEv("workflow.transition", map[string]any{"from": "clarify", "to": "decide_goals"}), "⎿  Clarification recorded\n\n"},
-		{flowEv("workflow.transition", map[string]any{"from": "implement_goal", "to": "verify_goal", "files": []any{"a.go", "b.go", "c.go"}}), "⎿  Implemented · 3 files\n\n"},
+		{flowEv("workflow.transition", map[string]any{"from": "clarify", "to": "decide_goals"}), "■  Clarification recorded\n\n"},
+		{flowEv("workflow.transition", map[string]any{"from": "implement_goal", "to": "verify_goal", "files": []any{"a.go", "b.go", "c.go"}}), "■  Implemented · 3 files\n\n"},
 		{flowEv("workflow.transition", map[string]any{"from": "verify_goal", "to": "implement_goal", "satisfied": false, "attempt": 2.0, "evidence": "tests fail\nmore"}),
 			"  ✗ Not satisfied yet · back to implementing (attempt 2)\n     tests fail\n\n"},
 		{flowEv("workflow.transition", map[string]any{"from": "verify_goal", "to": "implement_goal", "satisfied": true}), ""},
 		{flowEv("goal.list_initialized", map[string]any{"goal_count": 2.0, "goals": []any{map[string]any{"text": "one"}, map[string]any{"text": "two"}}}),
-			"⎿  2 goals\n   1. one\n   2. two\n\n"},
+			"■  2 goals\n   1. one\n   2. two\n\n"},
 		{flowEv("goal.verified", map[string]any{"index": 0.0, "goal_count": 4.0, "attempts": 2.0}), "  ✔ Goal 1 of 4 verified (2 attempts)\n\n"},
 		{flowEv("goal.list_mutated", map[string]any{"operation": "append", "index": 4.0, "goal_count": 5.0, "source": "model", "active_goal_id": "gol_1", "text": "Benchmark"}),
-			"◆ Plan updated · goal 5 of 5, added at the end\n⎿  Benchmark\n⎿  the current goal continues\n\n"},
+			"◆ Plan updated · goal 5 of 5, added at the end\n■  Benchmark\n■  the current goal continues\n\n"},
 		{flowEv("goal.list_mutated", map[string]any{"operation": "edit", "index": 2.0, "source": "person", "text": "New text"}),
-			"◆ Plan updated by you · goal 3 edited\n⎿  New text\n\n"},
+			"◆ Plan updated by you · goal 3 edited\n■  New text\n\n"},
 		{flowEv("goal.control_requested", map[string]any{"operation": "skip", "index": 2.0, "reason": "blocked upstream"}),
-			"⎿  Skip goal 3 requested · applied when this turn ends\n   blocked upstream\n\n"},
-		{flowEv("goal.plan_mutated", map[string]any{"operation": "skip", "index": 2.0, "reason": "not needed"}), "⎿  Goal 3 skipped · «not needed»\n\n"},
-		{flowEv("goal.plan_mutated", map[string]any{"operation": "bring_forward", "index": 3.0, "reason": "by the person"}), "⎿  Goal 4 moved first\n\n"},
+			"■  Skip goal 3 requested · applied when this turn ends\n   blocked upstream\n\n"},
+		{flowEv("goal.plan_mutated", map[string]any{"operation": "skip", "index": 2.0, "reason": "not needed"}), "■  Goal 3 skipped · «not needed»\n\n"},
+		{flowEv("goal.plan_mutated", map[string]any{"operation": "bring_forward", "index": 3.0, "reason": "by the person"}), "■  Goal 4 moved first\n\n"},
 		{flowEv("workflow.phase_retry", map[string]any{"phase": "implement_goal", "kind": "idle", "count": 2.0, "limit": 5.0, "expected_tool": "goal_implemented"}),
 			"⟳ implement · retry 2 of 5 · the turn ended before goal_implemented was called\n\n"},
-		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-flow paused · rate limited · /goal-flow resume\n\n"},
-		{flowEv("workflow.failed", map[string]any{"fail_reason": "clarify phase ended 5 times"}), "✗ Goal-flow stopped · /goal-flow resume tries again\n     clarify phase ended 5 times\n\n"},
-		{flowEv("workflow.cancelled", nil), "✗ Goal-flow cancelled · goals stay listed (/goal-flow goals)\n\n"},
-		{flowEv("workflow.completed", map[string]any{"goals": map[string]any{"verified": 3.0, "skipped": 1.0}}), "✔ Goal-flow complete (42m · 3 phase turns) · 3 verified, 1 skipped\n\n"},
+		{flowEv("workflow.paused", map[string]any{"reason": "rate_limited"}), "∷ Goal-max paused · rate limited · /goal-max resume\n\n"},
+		{flowEv("workflow.failed", map[string]any{"fail_reason": "clarify phase ended 5 times"}), "✗ Goal-max stopped · /goal-max resume tries again\n     clarify phase ended 5 times\n\n"},
+		{flowEv("workflow.cancelled", nil), "✗ Goal-max cancelled · goals stay listed (/goal-max goals)\n\n"},
+		{flowEv("workflow.completed", map[string]any{"goals": map[string]any{"verified": 3.0, "skipped": 1.0}}), "✔ Goal-max complete (42m · 3 phase turns) · 3 verified, 1 skipped\n\n"},
 		{flowEv("workflow.started", nil), ""},
 		{flowEv("workflow.gave_up", nil), ""},
 	}
@@ -76,12 +76,12 @@ func TestFlowEventRows(t *testing.T) {
 func TestFlowReplyRows(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width = 80
-	if got := m.flowReply("Goal-flow started · clarify", false); got != "⎿  Goal-flow started · clarify\n\n" {
+	if got := m.flowReply("Goal-max started · clarify", false); got != "■  Goal-max started · clarify\n\n" {
 		t.Fatalf("reply %q", got)
 	}
 	m.width = 20
-	lines := strings.Split(strings.TrimSuffix(m.flowReply("Goal-flow resumed · implement", false), "\n\n"), "\n")
-	if len(lines) < 2 || !strings.HasPrefix(lines[0], "⎿  ") {
+	lines := strings.Split(strings.TrimSuffix(m.flowReply("Goal-max resumed · implement", false), "\n\n"), "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "■  ") {
 		t.Fatalf("narrow reply %q", lines)
 	}
 	for _, l := range lines[1:] {
@@ -102,11 +102,11 @@ func flowModel(state core.WorkflowRunState) model {
 // The status line segment and its variants (§4).
 func TestFlowIndicator(t *testing.T) {
 	m := flowModel(core.WorkflowRunning)
-	if got := m.goalIndicator(); got != "◆ goal-flow · implement · goal 3/7 · attempt 2/5 (12m)" {
+	if got := m.goalIndicator(); got != "◆ goal-max · implement · goal 3/7 · attempt 2/5 (12m)" {
 		t.Fatalf("running %q", got)
 	}
 	m.flow.run.State, m.flow.phase, m.flow.attempt = core.WorkflowPaused, "verify_goal", 1
-	if got := m.goalIndicator(); got != "◆ goal-flow · paused · checking · goal 3/7" {
+	if got := m.goalIndicator(); got != "◆ goal-max · paused · checking · goal 3/7" {
 		t.Fatalf("paused %q", got)
 	}
 	m.flow.here = false
@@ -122,16 +122,16 @@ func TestFlowIndicator(t *testing.T) {
 	}
 }
 
-// Refusals: one run per session, and /goal and /goal-flow exclude each
+// Refusals: one run per session, and /goal and /goal-max exclude each
 // other (§1).
 func TestFlowRefusals(t *testing.T) {
 	m := flowModel(core.WorkflowRunning)
 	m.goalFlowCommand("another thing")
-	if h := strings.Join(strings.Fields(strings.Join(m.history, "")), " "); !strings.Contains(h, "A goal-flow is already running on this session (implement · goal 3 of 7). /goal-flow cancel first.") {
+	if h := strings.Join(strings.Fields(strings.Join(m.history, "")), " "); !strings.Contains(h, "A goal-max is already running on this session (implement · goal 3 of 7). /goal-max cancel first.") {
 		t.Fatalf("%s", h)
 	}
 	m.goalCommand("tests pass")
-	if h := strings.Join(strings.Fields(strings.Join(m.history, "")), " "); !strings.Contains(h, "A goal-flow is running on this session") || m.goal != nil {
+	if h := strings.Join(strings.Fields(strings.Join(m.history, "")), " "); !strings.Contains(h, "A goal-max is running on this session") || m.goal != nil {
 		t.Fatalf("/goal while a flow runs: %s", h)
 	}
 	g := newModel(plainOpts())
@@ -143,16 +143,16 @@ func TestFlowRefusals(t *testing.T) {
 	// The command is listed with its hint, and acts during a turn.
 	found := false
 	for _, c := range slashCommands {
-		if c.Name == "/goal-flow" && c.Hint == flowHint {
+		if c.Name == "/goal-max" && c.Hint == flowHint {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("/goal-flow is not in the command menu")
+		t.Fatal("/goal-max is not in the command menu")
 	}
 }
 
-// "/goal-flow add rate limiting…" with no run is an intent (the PRD's own
+// "/goal-max add rate limiting…" with no run is an intent (the PRD's own
 // example); with a run active it adds a goal.
 func TestFlowAddIsIntentWithoutRun(t *testing.T) {
 	m := newModel(plainOpts())
@@ -162,17 +162,17 @@ func TestFlowAddIsIntentWithoutRun(t *testing.T) {
 		t.Fatal("pause with no known run looks the run up")
 	}
 	m = flowStep(t, m, cmd)
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "No goal-flow on this session") {
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "No goal-max on this session") {
 		t.Fatalf("%s", h)
 	}
 	m.goalFlowCommand("status of the build")
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "❯ /goal-flow status of the build") {
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "❯ /goal-max status of the build") {
 		t.Fatalf("an intent starting with a command word: %s", h)
 	}
 	n := newModel(plainOpts())
 	next, _ := n.updateFlow(flowFoundMsg{then: ptr("add rate limiting to the public API")})
 	n = next.(model)
-	if h := strings.Join(n.history, ""); !strings.Contains(h, "❯ /goal-flow add rate limiting to the public API") || strings.Contains(h, "No goal-flow") {
+	if h := strings.Join(n.history, ""); !strings.Contains(h, "❯ /goal-max add rate limiting to the public API") || strings.Contains(h, "No goal-max") {
 		t.Fatalf("add with no run: %s", h)
 	}
 }
@@ -183,12 +183,12 @@ func ptr(s string) *string { return &s }
 func TestFlowCancelConfirm(t *testing.T) {
 	m := flowModel(core.WorkflowRunning)
 	m.goalFlowCommand("cancel")
-	if !m.flow.confirmCancel || !strings.Contains(strings.Join(m.history, ""), "Cancel the goal-flow? Goals stay listed. (y/n)") {
+	if !m.flow.confirmCancel || !strings.Contains(strings.Join(m.history, ""), "Cancel the goal-max? Goals stay listed. (y/n)") {
 		t.Fatal("no confirmation")
 	}
 	m.input.SetValue("no")
 	m = pressKeys(t, m, keyMsg("enter"))
-	if m.flow.confirmCancel || !strings.Contains(strings.Join(m.history, ""), "Kept the goal-flow running") {
+	if m.flow.confirmCancel || !strings.Contains(strings.Join(m.history, ""), "Kept the goal-max running") {
 		t.Fatalf("%s", strings.Join(m.history, ""))
 	}
 }
@@ -236,10 +236,10 @@ func TestFlowRowOrderAndPhaseTasks(t *testing.T) {
 	m.applyFlowEvent(flowEv("workflow.cancelled", nil))
 	next, _ := m.Update(flowWaitMsg{runID: "wfr_1", taskID: "tsk_3"})
 	m = next.(model)
-	if !strings.Contains(strings.Join(m.history, ""), "Goal-flow cancelled") {
+	if !strings.Contains(strings.Join(m.history, ""), "Goal-max cancelled") {
 		t.Fatal("rows stuck behind an unseen phase")
 	}
-	if got := phaseTaskBrief(map[string]string{core.MetaWorkflowPhase: "implement_goal", "workflow_goal": "3/7"}); got != "goal-flow · implement · goal 3/7" {
+	if got := phaseTaskBrief(map[string]string{core.MetaWorkflowPhase: "implement_goal", "workflow_goal": "3/7"}); got != "goal-max · implement · goal 3/7" {
 		t.Fatalf("hub brief %q", got)
 	}
 }
@@ -257,7 +257,7 @@ func TestFlowGoalsTab(t *testing.T) {
 	}}
 	m.openInfo("Goals")
 	v := m.View()
-	for _, want := range []string{"Goal-flow", "revision 9", "Intent: rate limiting", "✔ 1   Add the limiter middleware", "2 attempts",
+	for _, want := range []string{"Goal-max", "revision 9", "Intent: rate limiting", "✔ 1   Add the limiter middleware", "2 attempts",
 		"● 2   Make the limits configurable", "implementing", "○ 3", "◌ 4", "postponed", "⊘ 5", "skipped · not needed", "✕     Migrate old config", goalsHint} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("missing %q in\n%s", want, v)
@@ -279,7 +279,7 @@ func TestFlowGoalsTab(t *testing.T) {
 		t.Fatalf("details:\n%s", v)
 	}
 	m = pressKeys(t, m, keyMsg("e"))
-	if m.info != nil || m.input.Value() != "/goal-flow edit 2 Make the limits configurable" {
+	if m.info != nil || m.input.Value() != "/goal-max edit 2 Make the limits configurable" {
 		t.Fatalf("edit prefill %q", m.input.Value())
 	}
 	// 409 on a stale revision: say so and show the list again.
@@ -302,7 +302,7 @@ func TestFlowGoalsTab(t *testing.T) {
 	}
 }
 
-// End to end against a real server: /goal-flow starts a run, the events
+// End to end against a real server: /goal-max starts a run, the events
 // become rows in order, the person adds a goal by position, the run
 // completes (S8's TUI half; the live tmux run covers the streams).
 func TestFlowAgainstServer(t *testing.T) {
@@ -330,7 +330,7 @@ func TestFlowAgainstServer(t *testing.T) {
 	ag := gateAgent(t, c, "main", "fake-1", "fake")
 	m := gateTUI(t, c, ag, t.TempDir())
 	m = flowStep(t, m, m.goalFlowCommand("ship two things"))
-	if m.flow == nil || m.sessionID == "" || !strings.Contains(strings.Join(m.history, ""), "⎿  Goal-flow started · clarify") {
+	if m.flow == nil || m.sessionID == "" || !strings.Contains(strings.Join(m.history, ""), "■  Goal-max started · clarify") {
 		t.Fatalf("start:\n%s", strings.Join(m.history, ""))
 	}
 	// Follow the run's events until the first goal's phase starts.
@@ -339,7 +339,7 @@ func TestFlowAgainstServer(t *testing.T) {
 		m = stepFlow(t, m)
 	}
 	h := strings.Join(m.history, "")
-	order := []string{"◆ Clarify", "⎿  Clarification recorded", "◆ Decide goals", "⎿  2 goals", "1. one", "2. two", "◆ Goal 1 of 2 · Implement · one"}
+	order := []string{"◆ Clarify", "■  Clarification recorded", "◆ Decide goals", "■  2 goals", "1. one", "2. two", "◆ Goal 1 of 2 · Implement · one"}
 	at := 0
 	for _, w := range order {
 		i := strings.Index(h[at:], w)
@@ -348,26 +348,26 @@ func TestFlowAgainstServer(t *testing.T) {
 		}
 		at += i
 	}
-	if got := m.goalIndicator(); !strings.HasPrefix(got, "◆ goal-flow · implement · goal 1/2") {
+	if got := m.goalIndicator(); !strings.HasPrefix(got, "◆ goal-max · implement · goal 1/2") {
 		t.Fatalf("indicator %q", got)
 	}
 	// Add a goal at position 2 by number, as the person.
 	m = flowStep(t, m, m.goalFlowCommand("add @2 in between"))
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "⎿  Goal 2 added · in between") {
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "■  Goal 2 added · in between") {
 		t.Fatalf("add:\n%s", h)
 	}
 	for !strings.Contains(strings.Join(m.history, ""), "Plan updated by you · goal 2 of 3, added") && time.Now().Before(deadline) {
 		m = stepFlow(t, m)
 	}
 	m = flowStep(t, m, m.goalFlowCommand("status"))
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "Goal-flow running · implement · goal 1 of 3") {
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "Goal-max running · implement · goal 1 of 3") {
 		t.Fatalf("status:\n%s", h)
 	}
 	m = flowStep(t, m, m.goalFlowCommand("cancel"))
 	m.input.SetValue("y")
 	next, cmd := m.Update(keyMsg("enter"))
 	m = flowStep(t, next.(model), cmd)
-	if h := strings.Join(m.history, ""); !strings.Contains(h, "Goal-flow cancelled") {
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "Goal-max cancelled") {
 		t.Fatalf("cancel:\n%s", h)
 	}
 }

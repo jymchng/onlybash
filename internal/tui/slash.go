@@ -29,7 +29,7 @@ var slashCommands = []slashCommand{
 	{Name: "/model", Description: "Choose a Provider and Model"},
 	{Name: "/compact", Description: "Summarise the Conversation to Free Context", Hint: "[instructions]"},
 	{Name: "/goal", Description: "Set a Goal OnlyBash Checks Before Stopping", Hint: "[<condition> | clear]"},
-	{Name: "/goal-flow", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
+	{Name: "/goal-max", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
 	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
 	{Name: "/usage", Description: "Show Context and Session Usage"},
 	{Name: "/config", Description: "Show the Effective Settings"},
