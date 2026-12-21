@@ -1253,3 +1253,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Headline findings: the release recipes disagree and nothing gates size (036); pgx plus its transitive graph is 4.2 MB of the stripped file (037); the remaining wins are hot paths in stream decoding, the TUI render cache, store autosave and SSE delivery (039–042), then PGO (038).
 - Every PRD carries a Preservation section: no feature, provider, tool, command, platform or API removed; full race suite, e2e, model gate, six release targets and a feature-inventory golden.
 - PR #199 carries it.
+
+### 2026-12-21 — P152 wave 1: release build, size budget, inventory (PRD-036)
+
+- Done: `Makefile` and `.goreleaser.yml` share one recipe, `CGO_ENABLED=0 -trimpath -ldflags "-s -w -X main.version/commit/date"`, with the date taken from the commit so builds are deterministic. New `scripts/binary-size.sh` (report, `--json`, `--check`, `--timing`; section table, per-module attribution, reproducibility, budget 19,700,000 B). CI builds with `make build`, cross-compiles stripped, and has a `Binary size` job; the release job needs it. Inventory goldens: `internal/server` routes, `internal/runtime` registered + built-in tool names, `cmd/onlybash` commands, providers, settings keys and usage text. `docs/OPERATIONS.md` has the size budget row.
+- Evidence (this worktree, Go 1.27.4, linux/amd64): unstripped local artifact 27,801,267 B → 19,550,368 B stripped, sha256 `be38cc83…`, reproducible across two builds, 332 packages / 59 modules; `--check` passes; `--timing` shows `--version` 0.01 s / 13,188 KB max RSS and `/healthz` ready in 49 ms. Inventory tests pass without `-update`.
+- Preservation: no source behaviour changed; the full race suite, e2e and model gate run before the PR.
+- Open: PR and the wave-1 release.
