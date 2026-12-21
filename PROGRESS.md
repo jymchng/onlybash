@@ -1238,3 +1238,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Deliberately not shipped from PRD-029: the settings block, record/age caps and the Postgres changes (documented in the PRD's implementation note).
 - Evidence: `go build ./...`, `go vet ./...`, `go test -race ./...` pass; the new tests cover per-session files, frame bounding, restart, damaged tails, migration, gap and purge.
 - PR #195 carries it; CI green.
+
+### 2026-12-21 — P149–P150: v0.8.133 and the /model description
+
+- P149: cut v0.8.133 from the session-log work: changelog PR #196, dev→main PR #197, CI run 50789866852 green, tag `v0.8.133` (`1d01c99`) with 7 assets.
+- P150: Claude Code 2.1.353's menu was captured live in tmux: `/model  Switch model (currently Opus 5.5)`. OnlyBash now renders `Choose a Provider and Model (currently <model>)` in the slash menu and help sheet via `slashCommandsWith`; `model.currentModelName()` returns a viewed agent's model or this terminal's launch model.
+- Evidence: `go test ./internal/tui` passes, including the two new tests.
+- Open: PR.

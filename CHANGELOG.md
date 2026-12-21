@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **`/model` names the current model in its menu description** (P150), as Claude Code's "Switch model (currently …)" does. The slash menu and the help sheet append `(currently <model>)` for the conversation on screen, including a viewed agent's model.
+
+
 ## [0.8.133] - 2026-12-21
 
 ### Changed
