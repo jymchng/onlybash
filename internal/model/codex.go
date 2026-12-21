@@ -209,27 +209,21 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 	calls := map[string]*ToolCall{}
 	var order []string
 	var final json.RawMessage
-	sc := bufio.NewScanner(br)
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
-	for sc.Scan() {
-		line := sc.Text()
-		if !strings.HasPrefix(line, "data:") {
+	sse := newSSEReaderFrom(br)
+	var ev codexStreamEvent
+	for {
+		data, err := sse.next(16 << 20)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("chatgpt: read stream: %w (%w)", err, ErrTransient)
+		}
+		if len(data) == 0 || string(data) == "[DONE]" {
 			continue
 		}
-		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "" || data == "[DONE]" {
-			continue
-		}
-		var ev struct {
-			Type     string          `json:"type"`
-			Delta    string          `json:"delta"`
-			Item     *codexOutItem   `json:"item"`
-			Response json.RawMessage `json:"response"`
-			Error    json.RawMessage `json:"error"`
-			Message  string          `json:"message"`
-			Code     string          `json:"code"`
-		}
-		if json.Unmarshal([]byte(data), &ev) != nil {
+		ev = codexStreamEvent{}
+		if json.Unmarshal(data, &ev) != nil {
 			continue
 		}
 		switch ev.Type {
@@ -255,16 +249,13 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 				msg = string(ev.Response)
 			}
 			if strings.TrimSpace(msg) == "" || ev.Code != "" {
-				msg = data
+				msg = string(data)
 			}
 			if transientStreamMessage(msg) {
 				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)
 			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}
-	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("chatgpt: read stream: %w (%w)", err, ErrTransient)
 	}
 	var tc []ToolCall
 	for _, k := range order {
@@ -274,6 +265,17 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 		return nil, fmt.Errorf("chatgpt: the stream ended without a response: %w", ErrTransient)
 	}
 	return codexFinal(final, modelName, text.String(), tc)
+}
+
+// codexStreamEvent is one SSE event of the Responses stream.
+type codexStreamEvent struct {
+	Type     string          `json:"type"`
+	Delta    string          `json:"delta"`
+	Item     *codexOutItem   `json:"item"`
+	Response json.RawMessage `json:"response"`
+	Error    json.RawMessage `json:"error"`
+	Message  string          `json:"message"`
+	Code     string          `json:"code"`
 }
 
 type codexOutItem struct {

@@ -1,10 +1,8 @@
 package model
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -55,21 +53,26 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 		done   bool
 		out    = &openAIResponse{}
 	)
-	sc := bufio.NewScanner(body)
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
-	for sc.Scan() {
-		idle.Reset(streamIdleTimeout)
-		line := sc.Text()
-		if !strings.HasPrefix(line, "data:") {
-			continue
+	sse := newSSEReader(body)
+	sse.touch = func() { idle.Reset(streamIdleTimeout) }
+	var ch openAIChunk
+	for {
+		data, err := sse.next(16 << 20)
+		if err == io.EOF {
+			break
 		}
-		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-		if data == "[DONE]" {
+		if err != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, cerr
+			}
+			return nil, fmt.Errorf("openai: read stream: %w (%w)", err, ErrTransient)
+		}
+		if string(data) == "[DONE]" {
 			done = true
 			break
 		}
-		var ch openAIChunk
-		if json.Unmarshal([]byte(data), &ch) != nil {
+		ch = openAIChunk{}
+		if json.Unmarshal(data, &ch) != nil {
 			continue
 		}
 		if ch.Error != nil {
@@ -114,9 +117,6 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
-	}
-	if err := sc.Err(); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("openai: read stream: %w (%w)", err, ErrTransient)
 	}
 	if !done && finish == "" {
 		return nil, fmt.Errorf("openai: stream ended early (no data for too long or connection closed): %w", ErrTransient)
