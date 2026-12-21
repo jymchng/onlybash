@@ -132,14 +132,23 @@ the `workflow_runs` table on Postgres. Each run is claimed by one daemon
 
 Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
 
-* `agents`, `tasks`, `sessions`, `events`, `artifacts`, `checkpoints`,
-  `approvals` — PostgreSQL when `ONLYBASH_DB_URL` is set, in-memory otherwise (lost
-  on restart).
+* `agents`, `tasks`, `sessions`, `artifacts`, `checkpoints`, `approvals` —
+  PostgreSQL when `ONLYBASH_DB_URL` is set, in-memory otherwise (lost on restart).
+* `events` — PostgreSQL with `ONLYBASH_DB_URL`; in the per-user daemon each
+  session's events are its own append-only file,
+  `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` (PRD-029), so a session and
+  its history restore together.
 * `$ONLYBASH_DATA_DIR/sessions/<id>/{workspace,memory,artifact}` — transcripts and
   file artifacts.
 
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.
+
+**Event retention.** In the per-user daemon, stream frames (`model.delta`,
+`model.restart`) are kept only as a 64 KiB tail per task in each session log;
+record events are kept. A reader asking below the retained window gets one
+`events.gap` event with `requested_after` and `oldest_seq`. Purging a session
+removes its log. There is no setting yet; the bound is `store.DefaultDeltaBytes`.
 
 ## Performance budgets
 

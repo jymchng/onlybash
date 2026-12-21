@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Per-session event logs with bounded stream-frame retention** (PRD-029, P148). The per-user daemon keeps each session's events in its own append-only JSONL file under `~/.onlybash/sessions/<id>/events.jsonl`, as Claude Code keeps one transcript per session; stream frames are kept only as a 64 KiB tail per task, record events are kept, and a cursor below the window gets one `events.gap`. `state.json` no longer stores events: existing ones migrate into the session logs on first open, de-duplicated by id, and `PurgeSession` removes the log.
+
+
 ## [0.8.132] - 2026-12-21
 
 ### Changed

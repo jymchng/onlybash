@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -87,6 +88,87 @@ func OpenMemoryFile(path string) (*Memory, error) {
 	return m, nil
 }
 
+// OpenMemoryFileWithSessionLogs is OpenMemoryFile with events kept in
+// per-session logs below sessionsRoot (<sessionsRoot>/<sessionID>/events.jsonl,
+// PRD-029) instead of in the snapshot. Stream frames are bounded per task;
+// record events are kept. Events already in the snapshot are migrated into
+// the logs once, de-duplicated by event id.
+func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*Memory, error) {
+	m, openErr := OpenMemoryFile(path)
+	if m == nil {
+		m = NewMemory()
+		m.path = path
+	}
+	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
+	if err := m.hydrateSessionLogs(); err != nil {
+		return m, err
+	}
+	return m, openErr
+}
+
+// hydrateSessionLogs merges the snapshot's events into the per-session logs
+// (migration and de-duplication) and rebuilds the live event set from them.
+func (m *Memory) hydrateSessionLogs() error {
+	all, err := m.logs.LoadAll()
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.initLocked()
+	seen := make(map[string]bool)
+	for _, evs := range all {
+		for _, e := range evs {
+			seen[e.ID] = true
+		}
+	}
+	migrate := map[string][]*core.Event{}
+	for _, e := range m.events {
+		if seen[e.ID] {
+			continue
+		}
+		sid := m.sessionOfLocked(e)
+		migrate[sid] = append(migrate[sid], e)
+	}
+	if len(migrate) > 0 {
+		for sid, evs := range migrate {
+			if err := m.logs.AppendAll(sid, evs); err != nil {
+				return err
+			}
+		}
+		if all, err = m.logs.LoadAll(); err != nil {
+			return err
+		}
+	}
+	m.events = m.events[:0]
+	for _, evs := range all {
+		m.events = append(m.events, evs...)
+	}
+	sort.SliceStable(m.events, func(i, j int) bool {
+		if m.events[i].TaskID != m.events[j].TaskID {
+			return m.events[i].TaskID < m.events[j].TaskID
+		}
+		return m.events[i].Seq < m.events[j].Seq
+	})
+	m.rebuildIndexesLocked()
+	m.firstSeq = make(map[string]int64)
+	m.streamBytes = make(map[string]int)
+	for _, e := range m.events {
+		if e.TaskID == "" {
+			continue
+		}
+		if m.firstSeq[e.TaskID] == 0 || e.Seq < m.firstSeq[e.TaskID] {
+			m.firstSeq[e.TaskID] = e.Seq
+		}
+		if core.EventIsStreamFrame(e) {
+			m.streamBytes[e.TaskID] += eventLineLen(e)
+		}
+	}
+	m.saved = "" // the snapshot no longer carries events: write it back
+	return nil
+}
+
+// restore rebuilds a Memory from a snapshot.
 func (m *Memory) restore(snap *memorySnapshot) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -147,7 +229,11 @@ func (m *Memory) fingerprintLocked() string {
 	for _, a := range m.agents {
 		av += a.Version
 	}
-	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), len(m.events), len(m.artifacts), len(m.checkpoints), tv, sv, av, len(m.workflowRuns), wv)
+	ev := len(m.events)
+	if m.logs != nil {
+		ev = 0 // events live in the per-session logs, not the snapshot
+	}
+	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), ev, len(m.artifacts), len(m.checkpoints), tv, sv, av, len(m.workflowRuns), wv)
 }
 
 // Save writes the store to its file if it changed since the last save. A
@@ -184,9 +270,15 @@ func (m *Memory) Save() error {
 	}
 	events := make([]*core.Event, 0, len(m.events))
 	for _, e := range m.events {
+		if m.pruned[e.ID] {
+			continue
+		}
+		if m.logs != nil {
+			continue // the per-session logs own the events
+		}
 		// A finished task's streamed text is in its result; the deltas
 		// only drew the live answer.
-		if (e.Type == "model.delta" || e.Type == "model.restart") && terminal[e.TaskID] {
+		if core.EventIsStreamFrame(e) && terminal[e.TaskID] {
 			continue
 		}
 		events = append(events, e)
@@ -335,6 +427,20 @@ func (m *Memory) Save() error {
 	}
 	m.mu.Lock()
 	m.saved = print
+	if m.logs != nil && len(m.pruned) > 0 {
+		kept := m.events[:0]
+		for _, e := range m.events {
+			if !m.pruned[e.ID] {
+				kept = append(kept, e)
+			}
+		}
+		for i := len(kept); i < len(m.events); i++ {
+			m.events[i] = nil
+		}
+		m.events = kept
+		m.pruned = make(map[string]bool)
+		m.saved = m.fingerprintLocked()
+	}
 	m.mu.Unlock()
 	return nil
 }
