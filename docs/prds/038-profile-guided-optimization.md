@@ -163,3 +163,15 @@ This PRD proves it by:
 Land 039–042 first, then generate the profile from the improved tree, run the
 A/B, and commit `default.pgo` only if the gate passes. The CI job starts
 non-blocking and becomes required after one green release.
+
+## Implementation note (P152 wave 4, 2026-12-21)
+
+Evaluated and **dropped**: the gate failed. `scripts/pgo-profile.sh` merged the
+benchmark profiles into a 52,484 B `default.pgo`; a benchstat A/B (10 runs,
+95 %) showed the TUI geomean 10.70 % worse and the store geomean 14.06 %
+worse (`ScrolledUpdate` +15.15 %, p=0.019; `ListEvents` +27.98 %, p=0.005),
+against a required ≥ 5 % improvement and no regression over 3 %. Only
+`TranscriptSave` improved significantly (-20.20 %). The profile also cost
++147,456 B (+0.91 %), 16,408,736 B versus 16,261,280 B. No profile is
+committed and no code changed; the regeneration script stays for a later
+re-evaluation. Evidence: `evidence/168-pgo-gate.txt`.
