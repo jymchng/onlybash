@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -347,14 +349,17 @@ func (m *Memory) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, 
 		if !labelsMatch(a.Labels, f.Label) {
 			continue
 		}
+		if f.ExcludeAuto && a.Labels["auto"] == "true" {
+			continue
+		}
 		out = append(out, cloneAgent(a))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	out = out[pageStart(out, f.Page, f.Descending, func(a *core.Agent) (time.Time, string) {
+		return a.CreatedAt, a.ID
+	}):]
 	return limitAgents(out, f.Limit), nil
 }
 
@@ -576,14 +581,17 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 		if f.AliveOnly && !s.IsAlive(now) {
 			continue
 		}
+		if !pathWithin(s.Workspace, f.ProjectDir) {
+			continue
+		}
 		out = append(out, cloneSession(s))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	out = out[pageStart(out, f.Page, f.Descending, func(s *core.Session) (time.Time, string) {
+		return s.CreatedAt, s.ID
+	}):]
 	return limitSessions(out, f.Limit), nil
 }
 
@@ -749,15 +757,90 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 		if f.State != "" && t.State != f.State {
 			continue
 		}
+		if f.Roots && t.ParentTaskID != "" {
+			continue
+		}
+		if !pathWithin(t.Metadata["project_dir"], f.ProjectDir) {
+			continue
+		}
 		out = append(out, cloneTask(t))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	if f.LatestPerSession {
+		out = latestPerSession(out, f.Descending)
+	}
+	out = out[pageStart(out, f.Page, f.Descending, func(t *core.Task) (time.Time, string) {
+		return t.CreatedAt, t.ID
+	}):]
 	return limitTasks(out, f.Limit), nil
+}
+
+// listLess orders rows by (created_at, id), ascending or descending.
+func listLess(at time.Time, aid string, bt time.Time, bid string, desc bool) bool {
+	if !at.Equal(bt) {
+		if desc {
+			return at.After(bt)
+		}
+		return at.Before(bt)
+	}
+	if desc {
+		return aid > bid
+	}
+	return aid < bid
+}
+
+// pageStart is the index of the first row after the page cursor in an
+// already sorted list, or len(in) when the page is exhausted.
+func pageStart[T any](in []T, page *Page, desc bool, key func(T) (time.Time, string)) int {
+	if page == nil {
+		return 0
+	}
+	for i, v := range in {
+		at, id := key(v)
+		if desc {
+			if at.Before(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id < page.AfterID) {
+				return i
+			}
+			continue
+		}
+		if at.After(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id > page.AfterID) {
+			return i
+		}
+	}
+	return len(in)
+}
+
+// latestPerSession keeps the newest task (by created_at, id) of each session
+// from a list sorted by (created_at, id) in the given direction.
+func latestPerSession(in []*core.Task, desc bool) []*core.Task {
+	keep := make(map[string]int, len(in))
+	for i, t := range in {
+		if j, ok := keep[t.SessionID]; !ok || (!desc && i > j) {
+			keep[t.SessionID] = i
+		}
+	}
+	out := in[:0]
+	for i, t := range in {
+		if keep[t.SessionID] == i {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// pathWithin reports whether p is dir itself or a folder below it. An empty
+// dir matches everything.
+func pathWithin(p, dir string) bool {
+	if dir == "" {
+		return true
+	}
+	if p == dir {
+		return true
+	}
+	prefix := strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
+	return strings.HasPrefix(p, prefix)
 }
 
 // AppendEvent records an event, assigning a per-task sequence number when the

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
@@ -50,6 +52,8 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
 CREATE INDEX IF NOT EXISTS sessions_spawned_by_idx ON sessions ((data->'spawned_by'->>'session_id'));
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS workspace text GENERATED ALWAYS AS (data->>'workspace') STORED;
+CREATE INDEX IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
 
 CREATE TABLE IF NOT EXISTS tasks (
 	id              text PRIMARY KEY,
@@ -71,6 +75,8 @@ CREATE INDEX IF NOT EXISTS tasks_parent_idx ON tasks (parent_task_id);
 CREATE INDEX IF NOT EXISTS tasks_idem_key_idx ON tasks (idempotency_key) WHERE idempotency_key <> '';
 CREATE INDEX IF NOT EXISTS tasks_session_created_idx ON tasks (session_id, created_at, id);
 CREATE INDEX IF NOT EXISTS sessions_created_idx ON sessions (created_at, id);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_dir text GENERATED ALWAYS AS (data->'metadata'->>'project_dir') STORED;
+CREATE INDEX IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
 
 CREATE TABLE IF NOT EXISTS events (
 	id       text PRIMARY KEY,
@@ -233,13 +239,16 @@ func (p *Postgres) DeleteAgent(ctx context.Context, id string) error {
 
 // ListAgents returns agents matching the filter ordered by creation time.
 func (p *Postgres) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, error) {
+	order, cmp := listOrderSQL(f.Descending)
 	rows, err := p.db.QueryContext(ctx,
 		`SELECT data FROM agents
 		 WHERE ($1::text = '' OR name = $1::text)
 		   AND ($2::jsonb IS NULL OR data->'labels' @> $2::jsonb)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $3::bigint`,
-		f.Name, jsonFilter(f.Label), limitOrAll(f.Limit))
+		   AND (NOT $3::boolean OR COALESCE(data->'labels'->>'auto','') <> 'true')
+		   AND ($4::timestamptz IS NULL OR (created_at, id) `+cmp+` ($4::timestamptz, $5::text))
+		 ORDER BY created_at `+order+`, id `+order+`
+		 LIMIT $6::bigint`,
+		f.Name, jsonFilter(f.Label), f.ExcludeAuto, pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}
@@ -442,16 +451,21 @@ func keys(m map[string]bool) []string {
 
 // ListSessions returns sessions matching the filter ordered by creation time.
 func (p *Postgres) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Session, error) {
+	order, cmp := listOrderSQL(f.Descending)
+	dir, prefix := dirPrefix(f.ProjectDir)
 	rows, err := p.db.QueryContext(ctx,
 		`SELECT data FROM sessions
 		 WHERE ($1::text = '' OR agent_id = $1::text)
 		   AND ($2::text = '' OR machine_id = $2::text)
 		   AND ($3::text = '' OR status = $3::text)
 		   AND (NOT $4::boolean OR lease_expiry IS NULL OR lease_expiry > now())
-		   AND ($6::text = '' OR data->'spawned_by'->>'session_id' = $6::text)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $5::bigint`,
-		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, limitOrAll(f.Limit), f.SpawnedBy)
+		   AND ($5::text = '' OR data->'spawned_by'->>'session_id' = $5::text)
+		   AND ($6::text = '' OR workspace = $6::text OR workspace LIKE $7::text ESCAPE E'\\')
+		   AND ($8::timestamptz IS NULL OR (created_at, id) `+cmp+` ($8::timestamptz, $9::text))
+		 ORDER BY created_at `+order+`, id `+order+`
+		 LIMIT $10::bigint`,
+		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, f.SpawnedBy,
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
@@ -616,15 +630,28 @@ func (p *Postgres) UpdateTask(ctx context.Context, t *core.Task, expectedVersion
 
 // ListTasks returns tasks matching the filter ordered by creation time.
 func (p *Postgres) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, error) {
-	rows, err := p.db.QueryContext(ctx,
-		`SELECT data FROM tasks
-		 WHERE ($1::text = '' OR agent_id = $1::text)
+	order, cmp := listOrderSQL(f.Descending)
+	dir, prefix := dirPrefix(f.ProjectDir)
+	where := `($1::text = '' OR agent_id = $1::text)
 		   AND ($2::text = '' OR session_id = $2::text)
 		   AND ($3::text = '' OR state = $3::text)
 		   AND ($4::text = '' OR parent_task_id = $4::text)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $5::bigint`,
-		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, limitOrAll(f.Limit))
+		   AND (NOT $5::boolean OR parent_task_id = '')
+		   AND ($6::text = '' OR project_dir = $6::text OR project_dir LIKE $7::text ESCAPE E'\\')
+		   AND ($8::timestamptz IS NULL OR (created_at, id) ` + cmp + ` ($8::timestamptz, $9::text))`
+	q := `SELECT data FROM tasks WHERE ` + where +
+		` ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+	if f.LatestPerSession {
+		q = `SELECT data FROM (
+		        SELECT DISTINCT ON (session_id) data, created_at, id FROM tasks
+		        WHERE ` + where + `
+		        ORDER BY session_id ASC, created_at DESC, id DESC
+		      ) latest
+		      ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+	}
+	rows, err := p.db.QueryContext(ctx, q,
+		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, f.Roots,
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
@@ -1036,6 +1063,48 @@ func limitOrAll(limit int) any {
 		return nil
 	}
 	return limit
+}
+
+// listOrderSQL returns the ORDER BY direction and the keyset comparison
+// operator for a list order.
+func listOrderSQL(desc bool) (order, cmp string) {
+	if desc {
+		return "DESC", "<"
+	}
+	return "ASC", ">"
+}
+
+// pageTime and pageID render a Page cursor for SQL; nil/empty means no page.
+func pageTime(p *Page) any {
+	if p == nil {
+		return nil
+	}
+	return p.AfterCreatedAt.UTC()
+}
+
+func pageID(p *Page) string {
+	if p == nil {
+		return ""
+	}
+	return p.AfterID
+}
+
+// dirPrefix splits a project directory into the exact value and the prefix
+// that matches everything below it.
+func dirPrefix(dir string) (exact, prefix string) {
+	if dir == "" {
+		return "", ""
+	}
+	return dir, strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
+}
+
+// likePattern escapes LIKE wildcards so a folder path matches literally, and
+// appends the "anything below" wildcard.
+func likePattern(prefix string) string {
+	if prefix == "" {
+		return ""
+	}
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix) + "%"
 }
 
 // jsonFilter renders a label map as a JSON containment operand, or nil.

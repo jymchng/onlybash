@@ -3,9 +3,11 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -88,43 +90,97 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 // pathID returns a URL path parameter.
 func pathID(r *http.Request, name string) string { return chi.URLParam(r, name) }
 
-// intQuery parses an integer query parameter with a default.
-func intQuery(r *http.Request, name string, def int) int {
+// queryInt parses an integer query parameter: def when absent, and a 400 that
+// names the parameter for junk, a negative value or one above max.
+func queryInt(r *http.Request, name string, def, max int) (int, error) {
 	v := r.URL.Query().Get(name)
 	if v == "" {
-		return def
+		return def, nil
 	}
 	n, err := strconv.Atoi(v)
-	if err != nil || n < 0 {
-		return def
+	if err != nil {
+		return 0, errBadRequest(`parameter "` + name + `": must be an integer`)
 	}
-	return n
+	if n < 0 {
+		return 0, errBadRequest(`parameter "` + name + `": must not be negative`)
+	}
+	if n > max {
+		return 0, errBadRequest(fmt.Sprintf(`parameter "%s": must be at most %d`, name, max))
+	}
+	return n, nil
 }
 
-// int64Query parses an int64 query parameter with a default.
-func int64Query(r *http.Request, name string, def int64) int64 {
+// queryInt64 is queryInt for 64-bit values (event sequence numbers).
+func queryInt64(r *http.Request, name string, def, max int64) (int64, error) {
 	v := r.URL.Query().Get(name)
 	if v == "" {
-		return def
+		return def, nil
 	}
 	n, err := strconv.ParseInt(v, 10, 64)
-	if err != nil || n < 0 {
-		return def
+	if err != nil {
+		return 0, errBadRequest(`parameter "` + name + `": must be an integer`)
 	}
-	return n
+	if n < 0 {
+		return 0, errBadRequest(`parameter "` + name + `": must not be negative`)
+	}
+	if n > max {
+		return 0, errBadRequest(fmt.Sprintf(`parameter "%s": must be at most %d`, name, max))
+	}
+	return n, nil
 }
 
-// boolQuery parses a boolean query parameter with a default.
-func boolQuery(r *http.Request, name string, def bool) bool {
+// queryBool parses a boolean query parameter: def when absent, true or false
+// otherwise.
+func queryBool(r *http.Request, name string, def bool) (bool, error) {
 	v := r.URL.Query().Get(name)
 	if v == "" {
-		return def
+		return def, nil
 	}
-	b, err := strconv.ParseBool(v)
+	switch v {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	}
+	return false, errBadRequest(`parameter "` + name + `": must be true or false`)
+}
+
+// queryString returns a string query parameter.
+func queryString(r *http.Request, name string) string { return r.URL.Query().Get(name) }
+
+// labelQuery parses repeated ?label=k=v values into a map. A later value for
+// the same key wins.
+func labelQuery(r *http.Request) (map[string]string, error) {
+	vals := r.URL.Query()["label"]
+	if len(vals) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(vals))
+	for _, v := range vals {
+		k, val, ok := strings.Cut(v, "=")
+		if !ok || k == "" {
+			return nil, errBadRequest(`parameter "label": must be k=v`)
+		}
+		out[k] = val
+	}
+	return out, nil
+}
+
+// slimObject renders v as a JSON object without the named fields, so a slim
+// list truly omits them instead of sending zero values.
+func slimObject(v any, drop ...string) (map[string]any, error) {
+	b, err := json.Marshal(v)
 	if err != nil {
-		return def
+		return nil, err
 	}
-	return b
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, err
+	}
+	for _, k := range drop {
+		delete(m, k)
+	}
+	return m, nil
 }
 
 // reqID returns the request id or empty.
