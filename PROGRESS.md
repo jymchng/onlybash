@@ -1237,4 +1237,4 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - `store.Memory` integration: `OpenMemoryFileWithSessionLogs`, live stream-frame bound with `events.gap` on `ListEvents`/`WaitEvents`, snapshot events migrated once and no longer saved in `state.json`, `PurgeSession` deletes the log. The daemon (no `ONLYBASH_DB_URL`) uses it via `server.New`.
 - Deliberately not shipped from PRD-029: the settings block, record/age caps and the Postgres changes (documented in the PRD's implementation note).
 - Evidence: `go build ./...`, `go vet ./...`, `go test -race ./...` pass; the new tests cover per-session files, frame bounding, restart, damaged tails, migration, gap and purge.
-- Open: the PR.
+- PR #195 carries it; CI green.
