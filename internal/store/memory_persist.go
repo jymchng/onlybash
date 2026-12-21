@@ -25,6 +25,14 @@ import (
 
 const snapshotVersion = 1
 
+// encKey identifies a cached encoding: record kind, id, and its version (the
+// sequence number for events). A struct key allocates nothing.
+type encKey struct {
+	kind byte
+	id   string
+	ver  int64
+}
+
 // memorySnapshot is the saved form of a Memory store.
 type memorySnapshot struct {
 	Version     int                `json:"version"`
@@ -209,7 +217,7 @@ func (m *Memory) restore(snap *memorySnapshot) {
 		m.workflowRuns[r.ID] = r
 	}
 	m.rebuildIndexesLocked()
-	m.encodeCache = make(map[string]json.RawMessage)
+	m.encodeCache = make(map[encKey]json.RawMessage)
 	m.saved = m.fingerprintLocked()
 }
 
@@ -304,10 +312,16 @@ func (m *Memory) Save() error {
 	m.encodeMu.Lock()
 	cache := m.encodeCache
 	if cache == nil {
-		cache = make(map[string]json.RawMessage)
+		cache = make(map[encKey]json.RawMessage)
 	}
-	next := make(map[string]json.RawMessage, len(agents)+len(sessions)+len(tasks)+len(events)+16)
-	enc := func(key string, v any) (json.RawMessage, error) {
+	next := m.encodeSpare
+	if next == nil {
+		next = make(map[encKey]json.RawMessage, len(cache)+16)
+	} else {
+		clear(next)
+	}
+	m.encodeSpare = nil
+	enc := func(key encKey, v any) (json.RawMessage, error) {
 		if raw, ok := cache[key]; ok {
 			next[key] = raw
 			return raw, nil
@@ -319,7 +333,7 @@ func (m *Memory) Save() error {
 		next[key] = raw
 		return raw, nil
 	}
-	var buf bytes.Buffer
+	buf := bytes.NewBuffer(m.encBuf[:0])
 	buf.WriteString(`{"version":1,"saved_at":`)
 	savedAt, err := json.Marshal(time.Now().UTC())
 	if err != nil {
@@ -339,9 +353,9 @@ func (m *Memory) Save() error {
 		}
 		buf.WriteByte(']')
 	}
-	var raws []json.RawMessage
+	raws := make([]json.RawMessage, 0, max(len(agents), len(sessions), len(tasks), len(events), len(artifacts), len(checkpoints), len(runs)))
 	for _, a := range agents {
-		raw, e := enc("a:"+a.ID+":"+itoa(a.Version), a)
+		raw, e := enc(encKey{'a', a.ID, a.Version}, a)
 		if e != nil {
 			m.encodeMu.Unlock()
 			return e
@@ -351,7 +365,7 @@ func (m *Memory) Save() error {
 	writeArray("agents", raws)
 	raws = raws[:0]
 	for _, se := range sessions {
-		raw, e := enc("s:"+se.ID+":"+itoa(se.Version), se)
+		raw, e := enc(encKey{'s', se.ID, se.Version}, se)
 		if e != nil {
 			m.encodeMu.Unlock()
 			return e
@@ -361,7 +375,7 @@ func (m *Memory) Save() error {
 	writeArray("sessions", raws)
 	raws = raws[:0]
 	for _, t := range tasks {
-		raw, e := enc("t:"+t.ID+":"+itoa(t.Version), t)
+		raw, e := enc(encKey{'t', t.ID, t.Version}, t)
 		if e != nil {
 			m.encodeMu.Unlock()
 			return e
@@ -371,7 +385,7 @@ func (m *Memory) Save() error {
 	writeArray("tasks", raws)
 	raws = raws[:0]
 	for _, e := range events {
-		raw, e2 := enc("e:"+e.ID+":"+itoa(e.Seq), e)
+		raw, e2 := enc(encKey{'e', e.ID, e.Seq}, e)
 		if e2 != nil {
 			m.encodeMu.Unlock()
 			return e2
@@ -409,7 +423,7 @@ func (m *Memory) Save() error {
 	if len(runs) > 0 {
 		raws = raws[:0]
 		for _, r := range runs {
-			raw, e := enc("w:"+r.ID+":"+itoa(r.Version), r)
+			raw, e := enc(encKey{'w', r.ID, r.Version}, r)
 			if e != nil {
 				m.encodeMu.Unlock()
 				return e
@@ -419,9 +433,11 @@ func (m *Memory) Save() error {
 		writeArray("workflow_runs", raws)
 	}
 	buf.WriteByte('}')
-	m.encodeCache = next
-	m.encodeMu.Unlock()
 	data := buf.Bytes()
+	m.encBuf = data
+	m.encodeCache = next
+	m.encodeSpare = cache
+	m.encodeMu.Unlock()
 	if err := writeFileAtomic(m.path, data); err != nil {
 		return err
 	}
@@ -443,28 +459,6 @@ func (m *Memory) Save() error {
 	}
 	m.mu.Unlock()
 	return nil
-}
-
-func itoa(v int64) string {
-	if v == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	i := len(buf)
-	neg := v < 0
-	if neg {
-		v = -v
-	}
-	for v > 0 {
-		i--
-		buf[i] = byte('0' + v%10)
-		v /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }
 
 // StartAutosave saves the store every interval while it changes, until ctx

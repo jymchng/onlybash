@@ -155,3 +155,14 @@ This PRD proves it by:
 One commit per reader: shared `sseReader` + Anthropic, then OpenAI, then
 Codex. Each commit carries its parity fixtures. `docs/` needs no change:
 this is an internal decoding detail with no user-visible behaviour.
+
+## Implementation note (P152 wave 3, 2026-12-21)
+
+Shipped for all three readers: `internal/model/sse.go` (a shared `bufio.Reader`
+line reader that returns the trimmed `data:` payload in its own buffer),
+reused event values and builder-based text in Anthropic (OpenAI already used a
+builder for text; Codex got a named event type). Measured on this machine:
+`BenchmarkAnthropicStreamParse` 5,326,688 ns → 1,852,728 ns (9.05 → 26.03
+MB/s), 1,252,605 B → 82,585 B and 2,448 → 432 allocs. The 16 MB line limit is
+covered by `TestSSEReaderLineLimit`. Evidence:
+`evidence/167-hot-paths-wave3.txt`.

@@ -60,9 +60,12 @@ type Memory struct {
 	streamBytes map[string]int
 	pruned      map[string]bool
 
-	// encodeMu guards encodeCache, the per-record JSON cache used by Save.
+	// encodeMu guards encodeCache/encodeSpare, the per-record JSON cache
+	// used by Save, and encBuf, the reused encode buffer.
 	encodeMu    sync.Mutex
-	encodeCache map[string]json.RawMessage
+	encodeCache map[encKey]json.RawMessage
+	encodeSpare map[encKey]json.RawMessage
+	encBuf      []byte
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -121,7 +124,7 @@ func (m *Memory) initLocked() {
 		m.sessionsByAgent = make(map[string]map[string]bool)
 	}
 	if m.encodeCache == nil {
-		m.encodeCache = make(map[string]json.RawMessage)
+		m.encodeCache = make(map[encKey]json.RawMessage)
 	}
 	if m.eventWait == nil {
 		m.eventWait = make(chan struct{})
@@ -137,12 +140,12 @@ func (m *Memory) initLocked() {
 	}
 }
 
-// invalidateEncodeLocked drops cached encoded JSON for one record prefix so
-// a concurrent Save cannot keep an old version forever. Hold mu.
-func (m *Memory) invalidateEncodeLocked(prefix string) {
+// invalidateEncodeLocked drops cached encoded JSON for one record so a
+// concurrent Save cannot keep an old version forever. Hold mu.
+func (m *Memory) invalidateEncodeLocked(kind byte, id string) {
 	m.encodeMu.Lock()
 	for k := range m.encodeCache {
-		if len(k) >= len(prefix) && k[:len(prefix)] == prefix {
+		if k.kind == kind && k.id == id {
 			delete(m.encodeCache, k)
 		}
 	}
@@ -272,7 +275,7 @@ func (m *Memory) CreateAgent(ctx context.Context, a *core.Agent) error {
 		return fmt.Errorf("agent %s already exists: %w", a.ID, ErrConflict)
 	}
 	m.agents[a.ID] = cloneAgent(a)
-	m.invalidateEncodeLocked("a:" + a.ID + ":")
+	m.invalidateEncodeLocked('a', a.ID)
 	return nil
 }
 
@@ -310,7 +313,7 @@ func (m *Memory) UpdateAgent(ctx context.Context, a *core.Agent, expectedVersion
 	next := cloneAgent(a)
 	next.Version = expectedVersion + 1
 	m.agents[a.ID] = next
-	m.invalidateEncodeLocked("a:" + a.ID + ":")
+	m.invalidateEncodeLocked('a', a.ID)
 	return nil
 }
 
@@ -325,7 +328,7 @@ func (m *Memory) DeleteAgent(ctx context.Context, id string) error {
 		return fmt.Errorf("agent %s: %w", id, ErrNotFound)
 	}
 	delete(m.agents, id)
-	m.invalidateEncodeLocked("a:" + id + ":")
+	m.invalidateEncodeLocked('a', id)
 	return nil
 }
 
@@ -374,7 +377,7 @@ func (m *Memory) CreateSession(ctx context.Context, s *core.Session) error {
 	}
 	m.sessions[s.ID] = cloneSession(s)
 	m.indexSessionLocked(m.sessions[s.ID])
-	m.invalidateEncodeLocked("s:" + s.ID + ":")
+	m.invalidateEncodeLocked('s', s.ID)
 	return nil
 }
 
@@ -413,7 +416,7 @@ func (m *Memory) UpdateSession(ctx context.Context, s *core.Session, expectedVer
 	next.Version = expectedVersion + 1
 	m.sessions[s.ID] = next
 	m.indexSessionLocked(next)
-	m.invalidateEncodeLocked("s:" + s.ID + ":")
+	m.invalidateEncodeLocked('s', s.ID)
 	return nil
 }
 
@@ -435,7 +438,7 @@ func (m *Memory) HeartbeatSession(ctx context.Context, id string, at time.Time, 
 	next.Version++
 	m.sessions[id] = next
 	m.indexSessionLocked(next)
-	m.invalidateEncodeLocked("s:" + id + ":")
+	m.invalidateEncodeLocked('s', id)
 	return nil
 }
 
@@ -452,7 +455,7 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 		delete(m.sessionsByAgent[s.AgentID], id)
 	}
 	delete(m.sessions, id)
-	m.invalidateEncodeLocked("s:" + id + ":")
+	m.invalidateEncodeLocked('s', id)
 	return nil
 }
 
@@ -524,7 +527,7 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	}
 	m.rebuildIndexesLocked()
 	m.encodeMu.Lock()
-	m.encodeCache = make(map[string]json.RawMessage)
+	m.encodeCache = make(map[encKey]json.RawMessage)
 	m.encodeMu.Unlock()
 	if m.logs != nil {
 		for sid := range sessions {
@@ -606,7 +609,7 @@ func (m *Memory) ExpireSessions(ctx context.Context, now time.Time) ([]string, e
 		next.Version++
 		m.sessions[id] = next
 		m.indexSessionLocked(next)
-		m.invalidateEncodeLocked("s:" + id + ":")
+		m.invalidateEncodeLocked('s', id)
 		expired = append(expired, id)
 	}
 	sort.Strings(expired)
@@ -632,7 +635,7 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
-	m.invalidateEncodeLocked("t:" + t.ID + ":")
+	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 
@@ -675,7 +678,7 @@ func (m *Memory) CompareAndSwapTask(ctx context.Context, t *core.Task, expectedS
 	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
-	m.invalidateEncodeLocked("t:" + t.ID + ":")
+	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 
@@ -701,7 +704,7 @@ func (m *Memory) UpdateTask(ctx context.Context, t *core.Task, expectedVersion i
 	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
-	m.invalidateEncodeLocked("t:" + t.ID + ":")
+	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 

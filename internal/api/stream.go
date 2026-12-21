@@ -1,16 +1,59 @@
 package api
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"io"
 	"net/http"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
+
+var (
+	sseData = []byte("data: ")
+	sseEnd  = []byte("\n\n")
+	ssePing = []byte(": ping\n\n")
+)
+
+// sseWriter writes Server-Sent Events frames through one buffered writer and
+// one reused JSON encoder, so a delivered event costs no per-event format or
+// marshal buffer (PRD-042). The bytes on the wire are unchanged:
+// "data: <json>\n\n".
+type sseWriter struct {
+	out io.Writer
+	bw  *bufio.Writer
+	enc *json.Encoder
+}
+
+func newSSEWriter(w io.Writer) *sseWriter {
+	bw := bufio.NewWriterSize(w, 16<<10)
+	return &sseWriter{out: w, bw: bw, enc: json.NewEncoder(bw)}
+}
+
+// event writes one data frame for v.
+func (s *sseWriter) event(v any) error {
+	if _, err := s.bw.Write(sseData); err != nil {
+		return err
+	}
+	if err := s.enc.Encode(v); err != nil { // ends with a newline
+		return err
+	}
+	return s.bw.WriteByte('\n')
+}
+
+// ping writes a keep-alive comment and flushes it.
+func (s *sseWriter) ping() error {
+	if _, err := s.bw.Write(ssePing); err != nil {
+		return err
+	}
+	return s.bw.Flush()
+}
+
+func (s *sseWriter) flush() error { return s.bw.Flush() }
 
 // ssePollInterval is how often the stream polls the store for new events.
 var ssePollInterval = 250 * time.Millisecond
@@ -40,16 +83,17 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 
 	ctx := r.Context()
+	sw := newSSEWriter(w)
 	var lastSeq int64
 	// Replay any events already recorded.
-	lastSeq = s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+	lastSeq = s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 
 	if task.State.Terminal() {
 		return
 	}
 
 	if notifier, ok := s.deps.Store.(store.EventNotifier); ok {
-		s.streamWithNotifier(ctx, w, flusher, taskID, lastSeq, notifier)
+		s.streamWithNotifier(ctx, sw, flusher, taskID, lastSeq, notifier)
 		return
 	}
 	poll := time.NewTicker(ssePollInterval)
@@ -62,17 +106,17 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-ping.C:
-			fmt.Fprint(w, ": ping\n\n")
+			_ = sw.ping()
 			flusher.Flush()
 		case <-poll.C:
-			lastSeq = s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+			lastSeq = s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 			current, err := s.deps.Store.GetTask(ctx, taskID)
 			if err != nil {
 				return
 			}
 			if current.State.Terminal() {
 				// Drain any final events appended between polls.
-				s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+				s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 				flusher.Flush()
 				return
 			}
@@ -84,7 +128,7 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 // an event is appended for the task (or ctx ends). Keep-alive pings are
 // written by the same goroutine while waiting. A terminal task state ends
 // the stream.
-func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, taskID string, lastSeq int64, notifier store.EventNotifier) {
+func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher http.Flusher, taskID string, lastSeq int64, notifier store.EventNotifier) {
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
 	for {
@@ -109,7 +153,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, 
 				cancel()
 				return
 			case <-ping.C:
-				fmt.Fprint(w, ": ping\n\n")
+				_ = sw.ping()
 				flusher.Flush()
 			case res = <-done:
 				waiting = false
@@ -118,19 +162,18 @@ func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, 
 		cancel()
 		if res.err != nil {
 			if errors.Is(res.err, store.ErrNoEventWait) {
-				s.streamPollFallback(ctx, w, flusher, taskID, lastSeq)
+				s.streamPollFallback(ctx, sw, flusher, taskID, lastSeq)
 			}
 			return
 		}
 		for _, ev := range res.evs {
-			b, merr := json.Marshal(ev)
-			if merr != nil {
-				continue
+			if err := sw.event(ev); err != nil {
+				return
 			}
-			fmt.Fprintf(w, "data: %s\n\n", b)
 			lastSeq = ev.Seq
 		}
 		if len(res.evs) > 0 {
+			_ = sw.flush()
 			flusher.Flush()
 		}
 		current, err := s.deps.Store.GetTask(ctx, taskID)
@@ -138,7 +181,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, 
 			return
 		}
 		if current.State.Terminal() {
-			s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+			s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 			flusher.Flush()
 			return
 		}
@@ -147,7 +190,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, w http.ResponseWriter, 
 
 // streamPollFallback is the legacy polling loop, used when the store cannot
 // notify.
-func (s *Server) streamPollFallback(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, taskID string, lastSeq int64) {
+func (s *Server) streamPollFallback(ctx context.Context, sw *sseWriter, flusher http.Flusher, taskID string, lastSeq int64) {
 	poll := time.NewTicker(ssePollInterval)
 	defer poll.Stop()
 	for {
@@ -155,13 +198,13 @@ func (s *Server) streamPollFallback(ctx context.Context, w http.ResponseWriter, 
 		case <-ctx.Done():
 			return
 		case <-poll.C:
-			lastSeq = s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+			lastSeq = s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 			current, err := s.deps.Store.GetTask(ctx, taskID)
 			if err != nil {
 				return
 			}
 			if current.State.Terminal() {
-				s.replayEvents(ctx, w, flusher, taskID, lastSeq)
+				s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
 				flusher.Flush()
 				return
 			}
@@ -170,21 +213,20 @@ func (s *Server) streamPollFallback(ctx context.Context, w http.ResponseWriter, 
 }
 
 // replayEvents writes events after afterSeq and returns the new cursor.
-func (s *Server) replayEvents(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, taskID string, afterSeq int64) int64 {
+func (s *Server) replayEvents(ctx context.Context, sw *sseWriter, flusher http.Flusher, taskID string, afterSeq int64) int64 {
 	events, err := s.deps.Store.ListEvents(ctx, taskID, afterSeq, 0)
 	if err != nil {
 		return afterSeq
 	}
 	cursor := afterSeq
 	for _, ev := range events {
-		b, merr := json.Marshal(ev)
-		if merr != nil {
-			continue
+		if err := sw.event(ev); err != nil {
+			return cursor
 		}
-		fmt.Fprintf(w, "data: %s\n\n", b)
 		cursor = ev.Seq
 	}
 	if len(events) > 0 {
+		_ = sw.flush()
 		flusher.Flush()
 	}
 	return cursor
