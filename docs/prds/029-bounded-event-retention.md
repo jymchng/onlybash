@@ -1,6 +1,6 @@
 # PRD-029: Bounded event retention
 
-Status: proposed · Wave: 2 · Depends on: 028 (gap signalling) · Enables: —
+Status: implemented differently (P148) · Wave: 2 · Depends on: 028 (gap signalling) · Enables: —
 
 ## Problem
 
@@ -177,3 +177,27 @@ Store enforcement first (Memory, then Postgres), then the settings plumbing.
 `docs/OPERATIONS.md` (retention guidance) and
 `docs/guides/questions-answered.md` are updated in the same PR. Defaults are
 safe to ship on: no record event is deleted.
+
+## Implementation note (P148, 2026-12-21)
+
+The owner asked for this PRD "in a different way: each session should store
+its own data in sqlite or in ~/.onlybash/sessions like how claude code does
+it." The shipped implementation keeps the retention policy but changes where
+events live:
+
+- Each session's events go to `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl`
+  (`store.SessionLogs`), one append-only JSONL file per session, as Claude
+  Code keeps one transcript per session under `~/.claude/projects`
+  (`research/claude-code-agent-ux/session-storage.md`).
+- Stream frames are kept as a bounded tail per task (64 KiB, compacted down to
+  half so the rewrite is amortised); record events are kept. The live
+  in-memory indexes apply the same bound.
+- A cursor below the retained window gets one synthetic `events.gap` event
+  with `requested_after` and `oldest_seq`.
+- The per-user daemon's `state.json` no longer stores events; existing events
+  are migrated into the session logs on first open, de-duplicated by event id.
+  `PurgeSession` removes the session's log.
+
+Not shipped from the rest of this PRD: the `eventRetention` settings block
+(fixed 64 KiB default), the optional record-event and age caps, and the
+Postgres changes. They can follow if a deployment needs them.

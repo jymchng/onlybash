@@ -166,6 +166,13 @@ settings, onlybash restart)`.
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=`), or `404` if unknown. Answered from the store's parent index where available. |
 
+The event log of a task on the per-user daemon is the session's own
+append-only file, `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl`. Stream
+frames are retained as a bounded tail per task; when `after_seq` is below the
+retained window the response starts with one synthetic `events.gap` event
+(`data.requested_after`, `data.oldest_seq`). It is never stored and has no
+`event_id`.
+
 The `task` tool takes `agent_id`, `input`, an optional `description` (a 3-5
 word label shown to the operator) and an optional `wait` (default `true`). A
 background spawn (`wait: false`) reports `Backgrounded agent (↓ to manage · …)`

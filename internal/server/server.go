@@ -102,8 +102,10 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			s.closers = append(s.closers, st.Close)
 		} else if opts.StatePath != "" {
 			// The per-user daemon keeps its sessions across restarts,
-			// updates and idle exits (see store.OpenMemoryFile).
-			mem, err := store.OpenMemoryFile(opts.StatePath)
+			// updates and idle exits (see store.OpenMemoryFile), and each
+			// session's events in its own log under ~/.onlybash/sessions
+			// (PRD-029, like Claude Code's per-session transcripts).
+			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
 			}

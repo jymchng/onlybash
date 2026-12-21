@@ -1229,3 +1229,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Done: PRDs 028–035 are grouped by their stated dependencies into three waves, each independently shippable: wave 1 "Streams, saves and batches" (028 → 030 → 031), wave 2 "Retention, queries and search" (029, 032, 034), wave 3 "Hub and agent records" (033, 035). `docs/prds/README.md` gained the PRD table, the waves table with exit criteria, a suggested landing order and a progress tracker (all ⏳); each PRD header now names its wave.
 - Evidence: dependency check against the PRDs' own `Depends on` lines: 029 needs 028 and 030 (wave 1), 033 and 035 need 032 (wave 2); 031, 034 only need released PRDs. Docs only, no source changed.
 - PR #194 carries the change for review.
+
+### 2026-12-21 — P148: PRD-029 as per-session event logs
+
+- Studied Claude Code on this machine (`~/.claude`): one append-only JSONL per session in `projects/<cwd-slug>/<session-uuid>.jsonl`, a sibling `<session-uuid>/` with `subagents/agent-*.jsonl` and `.meta.json`, `custom-title.json`, project `memory/`, plus per-session `todos/`, `file-history/` and `session-env/`; sizes `projects/` 1.2 GB, `jobs/` 1.3 GB. Recorded in `research/claude-code-agent-ux/session-storage.md`.
+- Implemented `store.SessionLogs`: `<root>/<sessionID>/events.jsonl`, stream frames bounded to a 64 KiB tail per task (compacted to half so rewrites amortise), record events kept, damaged tails dropped, first retained sequence recovered after a restart.
+- `store.Memory` integration: `OpenMemoryFileWithSessionLogs`, live stream-frame bound with `events.gap` on `ListEvents`/`WaitEvents`, snapshot events migrated once and no longer saved in `state.json`, `PurgeSession` deletes the log. The daemon (no `ONLYBASH_DB_URL`) uses it via `server.New`.
+- Deliberately not shipped from PRD-029: the settings block, record/age caps and the Postgres changes (documented in the PRD's implementation note).
+- Evidence: `go build ./...`, `go vet ./...`, `go test -race ./...` pass; the new tests cover per-session files, frame bounding, restart, damaged tails, migration, gap and purge.
+- Open: the PR.

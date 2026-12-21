@@ -453,6 +453,17 @@ type Event struct {
 	At        time.Time      `json:"at"`
 }
 
+// EventIsStreamFrame reports whether e is a display frame that can be
+// reconstructed from the task result and the transcript, not a record of a
+// state change: model.delta and model.restart today. Stream frames are the
+// ones retention bounds (PRD-029).
+func EventIsStreamFrame(e *Event) bool {
+	if e == nil {
+		return false
+	}
+	return e.Type == "model.delta" || e.Type == "model.restart"
+}
+
 // Artifact is a reference to a stored file produced or consumed by a task.
 type Artifact struct {
 	ID          string    `json:"artifact_id"`
