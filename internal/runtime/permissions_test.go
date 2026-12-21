@@ -308,6 +308,7 @@ func TestTurnPermissionModeSelection(t *testing.T) {
 		name      string
 		inherited bool
 		live      core.PermissionMode
+		during    bool // live mode chosen while a workflow was active
 		task      core.PermissionMode
 		ceiling   core.PermissionMode
 		noBypass  bool
@@ -319,8 +320,12 @@ func TestTurnPermissionModeSelection(t *testing.T) {
 		{name: "inherited turn keeps live mode", inherited: true, live: core.PermPlan, task: core.PermAuto, wantMode: core.PermPlan},
 		{name: "inherited bypass remains active", inherited: true, live: core.PermBypass, task: core.PermAuto, wantMode: core.PermBypass, wantWrite: true},
 		{name: "inherited turn uses fallback", inherited: true, task: core.PermAuto, wantWrite: true},
-		{name: "phase ceiling stays read only", inherited: true, live: core.PermBypass, task: core.PermAuto, ceiling: core.PermPlan, wantMode: core.PermBypass},
+		{name: "mode chosen during workflow overrides phase ceiling", inherited: true, live: core.PermBypass, during: true, task: core.PermAuto, ceiling: core.PermPlan, wantMode: core.PermBypass, wantWrite: true},
+		{name: "start mode stays under phase ceiling", inherited: true, live: core.PermBypass, task: core.PermAuto, ceiling: core.PermPlan, wantMode: core.PermBypass, wantWrite: false},
+		{name: "phase ceiling applies without live mode", inherited: true, task: core.PermAuto, ceiling: core.PermPlan, wantWrite: false},
+		{name: "explicit turn mode stays under phase ceiling", task: core.PermBypass, ceiling: core.PermPlan, wantMode: core.PermBypass, wantWrite: false},
 		{name: "managed bypass restriction stays active", inherited: true, live: core.PermBypass, task: core.PermAuto, noBypass: true, wantMode: core.PermBypass},
+		{name: "managed bypass restriction survives mid-workflow override", inherited: true, live: core.PermBypass, during: true, task: core.PermAuto, ceiling: core.PermPlan, noBypass: true, wantMode: core.PermBypass, wantWrite: false},
 		{name: "managed auto restriction stays active", inherited: true, live: core.PermAuto, task: core.PermBypass, noAuto: true, wantMode: core.PermAuto},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -331,7 +336,11 @@ func TestTurnPermissionModeSelection(t *testing.T) {
 			tr.cfg.Session = &core.Session{ID: "ses_mode"}
 			tr.cfg.Modes = runtime.NewModes()
 			if tt.live != "" {
-				tr.cfg.Modes.Set(tr.cfg.Session.ID, tt.live)
+				if tt.during {
+					tr.cfg.Modes.SetDuringWorkflow(tr.cfg.Session.ID, tt.live)
+				} else {
+					tr.cfg.Modes.Set(tr.cfg.Session.ID, tt.live)
+				}
 			}
 			tr.cfg.Execution.PermissionMode = tt.task
 			tr.cfg.InheritPermissionMode = tt.inherited
@@ -351,5 +360,24 @@ func TestTurnPermissionModeSelection(t *testing.T) {
 				t.Fatalf("session mode = %q, want %q", got, tt.wantMode)
 			}
 		})
+	}
+}
+
+func TestModesCeilingOverride(t *testing.T) {
+	m := runtime.NewModes()
+	m.Set("ses_a", core.PermBypass)
+	if m.OverridesCeiling("ses_a") {
+		t.Fatal("Set must not override a phase ceiling")
+	}
+	m.SetDuringWorkflow("ses_a", core.PermBypass)
+	if !m.OverridesCeiling("ses_a") {
+		t.Fatal("SetDuringWorkflow must override a phase ceiling")
+	}
+	m.ClearCeilingOverride("ses_a")
+	if m.OverridesCeiling("ses_a") {
+		t.Fatal("ClearCeilingOverride did not clear")
+	}
+	if got, ok := m.Get("ses_a"); !ok || got != core.PermBypass {
+		t.Fatalf("mode = %q, %v; want bypassPermissions kept", got, ok)
 	}
 }

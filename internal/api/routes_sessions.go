@@ -476,7 +476,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if in.Title == nil && in.Background == nil && in.Model == nil && in.Provider == nil {
-			s.modes.Set(id, *in.PermissionMode)
+			s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode)
 			writeJSON(w, http.StatusOK, sess)
 			return
 		}
@@ -496,7 +496,7 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			sess.Version++
 			if in.PermissionMode != nil {
-				s.modes.Set(id, *in.PermissionMode)
+				s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode)
 			}
 			writeJSON(w, http.StatusOK, sess)
 			return
@@ -506,6 +506,27 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+// setSessionPermissionMode stores a live session mode. A change made while
+// a workflow is active overrides that run's phase permission ceilings; a
+// mode set before the run starts still respects them.
+func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core.PermissionMode) {
+	if s.workflowActive(ctx, id) {
+		s.modes.SetDuringWorkflow(id, m)
+		return
+	}
+	s.modes.Set(id, m)
+}
+
+func (s *Server) workflowActive(ctx context.Context, sessionID string) bool {
+	if s.workflows == nil {
+		return false
+	}
+	runs, err := s.workflows.List(ctx, sessionID, []core.WorkflowRunState{
+		core.WorkflowRunning, core.WorkflowPaused, core.WorkflowFailed,
+	})
+	return err == nil && len(runs) > 0
 }
 
 // sessionTaskTree returns the session's tasks and their subagent descendants.

@@ -78,8 +78,9 @@ type Config struct {
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
 	// ModeCeiling, when set, narrows the run's permission mode to at most
-	// this one, whatever the session's mode (a workflow phase that must
-	// stay read-only runs with plan, PRD-018).
+	// this one (a workflow phase that must stay read-only runs with plan,
+	// PRD-018), unless the person changed the session's mode during the
+	// active workflow.
 	ModeCeiling core.PermissionMode
 	// InheritPermissionMode keeps Execution.PermissionMode as a fallback, not
 	// an explicit turn choice that replaces the live session mode.

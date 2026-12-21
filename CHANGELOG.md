@@ -11,6 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.131] - 2026-12-21
+
+### Fixed
+
+- Permission modes can be changed during an active goal-flow: Shift+Tab now works with the Goals sheet and phase question dialogs open, and a mode chosen mid-run applies at the running phase's next tool call, including the read-only clarify, goal-decision and summary phases. A mode selected before the run starts still respects those phase ceilings, managed settings restrictions remain enforced, and a new run starts without the previous run's override.
+
 ## [0.8.130] - 2026-12-21
 
 ### Changed

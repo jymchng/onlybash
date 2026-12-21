@@ -145,6 +145,11 @@ func (s *questionSheet) advance() (done bool) {
 func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.question
 	key := msg.String()
+	if key == "shift+tab" {
+		// Keep the footer's permission cycle reachable while a goal-flow
+		// phase waits on a question.
+		return m.cyclePermission()
+	}
 	if key == "esc" || key == "ctrl+c" {
 		if q := s.questions[0]; s.single() && q.Kind == core.QuestionPermission && len(q.Options) > 0 {
 			// Esc is the prompt's "No": the model is told and the turn

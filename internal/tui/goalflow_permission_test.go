@@ -73,3 +73,48 @@ func TestFlowPermissionFailureIsVisible(t *testing.T) {
 		t.Fatal(m.View())
 	}
 }
+
+func TestShiftTabCyclesPermissionWithInfoSheetOpen(t *testing.T) {
+	for _, tab := range []string{"Goals", "Status"} {
+		t.Run(tab, func(t *testing.T) {
+			var patched string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPatch {
+					http.NotFound(w, r)
+					return
+				}
+				var body map[string]string
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				patched = body["permission_mode"]
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer srv.Close()
+			m := flowModel(core.WorkflowRunning)
+			m.sessionID = "ses_1"
+			m.opts.Client = client.New(srv.URL)
+			m.opts.Permission = core.PermAuto
+			m.openInfo(tab)
+			mm, cmd := m.Update(keyMsg("shift+tab"))
+			m = mm.(model)
+			if cmd == nil {
+				t.Fatal("shift+tab did not push a permission change")
+			}
+			if msg := cmd(); msg != nil {
+				if _, ok := msg.(permissionFailMsg); ok {
+					t.Fatalf("permission update failed: %+v", msg)
+				}
+			}
+			if m.opts.Permission != core.PermManual {
+				t.Fatalf("mode = %q, want manual", m.opts.Permission)
+			}
+			if patched != string(core.PermManual) {
+				t.Fatalf("PATCH permission_mode = %q, want manual", patched)
+			}
+			if m.info == nil {
+				t.Fatalf("%s sheet closed on shift+tab", tab)
+			}
+		})
+	}
+}

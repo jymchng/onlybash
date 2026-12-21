@@ -250,7 +250,7 @@ turn limits.
 
 ## How do I change permission mode while `/goal-flow` is running?
 
-Press Shift+Tab to select the session's mode. A change made mid-turn applies at the running phase's next tool boundary and persists across later phase turns instead of being reset by a phase task's older execution settings. Starting a flow uses the mode selected when it starts. The read-only clarify, goal-decision and summary phases still apply their plan-mode ceiling, and managed settings restrictions still apply; a refused permission update is shown as an error.
+Press Shift+Tab to select the session's mode; it also works while the Goals tab or a phase's question dialog is open. A change made during an active goal-flow applies at the running phase's next tool call — including the clarify, goal-decision and summary phases, where it overrides their default plan-mode ceiling — and persists across later phase turns instead of being reset by a phase task's older execution settings. A mode selected before the flow starts still respects those read-only phase ceilings for that run. Managed settings restrictions still apply, and a refused permission update is shown as an error.
 
 ## How do I sign in with my ChatGPT subscription?
 
