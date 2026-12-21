@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
@@ -51,15 +52,21 @@ type Transcript struct {
 	messageBytes int
 	size         int // encoded transcriptFile bytes; valid when sized
 	sized        bool
+	// version is bumped after every mutation (Append, Replace, Prune). The
+	// async writer records the version it wrote so a save with nothing new
+	// is a no-op, and a burst of saves rebuilds the payload at most once.
+	version atomic.Uint64
 
-	// Asynchronous coalescing writer for non-critical saves (PRD-004).
-	saveQ       sync.Mutex
-	saveCond    *sync.Cond
-	pendingSave []byte
-	hasPending  bool
-	saving      bool
-	saveErr     error
-	writeMu     sync.Mutex // serialises writes for this transcript
+	// Asynchronous coalescing writer for non-critical saves (PRD-004/031).
+	// SaveAsync only records the newest version; the writer encodes it.
+	saveQ          sync.Mutex
+	saveCond       *sync.Cond
+	pendingVersion uint64
+	hasPending     bool
+	saving         bool
+	saveErr        error
+	writtenVersion uint64     // guarded by saveQ: version last put on disk
+	writeMu        sync.Mutex // serialises writes for this transcript
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -127,6 +134,7 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	t.entryBytes += len(enc)
 	t.messageBytes += encodeMessageBytes(e)
 	t.sized = false
+	t.version.Add(1)
 }
 
 // Entries returns a copy of every entry.
@@ -178,50 +186,55 @@ func (t *Transcript) Replace(entries []TranscriptEntry) error {
 		cloned[i] = cloneEntry(e)
 	}
 	t.resetCacheLocked(cloned)
-	payload, err := t.payloadLocked()
+	t.version.Add(1)
+	payload, v, err := t.payloadVersionLocked()
 	t.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	if err := t.writeSerialized(payload); err != nil {
-		return err
-	}
-	return nil
+	return t.writeVersioned(payload, v)
 }
 
 // Save writes the transcript atomically: encode to a temporary file in the
-// same directory, fsync it, then rename it over the target.
+// same directory, fsync it, then rename it over the target. It is the
+// durability barrier for the asynchronous writer: it waits for a pending
+// background write and returns its error.
 func (t *Transcript) Save() error {
 	if err := t.waitSaves(); err != nil {
 		return err
 	}
+	// Hold writeMu across the encode and the write so a concurrent async
+	// writer cannot put a newer payload on disk before this one.
+	t.writeMu.Lock()
+	defer t.writeMu.Unlock()
 	t.mu.Lock()
-	payload, err := t.payloadLocked()
+	payload, v, err := t.payloadVersionLocked()
 	t.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	return t.writeSerialized(payload)
+	if err := t.writePayload(payload); err != nil {
+		return err
+	}
+	t.recordWritten(v)
+	return nil
 }
 
-// SaveAsync snapshots the transcript and writes it in the background. Bursts
-// coalesce to the newest snapshot. Call Save at a durability point; it waits
-// for any pending async write and returns its error.
+// SaveAsync schedules a background write of the newest transcript state. It
+// does not encode the transcript: it records the current version, so a burst
+// of calls collapses into at most one payload rebuild by the writer. Call
+// Save at a durability point; it waits for any pending async write and
+// returns its error.
 func (t *Transcript) SaveAsync() {
 	if t.path == "" {
-		return
-	}
-	t.mu.Lock()
-	payload, err := t.payloadLocked()
-	t.mu.Unlock()
-	if err != nil {
 		return
 	}
 	t.saveQ.Lock()
 	if t.saveCond == nil {
 		t.saveCond = sync.NewCond(&t.saveQ)
 	}
-	t.pendingSave, t.hasPending = payload, true
+	t.pendingVersion = t.version.Load()
+	t.hasPending = true
 	if !t.saving {
 		t.saving = true
 		go t.drainSaves()
@@ -229,6 +242,9 @@ func (t *Transcript) SaveAsync() {
 	t.saveQ.Unlock()
 }
 
+// drainSaves writes the newest state for each burst of SaveAsync calls. It
+// rebuilds the payload after a write only when another save arrived while it
+// was writing, so a burst of 100 calls during one write costs one rebuild.
 func (t *Transcript) drainSaves() {
 	for {
 		t.saveQ.Lock()
@@ -238,10 +254,15 @@ func (t *Transcript) drainSaves() {
 			t.saveQ.Unlock()
 			return
 		}
-		payload := t.pendingSave
-		t.pendingSave, t.hasPending = nil, false
+		want := t.pendingVersion
+		t.hasPending = false
+		written := t.writtenVersion
 		t.saveQ.Unlock()
-		if err := t.writeSerialized(payload); err != nil {
+		if want <= written {
+			// Nothing changed since the last write: this save is a no-op.
+			continue
+		}
+		if err := t.saveNewest(); err != nil {
 			t.saveQ.Lock()
 			t.saveErr = err
 			t.saving = false
@@ -250,6 +271,54 @@ func (t *Transcript) drainSaves() {
 			return
 		}
 	}
+}
+
+// saveNewest encodes the current transcript under mu and writes it unless a
+// newer version is already on disk.
+func (t *Transcript) saveNewest() error {
+	t.mu.Lock()
+	payload, v, err := t.payloadVersionLocked()
+	t.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return t.writeVersioned(payload, v)
+}
+
+// payloadVersionLocked encodes the transcript and reports the version it
+// encodes. mu must be held: every mutation bumps version under mu, so the
+// payload and the version always describe the same entries.
+func (t *Transcript) payloadVersionLocked() ([]byte, uint64, error) {
+	payload, err := t.payloadLocked()
+	return payload, t.version.Load(), err
+}
+
+// writeVersioned writes payload for version v unless that version, or a
+// newer one, is already on disk. writeMu orders the writes, so a slow writer
+// can never replace a newer file with an older payload.
+func (t *Transcript) writeVersioned(payload []byte, v uint64) error {
+	t.writeMu.Lock()
+	defer t.writeMu.Unlock()
+	t.saveQ.Lock()
+	if v <= t.writtenVersion {
+		t.saveQ.Unlock()
+		return nil
+	}
+	t.saveQ.Unlock()
+	if err := t.writePayload(payload); err != nil {
+		return err
+	}
+	t.recordWritten(v)
+	return nil
+}
+
+// recordWritten notes that version v (or newer) is on disk.
+func (t *Transcript) recordWritten(v uint64) {
+	t.saveQ.Lock()
+	if v > t.writtenVersion {
+		t.writtenVersion = v
+	}
+	t.saveQ.Unlock()
 }
 
 // waitSaves waits for the background writer to finish draining and returns
@@ -266,15 +335,6 @@ func (t *Transcript) waitSaves() error {
 	t.saveErr = nil
 	t.saveQ.Unlock()
 	return err
-}
-
-// writeSerialized serialises writes to the same transcript. Saves that
-// overlap (an async save draining while Save is called) are ordered; different
-// transcripts (concurrent sessions/children) write in parallel.
-func (t *Transcript) writeSerialized(payload []byte) error {
-	t.writeMu.Lock()
-	defer t.writeMu.Unlock()
-	return t.writePayload(payload)
 }
 
 // resetCacheLocked rebuilds the encoded-entry cache for a new entry slice.
@@ -323,8 +383,8 @@ func encodeMessageBytes(e TranscriptEntry) int {
 	return n
 }
 
-// writePayload writes payload to the transcript's path under the per-path
-// write lock. A temp file is written, fsynced and renamed atomically.
+// writePayload writes payload to the transcript's path. Callers serialise
+// writes with writeMu; a temp file is written, fsynced and renamed atomically.
 func (t *Transcript) writePayload(payload []byte) error {
 	t.mu.Lock()
 	path := t.path
@@ -332,10 +392,16 @@ func (t *Transcript) writePayload(payload []byte) error {
 	return writeTranscriptFile(path, payload)
 }
 
+// transcriptWrites counts writeTranscriptFile calls. Tests use it to prove a
+// no-op save does not touch the disk; tests that read it must not run in
+// parallel with each other.
+var transcriptWrites atomic.Int64
+
 func writeTranscriptFile(path string, payload []byte) error {
 	if path == "" {
 		return nil
 	}
+	transcriptWrites.Add(1)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("create transcript dir: %w", err)
@@ -462,6 +528,7 @@ func (t *Transcript) Prune(maxBytes int) error {
 	// Drop oldest entries while the encoded size stays above the bound.
 	// Each removal subtracts the cached encoded entry and separator; no
 	// entry is re-marshalled.
+	changed := false
 	for len(t.entries) > 1 && t.size > maxBytes {
 		if len(t.entries) > 1 {
 			t.size -= len(t.entryJSON[0]) + len(transcriptComma)
@@ -472,6 +539,10 @@ func (t *Transcript) Prune(maxBytes int) error {
 		t.messageBytes -= encodeMessageBytes(t.entries[0])
 		t.entries = t.entries[1:]
 		t.entryJSON = t.entryJSON[1:]
+		changed = true
+	}
+	if changed {
+		t.version.Add(1)
 	}
 	if t.size <= maxBytes {
 		return nil
@@ -506,6 +577,9 @@ func (t *Transcript) Prune(maxBytes int) error {
 	t.messageBytes += len(last.Content) - len(oldContent)
 	t.size = base + len(enc)
 	t.sized = true
+	if lo != len(oldContent) {
+		t.version.Add(1)
+	}
 	return nil
 }
 
