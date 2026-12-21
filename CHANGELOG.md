@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.130] - 2026-12-21
+
 ### Changed
 
 - Removed the redundant `Todos (completed/total)` label from the live checklist; task rows and status glyphs remain.
