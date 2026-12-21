@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -1076,5 +1077,112 @@ func TestSpawnToolRowsHavePreviews(t *testing.T) {
 	}
 	if toolDisplayName("spawn_session") != "Session" || toolDisplayName("session_status") != "SessionStatus" {
 		t.Fatal("display names")
+	}
+}
+
+// S33-2: at 10k tasks over 1k sessions the hub's request returns one task per
+// session, and the same rows as grouping the old full scan with the same code.
+func TestHubNarrowRequestMatchesFullScan(t *testing.T) {
+	tasks, sessions := seedHubStore(1000, 10)
+	hub := newHubServer(tasks, sessions, nil)
+	srv := httptest.NewServer(hub)
+	defer srv.Close()
+	c := client.New(srv.URL)
+	ctx := context.Background()
+	current := "ses_0001"
+
+	hub.setIgnore(true) // the old hub saw both lists whole
+	fullTasks, err := c.ListTasks(ctx, map[string]string{"slim": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fullSessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := groupHubSessions(fullTasks, fullSessions, current, "")
+
+	hub.setIgnore(false) // the hub's own request
+	hub.resetCounts()
+	got, _, err := fetchHubSessions(ctx, c, current, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub.mu.Lock()
+	taskRows := hub.taskRows
+	hub.mu.Unlock()
+	if taskRows != 1000 {
+		t.Fatalf("hub request returned %d task rows, want one per session (1000)", taskRows)
+	}
+	sameHubRows(t, want, got)
+}
+
+// S33-5: HubDirectory=/p includes /p/x and excludes /project2: it is a path
+// prefix, not a string prefix.
+func TestHubDirectoryIsAPathPrefix(t *testing.T) {
+	t.Parallel()
+	tasks := []*core.Task{
+		{ID: "tsk_exact", SessionID: "ses_exact", AgentID: "agt_1", Metadata: map[string]string{"project_dir": "/p"}},
+		{ID: "tsk_below", SessionID: "ses_below", AgentID: "agt_2", Metadata: map[string]string{"project_dir": "/p/x"}},
+		{ID: "tsk_sibling", SessionID: "ses_sibling", AgentID: "agt_3", Metadata: map[string]string{"project_dir": "/project2"}},
+	}
+	sessions := []*core.Session{
+		{ID: "ses_ws_below", Workspace: "/p/x", Title: "below"},
+		{ID: "ses_ws_sibling", Workspace: "/project2", Title: "sibling"},
+	}
+	rows := groupHubSessions(tasks, sessions, "", "/p")
+	got := map[string]bool{}
+	for _, h := range rows {
+		got[h.SessionID] = true
+	}
+	for _, id := range []string{"ses_exact", "ses_below", "ses_ws_below"} {
+		if !got[id] {
+			t.Fatalf("%s should be under /p: %+v", id, rows)
+		}
+	}
+	for _, id := range []string{"ses_sibling", "ses_ws_sibling"} {
+		if got[id] {
+			t.Fatalf("%s is /project2, not under /p: %+v", id, rows)
+		}
+	}
+}
+
+// S33-6: against a server that ignores the new parameters, the hub renders
+// every row it did before (the fallback is transparent).
+func TestHubFallsBackWhenServerIgnoresFilters(t *testing.T) {
+	tasks, sessions := seedHubStore(30, 4)
+	hub := newHubServer(tasks, sessions, nil)
+	hub.setIgnore(true) // an older server
+	srv := httptest.NewServer(hub)
+	defer srv.Close()
+	c := client.New(srv.URL)
+	ctx := context.Background()
+
+	got, _, err := fetchHubSessions(ctx, c, "ses_0001", nil, "/p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	allTasks, err := c.ListTasks(ctx, map[string]string{"slim": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	allSessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := groupHubSessions(allTasks, allSessions, "ses_0001", "/p")
+	sameHubRows(t, want, got)
+
+	m := agentModel()
+	m.width, m.height = 100, 40
+	m.overlay = &overlayState{sessions: got}
+	out := stripANSI(m.renderAgentHub(100, 40))
+	for _, h := range got {
+		if h.SessionID == "" {
+			continue
+		}
+		if !strings.Contains(out, h.SessionID) && !strings.Contains(out, hubDisplayName(h)) {
+			t.Fatalf("row %s missing from the hub:\n%s", h.SessionID, out)
+		}
 	}
 }
