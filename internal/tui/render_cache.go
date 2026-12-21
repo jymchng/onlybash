@@ -1,17 +1,16 @@
 package tui
 
-// Cached transcript rendering (PRD-001).
+// Cached transcript rendering (PRD-001, PRD-040).
 //
 // Rendering a conversation used to re-join, replace the header, expand every
 // view-time marker and run spaceBlocks over the whole transcript on every
 // View (and twice more from Update while scrolled). History entries are
 // immutable strings, and almost all of them carry no view-time marker, so
-// each static entry's spaced layout is cached per history position. The flat
-// line list built from those cached blocks is cached too, keyed by a hash of
-// the expanded dynamic (marker) blocks, so a frame that changes neither the
-// history nor marker state (typing, streaming a tail) does not rescan the
-// transcript. bodyView and bodyLines then work on lines instead of a joined
-// string.
+// each entry's spaced layout is cached per history position. Dynamic
+// (marker) entries cache their expansion too, keyed by a cheap hash of the
+// inputs it depends on, and the flat line list is spliced from the first
+// entry that changed instead of being rebuilt. bodyView and bodyLines then
+// work on lines instead of a joined string.
 
 import (
 	"strconv"
@@ -21,8 +20,9 @@ import (
 type cachedEntry struct {
 	raw          string
 	dynamic      bool
-	spaced       string   // static: expanded + spaceBlocks'd text
-	lines        []string // static: spaced text split, terminal newline removed
+	expanded     string   // dynamic: the last expansion, to detect changes
+	spaced       string   // expanded + spaceBlocks'd text
+	lines        []string // spaced text split, terminal newline removed
 	startsOpener bool
 	lastNonblank bool
 	endsNL       bool
@@ -31,9 +31,14 @@ type cachedEntry struct {
 type renderCache struct {
 	entries    []cachedEntry
 	flat       []string // flattened spaced history lines, terminal newline removed
+	flatStart  []int    // where each entry's lines begin in flat
 	flatEndsNL bool     // flattened text ends with a newline
 	flatValid  bool
-	flatKey    uint64 // hash of width/plain/expandTools and expanded dynamic entries
+	flatEnv    uint64 // hash of the global expansion inputs (width/plain/expandTools)
+	dynCount   int    // dynamic entries, so hasDynamic is O(1)
+	// body caches the joined flat lines; it is dropped whenever flat changes.
+	body      string
+	bodyValid bool
 }
 
 // markerEntry reports whether raw needs view-time expansion.
@@ -92,12 +97,24 @@ func (m *model) prepareCache() *renderCache {
 	} else {
 		rc.entries = rc.entries[:len(m.history)]
 	}
+	if cap(rc.flatStart) < len(rc.entries) {
+		rc.flatStart = make([]int, len(rc.entries))
+	} else {
+		rc.flatStart = rc.flatStart[:len(rc.entries)]
+	}
+	rc.dynCount = 0
 	for i, raw := range m.history {
 		ce := &rc.entries[i]
 		if ce.raw == raw && (ce.dynamic || raw == "" || ce.lines != nil) {
+			if ce.dynamic {
+				rc.dynCount++
+			}
 			continue
 		}
 		*ce = newCachedEntry(raw, markerEntry(raw))
+		if ce.dynamic {
+			rc.dynCount++
+		}
 		changed = true
 	}
 	if changed {
@@ -132,50 +149,56 @@ func fnv1a(h uint64, s string) uint64 {
 	return h
 }
 
-func (rc *renderCache) hasDynamic() bool {
-	for i := range rc.entries {
-		if rc.entries[i].dynamic {
-			return true
-		}
+func (rc *renderCache) hasDynamic() bool { return rc.dynCount > 0 }
+
+// flatEnvKey hashes the global inputs every dynamic expansion depends on.
+func flatEnvKey(m model) uint64 {
+	h := uint64(14695981039346656037)
+	h = fnv1a(h, strconv.Itoa(m.contentWidth()))
+	if m.plain {
+		h = fnv1a(h, "p")
 	}
-	return false
+	if m.expandTools {
+		h = fnv1a(h, "e")
+	}
+	return h
 }
 
 // historyFlatLines returns the flattened spaced history lines and whether the
 // text ends with a newline. ok is false for layouts the per-entry cache cannot
 // represent (a block without a terminating newline followed by more content).
-// Dynamic entries are expanded each call to compute the cache key; the flat
-// list is rebuilt only when that key or the history changes.
+// Dynamic entries are expanded only when their inputs changed, and the flat
+// list is spliced from the first changed entry.
 func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	rc := m.prepareCache()
-	anyDyn := rc.hasDynamic()
-	sig := uint64(14695981039346656037)
-	if anyDyn {
-		sig = fnv1a(sig, strconv.Itoa(m.contentWidth()))
-		if m.plain {
-			sig = fnv1a(sig, "p")
-		}
-		if m.expandTools {
-			sig = fnv1a(sig, "e")
-		}
-	}
+	env := flatEnvKey(m)
 	headerDone := false
-	var dynTexts []string
-	if anyDyn {
-		dynTexts = make([]string, 0, 4)
-		for i := range rc.entries {
-			if rc.entries[i].dynamic {
-				t := m.expandEntry(m.history[i], &headerDone)
-				dynTexts = append(dynTexts, t)
-				sig = fnv1a(sig, t)
-				sig = fnv1a(sig, "\x00")
+	firstChanged := -1
+	for i := range rc.entries {
+		ce := &rc.entries[i]
+		if !ce.dynamic {
+			continue
+		}
+		// Expanded from live state every call: tool groups, agent rows and
+		// error folds can change while the raw entry stays the same. The
+		// previous expansion is the cheap change detector.
+		expanded := m.expandEntry(ce.raw, &headerDone)
+		if expanded != ce.expanded {
+			ce.expanded = expanded
+			ce.spaced = spaceBlocks(expanded)
+			ce.fillFlags()
+			if firstChanged < 0 {
+				firstChanged = i
 			}
 		}
-		if rc.flatValid && rc.flatKey == sig {
-			return rc.flat, rc.flatEndsNL, true
-		}
-	} else if rc.flatValid {
+	}
+	sameEnv := rc.dynCount == 0 || rc.flatEnv == env
+	if rc.flatValid && sameEnv && firstChanged < 0 {
 		return rc.flat, rc.flatEndsNL, true
+	}
+	from := 0
+	if rc.flatValid && sameEnv && firstChanged > 0 {
+		from = firstChanged
 	}
 	lastNonEmpty := -1
 	for i, raw := range m.history {
@@ -183,20 +206,23 @@ func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 			lastNonEmpty = i
 		}
 	}
-	flat = make([]string, 0, len(m.history)*2)
-	emitted := false
-	prevNonblank := false
-	di := 0
-	for i := range rc.entries {
-		var ce cachedEntry
-		if rc.entries[i].dynamic {
-			expanded := dynTexts[di]
-			di++
-			ce = cachedEntry{raw: m.history[i], dynamic: true, spaced: spaceBlocks(expanded)}
-			ce.fillFlags()
-		} else {
-			ce = rc.entries[i]
+	flat = rc.flat[:0]
+	emitted, prevNonblank := false, false
+	if from > 0 {
+		flat = rc.flat[:rc.flatStart[from]]
+		for i := 0; i < from; i++ {
+			ce := &rc.entries[i]
+			if ce.spaced == "" {
+				continue
+			}
+			emitted = true
+			prevNonblank = ce.lastNonblank
+			endsNL = ce.endsNL
 		}
+	}
+	for i := from; i < len(rc.entries); i++ {
+		ce := &rc.entries[i]
+		rc.flatStart[i] = len(flat)
 		if ce.spaced == "" {
 			continue
 		}
@@ -213,8 +239,9 @@ func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	}
 	rc.flat = flat
 	rc.flatEndsNL = endsNL
-	rc.flatKey = sig
+	rc.flatEnv = env
 	rc.flatValid = true
+	rc.bodyValid = false
 	return flat, endsNL, true
 }
 
@@ -236,7 +263,14 @@ func (m model) cachedHistoryBody() (string, bool) {
 	if !ok {
 		return legacyHistoryBody(m), false
 	}
+	rc := m.rc
+	if rc != nil && rc.bodyValid {
+		return rc.body, true
+	}
 	if len(flat) == 0 {
+		if rc != nil {
+			rc.body, rc.bodyValid = "", true
+		}
 		return "", true
 	}
 	est := 0
@@ -253,6 +287,9 @@ func (m model) cachedHistoryBody() (string, bool) {
 	}
 	if endsNL {
 		b.WriteByte('\n')
+	}
+	if rc != nil {
+		rc.body, rc.bodyValid = b.String(), true
 	}
 	return b.String(), true
 }

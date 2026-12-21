@@ -2344,13 +2344,19 @@ func (m model) bodyView(avail int, _ string) string {
 	if end-avail > 0 {
 		start = end - avail
 	}
-	if m.scroll > 0 && end < len(lines) && end-start > 1 {
+	shown := lines[start:end]
+	var visible string
+	if m.scroll > 0 && end < len(lines) && len(shown) > 1 {
 		// Scrolled up: say so, and how to follow the conversation again.
+		// Replace the last visible line in place rather than copying the
+		// whole transcript slice.
 		below := len(lines) - end
-		lines = append(append([]string{}, lines[:end-1]...), m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines"))))
+		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines")))
+		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
+	} else {
+		visible = strings.Join(shown, "\n")
 	}
-	visible := strings.Join(lines[start:end], "\n")
-	if n := len(lines[start:end]); n < avail {
+	if n := len(shown); n < avail {
 		visible += strings.Repeat("\n", avail-n)
 	}
 	return visible
