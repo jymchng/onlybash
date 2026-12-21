@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Added
 
+- **PRDs 043–053** (P155): a study of v0.8.137 and ten planning documents for a faster, friendlier OnlyBash — cache-stable system prompt, rate-limit-aware retries, shell output capture, parallel read-only tools, live command output, fast resume, a file mention index, prompt history search and `$EDITOR`, stale-daemon handover, and shell completion (`docs/prds/README.md`).
 - **Transcript search** (PRD-034, P154): `ctrl+f` finds text in the conversation incrementally, with a match counter, `n`/`N` jumps, `esc` restoring the old scroll and viewport-only highlighting; `/search <text>` and a remappable `search` action open the same.
 
 ### Changed

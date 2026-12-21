@@ -265,3 +265,68 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 041 cheaper store autosaves | 3 | 🚀 | #208 | `internal/store` suite + `BenchmarkMemorySave` | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
 | 042 leaner SSE delivery | 3 | 🚀 | #208 | `internal/api` stream tests + `BenchmarkStreamDelivery` | [167](../../evidence/167-hot-paths-wave3.txt) | ✅ PRD note | v0.8.136 |
 | 038 profile-guided optimization | 4 | ✅ closed | #211 | benchstat A/B, 10 runs | [168](../../evidence/168-pgo-gate.txt) | ✅ PRD note | not released (gate failed, no change) |
+
+## Waiting less and typing less (043–053)
+
+Planning documents from a study of v0.8.137 (`dev` at `f159a1d`) focused on
+what a person still waits for or fights with after PRDs 000–042: the prompt
+cache, provider throttling, command output, serial tool calls, resume time,
+file mentions, prompt history, stale daemons and the CLI. Each finding cites
+the code it rests on; [043](043-ergonomics-and-performance-study-2.md)
+records the findings (F1–F11) and the measurement behind F3 (10 MiB of shell
+output costs 9.1 s and 5.46 GB of allocation in today's live log).
+
+| PRD | Wave | Scope | Depends on |
+| --- | --- | --- | --- |
+| [043](043-ergonomics-and-performance-study-2.md) | — | Study: findings F1–F11, principles, wave plan, F3 measurement | — |
+| [044](044-cache-stable-system-prompt.md) | 1 | Cache-stable system prompt: todos, remaining budget, mode and memory move to a per-request turn-context block after the cache breakpoint; cache-read share surfaced | — |
+| [045](045-rate-limit-aware-retries.md) | 1 | Rate-limit-aware retries: one policy, `Retry-After`/reset headers, jitter, bounded total wait, `model.retry` event and countdown | — |
+| [046](046-shell-output-capture.md) | 2 | Shell output capture: ring-buffer live log, head + tail capture and truncation, full output spilled to a readable file | — |
+| [047](047-parallel-read-only-tool-calls.md) | 2 | Parallel read-only tool calls: contiguous no-approval read-only calls run concurrently, writes are barriers, results stay in call order | — |
+| [048](048-live-command-output.md) | 2 | Live output for running commands: `tool.output` tail events, offset reads of shell logs, live tail in the TUI and CLI | 046 |
+| [049](049-fast-resume-and-transcript-views.md) | 3 | Fast resume and transcript views: serve transcript bytes, `tail`/range queries, typed decode, tail-first render, cached transcript view | 001, 040 |
+| [050](050-file-mention-index.md) | 3 | File mention index: gitignore-aware, every file and directory, incremental, refreshed, fuzzy-ranked | — |
+| [051](051-prompt-history-search-and-editor.md) | 3 | Prompt history: ctrl+r reverse search, bounded `history.jsonl` loaded off the first-frame path, ctrl+g compose in `$EDITOR` | — |
+| [052](052-stale-daemon-detection-and-handover.md) | 4 | Stale daemon detection and drain handover to the new binary when idle | 028 (reconnect) |
+| [053](053-shell-completion-and-cli-suggestions.md) | 4 | Shell completion (`__complete`, `completion <shell>`), subcommand suggestions, no accidental prompts from typos | 036 |
+
+**Waves** (each ships on its own and is released before the next):
+
+| Wave | Theme | PRDs | Exit criterion |
+| --- | --- | --- | --- |
+| 1 | Waiting on the model | 044, 045 | Byte-identical system prompt across a scripted 20-turn run with todos and a mode switch; cache-read share ≥ 90 % after turn 2 live; a 429 with `Retry-After` succeeds on retry with a visible countdown |
+| 2 | Waiting on tools | 046 → 048, 047 | `BenchmarkShellLog10MiB4K` ≤ 50 ms and ≤ 4 MiB; the tail of a long failing command reaches the model with a path to the rest; 6 parallel fetches ≤ 1.3× one; running commands show a live tail |
+| 3 | Waiting on the TUI | 049, 050, 051 | First frame of a 5,000-entry resume ≤ 150 ms; `@app.go` offers `internal/tui/app.go` in this repository; ctrl+r and ctrl+g work and history size does not affect start-up |
+| 4 | Getting started and staying current | 052, 053 | A stale daemon is detected on connect and replaced when idle without losing events; completion works in bash/zsh/fish; `onlybash statsu` no longer reaches the model |
+
+Suggested landing order: **044 → 045 → 046 → 047 → 048 → 049 → 050 → 051 → 052 → 053**.
+Within a wave the PRDs are independent except 048 after 046. All are
+*proposed*; no implementation has started.
+
+### Progress tracker — waiting less and typing less
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released. Update the row in the same PR that changes the state; the Evidence column names tests and `evidence/` captures, and a wave's state is that of its least-advanced PRD.
+
+**Waves**
+
+| Wave | PRDs | State | Released in | Notes |
+| --- | --- | --- | --- | --- |
+| 1 — Waiting on the model | 044, 045 | ⏳ | — | |
+| 2 — Waiting on tools | 046, 047, 048 | ⏳ | — | |
+| 3 — Waiting on the TUI | 049, 050, 051 | ⏳ | — | |
+| 4 — Getting started and staying current | 052, 053 | ⏳ | — | |
+
+**PRDs**
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 044 cache-stable system prompt | 1 | ⏳ | — | — | — | ⏳ `prompts.md`, `OPERATIONS.md` | — |
+| 045 rate-limit-aware retries | 1 | ⏳ | — | — | — | ⏳ `protocol.md`, `api.md`, `env-vars.md` | — |
+| 046 shell output capture | 2 | ⏳ | — | — | — | ⏳ `api.md`, `OPERATIONS.md`, `env-vars.md` | — |
+| 047 parallel read-only tool calls | 2 | ⏳ | — | — | — | ⏳ `api.md`, `env-vars.md` | — |
+| 048 live command output | 2 | ⏳ | — | — | — | ⏳ `protocol.md`, `api.md`, `tui.md` | — |
+| 049 fast resume and transcript views | 3 | ⏳ | — | — | — | ⏳ `api.md`, `tui.md` | — |
+| 050 file mention index | 3 | ⏳ | — | — | — | ⏳ `tui.md`, `env-vars.md` | — |
+| 051 prompt history search and editor | 3 | ⏳ | — | — | — | ⏳ `tui.md`, `tui-reference.md`, `env-vars.md` | — |
+| 052 stale daemon handover | 4 | ⏳ | — | — | — | ⏳ `OPERATIONS.md`, `api.md`, `configuration.md`, `tui.md` | — |
+| 053 shell completion and suggestions | 4 | ⏳ | — | — | — | ⏳ `reference.md`, `README.md` | — |

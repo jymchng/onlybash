@@ -1297,3 +1297,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Highlights from the subagents' benchmarks: hub refresh 0.89–1.03 s → 73–100 ms (task payload 3.18 MB → 0.21 MB); async transcript burst 35.6 MB → 0.71 MB; Postgres event writes one transaction per batch; search 100k lines in 16 ms.
 - Honest notes: 033 applies `project_dir` to sessions as its PRD specifies, which hides out-of-scope background sessions in a scoped hub; 030's Memory path is memory-bound (no 2× win) while Postgres gains the transaction reduction; 035 has no `evidence/` reaper capture because the measured daemon's records predate the labels and are correctly never reaped.
 - Open: none.
+
+### 2026-12-22 — P155: PRDs 043–053 (waiting less and typing less)
+
+- Studied v0.8.137 (`dev` at `f159a1d`) for what a person still waits on or fights with after PRDs 000–042, and wrote PRDs 043 (study, findings F1–F11) and 044–053, each grounded in cited code with tests, numeric acceptance gates and rollout/docs targets. `docs/prds/README.md` gains the "Waiting less and typing less (043–053)" section: wave 1 model (044, 045), wave 2 tools (046–048), wave 3 TUI (049–051), wave 4 start-up and CLI (052, 053), with an all-⏳ tracker.
+- Headline findings verified in code: the system prompt marked as the stable cache prefix carries the todo list, remaining budget, permission mode and auto-memory (`prompt.go:150-170`, `anthropic.go:208-233`); retries are 3 attempts 100/200 ms apart with no `Retry-After` (`provider.go:176-195`); bash results keep only the head of output (`local.go:271-297`, `tools.go:383-393`); only `task`/`delegate` run concurrently (`loop.go:1403-1406`); resume renders all history before the first frame and the server re-encodes the transcript (`app.go:323-326`, `routes_sessions.go:365-391`); `@` mentions see the first 200 files — in this repository nothing under `internal/` (`mention.go:198`); `onlybash statsu` is sent to the model as a prompt (`cli.go:56-74`).
+- Evidence: `evidence/169-shell-log-copy-cost.txt` — the live shell log's copy-on-every-write costs 9.1 s and 5.46 GB of allocation for 10 MiB of output in 4 KiB writes.
+- Docs-only change; no code touched, so no test run was needed beyond the measurement.
+- Open: implementation of the four waves.
