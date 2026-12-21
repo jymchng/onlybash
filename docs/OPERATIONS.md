@@ -153,9 +153,9 @@ removes its log. There is no setting yet; the bound is `store.DefaultDeltaBytes`
 ## Performance budgets
 
 `go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`
-tests that guard the performance work of `docs/prds/001`–`006`. Bounds leave
-roughly 4× headroom over measured costs, and time bounds are 10× looser under
-`-race`; allocation bounds are exact. `-short` skips them.
+tests that guard the performance work of `docs/prds/001`–`007` and `031`.
+Bounds leave roughly 4× headroom over measured costs, and time bounds are 10×
+looser under `-race`; allocation bounds are exact. `-short` skips them.
 
 | Budget | Bound | Measured (evidence/163) | Guards |
 | --- | --- | --- | --- |
@@ -164,6 +164,7 @@ roughly 4× headroom over measured costs, and time bounds are 10× looser under
 | `Memory.Save`, 10k events, one new | ≤ 100 ms/op | ~30 ms | PRD-003 cached encoding |
 | `Transcript.Size`, 1,000 entries | ≤ 50 µs/op | ~60 ns | PRD-004 |
 | `Transcript.Prune`, 1,000 entries to half | ≤ 100 ms | ~20 µs | PRD-004 |
+| `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | ≤ 200 ms (400 ms under `-race`) | push, ms | PRD-002 |
 | Binary size, linux/amd64 | ≤ 19,700,000 B | 19,550,368 B | PRD-036 |
 
