@@ -111,8 +111,8 @@ GOFLAGS_BUILD := -trimpath
 
 ### 2. goreleaser
 
-`.goreleaser.yml` gains `trimpath: true` (goreleaser v2 build field) and
-keeps `env: [CGO_ENABLED=0]` and the existing `-s -w -X ...` ldflags. The
+`.goreleaser.yml` gains `flags: [-trimpath]` and keeps
+`env: [CGO_ENABLED=0]` and the existing `-s -w -X ...` ldflags. The
 release workflow already publishes the artifact; nothing else changes.
 
 ### 3. Size report and budget
@@ -222,7 +222,7 @@ This PRD proves it by:
   goreleaser-equivalent build for the same version inputs.
 - `scripts/binary-size.sh --check` is wired into CI and fails on a
   deliberate +1 MB patch (verified in the PR).
-- `.goreleaser.yml` contains `trimpath: true`; the release artifact's
+- `.goreleaser.yml` contains `flags: [-trimpath]`; the release artifact's
   `go version -m` shows it.
 - `testdata/inventory.golden` exists and is green.
 - `go test -race ./...`, e2e and the model gate pass; startup numbers are
