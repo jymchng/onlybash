@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.136] - 2026-12-21
+
 ### Changed
 
 - **Hot paths: provider stream decoding, transcript rendering, store autosaves and SSE delivery** (PRDs 039-042, P152). Shared SSE line reader and builder text across the Anthropic/OpenAI/Codex readers (2.9x faster parse, 5.7x fewer allocs); transcript flat-list splicing, a cached joined body and no full-window copy while scrolled (~3x faster, -78 % bytes); struct encode keys, a reused buffer and swapped cache maps in store saves (-32 % time, -93 % bytes, 33 allocs from 10,130); one buffered SSE writer with a reused JSON encoder (wire bytes unchanged).
