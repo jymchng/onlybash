@@ -201,3 +201,18 @@ This PRD proves it by:
    the same branch and repeat.
 3. Update `docs/configuration.md` only if a DSN capability changes; update
    this PRD's Implementation note with the final numbers either way.
+
+## Implementation note (P152 wave 2, 2026-12-21)
+
+Candidate A shipped: `database/sql` + `github.com/lib/pq`, pool bounded with
+`SetMaxOpenConns(max(4, NumCPU))`. The stripped linux/amd64 binary went from
+19,550,368 B to **16,257,184 B (-3,293,184 B, -16.8 %)**, 332 → 309 packages
+and 59 → 54 modules, so both the 2,000,000 B gate and the 17,500,000 B target
+passed. The full Postgres suite passes against a real server under `-race`,
+along with the whole race suite, e2e and the model gate; the 036 inventory
+goldens are unchanged. Evidence: `evidence/166-postgres-driver-swap.txt`.
+
+One correction to the problem statement above: `golang.org/x/text` did not
+leave the graph - `go mod why` shows bubbletea → go-localereader →
+`x/text/transform`. Only pgx, puddle, pgpassfile and pgservicefile were
+removed.

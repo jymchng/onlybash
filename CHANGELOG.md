@@ -11,6 +11,13 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.135] - 2026-12-21
+
+### Changed
+
+- **The Postgres store uses `database/sql` with `lib/pq`** (PRD-037, P152). pgx and its transitive modules leave the build: the stripped binary drops 19,550,368 B → 16,257,184 B (-3,293,184 B, -16.8 %), 332 → 309 packages and 59 → 54 modules. Every Postgres behaviour is kept - same DSNs, schema, SQL, transactions, pooling, CAS, idempotency and unique-violation mapping - and the full Postgres suite runs against a real server under `-race`.
+
+
 ## [0.8.134] - 2026-12-21
 
 ### Changed

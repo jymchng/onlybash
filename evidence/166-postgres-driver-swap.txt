@@ -1,0 +1,60 @@
+# 166 - Postgres driver swap (PRD-037, wave 2 of P152)
+
+Date: 2026-12-21
+Branch: feat/pg-driver (worktree .local/worktrees/binary-wave2)
+Host: linux/amd64, Go 1.27.4, stripped canonical build (scripts/binary-size.sh)
+
+## Result
+
+The store now uses database/sql with github.com/lib/pq instead of
+github.com/jackc/pgx/v5 + pgxpool. No Postgres behaviour was removed.
+
+| Metric | Before (pgx) | After (lib/pq) | Delta |
+| --- | ---: | ---: | ---: |
+| Stripped linux/amd64 binary | 19,550,368 B | 16,257,184 B | -3,293,184 B (-16.8 %) |
+| Packages in `go list -deps` | 332 | 309 | -23 |
+| Modules in `go list -m all` | 59 | 54 | -5 |
+
+`scripts/binary-size.sh --json` after:
+
+{"binary_bytes":16257184,"budget_bytes":19700000,"within_budget":true,"reproducible":true,"sha256":"6e40b585eebddb3b0fbeda2027ee9558a8cbb3b5e844d79991dc77ce5c39252e","packages":309,"modules":54,"platform":"linux/amd64"}
+
+The PRD's 2,000,000 B gate and its 17,500,000 B target both pass.
+
+## What stayed
+
+- Same `store.Store` / `WorkflowStore` interfaces, schema, SQL, `$1`
+  placeholders, transactions, CAS, idempotency, lease expiry and JSON.
+- Same `OpenPostgres(ctx, dsn)` signature and `ONLYBASH_DB_URL` /
+  `ONLYBASH_TEST_DB_URL` semantics.
+- Unique violations still map to `ErrConflict` (lib/pq's 23505, with the
+  generic SQLState fallback kept).
+- The pool is bounded (`SetMaxOpenConns(max(4, NumCPU))`, 4 idle,
+  30 min lifetime).
+
+## Correction to PRD-037's problem statement
+
+`golang.org/x/text` cannot leave the graph after the swap: `go mod why -m
+golang.org/x/text` shows bubbletea -> go-localereader -> x/text/transform.
+Only pgx, puddle, pgpassfile and pgservicefile were removed by `go mod tidy`.
+
+## Verification (all on this branch)
+
+- `ONLYBASH_TEST_DB_URL=postgres://…@127.0.0.1:5432/onlybash go test -race
+  ./internal/store -run Postgres -count=1` - PASS (the full Postgres suite:
+  agents, sessions, tasks, events, idempotency, CAS, purge, workflow runs).
+- `ONLYBASH_TEST_DB_URL=… go test -race -count=1 ./...` - PASS.
+- `go test -race -count=1 -tags e2e ./test/e2e/...` - PASS.
+- `make gate` - model-gate: ok (4 tests).
+- Inventory goldens (036) unchanged: routes, tools, commands, providers and
+  settings keys are the same.
+
+One test needed a fairer TTL: `TestPostgresIdempotency` claimed a key with
+50 ms and immediately re-claimed it; under `-race` the round trip can exceed
+50 ms, so the expiry is legitimate. It now uses 500 ms and sleeps 600 ms.
+No test was skipped.
+
+## Local Postgres used
+
+A local PostgreSQL 18 server with a throwaway `onlybash` role/database
+(created for these tests; password not recorded here).

@@ -2,13 +2,14 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/lib/pq"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -26,11 +27,15 @@ func openTestPostgres(t *testing.T) *Postgres {
 	defer cancel()
 
 	schema := "onlybash_test_" + core.NewID("")
-	admin, err := pgxpool.New(ctx, dsn)
+	admin, err := sql.Open("postgres", dsn)
 	if err != nil {
-		t.Fatalf("open admin pool: %v", err)
+		t.Fatalf("open admin connection: %v", err)
 	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+	if err := admin.PingContext(ctx); err != nil {
+		admin.Close()
+		t.Fatalf("ping admin connection: %v", err)
+	}
+	if _, err := admin.ExecContext(ctx, "CREATE SCHEMA "+schema); err != nil {
 		admin.Close()
 		t.Fatalf("create schema: %v", err)
 	}
@@ -45,7 +50,7 @@ func openTestPostgres(t *testing.T) *Postgres {
 		t.Fatalf("open postgres: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = p.pool.Exec(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		_, _ = p.db.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
 		p.Close()
 	})
 	return p
@@ -218,16 +223,18 @@ func TestPostgresIdempotency(t *testing.T) {
 	p := openTestPostgres(t)
 	ctx := context.Background()
 
-	first, err := p.ClaimIdempotency(ctx, "key-1", 50*time.Millisecond)
+	// Generous TTLs: under -race a round trip can take tens of milliseconds,
+	// and an expired claim is legitimately re-claimable.
+	first, err := p.ClaimIdempotency(ctx, "key-1", 500*time.Millisecond)
 	if err != nil || !first {
 		t.Fatalf("first = %v, %v", first, err)
 	}
-	second, err := p.ClaimIdempotency(ctx, "key-1", 50*time.Millisecond)
+	second, err := p.ClaimIdempotency(ctx, "key-1", 500*time.Millisecond)
 	if err != nil || second {
 		t.Fatalf("second = %v, %v", second, err)
 	}
 
-	time.Sleep(80 * time.Millisecond)
+	time.Sleep(600 * time.Millisecond)
 
 	third, err := p.ClaimIdempotency(ctx, "key-1", time.Minute)
 	if err != nil || !third {
