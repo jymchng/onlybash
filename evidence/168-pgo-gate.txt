@@ -1,0 +1,116 @@
+# 168 - PGO gate (PRD-038, wave 4 of P152)
+
+Date: 2026-12-21
+Branch: feat/pgo (worktree .local/worktrees/binary-wave4)
+Host: linux/amd64, Go 1.27.4, 8 cores.
+
+Profile: scripts/pgo-profile.sh merged the CPU profiles of the TUI, store,
+runtime, model and API benchmark sets at -benchtime=200x into
+cmd/onlybash/default.pgo (52,484 B).
+
+A/B: the same benchmark set, -benchtime=300x -count=10, benchstat 95 %:
+
+goos: linux
+goarch: amd64
+pkg: github.com/jymchng/onlybash/internal/api
+cpu: Intel Core Processor (Broadwell, no TSX, IBRS)
+                 │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt    │
+                 │          sec/op           │    sec/op     vs base          │
+StreamDelivery-8                 5.051m ± 8%   4.995m ± 10%  ~ (p=0.853 n=10)
+
+pkg: github.com/jymchng/onlybash/internal/model
+                       │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt    │
+                       │          sec/op           │    sec/op     vs base          │
+AnthropicStreamParse-8                2.010m ± 28%   1.778m ± 18%  ~ (p=0.315 n=10)
+
+                       │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt    │
+                       │           B/op            │     B/op      vs base          │
+AnthropicStreamParse-8                80.63Ki ± 0%   80.63Ki ± 0%  ~ (p=0.781 n=10)
+
+                       │ /tmp/opencode/pgo-off.txt │   /tmp/opencode/pgo-on.txt   │
+                       │         allocs/op         │ allocs/op   vs base          │
+AnthropicStreamParse-8                  432.0 ± 0%   432.0 ± 0%  ~ (p=1.000 n=10)
+
+                       │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt     │
+                       │            B/s            │      B/s       vs base          │
+AnthropicStreamParse-8               22.88Mi ± 24%   25.87Mi ± 21%  ~ (p=0.315 n=10)
+
+pkg: github.com/jymchng/onlybash/internal/runtime
+                 │ /tmp/opencode/pgo-off.txt │       /tmp/opencode/pgo-on.txt       │
+                 │          sec/op           │    sec/op     vs base                │
+TranscriptSave-8                1.281m ± 16%   1.023m ± 10%  -20.20% (p=0.005 n=10)
+
+                 │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt    │
+                 │           B/op            │     B/op      vs base          │
+TranscriptSave-8                345.1Ki ± 0%   345.1Ki ± 0%  ~ (p=0.759 n=10)
+
+                 │ /tmp/opencode/pgo-off.txt │    /tmp/opencode/pgo-on.txt    │
+                 │         allocs/op         │ allocs/op   vs base            │
+TranscriptSave-8                  14.00 ± 0%   14.00 ± 0%  ~ (p=1.000 n=10) ¹
+¹ all samples are equal
+
+pkg: github.com/jymchng/onlybash/internal/store
+              │ /tmp/opencode/pgo-off.txt │        /tmp/opencode/pgo-on.txt        │
+              │          sec/op           │     sec/op      vs base                │
+ListEvents-8                 7.895µ ± 30%   10.105µ ±  35%  +27.98% (p=0.005 n=10)
+AppendEvent-8                1.161µ ± 17%    1.336µ ± 117%        ~ (p=0.529 n=10)
+MemorySave-8                 8.041m ± 36%    8.099m ±  18%        ~ (p=0.971 n=10)
+geomean                      41.92µ          47.82µ         +14.06%
+
+              │ /tmp/opencode/pgo-off.txt │       /tmp/opencode/pgo-on.txt        │
+              │           B/op            │     B/op      vs base                 │
+ListEvents-8                 4.469Ki ± 0%   4.469Ki ± 0%       ~ (p=1.000 n=10) ¹
+AppendEvent-8                  233.0 ± 0%     233.0 ± 0%       ~ (p=1.000 n=10) ¹
+MemorySave-8                 332.0Ki ± 0%   332.0Ki ± 0%       ~ (p=0.868 n=10)
+geomean                      6.963Ki        6.963Ki       -0.00%
+¹ all samples are equal
+
+              │ /tmp/opencode/pgo-off.txt │      /tmp/opencode/pgo-on.txt       │
+              │         allocs/op         │ allocs/op   vs base                 │
+ListEvents-8                   31.00 ± 0%   31.00 ± 0%       ~ (p=1.000 n=10) ¹
+AppendEvent-8                  3.000 ± 0%   3.000 ± 0%       ~ (p=1.000 n=10) ¹
+MemorySave-8                   33.00 ± 3%   33.00 ± 3%       ~ (p=1.000 n=10)
+geomean                        14.53        14.53       +0.00%
+¹ all samples are equal
+
+pkg: github.com/jymchng/onlybash/internal/tui
+                 │ /tmp/opencode/pgo-off.txt │       /tmp/opencode/pgo-on.txt       │
+                 │          sec/op           │    sec/op     vs base                │
+View1000-8                      199.0µ ± 40%   210.0µ ± 29%        ~ (p=1.000 n=10)
+ScrolledUpdate-8                548.1µ ± 10%   631.2µ ± 35%  +15.15% (p=0.019 n=10)
+KeyRune-8                       156.7µ ± 44%   175.0µ ± 27%        ~ (p=0.796 n=10)
+geomean                         257.6µ         285.2µ        +10.70%
+
+                 │ /tmp/opencode/pgo-off.txt │       /tmp/opencode/pgo-on.txt        │
+                 │           B/op            │     B/op      vs base                 │
+View1000-8                      11.79Ki ± 0%   11.79Ki ± 0%       ~ (p=1.000 n=10) ¹
+ScrolledUpdate-8                57.85Ki ± 0%   57.85Ki ± 0%       ~ (p=0.926 n=10)
+KeyRune-8                       43.81Ki ± 0%   43.81Ki ± 0%       ~ (p=1.000 n=10) ¹
+geomean                         31.03Ki        31.03Ki       +0.00%
+¹ all samples are equal
+
+                 │ /tmp/opencode/pgo-off.txt │      /tmp/opencode/pgo-on.txt       │
+                 │         allocs/op         │ allocs/op   vs base                 │
+View1000-8                        59.00 ± 0%   59.00 ± 0%       ~ (p=1.000 n=10) ¹
+ScrolledUpdate-8                  109.0 ± 0%   109.0 ± 0%       ~ (p=1.000 n=10) ¹
+KeyRune-8                         89.00 ± 0%   89.00 ± 0%       ~ (p=1.000 n=10) ¹
+geomean                           83.03        83.03       +0.00%
+¹ all samples are equal
+
+## Binary size
+
+| Build | Stripped linux/amd64 |
+| --- | ---: |
+| with default.pgo | 16,408,736 B |
+| without | 16,261,280 B |
+| PGO cost | +147,456 B (+0.91 %) |
+
+## Decision
+
+The gate FAILS: the TUI geomean is 10.70 % worse and the store geomean
+14.06 % worse (ScrolledUpdate +15.15 %, p=0.019; ListEvents +27.98 %,
+p=0.005), so "no benchmark regresses by more than 3 %" and "geomean ≥ 5 %
+better" are both violated. Only TranscriptSave improved significantly
+(-20.20 %). Per PRD-038's acceptance: no profile is committed, PGO is
+dropped, and no code is changed. The regeneration script stays so the
+decision can be re-run when the workload or toolchain changes.

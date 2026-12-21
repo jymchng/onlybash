@@ -1277,3 +1277,9 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Honest deviations, recorded in the PRDs: 040 does not cache expansions (the proposed key goes stale on tool/agent/error changes; the parity test caught it) and its 109 allocs are the bottom UI; 042's remaining allocs are on the appender side, not delivery.
 - Preservation: `ONLYBASH_TEST_DB_URL=… go test -race ./...`, e2e and `make gate` pass; the inventory goldens, provider stream tests, SSE tests and `TestRenderCacheMatchesLegacy` are unchanged and green.
 - Open: PR and the wave-3 release.
+
+### 2026-12-21 — P152 wave 3 released, wave 4 started
+
+- Wave 3 released as v0.8.136 (PRs #208 feature, #209 changelog, #210 dev→main; CI run 50833708952 green; 7 assets verified).
+- Wave 4 (PRD-038, PGO): regenerated the profile after the hot-path work with `scripts/pgo-profile.sh` (52,484 B, merged TUI/store/runtime/model/api benchmark profiles). The statistical A/B is running before deciding whether to commit it.
+- Wave 4 outcome: PGO was measured, not assumed. The merged benchmark profile (52,484 B) made the TUI geomean 10.70 % and the store geomean 14.06 % slower (ScrolledUpdate +15.15 %, ListEvents +27.98 %) while costing +147,456 B, so the PRD's gate failed. No `default.pgo` is committed and no code changed; `scripts/pgo-profile.sh` and `evidence/168-pgo-gate.txt` keep the decision reproducible.
