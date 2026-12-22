@@ -49,7 +49,7 @@ func init() {
 	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled preferredNotifChannel prefersReducedMotion prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands sandbox
+	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands
 	showClearContextOnPlanAccept showThinkingSummaries showTurnDuration skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsEnabled spinnerTipsOverride spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands
@@ -93,7 +93,7 @@ func decodeSettings(data []byte, s *Settings) error {
 			delete(raw, k)
 			continue
 		}
-		if claudeCodeOnlyKeys[k] {
+		if claudeCodeOnlyKeys[k] || (k == "sandbox" && !hasSandboxMode(v)) {
 			ignored = append(ignored, k)
 			delete(raw, k)
 		}

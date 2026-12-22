@@ -38,7 +38,16 @@ jobs:
       - name: build
         run: go build ./...
 
+      # The runner's AppArmor setting may forbid unprivileged user namespaces.
+      # The tests below then fail instead of skipping the sandbox (PRD-060).
+      - name: allow the command sandbox
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if [ -e "/proc/sys/${key//.//}" ]; then sudo sysctl -w "$key=0"; fi
+
       - name: unit + integration tests
+        env:
+          ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
         run: go test -race -count=1 ./...
 
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)

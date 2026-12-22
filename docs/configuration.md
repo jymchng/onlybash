@@ -127,7 +127,8 @@ a provider and in `permissions`: it is ignored.
   "dataDir": "~/.onlybash",
   "executor": "local",                // local | docker | none
   "sandboxImage": "python:3.12-slim",
-  "sandboxNetwork": false,
+  "sandboxNetwork": false,            // network for Docker and sandboxed commands
+  "sandbox": {"mode": "off"},         // user/managed settings only: off | read-only | workspace-write (see "Command sandbox")
   "transport": "memory",              // memory | nats
   "natsUrl": "nats://127.0.0.1:4222",
   "dbUrl": "",                        // PostgreSQL DSN; empty = in memory
@@ -935,6 +936,65 @@ The `permissions` block is Claude Code's:
   settings to enforce them.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+## Command sandbox
+
+On Linux (amd64, arm64) the kernel can limit what each command of the `local`
+executor writes and reaches (PRD-060). It is off by default.
+
+```jsonc
+"sandbox": {
+  "mode": "workspace-write",          // off | read-only | workspace-write
+  "backend": "auto",                  // auto | landlock
+  "protectGit": "hooks",              // hooks | all
+  "filesystem": {                     // absolute paths or ~/…, no patterns
+    "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
+    "denyWrite": [],
+    "denyRead": ["~/.ssh"]
+  }
+}
+```
+
+| Path | `read-only` | `workspace-write` |
+| --- | --- | --- |
+| Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
+| `/tmp`, `$TMPDIR` if the agent passes it on, `/dev/null` and similar | write | write |
+| `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
+| `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| Everything else | read | read |
+
+* The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
+  created empty when missing, because a missing path cannot be protected.
+* **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
+  on. Off means none at all, including localhost. On hides the Unix sockets
+  that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
+* **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
+  the setting is not valid, the task fails with the reason and no command runs.
+  So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
+* **Who can set it.** User and managed settings only. A project's `sandbox` is
+  not used (`onlybash config` says so), and while the sandbox is on a project
+  cannot turn the network on. A user can make a managed sandbox stricter, not
+  looser; a managed `allowWrite` replaces the user's.
+* **Where it applies.** Local runs and their subagents, in every permission
+  mode, bypass included. The `read`, `write` and `edit` tools follow the same
+  rules. Docker, MCP servers and commands you type yourself are not affected.
+* Claude Code's `sandbox` object has no `mode`, so it is ignored as before.
+* Changes apply to the next turn; run `onlybash restart` after changing
+  `sandboxNetwork`.
+* `"backend": "landlock"` is for systems without unprivileged user namespaces.
+  It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
+  "all"`, `denyWrite`, `denyRead` and network on. It is never chosen for you.
+
+Expect some friction: build caches need `allowWrite`; `git config` and `git push
+-u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
+add` and `git commit`; a workspace that is a subfolder of a repository cannot
+commit; symbolic links inside a writable folder cannot be used as rule paths.
+
+```sh
+onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
+onlybash sandbox --mode read-only -- make
+onlybash doctor                             # backend, Landlock ABI and whether it works
+```
 
 ## Claude Code parity
 

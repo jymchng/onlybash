@@ -68,7 +68,10 @@ implementation cannot drift from the contract without failing the shared tests.
 confinement, network, and resource limits. The local executor no longer scans
 bash command arguments for host paths (owner decision, P81: "remove all
 limits"); its working-directory confinement is lifted in bypass permissions
-mode. The Docker executor still confines the whole filesystem. Approval gates
+mode. With settings `sandbox.mode` the kernel confines local commands too
+(PRD-060): it is opt-in, set only by the user or the administrator, applies in
+bypass mode, and fails closed — a sandbox that cannot be enforced stops the run
+rather than being weakened. The Docker executor still confines the whole filesystem. Approval gates
 are advisory only after the executor's hard checks.
 
 **Consequences.** Autonomy stays high and dangerous actions remain bounded even

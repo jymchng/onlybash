@@ -65,6 +65,9 @@ type Settings struct {
 	Executor       string `json:"executor,omitempty"`
 	SandboxImage   string `json:"sandboxImage,omitempty"`
 	SandboxNetwork *bool  `json:"sandboxNetwork,omitempty"`
+	// Sandbox confines the local executor's commands (PRD-060). User and
+	// managed scope only: a project cannot loosen or enable it.
+	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
@@ -414,6 +417,7 @@ func BuiltinSettings() *Settings {
 // files are skipped; a malformed one is an error naming it.
 func LoadSettings() (*Settings, error) {
 	merged := BuiltinSettings()
+	confined := sandboxRequested()
 	for _, p := range SettingsPaths() {
 		s, err := readSettings(p)
 		if err != nil {
@@ -423,6 +427,7 @@ func LoadSettings() (*Settings, error) {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
 	}
@@ -468,6 +473,9 @@ func (s *Settings) merge(o *Settings) {
 			s.RemoteHosts = map[string]RemoteHost{}
 		}
 		s.RemoteHosts[name] = h
+	}
+	if o.Sandbox != nil {
+		s.Sandbox = s.Sandbox.under(o.Sandbox)
 	}
 	if o.Fabric != nil {
 		s.Fabric = o.Fabric
@@ -638,6 +646,16 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.Providers[name] = cur
 	}
+}
+
+// SandboxNetworkOn is the network switch for agents' commands: the
+// environment's (ONLYBASH_SANDBOX_NETWORK), else sandboxNetwork, else off.
+func (s *Settings) SandboxNetworkOn() bool {
+	if v := os.Getenv("ONLYBASH_SANDBOX_NETWORK"); v != "" {
+		on, err := parseBool(v)
+		return err == nil && on
+	}
+	return s.SandboxNetwork != nil && *s.SandboxNetwork
 }
 
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1

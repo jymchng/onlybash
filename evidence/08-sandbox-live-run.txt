@@ -1,0 +1,49 @@
+PRD-060 live run: the real binary, a scripted model behind a local HTTP server,
+bypass permissions, the same six commands with and without the sandbox.
+$RUN is the scratch folder of the run. Linux 6.18 amd64, Landlock ABI 7.
+
+== settings: {"provider":"mock","model":"scripted","providers":{"mock":{"api":"openai","baseUrl":"http://127.0.0.1:38471/v1","auth":"none"}},"sandbox":{"mode":"workspace-write"}}
+$ sed -i s/built/edited/ main.go
+{"duration_ms":4,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+$ GOCACHE=/tmp/ob060-on HOME=/tmp GOFLAGS=-mod=mod go build -o app . && ./app
+{"duration_ms":3075,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"edited\n","stdout":"","timed_out":false}
+$ git add main.go && git commit -qm edit && git log --oneline | wc -l
+{"duration_ms":6,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n","timed_out":false}
+$ echo x > $RUN/fakehome/x
+{"duration_ms":20,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"/bin/sh: 1: cannot create $RUN/fakehome/x: Read-only file system\n","stdout":"","timed_out":false}
+$ echo x > .git/hooks/post-commit
+{"duration_ms":0,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"/bin/sh: 1: cannot create .git/hooks/post-commit: Read-only file system\n","stdout":"","timed_out":false}
+$ curl -sS -m 3 http://127.0.0.1:38471/v1/models
+{"duration_ms":20,"exit_code":7,"ok":true,"output_truncated":false,"stderr":"curl: (7) Failed to connect to 127.0.0.1 port 38471 after 0 ms: Could not connect to server\n","stdout":"","timed_out":false}
+finished
+exit 0
+== files outside:  · hooks: 
+Commands
+- Sandbox: workspace-write
+- Network: off
+- Backend: auto · Landlock ABI 7
+- Test: commands are confined
+
+✓ daemon stopped
+
+== settings: {"provider":"mock","model":"scripted","providers":{"mock":{"api":"openai","baseUrl":"http://127.0.0.1:38472/v1","auth":"none"}}}
+$ sed -i s/built/edited/ main.go
+{"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+$ GOCACHE=/tmp/ob060-off HOME=/tmp GOFLAGS=-mod=mod go build -o app . && ./app
+{"duration_ms":3319,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"edited\n","stdout":"","timed_out":false}
+$ git add main.go && git commit -qm edit && git log --oneline | wc -l
+{"duration_ms":13,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"1\n","timed_out":false}
+$ echo x > $RUN/fakehome/x
+{"duration_ms":1,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+$ echo x > .git/hooks/post-commit
+{"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"","timed_out":false}
+$ curl -sS -m 3 http://127.0.0.1:38472/v1/models
+{"duration_ms":22,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"{\"data\": [{\"id\": \"scripted\"}]}","timed_out":false}
+finished
+exit 0
+== files outside: x · hooks: post-commit
+Commands
+- Sandbox: off
+- Network: not restricted (local executor)
+
+✓ daemon stopped

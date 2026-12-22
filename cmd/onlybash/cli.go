@@ -94,6 +94,9 @@ func managementInvocation(args []string) bool {
 // in the right place are left untouched, and so is everything after "--":
 // it belongs to someone else's command.
 func hoistGlobalFlags(args []string) []string {
+	if args[0] == "sandbox" {
+		return args // what follows is another program's command line
+	}
 	var globals []string
 	var positional []string
 	for i := 0; i < len(args); i++ {
@@ -160,6 +163,7 @@ Commands:
   task       Manage tasks (submit, get, list, watch, cancel, result)
   session    Manage sessions (create, list, get, close, transcript)
   auth       Sign in (ChatGPT OAuth) and manage API keys
+  sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
   hooks      List, approve and deny command hooks (settings "hooks")

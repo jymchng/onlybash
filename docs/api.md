@@ -87,6 +87,10 @@ bound is `max_tool_output` (`65536` bytes). See
 [configuration.md](configuration.md#limits-execution-workflow-and-safety-bounds)
 for the complete inventory.
 
+The answer to creating or changing an agent is the agent. When its `sandbox`
+asks for a limit the local executor does not enforce, it also has
+`"warnings": ["sandbox.memory_limit \"512m\" is not enforced by the local executor; …"]`.
+
 `provider` names a provider defined in the server's settings (built-in or
 custom; see [configuration.md](configuration.md)). Each task runs on its
 agent's provider, so `PATCH /v1/agents/{id}` with `{"provider":"ollama","model":"qwen3:8b"}`
@@ -588,8 +592,18 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `hook.started`,
-`hook.finished`, `hooks.withheld`.
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`,
+`hook.started`, `hook.finished`, `hooks.withheld`.
+
+With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
+before any command runs when the sandbox cannot be enforced, or when its agent
+sets `cpu_limit`, `memory_limit` or `pids_limit`; `error` says why.
+
+`sandbox.unenforced` is recorded once per task when the agent itself sets
+`cpu_limit`, `memory_limit` or `pids_limit` and runs on the local executor,
+which does not enforce them:
+`{"executor":"local","limits":[{"name":"memory_limit","value":"512m"}]}`.
+The run goes on. The server's default limits are not reported.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
