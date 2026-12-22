@@ -125,6 +125,23 @@ func (e *EngineImpl) commandRunner(cfg *Config, ws *Workspace) CommandRunner {
 		if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 			timeout = limit
 		}
+		// The hooks judge this command, not the turn tool that runs it: the
+		// decision they made about that call is replaced in ctx.
+		parent, _ := ctx.Value(hookedCallKey{}).(hookedCall)
+		args, _ := json.Marshal(map[string]string{"command": command})
+		call := model.ToolCall{ID: parent.id, Name: "bash", Arguments: string(args)}
+		ctx, refused, _ := e.preToolUse(ctx, cfg, &runState{ws: ws}, &call)
+		if refused != nil {
+			why, _ := refused.Data["error"].(string)
+			return CommandResult{NotRun: why}
+		}
+		var hooked struct {
+			Command string `json:"command"`
+		}
+		if json.Unmarshal([]byte(call.Arguments), &hooked) != nil || hooked.Command != command {
+			// Another command's exit code would say nothing about this one.
+			return CommandResult{NotRun: "a PreToolUse hook changed the command"}
+		}
 		networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
 		if r := e.permit(ctx, cfg, permExec, "bash", command, commandSensitive(command, networkAllowed, ws.Workspace)); r != nil {
 			why, _ := r.Data["error"].(string)

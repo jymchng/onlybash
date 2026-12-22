@@ -4,6 +4,8 @@ import (
 	"io"
 	"log/slog"
 	"os"
+
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 func discardLogger() *slog.Logger {
@@ -14,3 +16,5 @@ func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+func storeAgentNamed(name string) store.AgentFilter { return store.AgentFilter{Name: name} }

@@ -163,6 +163,9 @@ func configShow(stdout, stderr io.Writer) int {
 	for _, f := range ignoredIn {
 		fmt.Fprintf(stdout, "\nIgnored Claude Code keys in %s (OnlyBash has no such feature):\n  %s\n", f, strings.Join(ignored[f], ", "))
 	}
+	if p := hookProblems(); len(p) > 0 {
+		fmt.Fprintf(stdout, "\nHooks that do not run (onlybash hooks list):\n  %s\n", strings.Join(p, "\n  "))
+	}
 	return exitOK
 }
 

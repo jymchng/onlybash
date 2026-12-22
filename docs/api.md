@@ -142,6 +142,7 @@ compactions and `web_fetch` answers included.
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
+| `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
@@ -168,6 +169,20 @@ GET /v1/mcp?project_dir=/home/me/app
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
 loads skills (`{"name": …, "file": …, "args": …}`).
+
+```json
+GET /v1/hooks?project_dir=/home/me/app
+→ 200 {"pending":1,"sources":[{"scope":"project","path":"/home/me/app/.onlybash/settings.json",
+        "project":"/home/me/app","file":"settings.json","status":"not_approved",
+        "hash":"sha256:…","files":{"$CLAUDE_PROJECT_DIR/check.sh":"sha256:…"},"approval_hash":"sha256:…",
+        "hooks":[{"event":"PreToolUse","matcher":"Bash","type":"command","command":"$CLAUDE_PROJECT_DIR/check.sh"}]}]}
+```
+
+A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
+what), `denied`, `disabled`, `not_enabled` (a managed file without
+`enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
+for a decision. A hook with a `state` (`invalid`, `unsupported`) never runs
+and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
 
@@ -515,7 +530,8 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`.
+`session.spawned`, `session.notice_delivered`, `hook.started`,
+`hook.finished`, `hooks.withheld`.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
@@ -534,7 +550,19 @@ names the current item. Each call replaces the list whole; clients draw it
 in place.
 
 `user.message` says the turn read messages posted to
-`/v1/sessions/{id}/messages`: `ids` and `texts`, in order.
+`/v1/sessions/{id}/messages`: `ids` and `texts`, in order. With `blocked:
+true` a `UserPromptSubmit` hook refused the message (`reason`): it was
+dropped and the model did not see it.
+
+`hook.started` and `hook.finished` (`event`, `source`, `command`,
+`tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
+adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`) and
+`outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
+`invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
+too often. The rest of a hook's output is not in the events.
+`hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
+not run: one per file as a run starts, and one with `command` when a script
+changed during the run. A denied or disabled file is not reported.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
@@ -617,7 +645,7 @@ deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`), not `allowed_tools`.
+`mcp_config`, `strict_mcp_config`, `require_hooks`), not `allowed_tools`.
 
 Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that
@@ -639,8 +667,16 @@ servers for the task, scope `dynamic`, replacing same-named ones;
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
 `local`) limits which settings files supply the task's permission settings.
-The daemon reads project settings from the task's `project_dir`, not from
-its own working directory.
+The daemon reads project settings from the task's `settings_dir`, else its
+`project_dir`, never from its own working directory. The server sets
+`settings_dir` when it makes a worktree: the run works in the worktree under
+the permission rules of the project it came from, whose untracked
+`settings.local.json` is not in the worktree. Later turns there keep it.
+
+Task metadata `require_hooks: "true"` fails the run before its first model
+call when a configured hook would not run: not approved, changed, denied,
+switched off, invalid or unsupported, or on a server that runs none.
+Subagents and later turns inherit it.
 
 Task metadata `permission_prompt_tool` names an MCP tool that decides
 permission prompts for the task (Claude Code's contract: input
@@ -878,7 +914,7 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   `permission_mode` sets the first turn's `execution.permission_mode`;
   `effort` goes in the task metadata.
 * `isolation: worktree` adds a git worktree of `project_dir` and runs there
-  (metadata `worktree`, `worktree_branch`).
+  (metadata `worktree`, `worktree_branch`, `settings_dir`).
 * The task has **no `parent_task_id`**: the spawned session is its own
   conversation (its model requests carry its own session id). Lineage is
   the session's `spawned_by {session_id, task_id, tool_call_id, at,

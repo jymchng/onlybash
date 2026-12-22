@@ -29,6 +29,7 @@ var commandWords = map[string][]string{
 	"auth":      {"status", "login", "logout"},
 	"config":    {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
 	"mcp":       {"list", "get", "add", "add-json", "remove", "approve", "deny", "login", "logout"},
+	"hooks":     {"list", "approve", "deny", "revoke"},
 	"skills":    {"list", "path"},
 	"remote":    {"list", "test", "login", "add"},
 	"daemon":    {"ensure", "key"},
@@ -41,7 +42,8 @@ var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": t
 
 // commandFlags are the flags offered after a dash.
 var commandFlags = map[string][]string{
-	"": {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format"},
+	"":      {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
+	"hooks": {"--json", "--file", "--user", "--hash"},
 }
 
 const (

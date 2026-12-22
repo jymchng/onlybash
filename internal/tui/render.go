@@ -53,6 +53,7 @@ type Options struct {
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
 	Bare                          bool     // --bare: minimal mode
+	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
 	StatusLineCommand             string   // statusLine setting: its output shows under the footer

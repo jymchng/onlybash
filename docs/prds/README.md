@@ -372,7 +372,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | PRD | Wave | Implementation | Branch / PR | Tests | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- |
 | 055 keep and replay model reasoning | 1 | 🔍 | `feat/harness-wave1` | — | — | — |
-| 058 command hooks | 1 | ⏳ | — | — | — | — |
+| 058 command hooks | 1 | 🔍 | `feat/prd-058-hooks` | — | — | — |
 | 059 workspace snapshots and file rewind | 1 | ⏳ | — | — | — | — |
 | 060 os sandbox for the local executor | 1 | ⏳ | — | — | — | — |
 | 056 honest cost and tool call hygiene | 2 | 🔍 | `feat/prd-056-cost` | — | — | — |

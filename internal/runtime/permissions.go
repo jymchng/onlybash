@@ -186,8 +186,20 @@ const rejectedText = "The user doesn't want to proceed with this tool use. The t
 // permit decides whether a tool call may run. It returns nil to go ahead,
 // or the result to hand the model instead.
 func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
+	if class == permEdit && touchesApprovals(detail) {
+		sensitive = true
+	}
+	r := e.judge(ctx, cfg, class, tool, detail, sensitive)
+	if r != nil {
+		r.refused = true
+	}
+	return r
+}
+
+func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
 	mode := effectiveMode(cfg)
 	decision, rule := cfg.Rules.decide(tool, detail, cfg.Workspace)
+	decision = hookedRule(ctx, decision)
 	switch {
 	case decision == ruleDeny:
 		r := errorResult("Permission to use %s has been denied by the rule %q in the settings. Do not try to get the same effect another way; tell the user what you needed.", tool, rule)
@@ -195,7 +207,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	case mode == core.PermBypass:
 		return nil
 	case decision == ruleAsk:
-		return e.ask(ctx, cfg, class, tool, detail)
+		return e.ask(ctx, cfg, class, tool, detail, true)
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return nil
 	}
@@ -214,22 +226,24 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 		case permWeb:
 			return nil
 		}
-		return e.ask(ctx, cfg, class, tool, detail)
+		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermAcceptEdits:
-		switch class {
-		case permEdit:
+		switch {
+		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail)):
+			// what the person approved is theirs to change
+		case class == permEdit:
 			return nil
-		case permExec:
+		case class == permExec:
 			if readOnlyCommand(detail) || simpleFileCommand(detail) {
 				return nil
 			}
 		}
-		return e.ask(ctx, cfg, class, tool, detail)
+		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermManual, core.PermDontAsk:
 		if class == permExec && readOnlyCommand(detail) {
 			return nil
 		}
-		return e.ask(ctx, cfg, class, tool, detail)
+		return e.ask(ctx, cfg, class, tool, detail, false)
 	}
 	// Auto: run, except what looks risky. Claude Code's auto mode refuses
 	// those with a reason; an approval policy of "always" (API agents)
@@ -250,8 +264,9 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 }
 
 // ask shows Claude Code's permission prompt, honouring "don't ask again"
-// rules granted earlier in the session.
-func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool, detail string) *toolResult {
+// rules granted earlier in the session. ruled is set when an ask rule sent
+// the action here.
+func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool, detail string, ruled bool) *toolResult {
 	sessionID := ""
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
@@ -267,6 +282,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	if effectiveMode(cfg) == core.PermDontAsk {
 		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. An allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.")
 		return &r
+	}
+	if r, done := e.permissionHook(ctx, cfg, ruled); done {
+		return r
 	}
 	if name := promptToolName(cfg); name != "" {
 		return e.askPromptTool(ctx, cfg, name, class, tool, detail)
@@ -613,13 +631,19 @@ func simpleFileCommand(cmd string) bool {
 // permitRead applies deny and ask rules to file reads (Read(…) rules);
 // reads are otherwise free in every mode.
 func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *toolResult {
-	switch d, rule := cfg.Rules.decide("read", path, cfg.Workspace); d {
+	d, rule := cfg.Rules.decide("read", path, cfg.Workspace)
+	switch hookedRule(ctx, d) {
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in the settings.", path, rule)
+		r.refused = true
 		return &r
 	case ruleAsk:
 		if effectiveMode(cfg) != core.PermBypass {
-			return e.ask(ctx, cfg, permExternal, "read", path)
+			r := e.ask(ctx, cfg, permExternal, "read", path, true)
+			if r != nil {
+				r.refused = true
+			}
+			return r
 		}
 	}
 	return nil

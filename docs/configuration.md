@@ -901,14 +901,88 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
-The rest belong to Claude Code features OnlyBash does not have (hooks,
-plugins, OpenTelemetry, cloud and claude.ai options…).
+The rest belong to Claude Code features OnlyBash does not have (plugins,
+ OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
 
+
+## Hooks
+
+A hook is a shell command OnlyBash runs at a point in a turn; it can refuse,
+allow or change what happens. The `hooks` block is Claude Code's:
+
+```jsonc
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash",
+        "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/check.sh",
+                     "if": "Bash(git push *)", "timeout": 30, "onFailure": "block" } ] }
+    ]
+  }
+}
+```
+
+| Event | When | What exit 2 (or `"decision": "block"`) does |
+| --- | --- | --- |
+| `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
+| `PermissionRequest` | before a permission prompt, also in `-p` | denies it |
+| `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
+| `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
+| `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+
+**Nothing runs before you approve it**, wherever it is written: your own
+`~/.onlybash/settings.json`, a project's shared or local file. This holds in
+the TUI, with `-p`, in background sessions and in the daemon. An approval
+covers exactly the definitions and the scripts their command lines name; an
+edit to either withdraws it. Approve with `/hooks` or:
+
+```console
+onlybash hooks list                 # what applies here, and its state
+onlybash hooks approve              # .onlybash/settings.json: shows it, then asks
+onlybash hooks approve --user       # ~/.onlybash/settings.json
+onlybash hooks approve --file settings.json --hash sha256:…   # CI: only if unchanged
+onlybash hooks deny | revoke        # refuse, or forget the decision
+```
+
+Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's
+worktrees, and count from the next run. Files a script loads in turn are not
+checked, and a project's hook pins only scripts inside the project: the ones
+under "Scripts this approval pins". Your own hooks pin scripts in your home
+folder; one that names a script in whatever project is open cannot be pinned,
+and the approval text says so.
+`--require-hooks` fails a run whose hooks would not all run, for unattended
+runs that rely on a guard.
+
+Administrators: hooks in the managed settings run without an approval, but
+only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
+everyone else's off. `disableAllHooks` turns off every hook in the managed
+file, user and project hooks in the user's file, and only its own in a
+project's file.
+
+**Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
+allow is an allow rule for that one call: a deny or ask rule and plan mode
+still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
+(`updatedInput`) pass every check again. Calls with a hook run one at a time.
+
+**Running.** Hooks run on your machine, outside any sandbox, in the run's
+folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
+project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
+keys are not passed. Input is Claude Code's JSON on stdin. A hook that fails
+in another way (another exit code, a timeout) is a warning and the action
+goes ahead, unless it sets `"onFailure": "block"`.
+
+**Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
+cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
+the environment above; `onFailure` and `enableHooks`. Refer to scripts with
+`$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
+is another one in a worktree. `SessionStart`, `SessionEnd`, `PreCompact`,
+`Notification` and hook types other than `command` are listed as unsupported.
 
 ## Skills and MCP servers
 

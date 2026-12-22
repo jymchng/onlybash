@@ -219,3 +219,31 @@ and writes to that file as sensitive. Under PRD-060, commands must not be able t
 
 **Later:** `SessionStart`, `SessionEnd`, `PreCompact`, `Notification`, `StopFailure`, `async`,
 `updatedToolOutput`, a files-changed event from PRD-059's snapshots.
+
+## Implementation notes
+
+Shipped as designed: `internal/hooks`, the runtime call sites, `onlybash hooks`, `/hooks`,
+`GET /v1/hooks`, `--require-hooks` and `settings_dir`. Decided while building:
+
+- The managed file's hooks need `enableHooks: true` there, so that an upgrade does not start hooks an
+  administrator wrote for Claude Code. An unreadable managed file turns every hook off.
+- The arguments are normalised before a hook sees them (one spelling and one value per key), so the
+  model cannot show the hook one command and run another.
+- A linked worktree shares its main checkout's approval only when the checkout also names the
+  worktree; a forged `.git` file gets no approval.
+- `updatedInput`, `ask` and `allow` count for tools that have a permission check.
+- A `PermissionRequest` hook does not run in `dontAsk` mode, and may not answer another hook's `ask`.
+- `onFailure: "block"` also refuses when a pinned script changed during the run.
+- `--require-hooks` counts denied and switched-off hooks as missing, and fails with `--bare` and on a
+  shared server.
+- `hook.finished` carries `systemMessage` as `message`; other output stays out of the events. A blocked
+  message typed during a turn is a `user.message` event with `blocked` and `reason`.
+- `/hooks` approves only after every line was on screen, and starts on Back.
+- A settings file's `env` can no longer set the variables that locate OnlyBash's own files, which would
+  have let a repository bring its own approvals.
+- `continue: false` is honoured on `PreToolUse` only, as designed.
+
+Not done, or remaining: user hooks whose script lives in whatever project is open cannot be pinned (the
+approval says so); a script swapped between the check and its start is a race; a process a hook leaves
+in the background outlives the hook when it exits normally; a repository's settings `env` can still
+set other variables for the daemon (`ONLYBASH_SHELL`, for example), as before this PRD.
