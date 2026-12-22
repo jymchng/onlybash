@@ -43,7 +43,8 @@ Flags for add (before NAME; everything after NAME belongs to the server):
       --tool-loading eager|on-demand   on-demand sends only the tools' names until one is used (default eager)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
-Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers).
+Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers),
+and need it again when the repository changes what they run.
 
 Examples:
   onlybash mcp add files npx -y @modelcontextprotocol/server-filesystem .
@@ -79,7 +80,18 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "usage: onlybash mcp %s NAME\n", args[0])
 			return exitUsage
 		}
-		if err := config.ApproveProjectMCP(wd, args[1], args[0] == "approve"); err != nil {
+		// What is approved is printed, and nothing else gets approved.
+		shown := ""
+		if entries, err := config.MCPEntries(wd); err == nil && args[0] == "approve" {
+			for _, e := range entries {
+				if e.Name == args[1] && e.Scope == mcp.ScopeProject {
+					cfg, _ := json.MarshalIndent(e.Config, "  ", "  ")
+					fmt.Fprintf(stdout, "  %s\n", cfg)
+					shown = e.ApprovalHash
+				}
+			}
+		}
+		if err := config.ApproveProjectMCP(wd, args[1], args[0] == "approve", shown); err != nil {
 			fmt.Fprintln(stderr, "onlybash mcp:", err)
 			return exitError
 		}
@@ -163,6 +175,9 @@ func describeState(s mcp.Status) string {
 		}
 		return label
 	case mcp.StateNeedsApproval:
+		if s.Error != "" {
+			return "needs approval: " + s.Error + " (onlybash mcp get " + s.Name + ", then mcp approve " + s.Name + ")"
+		}
 		return "needs approval (onlybash mcp approve " + s.Name + ")"
 	case mcp.StateDisabled:
 		return "disabled"

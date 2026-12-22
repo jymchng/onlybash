@@ -32,7 +32,8 @@ func escalateRun(t *testing.T, answer string, set func(*runtime.Config), calls .
 	for _, c := range calls {
 		turns = append(turns, toolTurn(c))
 	}
-	tr = newTestRun(t, append(turns, done())...)
+	// A background command that ends in time gets a turn of its own.
+	tr = newTestRun(t, append(turns, done(), done())...)
 	tr.cfg.Sandbox, tr.cfg.Modes = confined(), runtime.NewModes()
 	asked = &[]core.Question{}
 	if answer != "" {

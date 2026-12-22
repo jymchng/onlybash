@@ -11,6 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.142] - 2026-12-22
+
+### Security
+
+- **A repository cannot change an MCP server you approved.** The approval went by name, so a later commit could put another command behind it, and a new repository could use a name from your user settings. It now covers the command, arguments, environment, URL, headers and the project's scripts on the command line; a changed server needs approval again and says so. Existing approvals are recorded as they are at the first start after the upgrade.
+
+### Fixed
+
+- **A provider can no longer crash the daemon with its stream.** With the Anthropic format, a server that added to a content block after starting the next one (llama.cpp does, with `"replay": "thinking"`) or sent an impossible block number stopped the daemon.
+- `"replay": "thinking"` works with servers that do not sign their thinking; it silently sent nothing back.
+- A task cancelled in the moment it starts ends as cancelled. It could stay `ACCEPTED` for good, or count as failed.
+- Resuming a task that a crashed server left `RUNNING` (`POST /v1/tasks/{id}/resume`, as `docs/OPERATIONS.md` recommends) runs it; it was marked failed. Resuming a task that is running no longer fails it.
+
 ## [0.8.141] - 2026-12-22
 
 ### Security

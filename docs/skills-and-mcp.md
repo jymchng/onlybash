@@ -123,6 +123,22 @@ project's shared `settings.json` or a `settings.local.json` that git tracks.
 `onlybash mcp approve NAME` (or `/mcp approve
 NAME` in the TUI) writes the approval to the project's `settings.local.json`.
 
+**An approval covers what the server is, not just its name.** When a commit
+changes its command, arguments, `env`, URL or headers, or a script of the
+project that the command line names, the server stops starting and shows
+`needs approval: it is not what was approved under this name`. Look at it with
+`onlybash mcp get NAME` and approve it again. Versions you approved before stay
+approved, so switching branches does not ask twice. The record is
+`~/.onlybash/mcp-approvals.json`, shared by a repository's worktrees.
+
+* A name you wrote into `enabledMcpjsonServers` yourself, or approved with an
+  older OnlyBash, is recorded as it is when first seen.
+* A name in your user settings counts in every project, but only for a server
+  you have already used under that name. Another repository's server of the same name asks.
+* `enableAllProjectMcpServers` checks nothing.
+* Not covered: files that a script loads in turn, what `npx` or `uvx`
+  downloads, and data files.
+
 **Tools.** Each tool of a connected server is offered to the model as
 `mcp__<server>__<tool>` with the server's input schema, and rendered like
 Claude Code's: `● github - create_issue (MCP)(title: "…")` with the first line

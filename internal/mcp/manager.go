@@ -42,6 +42,8 @@ type Status struct {
 	SignedIn bool `json:"signed_in,omitempty"`
 	// ToolLoading is on-demand for a server so configured, else empty.
 	ToolLoading string `json:"tool_loading,omitempty"`
+	// ApprovalHash is what an approval of this project server covers.
+	ApprovalHash string `json:"approval_hash,omitempty"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -120,7 +122,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	bound := make([][]BoundTool, len(entries))
 	var wg sync.WaitGroup
 	for i, e := range entries {
-		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source}
+		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source, ApprovalHash: e.ApprovalHash}
 		if e.Config.OnDemand() {
 			st.ToolLoading = LoadOnDemand
 		}
@@ -132,7 +134,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 		case e.Config.Disabled:
 			st.State = StateDisabled
 		case e.NeedsApproval:
-			st.State = StateNeedsApproval
+			st.State, st.Error = StateNeedsApproval, e.Reason
 		}
 		statuses[i] = st
 		if st.State != "" {

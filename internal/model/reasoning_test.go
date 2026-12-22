@@ -504,6 +504,18 @@ func TestThinkingNotReplayed(t *testing.T) {
 	}
 }
 
+// A server that signs nothing (llama.cpp) gets its thinking back as it sent
+// it.
+func TestUnsignedThinkingIsReplayed(t *testing.T) {
+	t.Parallel()
+	thinking := obj{"type": "thinking", "thinking": "hm", "signature": ""}
+	srv := newScripted(t, wholeAnthropic([]obj{thinking, {"type": "text", "text": "hi"}}), wholeAnthropic([]obj{{"type": "text", "text": "ok"}}))
+	converse(t, newAnthropicTest(t, srv.URL, ReplayThinking), 2, true)
+	if !strings.Contains(srv.raw[1], `"thinking":"hm"`) || !strings.Contains(srv.raw[1], `"signature":""`) {
+		t.Fatalf("not sent back: %s", srv.raw[1])
+	}
+}
+
 // A reply that could not be sent back whole is not kept at all.
 func TestThinkingNotKept(t *testing.T) {
 	t.Parallel()
@@ -514,7 +526,7 @@ func TestThinkingNotKept(t *testing.T) {
 		obj{"type": "content_block_delta", "index": 1, "delta": obj{"type": "citations_delta", "citation": obj{}}},
 		obj{"type": "message_stop"})
 	for name, reply := range map[string]string{
-		"cut off before the signature": wholeAnthropic([]obj{{"type": "thinking", "thinking": "t", "signature": ""}, text}),
+		"cut off before the signature": strings.Replace(wholeAnthropic([]obj{text, {"type": "thinking", "thinking": "t", "signature": ""}}), `"tool_use"`, `"max_tokens"`, 1),
 		"empty text block":             sse(anthropicStream(thinking, obj{"type": "text", "text": ""}, text)...),
 		"unknown delta":                sse(citation...),
 	} {

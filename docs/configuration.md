@@ -152,7 +152,7 @@ record: look at its `.onlybash` before you start OnlyBash there.
     "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
                "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
   },
-  "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers by name
+  "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers, as they are when first seen
   "enableAllProjectMcpServers": false,
   "dataDir": "~/.onlybash",
   "executor": "local",                // local | docker | none
@@ -351,7 +351,7 @@ and requests carry no reasoning:
 
 | Field | Meaning |
 | --- | --- |
-| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. |
+| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
 | `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
 | `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
 

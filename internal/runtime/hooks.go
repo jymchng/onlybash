@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
@@ -320,11 +321,11 @@ func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool
 }
 
 // approvesHooks matches a command that changes what a person approved.
-var approvesHooks = regexp.MustCompile(`\bhooks['"\\\s]+(approve|deny|revoke)\b`)
+var approvesHooks = regexp.MustCompile(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b`)
 
 // touchesApprovals reports whether a command or an edited path concerns the
-// hook approvals, which are the person's to change. A heuristic: the limit
+// hook and MCP approvals, which are the person's to change. A heuristic: the limit
 // on what a command can reach is the sandbox (PRD-060).
 func touchesApprovals(detail string) bool {
-	return strings.Contains(detail, hooks.StoreFile) || approvesHooks.MatchString(detail)
+	return strings.Contains(detail, hooks.StoreFile) || strings.Contains(detail, config.MCPApprovalsFile) || approvesHooks.MatchString(detail)
 }

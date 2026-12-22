@@ -398,6 +398,9 @@ func TestAutoModeRefusesToApproveHooks(t *testing.T) {
 		"echo '{}' > ~/.onlybash/hook-approvals.json":          0,
 		"cat ~/.onlybash/hook-approvals.json":                  1,
 		"onlybash hooks list":                                  1,
+		"onlybash mcp approve db":                              0,
+		"echo '{}' > ~/.onlybash/mcp-approvals.json":           0,
+		"onlybash mcp list":                                    1,
 	} {
 		_, tr := bashRun(t, cmd, nil, func(cfg *runtime.Config) {
 			cfg.Hooks = nil
