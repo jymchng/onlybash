@@ -11,6 +11,22 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Goal-max from the command line** (PRD-026, P157): `onlybash --goal-max "<intent>"` starts a run as the TUI opens; with `-p` it runs to the end with nobody to ask (give-up questions are answered "Stop", phases are not offered `ask_user_question`), printing progress to stderr and the summary to stdout, one `{"type":"result","subtype":"goal_flow",…}` object with `--output-format json`, or every run event with `stream-json`; exit 0 completed, 1 failed or cancelled, 130 interrupted (the run is cancelled). `--bg` starts it in a background session. `--goal-max-goals FILE` starts from a goal list and `--skip-clarify` at decide_goals; `goal-flow` is accepted for every spelling. New `onlybash goal-max list|show|goals|pause|resume|cancel|add|skip|postpone|delete|first|logs`, `GET /v1/workflow-runs` (every session's runs), and a `goal_max` field in `onlybash agents --json`.
+- **Goal-max settings** (PRD-026, P157): `goalFlow.models` (a model per phase, checked against `availableModels`), `goalFlow.maxPhaseAttempts` (default 5, at most 20), `goalFlow.skipClarify` and `goalFlow.limits` (`maxGoals`, `maxGoalTextChars`, `maxReasonChars`, `maxReceipts`), reported by `onlybash config check`; `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` and `ONLYBASH_GOAL_FLOW_MAX_GOALS` override them, and `ONLYBASH_DISABLE_GOAL_FLOW` turns goal-max off (`403 goal_flow_disabled`; existing runs stay readable). A phase's model now reaches its task (`PhaseSpec.Model` was ignored before).
+- **`/restart-daemon`** (PRD-052, P157): restarts the per-user daemon from the TUI, after a confirmation naming the running tasks and background shells it stops, and rebinds the session to the new daemon.
+
+### Changed
+
+- **Handover drain** (PRD-052, P157): while a handover drains the daemon, new tasks, task resumes, goal-max starts and resumes get `503 daemon_handover` with `retry_after_ms`; daemon clients wait, reconnect (starting the newer daemon once the old one exits) and retry by themselves. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m) bounds the wait: past it, a daemon busy only with background shells exits, and one with running tasks gives the handover up. The notification stream sends `daemon.handover` (`state` `exiting` or `abandoned`), and the TUI rebinds to the next daemon on its own.
+- **Earlier messages load on scroll** (PRD-049, P157): a resumed conversation loads its earlier messages 200 at a time as you scroll near the top, instead of fetching the whole transcript after the first frame; `ctrl+f` loads the rest before it searches.
+- **Completion of models and MCP servers** (PRD-053, P157): `--model` completes the models the settings name, `--provider` the configured providers, `mcp get|remove|approve|deny|login|logout` the configured MCP servers, and `goal-max` commands the run ids of a running daemon; `install.sh` prints the line that turns completion on for your shell.
+
+### Fixed
+
+- `daemonAutoUpgrade` in a settings file had no effect: it was not merged, so the default `idle` always applied (P157).
+
 ## [0.8.139] - 2026-12-22
 
 ### Changed

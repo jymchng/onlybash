@@ -82,6 +82,11 @@ func (m *model) openSearch(query string) tea.Cmd {
 	if query != "" {
 		m.find.query = query
 	}
+	if e := m.earlier; e != nil && e.left > 0 {
+		// Search the whole conversation: load the rest first (PRD-049).
+		e.search = true
+		return tea.Batch(m.searchChanged(), m.loadEarlier(true))
+	}
 	return m.searchChanged()
 }
 

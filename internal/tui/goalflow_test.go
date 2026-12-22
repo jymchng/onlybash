@@ -418,3 +418,30 @@ func flowStep(t *testing.T, m model, cmd tea.Cmd) model {
 	next, _ := m.Update(msg)
 	return next.(model)
 }
+
+// PRD-026: onlybash --goal-max starts the run once the TUI is up, from the
+// launch options; ONLYBASH_DISABLE_GOAL_FLOW refuses a new /goal-max run.
+func TestFlowLaunchAndDisabled(t *testing.T) {
+	o := plainOpts()
+	o.GoalFlow = &GoalFlowStart{Intent: "ship it", SkipClarify: true}
+	m := newModel(o)
+	if m.Init() == nil {
+		t.Fatal("no start at launch")
+	}
+	next, cmd := m.updateFlow(startFlowAtLaunch{})
+	m = next.(model)
+	if cmd == nil {
+		t.Fatal("startFlowAtLaunch started nothing")
+	}
+	if h := strings.Join(m.history, ""); !strings.Contains(h, "❯ /goal-max ship it") {
+		t.Fatalf("launch row: %s", h)
+	}
+	t.Setenv("ONLYBASH_DISABLE_GOAL_FLOW", "1")
+	d := newModel(plainOpts())
+	if cmd := d.goalFlowCommand("do it"); cmd != nil {
+		t.Fatal("a disabled goal-max started")
+	}
+	if h := strings.Join(d.history, ""); !strings.Contains(h, "goal-max is disabled") {
+		t.Fatalf("disabled: %s", h)
+	}
+}

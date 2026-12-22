@@ -50,6 +50,7 @@ var slashCommands = []slashCommand{
 	{Name: "/tasks", Description: "List This Session's Background Shells and Subagents"},
 	{Name: "/reload-skills", Description: "Pick Up Skills Added or Changed on Disk"},
 	{Name: "/doctor", Description: "Check the Installation and Settings"},
+	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
 	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer", Hint: "[command]"},

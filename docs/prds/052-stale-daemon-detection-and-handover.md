@@ -127,3 +127,28 @@ One PR. Document in `docs/OPERATIONS.md` (daemon lifecycle), `docs/api.md`
   `onlybash restart`. `/restart-daemon` in the TUI is not done: the TUI's
   client is bound to the old daemon's port, and `onlybash restart` covers
   the need. `ONLYBASH_HANDOVER_MAX_WAIT` is not added.
+
+## Implementation notes (P157)
+
+- Drain: while a handover runs, `POST /v1/agents/{id}/tasks`,
+  `/v1/tasks/{id}/resume`, `/v1/sessions/{id}/workflows` and
+  `/v1/workflow-runs/{id}/resume` answer `503 daemon_handover` with
+  `retry_after_ms` 2000 and `Retry-After` (`DaemonControl.Draining`,
+  `TestDrainingRefusesNewWork`).
+- Client: the base URL is shared and rebindable (`Rebind`, followed by
+  `Rebase` copies); `WithReconnect` gives the daemon client the manager's
+  connect, so a `daemon_handover` refusal is waited out, reconnected
+  (which starts the newer daemon once the old one exits) and retried
+  (`TestHandoverRetryRebinds`).
+- `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none): past it a daemon
+  with only background shells exits; one with running tasks stops draining
+  and announces `daemon.handover` `abandoned` (`TestHandoverMaxWait`).
+- `daemon.handover` `exiting` goes to the notification stream just before
+  the daemon exits; the TUI then reconnects and re-opens its stream. Task
+  streams have ended by then: the daemon exits only when no task runs.
+- `/restart-daemon` in the TUI: reads `running_tasks` and
+  `background_shells`, asks when either is non-zero, restarts through
+  `daemon.Manager.Restart` and rebinds the shared client
+  (`TestRestartDaemonConfirmsAndRebinds`).
+- Fixed: `daemonAutoUpgrade` was not merged from settings files, so it was
+  always `idle`.

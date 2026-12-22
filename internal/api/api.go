@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/go-chi/chi/v5/middleware"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -70,6 +72,26 @@ type DaemonControl struct {
 	// client starts the newer binary. It reports whether it was already
 	// asked.
 	Handover func() (already bool)
+	// Draining reports a handover in progress: new tasks and runs are
+	// refused with 503 daemon_handover until the daemon exits.
+	Draining func() bool
+}
+
+// handoverRetryMS is the retry_after_ms of a refusal while draining.
+const handoverRetryMS = 2000
+
+// refuseWhileDraining answers 503 daemon_handover when a handover drains
+// the daemon (PRD-052); the client waits and retries against the next one.
+func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) bool {
+	d := s.daemon
+	if d == nil || d.Draining == nil || !d.Draining() {
+		return false
+	}
+	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly", middleware.GetReqID(r.Context()))
+	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
+	w.Header().Set("Retry-After", "2")
+	writeJSON(w, http.StatusServiceUnavailable, body)
+	return true
 }
 
 // SetDaemonControl installs the daemon's identity and handover.

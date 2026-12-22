@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -57,7 +58,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var settingsArg, debugFile, promptTool, settingSources string
 	var debugFlag optionalValue
 	var maxCost float64
+	var goalFlags goalFlowFlags
 	if command != "agents" && command != "attach" {
+		goalFlags.register(fs)
 		fs.BoolVar(&background, "bg", false, "start the session in the background")
 		fs.BoolVar(&background, "background", false, "start the session in the background")
 		fs.StringVar(&name, "n", "", "session display name")
@@ -155,6 +158,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if background && printResult {
 		return fail(stderr, fmt.Errorf("--bg and --print conflict: pass the task as a positional prompt"))
+	}
+	goalStart, gerr := goalFlags.start(prompt)
+	if gerr != nil {
+		return usageError(stderr, "%v", gerr)
 	}
 	if command == "root" && !cf.json && !background {
 		out, ok := stdout.(*os.File)
@@ -394,6 +401,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				rows = append(rows, agentSessionRow{SessionID: s.ID, AgentID: s.AgentID, Name: s.Title})
 			}
 		}
+		// The GOAL-MAX column (PRD-026): each session's newest run.
+		if runs, err := c.ListWorkflowRuns(ctx, "", ""); err == nil {
+			newest := map[string]*core.WorkflowRun{}
+			for _, r := range runs { // newest first
+				if newest[r.SessionID] == nil {
+					newest[r.SessionID] = r
+				}
+			}
+			for i := range rows {
+				rows[i].GoalMax = goalFlowCell(newest[rows[i].SessionID])
+			}
+		}
 		if err := json.NewEncoder(stdout).Encode(rows); err != nil {
 			return fail(stderr, err)
 		}
@@ -580,6 +599,24 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			execution.Mode, execution.PermissionMode = autonomy, perm
+			if goalStart != nil {
+				// --bg --goal-max: the daemon drives the run (PRD-026).
+				if perm != "" {
+					if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
+						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+					}
+				}
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, map[string]string{"project_dir": ws, "interactive": "true"}))
+				if err != nil {
+					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
+				}
+				if cf.json {
+					_ = emitJSON(stdout, map[string]string{"session_id": sessionID, "workflow_run_id": run.ID})
+					return exitOK
+				}
+				fmt.Fprintf(stdout, "goal-max started in the background · %s · run %s\n  onlybash attach %s    open in this terminal\n  onlybash goal-max show %s\n", sessionID, run.ID, sessionID, run.ID)
+				return exitOK
+			}
 			if prompt != "" {
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: map[string]string{"project_dir": ws, "interactive": "true"}}, "")
 				if err != nil {
@@ -676,6 +713,38 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if f, ok := stdout.(*os.File); ok {
 		opts.Out = f
 	}
+	if cf.server == "" {
+		// /restart-daemon (PRD-052): restart, then the client rebinds.
+		opts.RestartDaemon = func(ctx context.Context) error {
+			_, err := daemonManager().Restart(ctx, "onlybash")
+			return err
+		}
+	}
+	if goalStart != nil {
+		if printResult {
+			// -p --goal-max: no TUI, nobody to ask (PRD-026).
+			sid := sessionID
+			if sid == "" {
+				sess, err := c.CreateProjectSession(ctx, agentID, ws)
+				if err != nil {
+					return fail(stderr, err)
+				}
+				sid = sess.ID
+			}
+			if perm != "" {
+				if err := c.SetPermissionMode(ctx, sid, string(perm)); err != nil {
+					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+				}
+			}
+			md := tui.TaskMetadata(opts)
+			if md == nil {
+				md = map[string]string{}
+			}
+			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
+			return runGoalFlowPrint(ctx, c, sid, startRequest(goalStart, md), outputFormat, stdout, stderr)
+		}
+		opts.GoalFlow = goalStart
+	}
 	if err := tui.Run(ctx, opts); err != nil {
 		var bg *tui.BackgroundedError
 		if errors.As(err, &bg) {
@@ -700,6 +769,9 @@ type agentSessionRow struct {
 	TaskID    string         `json:"task_id"`
 	State     core.TaskState `json:"state"`
 	Input     string         `json:"input"`
+	// GoalMax is the session's goal-max run: "implement 3/7", "paused",
+	// "done" (PRD-026); omitted without one.
+	GoalMax string `json:"goal_max,omitempty"`
 }
 
 // conversationArgs separates the optional resume selector, options and prompt.

@@ -57,7 +57,7 @@ func (c *Client) RemoteSpawn(ctx context.Context, body any, idempotencyKey strin
 // UploadBundle sends a git bundle (POST /v1/remote/bundles) and returns
 // its id on the server.
 func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, "POST", c.base+"/v1/remote/bundles", r)
+	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL()+"/v1/remote/bundles", r)
 	if err != nil {
 		return "", err
 	}
@@ -90,7 +90,7 @@ func (c *Client) UploadBundle(ctx context.Context, r io.Reader, size int64) (str
 // host "box" through the daemon's proxy (PRD-015).
 func (c *Client) Rebase(prefix string) *Client {
 	cp := *c
-	cp.base = strings.TrimRight(c.base, "/") + prefix
+	cp.prefix = strings.TrimRight(c.prefix, "/") + prefix
 	return &cp
 }
 

@@ -28,7 +28,7 @@ func (c *Client) newJSONRequest(ctx context.Context, method, path string, body a
 		}
 		rdr = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, rdr)
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL()+path, rdr)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (s *NotificationStream) Close() {
 // error so callers can fall back to polling older daemons.
 func (c *Client) StreamNotifications(ctx context.Context, filter map[string]string) (*NotificationStream, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	req, err := http.NewRequestWithContext(ctx, "GET", c.base+"/v1/events/stream"+query(filter), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL()+"/v1/events/stream"+query(filter), nil)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -215,7 +215,7 @@ func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq i
 	if afterSeq > 0 {
 		path += "?after_seq=" + strconv.FormatInt(afterSeq, 10)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", c.base+path, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL()+path, nil)
 	if err != nil {
 		cancel()
 		return nil, err

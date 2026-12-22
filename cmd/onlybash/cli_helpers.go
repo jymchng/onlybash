@@ -186,7 +186,20 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return upgradeDaemon(ctx, mgr, c, lock, os.Stderr), nil
+	c = upgradeDaemon(ctx, mgr, c, lock, os.Stderr)
+	key, err := mgr.ControlKey()
+	if err != nil {
+		return c, nil
+	}
+	// Reconnecting finds the daemon again, starting the newer one after a
+	// handover: refusals are retried and /restart-daemon rebinds (PRD-052).
+	return client.New(c.BaseURL(), client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
+		nc, _, err := mgr.Connect(ctx, "onlybash")
+		if err != nil {
+			return "", err
+		}
+		return nc.BaseURL(), nil
+	})), nil
 }
 
 // ownBuildID is this binary's build id, computed once.

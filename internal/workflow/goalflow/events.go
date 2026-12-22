@@ -140,7 +140,7 @@ func Diff(prev *Context, next *Context) []Event {
 		if na.Idle+na.Working > pa.Idle+pa.Working {
 			kind, count, limit := "idle", na.Idle, na.IdleLimit
 			if na.LastWorked {
-				kind, count, limit = "working", na.Working, 3*MaxAttempts
+				kind, count, limit = "working", na.Working, 3*max(na.IdleLimit, 1)
 			}
 			if limit == 0 {
 				limit = MaxAttempts
@@ -159,9 +159,13 @@ func Diff(prev *Context, next *Context) []Event {
 
 // PhaseInfo is the goal-flow part of a workflow.phase event.
 func PhaseInfo(c *Context) map[string]any {
-	d := map[string]any{"attempt_limit": MaxAttempts, "goal_count": c.Goals.Live(), "revision": c.Goals.Revision}
+	limit := c.Attempts.IdleLimit
+	if limit <= 0 {
+		limit = MaxAttempts
+	}
+	d := map[string]any{"attempt_limit": limit, "goal_count": c.Goals.Live(), "revision": c.Goals.Revision}
 	if c.Attempts.LastWorked {
-		d["attempt_limit"] = 3 * MaxAttempts
+		d["attempt_limit"] = 3 * limit
 	}
 	if g := c.Goals.Active(); g != nil && (c.State == ImplementGoal || c.State == VerifyGoal) {
 		d["goal_id"], d["goal_index"], d["goal_text"] = g.ID, c.Goals.position(g.ID)-1, bound(g.Text)

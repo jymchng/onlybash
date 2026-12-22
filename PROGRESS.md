@@ -1,5 +1,14 @@
 # OnlyBash progress: the Claude Code feature set
 
+## Goal-max from the CLI and the 049/052/053 remainders (P157) — 2026-12-22
+
+- PRD-026: `--goal-max` (TUI launch, `-p` print runner, `--bg`), `onlybash goal-max …` subcommands, `GET /v1/workflow-runs`, `agents --json` `goal_max`, settings `goalFlow` and three env vars; per-phase models now reach tasks. Closes PRD-027 S12 and S15.
+- PRD-049: earlier messages load 200 at a time on scroll; ctrl+f loads the rest first. Typed decode not done (see the PRD note).
+- PRD-052: drain refuses new work with `503 daemon_handover`; the daemon client reconnects and retries; `ONLYBASH_HANDOVER_MAX_WAIT`; `daemon.handover` notification; `/restart-daemon`. Fixed `daemonAutoUpgrade` never being merged from settings.
+- PRD-053: completion of models, providers, MCP server names and goal-max run ids; `install.sh` prints the completion line. Shell ids and skill names not done: no command takes them.
+- Verified locally: `go build`, `go vet ./cmd/... ./internal/...`, gofmt, and `go test -race` on api, client, config, workflow/..., envvar, daemon, cmd/onlybash (all ok), internal/tui (ok apart from two timing tests that failed at load average 57 and passed on rerun), and the targeted internal/server tests. CI runs the full suite.
+- Open: the wave-4 live run beside agenthicc (PRD-027); a run-wide goal-max budget (PRD-026 note).
+
 ## Prompt caching across providers (P133) — 2026-12-20
 
 - OpenAI/Responses extended retention: `prompt_cache_retention: "24h"` when `TTL` is `1h`/`24h` (`PromptCache.retentionValue`), new `promptCacheTTL: "24h"` accepted by config check; Anthropic maps `24h` to `1h`.

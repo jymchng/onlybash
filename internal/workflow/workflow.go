@@ -103,6 +103,19 @@ type StartOptions struct {
 	// Settings are per-task settings (project_dir, tools, …) for the phase
 	// tasks when the session has no task of its own to copy them from.
 	Settings map[string]string
+	// MaxPhaseAttempts is the idle-attempt budget per phase visit (settings
+	// goalFlow.maxPhaseAttempts; 0: the workflow's default).
+	MaxPhaseAttempts int
+	// Models picks a model per phase (settings goalFlow.models).
+	Models map[string]string
+	// Limits bound the goal list (settings goalFlow.limits); zero fields
+	// keep the workflow's defaults.
+	Limits GoalLimits
+}
+
+// GoalLimits are settings goalFlow.limits as the workflow receives them.
+type GoalLimits struct {
+	MaxGoals, MaxGoalText, MaxReason, MaxReceipts int
 }
 
 // Workflow creates instances.
