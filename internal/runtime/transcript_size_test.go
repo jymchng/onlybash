@@ -220,9 +220,11 @@ func TestTranscriptReasoningBytes(t *testing.T) {
 	thinking := `{"type":"thinking","thinking":"why","signature":"c2ln"}`
 	native := json.RawMessage(`[` + thinking + `,{"type":"text","text":"answer"}]`)
 	text := &model.Reasoning{Text: "because é", Provider: "p", Model: "m"}
-	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "q"})
-	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "answer", Reasoning: &model.Reasoning{Native: native, Provider: "p", Model: "m"}})
-	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "a", Reasoning: text})
+	// A fixed time: the encoded length of the clock's nanoseconds varies.
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "q", Timestamp: at})
+	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "answer", Reasoning: &model.Reasoning{Native: native, Provider: "p", Model: "m"}, Timestamp: at})
+	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "a", Reasoning: text, Timestamp: at})
 	recount(tr)
 	if got, want := tr.MessageBytes(), len("q"+"answer"+thinking+"a"+text.Text); got != want {
 		t.Fatalf("MessageBytes %d, want %d: the reply inside the native array must not count twice", got, want)
