@@ -61,7 +61,7 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	res, err := s.compact(r.Context(), id, in.Instructions)
-	if errors.Is(err, runtime.ErrNothingToCompact) {
+	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) {
 		respondError(w, r, errConflict(err.Error()))
 		return
 	}

@@ -173,6 +173,11 @@ type runState struct {
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
+	// compactRetryAt is the context size at which automatic compaction is
+	// tried again after it failed (PRD-057).
+	compactRetryAt int
+	// repliedModel is the model of the last reply; nil before the first.
+	repliedModel *string
 	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
 	reasoningOff bool
 	spending     spending   // prices of this run's replies (metering.go)
@@ -343,10 +348,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"budget": resourcesMap(st.meter.Snapshot(now())),
 		})
 
-		if th := cfg.AutoCompactTokens; th > 0 && st.contextTokens >= th {
+		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
 			_ = e.compactRun(runCtx, st, CompactAuto)
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
+			}
 			if err := budgetBreach(st.meter, now()); err != nil {
 				e.failRun(st, err, "budget_exceeded")
 				return finalize(err)
@@ -361,18 +369,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.emit(&cfg, "memory.updated", map[string]any{"action": "auto_prune", "entries": tr.Len()})
 			system = e.systemPrompt(&cfg, st, now())
 		}
-		req := model.Request{
-			// The agent's own model: /model and PATCH /v1/agents switch it,
-			// and a provider client is shared by every agent on it.
-			Model:       agentModel(&cfg),
-			System:      system,
-			Messages:    e.requestMessages(&cfg, st, now()),
-			Tools:       st.tools.schemas(),
-			MaxTokens:   outputCap(&cfg, e.maxTokensPerTurn),
-			Temperature: e.temperature,
-			Cache:       promptCache(&cfg),
-			Effort:      taskEffort(&cfg),
-		}
+		req := e.turnRequest(&cfg, st, system)
 		deltas := newDeltaStream(e, &cfg, st.turn)
 		// Each wait before a model request is sent again is reported, so
 		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
@@ -439,6 +436,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp == nil {
 			resp = &model.Response{}
 		}
+		replied := req.Model
+		st.repliedModel = &replied
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
@@ -1280,24 +1279,6 @@ func agentModel(cfg *Config) string {
 		return ""
 	}
 	return cfg.Agent.Model
-}
-
-// compactRun compacts the run's transcript and reports it as events.
-func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger) error {
-	e.emit(st.cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
-	res, err := Compact(ctx, st.cfg.complete, agentModel(st.cfg), st.tr, trigger, "")
-	if err != nil {
-		e.emit(st.cfg, "context.compact_failed", map[string]any{"trigger": string(trigger), "error": err.Error()})
-		return err
-	}
-	st.contextTokens = res.TokensAfter
-	e.emit(st.cfg, "context.compacted", map[string]any{
-		"trigger":            string(trigger),
-		"tokens_before":      res.TokensBefore,
-		"tokens_after":       res.TokensAfter,
-		"autocompact_tokens": st.cfg.AutoCompactTokens,
-	})
-	return nil
 }
 
 // outputCaps remembers the output limit a model reported, so later requests

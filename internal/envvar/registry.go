@@ -118,6 +118,8 @@ var Vars = []Var{
 	{"ONLYBASH_LEASE_TTL", "", "session lease lifetime (default 30s)"},
 	{"ONLYBASH_MACHINE_ID", "", "machine id (default: hostname)"},
 	{"ONLYBASH_AUTOCOMPACT_TOKENS", "", "auto-compaction threshold in tokens (0 or off: none)"},
+	{"ONLYBASH_COMPACT_METHOD", "", "`text` or `warm`: how automatic compaction asks for the summary (setting `compactMethod`)"},
+	{"ONLYBASH_COMPACT_KEEP_TOKENS", "", "tokens of the newest messages a compaction keeps word for word (setting `compactKeepTokens`; default 0)"},
 	{"ONLYBASH_DISABLE_PROMPT_CACHING", "", "same as DISABLE_PROMPT_CACHING"},
 	{"ONLYBASH_MANAGED_SETTINGS", "", "path of the managed settings file"},
 }

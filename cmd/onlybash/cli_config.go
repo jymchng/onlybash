@@ -45,6 +45,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
   sandboxNetwork, transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
+  compactMethod (text|warm), compactKeepTokens,
   repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),

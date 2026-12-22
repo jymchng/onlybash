@@ -267,6 +267,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		// Read per run so /autocompact applies from the next turn.
 		AutoCompactTokens: config.AutoCompactThreshold(),
+		CompactWarm:       config.CompactWarm(),
+		CompactKeepTokens: config.CompactKeepTokens(),
 		NoWeb:             !config.WebToolsEnabled(),
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		PromptCache:       promptCachePolicy(),
@@ -787,7 +789,12 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
-	res, err := runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactManual, instructions)
+	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
+		Trigger:           runtime.CompactManual,
+		Instructions:      instructions,
+		KeepTokens:        config.CompactKeepTokens(),
+		AutoCompactTokens: config.AutoCompactThreshold(),
+	})
 	if err != nil {
 		return nil, err
 	}
