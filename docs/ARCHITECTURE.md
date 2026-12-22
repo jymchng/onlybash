@@ -46,6 +46,7 @@ durability. The model owns strategy. No layer prescribes a workflow.
 | `internal/sandbox` | Execution isolation: local process or Docker. |
 | `internal/fabric` | DASF: registry, transports, at-least-once routing, heartbeats. |
 | `internal/workflow` | Workflow runs (PRD-018): phases as tasks on one session, per-task turn tools, the driver; `goalflow` is goal-max's state machine, tools and goal list. |
+| `internal/snapshot` | File snapshots per turn in a private git repository per project, and restoring them (PRD-059). Never writes the project's `.git`. |
 | `internal/store` | Persistence interface + memory and PostgreSQL implementations; the per-user daemon keeps each session's events in `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl` with a bounded stream-frame tail (PRD-029). |
 | `internal/api` | HTTP/JSON Agent API, SSE event stream, auth, error model. |
 | `internal/config` | Environment/flag configuration. |
@@ -174,6 +175,7 @@ server.Executor.Run ──▶ goroutine
    ├─ transition RUNNING
    ├─ materialise workspace (<data>/sessions/<ses>/{workspace,memory,artifact})
    ├─ choose executor (local | docker | none)
+   ├─ snapshot the project's files (top-level turns; again after Run returns)
    └─ runtime.Engine.Run
          ├─ model turn ──▶ tool calls ──▶ sandbox.Executor
          ├─ meter.Add(...)  (tokens, cost, wall time)

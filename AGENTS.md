@@ -147,6 +147,7 @@ A change is done when:
 | MCP client, config, connections | `internal/mcp/`, `internal/config/mcp.go`, `internal/server/extensions.go` |
 | Workspace + transcript | `internal/runtime/workspace.go` |
 | Resource meter | `internal/runtime/meter.go` |
+| File snapshots, `/rewind` | `internal/snapshot/`, `internal/server/snapshots.go`, `internal/tui/rewind_*.go` |
 | Registry/routing | `internal/fabric/registry.go`, `internal/fabric/fabric.go` |
 | Transports | `internal/fabric/transport_*.go` |
 | Persistence | `internal/store/` |

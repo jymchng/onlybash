@@ -11,6 +11,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 )
@@ -41,6 +42,12 @@ func (m model) mentionTargets(filter string) []mention {
 	seenToken := make(map[string]bool, len(m.knownAgents)+len(m.repos)+len(m.mcpStatus)+len(m.files))
 	matches := func(name string) bool {
 		return f == "" || strings.Contains(strings.ToLower(name), f)
+	}
+	for _, d := range m.agentDefs {
+		if token := "@" + d.Name; !seenToken[token] && matches(token) {
+			seenToken[token] = true
+			out = append(out, mention{Token: token, Description: ansi.Truncate(d.Description, 80, "…") + " (" + string(d.Scope) + " file)", Kind: "agent"})
+		}
 	}
 	for _, a := range m.knownAgents {
 		if strings.HasPrefix(a.Name, "onlybash-cli") {

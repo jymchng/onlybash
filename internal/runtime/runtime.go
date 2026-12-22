@@ -65,12 +65,22 @@ type Config struct {
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
+	// TaskAgents lists the agents defined in files for the task tool's
+	// description, one per line; empty without any (PRD-066).
+	TaskAgents string
+
 	Workspace      string // absolute workspace root
 	TranscriptPath string // editable working-memory file (transcript.json)
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.
 	AutoCompactTokens int
+	// CompactWarm makes an automatic compaction reuse the turn's request, and
+	// so its cached prefix (settings compactMethod "warm", PRD-057).
+	CompactWarm bool
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when compacting; 0 keeps none.
+	CompactKeepTokens int
 	// MaxOutputTokens caps each reply; 0 uses Options.MaxTokensPerTurn. A
 	// model that rejects it is retried at the limit its error names.
 	MaxOutputTokens int
@@ -144,6 +154,9 @@ type Config struct {
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
+	// Network is whether the settings (sandboxNetwork) allow the run's
+	// commands to use the network, whatever the agent's own flag says.
+	Network bool
 
 	Execution core.ExecutionConfig
 

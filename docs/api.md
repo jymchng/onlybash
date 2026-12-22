@@ -87,6 +87,10 @@ bound is `max_tool_output` (`65536` bytes). See
 [configuration.md](configuration.md#limits-execution-workflow-and-safety-bounds)
 for the complete inventory.
 
+The answer to creating or changing an agent is the agent. When its `sandbox`
+asks for a limit the local executor does not enforce, it also has
+`"warnings": ["sandbox.memory_limit \"512m\" is not enforced by the local executor; …"]`.
+
 `provider` names a provider defined in the server's settings (built-in or
 custom; see [configuration.md](configuration.md)). Each task runs on its
 agent's provider, so `PATCH /v1/agents/{id}` with `{"provider":"ollama","model":"qwen3:8b"}`
@@ -141,6 +145,7 @@ compactions and `web_fetch` answers included.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
 | `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
@@ -193,11 +198,13 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. The result has `tokens` (what the call used) and `cost_usd` (absent when the model has no known price). |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). |
+| `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
+| `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
-| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
+| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
@@ -276,6 +283,61 @@ the per-user daemon. A successful write emits the existing task event
 `memory.updated` with `data.action: "auto_memory_save"`. The event carries
 neither the notes nor their path. The transcript endpoints continue to
 operate on the session transcript.
+
+## Rewind
+
+Each top-level turn in a project folder has its files recorded before and
+after it (settings `fileSnapshots`, PRD-059).
+
+`GET /v1/sessions/{session_id}/rewind`:
+
+```json
+{"prompts": [{"n": 1, "task_id": "tsk_…", "text": "fix the parser", "files": 3,
+              "insertions": 42, "deletions": 17, "can_restore_files": true}],
+ "can_undo": false}
+```
+
+`text` is cut to 200 characters. `can_restore_files: false` comes with a
+`reason`. `files_off` says why no snapshots are taken for the session at all.
+Prompts from before `/branch`, `/compact` or this version, and messages sent
+during a turn, have no `task_id`.
+
+`POST /v1/sessions/{session_id}/rewind`:
+
+| Field | Meaning |
+| --- | --- |
+| `task_id` | The prompt to go back to before (required unless `undo`) |
+| `scope` | `conversation`, `files` or `both` |
+| `dry_run` | Say what would happen; nothing is written |
+| `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |
+| `expected_tree` | The `tree` of a dry run: refused when a file it would touch changed since |
+| `undo` | `true` takes the last restore of files back; no `task_id`, files only. Undoing an undo restores again |
+
+```json
+{"scope": "both", "conversation": "cut",
+ "files": {"dry_run": false, "restored": ["a.txt"], "deleted": ["new.txt"],
+           "skipped": [], "failed": [], "conflicts": [],
+           "not_covered": [{"path": "data.bin", "reason": "too_large"}], "tree": "…"}}
+```
+
+Paths are relative to the project folder. `conversation` is `cut`,
+`unchanged`, or `new_session` when the first prompt was named: nothing would be
+left, so the transcript stays and the client starts a new session. With `both`,
+files go first; the transcript is cut only when none of them `failed`. A
+transcript that could not be cut after that is reported in
+`conversation_error`.
+
+A conflict is `{"path", "reason", "can_force"}`. `edited_since`,
+`edited_between_turns`, `shared_turn` and `unfinished_turn` can be forced.
+`old_content_missing`, `ignored_before`, `not_captured`, `symlinked_folder`,
+`too_large`, `unreadable`, `not_regular` and `nested_repository` cannot: such
+files are always left as they are.
+
+`409` codes: `rewind_conflict` (with `conflicts` and `tree`, nothing was
+written), `session_busy` (a turn runs in the session), `project_busy` (another
+conversation or agent runs in the project), `files_unavailable` (no snapshot to
+restore from; the message says why). `404` for a prompt the transcript does not
+have.
 
 ## Session titles
 
@@ -530,8 +592,18 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `hook.started`,
-`hook.finished`, `hooks.withheld`.
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`,
+`hook.started`, `hook.finished`, `hooks.withheld`.
+
+With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
+before any command runs when the sandbox cannot be enforced, or when its agent
+sets `cpu_limit`, `memory_limit` or `pids_limit`; `error` says why.
+
+`sandbox.unenforced` is recorded once per task when the agent itself sets
+`cpu_limit`, `memory_limit` or `pids_limit` and runs on the local executor,
+which does not enforce them:
+`{"executor":"local","limits":[{"name":"memory_limit","value":"512m"}]}`.
+The run goes on. The server's default limits are not reported.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
@@ -571,6 +643,14 @@ count of the context), `autocompact_tokens` (the threshold) and
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
 written to it); the TUI's `/usage` sums them into the share read from cache.
+
+`context.compacted` says the conversation was replaced by a summary:
+`trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,
+`autocompact_tokens`, `method` (`warm` when the summary came from a request
+that reuses the cached prompt, else `text`), `kept_entries` (recent messages
+kept word for word) and what it used: `input_tokens` (uncached),
+`cached_tokens` and `cost_usd` (absent when the model has no known price). A
+warm attempt that failed is included in those three.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:
@@ -761,6 +841,9 @@ place. `subagent.progress` is recorded once per tool call the child makes
 (`tool_uses` counts them; `tokens` is the child's usage so far, when known);
 `subagent.finished` carries the final counts. A grandchild reports to its
 own parent only.
+
+`subagent.started` also carries the child's `model` and, for an agent defined
+in a file, `definition` (its name) and `warnings` (a list, absent when empty).
 
 In a git project each child works in its own worktree: `subagent.started`
 then carries `worktree` (its path) and `worktree_branch`, and the child

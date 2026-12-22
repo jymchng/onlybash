@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,7 +54,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		return "", fmt.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
 	}
 
-	child, err := d.resolveChild(ctx, agentRef, input)
+	child, def, err := d.resolveChild(ctx, agentRef, input)
 	if err != nil {
 		return "", err
 	}
@@ -60,6 +62,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// The child task is its own top-level task in the store, linked to the
 	// parent for traceability.
 	opts := runtime.DelegationOptionsFrom(ctx)
+	if def != nil && opts.Isolation == "" {
+		opts.Isolation = def.isolation
+	}
 	childID := core.NewID(core.PrefixTask)
 	meta := map[string]string{"delegated": "true"}
 	if dir := d.parent.Metadata[ProjectDirKey]; dir != "" {
@@ -109,6 +114,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if m, ok := d.exec.srv.modes.Get(d.parent.SessionID); ok {
 		childExec.PermissionMode = m
 	}
+	if def != nil {
+		def.restrict(meta, &childExec)
+	}
 	childTask := &core.Task{
 		ID:           childID,
 		AgentID:      child.ID,
@@ -138,7 +146,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// Announce the child on the parent's stream so clients can show it at
 	// once, without polling for it.
 	started := time.Now()
-	startData := map[string]any{"depth": d.depth + 1}
+	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
+	if def != nil {
+		startData["definition"] = def.name
+		if len(def.warnings) > 0 {
+			startData["warnings"] = def.warnings
+		}
+	}
 	if wt != nil {
 		startData["worktree"] = wt.Path
 		startData["worktree_branch"] = wt.Branch
@@ -226,22 +240,38 @@ type runOutcome struct {
 	err    error
 }
 
-// resolveChild finds an agent by id or unique name; when nothing matches and
-// the ref names a capability, it creates a scoped child agent on the fly so the
-// parent can spawn a fresh subagent rather than failing.
-func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*core.Agent, error) {
+// resolveChild finds an agent by id or by the unique name a person gave it,
+// then an agent definition file (PRD-066); when nothing matches, the ref names
+// a new subagent with the parent's configuration. The definition is nil unless
+// one was used.
+func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*core.Agent, *childDefinition, error) {
 	if ag, err := d.exec.srv.Store.GetAgent(ctx, agentRef); err == nil {
-		return ag, nil
+		return ag, nil, nil
 	}
 	agents, err := d.exec.srv.Store.ListAgents(ctx, store.AgentFilter{Name: agentRef})
-	if err == nil && len(agents) == 1 {
-		return agents[0], nil
+	if err != nil {
+		return nil, nil, fmt.Errorf("look up agent %q: %w", agentRef, err)
+	}
+	// A name finds an agent a person created. Automatic ones belong to the
+	// run that made them: see reusable below.
+	var made []*core.Agent
+	for _, a := range agents {
+		if a.Labels["auto"] != "true" {
+			made = append(made, a)
+		}
+	}
+	if len(made) == 1 {
+		return made[0], nil, nil
+	}
+	file, err := d.exec.agentDefs(d.parent).Find(agentRef)
+	if err != nil {
+		return nil, nil, err
 	}
 	// Anything else names a new subagent, except an id of another kind:
 	// a session or task is not an agent to delegate to.
 	for _, p := range []string{core.PrefixSession, core.PrefixTask, core.PrefixApproval, core.PrefixMessage} {
-		if strings.HasPrefix(agentRef, p) {
-			return nil, fmt.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
+		if file == nil && strings.HasPrefix(agentRef, p) {
+			return nil, nil, fmt.Errorf("agent_id %q is not an agent: give an existing agent's id or name, or a short name for a new subagent; to message a session, use send_message", agentRef)
 		}
 	}
 
@@ -249,7 +279,7 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 	// the subagent is bounded at least as tightly as its parent.
 	parent, perr := d.exec.srv.Store.GetAgent(ctx, d.parent.AgentID)
 	if perr != nil {
-		return nil, fmt.Errorf("resolve parent agent: %w", perr)
+		return nil, nil, fmt.Errorf("resolve parent agent: %w", perr)
 	}
 	// A child inherits the parent conversation's model, including a /model
 	// choice stored on the session, so switching the session switches its
@@ -275,12 +305,36 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		CreatedAt:    core.Now(),
 		UpdatedAt:    core.Now(),
 	}
+	var def *childDefinition
+	if file != nil {
+		// A new record per call: a copy, so an edit of the file does not
+		// change a child that runs.
+		if def, err = d.define(child, file, modelName); err != nil {
+			return nil, nil, err
+		}
+	} else {
+		for _, a := range agents {
+			if reusable(a, child) {
+				return a, nil, nil
+			}
+		}
+	}
 	if err := d.exec.srv.Store.CreateAgent(ctx, child); err != nil {
-		return nil, fmt.Errorf("create child agent: %w", err)
+		return nil, nil, fmt.Errorf("create child agent: %w", err)
 	}
 	slog.Info("spawned subagent", "agent_id", child.ID, "name", child.Name,
 		"parent", parent.ID, "task", d.parent.ID)
-	return child, nil
+	return child, def, nil
+}
+
+// reusable reports whether a is the improvised subagent that want would
+// create again: same name and parent, and still the model, sandbox and
+// policy the parent has now. A name another parent made up is not shared.
+func reusable(a, want *core.Agent) bool {
+	return a.Labels["auto_kind"] == "subagent" && a.Labels["definition"] == "" &&
+		a.Labels["parent"] == want.Labels["parent"] && a.SystemPrompt == "" &&
+		a.Model == want.Model && a.Provider == want.Provider && a.Execution == want.Execution &&
+		slices.Equal(a.Capabilities, want.Capabilities) && reflect.DeepEqual(a.Sandbox, want.Sandbox)
 }
 
 // childExecution derives a child's execution config from the parent's. A

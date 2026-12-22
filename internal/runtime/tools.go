@@ -299,6 +299,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if t, ok := e.skillTool(cfg); ok {
 		r.register(t)
 	}
+	cfg.ExternalTools = agentExternalTools(cfg)
 	for _, x := range cfg.ExternalTools {
 		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
 			r.register(e.externalTool(cfg, x))
@@ -338,6 +339,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 			keepTools(r, spec)
 		}
 	}
+	keepAgentTools(r, cfg)
 	if len(cfg.TurnTools) > 0 {
 		e.registerTurnTools(r, cfg, ws, builtinNames)
 	}
@@ -475,6 +477,13 @@ func capToolPayload(payload string, max int) string {
 		return `{"ok":false,"error":"tool result exceeded the output cap"}`
 	}
 	return string(encoded)
+}
+
+// networkAllowed is the network value in effect for a run's commands: the
+// agent's flag or the server's setting. A run without an agent is the
+// caller's own and is not restricted.
+func networkAllowed(cfg *Config) bool {
+	return cfg.Agent == nil || cfg.Agent.Sandbox.Network || cfg.Network
 }
 
 // commandSensitive reports whether a shell command matches the sensitive

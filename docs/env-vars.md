@@ -55,6 +55,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
+| `ONLYBASH_DISABLE_FILE_CHECKPOINTING` | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `ONLYBASH_DISABLE_AUTO_MEMORY` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | disable loading and saving learned project notes |
 | `BASH_DEFAULT_TIMEOUT_MS` | same name | bash timeout when the model gives none (default 120000) |
 | `BASH_MAX_TIMEOUT_MS` | same name | longest bash timeout the model may ask for |
@@ -97,7 +98,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_MODE` | (OnlyBash's own) | initial autonomy mode (guided\|adaptive\|autonomous) |
 | `ONLYBASH_EXECUTOR` | (OnlyBash's own) | local or docker |
 | `ONLYBASH_SANDBOX_IMAGE` | (OnlyBash's own) | docker executor image |
-| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | docker executor network access |
+| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | network access for commands (docker executor or sandbox; also relaxes auto mode's network check) |
 | `ONLYBASH_SANDBOX_CPUS` | (OnlyBash's own) | docker executor CPUs |
 | `ONLYBASH_SANDBOX_MEMORY` | (OnlyBash's own) | docker executor memory |
 | `ONLYBASH_TRANSPORT` | (OnlyBash's own) | memory or nats |
@@ -110,6 +111,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_LEASE_TTL` | (OnlyBash's own) | session lease lifetime (default 30s) |
 | `ONLYBASH_MACHINE_ID` | (OnlyBash's own) | machine id (default: hostname) |
 | `ONLYBASH_AUTOCOMPACT_TOKENS` | (OnlyBash's own) | auto-compaction threshold in tokens (0 or off: none) |
+| `ONLYBASH_COMPACT_METHOD` | (OnlyBash's own) | `text` or `warm`: how automatic compaction asks for the summary (setting `compactMethod`) |
+| `ONLYBASH_COMPACT_KEEP_TOKENS` | (OnlyBash's own) | tokens of the newest messages a compaction keeps word for word (setting `compactKeepTokens`; default 0) |
 | `ONLYBASH_DISABLE_PROMPT_CACHING` | (OnlyBash's own) | same as DISABLE_PROMPT_CACHING |
 | `ONLYBASH_MANAGED_SETTINGS` | (OnlyBash's own) | path of the managed settings file |
 
@@ -248,7 +251,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_FAST_MODE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | ✅ `ONLYBASH_DISABLE_FILE_CHECKPOINTING`: take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -539,4 +542,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-50 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+51 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

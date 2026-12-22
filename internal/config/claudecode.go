@@ -40,7 +40,7 @@ func init() {
 	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
 	emojiCompletionEnabled enableArtifact enabledPlugins enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext extraKnownMarketplaces fallbackModel fastMode
-	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileCheckpointingEnabled fileSuggestion
+	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
@@ -49,7 +49,7 @@ func init() {
 	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled preferredNotifChannel prefersReducedMotion prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands sandbox
+	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands
 	showClearContextOnPlanAccept showThinkingSummaries showTurnDuration skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsEnabled spinnerTipsOverride spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands
@@ -68,6 +68,8 @@ var claudeCodeAliases = map[string]string{
 	"autoCompactEnabled": "autoCompact",
 	"autoCompactWindow":  "autoCompactTokens",
 	"promptCacheTtl":     "promptCacheTTL",
+
+	"fileCheckpointingEnabled": "fileSnapshots",
 }
 
 // decodeSettings reads one settings file: Claude Code aliases become their
@@ -91,7 +93,7 @@ func decodeSettings(data []byte, s *Settings) error {
 			delete(raw, k)
 			continue
 		}
-		if claudeCodeOnlyKeys[k] {
+		if claudeCodeOnlyKeys[k] || (k == "sandbox" && !hasSandboxMode(v)) {
 			ignored = append(ignored, k)
 			delete(raw, k)
 		}

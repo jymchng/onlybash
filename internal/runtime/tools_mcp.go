@@ -43,8 +43,8 @@ type onDemandTools struct {
 
 // mcpOffered reports whether an on-demand tool may be shown to the model and
 // called. Every filter that takes MCP tools away by name belongs here, since
-// on-demand tools are never in the registry's own list (PRD-066's
-// agent_tools must be added here too).
+// on-demand tools are never in the registry's own list. agent_tools (PRD-066)
+// filters cfg.ExternalTools before this.
 func mcpOffered(cfg *Config, name string) bool {
 	if d, _ := cfg.Rules.decide(name, "{}", cfg.Workspace); d == ruleDeny {
 		return false

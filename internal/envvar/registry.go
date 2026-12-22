@@ -56,6 +56,7 @@ var Vars = []Var{
 	{"DISABLE_COMPACT", "DISABLE_COMPACT", "no compaction at all, /compact included"},
 	{"ONLYBASH_AUTO_COMPACT_WINDOW", "CLAUDE_CODE_AUTO_COMPACT_WINDOW", "context window compaction works against, in tokens (400k, 1m …)"},
 	{"ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE", "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "compact at this percentage of the window (1-100)"},
+	{"ONLYBASH_DISABLE_FILE_CHECKPOINTING", "CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING", "take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots)"},
 	{"ONLYBASH_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "disable loading and saving learned project notes"},
 
 	// Tools.
@@ -106,7 +107,7 @@ var Vars = []Var{
 	{"ONLYBASH_MODE", "", "initial autonomy mode (guided|adaptive|autonomous)"},
 	{"ONLYBASH_EXECUTOR", "", "local or docker"},
 	{"ONLYBASH_SANDBOX_IMAGE", "", "docker executor image"},
-	{"ONLYBASH_SANDBOX_NETWORK", "", "docker executor network access"},
+	{"ONLYBASH_SANDBOX_NETWORK", "", "network access for commands (docker executor or sandbox; also relaxes auto mode's network check)"},
 	{"ONLYBASH_SANDBOX_CPUS", "", "docker executor CPUs"},
 	{"ONLYBASH_SANDBOX_MEMORY", "", "docker executor memory"},
 	{"ONLYBASH_TRANSPORT", "", "memory or nats"},
@@ -119,6 +120,8 @@ var Vars = []Var{
 	{"ONLYBASH_LEASE_TTL", "", "session lease lifetime (default 30s)"},
 	{"ONLYBASH_MACHINE_ID", "", "machine id (default: hostname)"},
 	{"ONLYBASH_AUTOCOMPACT_TOKENS", "", "auto-compaction threshold in tokens (0 or off: none)"},
+	{"ONLYBASH_COMPACT_METHOD", "", "`text` or `warm`: how automatic compaction asks for the summary (setting `compactMethod`)"},
+	{"ONLYBASH_COMPACT_KEEP_TOKENS", "", "tokens of the newest messages a compaction keeps word for word (setting `compactKeepTokens`; default 0)"},
 	{"ONLYBASH_DISABLE_PROMPT_CACHING", "", "same as DISABLE_PROMPT_CACHING"},
 	{"ONLYBASH_MANAGED_SETTINGS", "", "path of the managed settings file"},
 }

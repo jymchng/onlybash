@@ -158,6 +158,10 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
   its history restore together.
 * `$ONLYBASH_DATA_DIR/sessions/<id>/{workspace,memory,artifact}` — transcripts and
   file artifacts.
+* `$ONLYBASH_DATA_DIR/snapshots/<id>.git` — file snapshots for `/rewind`
+  (PRD-059), one per project, mode 0700; `sessions/<id>/snapshots.json` lists a
+  session's. They hold copies of project files. Deleting the folder only takes
+  away the ability to restore files.
 
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.

@@ -26,6 +26,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash session create\|list\|get\|close\|transcript` | Manage sessions | [api.md](api.md) |
 | `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
+| `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
@@ -193,7 +194,9 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
-| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts, or drop prompt n and everything after it from the conversation and put it back in the input (files are not restored) |
+| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
+| `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
+| `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |

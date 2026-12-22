@@ -48,12 +48,16 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 		}
 	}
 
-	exec := sandbox.NewLocal(sandbox.Policy{
+	exec, err := localExecutor(ctx, sandbox.Policy{
 		Workspace:   filepath.Join(ws, "workspace"),
 		Network:     cfg.SandboxNet,
 		CPULimit:    cfg.SandboxCPUs,
 		MemoryLimit: cfg.SandboxMemory,
-	})
+	}, root)
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash run --local:", err)
+		return 1
+	}
 	defer func() { _ = exec.Close() }()
 
 	engine := runtime.NewEngine(runtime.Options{})
@@ -82,6 +86,8 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 		Workspace:         ws,
 		TranscriptPath:    filepath.Join(ws, "memory", "transcript.json"),
 		AutoCompactTokens: config.AutoCompactThreshold(),
+		CompactWarm:       config.CompactWarm(),
+		CompactKeepTokens: config.CompactKeepTokens(),
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		Prompt:            input,
 		Skills:            runSkills,

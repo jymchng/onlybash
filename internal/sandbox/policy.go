@@ -1,0 +1,600 @@
+package sandbox
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Sandbox modes, backends and .git protection levels (settings "sandbox").
+const (
+	ModeOff            = "off"
+	ModeReadOnly       = "read-only"
+	ModeWorkspaceWrite = "workspace-write"
+
+	BackendAuto     = "auto"
+	BackendLandlock = "landlock"
+
+	ProtectGitHooks = "hooks"
+	ProtectGitAll   = "all"
+)
+
+// Access is what a sandboxed command may do with a path.
+type Access int
+
+// From least to most restrictive: two rules for one path keep the stricter.
+const (
+	AccessWrite Access = iota
+	AccessRead
+	AccessHidden
+)
+
+// Rule gives a path, and everything below it, an access. The most specific
+// rule wins; a path without one can be read.
+type Rule struct {
+	Path   string `json:"path"`
+	Access Access `json:"access"`
+}
+
+// Confinement is what a run asks of the sandbox, as unresolved paths.
+type Confinement struct {
+	Mode       string
+	Backend    string
+	ProtectGit string
+	Network    bool
+
+	Workspace  string
+	ExtraDirs  []string // --add-dir, permissions.additionalDirectories
+	TempDirs   []string // writable in every mode: /tmp, a forwarded $TMPDIR
+	AllowWrite []string
+	DenyWrite  []string
+	DenyRead   []string
+	// Private are OnlyBash's own folders: never writable, created when
+	// missing. The first also holds the probe's scratch folder.
+	Private []string
+	// Secrets are files no command may read (keys and tokens).
+	Secrets []string
+	// SocketDir holds OnlyBash's control sockets, hidden with network on.
+	SocketDir string
+}
+
+// Plan is a resolved policy: what the helper enforces and the file tools
+// check. Every path is absolute and free of symbolic links.
+type Plan struct {
+	Backend   string `json:"backend"`
+	Network   bool   `json:"network"`
+	Workspace string `json:"workspace"`
+	// Rules are sorted, so a folder comes before what it contains.
+	Rules []Rule `json:"rules"`
+	// Pins are writable folders between a writable root and a protected
+	// path. They are mounted onto themselves so that they cannot be renamed
+	// and replaced, which would replace the protected path with them.
+	Pins []string `json:"pins"`
+
+	probeDir string
+}
+
+// deviceNodes are the parts of /dev a command may write. The rest of /dev
+// stays read-only: a disk must not be a way around the file rules.
+var deviceNodes = []string{"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty", "/dev/ptmx", "/dev/pts", "/dev/shm"}
+
+// within reports whether p is dir or below it.
+func within(dir, p string) bool {
+	return p == dir || dir == "/" || strings.HasPrefix(p, dir+"/")
+}
+
+// Access is what the plan allows for a resolved absolute path.
+func (p *Plan) Access(path string) Access {
+	best, access := -1, AccessRead
+	for _, r := range p.Rules {
+		if within(r.Path, path) && len(r.Path) > best {
+			best, access = len(r.Path), r.Access
+		}
+	}
+	return access
+}
+
+// key identifies the plan for the probe's cache.
+func (p *Plan) key() string {
+	b, _ := json.Marshal(p)
+	return string(b)
+}
+
+// planner builds a Plan.
+type planner struct {
+	c     Confinement
+	rules map[string]Access
+	roots []string // writable, resolved
+}
+
+// Plan resolves the paths and works out the rules. It creates the folders
+// that must exist to be protected. What cannot be protected is an error.
+func (c Confinement) Plan() (*Plan, error) {
+	b := &planner{c: c, rules: map[string]Access{}}
+	projects, err := b.addRoots()
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range projects {
+		if err := b.protect(r.path, r.create); err != nil {
+			return nil, err
+		}
+	}
+	if err := b.addDenied(); err != nil {
+		return nil, err
+	}
+	p := &Plan{Backend: c.Backend, Network: c.Network}
+	if p.Workspace, _, _, err = realPath(c.Workspace); err != nil {
+		return nil, err
+	}
+	if len(c.Private) > 0 {
+		if p.probeDir, _, _, err = realPath(c.Private[0]); err != nil {
+			return nil, err
+		}
+	}
+	if err := b.finish(p); err != nil {
+		return nil, err
+	}
+	return p, b.checkBackend(p)
+}
+
+type projectRoot struct {
+	path   string
+	create bool // create a missing .onlybash, so that it can be protected
+}
+
+// addRoots adds the writable roots and returns those holding a project.
+func (b *planner) addRoots() ([]projectRoot, error) {
+	c := b.c
+	switch c.Mode {
+	case ModeReadOnly, ModeWorkspaceWrite:
+	default:
+		return nil, fmt.Errorf("sandbox: mode %q: want %s or %s", c.Mode, ModeReadOnly, ModeWorkspaceWrite)
+	}
+	if ws, err := os.Stat(c.Workspace); err != nil {
+		return nil, fmt.Errorf("sandbox: workspace: %w", err)
+	} else if !ws.IsDir() {
+		return nil, fmt.Errorf("sandbox: workspace %s is not a folder", c.Workspace)
+	}
+	var projects []projectRoot
+	var links []string
+	add := func(path string) (string, bool, error) {
+		real, via, exists, err := realPath(path)
+		if err != nil {
+			return "", false, fmt.Errorf("sandbox: %w", err)
+		}
+		if !exists { // nothing to make writable
+			return "", false, nil
+		}
+		if real == "/" {
+			return "", false, fmt.Errorf("sandbox: %s is the whole file system; making it writable would turn the sandbox off", path)
+		}
+		b.set(real, AccessWrite)
+		b.roots = append(b.roots, real)
+		links = append(links, via...)
+		return real, true, nil
+	}
+	for _, d := range append(append([]string{}, c.TempDirs...), deviceNodes...) {
+		if d == "" {
+			continue
+		}
+		if _, _, err := add(d); err != nil {
+			return nil, err
+		}
+	}
+	if c.Mode == ModeWorkspaceWrite {
+		own := append([]string{c.Workspace}, c.ExtraDirs...)
+		for i, d := range append(own, c.AllowWrite...) {
+			real, ok, err := add(d)
+			if err != nil {
+				return nil, err
+			}
+			if fi, serr := os.Stat(real); ok && serr == nil && fi.IsDir() {
+				projects = append(projects, projectRoot{path: real, create: i < len(own)})
+			}
+		}
+	}
+	if c.Mode == ModeReadOnly {
+		// A project in the temporary folder is still read-only.
+		for _, d := range append([]string{c.Workspace}, c.ExtraDirs...) {
+			real, _, exists, err := realPath(d)
+			if err != nil {
+				return nil, fmt.Errorf("sandbox: %w", err)
+			}
+			if exists && b.inherited(real) == AccessWrite || b.rules[real] == AccessWrite && b.isRoot(real) {
+				if err := b.protectPath(real); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	return projects, b.trustLinks(links)
+}
+
+func (b *planner) isRoot(path string) bool {
+	for _, r := range b.roots {
+		if r == path {
+			return true
+		}
+	}
+	return false
+}
+
+// trustLinks refuses symbolic links that a sandboxed command could replace:
+// the next command's rule would then apply wherever the new link points.
+func (b *planner) trustLinks(links []string) error {
+	for _, l := range links {
+		for _, r := range b.roots {
+			if l != r && within(r, l) {
+				return fmt.Errorf("sandbox: %s is a symbolic link inside a writable folder, so a command could point it elsewhere; use the real path", l)
+			}
+		}
+	}
+	return nil
+}
+
+func (b *planner) set(path string, a Access) {
+	if cur, ok := b.rules[path]; !ok || a > cur {
+		b.rules[path] = a
+	}
+}
+
+// inherited is the access path gets from the rules above it.
+func (b *planner) inherited(path string) Access {
+	for d := filepath.Dir(path); ; d = filepath.Dir(d) {
+		if a, ok := b.rules[d]; ok {
+			return a
+		}
+		if d == "/" || d == "." {
+			return AccessRead
+		}
+	}
+}
+
+// protect adds the read-only parts of a writable project folder.
+func (b *planner) protect(root string, create bool) error {
+	git := filepath.Join(root, ".git")
+	fi, err := os.Lstat(git)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return fmt.Errorf("sandbox: %w", err)
+	case fi.IsDir():
+		if err := b.protectGit(git); err != nil {
+			return err
+		}
+	default:
+		// A worktree's or submodule's pointer file. Commands may not
+		// redirect it.
+		if err := b.protectPath(git); err != nil {
+			return err
+		}
+		if common, admin, ok := trustedWorktree(root); ok && b.c.ProtectGit != ProtectGitAll {
+			b.set(common, AccessWrite)
+			b.roots = append(b.roots, common)
+			if err := b.protectGit(common); err != nil {
+				return err
+			}
+			for _, f := range []string{"commondir", "gitdir", "config.worktree"} {
+				if err := b.protectIfPresent(filepath.Join(admin, f)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	own := filepath.Join(root, ".onlybash")
+	if create {
+		if err := os.Mkdir(own, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("sandbox: %s must exist to be protected: %w", own, err)
+		}
+	}
+	if err := b.protectIfPresent(own); err != nil {
+		return err
+	}
+	wt := filepath.Join(own, "worktrees")
+	if fi, err := os.Lstat(wt); err == nil && fi.IsDir() {
+		b.set(wt, AccessWrite)
+	}
+	return nil
+}
+
+// protectGit protects a repository folder: all of it, or the files that make
+// Git run commands.
+func (b *planner) protectGit(git string) error {
+	if b.c.ProtectGit == ProtectGitAll {
+		return b.protectPath(git)
+	}
+	if _, err := os.Stat(filepath.Join(git, "HEAD")); err == nil {
+		// Missing paths cannot be protected; Git takes empty ones as unset.
+		if err := os.Mkdir(filepath.Join(git, "hooks"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("sandbox: %w", err)
+		}
+		f, err := os.OpenFile(filepath.Join(git, "config"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			err = f.Close()
+		}
+		if err != nil && !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("sandbox: %w", err)
+		}
+	}
+	for _, f := range []string{"hooks", "config", "config.worktree"} {
+		if err := b.protectIfPresent(filepath.Join(git, f)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *planner) protectIfPresent(path string) error {
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return b.protectPath(path)
+}
+
+func (b *planner) protectPath(path string) error {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("sandbox: %s is a symbolic link in a writable folder and cannot be protected; replace it with the real file or folder", path)
+	}
+	b.set(path, AccessRead)
+	return nil
+}
+
+// addDenied adds denyWrite, denyRead and OnlyBash's own files.
+func (b *planner) addDenied() error {
+	deny := func(setting, path string, a Access) error {
+		real, links, exists, err := realPath(path)
+		if errors.Is(err, fs.ErrPermission) {
+			return nil // the user, and so the command, cannot reach it
+		}
+		if err != nil {
+			return fmt.Errorf("sandbox: %s: %w", setting, err)
+		}
+		if err := b.trustLinks(links); err != nil {
+			return fmt.Errorf("%s: %w", setting, err)
+		}
+		if !exists {
+			if b.inherited(real) == AccessWrite {
+				return fmt.Errorf("sandbox: %s: %s does not exist, and a missing path in a writable folder cannot be protected; create it or remove the entry", setting, path)
+			}
+			return nil
+		}
+		if real == "/" && a == AccessHidden {
+			return fmt.Errorf("sandbox: %s: / would hide every command too", setting)
+		}
+		b.set(real, a)
+		return nil
+	}
+	for _, d := range b.c.Private {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return fmt.Errorf("sandbox: %w", err)
+		}
+		if err := deny("OnlyBash's folder", d, AccessRead); err != nil {
+			return err
+		}
+	}
+	for _, d := range b.c.DenyWrite {
+		if err := deny("filesystem.denyWrite", d, AccessRead); err != nil {
+			return err
+		}
+	}
+	for _, d := range b.c.DenyRead {
+		if err := deny("filesystem.denyRead", d, AccessHidden); err != nil {
+			return err
+		}
+	}
+	hide := b.c.Secrets
+	if b.c.Network && b.c.SocketDir != "" {
+		hide = append(append([]string{}, hide...), b.c.SocketDir)
+	}
+	for _, f := range hide {
+		if _, err := os.Lstat(f); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err := deny("OnlyBash's keys", f, AccessHidden); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// finish drops the rules that change nothing and pins the folders above the
+// protected paths.
+func (b *planner) finish(p *Plan) error {
+	paths := make([]string, 0, len(b.rules))
+	for path := range b.rules {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	hiddenAbove := func(path string) string {
+		for d := filepath.Dir(path); d != "/" && d != "."; d = filepath.Dir(d) {
+			if b.rules[d] == AccessHidden {
+				return d
+			}
+		}
+		return ""
+	}
+	pins := map[string]bool{}
+	for _, path := range paths {
+		a := b.rules[path]
+		if h := hiddenAbove(path); h != "" {
+			if a == AccessWrite {
+				return fmt.Errorf("sandbox: %s must be writable but is inside %s, which filesystem.denyRead hides", path, h)
+			}
+			continue
+		}
+		above := b.inherited(path)
+		if a == above {
+			continue
+		}
+		p.Rules = append(p.Rules, Rule{Path: path, Access: a})
+		if above != AccessWrite {
+			continue
+		}
+		for d := filepath.Dir(path); d != "/"; d = filepath.Dir(d) {
+			if _, ok := b.rules[d]; ok && b.inherited(d) != AccessWrite {
+				break // already mounted by its own rule
+			}
+			pins[d] = true
+		}
+	}
+	if p.Access(p.Workspace) == AccessHidden {
+		return fmt.Errorf("sandbox: filesystem.denyRead hides the workspace %s", p.Workspace)
+	}
+	for d := range pins {
+		p.Pins = append(p.Pins, d)
+	}
+	sort.Strings(p.Pins)
+	return nil
+}
+
+// checkBackend refuses what the Landlock backend cannot do: it limits writes
+// and the network, but has no exceptions inside a writable folder.
+func (b *planner) checkBackend(p *Plan) error {
+	if p.Backend != BackendLandlock {
+		return nil
+	}
+	refuse := func(what string) error {
+		return fmt.Errorf(`sandbox: backend "landlock" cannot enforce %s; use backend "auto"`, what)
+	}
+	switch {
+	case b.c.ProtectGit == ProtectGitAll:
+		return refuse(`protectGit "all"`)
+	case len(b.c.DenyWrite) > 0:
+		return refuse("filesystem.denyWrite")
+	case len(b.c.DenyRead) > 0:
+		return refuse("filesystem.denyRead")
+	case p.Network:
+		return refuse("the sandbox with network access on")
+	}
+	for _, d := range b.c.Private {
+		real, _, _, err := realPath(d)
+		if err != nil {
+			return fmt.Errorf("sandbox: %w", err)
+		}
+		if b.inherited(real) == AccessWrite {
+			return refuse("that OnlyBash's own folder " + d + ", inside a writable folder, stays read-only")
+		}
+	}
+	return nil
+}
+
+// trustedWorktree returns the repository folder (common) and the worktree's
+// own folder inside it (admin) when root is a linked worktree. The pointer
+// in root/.git is only believed when the repository points back.
+func trustedWorktree(root string) (common, admin string, ok bool) {
+	target, ok := readPointer(filepath.Join(root, ".git"), "gitdir:", root)
+	if !ok {
+		return "", "", false
+	}
+	admin, err := filepath.EvalSymlinks(target)
+	if err != nil || filepath.Base(filepath.Dir(admin)) != "worktrees" {
+		return "", "", false
+	}
+	back, ok := readPointer(filepath.Join(admin, "gitdir"), "", admin)
+	if !ok || filepath.Base(back) != ".git" {
+		return "", "", false
+	}
+	if from, err := filepath.EvalSymlinks(filepath.Dir(back)); err != nil || from != root {
+		return "", "", false
+	}
+	common = filepath.Dir(filepath.Dir(admin))
+	for _, f := range []string{"HEAD", "objects"} {
+		if _, err := os.Stat(filepath.Join(common, f)); err != nil {
+			return "", "", false
+		}
+	}
+	return common, admin, true
+}
+
+// readPointer reads a one-line path file; a relative path starts at base.
+func readPointer(file, prefix, base string) (string, bool) {
+	fi, err := os.Lstat(file)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 64*1024 {
+		return "", false
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return "", false
+	}
+	path, ok := strings.CutPrefix(strings.TrimSpace(string(data)), prefix)
+	path = strings.TrimSpace(path)
+	if !ok || path == "" || strings.ContainsAny(path, "\n\x00") {
+		return "", false
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, path)
+	}
+	return path, true
+}
+
+// realPath resolves the symbolic links of an absolute path and reports the
+// links it went through. For a missing path, the part that exists is
+// resolved and exists is false.
+func realPath(path string) (real string, links []string, exists bool, err error) {
+	if !filepath.IsAbs(path) {
+		return "", nil, false, fmt.Errorf("%q is not an absolute path", path)
+	}
+	vol := filepath.VolumeName(path)
+	todo := splitPath(filepath.Clean(path)[len(vol):])
+	cur := vol + string(filepath.Separator)
+	exists = true
+	for hops := 0; len(todo) > 0; {
+		name := todo[0]
+		todo = todo[1:]
+		if name == ".." {
+			cur = filepath.Dir(cur)
+			continue
+		}
+		next := filepath.Join(cur, name)
+		if !exists {
+			cur = next
+			continue
+		}
+		fi, err := os.Lstat(next)
+		if errors.Is(err, fs.ErrNotExist) {
+			exists, cur = false, next
+			continue
+		}
+		if err != nil {
+			return "", nil, false, err
+		}
+		if fi.Mode()&fs.ModeSymlink == 0 {
+			cur = next
+			continue
+		}
+		if hops++; hops > 40 {
+			return "", nil, false, fmt.Errorf("%s: too many symbolic links", path)
+		}
+		target, err := os.Readlink(next)
+		if err != nil {
+			return "", nil, false, err
+		}
+		links = append(links, next)
+		if filepath.IsAbs(target) {
+			cur = filepath.VolumeName(target) + string(filepath.Separator)
+			target = target[len(filepath.VolumeName(target)):]
+		}
+		todo = append(splitPath(target), todo...)
+	}
+	return cur, links, exists, nil
+}
+
+func splitPath(p string) []string {
+	var out []string
+	for _, s := range strings.Split(filepath.ToSlash(p), "/") {
+		if s != "" && s != "." {
+			out = append(out, s)
+		}
+	}
+	return out
+}

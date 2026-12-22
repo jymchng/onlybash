@@ -366,7 +366,17 @@ func (r *Shells) List(sessionID string) []ShellInfo {
 			out = append(out, r.snapshot(sh, false))
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if !a.StartedAt.Equal(b.StartedAt) {
+			return a.StartedAt.Before(b.StartedAt)
+		}
+		// Started within one clock tick: ids end in a counter.
+		if len(a.ID) != len(b.ID) {
+			return len(a.ID) < len(b.ID)
+		}
+		return a.ID < b.ID
+	})
 	return out
 }
 

@@ -154,10 +154,14 @@ func renderTranscript(tr *Transcript) string {
 
 // taskTool delegates a subtask to another agent through the Delegator.
 func (e *EngineImpl) taskTool(cfg *Config) tool {
+	description := taskDescription
+	if cfg.TaskAgents != "" {
+		description += taskAgentsIntro + cfg.TaskAgents
+	}
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "task",
-			Description: taskDescription,
+			Description: description,
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

@@ -1,5 +1,6 @@
 commands:
   __complete
+  __sandbox-exec
   agent
   agents
   attach
@@ -20,6 +21,7 @@ commands:
   restart
   rm
   run
+  sandbox
   session
   skills
   sockets
@@ -54,6 +56,9 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agentDefinitions
+  agentModels{}
+  agentModels{}.
   agentRetentionDays
   allowManagedHooksOnly
   apiAddr
@@ -65,6 +70,8 @@ settings:
   autoMemoryEnabled
   availableModels[]
   availableModels[].
+  compactKeepTokens
+  compactMethod
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir
@@ -80,6 +87,7 @@ settings:
   env{}.
   executor
   fabric.acceptSpawn
+  fileSnapshots
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -211,6 +219,17 @@ settings:
   remoteHosts{}..url
   repeatCallNotice[]
   repeatCallNotice[].
+  sandbox.$comment[]
+  sandbox.$comment[].
+  sandbox.backend
+  sandbox.filesystem.allowWrite[]
+  sandbox.filesystem.allowWrite[].
+  sandbox.filesystem.denyRead[]
+  sandbox.filesystem.denyRead[].
+  sandbox.filesystem.denyWrite[]
+  sandbox.filesystem.denyWrite[].
+  sandbox.mode
+  sandbox.protectGit
   sandboxImage
   sandboxNetwork
   server
@@ -245,6 +264,7 @@ usage:
     task       Manage tasks (submit, get, list, watch, cancel, result)
     session    Manage sessions (create, list, get, close, transcript)
     auth       Sign in (ChatGPT OAuth) and manage API keys
+    sandbox    Run one command as agents' commands run under a sandbox mode
     config     Show or change settings (~/.onlybash/settings.json) and list providers
     mcp        Add, list and approve MCP servers (as "claude mcp")
     hooks      List, approve and deny command hooks (settings "hooks")

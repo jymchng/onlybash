@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -551,6 +552,21 @@ type MCPList struct {
 func (c *Client) ListSkills(ctx context.Context, projectDir string) (*SkillList, error) {
 	var out SkillList
 	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AgentDefinitionList is the GET /v1/agent-definitions response.
+type AgentDefinitionList struct {
+	Definitions []agentdefs.Definition `json:"definitions"`
+	Problems    []string               `json:"problems,omitempty"`
+}
+
+// ListAgentDefinitions returns the agents defined in files for projectDir.
+func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string) (*AgentDefinitionList, error) {
+	var out AgentDefinitionList
+	if err := c.do(ctx, "GET", "/v1/agent-definitions?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

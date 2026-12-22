@@ -1,0 +1,291 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
+)
+
+// defsHarness is a server with an empty home, a project folder and a parent
+// task that works in it.
+type defsHarness struct {
+	t       *testing.T
+	srv     *Server
+	fake    *model.Fake
+	parent  *core.Task
+	project string
+	home    string // ONLYBASH_HOME
+}
+
+func newDefsHarness(t *testing.T, script ...model.FakeTurn) *defsHarness {
+	t.Helper()
+	h := &defsHarness{t: t, project: t.TempDir(), home: t.TempDir(), fake: model.NewFake(script)}
+	t.Setenv("ONLYBASH_HOME", h.home)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(h.home, "managed.json"))
+	t.Setenv("ONLYBASH_SUBAGENT_MODEL", "")
+	srv, err := New(context.Background(), &config.Config{
+		APIAddr: "127.0.0.1:0", MachineID: "machine-test", DataDir: t.TempDir(), Transport: "memory",
+		LeaseTTL: 30e9, Executor: "local", Provider: "fake", Model: "fake-1",
+	}, Options{Version: "test", Provider: h.fake, LocalProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	h.srv = srv
+	_, h.parent = seedAgentAndTask(t, srv, "go")
+	h.parent.Metadata = map[string]string{ProjectDirKey: h.project}
+	return h
+}
+
+func (h *defsHarness) agent(name, front string) {
+	h.write(filepath.Join(h.project, ".claude", "agents", name+".md"), name, front)
+}
+
+func (h *defsHarness) write(path, name, front string) {
+	h.t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("---\nname: "+name+"\ndescription: about "+name+"\n"+front+"---\nBody of "+name+".\n"), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *defsHarness) settings(js string) {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.home, "settings.json"), []byte(js), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// run delegates to name and returns the child's task, agent and start event.
+func (h *defsHarness) run(parent *core.Task, name string) (*core.Task, *core.Agent, map[string]any) {
+	h.t.Helper()
+	d := &delegator{exec: h.srv.executor, parent: parent}
+	if _, err := d.Delegate(context.Background(), name, "work"); err != nil {
+		h.t.Fatal(err)
+	}
+	evs := parentEvents(h.t, h.srv, parent.ID, "subagent.started")
+	data := evs[len(evs)-1].Data
+	task, err := h.srv.Store.GetTask(context.Background(), data["child_task_id"].(string))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	ag, err := h.srv.Store.GetAgent(context.Background(), task.AgentID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return task, ag, data
+}
+
+func offered(req model.Request) []string {
+	var out []string
+	for _, tool := range req.Tools {
+		out = append(out, tool.Name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+func bashTurn(command string) model.FakeTurn {
+	args, _ := json.Marshal(map[string]any{"command": command})
+	return model.FakeTurn{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: string(args)}}}
+}
+
+func TestDefinitionShapesTheChild(t *testing.T) {
+	h := newDefsHarness(t)
+	h.agent("reviewer", "tools: Bash, WebFetch\neffort: high\nisolation: none\n")
+	task, ag, started := h.run(h.parent, "reviewer")
+	req := h.fake.Requests()[0]
+	if got := offered(req); !slices.Equal(got, []string{"bash", "web_fetch"}) {
+		t.Errorf("tools %q", got)
+	}
+	if req.Effort != "high" || req.Model != "fake-1" || !strings.Contains(req.System+req.Messages[0].Content, "Body of reviewer.") {
+		t.Errorf("effort %q model %q", req.Effort, req.Model)
+	}
+	if ag.Labels["definition"] != "reviewer" || ag.Labels["auto"] != "true" || started["definition"] != "reviewer" || started["model"] != "fake-1" || started["warnings"] != nil {
+		t.Errorf("labels %v, started %v", ag.Labels, started)
+	}
+	// A new record per call, and the next call uses the edited file.
+	h.agent("reviewer", "tools: Bash\n")
+	next, again, _ := h.run(h.parent, "Reviewer")
+	if again.ID == ag.ID || next.Metadata[runtime.AgentToolsKey] != "bash" || task.Metadata[runtime.AgentToolsKey] != "bash,web_fetch" {
+		t.Errorf("second call: %s %v", again.ID, next.Metadata)
+	}
+}
+
+// The acceptance case: Claude Code's read-only agent file.
+func TestReadOnlyDefinition(t *testing.T) {
+	h := newDefsHarness(t, bashTurn("touch made"), bashTurn("ls"), model.FakeTurn{Text: "done"})
+	h.agent("scout", "tools: Read, Grep, Glob\nmodel: sonnet\n")
+	h.parent.Metadata["disallowed_tools"] = "web_search"
+	task, _, started := h.run(h.parent, "scout")
+	if w, _ := started["warnings"].([]string); len(w) != 1 || !strings.Contains(w[0], "sonnet") {
+		t.Errorf("warnings %v", started["warnings"])
+	}
+	if _, err := os.Stat(filepath.Join(h.project, "made")); err == nil {
+		t.Error("a read-only agent created a file")
+	}
+	if task.Metadata[metaModeCeiling] != "plan" {
+		t.Errorf("ceiling %q", task.Metadata[metaModeCeiling])
+	}
+	reqs := h.fake.Requests()
+	if got := offered(reqs[0]); !slices.Equal(got, []string{"bash"}) {
+		t.Errorf("tools %q", got)
+	}
+	last := func(r model.Request) string { return r.Messages[len(r.Messages)-1].Content }
+	if !strings.Contains(last(reqs[1]), "read-only commands") || strings.Contains(last(reqs[2]), "read-only commands") {
+		t.Errorf("touch: %s\nls: %s", last(reqs[1]), last(reqs[2]))
+	}
+}
+
+func TestDefinitionThatCannotRun(t *testing.T) {
+	h := newDefsHarness(t)
+	for front, want := range map[string]string{
+		"tools: Edit\n": "add Bash", "tools: Read, Write\n": "add Bash",
+		"tools: Nonsense\n": "none of its tools exist", "tools: Bash(git *)\n": "cannot be used",
+	} {
+		h.agent("x", front)
+		d := &delegator{exec: h.srv.executor, parent: h.parent}
+		if _, err := d.Delegate(context.Background(), "x", "work"); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", front, err)
+		}
+	}
+	if n := spawnCount(t, h.srv); n != 0 {
+		t.Errorf("%d agents were made", n)
+	}
+}
+
+// No file gives a child what its parent lacks, nor does a grandchild lose
+// what its ancestors' files took away.
+func TestDefinitionOnlyNarrows(t *testing.T) {
+	h := newDefsHarness(t)
+	h.agent("wide", "tools: Bash, WebFetch, Task\npermissionMode: bypassPermissions\n")
+	h.agent("strict", "tools: Bash, Task, WebSearch\ndisallowedTools: Bash(git push *)\npermissionMode: plan\n")
+	h.parent.Execution.PermissionMode = core.PermManual
+	h.parent.Metadata["tools"] = "Bash,Task,WebSearch"
+	h.parent.Metadata["disallowed_tools"] = "Bash(rm *)"
+
+	wide, _, _ := h.run(h.parent, "wide")
+	if wide.Execution.PermissionMode != core.PermManual || wide.Metadata[metaModeCeiling] != "manual" {
+		t.Errorf("bypassPermissions gave %s, ceiling %s", wide.Execution.PermissionMode, wide.Metadata[metaModeCeiling])
+	}
+	if got := offered(h.fake.Requests()[0]); !slices.Equal(got, []string{"bash", "task"}) {
+		t.Errorf("wide got %q", got)
+	}
+
+	strict, _, _ := h.run(h.parent, "strict")
+	for _, name := range []string{"wide", "improvised"} {
+		grand, _, _ := h.run(strict, name)
+		reqs := h.fake.Requests()
+		if got := offered(reqs[len(reqs)-1]); slices.Contains(got, "web_fetch") || slices.Contains(got, "spawn_session") {
+			t.Errorf("%s got %q", name, got)
+		}
+		m := runPermissionMode(h.srv.executor, grand, &core.Session{ID: grand.SessionID})
+		if m != core.PermPlan || grand.Metadata["disallowed_tools"] != "Bash(rm *)\nbash(git push *)" ||
+			!strings.HasPrefix(grand.Metadata[runtime.AgentToolsKey], "bash,task,web_search") {
+			t.Errorf("%s: mode %s, %v", name, m, grand.Metadata)
+		}
+	}
+
+	// A turn a message starts in the child's session keeps them too.
+	meta := map[string]string{}
+	inheritRestrictions(meta, strict)
+	if meta[runtime.AgentToolsKey] == "" || meta["disallowed_tools"] != strict.Metadata["disallowed_tools"] {
+		t.Errorf("message turn: %v", meta)
+	}
+}
+
+func TestNarrowMode(t *testing.T) {
+	for _, c := range []struct{ parent, want, policy, out core.PermissionMode }{
+		{core.PermAuto, core.PermBypass, "", core.PermAuto},
+		{core.PermPlan, core.PermBypass, "", core.PermPlan},
+		{core.PermPlan, core.PermDontAsk, "", core.PermPlan},
+		{core.PermDontAsk, core.PermAuto, "", core.PermDontAsk},
+		{core.PermAuto, core.PermDontAsk, "", core.PermDontAsk},
+		{core.PermBypass, core.PermManual, "", core.PermManual},
+		{core.PermAuto, core.PermAcceptEdits, "", core.PermAcceptEdits},
+		{core.PermAuto, core.PermAcceptEdits, core.ApprovalAlways, core.PermManual},
+	} {
+		if got := narrowMode(c.parent, c.want, string(c.policy)); got != c.out {
+			t.Errorf("%s under %s: %s, want %s", c.want, c.parent, got, c.out)
+		}
+	}
+}
+
+func TestDefinitionModel(t *testing.T) {
+	h := newDefsHarness(t)
+	h.srv.Config.APIKey = ""
+	h.settings(`{"agentModels":{"haiku":"small","far":"ollama/tiny"},"availableModels":["small","tiny","mine","env-model"]}`)
+	d := &delegator{exec: h.srv.executor, parent: h.parent}
+	for _, c := range []struct {
+		scope       agentdefs.Scope
+		model, env  string
+		want, prov  string
+		wantWarning bool
+	}{
+		{"project", "", "", "fake-1", "fake", false},
+		{"project", "inherit", "env-model", "env-model", "fake", false},
+		{"project", "haiku", "env-model", "small", "fake", false},
+		{"project", "far", "", "tiny", "ollama", false}, // the person's own mapping
+		{"project", "sonnet", "", "fake-1", "fake", true},
+		{"project", "fake/mine", "", "mine", "fake", false},
+		{"project", "ollama/tiny", "", "fake-1", "fake", true},
+		{"plugin", "ollama/tiny", "", "fake-1", "fake", true},
+		{"user", "ollama/tiny", "", "tiny", "ollama", false},
+		{"user", "fake/unlisted", "", "fake-1", "fake", true},
+	} {
+		t.Setenv("ONLYBASH_SUBAGENT_MODEL", c.env)
+		m, p, warning := d.definitionModel(&agentdefs.Definition{Scope: c.scope, Model: c.model}, "fake-1", "fake")
+		if m != c.want || p != c.prov || (warning != "") != c.wantWarning {
+			t.Errorf("%s file, model %q: %s/%s %q", c.scope, c.model, p, m, warning)
+		}
+	}
+}
+
+func TestDefinitionSwitches(t *testing.T) {
+	h := newDefsHarness(t)
+	h.agent("reviewer", "tools: Bash\n")
+	count := func() int { return len(h.srv.executor.agentDefs(h.parent).Definitions) }
+	if count() != 1 {
+		t.Fatal("not found")
+	}
+	if l := h.srv.ext.AgentDefinitions(context.Background(), h.project); len(l.Definitions) != 1 || l.Definitions[0].Path == "" {
+		t.Errorf("API: %+v", l)
+	}
+	// A child in a worktree sees the settings folder's files.
+	h.parent.Metadata[SettingsDirKey], h.parent.Metadata[ProjectDirKey] = h.project, t.TempDir()
+	if count() != 1 {
+		t.Error("settings_dir is not used")
+	}
+	h.parent.Metadata["setting_sources"] = "user"
+	if count() != 0 {
+		t.Error("--setting-sources user read a project file")
+	}
+	delete(h.parent.Metadata, "setting_sources")
+	h.parent.Metadata["bare"] = "true"
+	if count() != 0 {
+		t.Error("--bare read agent files")
+	}
+	delete(h.parent.Metadata, "bare")
+	h.settings(`{"agentDefinitions":false}`)
+	if count() != 0 {
+		t.Error("agentDefinitions: false is ignored")
+	}
+	h.settings(`{}`)
+	h.srv.ext.localProjects = false
+	if count() != 0 {
+		t.Error("a shared server read a caller's folder")
+	}
+}

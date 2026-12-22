@@ -65,6 +65,9 @@ type Settings struct {
 	Executor       string `json:"executor,omitempty"`
 	SandboxImage   string `json:"sandboxImage,omitempty"`
 	SandboxNetwork *bool  `json:"sandboxNetwork,omitempty"`
+	// Sandbox confines the local executor's commands (PRD-060). User and
+	// managed scope only: a project cannot loosen or enable it.
+	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
@@ -73,6 +76,13 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// AgentDefinitions offers agents described in Markdown files as
+	// subagents (default on, PRD-066). User and managed scope only.
+	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
+	// AgentModels maps a model name used in agent files, such as "haiku",
+	// to "provider/model" or a model of the parent's provider. User and
+	// managed scope only: a project cannot choose where code is sent.
+	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
@@ -108,6 +118,10 @@ type Settings struct {
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
 	// GoalFlow configures goal-max runs (PRD-026).
 	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
+	// FileSnapshots records the project's files before and after each turn,
+	// so /rewind can put them back (default on; PRD-059). Claude Code's
+	// fileCheckpointingEnabled is read as this key.
+	FileSnapshots *bool `json:"fileSnapshots,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -115,6 +129,12 @@ type Settings struct {
 	// AutoCompactTokens is the context size that triggers auto-compaction
 	// (default 400000).
 	AutoCompactTokens int `json:"autoCompactTokens,omitempty"`
+	// CompactMethod is how automatic compaction asks for the summary: "text"
+	// (default) or "warm", which reuses the provider's cached prompt.
+	CompactMethod string `json:"compactMethod,omitempty"`
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when a conversation is compacted (default 0).
+	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -403,6 +423,7 @@ func BuiltinSettings() *Settings {
 // files are skipped; a malformed one is an error naming it.
 func LoadSettings() (*Settings, error) {
 	merged := BuiltinSettings()
+	confined := sandboxRequested()
 	for _, p := range SettingsPaths() {
 		s, err := readSettings(p)
 		if err != nil {
@@ -411,6 +432,8 @@ func LoadSettings() (*Settings, error) {
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
 	}
@@ -457,11 +480,23 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.RemoteHosts[name] = h
 	}
+	if o.Sandbox != nil {
+		s.Sandbox = s.Sandbox.under(o.Sandbox)
+	}
 	if o.Fabric != nil {
 		s.Fabric = o.Fabric
 	}
 	if o.AcceptRemoteSpawn != nil {
 		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn
+	}
+	if o.AgentDefinitions != nil {
+		s.AgentDefinitions = o.AgentDefinitions
+	}
+	for k, v := range o.AgentModels {
+		if s.AgentModels == nil {
+			s.AgentModels = map[string]string{}
+		}
+		s.AgentModels[k] = v
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
@@ -483,11 +518,18 @@ func (s *Settings) merge(o *Settings) {
 	if o.GoalFlow != nil {
 		s.GoalFlow = s.GoalFlow.merged(o.GoalFlow)
 	}
+	if o.FileSnapshots != nil {
+		s.FileSnapshots = o.FileSnapshots
+	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	str(&s.CompactMethod, o.CompactMethod)
+	if o.CompactKeepTokens != nil {
+		s.CompactKeepTokens = o.CompactKeepTokens
 	}
 	if o.RepeatCallNotice != nil {
 		s.RepeatCallNotice = o.RepeatCallNotice
@@ -614,6 +656,16 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.Providers[name] = cur
 	}
+}
+
+// SandboxNetworkOn is the network switch for agents' commands: the
+// environment's (ONLYBASH_SANDBOX_NETWORK), else sandboxNetwork, else off.
+func (s *Settings) SandboxNetworkOn() bool {
+	if v := os.Getenv("ONLYBASH_SANDBOX_NETWORK"); v != "" {
+		on, err := parseBool(v)
+		return err == nil && on
+	}
+	return s.SandboxNetwork != nil && *s.SandboxNetwork
 }
 
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
@@ -863,6 +915,32 @@ func ProjectWorkspaceEnabled() bool {
 func SubagentWorktreesEnabled() bool {
 	st, err := LoadSettings()
 	return err != nil || st.SubagentWorktrees == nil || *st.SubagentWorktrees
+}
+
+// FileSnapshotsEnabled reports whether turns in projectDir get file
+// snapshots (settings "fileSnapshots", default on). The project's own
+// settings files count, as for auto memory: a repository may opt out. A
+// settings file that cannot be read turns them off, since it may say so.
+func FileSnapshotsEnabled(projectDir string) bool {
+	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
+		return false
+	}
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	on := true
+	for _, p := range append(paths, ManagedSettingsPath()) {
+		s, err := readSettings(p)
+		if err != nil {
+			return false
+		}
+		if s.FileSnapshots != nil {
+			on = *s.FileSnapshots
+		}
+	}
+	return on
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a

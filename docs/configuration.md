@@ -11,6 +11,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
 `apiKeyHelper`, `permissions`, managed settings, a lock-file-discovered
@@ -100,12 +101,17 @@ a provider and in `permissions`: it is ignored.
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
   "autoCompactTokens": 400000,        // context size that triggers it
+  "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
+  "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
+  "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
+  "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
+  "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
@@ -123,7 +129,8 @@ a provider and in `permissions`: it is ignored.
   "dataDir": "~/.onlybash",
   "executor": "local",                // local | docker | none
   "sandboxImage": "python:3.12-slim",
-  "sandboxNetwork": false,
+  "sandboxNetwork": false,            // network for Docker and sandboxed commands
+  "sandbox": {"mode": "off"},         // user/managed settings only: off | read-only | workspace-write (see "Command sandbox")
   "transport": "memory",              // memory | nats
   "natsUrl": "nats://127.0.0.1:4222",
   "dbUrl": "",                        // PostgreSQL DSN; empty = in memory
@@ -691,6 +698,48 @@ managed settings can set `autoMemoryDirectory` to an absolute parent
 directory for the per-project folders. Instruction and setting changes take
 effect on the next task. Saved notes are visible at the next model call.
 
+## File snapshots
+
+Before and after each of your turns, OnlyBash records the project's files, so
+`/rewind n files`, `/rewind n both` and `/rewind undo` can put them back
+however they were changed, `bash` included. The setting is `fileSnapshots`
+(default `true`; Claude Code's `fileCheckpointingEnabled` is read as it, and
+`ONLYBASH_DISABLE_FILE_CHECKPOINTING=1` turns it off). A project's own
+settings files count, so a repository can opt out.
+
+- **Your repository is only read.** Snapshots live in a separate git
+  repository, `snapshots/<id>.git` in the data directory. Your `.git` is never
+  written and your hooks, filters and git config never run.
+- **Only files the rewound turns changed are touched.** A file that also
+  changed afterwards, between those turns, or while another conversation
+  worked in the project is a conflict: it stays as it is unless you choose to
+  replace it. What is replaced is saved first, and `/rewind undo` brings it
+  back. If it cannot be saved, nothing is restored.
+- **A change you make while a turn runs looks like the agent's.** It is
+  listed in the preview, and `/rewind undo` brings it back.
+- **Not covered:** files git ignores (`.gitignore`, `.git/info/exclude`, your
+  `core.excludesFile`), nested repositories and submodules, files over 10 MB,
+  files that cannot be read, permissions other than the executable bit,
+  hard links, empty folders, and anything outside the project folder. It is
+  not a backup.
+- **No snapshot is taken** without git, for `/`, your home folder or a folder
+  that contains the data directory, for a project of more than 100,000 files,
+  and when more than 10,000 files or 100 MB changed at once (a first snapshot
+  of a folder without git counts all of its files). One that takes longer than
+  5 s turns snapshots of that project off until the daemon restarts. The turn
+  always goes on, and `/rewind` gives the reason.
+- **They hold copies of your files**, untracked ones that are not ignored
+  included, such as a forgotten `.env`. The folder is private to you.
+  Deleting a session drops its snapshots; their contents leave the disk with
+  the store when it was the project's last session, else at the next clean-up
+  while the daemon is idle.
+- The newest 100 turns of a session are kept, and a project's store is held
+  under 1 GB by dropping the oldest turns.
+
+Unchanged files are borrowed from your repository's object store instead of
+copied. If you rewrite history and run `git gc --prune=now`, the old content
+of such a file can be gone; `/rewind` then says so and leaves the file.
+
 ## Context: output cap, prompt caching, compaction
 
 All three are read before every run, so a change reaches a running daemon
@@ -742,6 +791,25 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `/compact` included), `ONLYBASH_AUTO_COMPACT_WINDOW` and
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
+
+With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
+`text`), automatic compaction sends the conversation exactly as the next turn
+would and asks for the summary at its end, so a provider with a prompt cache
+bills most of it as cached input. Tools the model calls in that reply do not
+run. The usual request, the conversation as clipped text, is used for
+`/compact`, for a request that was too long, when caching is off, when the
+last reply is older than the cache (5 minutes, or 1 hour with a longer
+`promptCacheTTL`) or came from another model, and when the warm request
+fails; both attempts are then paid for.
+
+`"compactKeepTokens": 20000` (or `ONLYBASH_COMPACT_KEEP_TOKENS`; default `0`)
+keeps about that much of the newest conversation word for word after the
+summary, at most half of `autoCompactTokens`. A tool result is only kept with
+its call. A request that was too long keeps nothing.
+
+A summary that would not make the conversation smaller is refused and the
+conversation stays as it is. After a failed automatic compaction the run tries
+again once the context has grown by a tenth of `autoCompactTokens`.
 
 ## Limits: execution, workflow and safety bounds
 
@@ -889,6 +957,65 @@ The `permissions` block is Claude Code's:
   settings to enforce them.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+## Command sandbox
+
+On Linux (amd64, arm64) the kernel can limit what each command of the `local`
+executor writes and reaches (PRD-060). It is off by default.
+
+```jsonc
+"sandbox": {
+  "mode": "workspace-write",          // off | read-only | workspace-write
+  "backend": "auto",                  // auto | landlock
+  "protectGit": "hooks",              // hooks | all
+  "filesystem": {                     // absolute paths or ~/…, no patterns
+    "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
+    "denyWrite": [],
+    "denyRead": ["~/.ssh"]
+  }
+}
+```
+
+| Path | `read-only` | `workspace-write` |
+| --- | --- | --- |
+| Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
+| `/tmp`, `$TMPDIR` if the agent passes it on, `/dev/null` and similar | write | write |
+| `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
+| `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| Everything else | read | read |
+
+* The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
+  created empty when missing, because a missing path cannot be protected.
+* **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
+  on. Off means none at all, including localhost. On hides the Unix sockets
+  that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
+* **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
+  the setting is not valid, the task fails with the reason and no command runs.
+  So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
+* **Who can set it.** User and managed settings only. A project's `sandbox` is
+  not used (`onlybash config` says so), and while the sandbox is on a project
+  cannot turn the network on. A user can make a managed sandbox stricter, not
+  looser; a managed `allowWrite` replaces the user's.
+* **Where it applies.** Local runs and their subagents, in every permission
+  mode, bypass included. The `read`, `write` and `edit` tools follow the same
+  rules. Docker, MCP servers and commands you type yourself are not affected.
+* Claude Code's `sandbox` object has no `mode`, so it is ignored as before.
+* Changes apply to the next turn; run `onlybash restart` after changing
+  `sandboxNetwork`.
+* `"backend": "landlock"` is for systems without unprivileged user namespaces.
+  It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
+  "all"`, `denyWrite`, `denyRead` and network on. It is never chosen for you.
+
+Expect some friction: build caches need `allowWrite`; `git config` and `git push
+-u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
+add` and `git commit`; a workspace that is a subfolder of a repository cannot
+commit; symbolic links inside a writable folder cannot be used as rule paths.
+
+```sh
+onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
+onlybash sandbox --mode read-only -- make
+onlybash doctor                             # backend, Landlock ABI and whether it works
+```
 
 ## Claude Code parity
 

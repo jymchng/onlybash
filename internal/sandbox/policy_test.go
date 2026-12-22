@@ -1,0 +1,263 @@
+package sandbox
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func posixOnly(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX paths")
+	}
+}
+
+// tree makes files (content after =) and folders (ending in /) below a new
+// folder and returns it, free of symbolic links.
+func tree(t *testing.T, entries ...string) string {
+	t.Helper()
+	posixOnly(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		name, content, _ := strings.Cut(e, "=")
+		p := filepath.Join(root, name)
+		dir := filepath.Dir(p)
+		if strings.HasSuffix(name, "/") {
+			dir = p
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if dir != p {
+			if err := os.WriteFile(p, []byte(strings.ReplaceAll(content, "ROOT", root)), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return root
+}
+
+func symlink(t *testing.T, target, link string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func mustPlan(t *testing.T, c Confinement) *Plan {
+	t.Helper()
+	p, err := c.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func wantAccess(t *testing.T, p *Plan, want map[string]Access) {
+	t.Helper()
+	for path, a := range want {
+		if got := p.Access(path); got != a {
+			t.Errorf("%s: access %d, want %d", path, got, a)
+		}
+	}
+}
+
+func write(ws string) Confinement {
+	return Confinement{Mode: ModeWorkspaceWrite, Backend: BackendAuto, ProtectGit: ProtectGitHooks, Workspace: ws}
+}
+
+// S60-1: the most specific path wins, a tie goes to the stricter rule, and
+// the protected parts of a project stay read-only.
+func TestPlanPrecedence(t *testing.T) {
+	r := tree(t, "ws/.git/HEAD=ref", "ws/.git/config=", "ws/src/gen/", "ws/secret=x", "ws/.onlybash/worktrees/", "cache/", "tmp/", "added/", "home/control.key=k")
+	c := write(r + "/ws")
+	c.ExtraDirs = []string{r + "/added", r + "/missing"}
+	c.TempDirs = []string{r + "/tmp"}
+	c.AllowWrite = []string{r + "/cache", r + "/ws/src/gen"}
+	c.DenyWrite = []string{r + "/ws/src", r + "/cache"}
+	c.DenyRead = []string{r + "/ws/secret"}
+	c.Private = []string{r + "/home"}
+	c.Secrets = []string{r + "/home/control.key", r + "/home/absent"}
+	p := mustPlan(t, c)
+	wantAccess(t, p, map[string]Access{
+		r + "/ws/a":                       AccessWrite,
+		r + "/ws/src/x":                   AccessRead,
+		r + "/ws/src/gen/x":               AccessWrite,
+		r + "/ws/secret":                  AccessHidden,
+		r + "/ws/.git/index":              AccessWrite,
+		r + "/ws/.git/config":             AccessRead,
+		r + "/ws/.git/hooks/pre-commit":   AccessRead,
+		r + "/ws/.onlybash/settings.json": AccessRead,
+		r + "/ws/.onlybash/worktrees/a/f": AccessWrite,
+		r + "/ws-other/a":                 AccessRead,
+		r + "/added/x":                    AccessWrite,
+		r + "/tmp/x":                      AccessWrite,
+		r + "/cache/x":                    AccessRead, // allowed and denied
+		r + "/home/control.key":           AccessHidden,
+		"/etc/hosts":                      AccessRead,
+	})
+	if _, err := os.Stat(r + "/added/.onlybash"); err != nil {
+		t.Errorf("a missing .onlybash was not created: %v", err)
+	}
+	if !contains(p.Pins, r+"/ws/.git") {
+		t.Errorf(".git is not pinned: %v", p.Pins)
+	}
+
+	c.Mode = ModeReadOnly
+	wantAccess(t, mustPlan(t, c), map[string]Access{
+		r + "/ws/a": AccessRead, r + "/ws/src/gen/x": AccessRead, r + "/added/x": AccessRead,
+		r + "/tmp/x": AccessWrite, r + "/ws/secret": AccessHidden,
+	})
+}
+
+// In read-only mode a project inside the temporary folder is read-only too,
+// also when it is that folder; the rest of the folder stays writable.
+func TestPlanReadOnlyProjectInTemp(t *testing.T) {
+	r := tree(t, "tmp/deep/ws/", "tmp/added/")
+	c := write(r + "/tmp/deep/ws")
+	c.Mode, c.TempDirs, c.ExtraDirs = ModeReadOnly, []string{r + "/tmp"}, []string{r + "/tmp/added"}
+	p := mustPlan(t, c)
+	wantAccess(t, p, map[string]Access{r + "/tmp/deep/ws/a": AccessRead, r + "/tmp/added/a": AccessRead, r + "/tmp/a": AccessWrite})
+	if !contains(p.Pins, r+"/tmp/deep") {
+		t.Errorf("a command could rename the folder above the project: %v", p.Pins)
+	}
+	c.Workspace, c.ExtraDirs = r+"/tmp", nil
+	wantAccess(t, mustPlan(t, c), map[string]Access{r + "/tmp/a": AccessRead})
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// S60-1: with the home folder as the workspace, OnlyBash's own folder, which
+// holds the setting that turns the sandbox on, is not writable.
+func TestPlanWorkspaceIsHome(t *testing.T) {
+	r := tree(t, "u/.onlybash/daemon/control.key=k", "u/.onlybash/settings.json={}")
+	c := write(r + "/u")
+	c.Private = []string{r + "/u/.onlybash", r + "/u/data/onlybash"}
+	c.Secrets = []string{r + "/u/.onlybash/daemon/control.key"}
+	p := mustPlan(t, c)
+	wantAccess(t, p, map[string]Access{
+		r + "/u/x":                            AccessWrite,
+		r + "/u/.onlybash/settings.json":      AccessRead,
+		r + "/u/.onlybash/daemon/control.key": AccessHidden,
+		r + "/u/data/onlybash/x":              AccessRead,
+	})
+	if !contains(p.Pins, r+"/u/data") {
+		t.Errorf("the folder above a protected one could be renamed: %v", p.Pins)
+	}
+	c.Backend = BackendLandlock
+	if _, err := c.Plan(); err == nil {
+		t.Error("landlock accepted OnlyBash's folder inside the workspace")
+	}
+}
+
+// S60-1: symbolic links are resolved, and one that a command could replace
+// is refused, because it would decide what the next command may write.
+func TestPlanSymlinks(t *testing.T) {
+	r := tree(t, "ws/", "real/cache/", "victim/", "keys/id=x")
+	symlink(t, r+"/real", r+"/outside-link")
+	c := write(r + "/ws")
+	c.AllowWrite = []string{r + "/outside-link/cache"}
+	wantAccess(t, mustPlan(t, c), map[string]Access{r + "/real/cache/x": AccessWrite, r + "/real/x": AccessRead})
+
+	symlink(t, r+"/victim", r+"/ws/link")
+	c.AllowWrite = []string{r + "/ws/link"}
+	if _, err := c.Plan(); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Errorf("allowWrite through a replaceable link: %v", err)
+	}
+	c = write(r + "/ws")
+	symlink(t, r+"/keys", r+"/ws/keys")
+	c.DenyRead = []string{r + "/ws/keys"}
+	if _, err := c.Plan(); err == nil {
+		t.Error("denyRead through a replaceable link was accepted")
+	}
+}
+
+func TestPlanRefusals(t *testing.T) {
+	r := tree(t, "ws/", "hidden/ws/", "file=x", "linked/", "gitlink/.git/HEAD=x", "gitlink/.git/config=")
+	symlink(t, r+"/victim", r+"/linked/.onlybash")
+	symlink(t, r+"/ws", r+"/gitlink/.git/hooks")
+	for name, tc := range map[string]struct {
+		change func(*Confinement)
+		want   string
+	}{
+		"unknown mode":        {func(c *Confinement) { c.Mode = "full" }, "mode"},
+		"whole disk":          {func(c *Confinement) { c.AllowWrite = []string{"/"} }, "whole file system"},
+		"missing workspace":   {func(c *Confinement) { c.Workspace = r + "/none" }, "workspace"},
+		"workspace is a file": {func(c *Confinement) { c.Workspace = r + "/file" }, "not a folder"},
+		"missing denyWrite":   {func(c *Confinement) { c.DenyWrite = []string{r + "/ws/.env"} }, "does not exist"},
+		"missing denyRead":    {func(c *Confinement) { c.DenyRead = []string{r + "/ws/.env"} }, "does not exist"},
+		"hidden workspace":    {func(c *Confinement) { c.Workspace = r + "/hidden/ws"; c.DenyRead = []string{r + "/hidden"} }, "denyRead"},
+		"relative path":       {func(c *Confinement) { c.AllowWrite = []string{"x"} }, "absolute"},
+		".onlybash is a link": {func(c *Confinement) { c.Workspace = r + "/linked" }, "symbolic link"},
+		"hooks is a link":     {func(c *Confinement) { c.Workspace = r + "/gitlink" }, "symbolic link"},
+		"landlock all":        {func(c *Confinement) { c.Backend = BackendLandlock; c.ProtectGit = ProtectGitAll }, "protectGit"},
+		"landlock denyWrite":  {func(c *Confinement) { c.Backend = BackendLandlock; c.DenyWrite = []string{r + "/file"} }, "denyWrite"},
+		"landlock denyRead":   {func(c *Confinement) { c.Backend = BackendLandlock; c.DenyRead = []string{r + "/file"} }, "denyRead"},
+		"landlock network":    {func(c *Confinement) { c.Backend = BackendLandlock; c.Network = true }, "network"},
+	} {
+		c := write(r + "/ws")
+		tc.change(&c)
+		if _, err := c.Plan(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one about %q", name, err, tc.want)
+		}
+	}
+	// Outside writable folders a missing path is no danger.
+	c := write(r + "/ws")
+	c.DenyRead = []string{r + "/no/.ssh"}
+	mustPlan(t, c)
+}
+
+// S60-1: a worktree's repository becomes writable, with the same protection,
+// only when it points back at the worktree: commands can edit the pointer.
+func TestPlanWorktree(t *testing.T) {
+	entries := []string{
+		"repo/.git/HEAD=x", "repo/.git/objects/", "repo/.git/config=", "repo/.git/hooks/",
+		"repo/.git/worktrees/a/gitdir=ROOT/wt/.git\n", "repo/.git/worktrees/a/commondir=../..\n",
+		"wt/.git=gitdir: ROOT/repo/.git/worktrees/a\n",
+		"other/.git=gitdir: ROOT/repo/.git/worktrees/a\n",
+		"sub/.git=gitdir: ROOT/repo/.git/modules/a\n", "repo/.git/modules/a/gitdir=ROOT/sub/.git\n",
+	}
+	r := tree(t, entries...)
+	wantAccess(t, mustPlan(t, write(r+"/wt")), map[string]Access{
+		r + "/repo/.git/objects/x":             AccessWrite,
+		r + "/repo/.git/config":                AccessRead,
+		r + "/repo/.git/hooks/x":               AccessRead,
+		r + "/repo/.git/worktrees/a/index":     AccessWrite,
+		r + "/repo/.git/worktrees/a/commondir": AccessRead,
+		r + "/repo/file":                       AccessRead,
+		r + "/wt/.git":                         AccessRead,
+	})
+	for _, ws := range []string{"/other", "/sub"} {
+		if a := mustPlan(t, write(r+ws)).Access(r + "/repo/.git/objects/x"); a != AccessRead {
+			t.Errorf("%s: a repository that does not point back is writable", ws)
+		}
+	}
+	c := write(r + "/wt")
+	c.ProtectGit = ProtectGitAll
+	if a := mustPlan(t, c).Access(r + "/repo/.git/objects/x"); a != AccessRead {
+		t.Error("protectGit all left the repository writable")
+	}
+}
+
+func TestUnenforced(t *testing.T) {
+	got := Unenforced(Policy{CPULimit: "2", MemoryLimit: "2g", PidsLimit: 5})
+	if len(got) != 4 || got[0].Name != "network" {
+		t.Errorf("got %v", got)
+	}
+	if got := Unenforced(Policy{Network: true}); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+}

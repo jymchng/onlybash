@@ -228,7 +228,7 @@ func (m model) agentLiveStatus() string {
 	if m.viewKey == "" || m.view == nil || m.view.replay == nil {
 		return ""
 	}
-	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil {
+	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil {
 		return ""
 	}
 	rm := m.view.replay.view(m)
