@@ -63,6 +63,7 @@ sentence that stands alone, because the prompt lists it.
 | `transcript` | view/append/replace/prune, what working memory is for |
 | `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees |
 | `ask_user_question` | when to ask and when not to, no "Other" option, "(Recommended)" first |
+| `mcp` | the three forms (list, schema, run), read a schema before first use; then the on-demand servers and their tool names, at most 4 KiB |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |
 | `structured_output` | only with `--json-schema`: deliver the result in the required format; the system prompt says so too |
 | `exit_plan_mode`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |
@@ -78,6 +79,7 @@ limits.
 | Goal check | `internal/runtime/goal.go` (`goalPrompt`) | strict yes/no judgement with a one-sentence reason |
 | Goal turns | `internal/tui/goal.go` | the first goal turn and each "not met yet" continuation |
 | Web page answer | `internal/runtime/tools_web.go` | the concise answer `web_fetch` returns |
+| Scoped instructions | `internal/memory/index.go` (`Index.Prompt`) | one line for each instruction file that is not loaded, at the end of the instructions |
 | Learned notes | `internal/runtime/tools_memory.go` (`autoMemoryPrompt`) | notes from earlier sessions, ranked below current instructions |
 | goal-max contract | `internal/workflow/goalflow/prompts.go` (`Contract`) | the stable part of every goal-max phase prompt (first, for prompt caching): phases move only on their tool, ask rather than guess, goal-list policy |
 | goal-max phases | `internal/workflow/goalflow/prompts.go` (`phasePrompt`, `reminder`) | each phase's `[goal-flow phase: <state>]` part (what it delivers, never how) and the retry reminders: "Continue the work…" after a working attempt, "You have not called …" after an idle one |

@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -163,7 +164,8 @@ type model struct {
 	autocompact *autocompactSheet // the /autocompact slider, when open
 	question    *questionSheet    // the agent's ask_user_question dialog
 	memoryPanel *memorySheet
-	skillsPanel *skillsSheet // the /skills panel, when open
+	indexer     *memory.Indexer // for /memory; made on first use
+	skillsPanel *skillsSheet    // the /skills panel, when open
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
@@ -1463,6 +1465,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.errorLine("could not stop the turn on the server: "+msg.err.Error()))
 		return m, nil
 	case compactDoneMsg:
+		m.addSessionCost(msg.res.CostUSD)
 		m.compacting = false
 		m.ctxPercent = 0
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
@@ -2063,7 +2066,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
-	case "model.reasoning_off":
+	case "model.reasoning_off", "budget.unpriced":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
@@ -2141,6 +2144,14 @@ func (m *model) readUsage(ev *core.Event) {
 	}
 	if c, ok := ev.Data["cost_usd"].(float64); ok {
 		m.cost = c
+	}
+}
+
+// addSessionCost adds a model call made outside a turn (/compact, a goal
+// check) to the session's cost; nil is a call without a known price.
+func (m *model) addSessionCost(usd *float64) {
+	if usd != nil {
+		m.sessCost += *usd
 	}
 }
 
@@ -2692,6 +2703,10 @@ func runPlain(ctx context.Context, opts Options) error {
 		return printJSON(ctx, opts, ref.TaskID, stream)
 	}
 
+	sessionID := opts.SessionID
+	if opts.PrintResult {
+		defer func() { reportShells(ctx, opts, sessionID) }()
+	}
 	start := time.Now()
 	var tools int
 	var names []string
@@ -2706,6 +2721,9 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			return nil
 		}
+		if sessionID == "" {
+			sessionID = ev.SessionID
+		}
 		switch ev.Type {
 		case "tool.start":
 			if opts.PrintResult {
@@ -2718,6 +2736,8 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
+		case "budget.unpriced":
+			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)

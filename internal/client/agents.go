@@ -511,6 +511,9 @@ type CompactResult struct {
 	TokensAfter  int    `json:"tokens_after"`
 	Entries      int    `json:"entries_before"`
 	Summary      string `json:"summary"`
+	Tokens       int64  `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // CompactSession summarises a session's transcript in place, so the next

@@ -371,17 +371,17 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- |
-| 055 keep and replay model reasoning | 1 | ⏳ | — | — | — | — |
+| 055 keep and replay model reasoning | 1 | 🔍 | `feat/harness-wave1` | — | — | — |
 | 058 command hooks | 1 | ⏳ | — | — | — | — |
 | 059 workspace snapshots and file rewind | 1 | ⏳ | — | — | — | — |
 | 060 os sandbox for the local executor | 1 | ⏳ | — | — | — | — |
-| 056 honest cost and tool call hygiene | 2 | ⏳ | — | — | — | — |
+| 056 honest cost and tool call hygiene | 2 | 🔍 | `feat/prd-056-cost` | — | — | — |
 | 061 sandbox escalation | 2 | ⏳ | — | — | — | — |
-| 062 interrupted tool call notice | 2 | ⏳ | — | — | — | — |
+| 062 interrupted tool call notice | 2 | 🔍 | `feat/harness-wave1` | — | — | — |
 | 064 executable goal checks | 2 | ⏳ | — | — | — | — |
 | 057 warm prefix compaction | 3 | ⏳ | — | — | — | — |
 | 063 scheduled prompts | 3 | ⏳ | — | — | — | — |
 | 065 background output notices and server wake | 3 | ⏳ | — | — | — | — |
 | 066 agent definition files | 3 | ⏳ | — | — | — | — |
-| 067 scoped instruction index | 4 | ⏳ | — | — | — | — |
-| 068 on demand mcp tools | 4 | ⏳ | — | — | — | — |
+| 067 scoped instruction index | 4 | 🔍 | `feat/prd-067-index` | — | — | — |
+| 068 on demand mcp tools | 4 | 🔍 | `feat/prd-068-mcp` | — | — | — |

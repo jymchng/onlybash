@@ -248,24 +248,6 @@ func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
 	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 
-// PricingFor is a model's price from settings: the provider's own
-// modelPricing, then the top-level table. ok is false when settings do not
-// price it (the provider's /models list may; see the server's catalog).
-func (c *Config) PricingFor(provider, modelID string) (model.Pricing, bool) {
-	st := c.Settings()
-	var tables []map[string]PriceSettings
-	if _, ps, ok := st.LookupProvider(firstNonEmpty(provider, c.Provider)); ok {
-		tables = append(tables, ps.ModelPricing)
-	}
-	tables = append(tables, st.ModelPricing)
-	for _, t := range tables {
-		if p, ok := t[modelID]; ok {
-			return model.Pricing{InputPerMTok: p.Input, OutputPerMTok: p.Output, CacheReadPerMTok: p.CacheRead, CacheWritePerMTok: p.CacheWrite}, true
-		}
-	}
-	return model.Pricing{}, false
-}
-
 // RunKeyHelper runs a credential helper command (apiKeyHelper, a remote
 // host's tokenHelper) and returns its trimmed output, cached for
 // ONLYBASH_API_KEY_HELPER_TTL_MS (default 5 minutes).

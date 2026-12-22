@@ -125,6 +125,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -160,6 +163,10 @@ type Settings struct {
 	// Prices a provider publishes in its /models list are used when a
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
+
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
 
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
@@ -268,14 +275,6 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
-}
-
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -480,6 +479,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
+	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
 	}
@@ -487,6 +489,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}

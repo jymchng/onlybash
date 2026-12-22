@@ -295,13 +295,8 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 }
 
 // toolInput is a call's arguments as a tool_use input: {} when they are not
-// JSON.
-func toolInput(args string) json.RawMessage {
-	if input := json.RawMessage(args); json.Valid(input) {
-		return input
-	}
-	return json.RawMessage(`{}`)
-}
+// a JSON object.
+func toolInput(args string) json.RawMessage { return json.RawMessage(objectArguments(args)) }
 
 // cacheControl is the breakpoint marker for this request, or nil when
 // caching is off.
@@ -345,7 +340,11 @@ func markMessageBreakpoints(out *anthropicRequest, cc *cacheControl) {
 
 func fromAnthropicResponse(in *anthropicResponse) *Response {
 	msg := Message{Role: RoleAssistant}
-	for _, part := range in.Content {
+	stop := in.StopReason
+	if stop == "model_context_window_exceeded" {
+		stop = StopMaxTokens // the reply was cut off just the same
+	}
+	for i, part := range in.Content {
 		switch part.Type {
 		case "text":
 			if msg.Content != "" {
@@ -356,6 +355,11 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 			args := "{}"
 			if len(part.Input) > 0 {
 				args = string(part.Input)
+			}
+			if stop == StopMaxTokens && i == len(in.Content)-1 && args == "{}" {
+				// Cut off before the first argument arrived: {} is the
+				// block's placeholder, not what the model wrote.
+				args = ""
 			}
 			msg.ToolCalls = append(msg.ToolCalls, ToolCall{ID: part.ID, Name: part.Name, Arguments: args})
 		}
@@ -368,7 +372,7 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 			CacheRead:    in.Usage.CacheReadTokens,
 			CacheWrite:   in.Usage.CacheCreationToken,
 		},
-		StopReason: in.StopReason,
+		StopReason: stop,
 		Model:      in.Model,
 	}
 }

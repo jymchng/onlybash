@@ -132,7 +132,9 @@ ending in `*`).
 
 Run usage is priced from settings `modelPricing` (per provider, then top
 level) or from the prices a provider publishes in `/models`; a model
-without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind.
+without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind
+(`budget.unpriced` says so). `cost_usd` covers every model call of the run,
+compactions and `web_fetch` answers included.
 
 ## Skills and MCP servers
 
@@ -162,6 +164,7 @@ GET /v1/mcp?project_dir=/home/me/app
     "state":"failed","error":"HTTP 401 unauthorized: …"}]}
 ```
 
+`tool_loading` is `on-demand` for a server so configured and absent otherwise.
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
 loads skills (`{"name": …, "file": …, "args": …}`).
@@ -175,7 +178,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. The result has `tokens` (what the call used) and `cost_usd` (absent when the model has no known price). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
@@ -279,7 +282,8 @@ mode or unknown provider is `400`.
 `POST /v1/sessions/{session_id}/goal/check` with `{"goal":"<condition>"}`
 asks the session agent's model, given the tail of the session transcript,
 whether the condition is met: `200 {"met":false,"reason":"No test run is
-shown.","tokens":812}`. The transcript is only read. The TUI calls it after
+shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
+model has no known price). The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
 until it is met.
 
@@ -509,7 +513,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `context.usage`, `tool.output`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`.
 
@@ -558,6 +562,20 @@ by an older version, by another provider or through the `transcript` tool),
 so thinking is turned off for these requests (a provider's `reasoning.off`
 setting). It is sent once per run. Reasoning itself is never in an event.
 
+`budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
+`model` has no known price, so its spend is not counted and the budget cannot
+end the run. It is sent once per run and model; the run goes on.
+
+`tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
+(tool and arguments) `count` times in a row. It is only sent at the counts in
+the `repeatCallNotice` setting (off by default), and the call's result then
+has `"repeat_notice": "identical call 3 in a row"`. A different call or a
+user message starts over; `shell_output` and `session_status` are not counted.
+
+A reply that reaches the output limit can end inside a tool call. That call
+does not run: its result is the error "the arguments for bash were cut off by
+the output limit; the call did not run". Whole calls in the same reply run.
+
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
@@ -587,6 +605,11 @@ to their width). For shell tools `tool.end` carries `summary` (the first
 stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
+
+A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
+tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
+inner arguments, and both events carry `"via": "mcp"`. The transcript keeps the
+call to `mcp`.
 
 Task metadata `allowed_tools` and `disallowed_tools` (one permission rule
 per line) are added to the settings' allow and deny rules for that task. A

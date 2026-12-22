@@ -11,10 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Security
+
+- **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
+- **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
+
 ### Added
 
 - **Goal checks** (PRD-064): a goal-max goal can carry a shell command (`onlybash goal-max check RUN N -- COMMAND`, `/goal-max check`, the API) and is then verified only if it exits 0, run under the session's own permissions. `--goal-max-goals` reads Markdown task lists (`- [ ] text`), with ``(check: `cmd`)``. An older OnlyBash drops checks when it saves a run, so its goals verify on the model's word again.
+- **On-demand MCP tools** (PRD-068): a server with `"toolLoading": "on-demand"` (`onlybash mcp add --tool-loading on-demand`) sends only its tools' names; the model lists, reads and runs them through one `mcp` tool. Permission rules, approvals and events see the real `mcp__server__tool` name.
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
+- **The model is told about tool calls a crash interrupted** (PRD-062): after the daemon was killed, the next turn of a conversation lists the calls that had started and are missing from it, as finished or of unknown outcome. `-p` names the background shells it leaves running (stderr, or `background_shells` in the JSON result), and `--no-session-persistence` now stops them.
+- **Scoped instruction index** (PRD-067): the system prompt lists nested `AGENTS.md`, `CLAUDE.md` and `ONLYBASH.md` files and `.onlybash/rules` and `.claude/rules` files, one line each with the paths they cover (at most 4 KiB), and the model reads those it needs. `/memory` lists them too. In a project that has such files the model now follows rules it did not see before, and its first request after the upgrade misses the prompt cache; `instructionIndex: false` turns the list off. Other projects' prompts are unchanged.
+- **Honest cost** (PRD-056): a run's cost now includes compactions and `web_fetch` answers, a fallback model is charged at its own price, `/compact` and goal checks report `cost_usd`, `modelPricing` takes `peak` rates by hour, and a dollar budget on a model without a price says so (`budget.unpriced`). Dollar and token budgets may therefore trip earlier. Opt-in `repeatCallNotice` marks identical tool calls in a row (`tool.repeated`).
 
 ### Changed
 
@@ -24,13 +33,8 @@ the GitHub release notes.
 
 ### Fixed
 
+- A tool call cut off by the output limit no longer runs with empty arguments (Anthropic format) and names the limit; malformed arguments in the history are sent as `{}` so they cannot make a provider refuse every later request (PRD-056).
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
-### Security
-
-- **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
-- **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
-### Fixed
-
 - `onlybash daemon ensure --help` started the daemon instead of printing help. In the test suite, which asks every command for help, that started copies of the test binary without end until the machine ran out of memory; a test binary started as a daemon now exits at once.
 
 ## [0.8.140] - 2026-12-22

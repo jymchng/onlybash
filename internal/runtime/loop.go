@@ -175,6 +175,9 @@ type runState struct {
 	contextTokens int
 	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
 	reasoningOff bool
+	spending     spending   // prices of this run's replies (metering.go)
+	reply        replyFacts // about the reply whose tool calls run now
+	repeat       repeatCounter
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
 }
@@ -239,12 +242,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
-	if len(cfg.MemoryFiles) > 0 {
+	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
+		index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), ws.Workspace)
 		if cfg.AutoMemory != nil {
 			limit -= min(limit/4, memory.MaxNotesBytes+256)
 		}
-		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit)
+		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit-len(index)) + index
+	}
+	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
+		return e.meteredComplete(ctx, &cfg, st, req)
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
@@ -340,6 +347,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
 			_ = e.compactRun(runCtx, st, CompactAuto)
+			if err := budgetBreach(st.meter, now()); err != nil {
+				e.failRun(st, err, "budget_exceeded")
+				return finalize(err)
+			}
 		}
 		system := e.systemPrompt(&cfg, st, now())
 		if cap := effectiveMaxInputBytes(exec); cap > 0 && len(system) > cap {
@@ -377,13 +388,21 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				"retry_after_ms": i.RetryAfter.Milliseconds(),
 			})
 		})
+		sentAt := now()
 		resp, err := completeCapped(modelCtx, cfg.Provider, &req, deltas)
 		if err != nil && isContextOverflow(err) && runCtx.Err() == nil {
 			// Too long for the model: compact once and retry the turn.
-			if cerr := e.compactRun(runCtx, st, CompactOverflow); cerr == nil {
+			cerr := e.compactRun(runCtx, st, CompactOverflow)
+			if berr := budgetBreach(st.meter, now()); berr != nil {
+				deltas.flush()
+				e.failRun(st, berr, "budget_exceeded")
+				return finalize(berr)
+			}
+			if cerr == nil {
 				req.System = e.systemPrompt(&cfg, st, now())
 				req.Messages = e.requestMessages(&cfg, st, now())
 				deltas.restart()
+				sentAt = now()
 				resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas)
 			}
 		}
@@ -397,6 +416,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				e.emit(&cfg, "model.fallback", map[string]any{"from": req.Model, "to": fb, "error": err.Error(), "turn": st.turn})
 				req.Model = fb
 				deltas.restart()
+				sentAt = now()
 				if resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
 					break
 				}
@@ -424,7 +444,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
 		}
 
-		if err := st.meter.Add(resp.Usage, cfg.Pricing, now()); err != nil {
+		if err := e.charge(&cfg, st, req.Model, sentAt, resp.Usage); err != nil {
 			e.failRun(st, err, "budget_exceeded")
 			return finalize(err)
 		}
@@ -491,6 +511,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// The user wrote while this last call ran: answer that before
 			// finishing, rather than leave it for another turn.
 			if msgs := cfg.Shells.CloseInbox(cfg.Session.ID); len(msgs) > 0 {
+				st.repeat.reset()
 				e.deliverUserMessages(&cfg, tr, msgs)
 				continue
 			}
@@ -506,6 +527,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(nil)
 		}
 
+		st.reply = st.readReply(resp)
 		toolErrored := false
 		finished := false
 		stopTurn := false
@@ -603,6 +625,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code.
 			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID); len(msgs) > 0 {
+				st.repeat.reset()
 				e.deliverUserMessages(&cfg, tr, msgs)
 			}
 		}
@@ -780,6 +803,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 	text := BuildTurnContext(PromptContext{
 		Todos:          st.ws.Todos(),
 		Budget:         st.meter.Snapshot(now),
+		SpendUnknown:   st.spendUnmeasured(cfg),
 		PermissionMode: effectiveMode(cfg),
 	})
 	return st.notes.apply(st.tr, msgs, text)
@@ -1083,6 +1107,11 @@ func resultSummary(tool string, out toolResult) string {
 			return "Read " + f
 		}
 		return "Successfully loaded skill"
+	case mcpToolName:
+		if n, ok := out.Data["count"].(int); ok {
+			return fmt.Sprintf("Listed %d %s", n, pluralWord(n, "tool", "tools"))
+		}
+		return "Read the tool's schema"
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		// As Claude Code: the tool's own output, first line.
@@ -1195,6 +1224,11 @@ func commandPreview(tool, rawArgs string) string {
 	if strings.HasPrefix(tool, "mcp__") {
 		return argsPreview(args)
 	}
+	if tool == mcpToolName {
+		server, _ := args["server"].(string)
+		name, _ := args["tool"].(string)
+		return firstLine(strings.TrimSpace(server+" "+name), 400)
+	}
 	if tool == "skill" {
 		if n, _ := args["name"].(string); n != "" {
 			return n
@@ -1251,7 +1285,7 @@ func agentModel(cfg *Config) string {
 // compactRun compacts the run's transcript and reports it as events.
 func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger CompactTrigger) error {
 	e.emit(st.cfg, "context.compacting", map[string]any{"trigger": string(trigger), "context_tokens": st.contextTokens})
-	res, err := Compact(ctx, st.cfg.Provider, agentModel(st.cfg), st.tr, trigger, "")
+	res, err := Compact(ctx, st.cfg.complete, agentModel(st.cfg), st.tr, trigger, "")
 	if err != nil {
 		e.emit(st.cfg, "context.compact_failed", map[string]any{"trigger": string(trigger), "error": err.Error()})
 		return err
@@ -1421,17 +1455,29 @@ func humanBytes(n int) string {
 // runToolCall runs one tool call: tool.start, the tool, tool.end. It
 // returns the result and its transcript payload.
 func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState, call model.ToolCall) (toolResult, string) {
-	e.emit(cfg, "tool.start", map[string]any{
+	// From here on call is the tool that runs: a call through mcp has become
+	// mcp__server__tool with the inner arguments (PRD-068). The transcript
+	// keeps the call as the model wrote it.
+	call, via := st.tools.resolveMCP(call)
+	startData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
 		"name":         call.Name,
 		"command":      commandPreview(call.Name, call.Arguments),
 		"arguments":    call.Arguments,
 		"turn":         st.turn,
-	})
+	}
+	if via != "" {
+		startData["via"] = via
+	}
+	e.emit(cfg, "tool.start", startData)
 	toolStart := e.now(cfg)
-	out := st.tools.dispatch(ctx, call)
+	out := st.tools.dispatch(ctx, call, st.reply.cutOff)
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	if n := st.reply.repeats[call.ID]; n > 0 {
+		payload = withRepeatNotice(payload, n)
+		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
+	}
 	endData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
@@ -1445,6 +1491,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		// A short, line-numbered preview powers the reference's ⎿ block
 		// under Write/Edit results. Bounded so the event stays small.
 		"preview": resultPreview(call.Name, call.Arguments, out),
+	}
+	if via != "" {
+		endData["via"] = via
 	}
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v
