@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Security
+
+- **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
+- **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
+
 ### Added
 
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
@@ -25,12 +30,6 @@ the GitHub release notes.
 ### Fixed
 
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
-### Security
-
-- **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
-- **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
-### Fixed
-
 - `onlybash daemon ensure --help` started the daemon instead of printing help. In the test suite, which asks every command for help, that started copies of the test binary without end until the machine ran out of memory; a test binary started as a daemon now exits at once.
 
 ## [0.8.140] - 2026-12-22
