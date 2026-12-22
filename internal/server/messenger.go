@@ -341,7 +341,7 @@ func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text,
 	meta := map[string]string{"message_from": from}
 	exec := ag.Execution
 	if r.last != nil {
-		for _, k := range []string{ProjectDirKey, "description", "delegated", "worktree", "worktree_branch"} {
+		for _, k := range []string{ProjectDirKey, SettingsDirKey, "description", "delegated", "worktree", "worktree_branch"} {
 			if v := r.last.Metadata[k]; v != "" {
 				meta[k] = v
 			}
