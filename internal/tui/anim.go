@@ -30,7 +30,6 @@ var WorkingVerbs = []string{
 // WorkingTips rotate under the spinner while a turn runs.
 var WorkingTips = []string{
 	`Tip: Say "fan out subagents" to run work in parallel`,
-	`Tip: /loop runs a prompt on repeat, like checking a deploy or a PR`,
 	"Tip: Press shift+tab to cycle autonomy modes",
 	"Tip: Press esc to interrupt the current turn",
 	"Tip: Ask for a plan first in guided mode to steer smaller models",

@@ -14,6 +14,11 @@ the GitHub release notes.
 ### Changed
 
 - `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).
+- Study of six other harnesses (DeepSeek Harness, Claude Code, Codex, Agnes Code, Kiro, Qoder) under `research/`, and PRDs 054–068 drawn from it (P159).
+
+### Fixed
+
+- The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
 
 ## [0.8.140] - 2026-12-22
 
