@@ -11,6 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Shell output capture** (PRD-046, P156): the live shell log is a ring buffer (10 MiB of output: 9.1 s and 5.46 GB → 4.0 ms and 2.09 MB); bash results keep the beginning and the end of long output, and output that outgrew the result is kept whole in `tool-output/<shell>.log`, named by `output_path` and readable with `read`.
+- **Parallel read-only tool calls** (PRD-047, P156): adjacent calls that only read and need no approval (`read`, `web_fetch`, `web_search`, read-only `bash`) run together, up to `ONLYBASH_TOOL_CONCURRENCY`; other calls are barriers and results stay in call order.
+- **Live command output** (PRD-048, P156): `tool.output` events carry a running command's newest lines, drawn under its row in the TUI; `GET /v1/shells/{id}?offset=` returns only new output and the Background page follows shells by offset.
+
 ## [0.8.138] - 2026-12-22
 
 ### Added
@@ -20,9 +26,6 @@ the GitHub release notes.
 
 ### Changed
 
-- **Shell output capture** (PRD-046, P156): the live shell log is a ring buffer (10 MiB of output: 9.1 s and 5.46 GB → 4.0 ms and 2.09 MB); bash results keep the beginning and the end of long output, and output that outgrew the result is kept whole in `tool-output/<shell>.log`, named by `output_path` and readable with `read`.
-- **Parallel read-only tool calls** (PRD-047, P156): adjacent calls that only read and need no approval (`read`, `web_fetch`, `web_search`, read-only `bash`) run together, up to `ONLYBASH_TOOL_CONCURRENCY`; other calls are barriers and results stay in call order.
-- **Live command output** (PRD-048, P156): `tool.output` events carry a running command's newest lines, drawn under its row in the TUI; `GET /v1/shells/{id}?offset=` returns only new output and the Background page follows shells by offset.
 
 - **Cache-stable system prompt** (PRD-044, P156): the permission mode, todo list and remaining budget moved out of the system prompt into a `<system-reminder>` turn context on the newest message, sent when it changes and repeated on the message that carried it, so every request's prefix is read back from the provider's prompt cache; `/usage` shows the share of prompt tokens read from cache.
 - **Rate-limit-aware retries** (PRD-045, P156): refused model requests (429, 408, 5xx, 529) and failed connections are retried up to 10 times with 1–32 s jittered backoff honouring `Retry-After` and rate-limit reset headers, bounded by `ONLYBASH_MAX_RETRY_WAIT_MS`; each wait emits `model.retry`, shown as a countdown in the TUI and on `onlybash run`'s stderr.
