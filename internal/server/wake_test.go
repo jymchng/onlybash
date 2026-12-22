@@ -484,7 +484,7 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		switch last := lastMessage(req); {
 		case last == "start it":
-			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; : > "+filepath.ToSlash(gate)+".done; sleep 600",
+			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; touch "+filepath.ToSlash(gate)+".done; sleep 600",
 				map[string]any{"run_in_background": true, "notify_on": "^ready$"}), nil
 		case strings.Contains(last, core.WakeOutputInput):
 			got.Store(last)
