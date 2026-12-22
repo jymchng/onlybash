@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- `onlybash daemon ensure --help` started the daemon instead of printing help. In the test suite, which asks every command for help, that started copies of the test binary without end until the machine ran out of memory; a test binary started as a daemon now exits at once.
+
 ## [0.8.140] - 2026-12-22
 
 ### Added
