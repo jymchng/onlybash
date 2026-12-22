@@ -1557,6 +1557,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v
 	}
+	if out.Data["unsandboxed"] == true {
+		endData["unsandboxed"] = true
+	}
 	e.emit(cfg, "tool.end", endData)
 	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
 	return out, withHookNotes(payload, notes)

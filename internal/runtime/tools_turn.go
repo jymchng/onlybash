@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -143,7 +144,16 @@ func (e *EngineImpl) commandRunner(cfg *Config, ws *Workspace) CommandRunner {
 			return CommandResult{NotRun: "a PreToolUse hook changed the command"}
 		}
 		networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
-		if r := e.permit(ctx, cfg, permExec, "bash", command, commandSensitive(command, networkAllowed, ws.Workspace)); r != nil {
+		var readOnly bool
+		var r *toolResult
+		if effectiveMode(cfg) == core.PermPlan {
+			// Not in a read-only sandbox instead: a check that could not
+			// write its build cache would count as failed.
+			r = e.permit(ctx, cfg, permExec, "bash", command, commandSensitive(command, networkAllowed, ws.Workspace))
+		} else {
+			readOnly, r = e.permitCommand(ctx, cfg, command, networkAllowed, ws)
+		}
+		if r != nil {
 			why, _ := r.Data["error"].(string)
 			if why == "" {
 				why = "permission was refused"
@@ -151,7 +161,7 @@ func (e *EngineImpl) commandRunner(cfg *Config, ws *Workspace) CommandRunner {
 			return CommandResult{NotRun: why}
 		}
 		tail := &tailWriter{max: commandTailBytes}
-		res, err := cfg.Executor.Exec(ctx, sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, Output: tail})
+		res, err := cfg.Executor.Exec(ctx, sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, Output: tail, ReadOnly: readOnly})
 		out := CommandResult{Output: tail.String()}
 		if res != nil {
 			out.ExitCode, out.Duration = res.ExitCode, res.Duration

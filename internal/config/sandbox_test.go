@@ -133,12 +133,60 @@ func TestSandboxManaged(t *testing.T) {
 	}
 }
 
+// PRD-061: a managed value cannot be loosened, a project's does not count,
+// and neither does a project file's BashUnsandboxed allow rule.
+func TestSandboxEscalationSettings(t *testing.T) {
+	for name, tc := range map[string]struct {
+		user, managed  string
+		unsandboxed, a bool
+	}{
+		"defaults":          {``, ``, true, false},
+		"user":              {`,"allowUnsandboxed":false,"autoAllow":true`, ``, false, true},
+		"managed forbids":   {`,"allowUnsandboxed":true,"autoAllow":true`, `,"allowUnsandboxed":false,"autoAllow":false`, false, false},
+		"managed allows":    {``, `,"allowUnsandboxed":true,"autoAllow":true`, true, true},
+		"user stays strict": {`,"allowUnsandboxed":false,"autoAllow":false`, `,"allowUnsandboxed":true,"autoAllow":true`, false, false},
+	} {
+		sandboxFiles(t, `{"sandbox":{"mode":"workspace-write"`+tc.user+`}}`, `{"sandbox":{"mode":"workspace-write","autoAllow":true}}`,
+			`{"sandbox":{"mode":"workspace-write"`+tc.managed+`}}`)
+		s, err := SandboxSetting()
+		if err != nil || s.UnsandboxedAllowed() != tc.unsandboxed || s.AutoAllowed() != tc.a {
+			t.Errorf("%s: %+v %v", name, s, err)
+		}
+	}
+	rules := `{"permissions":{"allow":["BashUnsandboxed(git push *)","BashUnsandboxed","Bash(ls)"]}}`
+	sandboxFiles(t, "", "", "")
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, ProjectDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{LocalSettingsFile, SettingsFile} {
+		if err := os.WriteFile(filepath.Join(project, ProjectDir, f), []byte(rules), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := TaskPermissions(project, nil).Allow; len(got) != 1 || got[0] != "Bash(ls)" {
+		t.Errorf("a project file's rules: %q", got)
+	}
+	if got := PermissionRules(project, nil); len(got) != 1 {
+		t.Errorf("listed: %+v", got)
+	}
+	if err := os.WriteFile(SettingsPath(), []byte(rules), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := TaskPermissions(project, nil).Allow; len(got) != 3 {
+		t.Errorf("the user's rules: %q", got)
+	}
+}
+
 func TestSandboxConfigSet(t *testing.T) {
 	sandboxFiles(t, "", "", "")
 	if err := SetSetting("sandbox.mode", "workspace-write"); err != nil {
 		t.Fatal(err)
 	}
 	if err := SetSetting("sandbox.filesystem.denyRead", `["~/.ssh"]`); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetSetting("sandbox.autoAllow", "true"); err != nil {
 		t.Fatal(err)
 	}
 	if err := SetSetting("sandbox.mode", "strict"); err == nil {

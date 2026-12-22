@@ -37,14 +37,18 @@ const shellLogLimit = 1 << 20
 
 // ShellInfo is a shell's public state.
 type ShellInfo struct {
-	ID          string     `json:"id"`
-	SessionID   string     `json:"session_id"`
-	TaskID      string     `json:"task_id"`
-	ToolCallID  string     `json:"tool_call_id,omitempty"`
-	Command     string     `json:"command"`
-	Description string     `json:"description,omitempty"`
-	State       string     `json:"state"`
-	Background  bool       `json:"background"` // false while a turn waits on it
+	ID          string `json:"id"`
+	SessionID   string `json:"session_id"`
+	TaskID      string `json:"task_id"`
+	ToolCallID  string `json:"tool_call_id,omitempty"`
+	Command     string `json:"command"`
+	Description string `json:"description,omitempty"`
+	State       string `json:"state"`
+	Background  bool   `json:"background"` // false while a turn waits on it
+	// Unsandboxed: approved to run outside the sandbox (PRD-061). ReadOnly:
+	// confined to a read-only one.
+	Unsandboxed bool       `json:"unsandboxed,omitempty"`
+	ReadOnly    bool       `json:"-"`
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
@@ -293,7 +297,8 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 	req.Background = false
 	sh := &shell{
 		info: ShellInfo{ID: id, SessionID: sessionID, TaskID: taskID, ToolCallID: callID, Command: req.Command,
-			Description: description, State: ShellRunning, Background: background, StartedAt: time.Now().UTC()},
+			Description: description, State: ShellRunning, Background: background, StartedAt: time.Now().UTC(),
+			Unsandboxed: req.Unsandboxed, ReadOnly: req.ReadOnly},
 		log: log, cancel: cancel, done: make(chan struct{}), promoted: make(chan struct{}),
 	}
 	if background {

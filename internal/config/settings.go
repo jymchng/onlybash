@@ -1044,7 +1044,11 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 			}
 		}
 		if use(SourceLocal) {
-			full(read(filepath.Join(dir, LocalSettingsFile)))
+			p := read(filepath.Join(dir, LocalSettingsFile))
+			if p != nil {
+				p.Allow = withoutUnsandboxed(p.Allow)
+			}
+			full(p)
 		}
 	}
 	full(read(ManagedSettingsPath()))

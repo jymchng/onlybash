@@ -291,6 +291,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
+		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
@@ -973,7 +974,7 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,
-			Action:      "ask_user_question",
+			Action:      firstNonEmpty(questions[0].Action, "ask_user_question"),
 			Detail:      questions[0].Question,
 			Kind:        core.ApprovalKindQuestion,
 			Questions:   questions,

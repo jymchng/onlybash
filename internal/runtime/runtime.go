@@ -151,6 +151,8 @@ type Config struct {
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool
+	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
+	Sandbox *SandboxInfo
 
 	Execution core.ExecutionConfig
 

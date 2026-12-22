@@ -10,6 +10,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -53,6 +54,11 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 	case "web_search":
 		return !e.wouldAsk(cfg, permWeb, "web_search", str("query"), false)
 	case "bash":
+		for k := range args {
+			if strings.EqualFold(k, "unsandboxed") {
+				return false
+			}
+		}
 		cmd := str("command")
 		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd) {
 			return false

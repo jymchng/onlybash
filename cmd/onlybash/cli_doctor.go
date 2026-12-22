@@ -113,6 +113,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		} else {
 			fmt.Fprintln(stdout, "- Test: commands are confined")
 		}
+		if st.Sandbox.AutoAllowed() && backend == sandbox.BackendLandlock {
+			fmt.Fprintln(stdout, "- Limit: sandbox.autoAllow is ignored with the landlock backend, which does not protect .onlybash and .git/hooks")
+		}
 		if abi < 6 {
 			fmt.Fprintln(stdout, "- Limit: commands can signal your other processes (needs Landlock ABI 6, Linux 6.12)")
 		}

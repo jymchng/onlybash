@@ -529,6 +529,9 @@ type Question struct {
 	// prompt and exit_plan_mode's approval, which clients draw as Claude
 	// Code does.
 	Kind string `json:"kind,omitempty"`
+	// Action names what a permission prompt is about when that is more than
+	// the tool's usual use: "bash_unsandboxed" (PRD-061).
+	Action string `json:"action,omitempty"`
 }
 
 // Question kinds.

@@ -2055,6 +2055,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if summary != "" {
 			detail := append(anyStrings(ev.Data["preview"]), anyStrings(ev.Data["output"])...)
 			more, _ := ev.Data["more"].(float64)
+			if ev.Data["unsandboxed"] == true {
+				summary = outsideNote(true, "") + " · " + summary
+			}
 			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)

@@ -19,6 +19,7 @@ type Shell struct {
 	Description string     `json:"description,omitempty"`
 	State       string     `json:"state"` // running | completed | failed | killed
 	Background  bool       `json:"background"`
+	Unsandboxed bool       `json:"unsandboxed,omitempty"` // approved to run outside the sandbox
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`

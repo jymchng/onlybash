@@ -32,6 +32,12 @@ type ExecRequest struct {
 	// Output, when set, also receives stdout and stderr as they are written
 	// (a background shell's live log). The result still carries both.
 	Output io.Writer
+	// Unsandboxed runs the command as the plain local executor does. Only
+	// for a command a person approved to leave the sandbox (PRD-061).
+	Unsandboxed bool
+	// ReadOnly confines the command to a read-only sandbox without network,
+	// whatever the executor's own mode. Without a sandbox it is an error.
+	ReadOnly bool
 }
 
 // ExecResult is the outcome of a command.

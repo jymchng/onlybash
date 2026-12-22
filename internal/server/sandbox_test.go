@@ -19,6 +19,19 @@ import (
 // given and returns it with the project folder and each tool's outcome.
 func sandboxRun(t *testing.T, settings string, helper []string, change func(*core.Agent, *core.Task), calls ...model.ToolCall) (*core.Task, string, []string) {
 	t.Helper()
+	srv, task, project := sandboxTask(t, settings, helper, change, calls...)
+	done := waitTask(t, srv, task.ID)
+	srv.executor.flushEvents(task.ID)
+	var results []string
+	for _, ev := range taskEvents(t, srv, task.ID, "tool.end") {
+		results = append(results, toJSON(ev.Data))
+	}
+	return done, project, results
+}
+
+// sandboxTask starts sandboxRun's task and does not wait for it.
+func sandboxTask(t *testing.T, settings string, helper []string, change func(*core.Agent, *core.Task), calls ...model.ToolCall) (*Server, *core.Task, string) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("ONLYBASH_HOME", home)
 	t.Setenv("ONLYBASH_SANDBOX_NETWORK", "")
@@ -65,13 +78,7 @@ func sandboxRun(t *testing.T, settings string, helper []string, change func(*cor
 	if err := srv.executor.Run(ctx, task.ID); err != nil {
 		t.Fatal(err)
 	}
-	done := waitTask(t, srv, task.ID)
-	srv.executor.flushEvents(task.ID)
-	var results []string
-	for _, ev := range taskEvents(t, srv, task.ID, "tool.end") {
-		results = append(results, toJSON(ev.Data))
-	}
-	return done, project, results
+	return srv, task, project
 }
 
 func bash(command string) model.ToolCall {

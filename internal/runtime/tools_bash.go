@@ -26,7 +26,7 @@ type bashArgs struct {
 
 func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 	def := defaultTimeout(cfg)
-	return tool{
+	t := tool{
 		schema: model.ToolSchema{
 			Name:        "bash",
 			Description: bashDescription,
@@ -48,8 +48,12 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			},
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
-			var args bashArgs
-			if err := decodeArgs(raw, &args); err != nil {
+			var args unsandboxedArgs
+			dst := any(&args)
+			if cfg.Sandbox == nil {
+				dst = &args.bashArgs // the other arguments do not exist
+			}
+			if err := decodeArgs(raw, dst); err != nil {
 				return errorResult("%v", err)
 			}
 			if args.Command == "" {
@@ -68,8 +72,22 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 				timeout = limit // the most the model may ask for (Claude Code's variable)
 			}
-			if r := e.permit(ctx, cfg, permExec, "bash", args.Command, commandSensitive(args.Command, networkAllowed(cfg), ws.Workspace)); r != nil {
-				return *r
+			var readOnly bool
+			var refused *toolResult
+			if args.Unsandboxed {
+				why := cleanJustification(args.Justification)
+				if why == "" {
+					return errorResult("justification is required with unsandboxed: say in one sentence why the command needs to run outside the sandbox")
+				}
+				if n := len([]rune(why)); n > maxJustification {
+					return errorResult("justification must be at most %d characters, got %d", maxJustification, n)
+				}
+				refused = e.permitUnsandboxed(ctx, cfg, args.Command, why)
+			} else {
+				readOnly, refused = e.permitCommand(ctx, cfg, args.Command, networkAllowed(cfg), ws)
+			}
+			if refused != nil {
+				return *refused
 			}
 			background := (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
 			maxOut := int64(e.toolOutputBudget(cfg) * 4)
@@ -77,14 +95,18 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 				maxOut = int64(n)
 			}
 			req := sandbox.ExecRequest{
-				Command:    shellCommand(args.Command),
-				Dir:        ws.Workspace,
-				Timeout:    timeout,
-				MaxOutput:  maxOut,
-				Background: background,
+				Command:     shellCommand(args.Command),
+				Dir:         ws.Workspace,
+				Timeout:     timeout,
+				MaxOutput:   maxOut,
+				Background:  background,
+				Unsandboxed: args.Unsandboxed, // approved above
+				ReadOnly:    readOnly,
 			}
 			if cfg.Shells != nil {
-				return e.runShell(ctx, cfg, req, args.Description, background, timeout, toolOutputDir(ws))
+				r := e.runShell(ctx, cfg, req, args.Description, background, timeout, toolOutputDir(ws))
+				noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+				return r
 			}
 			res, err := cfg.Executor.Exec(ctx, req)
 			if err != nil {
@@ -99,9 +121,13 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if res == nil {
 				res = &sandbox.ExecResult{}
 			}
-			return bashResult(res, e.toolOutputBudget(cfg))
+			r := bashResult(res, e.toolOutputBudget(cfg))
+			noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+			return r
 		},
 	}
+	addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
+	return t
 }
 
 func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
@@ -303,7 +329,9 @@ func shellOutputTool(cfg *Config) tool {
 			if omitted > 0 || info.Truncated {
 				data["output_truncated"] = true
 			}
-			return toolResult{Data: data}
+			r := toolResult{Data: data}
+			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)
+			return r
 		},
 	}
 }

@@ -219,6 +219,8 @@ settings:
   repeatCallNotice[].
   sandbox.$comment[]
   sandbox.$comment[].
+  sandbox.allowUnsandboxed
+  sandbox.autoAllow
   sandbox.backend
   sandbox.filesystem.allowWrite[]
   sandbox.filesystem.allowWrite[].
