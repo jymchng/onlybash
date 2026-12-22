@@ -599,8 +599,11 @@ servers for the task, scope `dynamic`, replacing same-named ones;
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
 `local`) limits which settings files supply the task's permission settings.
-The daemon reads project settings from the task's `project_dir`, not from
-its own working directory.
+The daemon reads project settings from the task's `settings_dir`, else its
+`project_dir`, never from its own working directory. The server sets
+`settings_dir` when it makes a worktree: the run works in the worktree under
+the permission rules of the project it came from, whose untracked
+`settings.local.json` is not in the worktree. Later turns there keep it.
 
 Task metadata `permission_prompt_tool` names an MCP tool that decides
 permission prompts for the task (Claude Code's contract: input
@@ -838,7 +841,7 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   `permission_mode` sets the first turn's `execution.permission_mode`;
   `effort` goes in the task metadata.
 * `isolation: worktree` adds a git worktree of `project_dir` and runs there
-  (metadata `worktree`, `worktree_branch`).
+  (metadata `worktree`, `worktree_branch`, `settings_dir`).
 * The task has **no `parent_task_id`**: the spawned session is its own
   conversation (its model requests carry its own session id). Lineage is
   the session's `spawned_by {session_id, task_id, tool_call_id, at,

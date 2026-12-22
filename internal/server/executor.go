@@ -150,6 +150,7 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
 	started := core.Now()
+	e.inheritSettingsDir(ctx, task)
 	if depth == 0 && s.workflows != nil {
 		// A workflow phase (or a person's prompt that carried its tools)
 		// ends here, whatever the outcome (PRD-018).
@@ -987,15 +988,13 @@ func permissionRules(task *core.Task) *runtime.PermissionRules {
 }
 
 // taskPermissionSettings reads the permission settings for the task's own
-// project folder (not the daemon's working directory), limited to the
+// settings folder (see settingsDir; not the daemon's working directory), limited to the
 // sources in metadata setting_sources (--setting-sources).
 func taskPermissionSettings(task *core.Task) *config.PermissionSettings {
 	dir := ""
 	var sources []string
 	if task != nil {
-		if d := task.Metadata[ProjectDirKey]; filepath.IsAbs(d) {
-			dir = d
-		}
+		dir = settingsDir(task)
 		for _, s := range strings.Split(task.Metadata["setting_sources"], ",") {
 			if s = strings.TrimSpace(s); s != "" {
 				sources = append(sources, s)

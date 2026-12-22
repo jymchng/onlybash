@@ -30,6 +30,7 @@ the GitHub release notes.
 ### Fixed
 
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
+- **Subagents and sessions in a worktree keep the project's own permission rules.** Their rules were read from the new worktree, where an untracked `.onlybash/settings.local.json` does not exist, so its deny rules did not apply. Task metadata `settings_dir` now names the project the worktree came from (PRD-058).
 - `onlybash daemon ensure --help` started the daemon instead of printing help. In the test suite, which asks every command for help, that started copies of the test binary without end until the machine ran out of memory; a test binary started as a daemon now exits at once.
 
 ## [0.8.140] - 2026-12-22
