@@ -161,6 +161,10 @@ func workflowErr(err error) error {
 }
 
 func (w workflowService) Start(ctx context.Context, sessionID string, req api.StartWorkflowRequest) (*core.WorkflowRun, error) {
+	if cfg := w.s.Config; cfg != nil && cfg.GoalFlow.Disabled {
+		// ONLYBASH_DISABLE_GOAL_FLOW: existing runs stay readable (PRD-026).
+		return nil, api.NewError(http.StatusForbidden, "goal_flow_disabled", "goal-max is disabled on this server (ONLYBASH_DISABLE_GOAL_FLOW)")
+	}
 	if _, err := w.s.Store.GetSession(ctx, sessionID); err != nil {
 		return nil, err
 	}
@@ -174,7 +178,15 @@ func (w workflowService) Start(ctx context.Context, sessionID string, req api.St
 	if !active {
 		w.s.modes.ClearCeilingOverride(sessionID)
 	}
-	run, err := w.s.workflows.Start(ctx, sessionID, req.Workflow, req.Intent, workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals, Settings: req.Settings})
+	opts := workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals, Settings: req.Settings}
+	if cfg := w.s.Config; cfg != nil {
+		// Settings goalFlow (PRD-026).
+		gf := cfg.GoalFlow
+		opts.SkipClarify = opts.SkipClarify || gf.SkipClarify
+		opts.MaxPhaseAttempts, opts.Models = gf.MaxPhaseAttempts, gf.Models
+		opts.Limits = workflow.GoalLimits{MaxGoals: gf.MaxGoals, MaxGoalText: gf.MaxGoalTextChars, MaxReason: gf.MaxReasonChars, MaxReceipts: gf.MaxReceipts}
+	}
+	run, err := w.s.workflows.Start(ctx, sessionID, req.Workflow, req.Intent, opts)
 	var merr *goalflow.MutationError
 	if errors.As(err, &merr) {
 		return nil, api.NewError(http.StatusBadRequest, merr.Code, merr.Msg)

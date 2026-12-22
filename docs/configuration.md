@@ -87,6 +87,12 @@ a provider and in `permissions`: it is ignored.
   "apiToken": "",                     // bearer token for "server"
   "daemonIdleMinutes": 60,            // daemon exits after this long unused (-1 = never)
   "daemonAutoUpgrade": "idle",        // a client with another build: idle (replace the daemon), prompt (say so) or off
+  "goalFlow": {                       // goal-max (PRD-026); `onlybash config check` reports bad values
+    "models": {"implement_goal": "big-model", "verify_goal": "small-model"}, // a model per phase (clarify, decide_goals, implement_goal, verify_goal, summarize); must be in availableModels when that is set
+    "maxPhaseAttempts": 5,            // idle turns a phase may take before it gives up (at most 20; turns that worked get three times this)
+    "skipClarify": false,             // start every run at decide_goals
+    "limits": {"maxGoals": 1000, "maxGoalTextChars": 4096, "maxReasonChars": 2048, "maxReceipts": 128} // ceilings 10000, 65536, 16384, 1024
+  },
   "agentRetentionDays": 7,           // delete unreferenced auto-created agents after this many days (-1 = never, 0 = as soon as unreferenced)
   "maxOutputTokens": 128000,          // cap on each model reply
   "promptCaching": true,              // send prompt-caching hints to providers
@@ -507,8 +513,15 @@ talk to **one daemon per user**, as Claude Code's do:
   otherwise it asks the daemon to exit once idle (`POST
   /v1/runtime/handover`) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
-  prints the notice; `"off"` does neither. `onlybash restart` switches at
-  once.
+  prints the notice; `"off"` does neither. `onlybash restart`, or
+  `/restart-daemon` in the TUI, switches at once.
+- While a handover drains, the daemon refuses new tasks and goal-max runs
+  with `503 daemon_handover`; daemon clients wait, reconnect (starting the
+  newer daemon once the old one has exited) and retry, so a prompt typed
+  meanwhile is sent to the new daemon. `ONLYBASH_HANDOVER_MAX_WAIT`
+  (default `30m`, `0` for none) bounds the drain: past it, a daemon running
+  only background shells exits anyway, and one with running tasks stops
+  draining and keeps serving.
 
 ```sh
 onlybash status     # pid, version, URL, uptime, who started it

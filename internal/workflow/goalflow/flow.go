@@ -57,6 +57,11 @@ type Context struct {
 	Summary            string       `json:"summary,omitempty"`
 	FilesAffected      []string     `json:"files_affected,omitempty"`
 	FailReason         string       `json:"fail_reason,omitempty"`
+	// Models are the per-phase models the run started with (PRD-026).
+	Models map[string]string `json:"models,omitempty"`
+	// Limits are the goal-list limits the run started with, so a restart
+	// checks it against the same bounds (zero: DefaultLimits).
+	Limits *Limits `json:"limits,omitempty"`
 }
 
 // Flow is one goal_flow run's instance. Its methods run under the run
@@ -90,7 +95,25 @@ func init() { workflow.Register(workflowImpl{}) }
 func (workflowImpl) Name() string { return Name }
 
 func (workflowImpl) Start(intent string, opts workflow.StartOptions) (workflow.Instance, error) {
-	return New(intent, opts, DefaultLimits)
+	return New(intent, opts, LimitsFrom(opts.Limits))
+}
+
+// LimitsFrom overlays settings goalFlow.limits on DefaultLimits.
+func LimitsFrom(g workflow.GoalLimits) Limits {
+	l := DefaultLimits
+	if g.MaxGoals > 0 {
+		l.MaxGoals = g.MaxGoals
+	}
+	if g.MaxGoalText > 0 {
+		l.MaxGoalText = g.MaxGoalText
+	}
+	if g.MaxReason > 0 {
+		l.MaxReason = g.MaxReason
+	}
+	if g.MaxReceipts > 0 {
+		l.MaxReceipts = g.MaxReceipts
+	}
+	return l
 }
 
 func (workflowImpl) Restore(raw json.RawMessage) (workflow.Instance, error) {
@@ -110,6 +133,21 @@ func newFlowWith(intent string, opts workflow.StartOptions, lim Limits, newID fu
 	}
 	f := &Flow{lk: &sync.Mutex{}, lim: lim, clock: core.Now, newID: newID}
 	f.c = Context{Version: ContextVersion, Intent: intent, State: Clarify, PhaseIteration: 1}
+	if opts.MaxPhaseAttempts > 0 {
+		f.c.Attempts.IdleLimit = opts.MaxPhaseAttempts
+	}
+	for phase, m := range opts.Models {
+		if m != "" {
+			if f.c.Models == nil {
+				f.c.Models = map[string]string{}
+			}
+			f.c.Models[phase] = m
+		}
+	}
+	if lim != DefaultLimits {
+		l := lim
+		f.c.Limits = &l
+	}
 	switch {
 	case len(opts.Goals) > 0:
 		items := make([]any, len(opts.Goals))
@@ -138,6 +176,9 @@ func Restore(raw json.RawMessage, lim Limits) (*Flow, error) {
 	}
 	if !c.State.Valid() {
 		return nil, fmt.Errorf("goal_flow: unknown state %q", c.State)
+	}
+	if c.Limits != nil {
+		lim = *c.Limits // the bounds the run started with
 	}
 	if err := c.Goals.Validate(lim); err != nil {
 		return nil, fmt.Errorf("goal_flow: %w", err)
@@ -248,6 +289,7 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 		Phase:        string(s),
 		SystemPrompt: systemPrompt(f.c.Intent, s),
 		Tools:        f.tools(s),
+		Model:        f.c.Models[string(s)],
 	}
 	if info.plan {
 		spec.ModeCeiling = core.PermPlan

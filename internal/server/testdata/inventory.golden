@@ -30,6 +30,7 @@ GET /v1/tasks/{task_id}/events
 GET /v1/tasks/{task_id}/events/stream
 GET /v1/tasks/{task_id}/result
 GET /v1/tasks/{task_id}/subagents
+GET /v1/workflow-runs
 GET /v1/workflow-runs/{run_id}
 GET /v1/workflow-runs/{run_id}/events
 GET /v1/workflow-runs/{run_id}/goals

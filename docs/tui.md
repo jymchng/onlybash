@@ -120,6 +120,12 @@ or any message continues it. The run belongs to the session: `onlybash
 attach` and the agent hub follow it (the hub row reads `goal-max ·
 implement · goal 1/3`), and it survives a daemon restart.
 
+`onlybash --goal-max "<intent>"` opens the TUI and starts the run at once,
+as `/goal-max <intent>` would; `--goal-max-goals FILE` starts from that
+goal list and `--skip-clarify` at decide goals. With
+`ONLYBASH_DISABLE_GOAL_FLOW` set, `/goal-max <intent>` answers `goal-max is
+disabled` and starts nothing (PRD-026).
+
 ## Reference captures
 
 The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. Compatibility work is tracked in the project requirements. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/) · [Requirements](../REQUIREMENTS.md)
@@ -362,7 +368,7 @@ fallback, no box drawing).
 
 `ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall.
 
-Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its newest 200 entries straight away under a dim `… N earlier messages (loading)` row, then loads the whole transcript and puts it in place. A saved agent transcript is rendered once per width rather than on every redraw.
+Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its newest 200 entries straight away under a dim `… N earlier messages (scroll up to load)` row. Scrolling within a page of the top (PgUp, ↑, the wheel) loads the 200 before them, in place, keeping the lines in view where they are, until the row goes; `ctrl+f` loads all the rest in one request first, so it searches the whole conversation (PRD-049). A saved agent transcript is rendered once per width rather than on every redraw.
 
 `ctrl+f` searches the conversation on screen (the main one, or a viewed agent's transcript). The prompt line becomes `⌕ query` with the match counter on the right (`3/17`, `0/0` when nothing matches); the composer keeps its draft. Typing filters as you type and ignores case, for ASCII and non-ASCII letters alike. Matching reads what the transcript draws, so styled text is found as it reads (colour codes are ignored), wrapped lines included.
 
@@ -450,6 +456,7 @@ Commands manage the active session, client settings or local project files:
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [file]` | Save the conversation as plain text in the current folder (`conversation-<date>-<time>.txt` by default; `.txt` is added to a name without an extension). |
 | `/background` | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. |
+| `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
 
 ## Working-state animation

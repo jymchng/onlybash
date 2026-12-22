@@ -426,6 +426,21 @@ func (c *Client) TranscriptTail(ctx context.Context, id string, n int) (*Transcr
 	return &out, nil
 }
 
+// TranscriptWindow returns limit entries from offset. An older server,
+// which knows neither, returns the whole transcript: then Offset is 0 and
+// Total the entry count, which callers detect by Offset != offset.
+func (c *Client) TranscriptWindow(ctx context.Context, id string, offset, limit int) (*TranscriptPage, error) {
+	var out TranscriptPage
+	path := "/v1/sessions/" + id + "/transcript?offset=" + strconv.Itoa(offset) + "&limit=" + strconv.Itoa(limit)
+	if err := c.do(ctx, "GET", path, nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Total < out.Offset+len(out.Entries) {
+		out.Total, out.Offset = len(out.Entries), 0
+	}
+	return &out, nil
+}
+
 // PutTranscript replaces the transcript.
 func (c *Client) PutTranscript(ctx context.Context, id string, t map[string]any) error {
 	return c.do(ctx, "PUT", "/v1/sessions/"+id+"/transcript", t, nil)

@@ -71,6 +71,7 @@ func (s *Server) mountWorkflowRoutes(r chi.Router) {
 	r.Get("/workflows", s.listWorkflows)
 	r.Post("/sessions/{session_id}/workflows", s.startWorkflow)
 	r.Get("/sessions/{session_id}/workflows", s.listSessionWorkflows)
+	r.Get("/workflow-runs", s.listAllWorkflows)
 	r.Get("/workflow-runs/{run_id}", s.getWorkflowRun)
 	r.Get("/workflow-runs/{run_id}/events", s.workflowRunEvents)
 	r.Post("/workflow-runs/{run_id}/pause", s.pauseWorkflowRun)
@@ -102,6 +103,9 @@ func (s *Server) listWorkflows(w http.ResponseWriter, r *http.Request) {
 var startIdem sync.Map
 
 func (s *Server) startWorkflow(w http.ResponseWriter, r *http.Request) {
+	if s.refuseWhileDraining(w, r) {
+		return
+	}
 	wf := s.wf(w, r)
 	if wf == nil {
 		return
@@ -139,7 +143,17 @@ func (s *Server) startWorkflow(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, run)
 }
 
+// listAllWorkflows is GET /v1/workflow-runs[?session_id=&state=]: every
+// session's runs, newest first (onlybash goal-max list, PRD-026).
+func (s *Server) listAllWorkflows(w http.ResponseWriter, r *http.Request) {
+	s.listWorkflowRuns(w, r, r.URL.Query().Get("session_id"))
+}
+
 func (s *Server) listSessionWorkflows(w http.ResponseWriter, r *http.Request) {
+	s.listWorkflowRuns(w, r, pathID(r, "session_id"))
+}
+
+func (s *Server) listWorkflowRuns(w http.ResponseWriter, r *http.Request, sessionID string) {
 	wf := s.wf(w, r)
 	if wf == nil {
 		return
@@ -150,7 +164,7 @@ func (s *Server) listSessionWorkflows(w http.ResponseWriter, r *http.Request) {
 			states = append(states, core.WorkflowRunState(st))
 		}
 	}
-	runs, err := wf.List(r.Context(), pathID(r, "session_id"), states)
+	runs, err := wf.List(r.Context(), sessionID, states)
 	if err != nil {
 		respondError(w, r, err)
 		return
@@ -261,6 +275,9 @@ func (s *Server) pauseWorkflowRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resumeWorkflowRun(w http.ResponseWriter, r *http.Request) {
+	if s.refuseWhileDraining(w, r) {
+		return
+	}
 	s.runAction(w, r, func(wf Workflows, id string) (*core.WorkflowRun, error) { return wf.Resume(r.Context(), id) })
 }
 

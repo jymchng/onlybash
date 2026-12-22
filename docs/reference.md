@@ -12,6 +12,8 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash [options] [prompt]` | Open the terminal UI; a prompt starts the conversation | [tui.md](tui.md) |
 | `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
 | `onlybash --bg [-n name] [prompt]` | Start a session in the background | [tui.md](tui.md) |
+| `onlybash --goal-max "<intent>" [-p\|--bg]` | Start a goal-max run: in the TUI, to the end without it (`-p`), or in the background (`--bg`) | [tui.md](tui.md#goal-max-goal-max) |
+| `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash --continue` / `-c` | Continue the latest conversation in this folder | [tui.md](tui.md) |
 | `onlybash --resume [session]` / `-r` | Pick a conversation, or resume one by id or title | [tui.md](tui.md) |
 | `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder; Ctrl+Z detaches | [tui.md](tui.md) |
@@ -34,7 +36,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check]` | Install the latest release | [README](../README.md) |
 | `onlybash version`, `help` | Build information, usage | |
-| `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and the ids of sessions in a daemon that is already running (never starting one) | — |
+| `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and models from the settings, configured MCP server names, and the ids of sessions and goal-max runs in a daemon that is already running (never starting one). `install.sh` prints the line for your shell | — |
 
 An unknown command or subcommand that is close to a known one is answered
 with `did you mean "list"?` (exit 2). A prompt of at most three words whose
@@ -44,6 +46,38 @@ terminal and exits 2 with the suggestion elsewhere; quote a sentence, or
 write more words, to send it as a prompt.
 
 Global flags: `--server URL`, `--token TOKEN`, `--json`.
+
+### Goal-max without the TUI
+
+`onlybash --goal-max "<intent>"` (or `--goal-flow`) starts a goal-max run.
+`--goal-max-goals FILE` starts from a goal list (one goal per line, blank
+lines and `#` comments skipped) at implement; `--skip-clarify` starts at
+decide goals. A prompt argument beside `--goal-max` is a usage error.
+
+- In the TUI (no `-p`/`--bg`): the run starts as the terminal opens.
+- `-p`: runs to the end with nobody to ask. Phases are not offered
+  `ask_user_question` and record their assumptions; a give-up question is
+  answered "Stop", so the run fails. Text output prints progress lines on
+  stderr and the summary on stdout; `--output-format json` prints one
+  `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`;
+  `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
+  and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
+  ctrl+c (the run is cancelled).
+- `--bg`: starts the run in a background session and prints its id, the run
+  id and `onlybash attach <id>` (`--json`: `{"session_id","workflow_run_id"}`).
+
+| Command | Does |
+|---|---|
+| `onlybash goal-max list [--session ID] [--state running,paused] [--json]` | Every session's runs, newest first |
+| `onlybash goal-max show RUN_ID [--json]` | The run, its summary, goal list and receipts |
+| `onlybash goal-max goals RUN_ID` | The goal list, numbered |
+| `onlybash goal-max pause\|resume\|cancel RUN_ID` | Steer the run |
+| `onlybash goal-max add RUN_ID [--at N] TEXT` | Add a goal, at position N |
+| `onlybash goal-max skip\|postpone\|delete\|first RUN_ID N [--reason TEXT]` | Change goal N; `first` brings it forward |
+| `onlybash goal-max logs RUN_ID [-f]` | The run's events; `-f` follows until it ends |
+
+`onlybash agents --json` adds `goal_max` (`implement 3/7`, `paused`, `done`)
+for a session with a run.
 
 ### Conversation flags
 
@@ -56,6 +90,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
+| `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
 | `--provider`, `--model` | Choose the provider and model for this conversation |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
 | `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle |

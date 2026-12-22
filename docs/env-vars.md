@@ -29,6 +29,10 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
+| `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
+| `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` | (OnlyBash's own) | goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts |
+| `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
+| `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
 | `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | most read-only tool calls of one turn run at once (default 8; 1 runs every call in order) |

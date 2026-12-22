@@ -232,7 +232,11 @@ bearer token, held in memory only.
 
 A workflow run drives a session through phases. Each phase is an ordinary
 task on the session, so it emits the usual `task.*` events. A phase task's
-metadata carries `workflow_run_id`, `workflow_phase` and `workflow_attempt`.
+metadata carries `workflow_run_id`, `workflow_phase` and `workflow_attempt`,
+and `workflow_phase_model` when settings `goalFlow.models` names a model
+for the phase (PRD-026; the task runs on it, on the session's provider). A
+run started with `goal_flow_headless` in its settings gives its phase tasks
+no `interactive` key and `no_approval_queue`.
 A `task.completed` that a turn-ending tool produced names it in
 `ended_by_tool`.
 
@@ -253,6 +257,10 @@ A run's own events are served by `GET /v1/workflow-runs/{id}/events`
 | `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation |
 | `goal.control_requested` | `operation`, `goal_id`, `reason` (applied at the boundary) |
 | `goal.verified` | `revision`, `goal_id`, `index`, `goal_count`, `attempts`, `evidence`, `text` |
+
+`workflow.phase` carries `attempt_limit`: settings
+`goalFlow.maxPhaseAttempts` (default 5) for idle turns, three times that
+for turns that worked.
 
 Every tool schema the workflow offers has `"required"` as an array, never
 `null` (some providers refuse `null`).

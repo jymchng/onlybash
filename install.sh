@@ -98,3 +98,17 @@ say "Get started:"
 say "  onlybash auth login codex        # use your ChatGPT subscription, or"
 say "  export ANTHROPIC_API_KEY=sk-...    # any provider: onlybash config providers"
 say "  onlybash                           # start the TUI"
+
+# Shell completion (PRD-053): print the line for the user's shell; the
+# script is never edited from here.
+case "$(basename "${SHELL:-}")" in
+	bash) completion_line='echo '\''eval "$(onlybash completion bash)"'\'' >> ~/.bashrc' ;;
+	zsh)  completion_line='echo '\''eval "$(onlybash completion zsh)"'\'' >> ~/.zshrc' ;;
+	fish) completion_line='onlybash completion fish > ~/.config/fish/completions/onlybash.fish' ;;
+	*)    completion_line='' ;;
+esac
+if [ -n "$completion_line" ]; then
+	say ""
+	say "Tab completion (commands, flags, sessions, models):"
+	say "  $completion_line"
+fi

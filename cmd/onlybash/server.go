@@ -3,18 +3,19 @@ package main
 import (
 	"context"
 	"flag"
-	"github.com/jymchng/onlybash/internal/api"
-	"github.com/jymchng/onlybash/internal/daemon"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/server"
 )
 
@@ -136,35 +137,64 @@ func runDaemon() error {
 	}
 	defer m.RemoveLock(lock.PID)
 
-	// A newer client may ask this daemon to make way (PRD-052): it exits
-	// once nothing runs, and that client's next connect starts its binary.
-	var handover sync.Once
+	// A newer client may ask this daemon to make way (PRD-052): it refuses
+	// new tasks (503 daemon_handover, which clients retry), exits once
+	// nothing runs, and the retrying client's connect starts its binary.
+	var drainMu sync.Mutex
+	draining := false
+	maxWait := handoverMaxWait()
 	srv.API.SetDaemonControl(&api.DaemonControl{
 		BuildID:  buildID,
 		Activity: srv.Activity,
+		Draining: func() bool {
+			drainMu.Lock()
+			defer drainMu.Unlock()
+			return draining
+		},
 		Handover: func() bool {
-			already := true
-			handover.Do(func() {
-				already = false
-				slog.Info("handover requested; exiting once idle")
-				go func() {
-					t := time.NewTicker(time.Second)
-					defer t.Stop()
-					for {
-						select {
-						case <-ctx.Done():
-							return
-						case <-t.C:
-							if tasks, shells := srv.Activity(); tasks == 0 && shells == 0 {
-								slog.Info("handover: idle; exiting")
-								stop()
-								return
-							}
-						}
+			drainMu.Lock()
+			if draining {
+				drainMu.Unlock()
+				return true
+			}
+			draining = true
+			drainMu.Unlock()
+			slog.Info("handover requested; refusing new tasks and exiting once idle", "max_wait", maxWait.String())
+			go func() {
+				started := time.Now()
+				t := time.NewTicker(time.Second)
+				defer t.Stop()
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-t.C:
 					}
-				}()
-			})
-			return already
+					tasks, shells := srv.Activity()
+					over := maxWait > 0 && time.Since(started) > maxWait
+					switch {
+					case tasks == 0 && (shells == 0 || over):
+						// Background shells are not waited on past the
+						// limit; the notice listed them.
+						slog.Info("handover: idle; exiting", "background_shells", shells)
+						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "exiting"})
+						time.Sleep(200 * time.Millisecond) // let streams send it
+						stop()
+						return
+					case over:
+						// Tasks still run: give the drain up rather than
+						// refuse work forever; the next stale client asks
+						// again.
+						slog.Warn("handover: tasks still running after the limit; accepting work again", "tasks", tasks, "max_wait", maxWait.String())
+						drainMu.Lock()
+						draining = false
+						drainMu.Unlock()
+						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "abandoned"})
+						return
+					}
+				}
+			}()
+			return false
 		},
 	})
 	if cfg.DaemonIdle > 0 {
@@ -188,4 +218,22 @@ func runDaemon() error {
 	slog.Info("onlybash daemon listening", "url", lock.URL, "pid", lock.PID,
 		"provider", cfg.Provider, "version", version, "idle_exit", cfg.DaemonIdle.String())
 	return srv.Serve(ctx, ln)
+}
+
+// handoverMaxWait is ONLYBASH_HANDOVER_MAX_WAIT (a Go duration, default
+// 30m, 0 for no limit): how long a handover waits for running work.
+func handoverMaxWait() time.Duration {
+	v := strings.TrimSpace(os.Getenv("ONLYBASH_HANDOVER_MAX_WAIT"))
+	switch v {
+	case "":
+		return 30 * time.Minute
+	case "0":
+		return 0
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d < 0 {
+		slog.Warn("ONLYBASH_HANDOVER_MAX_WAIT is not a duration; using 30m", "value", v)
+		return 30 * time.Minute
+	}
+	return d
 }

@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -135,6 +136,10 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 	control := rest == "" && map[string]bool{"status": true, "goals": true, "pause": true, "resume": true, "cancel": true}[word]
 	goalOp := map[string]bool{"add": true, "edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true}[word]
 	if args != "" && !control && !goalOp {
+		if goalFlowDisabled() {
+			m.sessionReply(command, "goal-max is disabled (ONLYBASH_DISABLE_GOAL_FLOW); existing runs stay readable", true)
+			return nil
+		}
 		return m.startFlowCommand(command, args)
 	}
 	if m.flow == nil || m.flow.run == nil {
@@ -177,8 +182,32 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 	return m.flowGoalCommand(word, rest)
 }
 
+// goalFlowDisabled reports ONLYBASH_DISABLE_GOAL_FLOW (PRD-026).
+func goalFlowDisabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("ONLYBASH_DISABLE_GOAL_FLOW"))) {
+	case "", "0", "false", "no":
+		return false
+	}
+	return true
+}
+
+// GoalFlowStart is what onlybash --goal-max starts (PRD-026).
+type GoalFlowStart struct {
+	Intent      string
+	Goals       []string
+	SkipClarify bool
+}
+
+// startFlowAtLaunch is sent by Init when Options.GoalFlow is set.
+type startFlowAtLaunch struct{}
+
 // startFlowCommand starts a run with intent.
 func (m *model) startFlowCommand(command, intent string) tea.Cmd {
+	return m.startFlow(command, client.StartWorkflowRequest{Intent: intent})
+}
+
+// startFlow starts a run from a full request (goals, skip clarify).
+func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.Cmd {
 	switch {
 	case m.viewKey != "":
 		m.sessionReply(command, "Open your own conversation to start a goal-max (esc leaves the agent's view)", true)
@@ -214,7 +243,8 @@ func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 				return flowStartedMsg{err: fmt.Errorf("set goal-max permission mode: %w", err)}
 			}
 		}
-		run, err := c.StartWorkflow(ctx, sid, client.StartWorkflowRequest{Intent: intent, Settings: settings})
+		req.Settings = settings
+		run, err := c.StartWorkflow(ctx, sid, req)
 		return flowStartedMsg{run: run, sessionID: sid, err: err}
 	}
 }
@@ -240,6 +270,12 @@ func (m model) findFlow(then *string, resumed bool) tea.Cmd {
 // updateFlow folds a goal-max message into the model.
 func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case startFlowAtLaunch:
+		g := m.opts.GoalFlow
+		if g == nil {
+			return m, nil
+		}
+		return m, m.startFlow("/goal-max "+g.Intent, client.StartWorkflowRequest{Intent: g.Intent, Goals: g.Goals, SkipClarify: g.SkipClarify})
 	case flowStartedMsg:
 		if msg.err != nil {
 			text := msg.err.Error()

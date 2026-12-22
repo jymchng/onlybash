@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,15 @@ type APIError struct {
 	Code      string `json:"code"`
 	Message   string `json:"message"`
 	RequestID string `json:"request_id,omitempty"`
+	// RetryAfterMS is a refusal's suggested wait (daemon_handover).
+	RetryAfterMS int `json:"retry_after_ms,omitempty"`
+}
+
+// IsDaemonHandover reports a refusal from a daemon that is switching to a
+// newer build (PRD-052).
+func IsDaemonHandover(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Code == "daemon_handover"
 }
 
 // Error implements error.
@@ -52,20 +62,40 @@ type Option func(*Client)
 // WithToken sets the bearer token.
 func WithToken(token string) Option { return func(c *Client) { c.token = token } }
 
+// WithReconnect names how to find the server again (the per-user daemon's
+// connect, which starts it when none runs). With it a daemon_handover
+// refusal is retried, after reconnecting, until the next daemon answers
+// (PRD-052), and Reconnect rebinds the client.
+func WithReconnect(fn func(ctx context.Context) (string, error)) Option {
+	return func(c *Client) { c.reconnect = fn }
+}
+
+// HandoverRetryLimit bounds how long a request waits out a handover.
+var HandoverRetryLimit = 35 * time.Minute
+
 // WithHTTPClient overrides the underlying HTTP client.
 func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = hc } }
 
 // Client talks to an OnlyBash server.
 type Client struct {
-	base  string
-	token string
-	http  *http.Client
+	loc       *baseLoc
+	prefix    string
+	token     string
+	http      *http.Client
+	reconnect func(ctx context.Context) (string, error)
+}
+
+// baseLoc is the server's address, shared by a client and its Rebase
+// copies so a rebind moves them all.
+type baseLoc struct {
+	mu  sync.RWMutex
+	url string
 }
 
 // New builds a client for the given base URL (e.g. http://localhost:8080).
 func New(baseURL string, opts ...Option) *Client {
 	c := &Client{
-		base: strings.TrimRight(baseURL, "/"),
+		loc:  &baseLoc{url: strings.TrimRight(baseURL, "/")},
 		http: &http.Client{Timeout: 60 * time.Second},
 	}
 	for _, o := range opts {
@@ -74,23 +104,76 @@ func New(baseURL string, opts ...Option) *Client {
 	return c
 }
 
-// BaseURL returns the configured base URL.
-func (c *Client) BaseURL() string { return c.base }
+// BaseURL returns the base URL requests go to.
+func (c *Client) BaseURL() string {
+	c.loc.mu.RLock()
+	defer c.loc.mu.RUnlock()
+	return c.loc.url + c.prefix
+}
+
+// Rebind points the client, and every Rebase copy of it, at another
+// server (a restarted daemon on a new port).
+func (c *Client) Rebind(baseURL string) {
+	c.loc.mu.Lock()
+	c.loc.url = strings.TrimRight(baseURL, "/")
+	c.loc.mu.Unlock()
+}
+
+// Reconnect finds the server again through WithReconnect's function and
+// rebinds the client to it. Without one it does nothing.
+func (c *Client) Reconnect(ctx context.Context) error {
+	if c.reconnect == nil {
+		return nil
+	}
+	u, err := c.reconnect(ctx)
+	if err != nil {
+		return err
+	}
+	c.Rebind(u)
+	return nil
+}
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
-	var rdr io.Reader
+	var raw []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return err
 		}
-		rdr = bytes.NewReader(b)
+		raw = b
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, rdr)
+	deadline := time.Now().Add(HandoverRetryLimit)
+	for {
+		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		if c.reconnect == nil || !IsDaemonHandover(err) || time.Now().After(deadline) {
+			return err
+		}
+		// The daemon is draining for a newer build: wait, reconnect (which
+		// starts the next daemon once the old one exits) and retry. The
+		// refusal came before any effect, so the retry is safe.
+		var apiErr *APIError
+		errors.As(err, &apiErr)
+		wait := time.Duration(max(apiErr.RetryAfterMS, 250)) * time.Millisecond
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
+		_ = c.Reconnect(ctx)
+	}
+}
+
+func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, hasBody bool, out any) error {
+	var rdr io.Reader
+	if hasBody {
+		rdr = bytes.NewReader(raw)
+	}
+	body := hasBody
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL()+path, rdr)
 	if err != nil {
 		return err
 	}
-	if body != nil {
+	if body {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
@@ -122,9 +205,10 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 func decodeError(resp *http.Response) error {
 	var envelope struct {
 		Error struct {
-			Code      string `json:"code"`
-			Message   string `json:"message"`
-			RequestID string `json:"request_id"`
+			Code         string `json:"code"`
+			Message      string `json:"message"`
+			RequestID    string `json:"request_id"`
+			RetryAfterMS int    `json:"retry_after_ms"`
 		} `json:"error"`
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -134,6 +218,7 @@ func decodeError(resp *http.Response) error {
 		e.Code = envelope.Error.Code
 		e.Message = envelope.Error.Message
 		e.RequestID = envelope.Error.RequestID
+		e.RetryAfterMS = envelope.Error.RetryAfterMS
 	} else {
 		e.Code = http.StatusText(resp.StatusCode)
 		e.Message = strings.TrimSpace(string(body))
