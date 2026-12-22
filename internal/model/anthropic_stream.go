@@ -43,6 +43,8 @@ type anthropicStreamEvent struct {
 		Text        string `json:"text"`
 		PartialJSON string `json:"partial_json"`
 		StopReason  string `json:"stop_reason"`
+		Thinking    string `json:"thinking"`
+		Signature   string `json:"signature"`
 	} `json:"delta"`
 	Usage *struct {
 		InputTokens        int64 `json:"input_tokens"`
@@ -65,6 +67,10 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 	out := &anthropicResponse{}
 	var blocks []anthropicPart
 	var inputs, texts []strings.Builder
+	var kept *blockKeeper // this attempt's; nil unless reasoning is kept
+	if st != nil && st.keepReasoning {
+		kept = &blockKeeper{}
+	}
 	sse := newSSEReader(body)
 	sse.touch = func() { idle.Reset(streamIdleTimeout) }
 	var ev anthropicStreamEvent
@@ -95,6 +101,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 				inputs = append(inputs, strings.Builder{})
 				texts = append(texts, strings.Builder{})
 			}
+			kept.start(ev.Index, data)
 			if ev.ContentBlock != nil {
 				blocks[ev.Index] = *ev.ContentBlock
 				texts[ev.Index].Reset()
@@ -104,6 +111,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			if ev.Index >= len(blocks) {
 				continue
 			}
+			kept.delta(ev.Index, ev.Delta.Type, ev.Delta.Thinking, ev.Delta.Signature)
 			switch ev.Delta.Type {
 			case "text_delta":
 				texts[ev.Index].WriteString(ev.Delta.Text)
@@ -160,13 +168,103 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			blocks[i].Text = texts[i].String()
 		}
 		if blocks[i].Type == "tool_use" {
-			if s := inputs[i].String(); s != "" && json.Valid([]byte(s)) {
+			if s := inputs[i].String(); s != "" {
+				// Kept even when it is not whole JSON: the runtime refuses
+				// the call, where {} would run it without its arguments.
 				blocks[i].Input = json.RawMessage(s)
-			} else if len(blocks[i].Input) == 0 || string(blocks[i].Input) == "{}" {
+			} else if len(blocks[i].Input) == 0 {
 				blocks[i].Input = json.RawMessage(`{}`)
 			}
 		}
 	}
 	out.Content = blocks
+	out.blocks = kept.blocks(blocks)
 	return out, nil
+}
+
+// blockKeeper rebuilds a streamed reply's content array as the API would
+// have returned it whole, unknown fields included. A nil keeper does nothing.
+type blockKeeper struct {
+	fields []map[string]json.RawMessage
+	// thinking and signature collect the deltas of each block.
+	thinking, signature []strings.Builder
+	// lost is set by a delta this code cannot rebuild: the array is then
+	// not kept, because part of it must never be sent.
+	lost bool
+}
+
+func (k *blockKeeper) start(i int, event []byte) {
+	if k == nil {
+		return
+	}
+	for len(k.fields) <= i {
+		k.fields = append(k.fields, nil)
+		k.thinking = append(k.thinking, strings.Builder{})
+		k.signature = append(k.signature, strings.Builder{})
+	}
+	var ev struct {
+		ContentBlock map[string]json.RawMessage `json:"content_block"`
+	}
+	if json.Unmarshal(event, &ev) != nil || ev.ContentBlock == nil {
+		k.lost = true
+		return
+	}
+	k.fields[i] = ev.ContentBlock
+	for name, b := range map[string]*strings.Builder{"thinking": &k.thinking[i], "signature": &k.signature[i]} {
+		var s string
+		if raw, ok := ev.ContentBlock[name]; ok && json.Unmarshal(raw, &s) != nil {
+			k.lost = true
+		}
+		b.Reset()
+		b.WriteString(s)
+	}
+}
+
+func (k *blockKeeper) delta(i int, kind, thinking, signature string) {
+	if k == nil {
+		return
+	}
+	switch kind {
+	case "text_delta", "input_json_delta": // read from the folded blocks
+	case "thinking_delta":
+		k.thinking[i].WriteString(thinking)
+	case "signature_delta":
+		k.signature[i].WriteString(signature)
+	default:
+		k.lost = true
+	}
+}
+
+// blocks is the content array, given the folded blocks for their text and
+// input; nil when it could not be rebuilt.
+func (k *blockKeeper) blocks(folded []anthropicPart) []json.RawMessage {
+	if k == nil || k.lost {
+		return nil
+	}
+	out := make([]json.RawMessage, len(k.fields))
+	for i, f := range k.fields {
+		if f == nil {
+			return nil
+		}
+		set := func(name string, v any) {
+			if raw, err := json.Marshal(v); err == nil {
+				f[name] = raw
+			}
+		}
+		switch folded[i].Type {
+		case "thinking":
+			set("thinking", k.thinking[i].String())
+			set("signature", k.signature[i].String())
+		case "text":
+			set("text", folded[i].Text)
+		case "tool_use":
+			set("input", folded[i].Input)
+		}
+		raw, err := json.Marshal(f)
+		if err != nil {
+			return nil
+		}
+		out[i] = raw
+	}
+	return out
 }

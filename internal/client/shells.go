@@ -92,6 +92,8 @@ type GoalCheck struct {
 	Met    bool   `json:"met"`
 	Reason string `json:"reason"`
 	Tokens int64  `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // CheckGoal asks whether the session's conversation has met goal.

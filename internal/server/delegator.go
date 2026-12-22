@@ -65,6 +65,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if dir := d.parent.Metadata[ProjectDirKey]; dir != "" {
 		meta[ProjectDirKey] = dir // the child works on the same project
 	}
+	if dir := d.parent.Metadata[SettingsDirKey]; dir != "" {
+		meta[SettingsDirKey] = dir // and under the same settings
+	}
 	inheritRestrictions(meta, d.parent)
 	inheritCeiling(meta, d.parent, d.exec.srv.modes)
 	// In a git project the child gets its own worktree, so agents working
@@ -77,6 +80,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		switch {
 		case werr == nil:
 			wt = w
+			meta[SettingsDirKey] = settingsDir(d.parent)
 			meta[ProjectDirKey] = w.Dir
 			meta["worktree"] = w.Path
 			meta["worktree_branch"] = w.Branch

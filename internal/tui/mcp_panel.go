@@ -199,6 +199,9 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		if s.OAuth {
 			label += " · oauth"
 		}
+		if s.ToolLoading != "" {
+			label += " · " + s.ToolLoading
+		}
 		return st.green.Render("✔"), label
 	case mcp.StateNeedsApproval:
 		return st.yellow.Render("⚠"), "needs approval"

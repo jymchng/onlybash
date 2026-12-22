@@ -46,7 +46,7 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 | delegation | `task.delegation.request`, `task.delegation.response`, `task.delegation.cancel` |
 | memory | `memory.updated` |
 | artifacts | `artifact.created`, `artifact.available` |
-| approval | `action.approval_required`, `action.approval_decision`; task events `question.asked` / `question.answered` for the `ask_user_question` tool, permission prompts (`kind:"permission"`) and plan approval (`kind:"plan"`); `model.restart` when a streamed model call is sent again (clients drop its streamed text); `model.retry` while a refused or failed model request waits to be sent again (attempt, delay, status, reason; see `docs/api.md`); `tool.output` with the newest lines of a running command; `permission.mode` when the run changes the session's permission mode, which `GET /v1/sessions/{id}` reports as `permission_mode` (see `docs/api.md`, "Questions", "Permission modes") |
+| approval | `action.approval_required`, `action.approval_decision`; task events `question.asked` / `question.answered` for the `ask_user_question` tool, permission prompts (`kind:"permission"`) and plan approval (`kind:"plan"`); `model.restart` when a streamed model call is sent again (clients drop its streamed text); `model.retry` while a refused or failed model request waits to be sent again (attempt, delay, status, reason; see `docs/api.md`); `model.reasoning_off` when earlier replies have no reasoning to send back and thinking is turned off (once per run); `budget.unpriced` when a dollar budget cannot be measured because the model has no known price; `tool.repeated` for identical calls in a row (opt-in); `tool.output` with the newest lines of a running command; `hook.started`, `hook.finished` and `hooks.withheld` for command hooks; `permission.mode` when the run changes the session's permission mode, which `GET /v1/sessions/{id}` reports as `permission_mode` (see `docs/api.md`, "Questions", "Permission modes") |
 | health | `health.ping`, `health.pong` |
 
 Task failure diagnostics remain in the existing `task.failed` error payload; terminal clients must not infer successful completion from a transport stream closing. This does not change the AMP envelope or event wire format.
@@ -254,8 +254,10 @@ A run's own events are served by `GET /v1/workflow-runs/{id}/events`
 | `workflow.saved` | — |
 | `workflow.completed` | `summary`, `files`, goal counts by status, `phase_tasks` |
 | `workflow.failed` | `fail_reason`, `reason`, goal counts, `phase_tasks` |
-| `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation |
+| `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation; `check` for operation `check_set`; `had_person_check` when a goal is skipped or deleted with the person's check not passed |
 | `goal.control_requested` | `operation`, `goal_id`, `reason` (applied at the boundary) |
+| `goal.check_started` | `goal_id`, `index`, `source` (`person`/`model`), `command`, `timeout_seconds` |
+| `goal.check_finished` | `goal_id`, `index`, `source`, `command`, `outcome` (`passed`/`failed`/`not_run`), `exit_code`, `duration_ms`, `output_tail`, `reason`. A check that was stopped or went stale has no finish event |
 | `goal.verified` | `revision`, `goal_id`, `index`, `goal_count`, `attempts`, `evidence`, `text` |
 
 `workflow.phase` carries `attempt_limit`: settings

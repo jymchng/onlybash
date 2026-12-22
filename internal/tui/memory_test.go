@@ -1,12 +1,15 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/memory"
 )
 
 func TestMemoryPanel(t *testing.T) {
@@ -46,5 +49,50 @@ func TestMemoryPanel(t *testing.T) {
 	m.execCommand("/memory")
 	if m.memoryPanel != nil {
 		t.Fatal("opened local memory panel with a remote server")
+	}
+}
+
+// S067-13: indexed files are listed after the loaded ones and open in the
+// editor; those the model does not see say so.
+func TestMemoryPanelIndexed(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "settings.json"))
+	t.Setenv("ONLYBASH_DISABLE_AUTO_MEMORY", "")
+	t.Setenv("VISUAL", os.Args[0]) // any program that exists; it is not started
+	opts := plainOpts()
+	opts.Workspace = t.TempDir()
+	for i := range 200 {
+		dir := filepath.Join(opts.Workspace, fmt.Sprintf("svc%03d", i))
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# Service"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := newModel(opts)
+	m.indexer = memory.NewIndexer()
+	m.width, m.height = 100, 40
+	m.execCommand("/memory")
+	p := m.memoryPanel
+	if len(p.indexed) != 200 || p.shown == 0 || p.shown >= 200 {
+		t.Fatalf("indexed %d, shown %d", len(p.indexed), p.shown)
+	}
+	loaded := len(p.files) - 200
+	p.selected = loaded + 1
+	view := m.View()
+	if !strings.Contains(view, "Indexed (read on demand)") || !strings.Contains(view, "svc000/AGENTS.md") || strings.Contains(view, "not shown to the model") {
+		t.Fatalf("view: %s", view)
+	}
+	if cmd := m.handleMemoryKey(kEnter); cmd == nil || p.problem != "" {
+		t.Fatalf("Enter did not open the file: %q", p.problem)
+	}
+	p.selected = loaded + 200
+	if view = m.View(); !strings.Contains(view, "svc199/ · not shown to the model") {
+		t.Fatalf("view: %s", view)
+	}
+	if p.rows() != len(p.files)+1 { // the folder action stays last
+		t.Fatalf("rows %d", p.rows())
 	}
 }

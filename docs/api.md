@@ -136,7 +136,9 @@ ending in `*`).
 
 Run usage is priced from settings `modelPricing` (per provider, then top
 level) or from the prices a provider publishes in `/models`; a model
-without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind.
+without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind
+(`budget.unpriced` says so). `cost_usd` covers every model call of the run,
+compactions and `web_fetch` answers included.
 
 ## Skills and MCP servers
 
@@ -144,6 +146,7 @@ without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind.
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
+| `GET` | `/v1/hooks` | Command hooks configured for a folder and what was decided about them (`?project_dir=`). Read-only: approving is done on the daemon's machine with `onlybash hooks approve` or `/hooks`. |
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
@@ -166,9 +169,24 @@ GET /v1/mcp?project_dir=/home/me/app
     "state":"failed","error":"HTTP 401 unauthorized: …"}]}
 ```
 
+`tool_loading` is `on-demand` for a server so configured and absent otherwise.
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
 loads skills (`{"name": …, "file": …, "args": …}`).
+
+```json
+GET /v1/hooks?project_dir=/home/me/app
+→ 200 {"pending":1,"sources":[{"scope":"project","path":"/home/me/app/.onlybash/settings.json",
+        "project":"/home/me/app","file":"settings.json","status":"not_approved",
+        "hash":"sha256:…","files":{"$CLAUDE_PROJECT_DIR/check.sh":"sha256:…"},"approval_hash":"sha256:…",
+        "hooks":[{"event":"PreToolUse","matcher":"Bash","type":"command","command":"$CLAUDE_PROJECT_DIR/check.sh"}]}]}
+```
+
+A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
+what), `denied`, `disabled`, `not_enabled` (a managed file without
+`enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
+for a decision. A hook with a `state` (`invalid`, `unsupported`) never runs
+and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
 
@@ -177,9 +195,9 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
-| `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. |
+| `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. The result has `tokens` (what the call used) and `cost_usd` (absent when the model has no known price). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
@@ -283,7 +301,8 @@ mode or unknown provider is `400`.
 `POST /v1/sessions/{session_id}/goal/check` with `{"goal":"<condition>"}`
 asks the session agent's model, given the tail of the session transcript,
 whether the condition is met: `200 {"met":false,"reason":"No test run is
-shown.","tokens":812}`. The transcript is only read. The TUI calls it after
+shown.","tokens":812,"cost_usd":0.0031}` (`cost_usd` is absent when the
+model has no known price). The transcript is only read. The TUI calls it after
 each turn while a `/goal` is set and starts the next turn with the reason
 until it is met.
 
@@ -316,16 +335,33 @@ prompt or workflow event.
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
-| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
 | `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
 | `GET /v1/workflow-runs/{run_id}/events?after_seq=<n>&limit=<n>&wait=<s>` | The run's `workflow.*` and `goal.*` events, long-polled |
 | `POST /v1/workflow-runs/{run_id}/pause` · `/resume` · `/cancel` | Pause lets the running phase task finish; resume runs the same phase again; cancel keeps the goal list |
 | `GET /v1/workflow-runs/{run_id}/goals` | The goal list; `ETag` is its revision |
-| `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index`); `If-Match: <revision>` required (`428 if_match_required` without it) |
+| `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index` and `check`); `If-Match: <revision>` required (`428 if_match_required` without it) |
 | `PATCH /v1/workflow-runs/{run_id}/goals/{goal_id}` | Edit a goal's text; `If-Match` required |
 | `POST /v1/workflow-runs/{run_id}/goals/{goal_id}/{op}` | `move` (`index`), `postpone`, `skip`, `delete`, `bring_forward` (`reason`); `If-Match` required |
+| `PUT /v1/workflow-runs/{run_id}/goals/{goal_id}/check` | Set or replace an unfinished goal's check: `{"command":"go test ./x","timeout_seconds":300}`; `If-Match` required |
+| `DELETE /v1/workflow-runs/{run_id}/goals/{goal_id}/check` | Remove it (with none, nothing changes and `receipt` is null); `If-Match` required |
+
+**Checks** (PRD-064). A goal with a `check` becomes `verified` only when that
+shell command exits 0; the daemon runs it when the model calls `verify_goal`,
+in the project folder, with the permissions, prompts and sandbox a `bash`
+call of the session has. `command` is 1 to 4,096 characters, `timeout_seconds`
+1 to 1,800 (default 300; `BASH_MAX_TIMEOUT_MS` still caps it); anything else
+is `400 check_invalid`. A goal shows `check` (`command`, `timeout_seconds`,
+`source`: `person` for a check that came through the API, `model` for one the
+model gave a goal it created) and, after a run, `check_result`: `outcome`
+(`passed`, `failed`, `not_run`), `exit_code`, `output_tail` (the last 4 KB),
+`reason` (why it did not run), `duration_ms`, `at`, and the consecutive
+counts `failed` and `not_run`. A `source` in a request is refused. Changing a
+check while it runs discards that result; pausing or cancelling the run stops
+the command. The receipt of a goal skipped or deleted with the person's check
+not passed has `had_person_check: true`.
 
 With `ONLYBASH_DISABLE_GOAL_FLOW` set, the start route answers
 `403 goal_flow_disabled`; reads, steering and goal operations of existing
@@ -496,9 +532,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `context.usage`, `tool.output`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`.
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`,
+`hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -527,7 +564,19 @@ names the current item. Each call replaces the list whole; clients draw it
 in place.
 
 `user.message` says the turn read messages posted to
-`/v1/sessions/{id}/messages`: `ids` and `texts`, in order.
+`/v1/sessions/{id}/messages`: `ids` and `texts`, in order. With `blocked:
+true` a `UserPromptSubmit` hook refused the message (`reason`): it was
+dropped and the model did not see it.
+
+`hook.started` and `hook.finished` (`event`, `source`, `command`,
+`tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
+adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`) and
+`outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
+`invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
+too often. The rest of a hook's output is not in the events.
+`hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
+not run: one per file as a run starts, and one with `command` when a script
+changed during the run. A denied or disabled file is not reported.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
@@ -548,6 +597,26 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`model.reasoning_off` (`turn`, `missing`) says the provider needs its earlier
+reasoning back and `missing` assistant messages have none (they were written
+by an older version, by another provider or through the `transcript` tool),
+so thinking is turned off for these requests (a provider's `reasoning.off`
+setting). It is sent once per run. Reasoning itself is never in an event.
+
+`budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
+`model` has no known price, so its spend is not counted and the budget cannot
+end the run. It is sent once per run and model; the run goes on.
+
+`tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
+(tool and arguments) `count` times in a row. It is only sent at the counts in
+the `repeatCallNotice` setting (off by default), and the call's result then
+has `"repeat_notice": "identical call 3 in a row"`. A different call or a
+user message starts over; `shell_output` and `session_status` are not counted.
+
+A reply that reaches the output limit can end inside a tool call. That call
+does not run: its result is the error "the arguments for bash were cut off by
+the output limit; the call did not run". Whole calls in the same reply run.
 
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
@@ -579,13 +648,18 @@ stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
 
+A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
+tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
+inner arguments, and both events carry `"via": "mcp"`. The transcript keeps the
+call to `mcp`.
+
 Task metadata `allowed_tools` and `disallowed_tools` (one permission rule
 per line) are added to the settings' allow and deny rules for that task. A
 deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`), not `allowed_tools`.
+`mcp_config`, `strict_mcp_config`, `require_hooks`), not `allowed_tools`.
 
 Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that
@@ -607,8 +681,16 @@ servers for the task, scope `dynamic`, replacing same-named ones;
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
 `local`) limits which settings files supply the task's permission settings.
-The daemon reads project settings from the task's `project_dir`, not from
-its own working directory.
+The daemon reads project settings from the task's `settings_dir`, else its
+`project_dir`, never from its own working directory. The server sets
+`settings_dir` when it makes a worktree: the run works in the worktree under
+the permission rules of the project it came from, whose untracked
+`settings.local.json` is not in the worktree. Later turns there keep it.
+
+Task metadata `require_hooks: "true"` fails the run before its first model
+call when a configured hook would not run: not approved, changed, denied,
+switched off, invalid or unsupported, or on a server that runs none.
+Subagents and later turns inherit it.
 
 Task metadata `permission_prompt_tool` names an MCP tool that decides
 permission prompts for the task (Claude Code's contract: input
@@ -846,7 +928,7 @@ permission_mode?, isolation?: none|worktree, host?, notify? = true}`
   `permission_mode` sets the first turn's `execution.permission_mode`;
   `effort` goes in the task metadata.
 * `isolation: worktree` adds a git worktree of `project_dir` and runs there
-  (metadata `worktree`, `worktree_branch`).
+  (metadata `worktree`, `worktree_branch`, `settings_dir`).
 * The task has **no `parent_task_id`**: the spawned session is its own
   conversation (its model requests carry its own session id). Lineage is
   the session's `spawned_by {session_id, task_id, tool_call_id, at,

@@ -25,7 +25,7 @@ var claudeCodeOnlyKeys = map[string]bool{}
 func init() {
 	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins allowedHttpHookUrls
-	allowedMcpServers allowedProviders allowManagedHooksOnly allowManagedMcpServersOnly
+	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
 	autoMode autoScrollEnabled autoUpdatesChannel availableModelsMatch
@@ -33,7 +33,7 @@ func init() {
 	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled claudeMd
 	claudeMdExcludes cleanupPeriodDays companyAnnouncements copyFullResponse copyOnSelect crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView deniedMcpServers deniedModels desktopMcpServersListScope
-	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableAllHooks disableArtifact
+	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableAutoMode disableBrowserExternalNavigation disableBundledSkills disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
@@ -42,7 +42,7 @@ func init() {
 	enforceAvailableModels externalEditorContext extraKnownMarketplaces fallbackModel fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileCheckpointingEnabled fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh hooks httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
+	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
 	modelOverrides modelPicker modelSettings otelHeadersHelper outputStyle parentSettingsBehavior
@@ -78,6 +78,10 @@ func decodeSettings(data []byte, s *Settings) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	hooks, err := takeHookSettings(raw)
+	if err != nil {
+		return err
+	}
 	var ignored []string
 	for k, v := range raw {
 		if to, ok := claudeCodeAliases[k]; ok {
@@ -101,6 +105,8 @@ func decodeSettings(data []byte, s *Settings) error {
 	if err := dec.Decode(s); err != nil {
 		return err
 	}
+	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
+	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	sort.Strings(ignored)
 	s.Ignored = ignored
 	return nil

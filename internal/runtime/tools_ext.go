@@ -31,6 +31,15 @@ type ExternalTool struct {
 	Schema model.ToolSchema
 	// Server names its provider (e.g. the MCP server), for events.
 	Server string
+	// Tool is the server's own name for the tool, before it was made safe
+	// for Schema.Name.
+	Tool string
+	// OnDemand keeps the tool out of the tools array; the model reaches it
+	// through the mcp tool (PRD-068).
+	OnDemand bool
+	// Ambiguous marks a tool whose Schema.Name another tool also has, which
+	// is therefore not offered.
+	Ambiguous bool
 	// Call runs the tool. text is the result for the model; isError marks
 	// a failure the tool reported. err is a transport failure.
 	Call func(ctx context.Context, args json.RawMessage) (text string, isError bool, err error)

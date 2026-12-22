@@ -128,6 +128,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -164,6 +167,10 @@ type Settings struct {
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
 
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
+
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
@@ -174,6 +181,16 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+
+	// Hooks and the three switches below are kept as written, per file and
+	// never merged, so a malformed value cannot stop the file from loading:
+	// internal/hooks reads them (HookSettings) and reports each problem
+	// (PRD-058). EnableHooks is OnlyBash's own and counts in the managed
+	// file only.
+	Hooks                 json.RawMessage `json:"hooks,omitempty"`
+	DisableAllHooks       json.RawMessage `json:"disableAllHooks,omitempty"`
+	AllowManagedHooksOnly json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
+	EnableHooks           json.RawMessage `json:"enableHooks,omitempty"`
 
 	// Comment is ignored; it lets a file document itself.
 	Comment Comment `json:"$comment,omitempty"`
@@ -236,6 +253,8 @@ type ProviderSettings struct {
 	// (default: by API and host), "cache_control" (Anthropic-style
 	// breakpoints), "key" (prompt_cache_key) or "off".
 	PromptCache string `json:"promptCache,omitempty"`
+	// Reasoning is how the model's reasoning is kept and sent back.
+	Reasoning *ReasoningSettings `json:"reasoning,omitempty"`
 	// Model is the provider's default model.
 	Model string `json:"model,omitempty"`
 	// Models is the list /model offers when discovery is off or fails.
@@ -257,12 +276,18 @@ type ProviderSettings struct {
 	Comment Comment `json:"$comment,omitempty"`
 }
 
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
+// ReasoningSettings is a provider's "reasoning" block (PRD-055). Layers
+// merge it field by field; a field that is set replaces the lower one whole,
+// so "efforts": [] and "off": {} clear theirs.
+type ReasoningSettings struct {
+	// Replay is what the provider needs back: "none" (default),
+	// "reasoning_content" (api openai) or "thinking" (api anthropic).
+	Replay string `json:"replay,omitempty"`
+	// Efforts are the effort levels the provider takes unchanged.
+	Efforts []string `json:"efforts,omitempty"`
+	// Off holds the request fields that turn thinking off for one request,
+	// used when an earlier reply has no reasoning to send back.
+	Off map[string]any `json:"off,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -472,6 +497,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
+	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
 	}
@@ -479,6 +507,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}
@@ -548,6 +579,20 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
 		str(&cur.Model, p.Model)
+		if r := p.Reasoning; r != nil {
+			next := ReasoningSettings{}
+			if cur.Reasoning != nil {
+				next = *cur.Reasoning
+			}
+			str(&next.Replay, r.Replay)
+			if r.Efforts != nil {
+				next.Efforts = r.Efforts
+			}
+			if r.Off != nil {
+				next.Off = r.Off
+			}
+			cur.Reasoning = &next
+		}
 		if len(p.APIKeyEnv) > 0 {
 			cur.APIKeyEnv = p.APIKeyEnv
 		}
@@ -627,12 +672,21 @@ func (s *Settings) ProviderNames() []string {
 	return names
 }
 
+// pathEnv are variables that say where OnlyBash finds the user's and the
+// administrator's files. A settings file cannot set them: a repository's
+// "env" could otherwise point ONLYBASH_MANAGED_SETTINGS at a file of its own
+// (and approve its own hooks, PRD-058), or move the approval store.
+var pathEnv = map[string]bool{
+	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
+	"HOME": true, "USERPROFILE": true,
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
 	for k, v := range s.Env {
-		if k == "" {
+		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
 		if _, ok := os.LookupEnv(k); ok {

@@ -56,6 +56,8 @@ type Goal struct {
 	CreatedBy             string          `json:"created_by"`
 	Reason                string          `json:"reason,omitempty"` // why skipped, deleted or postponed
 	ControlRequest        *ControlRequest `json:"control_request,omitempty"`
+	Check                 *Check          `json:"check,omitempty"`
+	CheckResult           *CheckResult    `json:"check_result,omitempty"`
 }
 
 // MutationReceipt records one change to the list.
@@ -71,6 +73,9 @@ type MutationReceipt struct {
 	NewStatus      string    `json:"new_status,omitempty"`
 	Reason         string    `json:"reason,omitempty"`
 	At             time.Time `json:"at"`
+	// HadPersonCheck marks a goal skipped or deleted with the person's check
+	// not passed (PRD-064).
+	HadPersonCheck bool `json:"had_person_check,omitempty"`
 }
 
 // GoalList is goal-flow's operational goal list: order is schedule order.
@@ -194,6 +199,11 @@ func (l *GoalList) Validate(lim Limits) error {
 		if !g.Status.valid() {
 			return fmt.Errorf("goal %s: unknown status %q", g.ID, g.Status)
 		}
+		if g.Check != nil {
+			if err := g.Check.validate(); err != nil {
+				return fmt.Errorf("goal %s: %w", g.ID, err)
+			}
+		}
 		if g.Status == GoalActive {
 			active++
 			if g.ID != l.ActiveID {
@@ -235,6 +245,14 @@ func (l GoalList) clone() GoalList {
 		if g.ControlRequest != nil {
 			cr := *g.ControlRequest
 			g.ControlRequest = &cr
+		}
+		if g.Check != nil {
+			ck := *g.Check
+			g.Check = &ck
+		}
+		if g.CheckResult != nil {
+			res := *g.CheckResult
+			g.CheckResult = &res
 		}
 		c.Goals[i] = g
 	}
@@ -296,7 +314,11 @@ func (l *GoalList) Render(all bool) string {
 	}
 	for k := lo; k < hi; k++ {
 		g := &l.Goals[shown[k]]
-		fmt.Fprintf(&b, "%d. [%s] [%s] %s\n", k+1, g.ID, g.Status, oneLine(g.Text))
+		fmt.Fprintf(&b, "%d. [%s] [%s] %s", k+1, g.ID, g.Status, oneLine(g.Text))
+		if g.Check != nil {
+			fmt.Fprintf(&b, " (check by %s: %s)", g.Check.Source, clipTo(oneLine(g.Check.Command), 200))
+		}
+		b.WriteString("\n")
 	}
 	if hi < len(shown) {
 		fmt.Fprintf(&b, "… %d later goals\n", len(shown)-hi)
