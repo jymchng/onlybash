@@ -1,8 +1,7 @@
 # Questions answered
 
 How-to answers to questions asked about OnlyBash, kept current. Each answer
-says what to do with the version it names; the dated record of every
-question is in [ANSWERS.md](../../ANSWERS.md). For every setting see
+says what to do with the version it names. For every setting see
 [configuration.md](../configuration.md); for setup recipes see
 [config-guide.md](../config-guide.md).
 

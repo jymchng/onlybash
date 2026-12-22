@@ -21,7 +21,7 @@ Baseline measurements: [`evidence/158-performance-probe-baseline.txt`](../../evi
 
 All seven PRDs are implemented (✅); `docs/OPERATIONS.md` ("Performance
 budgets") lists the budgets that guard them and `evidence/163` the numbers. Each implementation PR follows the repository rules in
-`AGENTS.md`, `docs/BRANCHING.md` and `REQUIREMENTS.md` (branch off `dev`,
+`AGENTS.md` and `docs/BRANCHING.md` (branch off `dev`,
 targeted tests locally, CI on `main`, patch release).
 
 ## Session spawning (008–016)

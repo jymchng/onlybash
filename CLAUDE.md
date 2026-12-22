@@ -19,3 +19,6 @@ Quick reminders:
   `ANSWERS.md`, and note the answer down in a guide too
   (`docs/guides/questions-answered.md` or the topic's guide), updating it when
   a fix changes the answer.
+* `REQUIREMENTS.md`, `PROGRESS.md` and `ANSWERS.md` are internal: they ought
+  to exist but must remain untracked. Never commit them (see "Internal files"
+  in `AGENTS.md`).

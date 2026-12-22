@@ -20,6 +20,11 @@ transcript*.json
 *.db
 *.sqlite
 
+# Internal working records: they ought to exist, but stay untracked (AGENTS.md)
+/PROGRESS.md
+/REQUIREMENTS.md
+/ANSWERS.md
+
 # Environment
 .env
 .env.*

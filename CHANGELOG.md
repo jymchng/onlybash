@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).
+
 ## [0.8.140] - 2026-12-22
 
 ### Added
