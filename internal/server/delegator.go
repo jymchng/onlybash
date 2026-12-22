@@ -68,6 +68,8 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if dir := d.parent.Metadata[SettingsDirKey]; dir != "" {
 		meta[SettingsDirKey] = dir // and under the same settings
 	}
+	inheritRestrictions(meta, d.parent)
+	inheritCeiling(meta, d.parent, d.exec.srv.modes)
 	// In a git project the child gets its own worktree, so agents working
 	// at once do not trample each other (Claude Code's isolation).
 	var wt *worktree

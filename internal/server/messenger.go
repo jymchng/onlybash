@@ -346,6 +346,10 @@ func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text,
 				meta[k] = v
 			}
 		}
+		inheritRestrictions(meta, r.last)
+		if r.last.Metadata["delegated"] == "true" {
+			inheritCeiling(meta, r.last, e.srv.modes) // still that phase's subagent
+		}
 		if r.last.Execution.Mode != "" {
 			exec = r.last.Execution
 		}
