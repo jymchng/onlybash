@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Added
 
+- **On-demand MCP tools** (PRD-068): a server with `"toolLoading": "on-demand"` (`onlybash mcp add --tool-loading on-demand`) sends only its tools' names; the model lists, reads and runs them through one `mcp` tool. Permission rules, approvals and events see the real `mcp__server__tool` name.
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
 
 ### Changed

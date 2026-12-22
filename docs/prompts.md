@@ -63,6 +63,7 @@ sentence that stands alone, because the prompt lists it.
 | `transcript` | view/append/replace/prune, what working memory is for |
 | `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees |
 | `ask_user_question` | when to ask and when not to, no "Other" option, "(Recommended)" first |
+| `mcp` | the three forms (list, schema, run), read a schema before first use; then the on-demand servers and their tool names, at most 4 KiB |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |
 | `structured_output` | only with `--json-schema`: deliver the result in the required format; the system prompt says so too |
 | `exit_plan_mode`, `send_message`, `web_fetch`, `web_search`, `shell_output`, `kill_shell`, `auto_memory`, `finish` | in their own files under `internal/runtime/` |

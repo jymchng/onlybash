@@ -195,6 +195,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `web_fetch` | `url*`, `prompt*` | Fetch a page and answer a question about it |
 | `finish` | `answer*` | End the run with an answer (guided mode) |
 | `structured_output` | the task's JSON Schema | Deliver the result in the required format and end the run (`--json-schema` only) |
+| `mcp` | `server*`, `tool`, `arguments` | List, describe and run the tools of on-demand MCP servers ([skills-and-mcp.md](skills-and-mcp.md#on-demand-tools)); only with such a server |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
 The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
