@@ -384,4 +384,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 065 background output notices and server wake | 3 | ⏳ | — | — | — | — |
 | 066 agent definition files | 3 | ⏳ | — | — | — | — |
 | 067 scoped instruction index | 4 | 🔍 | `feat/prd-067-index` | — | — | — |
-| 068 on demand mcp tools | 4 | ⏳ | — | — | — | — |
+| 068 on demand mcp tools | 4 | 🔍 | `feat/prd-068-mcp` | — | — | — |
