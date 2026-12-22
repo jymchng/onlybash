@@ -327,6 +327,7 @@ func TestStreamPingsAndWaitsWithoutGoroutines(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 
+	opened := time.Now()
 	resp := openStream(t, ts.URL+"/v1/tasks/tsk_wait/events/stream", nil)
 	lines := make(chan string, 1024)
 	go func() {
@@ -362,8 +363,10 @@ func TestStreamPingsAndWaitsWithoutGoroutines(t *testing.T) {
 	if got := ws.maxInFlight.Load(); got > 1 {
 		t.Fatalf("%d WaitEvents calls overlapped; a wait still owns a goroutine", got)
 	}
-	if gets, waits := ws.gets.Load(), ws.waits.Load(); gets > waits/2 {
-		t.Fatalf("re-read the task %d times across %d waits", gets, waits)
+	// The task is re-read by the clock, not at every wait: a loaded machine
+	// makes the waits longer, so count against the time that passed.
+	if gets, most := ws.gets.Load(), int64(time.Since(opened)/sseTaskRefreshInterval)+3; gets > most {
+		t.Fatalf("re-read the task %d times across %d waits; want at most %d", gets, ws.waits.Load(), most)
 	}
 
 	settle := time.Now().Add(2 * time.Second)
