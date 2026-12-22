@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -307,6 +308,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
+	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
 	if !bare {
 		applyPermissionSettings(&cfg)
 	}
@@ -383,7 +385,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 // spawnerFor gives a run spawn_session and session_status when the daemon
 // allows them (nil otherwise, so neither tool is offered).
 func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
-	if !e.srv.spawnEnabled() {
+	if !e.srv.spawnEnabled() || task.Metadata[agentDefinitionKey] != "" {
+		// A spawned session runs with its own permissions, so it would be a
+		// way around an agent file's restrictions.
 		return nil
 	}
 	return &spawner{exec: e, task: task, session: session}

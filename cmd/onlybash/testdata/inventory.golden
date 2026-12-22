@@ -54,6 +54,9 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agentDefinitions
+  agentModels{}
+  agentModels{}.
   agentRetentionDays
   allowManagedHooksOnly
   apiAddr

@@ -781,3 +781,59 @@ func TestSpawnedWorktreeObeysLocalSettings(t *testing.T) {
 		t.Fatal("a turn typed in the worktree session ran a denied command")
 	}
 }
+
+// An improvised name belongs to the parent agent that made it up: another
+// parent using it gets its own subagent, not one with a different sandbox.
+func TestDelegatorImprovisedNameIsPerParent(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "1"}, {Text: "2"}, {Text: "3"}, {Text: "4"}})
+	ctx := context.Background()
+	first, task := seedAgentAndTask(t, srv, "go")
+	first.Sandbox.AllowHostFS = true
+	if err := srv.Store.UpdateAgent(ctx, first, first.Version); err != nil {
+		t.Fatal(err)
+	}
+	second := *first
+	second.ID, second.Name, second.Version = "agt_second", "second", 1
+	second.Sandbox = core.SandboxConfig{Executor: "local"}
+	if err := srv.Store.CreateAgent(ctx, &second); err != nil {
+		t.Fatal(err)
+	}
+	other := *task
+	other.ID, other.AgentID, other.Version = "tsk_second", second.ID, 1
+	if err := srv.Store.CreateTask(ctx, &other); err != nil {
+		t.Fatal(err)
+	}
+	helper := func(parent *core.Task) *core.Agent {
+		t.Helper()
+		d := &delegator{exec: exec, parent: parent}
+		if _, err := d.Delegate(ctx, "helper", "work"); err != nil {
+			t.Fatal(err)
+		}
+		evs := parentEvents(t, srv, parent.ID, "subagent.started")
+		id, _ := evs[len(evs)-1].Data["agent_id"].(string)
+		ag, err := srv.Store.GetAgent(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ag
+	}
+	a, b := helper(task), helper(&other)
+	if a.ID == b.ID || b.Sandbox.AllowHostFS || b.Labels["parent"] != second.ID {
+		t.Fatalf("second parent got %s (parent %s, host fs %v), the first parent's is %s", b.ID, b.Labels["parent"], b.Sandbox.AllowHostFS, a.ID)
+	}
+	if again := helper(task); again.ID != a.ID {
+		t.Errorf("the same parent's name made a second agent %s, want %s", again.ID, a.ID)
+	}
+	// Tightening the parent's sandbox tightens the next subagent of that name.
+	cur, err := srv.Store.GetAgent(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur.Sandbox.AllowHostFS = false
+	if err := srv.Store.UpdateAgent(ctx, cur, cur.Version); err != nil {
+		t.Fatal(err)
+	}
+	if c := helper(task); c.Sandbox.AllowHostFS {
+		t.Error("the subagent kept the sandbox its parent no longer has")
+	}
+}
