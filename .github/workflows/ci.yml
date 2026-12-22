@@ -17,6 +17,14 @@ jobs:
       fail-fast: false
       matrix:
         go: ['1.26.x']
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: onlybash
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +56,7 @@ jobs:
       - name: unit + integration tests
         env:
           ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
+          ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
         run: go test -race -count=1 ./...
 
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
@@ -67,6 +76,34 @@ jobs:
             echo "building $GOOS/$GOARCH"
             CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/onlybash
           done
+
+  platforms:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Line endings as committed: tests compare files byte for byte.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: unit + integration tests
+        run: go test -count=1 ./...
 
   size:
     name: Binary size
