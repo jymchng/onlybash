@@ -84,7 +84,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel, windows-latest]
+        # Intel: jobs for the ARM Macs (macos-latest) waited until they expired.
+        os: [macos-15-intel, windows-latest]
     defaults:
       run:
         shell: bash

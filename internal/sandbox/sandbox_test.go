@@ -155,7 +155,7 @@ func TestLocalWorkingDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := filepath.Join(ws, "sub")
+	want, _ := filepath.EvalSymlinks(filepath.Join(ws, "sub"))
 	if runtime.GOOS == "windows" {
 		want = "/sub" // Git Bash has its own names for the folders above
 	}

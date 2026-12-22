@@ -24,6 +24,7 @@ the GitHub release notes.
 
 - A project or workspace reached through a link (or a short name such as `RUNNER~1`) no longer has its paths refused as outside the workspace, and a subagent started in a subfolder of one works in that subfolder of its worktree.
 - A message sent while a turn takes its file snapshot joins that turn. It used to start a second turn in the same session.
+- macOS: SSH hosts and session sockets work when the home folder or user id makes the socket path too long.
 - Windows: rewinding notices when git has removed old file contents, and stores them again.
 - Windows: `//` permission rules match drive paths, absolute paths such as `C:\x` and `/c/x` count as writes outside the workspace, and rooted paths such as `/etc` are refused by the file tools.
 - Windows and macOS: path rules ignore case, as the file systems do, so `Read(./.env)` also covers `.ENV`.
