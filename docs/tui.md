@@ -463,6 +463,10 @@ Measured in tmux with Claude Code 2.1.346:
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+* A running foreground Bash row shows the command's newest output (up to 5
+  dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
+  and removed when the result row is drawn. The Background dialog's shell page
+  follows a running shell by offset instead of re-reading its whole log.
 * `/usage` shows `Prompt cache`: the share of this session's prompt tokens
   read from the provider's cache, with tokens read and written.
 * The footer gains `· esc to interrupt` while a turn runs.

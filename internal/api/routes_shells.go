@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -61,7 +62,29 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 			respondError(w, r, errNotFound("shell"))
 			return
 		}
-		info, ok := s.shells.Get(chi.URLParam(r, "shell_id"))
+		id := chi.URLParam(r, "shell_id")
+		var (
+			info runtime.ShellInfo
+			ok   bool
+		)
+		if q := r.URL.Query(); q.Has("offset") {
+			// Only the output since offset (PRD-048).
+			offset, err := strconv.ParseInt(q.Get("offset"), 10, 64)
+			if err != nil || offset < 0 {
+				respondError(w, r, errBadRequest("offset must be a non-negative integer"))
+				return
+			}
+			most := 0
+			if v := q.Get("max_bytes"); v != "" {
+				if most, err = strconv.Atoi(v); err != nil || most < 0 {
+					respondError(w, r, errBadRequest("max_bytes must be a non-negative integer"))
+					return
+				}
+			}
+			info, ok = s.shells.ReadOutput(id, offset, most)
+		} else {
+			info, ok = s.shells.Get(id)
+		}
 		if !ok {
 			respondError(w, r, errNotFound("shell"))
 			return
