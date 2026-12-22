@@ -135,7 +135,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 1 — Core loop (experimental gate) | 018, 019, 020 | S1–S3, S14 | 🚀 | — | v0.8.120 | behind `ONLYBASH_EXPERIMENTAL_GOAL_FLOW` |
 | 2 — Safe to leave running | 022, 021, 023 | S4–S6, S9–S11 | 🚀 | — | v0.8.121 | S10 covered piecewise |
 | 3 — Usable by people | 024, 025 | S7, S8, S13 | 🚀 | ✅ [evidence](../../evidence/goal-flow-wave3/) | v0.8.122 | gate removed; live run with gpt-6-luna found six bugs, all fixed and re-run live |
-| 4 — Everywhere else | 026 | S12, S15 | ✅ | ⏳ (beside agenthicc) | — | S12 and S15 as tests against an in-process daemon (P157) |
+| 4 — Everywhere else | 026 | S12, S15 | 🚀 | ⏳ (beside agenthicc) | v0.8.140 | S12 and S15 as tests against an in-process daemon (P157) |
 
 **PRDs**
 
@@ -149,8 +149,8 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 023 attempts and give-up | 2 | 🚀 | #152 | `goalflow/flow_test.go` (S5, S6), `server/workflow_test.go` (S5) | — | ✅ `prompts.md` | v0.8.121 |
 | 024 API, events, protocol | 3 | 🚀 | #155, `feat/goal-flow-wave3` | `server/workflow_api_test.go` (routes, events, If-Match, idempotency, control socket, S7 inbox note, S8 esc pause), `workflow/driver_test.go` (shutdown release, periodic takeover), `goalflow/controls_test.go` (schemas) | [wave 3](../../evidence/goal-flow-wave3/) | ✅ `api.md`, `protocol.md` | v0.8.122 |
 | 025 TUI | 3 | 🚀 | #155, `feat/goal-flow-wave3` | `tui/goalflow_test.go` (rows, refusals, add-as-intent, row order, Goals tab, status line, hub brief) | [wave 3](../../evidence/goal-flow-wave3/) (S13 live) | ✅ `tui.md` | v0.8.122 |
-| 026 CLI, background, settings | 4 | ✅ | `feat/p157-goalflow-cli` | `cmd/onlybash/cli_goalflow_test.go` (S12, subcommands, flags), `server/goalflow_settings_test.go` (settings, S15, list), `config/goalflow_test.go`, `goalflow/flow_test.go`, `tui/goalflow_test.go` | — | ✅ `api.md`, `protocol.md`, `reference.md`, `configuration.md`, `config-guide.md`, `tui.md`, `env-vars.md` | — |
-| 027 verification | 1–4 | ✅ | waves 1–4 | `model.Script`; S1–S15 | [wave 3](../../evidence/goal-flow-wave3/) | ✅ | — |
+| 026 CLI, background, settings | 4 | 🚀 | #229 | `cmd/onlybash/cli_goalflow_test.go` (S12, subcommands, flags), `server/goalflow_settings_test.go` (settings, S15, list), `config/goalflow_test.go`, `goalflow/flow_test.go`, `tui/goalflow_test.go` | — | ✅ `api.md`, `protocol.md`, `reference.md`, `configuration.md`, `config-guide.md`, `tui.md`, `env-vars.md` | — |
+| 027 verification | 1–4 | 🚀 | waves 1–4 | `model.Script`; S1–S15 | [wave 3](../../evidence/goal-flow-wave3/) | ✅ | v0.8.140 |
 
 ## Ergonomics and performance (028–035)
 
