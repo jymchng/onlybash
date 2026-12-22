@@ -158,7 +158,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if effort != "" {
 		meta["effort"] = effort
 	}
-	if dir == sp.task.Metadata[ProjectDirKey] && sp.task.Metadata[SettingsDirKey] != "" {
+	if sp.task != nil && dir == sp.task.Metadata[ProjectDirKey] && sp.task.Metadata[SettingsDirKey] != "" {
 		meta[SettingsDirKey] = sp.task.Metadata[SettingsDirKey] // same folder, same settings
 	}
 	for k, v := range how.meta {
