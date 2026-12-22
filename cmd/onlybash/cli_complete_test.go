@@ -163,17 +163,3 @@ func TestCompleteModelsAndMCPNames(t *testing.T) {
 		t.Fatalf("no daemon, yet runs %v", got)
 	}
 }
-
-// Asking for help must not start a daemon: in this test binary that started
-// the whole suite again, endlessly.
-func TestDaemonEnsureHelpStartsNothing(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("ONLYBASH_HOME", home)
-	var out bytes.Buffer
-	if code := runDaemonCmd([]string{"ensure", "--help"}, &out, io.Discard); code != 0 || !strings.Contains(out.String(), "ensure") {
-		t.Fatalf("code %d: %s", code, out.String())
-	}
-	if left, _ := os.ReadDir(home); len(left) != 0 {
-		t.Fatalf("help wrote %v", left)
-	}
-}

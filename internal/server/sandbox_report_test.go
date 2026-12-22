@@ -82,6 +82,10 @@ func TestSandboxNetworkReachesAutoModeCheck(t *testing.T) {
 		})
 		srv.Config.SandboxNet = network
 		_, task := seedAgentAndTask(t, srv, "hi")
+		task.Metadata = map[string]string{NoApprovalQueueKey: "true"} // refuse, do not queue
+		if err := srv.Store.UpdateTask(context.Background(), task, task.Version); err != nil {
+			t.Fatal(err)
+		}
 		if err := exec.Run(context.Background(), task.ID); err != nil {
 			t.Fatal(err)
 		}
