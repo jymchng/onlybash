@@ -155,7 +155,11 @@ func TestLocalWorkingDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.TrimSpace(res.Stdout) != filepath.Join(ws, "sub") {
+	want := filepath.Join(ws, "sub")
+	if runtime.GOOS == "windows" {
+		want = "/sub" // Git Bash has its own names for the folders above
+	}
+	if got := strings.TrimSpace(res.Stdout); got != want && (runtime.GOOS != "windows" || !strings.HasSuffix(got, want)) {
 		t.Fatalf("pwd = %q", res.Stdout)
 	}
 
