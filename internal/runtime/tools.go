@@ -321,7 +321,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		}
 	}
 	if len(cfg.TurnTools) > 0 {
-		registerTurnTools(r, cfg, builtinNames)
+		e.registerTurnTools(r, cfg, ws, builtinNames)
 	}
 	return r
 }
@@ -469,7 +469,7 @@ func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
 			return true
 		}
 	}
-	if writesOutside(cmd, workspace) {
+	if writesOutside(cmd, workspace) || goalCheckChange.MatchString(cmd) {
 		return true
 	}
 	if !networkAllowed {

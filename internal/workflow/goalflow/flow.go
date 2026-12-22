@@ -80,11 +80,18 @@ type Flow struct {
 	save func() error
 	// batching defers saves inside a transition to its end.
 	batching bool
+	// stopCheck ends the running check; interrupted: a pause did (064).
+	stopCheck   func()
+	interrupted bool
+	// emit, when bound, publishes an event no saved change implies.
+	emit func(eventType string, data map[string]any)
 }
 
 type recorded struct {
 	tool      string
 	satisfied bool
+	// checkFailed: the goal's check decided against it.
+	checkFailed bool
 }
 
 // workflowImpl registers goal_flow.
@@ -154,7 +161,11 @@ func newFlowWith(intent string, opts workflow.StartOptions, lim Limits, newID fu
 		for i, g := range opts.Goals {
 			items[i] = g
 		}
-		if terr := f.initGoals(items, "person"); terr != nil {
+		checks, terr := personChecks(opts.Checks, len(items))
+		if terr != nil {
+			return nil, terr
+		}
+		if terr := f.initGoals(items, "person", checks); terr != nil {
 			return nil, errors.New(terr.Msg)
 		}
 		f.c.State = ImplementGoal
@@ -244,6 +255,7 @@ func (f *Flow) Snapshot() (json.RawMessage, error) {
 func (f *Flow) Resumed() {
 	if f.c.FailReason != "" {
 		f.c.Attempts.Idle, f.c.Attempts.Working = 0, 0
+		f.resetCheckCounts()
 	}
 	f.c.FailReason = ""
 }
@@ -320,16 +332,16 @@ func (f *Flow) opening(s State) string {
 		return "Intent:\n" + f.c.Intent + "\n\nClarification notes:\n" + notes
 	case ImplementGoal:
 		g := l.Active()
-		return fmt.Sprintf("Goal %d of %d: %s\n\nPrior attempts for this goal: %d%s\n\n%s",
-			l.position(g.ID), l.Live(), g.Text, g.Attempts, priorEvidence(g), l.Render(false))
+		return fmt.Sprintf("Goal %d of %d: %s%s\n\nPrior attempts for this goal: %d%s\n\n%s",
+			l.position(g.ID), l.Live(), g.Text, checkLine(g), g.Attempts, priorEvidence(g), l.Render(false))
 	case VerifyGoal:
 		g := l.Active()
 		files := "(none claimed)"
 		if len(g.Files) > 0 {
 			files = strings.Join(g.Files, ", ")
 		}
-		return fmt.Sprintf("Verify goal %d of %d: %s\n\nImplementation summary:\n%s\n\nFiles claimed: %s\n\n%s",
-			l.position(g.ID), l.Live(), g.Text, g.ImplementationSummary, files, l.Render(false))
+		return fmt.Sprintf("Verify goal %d of %d: %s%s\n\nImplementation summary:\n%s\n\nFiles claimed: %s\n\n%s",
+			l.position(g.ID), l.Live(), g.Text, checkLine(g), g.ImplementationSummary, files, l.Render(false))
 	case Summarize:
 		var b strings.Builder
 		b.WriteString("Summarize the run.\n\n")
@@ -338,6 +350,9 @@ func (f *Flow) opening(s State) string {
 			fmt.Fprintf(&b, "- [%s] [%s] %s", g.ID, g.Status, oneLine(g.Text))
 			if g.Reason != "" {
 				fmt.Fprintf(&b, " (reason: %s)", oneLine(g.Reason))
+			}
+			if g.personCheck() && (g.Status == GoalSkipped || g.Status == GoalDeleted) {
+				fmt.Fprintf(&b, " (%s with the person's check not passed)", g.Status)
 			}
 			if len(g.Files) > 0 {
 				fmt.Fprintf(&b, " files: %s", strings.Join(g.Files, ", "))
@@ -363,9 +378,16 @@ func priorEvidence(g *Goal) string {
 func (f *Flow) After(out workflow.PhaseOutcome) (workflow.Verdict, error) {
 	rec := f.recorded
 	f.recorded = nil
+	interrupted := f.interrupted
+	f.interrupted = false
 	if rec != nil {
 		if f.c.State == Complete {
 			return workflow.Verdict{Done: true}, nil
+		}
+		if a := f.c.Goals.Active(); rec.checkFailed && a != nil && a.ControlRequest == nil {
+			if why := f.checkStuck(); why != "" {
+				return f.askAboutCheck(why)
+			}
 		}
 		return workflow.Verdict{}, nil
 	}
@@ -373,6 +395,14 @@ func (f *Flow) After(out workflow.PhaseOutcome) (workflow.Verdict, error) {
 		// A control of the active goal ends (or cancels) the turn; apply it
 		// now, exactly once (021 §3).
 		return f.finalizeActiveControl()
+	}
+	if interrupted {
+		return workflow.Verdict{}, nil // paused during a check: no attempt
+	}
+	if f.c.State == VerifyGoal && !out.Cancelled() {
+		if why := f.checkStuck(); why != "" {
+			return f.askAboutCheck(why)
+		}
 	}
 	errText := strings.ToLower(out.Error)
 	switch {
@@ -416,13 +446,7 @@ func (f *Flow) giveUp() (workflow.Verdict, error) {
 	if a.Continues >= MaxContinues {
 		return workflow.Verdict{Fail: "gave_up"}, f.saved()
 	}
-	opts := []core.QuestionOption{{Label: GiveUpKeep, Description: "re-enter this phase with a fresh budget"}}
-	if f.c.State == ImplementGoal || f.c.State == VerifyGoal {
-		opts = append(opts, core.QuestionOption{Label: GiveUpSkip, Description: "mark it skipped and go on"})
-	}
-	opts = append(opts, core.QuestionOption{Label: GiveUpStop, Description: "pause it; resume later"})
-	q := &core.Question{Header: "Goal-max", Question: "goal-max: " + reason + ". What should it do?", Options: opts}
-	return workflow.Verdict{Ask: q}, f.saved()
+	return workflow.Verdict{Ask: f.giveUpQuestion(reason)}, f.saved()
 }
 
 // Answers to the give-up question.
@@ -437,7 +461,12 @@ const (
 func (f *Flow) Decide(answer string) (workflow.Verdict, error) {
 	switch answer {
 	case GiveUpKeep:
-		f.c.Attempts.Continues++
+		if f.checkStuck() == "" {
+			// A person who keeps a check going is asked again each time; the
+			// limit is for phases that never call their tool.
+			f.c.Attempts.Continues++
+		}
+		f.resetCheckCounts()
 		f.c.Attempts.Idle, f.c.Attempts.Working = 0, 0
 		f.c.FailReason = ""
 		return workflow.Verdict{}, f.saved()
@@ -521,6 +550,11 @@ func (f *Flow) mutate(src string, fn func(l *GoalList) (*MutationReceipt, *Mutat
 		return nil, merr
 	}
 	l := &f.c.Goals
+	if r.Operation == OpSkip || r.Operation == OpDelete {
+		if i := l.Index(r.GoalID); i >= 0 {
+			r.HadPersonCheck = l.Goals[i].personCheck()
+		}
+	}
 	l.Revision++
 	r.Revision, r.Source, r.Phase, r.At, r.ActiveGoalID = l.Revision, src, string(f.c.State), f.clock(), l.ActiveID
 	l.Receipts = append(l.Receipts, *r)
@@ -579,8 +613,9 @@ func (l *GoalList) rawIndex(pos int) int {
 	return len(l.Goals)
 }
 
-// insert adds a pending goal at a 0-based position (nil: the end).
-func (f *Flow) insert(text string, pos *int, by, src string) (*MutationReceipt, *MutationError) {
+// insert adds a pending goal at a 0-based position (nil: the end), with a
+// check when c is set.
+func (f *Flow) insert(text string, pos *int, by, src string, c *Check) (*MutationReceipt, *MutationError) {
 	t, merr := f.checkText(text)
 	if merr != nil {
 		return nil, merr
@@ -597,7 +632,7 @@ func (f *Flow) insert(text string, pos *int, by, src string) (*MutationReceipt, 
 			}
 			at, op = l.rawIndex(*pos), "insert"
 		}
-		g := Goal{ID: f.newID(), Text: t, Status: GoalPending, CreatedRevision: l.Revision + 1, CreatedBy: by}
+		g := Goal{ID: f.newID(), Text: t, Status: GoalPending, CreatedRevision: l.Revision + 1, CreatedBy: by, Check: c}
 		l.Goals = append(l.Goals, Goal{})
 		copy(l.Goals[at+1:], l.Goals[at:])
 		l.Goals[at] = g
@@ -606,7 +641,8 @@ func (f *Flow) insert(text string, pos *int, by, src string) (*MutationReceipt, 
 }
 
 // initGoals is finalize_goals' create: fresh ids, the first goal active.
-func (f *Flow) initGoals(items []any, by string) *MutationError {
+// checks are the person's, by index; the model's come inside its items.
+func (f *Flow) initGoals(items []any, by string, checks map[int]*Check) *MutationError {
 	if len(items) == 0 {
 		return reject("goals_empty", "the goal list is empty", "Pass at least one concrete, testable goal.")
 	}
@@ -621,6 +657,23 @@ func (f *Flow) initGoals(items []any, by string) *MutationError {
 		case string:
 			s = v
 		case map[string]any:
+			if _, given := v["source"]; given {
+				return reject("goal_item_invalid", fmt.Sprintf("goal at index %d has a source field", i), "Pass text and, optionally, check; the source is not yours to give.")
+			}
+			if raw, given := v["check"]; given {
+				cmd, ok := raw.(string)
+				if !ok {
+					return reject("check_invalid", fmt.Sprintf("the check of the goal at index %d is not a string", i), "Pass check as one shell command, or leave it out.")
+				}
+				c, merr := modelCheck(&cmd)
+				if merr != nil {
+					return merr
+				}
+				if checks == nil {
+					checks = map[int]*Check{}
+				}
+				checks[i] = c
+			}
 			for _, k := range []string{"text", "goal", "description"} {
 				if t, ok := v[k].(string); ok {
 					s = t
@@ -644,8 +697,8 @@ func (f *Flow) initGoals(items []any, by string) *MutationError {
 	}
 	_, merr := f.mutate(srcOf(by), func(l *GoalList) (*MutationReceipt, *MutationError) {
 		l.Goals = nil
-		for _, t := range texts {
-			l.Goals = append(l.Goals, Goal{ID: f.newID(), Text: t, Status: GoalPending, CreatedRevision: l.Revision + 1, CreatedBy: by})
+		for i, t := range texts {
+			l.Goals = append(l.Goals, Goal{ID: f.newID(), Text: t, Status: GoalPending, CreatedRevision: l.Revision + 1, CreatedBy: by, Check: checks[i]})
 		}
 		l.activateNext()
 		return &MutationReceipt{Operation: "finalize", GoalID: l.ActiveID, NewStatus: string(GoalActive)}, nil
@@ -674,10 +727,22 @@ func (f *Flow) checkRevision(ifMatch *int64) error {
 // AddGoal is the person's create (020 §3): a pending goal at a 0-based
 // position, or the end. ifMatch, when set, must be the current revision.
 func (f *Flow) AddGoal(text string, pos *int, ifMatch *int64) (*MutationReceipt, error) {
+	return f.AddGoalWithCheck(text, pos, nil, ifMatch)
+}
+
+// AddGoalWithCheck is AddGoal with the person's check (nil: none).
+func (f *Flow) AddGoalWithCheck(text string, pos *int, check *workflow.Check, ifMatch *int64) (*MutationReceipt, error) {
 	if err := f.checkRevision(ifMatch); err != nil {
 		return nil, err
 	}
-	r, merr := f.insert(text, pos, "person", "person")
+	var c *Check
+	if check != nil {
+		var merr *MutationError
+		if c, merr = newCheck(check.Command, check.TimeoutSeconds, "person"); merr != nil {
+			return nil, merr
+		}
+	}
+	r, merr := f.insert(text, pos, "person", "person", c)
 	if merr != nil {
 		return nil, merr
 	}
