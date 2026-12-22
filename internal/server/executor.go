@@ -297,6 +297,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if err != nil {
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
+		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer)
+		if err != nil {
+			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
+		}
 	}
 	if !bare {
 		applyPermissionSettings(&cfg)

@@ -125,6 +125,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -487,6 +490,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}
