@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -485,6 +486,58 @@ func TestRunPermissionModeDowngradesAndBare(t *testing.T) {
 	autoTask := &core.Task{Execution: core.ExecutionConfig{PermissionMode: core.PermAuto}}
 	if got := runPermissionMode(exec, autoTask, &core.Session{ID: "ses_auto"}); got != core.PermManual {
 		t.Fatalf("auto task under disableAutoMode = %q, want manual", got)
+	}
+}
+
+// S56-4: /compact and a goal check report what they cost; without a price
+// the field is absent.
+func TestCallsOutsideARunReportCost(t *testing.T) {
+	const summary = "<summary>so far</summary>"
+	for _, priced := range []bool{true, false} {
+		usage := model.Usage{InputTokens: 1_000_000, OutputTokens: 500_000}
+		srv, exec := executorHarness(t, []model.FakeTurn{
+			{Text: "all done"},
+			{Text: `{"met":false,"reason":"no","cost_usd":7}`, Usage: usage},
+			{Text: summary, Usage: usage},
+		})
+		if priced {
+			home := t.TempDir()
+			t.Setenv("ONLYBASH_HOME", home)
+			if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"modelPricing":{"fake-1":{"input":2,"output":4}}}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Provider, cfg.Model, cfg.Executor, cfg.DataDir = "fake", "fake-1", "local", srv.Config.DataDir
+			srv.Config = cfg
+		}
+		_, task := seedAgentAndTask(t, srv, "do it")
+		if err := exec.Run(context.Background(), task.ID); err != nil {
+			t.Fatal(err)
+		}
+		sid := waitTask(t, srv, task.ID).SessionID
+		check, err := exec.CheckGoal(context.Background(), sid, "it works")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := exec.CompactSession(context.Background(), sid, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if check.Tokens != 1_500_000 || res.Tokens != 1_500_000 {
+			t.Errorf("tokens %d and %d", check.Tokens, res.Tokens)
+		}
+		for name, v := range map[string]struct {
+			body any
+			cost *float64
+		}{"goal": {check, check.CostUSD}, "compact": {res, res.CostUSD}} {
+			b, _ := json.Marshal(v.body)
+			if has := strings.Contains(string(b), "cost_usd"); has != priced || priced && *v.cost != 4 {
+				t.Errorf("%s, priced %v: %s", name, priced, b)
+			}
+		}
 	}
 }
 

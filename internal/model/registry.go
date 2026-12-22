@@ -154,7 +154,7 @@ func perTokenPricing(p map[string]any) *Pricing {
 	if !ok1 || !ok2 || in < 0 || outRate < 0 {
 		return nil // e.g. "-1" for a router whose price varies
 	}
-	pr := &Pricing{InputPerMTok: in, OutputPerMTok: outRate}
+	pr := &Pricing{InputPerMTok: in, OutputPerMTok: outRate, Known: true}
 	pr.CacheReadPerMTok, _ = num("input_cache_read", "cache_read")
 	pr.CacheWritePerMTok, _ = num("input_cache_write", "cache_write")
 	return pr

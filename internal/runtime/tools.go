@@ -195,8 +195,10 @@ func (r *toolRegistry) schemas() []model.ToolSchema {
 }
 
 // dispatch executes a tool call. Unknown tools and malformed arguments become
-// error results; only a cancelled context short-circuits as an error.
-func (r *toolRegistry) dispatch(ctx context.Context, call model.ToolCall) toolResult {
+// error results; only a cancelled context short-circuits as an error. cutOff
+// says the output limit ended the reply the call is from: arguments that are
+// not whole are then named as cut off, and none at all is not "no arguments".
+func (r *toolRegistry) dispatch(ctx context.Context, call model.ToolCall, cutOff bool) toolResult {
 	t, ok := r.tools[call.Name]
 	if !ok {
 		t, ok = r.deferred(call.Name)
@@ -208,10 +210,16 @@ func (r *toolRegistry) dispatch(ctx context.Context, call model.ToolCall) toolRe
 		return errorResult("unknown tool %q (available: %s)", call.Name, strings.Join(names, ", "))
 	}
 	raw := json.RawMessage(strings.TrimSpace(call.Arguments))
-	if len(raw) == 0 {
+	if len(raw) == 0 && !cutOff {
 		raw = json.RawMessage("{}")
 	}
-	if !json.Valid(raw) {
+	if !model.IsObject(string(raw)) {
+		switch {
+		case cutOff:
+			return errorResult("the arguments for %s were cut off by the output limit; the call did not run", call.Name)
+		case json.Valid(raw):
+			return errorResult("arguments for %s are not a JSON object", call.Name)
+		}
 		return errorResult("arguments for %s are not valid JSON", call.Name)
 	}
 	return t.exec(context.WithValue(ctx, toolCallIDKey{}, call.ID), raw)

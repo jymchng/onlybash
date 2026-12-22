@@ -164,6 +164,10 @@ type Settings struct {
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
 
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
+
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
@@ -271,14 +275,6 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
-}
-
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -482,6 +478,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
 	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine

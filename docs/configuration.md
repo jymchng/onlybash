@@ -72,6 +72,7 @@ a provider and in `permissions`: it is ignored.
                                       // first model from <baseUrl>/models (nothing is built in)
   "availableModels": [],              // limit /model to these ids ("prefix*" allowed)
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
+  "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
@@ -360,10 +361,44 @@ one in this order:
     "my-model": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 } } }
 ```
 
-Values are USD per million tokens; `cacheRead` and `cacheWrite` default to
-`input`. With no price, the summary line leaves the cost out and the
+Values are USD per million tokens. Without them, `cacheRead` costs what
+`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+local model). With none, the summary line leaves the cost out and the
 session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
-bind when a price is known.
+bind when a price is known: a run with such a budget and no price goes
+ahead, and says once that its spend is not measured.
+
+A run's cost counts every model call made for it: its turns, compactions and
+`web_fetch` answers, each at the price of the model that wrote the reply (a
+`--fallback-model` has its own). `/compact` and goal checks run between
+turns; the TUI adds them to the session's cost.
+
+Some providers charge more at some hours. `peak` holds those rates; one left
+out keeps the normal rate. The ids and numbers below are placeholders: copy
+the current ones from your provider's pricing page.
+
+```json
+{ "modelPricing": {
+    "MODEL-ID": {
+      "input": 0.66, "output": 1.98, "cacheRead": 0.022,
+      "peak": {
+        "input": 1.32, "output": 3.96, "cacheRead": 0.044,
+        "tz": "UTC",
+        "windows": [
+          { "days": "mon-fri", "from": "01:00", "to": "04:00" },
+          { "days": "mon-fri", "from": "06:00", "to": "10:00" } ],
+        "holidays": ["2027-01-01"] } } } }
+```
+
+- `days` is a day, a range or a comma list (`mon`, `mon-fri`, `sat,sun`);
+  without it the window applies every day.
+- `from` is inclusive and `to` exclusive, both `HH:MM`; `to` may be `24:00`.
+  A window may not cross midnight: write two.
+- `tz` is `UTC` (default) or a fixed offset such as `+08:00`.
+- `holidays` are dates in `tz` without a peak.
+
+A request is priced by the time it was sent. `onlybash config check` reports
+an entry that is not valid; until it is fixed the model has no known price.
 
 ### Limiting the models: `availableModels`
 

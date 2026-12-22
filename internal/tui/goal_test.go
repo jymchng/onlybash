@@ -239,3 +239,23 @@ func TestLimitFailureFeedbackWithoutGoal(t *testing.T) {
 		}
 	}
 }
+
+// Model calls outside a turn add to the session's cost, a goal check even
+// when its goal was cleared meanwhile; one without a price adds nothing.
+func TestCallsOutsideTurnsAddCost(t *testing.T) {
+	m := newModel(plainOpts())
+	usd := 0.25
+	m.goal = &goalState{cond: "x"}
+	m.applyGoalCheck(goalCheckedMsg{res: &client.GoalCheck{Met: true, CostUSD: &usd}})
+	m.applyGoalCheck(goalCheckedMsg{res: &client.GoalCheck{CostUSD: &usd}})
+	m = update(t, m, compactDoneMsg{res: &client.CompactResult{CostUSD: &usd}})
+	m = update(t, m, compactDoneMsg{res: &client.CompactResult{}})
+	if m.sessCost != 0.75 {
+		t.Fatalf("cost %v", m.sessCost)
+	}
+	before := len(m.history)
+	mm, _ := m.handleEvent(&core.Event{Type: "budget.unpriced", Data: map[string]any{"model": "m1", "max_cost": 5.0}})
+	if got := stripANSI(strings.Join(mm.(model).history[before:], "")); !strings.Contains(got, "$5.00 budget cannot be enforced: no price for m1") {
+		t.Fatalf("line %q", got)
+	}
+}

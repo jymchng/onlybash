@@ -259,7 +259,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
-		Pricing:        s.pricingFor(ctx, agent.Provider, agent.Model),
+		PricingFor:     s.pricesOf(ctx, agent.Provider),
+		RepeatNotice:   config.RepeatCallNotice(),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
 		StateDir:       ws,
@@ -785,7 +786,13 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, runtime.CompactManual, instructions)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	res, err := runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactManual, instructions)
+	if err != nil {
+		return nil, err
+	}
+	res.CostUSD = cost()
+	return res, nil
 }
 
 // CheckGoal judges a /goal condition against the session's transcript with
@@ -816,7 +823,13 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, goal)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if err != nil {
+		return nil, err
+	}
+	res.CostUSD = cost()
+	return res, nil
 }
 
 // promptCachePolicy reads the caching settings for one run; the runtime adds
