@@ -103,6 +103,7 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
+  mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
   mode

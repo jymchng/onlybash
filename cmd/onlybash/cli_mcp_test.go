@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/mcp"
 )
 
 // TestMCPLogoutAndLoginUsage: the auth subcommands are wired, report usage
@@ -53,5 +55,33 @@ func TestMCPLogoutAndLoginUsage(t *testing.T) {
 	run("config", "set", "mcpServers.plain", `{"command":"echo"}`)
 	if code, _, errb := run("mcp", "login", "plain"); code != exitError || !strings.Contains(errb, "does not use OAuth") {
 		t.Fatalf("login non-oauth: %d %q", code, errb)
+	}
+}
+
+// S68-10: mcp add --tool-loading writes the setting in every scope and
+// refuses other values; mcp list shows it.
+func TestMCPAddToolLoading(t *testing.T) {
+	home, project := configHome(t)
+	for _, c := range []struct {
+		file string
+		args []string
+	}{
+		{filepath.Join(home, "settings.json"), []string{"-s", "user", "--tool-loading", "on-demand", "u", "no-such-mcp-server"}},
+		{filepath.Join(project, ".onlybash", "settings.local.json"), []string{"--tool-loading=on-demand", "l", "no-such-mcp-server"}},
+		{filepath.Join(project, ".mcp.json"), []string{"-s", "project", "p", "http://127.0.0.1:1/", "--tool-loading", "on-demand"}},
+	} {
+		if code, _, errb := run(append([]string{"mcp", "add"}, c.args...)...); code != exitOK {
+			t.Fatalf("%v: %d %s", c.args, code, errb)
+		}
+		data, _ := os.ReadFile(c.file)
+		if !strings.Contains(strings.ReplaceAll(string(data), " ", ""), `"toolLoading":"on-demand"`) {
+			t.Errorf("%s: %s", c.file, data)
+		}
+	}
+	if code, _, errb := run("mcp", "add", "--tool-loading", "lazy", "x", "cmd"); code == exitOK || !strings.Contains(errb, "toolLoading") {
+		t.Fatalf("invalid value: %d %s", code, errb)
+	}
+	if got := describeState(mcp.Status{State: mcp.StateConnected, ToolLoading: mcp.LoadOnDemand}); !strings.Contains(got, "on-demand") {
+		t.Fatalf("mcp list shows %q", got)
 	}
 }
