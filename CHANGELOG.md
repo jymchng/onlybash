@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.143] - 2026-12-22
+
 ### Added
 
 - **A warning for MCP packages without a fixed version.** Approving a project server that runs through `npx`, `uvx` or a similar tool says when the package has no exact version, because its download can change later. `mcp get` and `/mcp` show it too.
