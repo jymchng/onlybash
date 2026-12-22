@@ -474,6 +474,9 @@ Measured in tmux with Claude Code 2.1.346:
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+* When earlier replies have no reasoning to send back to a provider that needs
+  it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:
+  3 earlier replies have no reasoning to send back · /compact restores it`.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

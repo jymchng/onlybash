@@ -31,6 +31,9 @@ type Message struct {
 	// content — a separate text block where the API allows one — so a tool
 	// result keeps its exact content. It is never part of the transcript.
 	Reminder string `json:"reminder,omitempty"`
+	// Reasoning is what the model thought before this assistant message,
+	// for providers that need it back (PRD-055); nil when none was kept.
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
 }
 
 // ToolCall is a model-requested tool invocation.
@@ -74,7 +77,7 @@ type Request struct {
 	Cache PromptCache
 	// Effort is the reasoning effort: low, medium, high, xhigh or max; ""
 	// leaves the provider's default. Providers with fewer levels send the
-	// nearest (OpenAIEffort).
+	// nearest (OpenAIEffort), unless their settings list the level.
 	Effort string
 }
 
@@ -96,6 +99,10 @@ type Response struct {
 	Usage      Usage   `json:"usage"`
 	StopReason string  `json:"stop_reason"`
 	Model      string  `json:"model"`
+	// ReasoningOff is how many assistant messages had no reasoning to send
+	// back when that made the provider turn thinking off for this request
+	// (PRD-055); 0 when it did not.
+	ReasoningOff int `json:"reasoning_off,omitempty"`
 }
 
 // Provider is implemented by model backends (Anthropic, OpenAI-compatible,
@@ -129,6 +136,8 @@ type StreamingProvider interface {
 type streamState struct {
 	h       StreamHandler
 	emitted bool
+	// keepReasoning asks the stream readers to rebuild the reasoning.
+	keepReasoning bool
 }
 
 // text passes a delta on and remembers that something was shown.

@@ -173,6 +173,8 @@ type runState struct {
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
+	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
+	reasoningOff bool
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
 }
@@ -417,6 +419,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp == nil {
 			resp = &model.Response{}
 		}
+		if resp.ReasoningOff > 0 && !st.reasoningOff {
+			st.reasoningOff = true
+			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
+		}
 
 		if err := st.meter.Add(resp.Usage, cfg.Pricing, now()); err != nil {
 			e.failRun(st, err, "budget_exceeded")
@@ -451,6 +457,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Role:      model.RoleAssistant,
 			Content:   text,
 			ToolCalls: resp.Message.ToolCalls,
+			Reasoning: resp.Message.Reasoning,
 			Timestamp: now(),
 		}
 		tr.Append(assistant)

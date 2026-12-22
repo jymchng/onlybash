@@ -89,8 +89,15 @@ func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
 		}
 		for _, effort := range []string{"", "max"} {
 			for _, h := range []model.StreamHandler{{}, {Text: func(string) {}}} {
-				if _, err := p.(model.StreamingProvider).CompleteStream(context.Background(), goldenRequest(effort), h); err != nil {
+				req := goldenRequest(effort)
+				// History kept while another setting was on is not sent.
+				req.Messages[1].Reasoning = &model.Reasoning{Text: "because", Provider: name, Model: "some-model"}
+				resp, err := p.(model.StreamingProvider).CompleteStream(context.Background(), req, h)
+				if err != nil {
 					t.Fatalf("%s: %v", name, err)
+				}
+				if resp.Message.Reasoning != nil || resp.ReasoningOff != 0 {
+					t.Fatalf("%s: reasoning stored without the setting", name)
 				}
 			}
 		}

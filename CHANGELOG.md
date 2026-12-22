@@ -11,8 +11,13 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
+
 ### Changed
 
+- `/effort max` reaches DeepSeek as `max` (it was sent as `high`), and costs accordingly (PRD-055).
 - `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).
 - Study of six other harnesses (DeepSeek Harness, Claude Code, Codex, Agnes Code, Kiro, Qoder) under `research/`, and PRDs 054–068 drawn from it (P159).
 

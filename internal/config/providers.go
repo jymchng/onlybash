@@ -110,6 +110,7 @@ func (c *Config) ProviderConfig() model.ProviderConfig {
 		AuthHeader:   c.AuthHeader,
 		Headers:      c.Headers,
 		PromptCache:  cacheStyle(ps.PromptCache),
+		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
@@ -144,6 +145,7 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		AuthHeader:   ps.AuthHeader,
 		Headers:      ps.Headers,
 		PromptCache:  cacheStyle(ps.PromptCache),
+		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
@@ -234,6 +236,16 @@ func cacheStyle(s string) model.CacheStyle {
 		return model.CacheAuto
 	}
 	return st
+}
+
+// reasoningConfig reads a provider's reasoning setting; an unknown replay
+// style falls back to none.
+func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
+	if r == nil {
+		return model.ReasoningConfig{}
+	}
+	style, _ := model.ParseReplayStyle(r.Replay)
+	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 
 // PricingFor is a model's price from settings: the provider's own

@@ -282,6 +282,7 @@ Override or remove a built-in with the same keys:
 | `models` | Models `/model` offers when discovery is off. |
 | `modelPricing` | Prices for this provider's models (see below). |
 | `promptCache` | `auto` \| `cache_control` \| `key` \| `off` (see "Prompt caching"). |
+| `reasoning` | Whether the model's reasoning is kept and sent back, and which effort levels pass unchanged (see "Reasoning"). |
 | `aliases` | Other names that select the provider. |
 | `local` | A server on this machine; `/model` shows "not running" when it does not answer. |
 | `hidden` / `disabled` | Leave out of listings / remove entirely. |
@@ -293,6 +294,35 @@ Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Reasoning
+
+Some providers need what the model thought before each reply back in the next
+request. A provider's `reasoning` block says so; without it nothing is kept
+and requests carry no reasoning:
+
+```json
+{"providers": {"my-deepseek-gateway": {
+  "reasoning": {
+    "replay": "reasoning_content",
+    "efforts": ["low", "high", "max"],
+    "off": {"thinking": {"type": "disabled"}}
+  }
+}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
+| `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+
+The built-in `deepseek` provider has the block above. Every other provider
+starts with none, `anthropic` included. Settings files merge the block field by
+field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+
+The reasoning is stored with its reply in the session's `transcript.json` and
+goes only to the provider that wrote it. It counts as context (`/context`).
 
 ### Session id headers
 

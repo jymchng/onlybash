@@ -159,6 +159,11 @@ settings:
   providers{}..models[]
   providers{}..models[].
   providers{}..promptCache
+  providers{}..reasoning.efforts[]
+  providers{}..reasoning.efforts[].
+  providers{}..reasoning.off{}
+  providers{}..reasoning.off{}.
+  providers{}..reasoning.replay
   providers{}..title
   remoteHosts{}
   remoteHosts{}..allowSpawn
