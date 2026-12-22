@@ -133,11 +133,7 @@ func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHan
 // retryable statuses, and reads its response.
 func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *streamState) (*Response, error) {
 	client := streamClientOr(a.cfg.HTTPClient)
-	var resp *http.Response
-	for attempt := 1; ; attempt++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
+	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, fmt.Errorf("anthropic: build request: %w", err)
@@ -145,22 +141,13 @@ func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *st
 		httpReq.Header.Set("Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
 		httpReq.Header.Set("anthropic-version", "2023-06-01")
-
-		resp, err = client.Do(httpReq)
-		if err != nil {
-			if attempt < defaultRetry.attempts && ctx.Err() == nil {
-				sleepBackoff(ctx, defaultRetry.backoff(attempt))
-				continue
-			}
-			return nil, fmt.Errorf("anthropic: request: %w", err)
+		return httpReq, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, err
 		}
-		if isRetryableStatus(resp.StatusCode) && attempt < defaultRetry.attempts {
-			io.Copy(io.Discard, resp.Body)
-			resp.Body.Close()
-			sleepBackoff(ctx, defaultRetry.backoff(attempt))
-			continue
-		}
-		break
+		return nil, fmt.Errorf("anthropic: request: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -176,7 +163,7 @@ func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *st
 		return nil, fmt.Errorf("anthropic: read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, anthropicError(resp.StatusCode, raw)
+		return nil, withGaveUp(anthropicError(resp.StatusCode, raw), gaveUp)
 	}
 
 	var out anthropicResponse
@@ -269,6 +256,9 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 				ToolUseID: m.ToolCallID,
 				Content:   m.Content,
 			}}
+		}
+		if m.Reminder != "" && role == RoleUser {
+			parts = append(parts, anthropicPart{Type: "text", Text: m.Reminder})
 		}
 		if len(parts) == 0 {
 			parts = append(parts, anthropicPart{Type: "text", Text: ""})

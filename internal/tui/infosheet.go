@@ -347,6 +347,7 @@ func (m model) usageTab(width int) []string {
 		{"Total duration (wall)", shortDuration(wall)},
 		{"Turns", fmt.Sprint(m.sessTurns)},
 		{"Usage", humanTokens(m.sessTokens) + " tokens"},
+		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
 	})...)
 }
 
@@ -426,4 +427,17 @@ func (m model) controlSocketLabel(session string) string {
 		return "none (no control socket on this server)"
 	}
 	return addr
+}
+
+// promptCacheText is the share of prompt tokens read from the provider's
+// cache, e.g. "92% read from cache · 1.2M read · 40k written" (PRD-044).
+func promptCacheText(in, read, write int64) string {
+	total := in + read + write
+	if total <= 0 {
+		return "no requests yet"
+	}
+	if read == 0 && write == 0 {
+		return "not reported by this provider"
+	}
+	return fmt.Sprintf("%d%% read from cache · %s read · %s written", read*100/total, humanTokens(read), humanTokens(write))
 }

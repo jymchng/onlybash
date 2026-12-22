@@ -1,11 +1,15 @@
 package model
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -173,25 +177,226 @@ func endpointURL(base, version, path string) string {
 	return base + "/" + version + "/" + path
 }
 
-// retryPolicy caps retries and controls the backoff used for 429/5xx responses.
-type retryPolicy struct {
-	attempts int           // total attempts, including the first
-	backoff  func(int) int // milliseconds before retry n (1-based)
+// Request retries (PRD-045). A request the provider refuses for a reason
+// that passes (429 rate limited, 408, 5xx and Anthropic's 529 overloaded) or
+// that never connected is sent again after a jittered exponential backoff
+// that honours the provider's own guidance (Retry-After and the rate-limit
+// reset headers), within a bounded number of attempts and a bounded total
+// wait. Every wait is reported to the caller (RetryNotifier), so a person
+// sees "rate limited · retrying in 8s (3/10)" instead of a silent spinner.
+
+// RetryInfo describes one wait before a request is sent again.
+type RetryInfo struct {
+	Attempt     int           // the attempt that failed (1-based)
+	MaxAttempts int           // attempts allowed in all
+	Delay       time.Duration // how long until the next attempt
+	Status      int           // HTTP status of the refusal; 0 for a connection failure
+	Reason      string        // the provider's error type and message, or the connection error
+	RetryAfter  time.Duration // what the provider asked for, 0 when it said nothing
 }
 
-// defaultRetry attempts each request three times, backing off exponentially.
-// ONLYBASH_MAX_RETRIES (Claude Code's CLAUDE_CODE_MAX_RETRIES) sets the
-// number of retries after the first attempt.
-var defaultRetry = retryPolicy{
-	attempts: retryAttempts(),
-	backoff:  func(n int) int { return 100 * (1 << min(n-1, 8)) },
+// RetryNotifier receives each wait. It must not block.
+type RetryNotifier func(RetryInfo)
+
+type retryNotifierKey struct{}
+
+// WithRetryNotifier returns a context whose model requests report their
+// retry waits to fn.
+func WithRetryNotifier(ctx context.Context, fn RetryNotifier) context.Context {
+	if fn == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, retryNotifierKey{}, fn)
+}
+
+func retryNotifier(ctx context.Context) RetryNotifier {
+	fn, _ := ctx.Value(retryNotifierKey{}).(RetryNotifier)
+	return fn
+}
+
+// retryPolicy bounds how often and how long a request is retried.
+type retryPolicy struct {
+	attempts int           // total attempts, including the first
+	base     time.Duration // backoff before the first retry
+	cap      time.Duration // largest computed backoff
+	maxWait  time.Duration // most time spent waiting across all retries
+}
+
+// retryBase is the first backoff; tests shorten it.
+var retryBase = time.Second
+
+// retryJitter scales a backoff into [0.5, 1.0) of itself, so clients that
+// failed together do not retry together.
+var retryJitter = func() float64 { return 0.5 + rand.Float64()*0.5 }
+
+// currentRetry reads the policy: ONLYBASH_MAX_RETRIES retries after the
+// first attempt (default 9, so 10 attempts as Claude Code's
+// CLAUDE_CODE_MAX_RETRIES), backoff from 1 s doubling to 32 s, and at most
+// ONLYBASH_MAX_RETRY_WAIT_MS of waiting in all (default 5 minutes).
+func currentRetry() retryPolicy {
+	p := retryPolicy{attempts: retryAttempts(), base: retryBase, cap: 32 * retryBase, maxWait: 5 * time.Minute}
+	if d, ok := envvar.Millis("ONLYBASH_MAX_RETRY_WAIT_MS"); ok && d >= 0 {
+		p.maxWait = d
+	}
+	return p
 }
 
 func retryAttempts() int {
 	if n, ok := envvar.Int("ONLYBASH_MAX_RETRIES"); ok {
-		return n + 1
+		return max(1, n+1)
 	}
-	return 3
+	return 10
+}
+
+// backoff is the jittered wait before retry n (1-based).
+func (p retryPolicy) backoff(n int) time.Duration {
+	d := p.base << min(n-1, 16)
+	if d > p.cap || d <= 0 {
+		d = p.cap
+	}
+	return time.Duration(float64(d) * retryJitter())
+}
+
+// errRetryWait reports that the provider asked for a longer wait than the
+// retry budget allows.
+type errRetryWait struct{ wait time.Duration }
+
+func (e errRetryWait) Error() string {
+	return fmt.Sprintf("the provider asked to retry after %s, more than ONLYBASH_MAX_RETRY_WAIT_MS allows", e.wait.Round(time.Second))
+}
+
+// doWithRetry sends the request build makes, retrying connection failures
+// and retryable statuses under the current policy. It returns the final
+// response (body unread) or the last connection error. A refusal that is
+// not retried — attempts or wait exhausted, or the provider asked for more
+// than the remaining wait — is returned as the response, with gaveUp set
+// when the provider's own wait was the reason.
+func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.Request, error)) (resp *http.Response, gaveUp error, err error) {
+	p := currentRetry()
+	notify := retryNotifier(ctx)
+	var waited time.Duration
+	for attempt := 1; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		req, err := build()
+		if err != nil {
+			return nil, nil, err
+		}
+		resp, err = client.Do(req)
+		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts}
+		if err != nil {
+			info.Reason = err.Error()
+		} else if isRetryableStatus(resp.StatusCode) {
+			info.Status = resp.StatusCode
+			info.RetryAfter = retryAfter(resp.Header, time.Now())
+			head, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			info.Reason = refusalReason(resp.StatusCode, head)
+			resp.Body = struct {
+				io.Reader
+				io.Closer
+			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+		} else {
+			return resp, nil, nil
+		}
+		if attempt >= p.attempts || ctx.Err() != nil {
+			if err != nil {
+				return nil, nil, err
+			}
+			return resp, nil, nil
+		}
+		delay := max(p.backoff(attempt), info.RetryAfter)
+		if waited+delay > p.maxWait {
+			if err != nil {
+				return nil, nil, err
+			}
+			if info.RetryAfter > 0 {
+				gaveUp = errRetryWait{info.RetryAfter}
+			}
+			return resp, gaveUp, nil
+		}
+		if resp != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+			_ = resp.Body.Close()
+		}
+		info.Delay = delay
+		if notify != nil {
+			notify(info)
+		}
+		waited += delay
+		sleepFor(ctx, delay)
+	}
+}
+
+// retryAfter reads the provider's guidance: Retry-After (seconds or an HTTP
+// date), then Anthropic's anthropic-ratelimit-*-reset (RFC 3339 times), then
+// OpenAI's x-ratelimit-reset-* (durations such as "1s" or "6m0s"). The
+// longest wait named wins; 0 means no guidance.
+func retryAfter(h http.Header, now time.Time) time.Duration {
+	if v := strings.TrimSpace(h.Get("Retry-After")); v != "" {
+		if secs, err := strconv.ParseFloat(v, 64); err == nil && secs >= 0 {
+			return time.Duration(secs * float64(time.Second))
+		}
+		if t, err := http.ParseTime(v); err == nil {
+			return max(0, t.Sub(now))
+		}
+	}
+	var out time.Duration
+	for name, vals := range h {
+		lower := strings.ToLower(name)
+		if len(vals) == 0 {
+			continue
+		}
+		v := strings.TrimSpace(vals[0])
+		switch {
+		case strings.HasPrefix(lower, "anthropic-ratelimit-") && strings.HasSuffix(lower, "-reset"):
+			if t, err := time.Parse(time.RFC3339, v); err == nil {
+				out = max(out, t.Sub(now))
+			}
+		case strings.HasPrefix(lower, "x-ratelimit-reset-"):
+			if d, err := time.ParseDuration(v); err == nil {
+				out = max(out, d)
+			}
+		}
+	}
+	return max(0, out)
+}
+
+// refusalReason is the provider's error type and message from a refused
+// response's body ("overloaded_error: Overloaded"), or the status text.
+func refusalReason(status int, body []byte) string {
+	var e struct {
+		Error struct {
+			Type    string `json:"type"`
+			Code    any    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &e) == nil && (e.Error.Message != "" || e.Error.Type != "") {
+		kind := e.Error.Type
+		if kind == "" {
+			if c, ok := e.Error.Code.(string); ok {
+				kind = c
+			}
+		}
+		if kind != "" && e.Error.Message != "" {
+			return kind + ": " + e.Error.Message
+		}
+		return kind + e.Error.Message
+	}
+	if status == 529 {
+		return "overloaded"
+	}
+	return strings.ToLower(http.StatusText(status))
+}
+
+func sleepFor(ctx context.Context, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	}
 }
 
 // withExtraBody merges ONLYBASH_EXTRA_BODY (Claude Code's
@@ -240,6 +445,9 @@ func retryTransient(ctx context.Context, st *streamState, attempt func() (*Respo
 		if err == nil || !errors.Is(err, ErrTransient) || n >= attempts || ctx.Err() != nil {
 			return resp, err
 		}
+		if notify := retryNotifier(ctx); notify != nil {
+			notify(RetryInfo{Attempt: n, MaxAttempts: attempts, Delay: time.Duration(streamBackoff(n)) * time.Millisecond, Reason: "response stream interrupted: " + err.Error()})
+		}
 		sleepBackoff(ctx, streamBackoff(n))
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -250,9 +458,11 @@ func retryTransient(ctx context.Context, st *streamState, attempt func() (*Respo
 	}
 }
 
-// isRetryableStatus reports whether an HTTP status warrants a retry.
+// isRetryableStatus reports whether an HTTP status warrants a retry: rate
+// limited (429), request timeout (408) and server errors including
+// Anthropic's 529 overloaded.
 func isRetryableStatus(code int) bool {
-	return code == http.StatusTooManyRequests || code >= 500
+	return code == http.StatusTooManyRequests || code == http.StatusRequestTimeout || code >= 500
 }
 
 // isContextOverflow reports whether a 400-class error body describes an
@@ -269,4 +479,12 @@ func isContextOverflow(body string) bool {
 		}
 	}
 	return false
+}
+
+// withGaveUp adds why retrying stopped early to a provider error.
+func withGaveUp(err, gaveUp error) error {
+	if err == nil || gaveUp == nil {
+		return err
+	}
+	return fmt.Errorf("%w (%s)", err, gaveUp.Error())
 }

@@ -25,6 +25,12 @@ type Message struct {
 	// ToolCallID links a tool result back to the call.
 	ToolCallID string `json:"tool_call_id,omitempty"`
 	Name       string `json:"name,omitempty"`
+	// Reminder is runtime context sent with this message only on the wire
+	// (a <system-reminder> block: the permission mode, task list and
+	// remaining budget, PRD-044). Providers add it after the message's own
+	// content — a separate text block where the API allows one — so a tool
+	// result keeps its exact content. It is never part of the transcript.
+	Reminder string `json:"reminder,omitempty"`
 }
 
 // ToolCall is a model-requested tool invocation.
@@ -219,4 +225,16 @@ func NormalizeUsage(u Usage, promptTotalIncludesCache bool) Usage {
 		u.InputTokens -= u.CacheRead
 	}
 	return u
+}
+
+// withReminder joins a message's content and its wire-only reminder for APIs
+// whose message content is a single string.
+func withReminder(content, reminder string) string {
+	switch {
+	case reminder == "":
+		return content
+	case content == "":
+		return reminder
+	}
+	return content + "\n\n" + reminder
 }

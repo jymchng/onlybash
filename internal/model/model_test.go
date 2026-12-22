@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestNewFromConfig(t *testing.T) {
@@ -274,7 +277,7 @@ func TestRetryOnTransientErrors(t *testing.T) {
 			name:      "anthropic 429 exhausted",
 			statuses:  []int{429, 429, 429},
 			wantErr:   ErrRateLimited,
-			wantCalls: 3,
+			wantCalls: 10, // PRD-045: ten attempts by default
 			newProider: func(base string) (Provider, error) {
 				return NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: base, Model: "test-model"})
 			},
@@ -283,7 +286,7 @@ func TestRetryOnTransientErrors(t *testing.T) {
 			name:       "openai 500 exhausted",
 			statuses:   []int{500, 500, 500},
 			wantAnyErr: true,
-			wantCalls:  3,
+			wantCalls:  10,
 			newProider: func(base string) (Provider, error) {
 				return NewOpenAI(ProviderConfig{BaseURL: base, Model: "test-model"})
 			},
@@ -594,5 +597,152 @@ func TestAnthropicKeyOptional(t *testing.T) {
 	resp, err := p.Complete(context.Background(), Request{Messages: []Message{{Role: RoleUser, Content: "hi"}}})
 	if err != nil || resp.Message.Content != "Hi" {
 		t.Fatalf("resp=%+v err=%v", resp, err)
+	}
+}
+
+// TestMain shortens the retry backoff (PRD-045) so tests that exhaust the
+// default ten attempts take milliseconds.
+func TestMain(m *testing.M) {
+	retryBase = time.Millisecond
+	os.Exit(m.Run())
+}
+
+// retryServer refuses with the given statuses and headers, then answers.
+func retryServer(t *testing.T, refusals int, status int, header map[string]string, body string) (*httptest.Server, *int32) {
+	t.Helper()
+	var calls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if int(atomic.AddInt32(&calls, 1)) <= refusals {
+			for k, v := range header {
+				w.Header().Set(k, v)
+			}
+			w.WriteHeader(status)
+			io.WriteString(w, body)
+			return
+		}
+		io.WriteString(w, `{"content":[{"type":"text","text":"ok"}],"choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{}}`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &calls
+}
+
+// S45-1/S45-2: a 429 with Retry-After and a 529 overloaded are waited out,
+// each wait is reported with the provider's reason and guidance.
+func TestRetryHonoursRetryAfterAndReports(t *testing.T) {
+	t.Parallel()
+	srv, calls := retryServer(t, 2, 429, map[string]string{"Retry-After": "0.05"}, `{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}`)
+	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
+	var got []RetryInfo
+	var mu sync.Mutex
+	ctx := WithRetryNotifier(context.Background(), func(i RetryInfo) { mu.Lock(); got = append(got, i); mu.Unlock() })
+	start := time.Now()
+	if _, err := p.Complete(ctx, Request{}); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	if took := time.Since(start); took < 100*time.Millisecond {
+		t.Fatalf("Retry-After not honoured: %s", took)
+	}
+	if atomic.LoadInt32(calls) != 3 || len(got) != 2 {
+		t.Fatalf("calls %d, notices %d", atomic.LoadInt32(calls), len(got))
+	}
+	if got[0].Status != 429 || got[0].RetryAfter != 50*time.Millisecond || got[0].Reason != "rate_limit_error: slow down" || got[0].MaxAttempts != 10 || got[1].Attempt != 2 {
+		t.Fatalf("notice %+v", got[0])
+	}
+
+	srv2, _ := retryServer(t, 3, 529, nil, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
+	p2, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv2.URL, Model: "m"})
+	var reasons []string
+	ctx2 := WithRetryNotifier(context.Background(), func(i RetryInfo) { reasons = append(reasons, i.Reason) })
+	if _, err := p2.Complete(ctx2, Request{}); err != nil {
+		t.Fatalf("529: %v", err)
+	}
+	if len(reasons) != 3 || reasons[0] != "overloaded_error: Overloaded" {
+		t.Fatalf("reasons %v", reasons)
+	}
+
+	srv3, _ := retryServer(t, 1, 503, nil, `{"error":{"message":"busy","code":"unavailable"}}`)
+	p3, _ := NewOpenAI(ProviderConfig{BaseURL: srv3.URL, Model: "m"})
+	if _, err := p3.Complete(context.Background(), Request{}); err != nil {
+		t.Fatalf("503: %v", err)
+	}
+}
+
+// S45-3: guidance beyond the retry budget fails at once and says why.
+func TestRetryAfterBeyondBudgetFailsFast(t *testing.T) {
+	t.Parallel()
+	srv, calls := retryServer(t, 5, 429, map[string]string{"Retry-After": "3600"}, `{"error":{"type":"rate_limit_error","message":"hour"}}`)
+	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
+	start := time.Now()
+	_, err := p.Complete(context.Background(), Request{})
+	if err == nil || !errors.Is(err, ErrRateLimited) || !strings.Contains(err.Error(), "retry after 1h0m0s") {
+		t.Fatalf("err %v", err)
+	}
+	if time.Since(start) > 2*time.Second || atomic.LoadInt32(calls) != 1 {
+		t.Fatalf("waited %s over %d calls", time.Since(start), atomic.LoadInt32(calls))
+	}
+}
+
+// S45-4: client errors are not retried.
+func TestNoRetryOnClientErrors(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{400, 401} {
+		srv, calls := retryServer(t, 5, status, nil, `{"error":{"type":"invalid_request_error","message":"no"}}`)
+		p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
+		if _, err := p.Complete(context.Background(), Request{}); err == nil {
+			t.Fatalf("%d: no error", status)
+		}
+		if atomic.LoadInt32(calls) != 1 {
+			t.Fatalf("%d retried: %d calls", status, atomic.LoadInt32(calls))
+		}
+	}
+}
+
+// S45-5: cancelling during a wait returns promptly.
+func TestRetryWaitCancels(t *testing.T) {
+	t.Parallel()
+	srv, _ := retryServer(t, 5, 429, map[string]string{"Retry-After": "30"}, `{}`)
+	p, _ := NewOpenAI(ProviderConfig{BaseURL: srv.URL, Model: "m"})
+	ctx, cancel := context.WithCancel(context.Background())
+	ctx = WithRetryNotifier(ctx, func(RetryInfo) { go cancel() })
+	start := time.Now()
+	if _, err := p.Complete(ctx, Request{}); err == nil {
+		t.Fatal("expected an error")
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("cancel took %s", took)
+	}
+}
+
+// S45-6 and header parsing: jitter spreads waits; reset headers parse.
+func TestRetryBackoffAndHeaders(t *testing.T) {
+	t.Parallel()
+	p := retryPolicy{base: time.Second, cap: 32 * time.Second}
+	lo, hi := time.Hour, time.Duration(0)
+	for i := 0; i < 200; i++ {
+		d := p.backoff(1)
+		lo, hi = min(lo, d), max(hi, d)
+	}
+	if lo < 500*time.Millisecond || hi > time.Second || hi-lo < 200*time.Millisecond {
+		t.Fatalf("jitter range %s..%s", lo, hi)
+	}
+	if d := p.backoff(30); d > 32*time.Second {
+		t.Fatalf("cap %s", d)
+	}
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	h := http.Header{}
+	h.Set("anthropic-ratelimit-tokens-reset", now.Add(7*time.Second).Format(time.RFC3339))
+	if d := retryAfter(h, now); d != 7*time.Second {
+		t.Fatalf("anthropic reset %s", d)
+	}
+	h = http.Header{}
+	h.Set("x-ratelimit-reset-requests", "1.5s")
+	h.Set("x-ratelimit-reset-tokens", "6m0s")
+	if d := retryAfter(h, now); d != 6*time.Minute {
+		t.Fatalf("openai reset %s", d)
+	}
+	h = http.Header{}
+	h.Set("Retry-After", now.Add(9*time.Second).Format(http.TimeFormat))
+	if d := retryAfter(h, now); d != 9*time.Second {
+		t.Fatalf("http date %s", d)
 	}
 }

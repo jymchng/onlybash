@@ -311,7 +311,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | Wave | PRDs | State | Released in | Notes |
 | --- | --- | --- | --- | --- |
-| 1 — Waiting on the model | 044, 045 | ⏳ | — | |
+| 1 — Waiting on the model | 044, 045 | 🔍 | — | byte-identical system prompt across turns and runs; ten jittered retries honouring Retry-After |
 | 2 — Waiting on tools | 046, 047, 048 | ⏳ | — | |
 | 3 — Waiting on the TUI | 049, 050, 051 | ⏳ | — | |
 | 4 — Getting started and staying current | 052, 053 | ⏳ | — | |
@@ -320,8 +320,8 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 044 cache-stable system prompt | 1 | ⏳ | — | — | — | ⏳ `prompts.md`, `OPERATIONS.md` | — |
-| 045 rate-limit-aware retries | 1 | ⏳ | — | — | — | ⏳ `protocol.md`, `api.md`, `env-vars.md` | — |
+| 044 cache-stable system prompt | 1 | 🔍 | `feat/wave1-model-wait` | `prompt_cache_test.go` (runtime), `TestAnthropicReminderBlock`, `TestOpenAIAndCodexReminder`, `TestPromptCacheText` | — | ✅ `prompts.md`, `api.md`, `tui.md` | — |
+| 045 rate-limit-aware retries | 1 | 🔍 | `feat/wave1-model-wait` | `model_test.go` S45-1…6, `TestModelRetryEvent`, `TestRetryCountdownLine` | — | ✅ `protocol.md`, `api.md`, `env-vars.md`, `tui.md` | — |
 | 046 shell output capture | 2 | ⏳ | — | — | — | ⏳ `api.md`, `OPERATIONS.md`, `env-vars.md` | — |
 | 047 parallel read-only tool calls | 2 | ⏳ | — | — | — | ⏳ `api.md`, `env-vars.md` | — |
 | 048 live command output | 2 | ⏳ | — | — | — | ⏳ `protocol.md`, `api.md`, `tui.md` | — |

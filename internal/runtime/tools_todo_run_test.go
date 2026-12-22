@@ -41,8 +41,13 @@ func TestTodosCarryAcrossRuns(t *testing.T) {
 		t.Fatalf("second Run: %v", err)
 	}
 	req := next.script.requests[len(next.script.requests)-1]
-	system := req.System
-	if !strings.Contains(system, "## Task list") || !strings.Contains(system, "[in progress] Running the tests") {
-		t.Fatalf("second run's prompt lacks the carried list:\n%s", system)
+	// The list travels in the turn context on the newest message, not in
+	// the cache-stable system prompt (PRD-044).
+	if strings.Contains(req.System, "## Task list") {
+		t.Fatalf("system prompt carries the volatile list:\n%s", req.System)
+	}
+	reminder := req.Messages[len(req.Messages)-1].Reminder
+	if !strings.Contains(reminder, "## Task list") || !strings.Contains(reminder, "[in progress] Running the tests") {
+		t.Fatalf("second run's turn context lacks the carried list:\n%s", reminder)
 	}
 }

@@ -457,7 +457,14 @@ Measured in tmux with Claude Code 2.1.346:
   frames for the turn.
 * The verb line gains `(Ns · ↓ N tokens)` once the model has produced output, or
   `(Ns)` after 10s without any, as in Claude Code.
-* A dim `⎿ Tip: …` line rotates under the spinner every ~8s.
+* A dim `⎿ Tip: …` line rotates under the spinner every ~8s. While a refused
+  model request waits to be retried (`model.retry`), it is replaced by a
+  yellow countdown: `⎿  Rate limited · retrying in 8s (3/10)` (also
+  `Provider overloaded`, `Provider error 503`, `Connection failed`,
+  `Response interrupted`), cleared when the model answers. `onlybash run`
+  prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+* `/usage` shows `Prompt cache`: the share of this session's prompt tokens
+  read from the provider's cache, with tokens read and written.
 * The footer gains `· esc to interrupt` while a turn runs.
 * Tool calls render as `● ToolName(arg)` followed by `⎿ result` lines — the
   same accent bullet as assistant messages, because they are part of the

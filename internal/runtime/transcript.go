@@ -605,3 +605,14 @@ func cloneEntry(e TranscriptEntry) TranscriptEntry {
 	}
 	return e
 }
+
+// entryStamp returns entry i's timestamp and role, for matching data kept
+// beside the transcript (turn context, PRD-044) to the entry it belongs to.
+func (t *Transcript) entryStamp(i int) (time.Time, string, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if i < 0 || i >= len(t.entries) {
+		return time.Time{}, "", false
+	}
+	return t.entries[i].Timestamp, t.entries[i].Role, true
+}
