@@ -174,7 +174,9 @@ GET /v1/mcp?project_dir=/home/me/app
 ```
 
 `tool_loading` is `on-demand` for a server so configured and absent otherwise.
-`state` is `connected`, `failed`, `needs-approval` or `disabled`. A connected
+`state` is `connected`, `failed`, `needs-approval` or `disabled`. A project
+server has an `approval_hash`, what an approval of it covers; one that changed
+after its approval is `needs-approval` with the reason in `error`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
 loads skills (`{"name": …, "file": …, "args": …}`).
 

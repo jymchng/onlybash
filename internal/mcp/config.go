@@ -312,6 +312,10 @@ type Entry struct {
 	Config ServerConfig `json:"config"`
 	// NeedsApproval is set for a project server not yet approved.
 	NeedsApproval bool `json:"needs_approval,omitempty"`
+	// Reason says why a server approved by name needs approval again.
+	Reason string `json:"reason,omitempty"`
+	// ApprovalHash is what an approval of a project server covers.
+	ApprovalHash string `json:"approval_hash,omitempty"`
 	// Source is the file it came from.
 	Source string `json:"source,omitempty"`
 }

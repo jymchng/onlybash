@@ -286,6 +286,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:
 			state = st.yellow.Render("needs approval") + st.dim.Render(" · /mcp approve "+s.Name)
+			if s.Error != "" {
+				state += st.dim.Render(" · " + previewOneLine(s.Error))
+			}
 		case mcp.StateDisabled:
 			state = st.dim.Render("disabled")
 		default:
@@ -312,7 +315,13 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 			m.history = append(m.history, m.errorLine("mcp: no project directory"))
 			return nil
 		}
-		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve"); err != nil {
+		shown := ""
+		for _, s := range m.mcpStatus {
+			if s.Name == fields[1] {
+				shown = s.ApprovalHash
+			}
+		}
+		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve", shown); err != nil {
 			m.history = append(m.history, m.errorLine("mcp: "+err.Error()))
 			return nil
 		}

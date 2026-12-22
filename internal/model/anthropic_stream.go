@@ -58,6 +58,9 @@ type anthropicStreamEvent struct {
 	} `json:"error"`
 }
 
+// maxStreamBlocks bounds the content blocks a server can make us hold.
+const maxStreamBlocks = 10000
+
 // readAnthropicStream folds a Messages API event stream into the response
 // the non-streaming endpoint would have returned.
 func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamState) (*anthropicResponse, error) {
@@ -66,8 +69,8 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 
 	out := &anthropicResponse{}
 	var blocks []anthropicPart
-	var inputs, texts []strings.Builder
-	var kept *blockKeeper // this attempt's; nil unless reasoning is kept
+	var inputs, texts []*strings.Builder // pointers: a Builder must not move once written
+	var kept *blockKeeper                // this attempt's; nil unless reasoning is kept
 	if st != nil && st.keepReasoning {
 		kept = &blockKeeper{}
 	}
@@ -90,6 +93,9 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 		if err := json.Unmarshal(data, &ev); err != nil {
 			continue
 		}
+		if ev.Index < 0 || ev.Index >= maxStreamBlocks {
+			return nil, fmt.Errorf("anthropic: stream has a content block %d: %w", ev.Index, ErrInvalidRequest)
+		}
 		switch ev.Type {
 		case "message_start":
 			if ev.Message != nil {
@@ -98,8 +104,8 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 		case "content_block_start":
 			for len(blocks) <= ev.Index {
 				blocks = append(blocks, anthropicPart{})
-				inputs = append(inputs, strings.Builder{})
-				texts = append(texts, strings.Builder{})
+				inputs = append(inputs, &strings.Builder{})
+				texts = append(texts, &strings.Builder{})
 			}
 			kept.start(ev.Index, data)
 			if ev.ContentBlock != nil {
@@ -187,7 +193,7 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 type blockKeeper struct {
 	fields []map[string]json.RawMessage
 	// thinking and signature collect the deltas of each block.
-	thinking, signature []strings.Builder
+	thinking, signature []*strings.Builder
 	// lost is set by a delta this code cannot rebuild: the array is then
 	// not kept, because part of it must never be sent.
 	lost bool
@@ -199,8 +205,8 @@ func (k *blockKeeper) start(i int, event []byte) {
 	}
 	for len(k.fields) <= i {
 		k.fields = append(k.fields, nil)
-		k.thinking = append(k.thinking, strings.Builder{})
-		k.signature = append(k.signature, strings.Builder{})
+		k.thinking = append(k.thinking, &strings.Builder{})
+		k.signature = append(k.signature, &strings.Builder{})
 	}
 	var ev struct {
 		ContentBlock map[string]json.RawMessage `json:"content_block"`
@@ -210,7 +216,7 @@ func (k *blockKeeper) start(i int, event []byte) {
 		return
 	}
 	k.fields[i] = ev.ContentBlock
-	for name, b := range map[string]*strings.Builder{"thinking": &k.thinking[i], "signature": &k.signature[i]} {
+	for name, b := range map[string]*strings.Builder{"thinking": k.thinking[i], "signature": k.signature[i]} {
 		var s string
 		if raw, ok := ev.ContentBlock[name]; ok && json.Unmarshal(raw, &s) != nil {
 			k.lost = true

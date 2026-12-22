@@ -137,6 +137,19 @@ func nativeReasoning(blocks []json.RawMessage, msg Message, provider, model stri
 	return r
 }
 
+// unsigned reports whether a thinking block has no signature. Servers other
+// than Anthropic's sign nothing and take such a block back; from Anthropic
+// it means that the reply was cut off inside the block.
+func unsigned(blocks []json.RawMessage) bool {
+	for _, b := range blocks {
+		var p struct{ Type, Signature string }
+		if json.Unmarshal(b, &p) == nil && p.Type == "thinking" && p.Signature == "" {
+			return true
+		}
+	}
+	return false
+}
+
 // nativeParts is m's kept content array as request blocks, or nil when m
 // must be sent without its thinking: written by another provider or model,
 // or no longer the text and calls the array holds (the transcript is
@@ -154,17 +167,15 @@ func nativeParts(m Message, provider, model string) []anthropicPart {
 	thinking := false
 	for i, b := range blocks {
 		p := &parts[i]
-		var signed struct {
-			Signature string `json:"signature"`
-			Data      string `json:"data"`
+		var redacted struct {
+			Data string `json:"data"`
 		}
-		if json.Unmarshal(b, p) != nil || json.Unmarshal(b, &signed) != nil || p.CacheControl != nil {
+		if json.Unmarshal(b, p) != nil || json.Unmarshal(b, &redacted) != nil || p.CacheControl != nil {
 			return nil
 		}
 		switch {
 		case p.Type == "", p.Type == "text" && p.Text == "",
-			p.Type == "thinking" && signed.Signature == "",
-			p.Type == "redacted_thinking" && signed.Data == "":
+			p.Type == "redacted_thinking" && redacted.Data == "":
 			return nil
 		}
 		thinking = thinking || p.isThinking()

@@ -44,10 +44,10 @@ func TestMCPScopesAndApproval(t *testing.T) {
 		t.Fatalf("project servers must need approval: %+v", entries)
 	}
 
-	if err := ApproveProjectMCP(proj, "repo", true); err != nil {
+	if err := ApproveProjectMCP(proj, "repo", true, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := ApproveProjectMCP(proj, "sneaky", false); err != nil {
+	if err := ApproveProjectMCP(proj, "sneaky", false, ""); err != nil {
 		t.Fatal(err)
 	}
 	entries, _ = MCPEntries(proj)

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/pin"
 )
 
 // Status is whether a source's hooks run, and why not.
@@ -147,21 +148,21 @@ func Load(projectDir string, sources []string) *Set {
 			{config.SourceLocal, config.ScopeLocal, config.LocalSettingsFile},
 		} {
 			path := config.PermissionScopePath(projectDir, f.scope)
-			if !use(f.source) || resolved(path) == resolved(userPath) {
+			if !use(f.source) || pin.Resolved(path) == pin.Resolved(userPath) {
 				continue // in the home folder it is the user's own file
 			}
 			s, err := config.ReadHookSettings(path)
 			offHere := set.flag(path, "disableAllHooks", s.DisableAllHooks)
-			src := Source{Scope: f.scope, Path: path, Project: mainCheckout(resolved(projectDir)), File: f.name}
+			src := Source{Scope: f.scope, Path: path, Project: pin.MainCheckout(pin.Resolved(projectDir)), File: f.name}
 			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
 		}
 	}
-	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, places{})
+	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, pin.Places{})
 	return set
 }
 
 // add appends src, unless its file has no hooks.
-func (set *Set) add(src Source, s config.HookSettings, err error, off bool, store approvals, pl places) {
+func (set *Set) add(src Source, s config.HookSettings, err error, off bool, store approvals, pl pin.Places) {
 	fail := func(err error) {
 		src.Status, src.Error, src.Handlers = StatusUnreadable, err.Error(), []Handler{}
 		set.Sources = append(set.Sources, src)
@@ -205,7 +206,7 @@ func (set *Set) add(src Source, s config.HookSettings, err error, off bool, stor
 }
 
 // judge pins the source's content and compares it with the last decision.
-func (s *Source) judge(canon []byte, store approvals, pl places) {
+func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	s.Hash, s.Files = contentHash(s.File, canon), map[string]string{}
 	for _, h := range s.Handlers {
 		files, err := h.pin(pl)
@@ -251,13 +252,13 @@ func (set *Set) flag(path, key string, raw []byte) bool {
 }
 
 // userPlaces resolves the user's own commands, which run in any project.
-func userPlaces() places {
+func userPlaces() pin.Places {
 	home, _ := os.UserHomeDir()
-	return places{home: home, roots: []string{home, config.Home()}}
+	return pin.Places{Home: home, Roots: []string{home, config.Home()}}
 }
 
 // projectPlaces resolves a project's commands for a run in cwd.
-func projectPlaces(dir, cwd string) places {
+func projectPlaces(dir, cwd string) pin.Places {
 	home, _ := os.UserHomeDir()
-	return places{project: dir, cwd: cwd, home: home, roots: []string{dir, cwd, mainCheckout(resolved(dir))}}
+	return pin.Places{Project: dir, Cwd: cwd, Home: home, Roots: []string{dir, cwd, pin.MainCheckout(pin.Resolved(dir))}}
 }

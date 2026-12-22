@@ -41,7 +41,8 @@ func projectSettingsPaths(projectDir string) (shared, local string) {
 //
 // Project servers start only when approved by the user, local or managed
 // settings (enableAllProjectMcpServers / enabledMcpjsonServers); the
-// project's shared settings.json cannot approve them.
+// project's shared settings.json cannot approve them. A name approves the
+// server as it was then (mcp_approval.go).
 func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	user, err := readLayer(SettingsPath())
 	if err != nil {
@@ -56,6 +57,7 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	project := map[string]mcp.ServerConfig{}
 	local := map[string]mcp.ServerConfig{}
 	source := ""
+	var localNames []string
 	if projectDir != "" {
 		sharedPath, localPath := projectSettingsPaths(projectDir)
 		shared, err := readLayer(sharedPath)
@@ -67,6 +69,7 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 			return nil, err
 		}
 		trusted.merge(loc)
+		localNames = loc.EnabledMcpjsonServers
 		for k, v := range shared.MCPServers {
 			project[k] = v
 		}
@@ -103,7 +106,9 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	}
 	// Servers of enabled plugins come last; "plugin:<plugin>:<server>"
 	// cannot collide with a configured name.
-	return append(mcp.Merge(local, project, userServers, approval, source), pluginServers(projectDir)...), nil
+	entries := mcp.Merge(local, project, userServers, approval, source)
+	checkMCPApprovals(projectDir, entries, approval, localNames)
+	return append(entries, pluginServers(projectDir)...), nil
 }
 
 // MCPEntry returns the merged config for one server by name.
@@ -152,11 +157,9 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 	return fmt.Errorf("unknown scope %q (want user, project or local)", scope)
 }
 
-// ApproveProjectMCP records the user's decision on a project server in the
-// project's settings.local.json (personal, not committed), as Claude Code
-// does: approve adds it to enabledMcpjsonServers, refuse to
-// disabledMcpjsonServers.
-func ApproveProjectMCP(projectDir, name string, approve bool) error {
+// nameProjectMCP adds a project server to enabledMcpjsonServers or
+// disabledMcpjsonServers in the project's settings.local.json.
+func nameProjectMCP(projectDir, name string, approve bool) error {
 	_, path := projectSettingsPaths(projectDir)
 	cur, err := readSettings(path)
 	if err != nil {

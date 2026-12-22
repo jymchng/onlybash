@@ -163,7 +163,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 					p.err = "no project directory"
 					return nil
 				}
-				if err := config.ApproveProjectMCP(dir, s.Name, approve); err != nil {
+				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
 					p.err = err.Error()
 					return nil
 				}
