@@ -1,0 +1,124 @@
+package model_test
+
+import (
+	"bytes"
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+var updateRequests = flag.Bool("update", false, "rewrite the golden request file")
+
+// goldenTransport records request bodies and answers in the provider's
+// dialect, with reasoning in the reply.
+type goldenTransport struct {
+	wire   string
+	bodies [][]byte
+}
+
+func (g *goldenTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	b, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	g.bodies = append(g.bodies, b)
+	reply := `{"model":"m","choices":[{"message":{"role":"assistant","content":"ok","reasoning_content":"because"},"finish_reason":"stop"}]}`
+	if g.wire == "anthropic" {
+		reply = `{"model":"m","role":"assistant","content":[{"type":"thinking","thinking":"because","signature":"c2ln"},{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`
+	}
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(reply)), Request: r}, nil
+}
+
+func goldenRequest(effort string) model.Request {
+	return model.Request{
+		Model:  "some-model",
+		System: "You are <b>helpful</b> & terse.",
+		Messages: []model.Message{
+			{Role: model.RoleUser, Content: "list \"files\" <now> é 漢"},
+			{Role: model.RoleAssistant, Content: "Looking.", ToolCalls: []model.ToolCall{
+				{ID: "c1", Name: "bash", Arguments: `{"command": "ls && echo <x>"}`},
+				{ID: "c2", Name: "bash", Arguments: `not json`},
+			}},
+			{Role: model.RoleTool, ToolCallID: "c1", Name: "bash", Content: "a\nb"},
+			{Role: model.RoleTool, ToolCallID: "c2", Name: "bash", Content: "error"},
+			{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c3", Name: "bash", Arguments: `{}`}}},
+			{Role: model.RoleTool, ToolCallID: "c3", Name: "bash", Content: "done", Reminder: "<system-reminder>budget</system-reminder>"},
+			{Role: model.RoleAssistant, Content: "All done."},
+			{Role: model.RoleUser, Content: "thanks, go on"},
+		},
+		Tools: []model.ToolSchema{{Name: "bash", Description: "run <a> command", Parameters: map[string]any{
+			"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}},
+		}}},
+		MaxTokens:   1000,
+		Temperature: 0.5,
+		Stop:        []string{"END"},
+		Cache:       model.PromptCache{Key: "ses_1", TTL: "1h"},
+		Effort:      effort,
+	}
+}
+
+// S55-7: every built-in provider without a reasoning setting sends exactly
+// the bytes it sent before reasoning was kept. The golden file was written
+// by the code before that change; do not regenerate it to make this pass.
+func TestRequestsUnchangedWithoutReasoning(t *testing.T) {
+	st := config.BuiltinSettings()
+	var got bytes.Buffer
+	for _, name := range st.ProviderNames() {
+		ps := st.Providers[name]
+		if name == "deepseek" || (ps.API != "openai" && ps.API != "anthropic") {
+			continue
+		}
+		cfg, err := (&config.Config{}).ProviderConfigFor(name, "some-model")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tr := &goldenTransport{wire: ps.API}
+		cfg.HTTPClient, cfg.APIKey = &http.Client{Transport: tr}, "k"
+		p, err := model.NewFromConfig(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, effort := range []string{"", "max"} {
+			for _, h := range []model.StreamHandler{{}, {Text: func(string) {}}} {
+				if _, err := p.(model.StreamingProvider).CompleteStream(context.Background(), goldenRequest(effort), h); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+			}
+		}
+		for i, b := range tr.bodies {
+			fmt.Fprintf(&got, "%s %d %s\n", name, i, b)
+		}
+	}
+	path := filepath.Join("testdata", "requests.golden")
+	if *updateRequests {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, w := strings.Split(got.String(), "\n"), strings.Split(string(want), "\n")
+	if len(g) != len(w) {
+		t.Fatalf("%d requests, want %d", len(g), len(w))
+	}
+	for i := range w {
+		if g[i] != w[i] {
+			t.Errorf("request changed:\n got %s\nwant %s", g[i], w[i])
+		}
+	}
+}
