@@ -177,17 +177,77 @@ func daemonManager() daemon.Manager {
 }
 
 // daemonClient connects to the per-user daemon, starting it on demand. A
-// daemon from another version keeps running (it may hold live sessions);
-// `onlybash restart` switches it over.
+// daemon from another build is replaced (PRD-052): at once when nothing
+// runs in it, else it is asked to make way once idle, and keeps serving
+// until then. settings daemonAutoUpgrade "prompt" or "off" only says so.
 func daemonClient(ctx context.Context) (*client.Client, error) {
-	c, lock, err := daemonManager().Connect(ctx, "onlybash")
+	mgr := daemonManager()
+	c, lock, err := mgr.Connect(ctx, "onlybash")
 	if err != nil {
 		return nil, err
 	}
-	if lock.Version != version && version != "dev" && os.Getenv("ONLYBASH_QUIET") == "" {
-		fmt.Fprintf(os.Stderr, "onlybash: the daemon runs %s, this binary is %s; run `onlybash restart` to switch\n", lock.Version, version)
+	return upgradeDaemon(ctx, mgr, c, lock, os.Stderr), nil
+}
+
+// ownBuildID is this binary's build id, computed once.
+var ownBuildID = sync.OnceValue(func() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
 	}
-	return c, nil
+	return daemon.BuildID(exe)
+})
+
+// upgradeDaemon replaces a daemon that runs another build, as daemonClient
+// describes, and returns the client to use.
+func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lock *daemon.Lock, w io.Writer) *client.Client {
+	if !daemon.Stale(lock, version, ownBuildID()) {
+		return c
+	}
+	quiet := os.Getenv("ONLYBASH_QUIET") != ""
+	mode := "idle"
+	if cfg := loadedConfig(); cfg != nil && cfg.DaemonAutoUpgrade != "" {
+		mode = cfg.DaemonAutoUpgrade
+	}
+	from := lock.Version
+	if from == version && lock.BuildID != "" {
+		from += " (" + lock.BuildID[:min(7, len(lock.BuildID))] + ")"
+	}
+	info, err := c.RuntimeInfo(ctx)
+	idle := err == nil && info.RunningTasks == 0 && info.BackgroundShells == 0
+	if mode == "idle" && idle {
+		if _, err := mgr.Restart(ctx, "onlybash"); err == nil {
+			if nc, _, err := mgr.Connect(ctx, "onlybash"); err == nil {
+				if !quiet {
+					fmt.Fprintf(w, "↻ daemon upgraded %s → %s\n", from, version)
+				}
+				return nc
+			}
+		}
+		// The restart failed: fall through to the notice; Connect will
+		// start a daemon on the next call if this one went away.
+		if nc, _, err := mgr.Connect(ctx, "onlybash"); err == nil {
+			c = nc
+		}
+		return c
+	}
+	if mode == "idle" && err == nil {
+		_ = c.Handover(ctx) // switches once idle; older daemons 404
+	}
+	if quiet || mode == "off" {
+		return c
+	}
+	busy := ""
+	if err == nil {
+		busy = fmt.Sprintf(" with %d %s and %d %s running", info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"))
+	}
+	switch mode {
+	case "idle":
+		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
+	default:
+		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
+	}
+	return c
 }
 
 // loadedConfig is config.Load's result, read once per process. A broken

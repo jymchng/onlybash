@@ -42,6 +42,9 @@ type Config struct {
 	// DaemonIdle stops the per-user daemon after this long without a
 	// client or a running task; 0 means never.
 	DaemonIdle time.Duration
+	// DaemonAutoUpgrade is settings daemonAutoUpgrade: idle (default),
+	// prompt or off (PRD-052).
+	DaemonAutoUpgrade string
 	// AgentRetentionDays is settings agentRetentionDays: the reaper deletes
 	// unreferenced auto-created agents older than this (default 7, -1
 	// disables it, 0 deletes as soon as unreferenced).
@@ -135,6 +138,11 @@ func Load() (*Config, error) {
 		c.DaemonIdle = time.Duration(idle) * time.Minute
 	}
 	c.AgentRetentionDays = st.AgentRetention()
+	switch c.DaemonAutoUpgrade = strings.ToLower(strings.TrimSpace(st.DaemonAutoUpgrade)); c.DaemonAutoUpgrade {
+	case "idle", "prompt", "off":
+	default:
+		c.DaemonAutoUpgrade = "idle"
+	}
 
 	c.settings = st
 	if err := c.resolveProvider(); err != nil {

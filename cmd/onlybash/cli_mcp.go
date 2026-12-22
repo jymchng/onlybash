@@ -111,7 +111,7 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 		}
 		return mcpLogout(wd, args[1], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "onlybash mcp: unknown command %q\n\n%s\n", args[0], mcpUsage)
+	fmt.Fprintf(stderr, "onlybash mcp: unknown command %q%s\n\n%s\n", args[0], didYouMean("mcp", args[0]), mcpUsage)
 	return exitUsage
 }
 
@@ -409,7 +409,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		case "list", "ls":
 		default:
-			fmt.Fprintf(stderr, "onlybash skills: unknown command %q\n\n%s\n", args[0], skillsUsage)
+			fmt.Fprintf(stderr, "onlybash skills: unknown command %q%s\n\n%s\n", args[0], didYouMean("skills", args[0]), skillsUsage)
 			return exitUsage
 		}
 	}

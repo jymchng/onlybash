@@ -108,3 +108,22 @@ client). Lock-file fields are additive.
 One PR. Document in `docs/OPERATIONS.md` (daemon lifecycle), `docs/api.md`
 (`/v1/runtime/handover`, `running_tasks`), `docs/configuration.md`
 (`daemon.autoUpgrade`), `docs/tui.md` (notice, `/restart-daemon`).
+
+## Implementation notes (wave 4)
+
+- `daemon.Lock.BuildID` (sha256 of the binary, 16 hex), `daemon.Stale`
+  (version, and build id for `dev`), `/v1/runtime/info` `build_id`,
+  `running_tasks`, `background_shells`, `POST /v1/runtime/handover`
+  (control key; exits once idle). Settings `daemonAutoUpgrade`
+  (`idle`/`prompt`/`off`), a flat key beside `daemonIdleMinutes` instead of
+  `daemon.autoUpgrade`.
+- `upgradeDaemon` in the CLI: idle daemon → `Manager.Restart` and
+  `↻ daemon upgraded`; busy → handover and a notice.
+- Tests: `TestStale`, `TestBuildID`, `TestRuntimeInfoAndHandover`,
+  `TestUpgradeDaemonBusy`.
+- Differences: the handover does not refuse new tasks with 503 while it
+  drains. It waits for the daemon to go idle and keeps serving until then,
+  so nothing has to be retried, but a daemon kept busy never switches until
+  `onlybash restart`. `/restart-daemon` in the TUI is not done: the TUI's
+  client is bound to the old daemon's port, and `onlybash restart` covers
+  the need. `ONLYBASH_HANDOVER_MAX_WAIT` is not added.

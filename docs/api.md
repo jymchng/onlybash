@@ -470,7 +470,8 @@ Subagents inherit the parent session's mode.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells"}`. The daemon keeps serving until then. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`

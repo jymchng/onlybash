@@ -108,7 +108,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 	case "add-provider":
 		return configAddProvider(args[1:], stdout, stderr)
 	default:
-		return usageError(stderr, "config: unknown subcommand %q\n\n%s", args[0], configUsage)
+		return usageError(stderr, "config: unknown subcommand %q%s\n\n%s", args[0], didYouMean("config", args[0]), configUsage)
 	}
 }
 

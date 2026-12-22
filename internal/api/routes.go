@@ -23,6 +23,7 @@ func newServer(deps Deps) *Server {
 			r.Use(s.requireAuth)
 		}
 		r.Get("/runtime/info", s.handleRuntimeInfo)
+		r.Post("/runtime/handover", s.handleHandover)
 		r.Get("/events/stream", s.streamNotifications)
 		s.mountRoutes(r)
 	})
@@ -72,7 +73,7 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Config != nil {
 		machine = s.deps.Config.MachineID
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	info := map[string]any{
 		"version":      s.deps.Version,
 		"provider":     s.deps.Provider,
 		"runtime":      "freehand",
@@ -80,7 +81,31 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 		"api_version":  APIVersion,
 		"machine_id":   machine,
 		"capabilities": Capabilities,
-	})
+	}
+	if d := s.daemon; d != nil {
+		info["build_id"] = d.BuildID
+		if d.Activity != nil {
+			info["running_tasks"], info["background_shells"] = d.Activity()
+		}
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+// handleHandover is POST /v1/runtime/handover (PRD-052): the daemon exits
+// once no task or background shell runs, and the next client starts the
+// binary it was launched with. 404 on a server that is not a daemon.
+func (s *Server) handleHandover(w http.ResponseWriter, r *http.Request) {
+	d := s.daemon
+	if d == nil || d.Handover == nil {
+		respondError(w, r, errNotFound("handover"))
+		return
+	}
+	already := d.Handover()
+	out := map[string]any{"status": "draining", "already_requested": already}
+	if d.Activity != nil {
+		out["running_tasks"], out["background_shells"] = d.Activity()
+	}
+	writeJSON(w, http.StatusAccepted, out)
 }
 
 func transportName(d Deps) string {

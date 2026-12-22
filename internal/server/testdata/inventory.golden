@@ -51,6 +51,7 @@ POST /v1/fabric/messages
 POST /v1/remote/bundles
 POST /v1/remote/hosts/{host}/*
 POST /v1/remote/spawn
+POST /v1/runtime/handover
 POST /v1/sessions/{session_id}/close
 POST /v1/sessions/{session_id}/compact
 POST /v1/sessions/{session_id}/goal/check
