@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -20,7 +21,7 @@ func ResolvePath(root, rel string) (string, error) {
 	}
 	absRoot = filepath.Clean(absRoot)
 
-	if filepath.IsAbs(rel) {
+	if Rooted(rel) {
 		return "", fmt.Errorf("resolve path: absolute path %q escapes workspace: %w", rel, ErrDenied)
 	}
 	target := filepath.Clean(filepath.Join(absRoot, rel))
@@ -34,10 +35,25 @@ func ResolvePath(root, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if resolved != absRoot && !strings.HasPrefix(resolved, absRoot+string(os.PathSeparator)) {
+	// The root may itself be reached through a link (macOS's /var) or a
+	// short name (Windows' RUNNER~1).
+	realRoot, err := resolveExistingAncestor(absRoot)
+	if err != nil {
+		return "", err
+	}
+	if !withinWorkspace(realRoot, resolved) {
 		return "", fmt.Errorf("resolve path: %q resolves outside workspace: %w", rel, ErrDenied)
 	}
 	return target, nil
+}
+
+// Rooted reports whether p does not start from the folder it is joined to.
+// On Windows that includes "/etc" and "C:x", which filepath.IsAbs denies.
+func Rooted(p string) bool {
+	if filepath.IsAbs(p) {
+		return true
+	}
+	return runtime.GOOS == "windows" && (filepath.VolumeName(p) != "" || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`))
 }
 
 // resolveExistingAncestor evaluates symlinks for the existing prefix of target

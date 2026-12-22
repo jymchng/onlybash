@@ -175,6 +175,10 @@ func (e *env) restore(req Request) *Result {
 	res, err := e.m.Restore(context.Background(), req)
 	if err != nil {
 		if ce, ok := err.(*ConflictError); ok {
+			recs, _, _ := e.m.Records(req.Session)
+			for _, r := range recs {
+				e.t.Logf("%s: %+v", r.ID, r)
+			}
 			e.t.Fatalf("restore: %v: %+v", err, ce.Result.Conflicts)
 		}
 		e.t.Fatalf("restore: %v", err)

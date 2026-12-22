@@ -80,7 +80,7 @@ func TestSandboxCommand(t *testing.T) {
 	if code, out, _ := run("--help"); code != exitOK || !strings.Contains(out, "--mode") {
 		t.Errorf("help: exit %d %q", code, out)
 	}
-	if code, _, errOut := run("--mode", "loose", "--", "touch", "ran"); code != exitError || !strings.Contains(errOut, "loose") {
+	if code, _, errOut := run("--mode", "loose", "--", "touch", "ran"); code != exitError || !strings.Contains(errOut, "loose") && !strings.Contains(errOut, "not supported") {
 		t.Errorf("unknown mode: exit %d %q", code, errOut)
 	}
 	code, out, errOut := run("--", "sh", "-c", `echo "$1"; echo x > made; exit 3`, "sh", "--json")

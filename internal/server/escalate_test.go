@@ -23,7 +23,7 @@ func bashOutside(command string) model.ToolCall {
 // approved by the user's rule it works; without a rule nobody is asked in an
 // unattended run, and the run goes on. Each decision is an event.
 func TestEscalatedRun(t *testing.T) {
-	outside := t.TempDir()
+	outside := filepath.ToSlash(t.TempDir())
 	deny := `"sandbox":{"mode":"workspace-write","filesystem":{"denyWrite":["` + outside + `"]}}`
 	rule := `{` + deny + `,"permissions":{"allow":["BashUnsandboxed(touch *)"]}}`
 	task, _, results := sandboxRun(t, rule, sandbox.HelperCommand(), nil,
@@ -55,7 +55,7 @@ func TestEscalatedRun(t *testing.T) {
 // The person is asked through the question route, and the answer covers one
 // command.
 func TestEscalationAsksThePerson(t *testing.T) {
-	outside := t.TempDir()
+	outside := filepath.ToSlash(t.TempDir())
 	settings := `{"sandbox":{"mode":"workspace-write","filesystem":{"denyWrite":["` + outside + `"]}}}`
 	srv, task, _ := sandboxTask(t, settings, sandbox.HelperCommand(), func(_ *core.Agent, task *core.Task) {
 		task.Metadata[InteractiveKey] = "true"

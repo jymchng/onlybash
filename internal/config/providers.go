@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // Provider resolution is data-driven: every provider, built-in or not, is a
@@ -213,13 +212,7 @@ func runKeyHelper(command string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/C", command)
-	} else {
-		cmd = exec.CommandContext(ctx, "sh", "-c", command)
-	}
-	out, err := cmd.Output()
+	out, err := shell.Native(ctx, command).Output()
 	if err != nil {
 		return "", fmt.Errorf("apiKeyHelper: %w", err)
 	}

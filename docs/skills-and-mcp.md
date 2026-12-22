@@ -137,7 +137,8 @@ approved, so switching branches does not ask twice. The record is
   you have already used under that name. Another repository's server of the same name asks.
 * `enableAllProjectMcpServers` checks nothing.
 * Not covered: files that a script loads in turn, what `npx` or `uvx`
-  downloads, and data files.
+  downloads, and data files. `mcp approve`, `mcp get` and `/mcp` warn when such
+  a package has no exact version (`pkg@1.2.3`, `pkg==1.2.3`).
 
 **Tools.** Each tool of a connected server is offered to the model as
 `mcp__<server>__<tool>` with the server's input schema, and rendered like

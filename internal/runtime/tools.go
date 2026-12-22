@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	goruntime "runtime"
 	"sort"
 	"strings"
 	"time"
@@ -516,6 +517,19 @@ func commandDangerous(cmd string) bool {
 	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd)
 }
 
+// shellAbs reports whether p, as written in a command, is absolute, and gives
+// it in one spelling. On Windows C:\x, C:/x and Git Bash's /c/x are the same.
+func shellAbs(p string) (string, bool) {
+	if goruntime.GOOS != "windows" {
+		return p, strings.HasPrefix(p, "/")
+	}
+	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
+	if len(p) >= 2 && p[1] == ':' {
+		p = "/" + p[:1] + p[2:]
+	}
+	return p, strings.HasPrefix(p, "/")
+}
+
 // writesOutside is a conservative heuristic for shell output that targets an
 // absolute path outside the workspace. /dev/null and the workspace subtree are
 // ignored, and relative paths are left to the executor. It only looks at
@@ -525,7 +539,7 @@ func writesOutside(cmd, workspace string) bool {
 	if workspace == "" {
 		return false
 	}
-	ws := strings.TrimSuffix(workspace, "/")
+	ws, _ := shellAbs(strings.TrimSuffix(filepath.ToSlash(workspace), "/"))
 	fields := strings.Fields(cmd)
 	addTarget := func(targets *[]string, f string) {
 		if strings.HasPrefix(f, ">") {
@@ -552,7 +566,8 @@ func writesOutside(cmd, workspace string) bool {
 			}
 		}
 		for _, target := range targets {
-			if !strings.HasPrefix(target, "/") {
+			target, ok := shellAbs(target)
+			if !ok {
 				continue
 			}
 			switch target {
@@ -596,7 +611,7 @@ func resolveWorkspacePath(ws *Workspace, cfg *Config, rel string) (string, error
 	}
 	// permissions.additionalDirectories: more folders the file tools may use.
 	for _, dir := range cfg.ExtraDirs {
-		if r, rerr := filepath.Rel(dir, rel); rerr == nil && r != ".." && !strings.HasPrefix(r, "../") {
+		if r, rerr := filepath.Rel(dir, rel); rerr == nil && within(dir, rel) {
 			if p, perr := resolveInside(dir, r); perr == nil {
 				return p, nil
 			}

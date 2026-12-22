@@ -167,7 +167,7 @@ func TestWakeWhenShellEnds(t *testing.T) {
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		switch last := lastMessage(req); {
 		case last == "start it":
-			return bashCall("c1", "until [ -e "+gate+" ]; do sleep 0.01; done", map[string]any{"run_in_background": true, "description": "the build"}), nil
+			return bashCall("c1", "until [ -e "+filepath.ToSlash(gate)+" ]; do sleep 0.01; done", map[string]any{"run_in_background": true, "description": "the build"}), nil
 		case strings.Contains(last, core.WakeShellInput):
 			got.Store(last)
 		}
@@ -484,7 +484,7 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		switch last := lastMessage(req); {
 		case last == "start it":
-			return bashCall("c1", "while [ ! -e "+gate+" ]; do echo ready; sleep 0.01; done; sleep 600",
+			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; sleep 600",
 				map[string]any{"run_in_background": true, "notify_on": "^ready$"}), nil
 		case strings.Contains(last, core.WakeOutputInput):
 			got.Store(last)

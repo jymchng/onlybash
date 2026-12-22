@@ -19,9 +19,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	goruntime "runtime"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // shellPrompt is the prompt glyph in shell mode.
@@ -58,8 +61,13 @@ func (m *model) leaveShellMode() {
 	m.input.PromptStyle = m.styles.body
 }
 
-// userShell is the shell commands run in: $SHELL, else bash, else sh.
+// userShell is the shell commands run in: $SHELL, else bash, else sh. On
+// Windows it is the bash tool's shell: Git Bash sets $SHELL to a path only
+// it can open.
 func userShell() string {
+	if goruntime.GOOS == "windows" {
+		return shell.Path()
+	}
 	if s := os.Getenv("SHELL"); s != "" {
 		return s
 	}
@@ -72,7 +80,7 @@ func userShell() string {
 // runShell runs command in the user's shell. ctx cancels it (esc, ctrl+c).
 func runShell(ctx context.Context, command, directory string) tea.Cmd {
 	return func() tea.Msg {
-		cmd := exec.CommandContext(ctx, userShell(), "-c", command)
+		cmd := shell.Command(ctx, userShell(), command)
 		cmd.Dir = directory
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr

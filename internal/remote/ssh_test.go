@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -42,6 +43,9 @@ type sshFixture struct {
 
 func newSSHFixture(t *testing.T) *sshFixture {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows' ssh has no Unix-socket tunnels or shared connections")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -86,7 +87,7 @@ func TestMemoryFileSavesOnChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st1.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && st1.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", st1.Mode().Perm())
 	}
 	time.Sleep(10 * time.Millisecond)

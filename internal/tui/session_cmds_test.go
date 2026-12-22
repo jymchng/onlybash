@@ -43,9 +43,10 @@ func TestExportCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(wd) })
+	dir, _ = os.Getwd() // links resolved
 
 	m := newModel(plainOpts())
-	m.width, m.height = 100, 40
+	m.width, m.height = 400, 40 // the path stays on one line
 	m.history = append(m.history, RenderUserTurn(m.opts, "say hello"), RenderAssistant(m.opts, "Hello.", 80)+"\n")
 
 	m.execCommandArgs("/export", "named")

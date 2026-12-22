@@ -30,7 +30,8 @@ func TestCreateWorktree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := filepath.Join(repo, ".onlybash", "worktrees", "mywt"); path != want {
+	real, _ := filepath.EvalSymlinks(repo) // as git names it
+	if want := filepath.Join(real, ".onlybash", "worktrees", "mywt"); path != want {
 		t.Fatalf("path %s, want %s", path, want)
 	}
 	if b, _ := gitOut(ctx, path, "branch", "--show-current"); b != "worktree-mywt" {

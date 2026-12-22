@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -92,7 +93,11 @@ func (r *repo) dropped() []string {
 }
 
 func touch(mark string) string {
-	b, _ := json.Marshal("touch '" + mark + "'; echo key")
+	line := "touch '" + mark + "'; echo key"
+	if runtime.GOOS == "windows" { // cmd.exe runs key helpers there
+		line = `type nul > "` + mark + `"& echo key`
+	}
+	b, _ := json.Marshal(line)
 	return string(b)
 }
 

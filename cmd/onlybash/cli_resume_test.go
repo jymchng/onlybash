@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestAgentsJSON(t *testing.T) {
 		if r.URL.Path != "/v1/tasks" {
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
-		fmt.Fprint(w, `{"tasks":[{"session_id":"ses_1","task_id":"tsk_old","state":"RUNNING","metadata":{"project_dir":"/a"}},{"session_id":"ses_1","task_id":"tsk_done","state":"COMPLETED","created_at":"2026-01-05T00:00:00Z","metadata":{"project_dir":"/a"}},{"session_id":"ses_2","state":"RUNNING","metadata":{"project_dir":"/ab"}},{"session_id":"ses_3","state":"RUNNING","metadata":{"project_dir":"/a/sub"}}]}`)
+		fmt.Fprint(w, nativeDirs(`{"tasks":[{"session_id":"ses_1","task_id":"tsk_old","state":"RUNNING","metadata":{"project_dir":"/a"}},{"session_id":"ses_1","task_id":"tsk_done","state":"COMPLETED","created_at":"2026-01-05T00:00:00Z","metadata":{"project_dir":"/a"}},{"session_id":"ses_2","state":"RUNNING","metadata":{"project_dir":"/ab"}},{"session_id":"ses_3","state":"RUNNING","metadata":{"project_dir":"/a/sub"}}]}`))
 	}))
 	defer server.Close()
 	for _, tc := range []struct {
@@ -168,10 +169,10 @@ func TestAgentsJSONListsNamedSessionsWithoutTasks(t *testing.T) {
 		case "/v1/workflow-runs":
 			fmt.Fprint(w, `{"workflow_runs":[]}`)
 		case "/v1/sessions":
-			fmt.Fprint(w, `{"sessions":[
+			fmt.Fprint(w, nativeDirs(`{"sessions":[
 				{"session_id":"ses_named","title":"Named Empty","workspace":"/a"},
 				{"session_id":"ses_other","title":"Elsewhere","workspace":"/b"},
-				{"session_id":"ses_anon","workspace":"/a"}]}`)
+				{"session_id":"ses_anon","workspace":"/a"}]}`))
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
@@ -199,4 +200,15 @@ func TestUnreadyProviderIsAWarningNotABlocker(t *testing.T) {
 	if !strings.Contains(w, "opencode") || !strings.Contains(w, "not ready") || !strings.Contains(w, "/model") {
 		t.Fatalf("warning = %q", w)
 	}
+}
+
+// nativeDirs gives the folders /a, /ab, /b and /a/sub in JSON a drive letter
+// on Windows, as --cwd /a gets one.
+func nativeDirs(body string) string {
+	for _, d := range []string{"/a", "/ab", "/b", "/a/sub"} {
+		abs, _ := filepath.Abs(d)
+		q, _ := json.Marshal(abs)
+		body = strings.ReplaceAll(body, `"`+d+`"`, string(q))
+	}
+	return body
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -1122,15 +1123,15 @@ func TestHubNarrowRequestMatchesFullScan(t *testing.T) {
 func TestHubDirectoryIsAPathPrefix(t *testing.T) {
 	t.Parallel()
 	tasks := []*core.Task{
-		{ID: "tsk_exact", SessionID: "ses_exact", AgentID: "agt_1", Metadata: map[string]string{"project_dir": "/p"}},
-		{ID: "tsk_below", SessionID: "ses_below", AgentID: "agt_2", Metadata: map[string]string{"project_dir": "/p/x"}},
-		{ID: "tsk_sibling", SessionID: "ses_sibling", AgentID: "agt_3", Metadata: map[string]string{"project_dir": "/project2"}},
+		{ID: "tsk_exact", SessionID: "ses_exact", AgentID: "agt_1", Metadata: map[string]string{"project_dir": filepath.FromSlash("/p")}},
+		{ID: "tsk_below", SessionID: "ses_below", AgentID: "agt_2", Metadata: map[string]string{"project_dir": filepath.FromSlash("/p/x")}},
+		{ID: "tsk_sibling", SessionID: "ses_sibling", AgentID: "agt_3", Metadata: map[string]string{"project_dir": filepath.FromSlash("/project2")}},
 	}
 	sessions := []*core.Session{
-		{ID: "ses_ws_below", Workspace: "/p/x", Title: "below"},
-		{ID: "ses_ws_sibling", Workspace: "/project2", Title: "sibling"},
+		{ID: "ses_ws_below", Workspace: filepath.FromSlash("/p/x"), Title: "below"},
+		{ID: "ses_ws_sibling", Workspace: filepath.FromSlash("/project2"), Title: "sibling"},
 	}
-	rows := groupHubSessions(tasks, sessions, "", "/p")
+	rows := groupHubSessions(tasks, sessions, "", filepath.FromSlash("/p"))
 	got := map[string]bool{}
 	for _, h := range rows {
 		got[h.SessionID] = true

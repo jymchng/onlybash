@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -211,7 +212,7 @@ func TestLocalPathConfinement(t *testing.T) {
 	}
 	open := NewLocal(Policy{Workspace: ws, AllowHostFS: true})
 	t.Cleanup(func() { _ = open.Close() })
-	if _, err := open.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: "/etc"}); err != nil {
+	if _, err := open.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: t.TempDir()}); err != nil {
 		t.Fatalf("AllowHostFS dir: %v", err)
 	}
 }
@@ -476,6 +477,9 @@ func TestDockerRunArgs(t *testing.T) {
 
 func TestDockerExecSkipsWhenUnavailable(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("Docker may run Windows containers here")
+	}
 	d, err := NewDocker(Policy{Workspace: t.TempDir()})
 	if err != nil {
 		t.Skip("docker unavailable:", err)

@@ -327,5 +327,6 @@ var approvesHooks = regexp.MustCompile(`\b(hooks|mcp)['"\\\s]+(approve|deny|revo
 // hook and MCP approvals, which are the person's to change. A heuristic: the limit
 // on what a command can reach is the sandbox (PRD-060).
 func touchesApprovals(detail string) bool {
+	detail = strings.ToLower(detail) // some systems' file names ignore case
 	return strings.Contains(detail, hooks.StoreFile) || strings.Contains(detail, config.MCPApprovalsFile) || approvesHooks.MatchString(detail)
 }

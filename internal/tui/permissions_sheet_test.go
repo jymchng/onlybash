@@ -121,7 +121,7 @@ func TestPermissionsAddAndDeleteRule(t *testing.T) {
 	m = typeText(t, m, "Bash(npm test)")
 	m = update(t, m, keyMsg("enter"))
 	v := stripANSI(m.View())
-	for _, want := range []string{"The Bash command npm test", "Where should this rule be saved?", "1. Project settings (local)", "Saved in .onlybash/settings.local.json", "2. User settings"} {
+	for _, want := range []string{"The Bash command npm test", "Where should this rule be saved?", "1. Project settings (local)", "Saved in " + filepath.FromSlash(".onlybash/settings.local.json"), "2. User settings"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("missing %q:\n%s", want, v)
 		}

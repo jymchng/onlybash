@@ -63,7 +63,7 @@ var Vars = []Var{
 	{"BASH_DEFAULT_TIMEOUT_MS", "BASH_DEFAULT_TIMEOUT_MS", "bash timeout when the model gives none (default 120000)"},
 	{"BASH_MAX_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "longest bash timeout the model may ask for"},
 	{"BASH_MAX_OUTPUT_LENGTH", "BASH_MAX_OUTPUT_LENGTH", "characters of bash output kept"},
-	{"ONLYBASH_SHELL", "CLAUDE_CODE_SHELL", "shell that runs bash commands (default /bin/sh)"},
+	{"ONLYBASH_SHELL", "CLAUDE_CODE_SHELL", "shell that runs bash commands (default /bin/sh; Git Bash on Windows)"},
 	{"ONLYBASH_SHELL_PREFIX", "CLAUDE_CODE_SHELL_PREFIX", "wrapper command each bash command is passed to, for auditing"},
 	{"ONLYBASH_ENV_FILE", "CLAUDE_ENV_FILE", "shell script sourced before each bash command"},
 	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background"},

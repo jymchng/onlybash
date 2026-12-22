@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,7 +25,7 @@ func TestStoreRoundTripAndMode(t *testing.T) {
 		t.Fatalf("APIKey = %q", got)
 	}
 	fi, err := os.Stat(filepath.Join(dir, FileName))
-	if err != nil || fi.Mode().Perm() != 0o600 {
+	if err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v err %v", fi.Mode(), err)
 	}
 	if ok, _ := s.Delete("openai"); !ok {
