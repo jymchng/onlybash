@@ -114,7 +114,17 @@ func TestSandboxInfo(t *testing.T) {
 		`{"mode":"workspace-write","autoAllow":true,"backend":"landlock"}`:     {true, false},
 		`{"mode":"workspace-write","allowUnsandboxed":false,"autoAllow":true}`: {false, true},
 	} {
-		home := t.TempDir()
+		// Not in the temporary folder, which commands may write: backend
+		// landlock cannot protect OnlyBash's folder there, and says so.
+		wd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		home, err := os.MkdirTemp(wd, ".sandbox-home-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(home) })
 		t.Setenv("ONLYBASH_HOME", home)
 		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"sandbox":`+settings+`}`), 0o600); err != nil {
 			t.Fatal(err)
