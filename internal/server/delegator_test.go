@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -675,5 +677,107 @@ func TestDelegatorSubagentSessionsReleaseTheirAgents(t *testing.T) {
 	}
 	if len(after) != len(before) {
 		t.Fatalf("agents after purging the subagent sessions = %d, want %d", len(after), len(before))
+	}
+}
+
+// writeLocalSettings puts an untracked settings.local.json in a project.
+func writeLocalSettings(t *testing.T, project, body string) {
+	t.Helper()
+	p := filepath.Join(project, ".onlybash", "settings.local.json")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const denyTouch = `{"permissions": {"deny": ["Bash(touch *)"]}}`
+
+func touchTurns(name string) []model.FakeTurn {
+	return []model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"touch ` + name + `"}`}}},
+		{Text: "done"},
+	}
+}
+
+// ranTouch reports whether the session's touch command ran: its tool.end
+// is not an error.
+func ranTouch(t *testing.T, srv *Server, taskID string) bool {
+	t.Helper()
+	ends := parentEvents(t, srv, taskID, "tool.end")
+	if len(ends) != 1 {
+		t.Fatalf("tool.end events = %d, want 1", len(ends))
+	}
+	return ends[0].Data["is_error"] != true
+}
+
+// S58-9: a subagent in its own worktree obeys the deny rules of the
+// project's untracked settings.local.json, which is not in the worktree.
+func TestSubagentWorktreeObeysLocalSettings(t *testing.T) {
+	srv, _, sp, _ := spawnHarness(t, touchTurns("made.txt"))
+	repo := gitRepo(t)
+	writeLocalSettings(t, repo, denyTouch)
+	sp.task.Metadata[ProjectDirKey] = repo
+
+	d := &delegator{exec: srv.executor, parent: sp.task}
+	if _, err := d.Delegate(context.Background(), "helper", "touch it"); err != nil {
+		t.Fatal(err)
+	}
+	agents, err := srv.Store.ListAgents(context.Background(), store.AgentFilter{Name: "helper"})
+	if err != nil || len(agents) != 1 {
+		t.Fatalf("agents: %v %v", agents, err)
+	}
+	child := childTaskOf(t, srv, agents[0].ID)
+	if child.Metadata["worktree"] == "" {
+		t.Fatal("the child has no worktree, so the test proves nothing")
+	}
+	if ranTouch(t, srv, child.ID) {
+		t.Fatal("the subagent ran a command the project's settings.local.json denies")
+	}
+}
+
+// The same holds for a spawned session in a worktree, for a turn a message
+// starts there, and for a turn typed in it by a client that only knows its
+// folder.
+func TestSpawnedWorktreeObeysLocalSettings(t *testing.T) {
+	script := append(touchTurns("one"), touchTurns("two")...)
+	script = append(script, touchTurns("three")...)
+	srv, _, sp, _ := spawnHarness(t, script)
+	repo := gitRepo(t)
+	writeLocalSettings(t, repo, denyTouch)
+	sp.task.Metadata[ProjectDirKey] = repo
+	ctx := context.Background()
+
+	res, err := sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "go", Isolation: "worktree", ToolCallID: "call_1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := waitTask(t, srv, res.TaskID)
+	if ranTouch(t, srv, first.ID) {
+		t.Fatal("the spawned session ran a denied command")
+	}
+
+	id, err := srv.executor.startMessageTurn(ctx, &recipient{Recipient: runtime.Recipient{SessionID: res.SessionID}, agentID: first.AgentID, last: first}, "more", "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, id)
+	if ranTouch(t, srv, id) {
+		t.Fatal("a message-started turn ran a denied command")
+	}
+
+	typed := &core.Task{ID: "tsk_typed", AgentID: first.AgentID, SessionID: res.SessionID, State: core.TaskAccepted,
+		Input: "typed", Execution: first.Execution, Metadata: map[string]string{ProjectDirKey: res.ProjectDir},
+		CreatedAt: core.Now(), Version: 1}
+	if err := srv.Store.CreateTask(ctx, typed); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.executor.Run(ctx, typed.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, typed.ID)
+	if ranTouch(t, srv, typed.ID) {
+		t.Fatal("a turn typed in the worktree session ran a denied command")
 	}
 }

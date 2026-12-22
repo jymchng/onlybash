@@ -39,6 +39,24 @@ runtime and transport actually in use.
 Resume it: `POST /v1/tasks/{id}/resume`. The transcript and workspace are under
 `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
+**The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).
+The transcript is written after each batch of tool calls, so the calls of the
+last batch are missing from it, and a command may have outlived the daemon. The
+next turn of that conversation starts with a `<task-notification>` that lists
+them from the session's `events.jsonl`: each either finished (with its one-line
+summary) or of unknown outcome. Nothing is run again. At most 10 calls are
+listed per run, unknown outcomes first. A graceful stop needs no notice: it
+records the calls itself. Limits:
+
+- The log is not fsynced. It survives a killed process; a power loss can drop
+  its last lines, and with them a call.
+- On Postgres a task that has not ended may be running in another server, so a
+  crashed one is reported once it is cancelled (`POST /v1/tasks/{id}/cancel`)
+  or resumed.
+- A subagent's own calls are not listed; its parent's `task` call is.
+- If the log cannot be read, the daemon logs a warning and the turn runs
+  without a notice.
+
 **Task fails with `budget exceeded`.** Check `max_budget`, `max_tokens`,
 `max_runtime` and `max_turns` in the agent definition. Omitted or `0` limits
 are unlimited; only explicitly configured limits or `ONLYBASH_MAX_TURNS`

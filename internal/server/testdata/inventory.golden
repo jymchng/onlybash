@@ -3,6 +3,7 @@ DELETE /v1/agents/{agent_id}
 DELETE /v1/remote/hosts/{host}/*
 DELETE /v1/sessions/{session_id}
 DELETE /v1/sessions/{session_id}/goal
+DELETE /v1/workflow-runs/{run_id}/goals/{goal_id}/check
 GET /healthz
 GET /v1/agents
 GET /v1/agents/{agent_id}
@@ -10,6 +11,7 @@ GET /v1/approvals
 GET /v1/artifacts/{artifact_id}
 GET /v1/events/stream
 GET /v1/fabric/sessions
+GET /v1/hooks
 GET /v1/mcp
 GET /v1/models
 GET /v1/remote/hosts
@@ -74,5 +76,6 @@ POST /v1/workflow-runs/{run_id}/resume
 PUT /v1/remote/hosts/{host}/*
 PUT /v1/sessions/{session_id}/goal
 PUT /v1/sessions/{session_id}/transcript
+PUT /v1/workflow-runs/{run_id}/goals/{goal_id}/check
 QUERY /v1/remote/hosts/{host}/*
 TRACE /v1/remote/hosts/{host}/*

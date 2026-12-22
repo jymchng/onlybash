@@ -1,0 +1,345 @@
+package hooks
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"math"
+	"regexp"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Events a hook can be attached to.
+const (
+	UserPromptSubmit   = "UserPromptSubmit"
+	PreToolUse         = "PreToolUse"
+	PermissionRequest  = "PermissionRequest"
+	PostToolUse        = "PostToolUse"
+	PostToolUseFailure = "PostToolUseFailure"
+	Stop               = "Stop"
+	SubagentStop       = "SubagentStop"
+)
+
+var supportedEvents = map[string]bool{
+	UserPromptSubmit: true, PreToolUse: true, PermissionRequest: true, PostToolUse: true,
+	PostToolUseFailure: true, Stop: true, SubagentStop: true,
+}
+
+func toolEvent(event string) bool {
+	switch event {
+	case PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure:
+		return true
+	}
+	return false
+}
+
+// blockingEvent reports whether onFailure applies to the event.
+func blockingEvent(event string) bool {
+	switch event {
+	case PreToolUse, PermissionRequest, UserPromptSubmit:
+		return true
+	}
+	return false
+}
+
+// Handler states: "" is one that can run.
+const (
+	StateInvalid     = "invalid"
+	StateUnsupported = "unsupported"
+)
+
+// Handler is one command of a settings file's hooks.
+type Handler struct {
+	Event   string   `json:"event"`
+	Matcher string   `json:"matcher,omitempty"`
+	Type    string   `json:"type,omitempty"`
+	Command string   `json:"command,omitempty"`
+	Args    []string `json:"args,omitempty"`
+	If      string   `json:"if,omitempty"`
+	// TimeoutSec is the time limit in seconds (0: the event's default).
+	TimeoutSec float64 `json:"timeout,omitempty"`
+	OnFailure  string  `json:"on_failure,omitempty"`
+	// State is "" (can run), "invalid" or "unsupported"; Problem says why.
+	State   string `json:"state,omitempty"`
+	Problem string `json:"problem,omitempty"`
+
+	hasArgs bool
+	match   func(name string) bool
+}
+
+// Line is the command as a person reads it, arguments included.
+func (h Handler) Line() string {
+	line := h.Command
+	for _, a := range h.Args {
+		line += " " + shellQuote(a)
+	}
+	return line
+}
+
+func (h Handler) timeout() time.Duration {
+	if h.TimeoutSec > 0 {
+		return time.Duration(h.TimeoutSec * float64(time.Second))
+	}
+	if h.Event == UserPromptSubmit {
+		return 30 * time.Second
+	}
+	return 600 * time.Second
+}
+
+// failsClosed reports whether a failure of this handler refuses the action.
+func (h Handler) failsClosed() bool { return h.OnFailure == "block" && blockingEvent(h.Event) }
+
+// canonical re-encodes JSON compactly with sorted keys, the form that is
+// hashed and the form that is parsed, so what runs is what was hashed.
+func canonical(raw json.RawMessage) ([]byte, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSpace(buf.Bytes()), nil
+}
+
+// parse reads a hooks value in canonical form. Everything it cannot use
+// becomes a Handler with a State and a Problem, so it is listed, never lost.
+func parse(doc []byte) []Handler {
+	var events map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &events); err != nil {
+		return []Handler{{State: StateInvalid, Problem: "hooks must be an object of event names"}}
+	}
+	names := make([]string, 0, len(events))
+	for n := range events {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	var out []Handler
+	for _, event := range names {
+		bad := func(format string, args ...any) {
+			out = append(out, Handler{Event: event, State: StateInvalid, Problem: fmt.Sprintf(format, args...)})
+		}
+		var groups []json.RawMessage
+		if err := json.Unmarshal(events[event], &groups); err != nil {
+			bad("%s must be a list", event)
+			continue
+		}
+		for _, g := range groups {
+			var fields map[string]json.RawMessage
+			var group struct {
+				matcher string
+				hooks   []json.RawMessage
+			}
+			if err := json.Unmarshal(g, &fields); err != nil || fields == nil {
+				bad("each entry of %s must be an object with \"matcher\" and \"hooks\"", event)
+				continue
+			}
+			var matcherErr error
+			if m, ok := fields["matcher"]; ok && string(m) != "null" {
+				if err := json.Unmarshal(m, &group.matcher); err != nil {
+					matcherErr = fmt.Errorf("matcher must be text")
+				}
+			}
+			if err := json.Unmarshal(fields["hooks"], &group.hooks); err != nil {
+				bad("an entry of %s has no \"hooks\" list", event)
+				continue
+			}
+			for _, raw := range group.hooks {
+				out = append(out, parseHandler(event, group.matcher, matcherErr, raw))
+			}
+		}
+	}
+	return out
+}
+
+func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) Handler {
+	h := Handler{Event: event, Matcher: matcher}
+	set := func(state, format string, args ...any) {
+		if h.State == "" {
+			h.State, h.Problem = state, fmt.Sprintf(format, args...)
+		}
+	}
+	var f map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &f); err != nil || f == nil {
+		set(StateInvalid, "a hook must be an object")
+		return h
+	}
+	field := func(key string, dst any, want string) {
+		if v, ok := f[key]; ok && string(v) != "null" {
+			if err := json.Unmarshal(v, dst); err != nil {
+				set(StateInvalid, "%s must be %s", key, want)
+			}
+		}
+	}
+	var async, asyncRewake bool
+	var shell string
+	field("type", &h.Type, "text")
+	field("command", &h.Command, "text")
+	field("args", &h.Args, "a list of text")
+	field("if", &h.If, "text")
+	field("timeout", &h.TimeoutSec, "a number of seconds")
+	field("onFailure", &h.OnFailure, "text")
+	field("async", &async, "true or false")
+	field("asyncRewake", &asyncRewake, "true or false")
+	field("shell", &shell, "text")
+	h.hasArgs = h.Args != nil
+
+	switch {
+	case !supportedEvents[event]:
+		set(StateUnsupported, "OnlyBash has no %s event", event)
+	case h.Type != "" && h.Type != "command":
+		set(StateUnsupported, "only \"command\" hooks run, not %q", h.Type)
+	case async || asyncRewake:
+		set(StateUnsupported, "asynchronous hooks do not run")
+	case shell != "" && shell != "bash":
+		set(StateUnsupported, "shell %q is not available", shell)
+	case h.hasArgs && runtime.GOOS == "windows":
+		set(StateUnsupported, "args does not work on Windows")
+	}
+	if h.Type == "" {
+		set(StateInvalid, "type is missing (use \"command\")")
+	}
+	if strings.TrimSpace(h.Command) == "" {
+		set(StateInvalid, "command is missing")
+	}
+	if strings.ContainsRune(h.Command, 0) || slices.ContainsFunc(h.Args, func(a string) bool { return strings.ContainsRune(a, 0) }) {
+		set(StateInvalid, "command holds a NUL character")
+	}
+	if h.TimeoutSec < 0 || math.IsNaN(h.TimeoutSec) || h.TimeoutSec > 86400 {
+		set(StateInvalid, "timeout must be between 0 and 86400 seconds")
+	}
+	if h.OnFailure != "" && h.OnFailure != "block" {
+		set(StateInvalid, "onFailure %q is not valid (want \"block\")", h.OnFailure)
+		h.OnFailure = "block" // someone who writes onFailure wants a guard
+	}
+	if h.If != "" {
+		if !toolEvent(event) {
+			set(StateInvalid, "if applies to tool events only")
+		} else if !validRule(h.If) {
+			set(StateInvalid, "if %q is not a permission rule such as Bash(git push *)", h.If)
+		}
+	}
+	if matcherErr != nil {
+		set(StateInvalid, "%v", matcherErr)
+	}
+	if toolEvent(event) {
+		m, err := compileMatcher(matcher)
+		if err != nil {
+			set(StateInvalid, "matcher %q: %v", matcher, err)
+		}
+		h.match = m
+	}
+	return h
+}
+
+// validRule accepts "Name" and "Name(specifier)".
+var ruleRE = regexp.MustCompile(`(?s)^\s*[A-Za-z0-9_*-]+(\(.*\))?\s*$`)
+
+func validRule(rule string) bool { return ruleRE.MatchString(rule) }
+
+var exactMatcher = regexp.MustCompile(`^[A-Za-z0-9_\-, |]*$`)
+
+// compileMatcher returns the matcher's test for one tool name. Empty and *
+// match all; a list of plain names matches exactly; anything else is an
+// unanchored RE2 expression.
+func compileMatcher(m string) (func(string) bool, error) {
+	if t := strings.TrimSpace(m); t == "" || t == "*" {
+		return func(string) bool { return true }, nil
+	}
+	if exactMatcher.MatchString(m) {
+		names := strings.FieldsFunc(m, func(r rune) bool { return r == '|' || r == ',' })
+		for i := range names {
+			names[i] = strings.TrimSpace(names[i])
+		}
+		return func(name string) bool { return name != "" && slices.Contains(names, name) }, nil
+	}
+	re, err := regexp.Compile(m)
+	if err != nil {
+		return nil, err
+	}
+	return re.MatchString, nil
+}
+
+// claudeNames are Claude Code's names of OnlyBash's tools. The first is the
+// one hooks are told.
+var claudeNames = map[string][]string{
+	"bash":              {"Bash"},
+	"read":              {"Read"},
+	"write":             {"Write"},
+	"edit":              {"Edit"},
+	"web_fetch":         {"WebFetch"},
+	"web_search":        {"WebSearch"},
+	"todo_write":        {"TodoWrite"},
+	"task":              {"Task", "Agent"},
+	"skill":             {"Skill"},
+	"exit_plan_mode":    {"ExitPlanMode"},
+	"ask_user_question": {"AskUserQuestion"},
+	"shell_output":      {"BashOutput"},
+	"kill_shell":        {"KillShell"},
+}
+
+// ToolName is the tool's name as hooks are told it.
+func ToolName(tool string) string {
+	if n := claudeNames[tool]; len(n) > 0 {
+		return n[0]
+	}
+	return tool
+}
+
+func (h Handler) matchesTool(tool string) bool {
+	if h.match == nil { // an invalid matcher could mean any tool
+		return true
+	}
+	return h.match(tool) || slices.ContainsFunc(claudeNames[tool], h.match)
+}
+
+// boolSetting reads a true/false setting kept as raw JSON. Any other value
+// is a problem, and ok is false.
+func boolSetting(raw json.RawMessage) (on, ok bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return false, true
+	}
+	if json.Unmarshal(raw, &on) != nil {
+		return false, false
+	}
+	return on, true
+}
+
+// shellQuote quotes s as one POSIX shell word.
+func shellQuote(s string) string {
+	if s != "" && !strings.ContainsFunc(s, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_-./:=@%+,", r))
+	}) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// Printable shows untrusted text on a terminal as it is: control and
+// invisible formatting characters, which could hide part of a command from
+// the person approving it, are written as escapes.
+func Printable(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case !strconv.IsPrint(r):
+			fmt.Fprintf(&b, `\u%04x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

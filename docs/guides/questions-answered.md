@@ -295,6 +295,15 @@ ignored files, nested repositories and files over 10 MB are not covered. Turn
 it off with `{"fileSnapshots": false}`. Details:
 [File snapshots](../configuration.md#file-snapshots).
 
+## Why do my hooks not run?
+
+Hooks in a settings file, also ones that were there before OnlyBash supported
+them, run only after you approved their exact content. `onlybash hooks list`
+shows each file's state; approve with `/hooks` or `onlybash hooks approve`
+(`--user` for your own file). An edit to a hook or to a script it names needs
+a new approval, and a decision counts from the next turn. See
+[configuration.md](../configuration.md#hooks).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

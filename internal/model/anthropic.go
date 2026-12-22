@@ -81,6 +81,9 @@ type anthropicPart struct {
 	IsError   bool            `json:"is_error,omitempty"`
 	// CacheControl marks a conversation cache breakpoint on this block.
 	CacheControl *cacheControl `json:"cache_control,omitempty"`
+	// native is the block as a reply held it, sent back unchanged (see
+	// MarshalJSON).
+	native json.RawMessage
 }
 
 type anthropicTool struct {
@@ -102,6 +105,8 @@ type anthropicResponse struct {
 		CacheCreationToken int64 `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
 	StopReason string `json:"stop_reason"`
+	// blocks is Content as received, kept only when reasoning is.
+	blocks []json.RawMessage
 }
 
 // Complete performs one Messages API turn.
@@ -125,13 +130,13 @@ func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHan
 		return nil, fmt.Errorf("anthropic: encode request: %w", err)
 	}
 	url := a.cfg.anthropicURL("messages")
-	st := &streamState{h: h}
-	return retryTransient(ctx, st, func() (*Response, error) { return a.send(ctx, url, payload, st) })
+	st := &streamState{h: h, keepReasoning: a.cfg.Reasoning.Replay == ReplayThinking}
+	return retryTransient(ctx, st, func() (*Response, error) { return a.send(ctx, body.Model, url, payload, st) })
 }
 
 // send posts one Messages API request, retrying connection failures and
 // retryable statuses, and reads its response.
-func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *streamState) (*Response, error) {
+func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []byte, st *streamState) (*Response, error) {
 	client := streamClientOr(a.cfg.HTTPClient)
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
@@ -156,7 +161,7 @@ func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *st
 		if err != nil {
 			return nil, err
 		}
-		return fromAnthropicResponse(out), nil
+		return a.response(out, modelName), nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
@@ -170,7 +175,24 @@ func (a *Anthropic) send(ctx context.Context, url string, payload []byte, st *st
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("anthropic: decode response: %w", err)
 	}
-	return fromAnthropicResponse(&out), nil
+	if st.keepReasoning {
+		var body struct {
+			Content []json.RawMessage `json:"content"`
+		}
+		if json.Unmarshal(raw, &body) == nil {
+			out.blocks = body.Content
+		}
+	}
+	return a.response(&out, modelName), nil
+}
+
+// response converts a reply from modelName and attaches its reasoning.
+func (a *Anthropic) response(in *anthropicResponse, modelName string) *Response {
+	out := fromAnthropicResponse(in)
+	if len(in.blocks) > 0 {
+		out.Message.Reasoning = nativeReasoning(in.blocks, out.Message, a.cfg.Name, modelName)
+	}
+	return out
 }
 
 func (a *Anthropic) buildRequest(req Request) anthropicRequest {
@@ -244,11 +266,12 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 			parts = append(parts, anthropicPart{Type: "text", Text: m.Content})
 		}
 		for _, tc := range m.ToolCalls {
-			input := json.RawMessage(tc.Arguments)
-			if len(input) == 0 || !json.Valid(input) {
-				input = json.RawMessage(`{}`)
+			parts = append(parts, anthropicPart{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: toolInput(tc.Arguments)})
+		}
+		if m.Role == RoleAssistant && a.cfg.Reasoning.Replay == ReplayThinking {
+			if kept := nativeParts(m, a.cfg.Name, modelName); kept != nil {
+				parts = kept
 			}
-			parts = append(parts, anthropicPart{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: input})
 		}
 		if m.Role == RoleTool {
 			parts = []anthropicPart{{
@@ -270,6 +293,10 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 	}
 	return out
 }
+
+// toolInput is a call's arguments as a tool_use input: {} when they are not
+// a JSON object.
+func toolInput(args string) json.RawMessage { return json.RawMessage(objectArguments(args)) }
 
 // cacheControl is the breakpoint marker for this request, or nil when
 // caching is off.
@@ -295,7 +322,14 @@ func markMessageBreakpoints(out *anthropicRequest, cc *cacheControl) {
 	left := min(2, maxCacheBreakpoints-used)
 	for i := len(out.Messages) - 1; i >= 0 && left > 0; i-- {
 		parts := out.Messages[i].Content
-		last := &parts[len(parts)-1]
+		n := len(parts) - 1
+		for n >= 0 && parts[n].isThinking() {
+			n-- // the API refuses cache_control on thinking blocks
+		}
+		if n < 0 {
+			continue
+		}
+		last := &parts[n]
 		if last.Type == "text" && last.Text == "" {
 			continue // empty text blocks cannot carry cache_control
 		}
@@ -306,7 +340,11 @@ func markMessageBreakpoints(out *anthropicRequest, cc *cacheControl) {
 
 func fromAnthropicResponse(in *anthropicResponse) *Response {
 	msg := Message{Role: RoleAssistant}
-	for _, part := range in.Content {
+	stop := in.StopReason
+	if stop == "model_context_window_exceeded" {
+		stop = StopMaxTokens // the reply was cut off just the same
+	}
+	for i, part := range in.Content {
 		switch part.Type {
 		case "text":
 			if msg.Content != "" {
@@ -317,6 +355,11 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 			args := "{}"
 			if len(part.Input) > 0 {
 				args = string(part.Input)
+			}
+			if stop == StopMaxTokens && i == len(in.Content)-1 && args == "{}" {
+				// Cut off before the first argument arrived: {} is the
+				// block's placeholder, not what the model wrote.
+				args = ""
 			}
 			msg.ToolCalls = append(msg.ToolCalls, ToolCall{ID: part.ID, Name: part.Name, Arguments: args})
 		}
@@ -329,7 +372,7 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 			CacheRead:    in.Usage.CacheReadTokens,
 			CacheWrite:   in.Usage.CacheCreationToken,
 		},
-		StopReason: in.StopReason,
+		StopReason: stop,
 		Model:      in.Model,
 	}
 }

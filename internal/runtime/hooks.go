@@ -1,0 +1,330 @@
+package runtime
+
+// Command hooks (PRD-058): where a person's own programs observe and gate a
+// run. This file is the runtime's side only: which event happens when, and
+// what an answer does to the run. internal/hooks decides which hooks a
+// person approved and runs them. With no Hooks a run is unchanged.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// HookRunner runs the hooks a person approved for this run.
+type HookRunner interface {
+	// Matches reports whether any hook concerns the event.
+	Matches(event, tool string, input json.RawMessage) bool
+	// Run runs them and combines their answers.
+	Run(ctx context.Context, req hooks.Request, emit hooks.Emit) hooks.Outcome
+}
+
+const (
+	// hookTextMax caps hook output given to the model, in characters.
+	hookTextMax = 10_000
+	// stopHookMax caps the continuations of one run, tool calls or not.
+	stopHookMax = 50
+)
+
+// stopHookRow is how often in a row a Stop hook may keep a run going.
+func stopHookRow() int {
+	if n, ok := envvar.Int("ONLYBASH_STOP_HOOK_BLOCK_CAP"); ok {
+		return n
+	}
+	return 8
+}
+
+// hookedCall is the tool call in progress and what PreToolUse said about it.
+type hookedCall struct {
+	decision hooks.Decision
+	tool     string
+	id       string
+	input    json.RawMessage
+}
+
+type hookedCallKey struct{}
+
+func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
+	req := hooks.Request{Event: event, TranscriptPath: cfg.TranscriptPath, Model: agentModel(cfg),
+		PermissionMode: string(effectiveMode(cfg))}
+	if cfg.Session != nil {
+		req.SessionID = cfg.Session.ID
+	}
+	if cfg.Task != nil {
+		req.TaskID = cfg.Task.ID
+	}
+	if isSubagent(cfg) && cfg.Agent != nil {
+		req.AgentID = cfg.Agent.ID
+	}
+	return req
+}
+
+func isSubagent(cfg *Config) bool { return cfg.Task != nil && cfg.Task.ParentTaskID != "" }
+
+func (e *EngineImpl) runHooks(ctx context.Context, cfg *Config, req hooks.Request) hooks.Outcome {
+	return cfg.Hooks.Run(ctx, req, func(kind string, data map[string]any) { e.emit(cfg, kind, data) })
+}
+
+// hookConcerns reports whether any hook concerns a tool call; such a call
+// runs alone.
+func hookConcerns(cfg *Config, call model.ToolCall) bool {
+	if cfg.Hooks == nil {
+		return false
+	}
+	input := hooks.NormalizeInput(call.Name, callInput(call))
+	for _, ev := range []string{hooks.PreToolUse, hooks.PermissionRequest, hooks.PostToolUse, hooks.PostToolUseFailure} {
+		if cfg.Hooks.Matches(ev, call.Name, input) {
+			return true
+		}
+	}
+	return false
+}
+
+func callInput(call model.ToolCall) json.RawMessage {
+	if s := strings.TrimSpace(call.Arguments); s != "" {
+		return json.RawMessage(s)
+	}
+	return json.RawMessage("{}")
+}
+
+// preToolUse runs the PreToolUse hooks for call, which it may rewrite. The
+// returned context carries their decision to permit; refused is the result
+// when they block the call.
+func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, call *model.ToolCall) (_ context.Context, refused *toolResult, notes []string) {
+	hc := hookedCall{tool: call.Name, id: call.ID}
+	if hookConcerns(cfg, *call) {
+		// From here on the hooks and the tool read the same arguments.
+		hc.input = hooks.NormalizeInput(call.Name, callInput(*call))
+		call.Arguments = string(hc.input)
+		req := e.hookRequest(cfg, hooks.PreToolUse)
+		req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+		out := e.runHooks(ctx, cfg, req)
+		notes = hookNotes(st, hooks.PreToolUse, out.Context)
+		if out.Decision == hooks.Block {
+			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", hookText(st, out.Reason))
+			r.refused = true
+			return ctx, &r, notes
+		}
+		if out.Input != nil {
+			hc.input = hooks.NormalizeInput(call.Name, out.Input)
+			call.Arguments = string(hc.input)
+		}
+		hc.decision = out.Decision
+	}
+	// Set for every call: a subagent's context descends from its parent's
+	// task call, whose decision is not about the subagent's calls.
+	return context.WithValue(ctx, hookedCallKey{}, hc), nil, notes
+}
+
+// hookedRule applies a PreToolUse decision as a rule for this one call: ask
+// is an ask rule, allow an allow rule, and neither lifts a stricter rule.
+func hookedRule(ctx context.Context, d ruleDecision) ruleDecision {
+	hc, _ := ctx.Value(hookedCallKey{}).(hookedCall)
+	switch {
+	case hc.decision == hooks.Ask && d != ruleDeny:
+		return ruleAsk
+	case hc.decision == hooks.Allow && d == ruleNone:
+		return ruleAllow
+	}
+	return d
+}
+
+// permissionHook runs the PermissionRequest hooks before a prompt. done is
+// false when the prompt goes ahead. They cannot allow what an ask rule (or
+// a hook acting as one) sent to the person.
+func (e *EngineImpl) permissionHook(ctx context.Context, cfg *Config, ruled bool) (result *toolResult, done bool) {
+	hc, ok := ctx.Value(hookedCallKey{}).(hookedCall)
+	if cfg.Hooks == nil || !ok || !cfg.Hooks.Matches(hooks.PermissionRequest, hc.tool, hc.input) {
+		return nil, false
+	}
+	req := e.hookRequest(cfg, hooks.PermissionRequest)
+	req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
+	switch out := e.runHooks(ctx, cfg, req); {
+	case out.Decision == hooks.Block:
+		r := errorResult("A PermissionRequest hook refused this action. Its reason: %s", truncateRunes(out.Reason, hookTextMax))
+		return &r, true
+	case out.Decision == hooks.Allow && !ruled:
+		return nil, true
+	}
+	return nil, false
+}
+
+// postToolUse runs the hooks for a finished call and returns what they say
+// to the model. A call that was refused did not happen.
+func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState, call model.ToolCall, out toolResult, ms int64) []string {
+	event := hooks.PostToolUse
+	if out.IsError {
+		event = hooks.PostToolUseFailure
+	}
+	input := callInput(call)
+	if cfg.Hooks == nil || out.refused || ctx.Err() != nil || !cfg.Hooks.Matches(event, call.Name, input) {
+		return nil
+	}
+	req := e.hookRequest(cfg, event)
+	req.Tool, req.ToolCallID, req.Input, req.Response, req.DurationMS = call.Name, call.ID, input, out.Data, ms
+	req.Error, _ = out.Data["error"].(string)
+	res := e.runHooks(ctx, cfg, req)
+	texts := res.Context
+	if res.Decision == hooks.Block {
+		texts = append([]string{res.Reason}, texts...)
+	}
+	return hookNotes(st, event, texts)
+}
+
+// withHookNotes adds hook text to a tool result, which stays one JSON object.
+func withHookNotes(payload string, notes []string) string {
+	if len(notes) == 0 {
+		return payload
+	}
+	var fields map[string]json.RawMessage
+	text, err := json.Marshal(strings.Join(notes, "\n\n"))
+	if err != nil || json.Unmarshal([]byte(payload), &fields) != nil {
+		return payload
+	}
+	fields["hook_output"] = text
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return payload
+	}
+	return string(out)
+}
+
+// hookNotes labels each text with the event it came from.
+func hookNotes(st *runState, event string, texts []string) []string {
+	var out []string
+	for _, t := range texts {
+		if t = strings.TrimSpace(t); t != "" {
+			out = append(out, fmt.Sprintf("Output of a %s hook the user configured:\n%s", event, hookText(st, t)))
+		}
+	}
+	return out
+}
+
+// hookText caps hook output for the model; what is left out is kept whole
+// in the session's folder.
+func hookText(st *runState, s string) string {
+	short := truncateRunes(s, hookTextMax)
+	if short == s {
+		return s
+	}
+	if dir := toolOutputDir(st.ws); dir != "" {
+		path := filepath.Join(dir, "hook-"+core.NewID("out")+".log")
+		if os.MkdirAll(dir, 0o700) == nil && os.WriteFile(path, []byte(s), 0o600) == nil {
+			return short + "\n[cut; the full text is in " + path + "]"
+		}
+	}
+	return short + "\n[cut]"
+}
+
+func truncateRunes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// errPromptBlocked ends a task whose prompt a hook refused.
+var errPromptBlocked = errors.New("prompt blocked by a UserPromptSubmit hook")
+
+// promptHook runs the UserPromptSubmit hooks on something a person sent. It
+// returns the text to add to the prompt, or why the prompt is dropped.
+func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, prompt string) (add, blocked string) {
+	if cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.UserPromptSubmit, "", nil) {
+		return "", ""
+	}
+	req := e.hookRequest(cfg, hooks.UserPromptSubmit)
+	req.Prompt = prompt
+	out := e.runHooks(ctx, cfg, req)
+	if out.Decision == hooks.Block {
+		return "", out.Reason
+	}
+	if notes := hookNotes(st, hooks.UserPromptSubmit, out.Context); len(notes) > 0 {
+		return "\n\n<hook-output>\n" + strings.Join(notes, "\n\n") + "\n</hook-output>", ""
+	}
+	return "", ""
+}
+
+// stopHook runs the Stop (SubagentStop) hooks when the model is about to
+// finish with answer last. It returns the message that keeps the run going,
+// or "" to finish. The caps end a hook that is never satisfied.
+func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, last string) string {
+	event := hooks.Stop
+	if isSubagent(cfg) {
+		event = hooks.SubagentStop
+	}
+	if cfg.Hooks == nil || !cfg.Hooks.Matches(event, "", nil) {
+		return ""
+	}
+	req := e.hookRequest(cfg, event)
+	req.StopActive, req.LastMessage = st.stopTotal > 0, last
+	out := e.runHooks(ctx, cfg, req)
+	if out.Decision != hooks.Block || ctx.Err() != nil {
+		return ""
+	}
+	if st.stopRow >= stopHookRow() || st.stopTotal >= stopHookMax {
+		e.emit(cfg, "hook.finished", map[string]any{"event": event, "outcome": "cap_reached"})
+		return ""
+	}
+	st.stopRow++
+	st.stopTotal++
+	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st, out.Reason))
+}
+
+// HookRuleMatches reports whether a permission rule covers a tool call, for
+// a hook's "if": as an ask rule would, on any command of a line. A command
+// this small reader cannot take apart counts as covered, so the hook runs.
+func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool {
+	if name, spec, ok := strings.Cut(strings.TrimSpace(rule), "("); name == "Agent" {
+		rule = "Task"
+		if ok {
+			rule += "(" + spec
+		}
+	}
+	var args map[string]any
+	if json.Unmarshal(input, &args) != nil {
+		args = nil
+	}
+	str := func(k string) string { s, _ := args[k].(string); return s }
+	detail := string(input)
+	switch tool {
+	case "bash":
+		detail = str("command")
+		parts, ok := splitQuoted(detail)
+		for _, p := range parts {
+			ok = ok && !p.subst
+		}
+		if name, _, _ := strings.Cut(rule, "("); !ok && ruleCovers(strings.TrimSpace(name), tool) {
+			return true
+		}
+	case "read", "write", "edit":
+		detail = str("path")
+	case "web_fetch":
+		detail = str("url")
+	case "web_search":
+		detail = str("query")
+	}
+	return ruleMatches(rule, tool, detail, root, ruleAsk)
+}
+
+// approvesHooks matches a command that changes what a person approved.
+var approvesHooks = regexp.MustCompile(`\bhooks['"\\\s]+(approve|deny|revoke)\b`)
+
+// touchesApprovals reports whether a command or an edited path concerns the
+// hook approvals, which are the person's to change. A heuristic: the limit
+// on what a command can reach is the sandbox (PRD-060).
+func touchesApprovals(detail string) bool {
+	return strings.Contains(detail, hooks.StoreFile) || approvesHooks.MatchString(detail)
+}

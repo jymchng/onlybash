@@ -34,6 +34,7 @@ var slashCommands = []slashCommand{
 	{Name: "/usage", Description: "Show Context and Session Usage"},
 	{Name: "/config", Description: "Show the Effective Settings"},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
+	{Name: "/hooks", Description: "Review and approve command hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: "[approve|deny NAME]"},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/skills", Description: "List Available Skills"},

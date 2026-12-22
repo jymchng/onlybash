@@ -173,3 +173,45 @@ the setting in `docs/configuration.md` (provider fields) and the event in
 **Later:** a `model.reasoning` stream for clients that want to show it; replay
 on by default for `anthropic`; encrypted reasoning items for the ChatGPT
 backend; gateways that use other field names.
+
+## Implementation notes
+
+Shipped as designed, in `internal/model/reasoning.go` and its callers.
+
+**The live check is still owed.** No DeepSeek (or Anthropic) key was
+available, so nothing here was run against a real provider: not the 400 the
+Problem section quotes, not that `thinking: {"type":"disabled"}` is accepted
+with old history, not the effort levels, and not the replay of thinking
+blocks. All tests use local servers that behave as the documentation says.
+Before release someone with a key must do the two runs under Acceptance.
+
+Details the design left open, and deviations:
+
+- `Response.ReasoningOff` is the number of assistant messages without
+  reasoning rather than a boolean, because the event reports it.
+- With an empty `off`, thinking is not turned off, so the effort is still
+  sent, a returned reasoning is still kept and no event is emitted.
+- `Reasoning.Model` is the model that was requested, not the (often dated)
+  name in the reply, so that it can be compared with the next request.
+- A thinking reply is not kept at all when its array could not be sent back
+  whole: a thinking block without its signature (a reply cut off by the
+  output cap), an empty text block (the API refuses those in requests), or a
+  stream delta of an unknown type.
+- `Native` is stored as `encoding/json` writes it (compact, `<`, `>` and `&`
+  escaped). Every value is unchanged and the request is byte-identical after
+  a reload; the bytes are not those of the provider's own encoding.
+- The `transcript` tool's `replace` drops any reasoning it is given. A
+  signature cannot be checked locally, so thinking text edited directly in
+  `transcript.json` is not detected and the API would refuse it.
+- `Prune` drops the reasoning of the last remaining entry before it cuts that
+  entry's content.
+- `GET /v1/sessions/{id}/transcript` returns the stored file and therefore
+  the reasoning. The `transcript` tool's `view` and subagent output do not
+  show it.
+- `reasoning_content` that is not a string is ignored, so a server using the
+  name for something else keeps working.
+
+The golden file `internal/model/testdata/requests.golden` was written by the
+code before this change (first commit of the branch) and covers all built-in
+OpenAI- and Anthropic-format providers except `deepseek`. The ChatGPT backend
+(`codex.go`) is untouched.

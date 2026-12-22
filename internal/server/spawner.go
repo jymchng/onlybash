@@ -154,6 +154,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if effort != "" {
 		meta["effort"] = effort
 	}
+	if dir == sp.task.Metadata[ProjectDirKey] && sp.task.Metadata[SettingsDirKey] != "" {
+		meta[SettingsDirKey] = sp.task.Metadata[SettingsDirKey] // same folder, same settings
+	}
 	for k, v := range how.meta {
 		meta[k] = v
 	}
@@ -166,6 +169,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 			return nil, fmt.Errorf("isolation worktree: %w", werr)
 		}
 		meta[ProjectDirKey] = w.Dir
+		if meta[SettingsDirKey] == "" {
+			meta[SettingsDirKey] = dir
+		}
 		meta["worktree"] = w.Path
 		meta["worktree_branch"] = w.Branch
 		workspace, wtPath = w.Dir, w.Path

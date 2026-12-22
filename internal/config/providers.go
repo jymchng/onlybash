@@ -110,6 +110,7 @@ func (c *Config) ProviderConfig() model.ProviderConfig {
 		AuthHeader:   c.AuthHeader,
 		Headers:      c.Headers,
 		PromptCache:  cacheStyle(ps.PromptCache),
+		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
@@ -144,6 +145,7 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		AuthHeader:   ps.AuthHeader,
 		Headers:      ps.Headers,
 		PromptCache:  cacheStyle(ps.PromptCache),
+		Reasoning:    reasoningConfig(ps.Reasoning),
 		KeyOptional:  !ps.KeyRequired(),
 	}
 	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
@@ -236,22 +238,14 @@ func cacheStyle(s string) model.CacheStyle {
 	return st
 }
 
-// PricingFor is a model's price from settings: the provider's own
-// modelPricing, then the top-level table. ok is false when settings do not
-// price it (the provider's /models list may; see the server's catalog).
-func (c *Config) PricingFor(provider, modelID string) (model.Pricing, bool) {
-	st := c.Settings()
-	var tables []map[string]PriceSettings
-	if _, ps, ok := st.LookupProvider(firstNonEmpty(provider, c.Provider)); ok {
-		tables = append(tables, ps.ModelPricing)
+// reasoningConfig reads a provider's reasoning setting; an unknown replay
+// style falls back to none.
+func reasoningConfig(r *ReasoningSettings) model.ReasoningConfig {
+	if r == nil {
+		return model.ReasoningConfig{}
 	}
-	tables = append(tables, st.ModelPricing)
-	for _, t := range tables {
-		if p, ok := t[modelID]; ok {
-			return model.Pricing{InputPerMTok: p.Input, OutputPerMTok: p.Output, CacheReadPerMTok: p.CacheRead, CacheWritePerMTok: p.CacheWrite}, true
-		}
-	}
-	return model.Pricing{}, false
+	style, _ := model.ParseReplayStyle(r.Replay)
+	return model.ReasoningConfig{Replay: style, Efforts: r.Efforts, Off: r.Off}
 }
 
 // RunKeyHelper runs a credential helper command (apiKeyHelper, a remote

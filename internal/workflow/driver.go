@@ -45,6 +45,9 @@ type Options struct {
 	// OnChange is told about every change to a run (event workflow.*),
 	// with the run lock held: it must not call back into the driver.
 	OnChange func(run *core.WorkflowRun, event string)
+	// OnEvent is told about an instance's own events (Emitter), under the
+	// same rule.
+	OnEvent func(run *core.WorkflowRun, event string, data map[string]any)
 	// Store persists runs (nil: they live in memory only).
 	Store store.WorkflowStore
 	// Owner names this daemon instance in the runs it claims.
@@ -221,6 +224,9 @@ func (d *Driver) Start(ctx context.Context, sessionID, name, intent string, opts
 func (d *Driver) newActive(run *core.WorkflowRun, inst Instance) *active {
 	a := &active{run: run, inst: inst, wake: make(chan struct{}, 1)}
 	inst.Bind(&a.mu, func() error { return d.saveLocked(a, true) })
+	if e, ok := inst.(Emitter); ok && d.opts.OnEvent != nil {
+		e.BindEvents(func(event string, data map[string]any) { d.opts.OnEvent(a.run.Clone(), event, data) })
+	}
 	return a
 }
 
@@ -394,7 +400,8 @@ func (d *Driver) CancelPhase(ctx context.Context, id string) bool {
 }
 
 // Pause pauses a running run. A running phase task is not killed: it
-// finishes, its outcome is recorded, and no next phase starts (023 §5).
+// finishes, its outcome is recorded, and no next phase starts (023 §5). Only
+// a goal's check that is running is stopped, its result discarded (064).
 func (d *Driver) Pause(ctx context.Context, id, reason string) (*core.WorkflowRun, error) {
 	if reason == "" {
 		reason = "person"
@@ -414,6 +421,9 @@ func (d *Driver) Pause(ctx context.Context, id, reason string) (*core.WorkflowRu
 	}
 	if err := d.saveLocked(a, false); err != nil {
 		return nil, err
+	}
+	if i, ok := a.inst.(Interrupter); ok {
+		i.Interrupt()
 	}
 	d.notifyLocked(a, "workflow.paused")
 	return a.run.Clone(), nil
@@ -468,6 +478,9 @@ func (d *Driver) Cancel(ctx context.Context, id string) (*core.WorkflowRun, erro
 	d.finishLocked(a)
 	if a.askCancel != nil {
 		a.askCancel()
+	}
+	if i, ok := a.inst.(Interrupter); ok {
+		i.Interrupt()
 	}
 	task := a.run.PhaseTaskID
 	d.notifyLocked(a, "workflow.cancelled")

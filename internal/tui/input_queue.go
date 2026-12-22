@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 )
 
 func (m *model) enqueue(text string) {
@@ -34,7 +35,7 @@ func (m *model) queuePlaceholder() {
 var immediateCommands = map[string]bool{
 	"/help": true, "/model": true, "/status": true, "/config": true,
 	"/usage": true, "/cost": true, "/context": true, "/effort": true,
-	"/mcp": true, "/memory": true, "/skills": true, "/tasks": true,
+	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/tasks": true,
 	"/doctor": true, "/keybindings": true, "/statusline": true,
 	"/theme": true, "/color": true, "/permissions": true,
 	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
@@ -142,7 +143,7 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.info == nil && m.mcpPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil
+	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil
 }
 
 type advanceQueue struct{}
@@ -253,6 +254,11 @@ func (m *model) applyUserMessage(ev *core.Event) {
 		if text != "" {
 			m.addPrompt(text)
 		}
+	}
+	// A UserPromptSubmit hook refused them: the model never saw them.
+	if blocked, _ := ev.Data["blocked"].(bool); blocked {
+		reason, _ := ev.Data["reason"].(string)
+		m.history = append(m.history, m.errorLine("a hook blocked this message: "+hooks.Printable(reason)))
 	}
 	m.queuePlaceholder()
 }
