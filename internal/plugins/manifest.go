@@ -1,0 +1,661 @@
+package plugins
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/skills"
+)
+
+// Manifest files, in the order they are tried: Claude Code's, Codex's own
+// and the portable one Codex also reads.
+const (
+	claudeManifest   = ".claude-plugin/plugin.json"
+	codexManifest    = ".codex-plugin/plugin.json"
+	portableManifest = "plugin.json"
+)
+
+// Plugin is what a plugin's files contribute.
+type Plugin struct {
+	ID          string
+	Name        string // the namespace of its components
+	Version     string
+	Description string
+	Root        string
+	// Data is ${CLAUDE_PLUGIN_DATA}, kept across updates.
+	Data string
+
+	Skills   []skills.Skill
+	Commands []skills.Skill
+	Servers  []Server
+	// Agents and Hooks are read and shown, and not used yet: PRD-066 and
+	// PRD-058 connect them (config.PluginAgentFiles, config.PluginHookSources).
+	Agents []AgentFile
+	Hooks  []HookSource
+
+	// Unsupported names parts OnlyBash does not use; Problems are parts it
+	// could not read.
+	Unsupported []string
+	Problems    []string
+
+	defaultOff bool
+}
+
+// Server is one MCP server.
+type Server struct {
+	Name string // as written in the plugin
+	// Declared is the entry as written, for review; Config is ready to start.
+	Declared mcp.ServerConfig
+	Config   mcp.ServerConfig
+}
+
+// FullName is the server's name in OnlyBash, as in Claude Code: its tools are
+// mcp__plugin_<plugin>_<server>__<tool>.
+func (s Server) FullName(plugin string) string { return "plugin:" + plugin + ":" + s.Name }
+
+// AgentFile is one agents/*.md file.
+type AgentFile struct {
+	Plugin string // namespace: the agent is "<Plugin>:<name>"
+	Path   string // absolute
+}
+
+// HookSource is one hooks object: event name → matchers, as in settings.
+type HookSource struct {
+	PluginID string
+	Plugin   string
+	// File is where it is written, relative to the plugin.
+	File string
+	// Hooks is the event map as written, with ${CLAUDE_PLUGIN_ROOT} and the
+	// like not yet replaced; Env holds their values.
+	Hooks json.RawMessage
+	Env   map[string]string
+}
+
+type manifest struct {
+	Name           string          `json:"name"`
+	Version        string          `json:"version"`
+	Description    string          `json:"description"`
+	DefaultEnabled *bool           `json:"defaultEnabled"`
+	Strict         *bool           `json:"strict"` // marketplace entries only
+	Skills         json.RawMessage `json:"skills"`
+	Commands       json.RawMessage `json:"commands"`
+	Agents         json.RawMessage `json:"agents"`
+	Hooks          json.RawMessage `json:"hooks"`
+	MCPServers     json.RawMessage `json:"mcpServers"`
+	UserConfig     map[string]struct {
+		Default any `json:"default"`
+	} `json:"userConfig"`
+	Dependencies []json.RawMessage `json:"dependencies"`
+	Extensions   map[string]struct {
+		Hooks json.RawMessage `json:"hooks"`
+	} `json:"extensions"`
+}
+
+func set(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
+
+// Options for Load.
+type loadOptions struct {
+	id         string
+	data       string
+	projectDir string
+	// entry is the marketplace entry, which can add to plugin.json or stand
+	// in for it.
+	entry json.RawMessage
+}
+
+// load reads a plugin's components from its listed files. A part that is
+// wrong is reported in Problems; only an unusable plugin is an error.
+func load(t *Tree, o loadOptions) (*Plugin, error) {
+	p := &Plugin{ID: o.id, Root: t.Root, Data: o.data}
+	l := &loader{t: t, p: p, project: o.projectDir}
+
+	var m, entry manifest
+	where := ""
+	for _, f := range []string{claudeManifest, codexManifest, portableManifest} {
+		if !t.has(f) {
+			continue
+		}
+		data, err := t.read(f)
+		if err != nil {
+			return nil, err
+		}
+		if f == portableManifest && !bytes.Contains(data, []byte("agent-plugins.org")) {
+			continue // some other tool's plugin.json
+		}
+		if err := json.Unmarshal(data, &m); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		where = f
+		break
+	}
+	if len(o.entry) > 0 {
+		if err := json.Unmarshal(o.entry, &entry); err != nil {
+			return nil, fmt.Errorf("marketplace entry: %w", err)
+		}
+	}
+	extra := []json.RawMessage{} // skills, commands, agents from the entry
+	if where == "" {
+		m, where = entry, "marketplace entry"
+	} else {
+		adds := set(entry.Skills) || set(entry.Commands) || set(entry.Agents) || set(entry.Hooks)
+		if adds && entry.Strict != nil && !*entry.Strict {
+			return nil, errors.New("conflicting manifests: both plugin.json and the marketplace entry list components")
+		}
+		extra = []json.RawMessage{entry.Skills, entry.Commands, entry.Agents}
+		if set(entry.Hooks) || set(entry.MCPServers) {
+			p.Problems = append(p.Problems, "hooks and MCP servers in the marketplace entry are ignored: the plugin has its own manifest")
+		}
+		if m.Version == "" {
+			m.Version = entry.Version
+		}
+		if m.Description == "" {
+			m.Description = entry.Description
+		}
+		if entry.DefaultEnabled != nil {
+			m.DefaultEnabled = entry.DefaultEnabled
+		}
+	}
+	if m.Name == "" {
+		name, _, _ := strings.Cut(o.id, "@")
+		m.Name = name
+	}
+	if m.Name == "" {
+		m.Name = filepath.Base(t.Root)
+	}
+	if !ValidName(m.Name) {
+		return nil, fmt.Errorf("invalid plugin name %q (letters, digits, '.', '_' and '-')", Clean(m.Name))
+	}
+	p.Name, p.Version, p.Description = m.Name, m.Version, m.Description
+	p.defaultOff = m.DefaultEnabled != nil && !*m.DefaultEnabled
+	l.vars = p.vars(o.projectDir)
+	l.options = map[string]string{}
+	for k, v := range m.UserConfig {
+		switch d := v.Default.(type) {
+		case string:
+			l.options[k] = d
+		case bool, float64:
+			l.options[k] = fmt.Sprint(d)
+		}
+	}
+
+	l.skills(m.Skills, false)
+	l.commands(m.Commands, false)
+	l.agents(m.Agents, false)
+	if len(extra) == 3 {
+		l.skills(extra[0], true)
+		l.commands(extra[1], true)
+		l.agents(extra[2], true)
+	}
+	if t.has("hooks/hooks.json") {
+		l.hooks(where, json.RawMessage(`"./hooks/hooks.json"`))
+	}
+	l.hooks(where, m.Hooks)
+	l.hooks(where, m.Extensions["com.openai"].Hooks)
+	servers := map[string]Server{}
+	for _, f := range []string{mcp.ProjectFile, "mcp.json"} {
+		if t.has(f) {
+			l.servers(servers, json.RawMessage(`"./`+f+`"`))
+		}
+	}
+	l.servers(servers, m.MCPServers)
+	for _, n := range sortedKeys(servers) {
+		p.Servers = append(p.Servers, servers[n])
+	}
+
+	for _, x := range []struct{ path, what string }{
+		{".lsp.json", "language servers"}, {"monitors/monitors.json", "monitors"}, {"output-styles", "output styles"},
+		{"themes", "themes"}, {"workflows", "workflows"}, {"bin", "commands on PATH (bin/)"}, {".app.json", "apps"},
+	} {
+		if t.has(x.path) || t.hasDir(x.path) {
+			p.Unsupported = append(p.Unsupported, x.what)
+		}
+	}
+	if len(m.UserConfig) > 0 {
+		p.Unsupported = append(p.Unsupported, "options (userConfig): "+strings.Join(sortedKeys(m.UserConfig), ", ")+"; only their defaults are used")
+	}
+	if len(m.Dependencies) > 0 {
+		var deps []string
+		for _, d := range m.Dependencies {
+			deps = append(deps, string(d))
+		}
+		p.Unsupported = append(p.Unsupported, "dependencies, which you install yourself: "+strings.Join(deps, ", "))
+	}
+	for i := range p.Problems {
+		p.Problems[i] = Clean(p.Problems[i])
+	}
+	for i := range p.Unsupported {
+		p.Unsupported[i] = Clean(p.Unsupported[i])
+	}
+	return p, nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// empty reports a folder with nothing a plugin could contribute.
+func (p *Plugin) empty() bool {
+	return len(p.Skills)+len(p.Commands)+len(p.Servers)+len(p.Agents)+len(p.Hooks)+len(p.Problems)+len(p.Unsupported) == 0
+}
+
+// vars are the path variables a plugin may use.
+func (p *Plugin) vars(projectDir string) map[string]string {
+	v := map[string]string{"CLAUDE_PLUGIN_ROOT": p.Root, "CLAUDE_PLUGIN_DATA": p.Data}
+	if projectDir != "" {
+		v["CLAUDE_PROJECT_DIR"] = projectDir
+	}
+	return v
+}
+
+type loader struct {
+	t       *Tree
+	p       *Plugin
+	project string
+	vars    map[string]string
+	options map[string]string
+}
+
+func (l *loader) problem(format string, a ...any) {
+	l.p.Problems = append(l.p.Problems, fmt.Sprintf(format, a...))
+}
+
+func (l *loader) varPairs() []string {
+	var out []string
+	for _, k := range sortedKeys(l.vars) {
+		out = append(out, "${"+k+"}", l.vars[k])
+	}
+	for _, k := range sortedKeys(l.options) {
+		out = append(out, "${user_config."+k+"}", l.options[k])
+	}
+	return out
+}
+
+// paths reads a manifest value that is one path or a list of them.
+func (l *loader) paths(key string, raw json.RawMessage) []string {
+	var list []string
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		list = []string{one}
+	} else if json.Unmarshal(raw, &list) != nil {
+		l.problem("%s: want a path or a list of paths", key)
+		return nil
+	}
+	var out []string
+	for _, s := range list {
+		if c, ok := l.path(key, s); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// path checks one component path: "./…" inside the plugin.
+func (l *loader) path(key, s string) (string, bool) {
+	c := path.Clean(s)
+	if s != "." && !strings.HasPrefix(s, "./") || c != "." && !safePath(c) || strings.Contains(s, "..") {
+		l.problem("%s: %q must start with ./ and stay inside the plugin", key, s)
+		return "", false
+	}
+	if c != "." && !l.t.has(c) && !l.t.hasDir(c) {
+		l.problem("%s: %s not found", key, c)
+		return "", false
+	}
+	return c, true
+}
+
+func (l *loader) skill(dir, name string) {
+	file := path.Join(dir, skills.FileName)
+	if !ValidName(name) {
+		l.problem("skill %q: invalid name", name)
+		return
+	}
+	data, err := l.t.read(file)
+	if err != nil {
+		l.problem("%v", err)
+		return
+	}
+	full := l.p.Name + ":" + name
+	if _, dup := skills.Find(l.p.Skills, full); dup {
+		return
+	}
+	l.p.Skills = append(l.p.Skills, l.fromPlugin(skills.PluginSkill{Name: name, Doc: string(data), File: l.abs(file)}))
+}
+
+func (l *loader) fromPlugin(s skills.PluginSkill) skills.Skill {
+	s.Plugin, s.Vars = l.p.Name, l.varPairs()
+	k := skills.FromPlugin(s)
+	k.Description, k.ArgumentHint = Clean(strings.Join(strings.Fields(k.Description), " ")), Clean(k.ArgumentHint)
+	return k
+}
+
+func (l *loader) abs(rel string) string { return filepath.Join(l.t.Root, filepath.FromSlash(rel)) }
+
+// skills reads skills/ (always) and the folders the manifest adds.
+func (l *loader) skills(raw json.RawMessage, onlyExtra bool) {
+	dirs := []string{}
+	if !onlyExtra {
+		dirs = append(dirs, "skills")
+	}
+	if set(raw) {
+		dirs = append(dirs, l.paths("skills", raw)...)
+	} else if !onlyExtra && !l.t.hasDir("skills") && l.t.has(skills.FileName) {
+		dirs = append(dirs, ".") // the whole plugin is one skill
+	}
+	for _, d := range dirs {
+		if l.t.has(path.Join(d, skills.FileName)) {
+			name := path.Base(d)
+			if d == "." {
+				name = l.p.Name
+			}
+			l.skill(d, name)
+			continue
+		}
+		for _, f := range l.t.paths() {
+			if path.Base(f) == skills.FileName && path.Dir(path.Dir(f)) == d {
+				l.skill(path.Dir(f), path.Base(path.Dir(f)))
+			}
+		}
+	}
+}
+
+func (l *loader) command(name string, s skills.PluginSkill) {
+	for _, part := range strings.Split(name, ":") {
+		if !ValidName(part) {
+			l.problem("command %q: invalid name", name)
+			return
+		}
+	}
+	full := l.p.Name + ":" + name
+	if _, dup := skills.Find(l.p.Skills, full); dup {
+		return
+	}
+	if _, dup := skills.Find(l.p.Commands, full); dup {
+		return
+	}
+	s.Name, s.Command = name, true
+	l.p.Commands = append(l.p.Commands, l.fromPlugin(s))
+}
+
+func (l *loader) commandFile(name, file string) {
+	data, err := l.t.read(file)
+	if err != nil {
+		l.problem("%v", err)
+		return
+	}
+	l.command(name, skills.PluginSkill{Doc: string(data), File: l.abs(file)})
+}
+
+// commands reads commands/, or what the manifest names instead of it.
+func (l *loader) commands(raw json.RawMessage, onlyExtra bool) {
+	var list []string
+	switch {
+	case set(raw) && bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")):
+		var m map[string]struct {
+			Source, Content, Description, ArgumentHint string
+		}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			l.problem("commands: %v", err)
+			return
+		}
+		for _, name := range sortedKeys(m) {
+			c := m[name]
+			before := len(l.p.Commands)
+			switch {
+			case (c.Source == "") == (c.Content == ""):
+				l.problem("command %q: set either source or content", name)
+			case c.Content != "":
+				l.command(name, skills.PluginSkill{Doc: c.Content})
+			default:
+				if f, ok := l.path("commands", c.Source); ok {
+					l.commandFile(name, f)
+				}
+			}
+			if len(l.p.Commands) > before {
+				k := &l.p.Commands[before]
+				if c.Description != "" {
+					k.Description = Clean(c.Description)
+				}
+				if c.ArgumentHint != "" {
+					k.ArgumentHint = Clean(c.ArgumentHint)
+				}
+			}
+		}
+		return
+	case set(raw):
+		list = l.paths("commands", raw)
+	case !onlyExtra && l.t.hasDir("commands"):
+		list = []string{"commands"}
+	}
+	for _, c := range list {
+		if l.t.has(c) {
+			l.commandFile(strings.TrimSuffix(path.Base(c), ".md"), c)
+			continue
+		}
+		for _, f := range l.t.paths() {
+			if within(f, c) && strings.HasSuffix(f, ".md") {
+				rel := strings.TrimSuffix(f, ".md")
+				if c != "." {
+					rel = strings.TrimPrefix(rel, c+"/")
+				}
+				l.commandFile(strings.ReplaceAll(rel, "/", ":"), f)
+			}
+		}
+	}
+}
+
+func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
+	var list []string
+	if set(raw) {
+		list = l.paths("agents", raw)
+	} else if !onlyExtra && l.t.hasDir("agents") {
+		list = []string{"agents"}
+	}
+	for _, a := range list {
+		for _, f := range l.t.paths() {
+			if (f == a || within(f, a)) && strings.HasSuffix(f, ".md") {
+				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: l.abs(f)})
+			}
+		}
+	}
+}
+
+// each walks a manifest value that is a path, an object, or a list of both,
+// handing over each object with the file it came from.
+func (l *loader) each(key, where string, raw json.RawMessage, fn func(file string, obj json.RawMessage)) {
+	if !set(raw) {
+		return
+	}
+	switch b := bytes.TrimSpace(raw); b[0] {
+	case '[':
+		var list []json.RawMessage
+		_ = json.Unmarshal(b, &list)
+		for _, x := range list {
+			if len(bytes.TrimSpace(x)) > 0 && bytes.TrimSpace(x)[0] == '[' {
+				l.problem("%s: unexpected list", key)
+				continue
+			}
+			l.each(key, where, x, fn)
+		}
+	case '{':
+		fn(where, json.RawMessage(b))
+	case '"':
+		var s string
+		_ = json.Unmarshal(b, &s)
+		if !strings.HasSuffix(s, ".json") {
+			l.problem("%s: %q is not supported (want a .json file)", key, s)
+			return
+		}
+		f, ok := l.path(key, s)
+		if !ok {
+			return
+		}
+		data, err := l.t.read(f)
+		if err != nil {
+			l.problem("%v", err)
+			return
+		}
+		if data = bytes.TrimSpace(data); !json.Valid(data) || data[0] != '{' {
+			l.problem("%s: not a JSON object", f)
+			return
+		}
+		fn(f, data)
+	default:
+		l.problem("%s: want a path or an object", key)
+	}
+}
+
+func (l *loader) hooks(where string, raw json.RawMessage) {
+	l.each("hooks", where, raw, func(file string, obj json.RawMessage) {
+		if file != where { // a hooks file wraps the event map
+			var f struct {
+				Hooks json.RawMessage `json:"hooks"`
+			}
+			if json.Unmarshal(obj, &f) != nil || !set(f.Hooks) {
+				l.problem("%s: no \"hooks\" object", file)
+				return
+			}
+			obj = f.Hooks
+		}
+		for _, h := range l.p.Hooks {
+			if h.File == file && file != where {
+				return // hooks/hooks.json named again in the manifest
+			}
+		}
+		l.p.Hooks = append(l.p.Hooks, HookSource{PluginID: l.p.ID, Plugin: l.p.Name, File: file, Hooks: obj, Env: l.vars})
+	})
+}
+
+var leftoverRE = regexp.MustCompile(`\$\{user_config\.([^}]*)\}`)
+
+func (l *loader) servers(out map[string]Server, raw json.RawMessage) {
+	l.each("mcpServers", "manifest", raw, func(file string, obj json.RawMessage) {
+		var wrapped struct {
+			MCPServers json.RawMessage `json:"mcpServers"`
+		}
+		if json.Unmarshal(obj, &wrapped) == nil && set(wrapped.MCPServers) {
+			obj = wrapped.MCPServers
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal(obj, &m); err != nil {
+			l.problem("%s: %v", file, err)
+			return
+		}
+		for _, name := range sortedKeys(m) {
+			if strings.HasPrefix(name, "$") {
+				continue
+			}
+			// A later entry replaces an earlier one, even when it is unusable.
+			delete(out, name)
+			s, err := l.server(name, m[name])
+			if err != nil {
+				l.problem("MCP server %q is not started: %v", name, err)
+				continue
+			}
+			out[name] = s
+		}
+	})
+}
+
+func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
+	if !mcp.ValidName(name) {
+		return Server{}, errors.New("invalid name")
+	}
+	var more struct {
+		Cwd           string `json:"cwd"`
+		HeadersHelper any    `json:"headersHelper"`
+	}
+	_ = json.Unmarshal(raw, &more)
+	if more.Cwd != "" {
+		return Server{}, errors.New("cwd is not supported")
+	}
+	if more.HeadersHelper != nil {
+		return Server{}, errors.New("headersHelper is not supported")
+	}
+	var c mcp.ServerConfig
+	if err := json.Unmarshal(raw, &c); err != nil {
+		return Server{}, err
+	}
+	if err := c.Validate(); err != nil {
+		return Server{}, err
+	}
+	s := Server{Name: name, Declared: c}
+	rep := strings.NewReplacer(l.varPairs()...)
+	missing := ""
+	exp := func(v string) string {
+		v = rep.Replace(v)
+		if m := leftoverRE.FindStringSubmatch(v); m != nil {
+			missing = m[1]
+		}
+		return v
+	}
+	c.Command, c.URL = exp(c.Command), exp(c.URL)
+	c.Args = append([]string(nil), c.Args...)
+	for i := range c.Args {
+		c.Args[i] = exp(c.Args[i])
+	}
+	env := map[string]string{}
+	if c.Transport() == mcp.TypeStdio {
+		for k, v := range l.vars {
+			env[k] = v
+		}
+	}
+	for k, v := range c.Env {
+		env[k] = exp(v)
+	}
+	c.Env = env
+	headers := map[string]string{}
+	for k, v := range c.Headers {
+		headers[k] = exp(v)
+	}
+	if len(headers) > 0 {
+		c.Headers = headers
+	}
+	if missing != "" {
+		return Server{}, fmt.Errorf("it needs the option %q, and plugin options are not supported yet", missing)
+	}
+	s.Config = c
+	return s, nil
+}
+
+// LoadDir reads a plugin straight from a folder, for --plugin-dir and
+// validate. The person named the folder, so nothing is recorded or asked.
+func LoadDir(t *Tree, data, projectDir string) (*Plugin, error) {
+	p, err := load(t, loadOptions{id: "", data: data, projectDir: projectDir})
+	if err != nil {
+		return nil, err
+	}
+	p.ID = ID(p.Name, InlineMarketplace)
+	for i := range p.Hooks {
+		p.Hooks[i].PluginID = p.ID
+	}
+	return p, nil
+}
+
+// DataDir is ${CLAUDE_PLUGIN_DATA} for a plugin id, as Claude Code names it.
+func DataDir(pluginsRoot, id string) string {
+	return filepath.Join(pluginsRoot, "data", regexp.MustCompile(`[^A-Za-z0-9_-]`).ReplaceAllString(id, "-"))
+}
+
+// EnsureData creates the data folder when a server may use it.
+func (p *Plugin) EnsureData() error {
+	for _, s := range p.Servers {
+		if s.Config.Transport() == mcp.TypeStdio {
+			return os.MkdirAll(p.Data, 0o700)
+		}
+	}
+	return nil
+}

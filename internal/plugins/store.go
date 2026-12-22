@@ -1,0 +1,500 @@
+package plugins
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Store is ~/.onlybash/plugins:
+//
+//	installed.json                       approvals and marketplaces (0600)
+//	marketplaces/<name>.json             each marketplace's list, as fetched
+//	cache/<marketplace>/<name>/<hash>/   approved copies
+//	data/<id>/                           ${CLAUDE_PLUGIN_DATA}
+//	staging/                             fetched, not approved yet
+type Store struct {
+	Root string
+}
+
+// Record is one approved plugin.
+type Record struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+	Source  Source `json:"source"`
+	// Commit is empty for a plain folder.
+	Commit string `json:"commit,omitempty"`
+	Hash   string `json:"hash"`
+	// Dir is the copy, relative to the store.
+	Dir   string          `json:"dir"`
+	Files map[string]File `json:"files"`
+	// Entry is the marketplace entry, part of what was approved.
+	Entry json.RawMessage `json:"entry,omitempty"`
+	// User and Projects say where a person allowed it to be switched on.
+	User       bool      `json:"user,omitempty"`
+	Projects   []string  `json:"projects,omitempty"`
+	ApprovedAt time.Time `json:"approved_at"`
+}
+
+// ApprovedIn reports whether a person allowed the plugin for a project.
+func (r Record) ApprovedIn(project string) bool {
+	for _, p := range r.Projects {
+		if p == project {
+			return true
+		}
+	}
+	return false
+}
+
+// MarketplaceRecord is one registered marketplace.
+type MarketplaceRecord struct {
+	Source    Source    `json:"source"`
+	Commit    string    `json:"commit,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// State is installed.json.
+type State struct {
+	Version      int                          `json:"version"`
+	Marketplaces map[string]MarketplaceRecord `json:"marketplaces,omitempty"`
+	Plugins      map[string]Record            `json:"plugins,omitempty"`
+}
+
+const stateVersion = 1
+
+func (s Store) statePath() string { return filepath.Join(s.Root, "installed.json") }
+
+// State reads installed.json. A file that is missing holds nothing; one that
+// cannot be understood approves nothing and is an error.
+func (s Store) State() (*State, error) {
+	st := &State{Version: stateVersion, Marketplaces: map[string]MarketplaceRecord{}, Plugins: map[string]Record{}}
+	data, err := os.ReadFile(s.statePath())
+	if errors.Is(err, fs.ErrNotExist) {
+		return st, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var in State
+	if err := json.Unmarshal(data, &in); err != nil {
+		return nil, fmt.Errorf("%s: %w", s.statePath(), err)
+	}
+	if in.Version != stateVersion {
+		return nil, fmt.Errorf("%s: unknown version %d", s.statePath(), in.Version)
+	}
+	for k, v := range in.Marketplaces {
+		if ValidName(k) {
+			st.Marketplaces[k] = v
+		}
+	}
+	for k, v := range in.Plugins {
+		if _, _, err := SplitID(k); err == nil {
+			st.Plugins[k] = v
+		}
+	}
+	return st, nil
+}
+
+// update changes installed.json under a lock file, atomically.
+func (s Store) update(ctx context.Context, edit func(*State) error) error {
+	if err := os.MkdirAll(s.Root, 0o700); err != nil {
+		return err
+	}
+	lock := s.statePath() + ".lock"
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			_ = f.Close()
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) {
+			return err
+		}
+		// The lock is held only while a small file is rewritten.
+		if st, serr := os.Stat(lock); serr == nil && time.Since(st.ModTime()) > time.Minute {
+			_ = os.Remove(lock)
+			continue
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("another plugin command is running (%s)", lock)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	defer os.Remove(lock)
+	st, err := s.State()
+	if err != nil {
+		return err
+	}
+	if err := edit(st); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(st, "", " ")
+	if err != nil {
+		return err
+	}
+	return writeAtomic(s.statePath(), append(data, '\n'))
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*") // mode 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
+}
+
+// tree is the approved file list over the installed copy.
+func (s Store) tree(r Record) (*Tree, error) {
+	if !filepath.IsLocal(filepath.FromSlash(r.Dir)) {
+		return nil, errors.New("invalid folder in installed.json")
+	}
+	t := &Tree{Root: filepath.Join(s.Root, filepath.FromSlash(r.Dir)), Files: r.Files}
+	for p := range t.Files {
+		if !safePath(p) {
+			return nil, errors.New("invalid path in installed.json")
+		}
+	}
+	if t.Hash() != r.Hash {
+		return nil, errors.New("installed.json does not match its hash")
+	}
+	return t, nil
+}
+
+// Load reads an approved plugin after checking every file against what was
+// approved. A changed file withholds the whole plugin.
+func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
+	t, err := s.tree(r)
+	if err == nil {
+		err = t.verify()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
+	}
+	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry})
+}
+
+// Staged is a fetched plugin waiting for a person's decision.
+type Staged struct {
+	ID     string
+	Plugin *Plugin
+	// Update is set when another version is installed, Unchanged when this
+	// very content is.
+	Update, Unchanged bool
+	// DefaultOff is the plugin's own wish to start switched off.
+	DefaultOff bool
+
+	rec     Record
+	tree    *Tree
+	changes []string
+	store   Store
+}
+
+// Text is what to show before asking.
+func (g *Staged) Text() []string {
+	head := g.ID
+	if g.Plugin.Version != "" {
+		head += " " + Clean(g.Plugin.Version)
+	}
+	out := []string{head, "From " + g.rec.Source.String()}
+	if g.rec.Commit != "" {
+		out = append(out, "Commit "+g.rec.Commit)
+	}
+	out = append(out, "Content "+g.rec.Hash, "")
+	if g.Update && !g.Unchanged {
+		out = append(append(out, g.changes...), "", "The new version:")
+	}
+	return append(out, Review(g.Plugin, g.tree)...)
+}
+
+// Discard removes the staged copy.
+func (g *Staged) Discard() {
+	if g != nil && g.tree != nil {
+		_ = os.RemoveAll(g.tree.Root)
+	}
+}
+
+func (s Store) stagingDir() (string, error) {
+	dir := filepath.Join(s.Root, "staging")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	// Left by a process that was killed.
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
+	return os.MkdirTemp(dir, "p-")
+}
+
+// Prepare fetches what a person asked to install: "name@marketplace", a bare
+// name found in one registered marketplace, or a source. It installs
+// nothing; show Text, ask, then call Commit or Discard.
+func (s Store) Prepare(ctx context.Context, arg, cwd string) (*Staged, error) {
+	st, err := s.State()
+	if err != nil {
+		return nil, err
+	}
+	name, market, idErr := SplitID(arg)
+	if idErr != nil && ValidName(arg) {
+		var in []string
+		for _, m := range sortedKeys(st.Marketplaces) {
+			if f, err := s.marketplaceFile(m); err == nil {
+				if _, ok := f.entry(arg); ok {
+					in = append(in, ID(arg, m))
+				}
+			}
+		}
+		switch len(in) {
+		case 0:
+			return nil, fmt.Errorf("no registered marketplace offers %q (for a folder write ./%s; to add a marketplace: onlybash plugin marketplace add SOURCE)", arg, arg)
+		case 1:
+			name, market, idErr = SplitID(in[0])
+		default:
+			return nil, fmt.Errorf("%q is in several marketplaces: %s", arg, strings.Join(in, ", "))
+		}
+	}
+	if idErr != nil || market == DirectMarketplace {
+		if idErr == nil {
+			r, ok := st.Plugins[arg]
+			if !ok {
+				return nil, fmt.Errorf("%s is not installed", arg)
+			}
+			return s.stage(ctx, st, arg, r.Source, nil)
+		}
+		src, err := ParseSource(arg, cwd)
+		if err != nil {
+			return nil, err
+		}
+		return s.stage(ctx, st, "", src, nil)
+	}
+	src, entry, err := s.fromMarketplace(st, name, market)
+	if err != nil {
+		return nil, err
+	}
+	return s.stage(ctx, st, ID(name, market), src, entry)
+}
+
+// PrepareUpdate fetches the newest version of an installed plugin.
+func (s Store) PrepareUpdate(ctx context.Context, id string) (*Staged, error) {
+	st, err := s.State()
+	if err != nil {
+		return nil, err
+	}
+	r, ok := st.Plugins[id]
+	if !ok {
+		return nil, fmt.Errorf("%s is not installed", Clean(id))
+	}
+	if _, market, _ := SplitID(id); market != DirectMarketplace {
+		if err := s.UpdateMarketplace(ctx, market); err != nil {
+			return nil, err
+		}
+		return s.Prepare(ctx, id, "")
+	}
+	return s.stage(ctx, st, id, r.Source, nil)
+}
+
+// stage fetches src and reads it. An empty id is derived from the plugin's
+// own name.
+func (s Store) stage(ctx context.Context, st *State, id string, src Source, entry json.RawMessage) (_ *Staged, err error) {
+	dir, err := s.stagingDir()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(dir)
+		}
+	}()
+	commit, skipped, err := fetch(ctx, src, dir)
+	if err != nil {
+		return nil, fmt.Errorf("fetch %s: %w", src, err)
+	}
+	t, err := ScanDir(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	t.Skipped = skipped
+	name := id
+	if name == "" { // the folder's or repository's name, if the manifest has none
+		base := strings.TrimSuffix(filepath.Base(filepath.ToSlash(strings.ReplaceAll(src.Location, ":", "/"))), ".git")
+		name = ID(base, DirectMarketplace)
+	}
+	p, err := load(t, loadOptions{id: name, data: DataDir(s.Root, name), entry: entry})
+	if err != nil {
+		return nil, err
+	}
+	if p.empty() {
+		if t.has(claudeMarketplace) || t.has(codexMarketplace) {
+			return nil, fmt.Errorf("%s is a marketplace, not a plugin; add it with: onlybash plugin marketplace add", src)
+		}
+		return nil, fmt.Errorf("%s holds no plugin (no skills, commands, MCP servers, agents or hooks)", src)
+	}
+	if id == "" {
+		id = ID(p.Name, DirectMarketplace)
+		p.ID, p.Data = id, DataDir(s.Root, id)
+	}
+	g := &Staged{ID: id, Plugin: p, DefaultOff: p.defaultOff, tree: t, store: s, rec: Record{
+		Name: p.Name, Version: p.Version, Source: src, Commit: commit, Hash: t.Hash(), Files: t.Files, Entry: entry,
+	}}
+	old, ok := st.Plugins[id]
+	if !ok {
+		return g, nil
+	}
+	if !old.Source.sameOrigin(src) && strings.HasSuffix(id, "@"+DirectMarketplace) {
+		return nil, fmt.Errorf("%s is already installed from %s; uninstall it first", id, old.Source)
+	}
+	g.Update = true
+	oldTree, terr := s.tree(old)
+	if terr == nil {
+		terr = oldTree.verify()
+	}
+	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry)
+	if g.Unchanged {
+		return g, nil
+	}
+	if terr == nil {
+		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry}); err == nil {
+			g.changes = Changes(oldP, p, oldTree, t)
+			return g, nil
+		}
+	}
+	g.changes = []string{"The installed copy was changed or damaged, so there is nothing to compare with. Read all of it:"}
+	return g, nil
+}
+
+// Commit records a person's approval: it moves the staged copy into place and
+// allows the plugin for the user (project "") or one project.
+func (g *Staged) Commit(ctx context.Context, project string) error {
+	defer g.Discard()
+	s := g.store
+	now, err := ScanDir(ctx, g.tree.Root)
+	if err != nil {
+		return err
+	}
+	if now.Hash() != g.rec.Hash {
+		return errors.New("the fetched copy changed after it was shown; nothing was installed")
+	}
+	name, market, err := SplitID(g.ID)
+	if err != nil {
+		return err
+	}
+	rel := filepath.Join("cache", market, name, strings.TrimPrefix(g.rec.Hash, "sha256:")[:16])
+	dir := filepath.Join(s.Root, rel)
+	return s.update(ctx, func(st *State) error {
+		rec := g.rec
+		rec.Dir, rec.ApprovedAt = filepath.ToSlash(rel), time.Now().UTC().Truncate(time.Second)
+		old, had := st.Plugins[g.ID]
+		rec.User, rec.Projects = old.User, old.Projects
+		allow(&rec, project)
+		if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+			return err
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+		if err := os.Rename(g.tree.Root, dir); err != nil {
+			return err
+		}
+		st.Plugins[g.ID] = rec
+		// Keep the version just replaced: a running session may use it.
+		entries, _ := os.ReadDir(filepath.Dir(dir))
+		for _, e := range entries {
+			if e.Name() != filepath.Base(dir) && !(had && e.Name() == filepath.Base(filepath.FromSlash(old.Dir))) {
+				_ = os.RemoveAll(filepath.Join(filepath.Dir(dir), e.Name()))
+			}
+		}
+		return nil
+	})
+}
+
+func allow(r *Record, project string) {
+	if project == "" {
+		r.User = true
+	} else if !r.ApprovedIn(project) {
+		r.Projects = append(r.Projects, project)
+		sort.Strings(r.Projects)
+	}
+}
+
+// Allow records that a person switched an installed plugin on for the user
+// (project "") or one project.
+func (s Store) Allow(ctx context.Context, id, project string) error {
+	return s.update(ctx, func(st *State) error {
+		r, ok := st.Plugins[id]
+		if !ok {
+			return fmt.Errorf("%s is not installed", Clean(id))
+		}
+		allow(&r, project)
+		st.Plugins[id] = r
+		return nil
+	})
+}
+
+// Remove withdraws the approval for the user (project "") or one project.
+// When none is left the copies go too, and the data unless keepData.
+func (s Store) Remove(ctx context.Context, id, project string, keepData bool) (gone bool, err error) {
+	name, market, err := SplitID(id)
+	if err != nil {
+		return false, err
+	}
+	err = s.update(ctx, func(st *State) error {
+		r, ok := st.Plugins[id]
+		if !ok || project == "" && !r.User || project != "" && !r.ApprovedIn(project) {
+			return fmt.Errorf("%s is not installed there", id)
+		}
+		if project == "" {
+			r.User = false
+		} else {
+			var rest []string
+			for _, p := range r.Projects {
+				if p != project {
+					rest = append(rest, p)
+				}
+			}
+			r.Projects = rest
+		}
+		if r.User || len(r.Projects) > 0 {
+			st.Plugins[id] = r
+			return nil
+		}
+		gone = true
+		delete(st.Plugins, id)
+		if err := os.RemoveAll(filepath.Join(s.Root, "cache", market, name)); err != nil {
+			return err
+		}
+		if !keepData {
+			return os.RemoveAll(DataDir(s.Root, id))
+		}
+		return nil
+	})
+	return gone, err
+}
+
+// sameJSON compares marketplace entries whatever their spacing.
+func sameJSON(a, b json.RawMessage) bool {
+	x, _ := json.Marshal(a)
+	y, _ := json.Marshal(b)
+	return string(x) == string(y)
+}
