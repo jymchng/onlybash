@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.139] - 2026-12-22
+
 ### Changed
 
 - **Stale daemon handover** (PRD-052, P156): a client from another build replaces the per-user daemon when nothing runs in it, or asks it to exit once idle (`POST /v1/runtime/handover`) with a notice; the lock and `/v1/runtime/info` carry `build_id`, and info adds `running_tasks` and `background_shells`; settings `daemonAutoUpgrade`.

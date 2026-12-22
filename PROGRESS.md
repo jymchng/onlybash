@@ -1337,3 +1337,9 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - 053: `completion` scripts for four shells, `__complete`, did-you-mean, typo-prompt guard.
 - Evidence: cmd/onlybash, daemon, api, client, config, server tests pass locally (inventory goldens updated).
 - Open: PR, CI, release.
+
+### 2026-12-22 — P156 done: PRDs 044–053 released
+
+- Wave 1: #219 → v0.8.138 (#221, #222). Waves 2–4: #220, #223, #224 → v0.8.139.
+- CI was green on every PR. Wave 1 needed one gofmt fix commit; waves 3 and 4 were stacked PRs, retargeted to dev in turn.
+- Open (recorded in the PRD notes): no tmux captures yet for the live tail, ctrl+r or ctrl+g; `/restart-daemon` and draining with 503 (PRD-052); install.sh offer and model/MCP/skill completion (PRD-053); window-by-window scroll loading and a typed transcript decode (PRD-049).
