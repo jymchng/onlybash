@@ -561,7 +561,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	}
 	path := filepath.Join(dir, "transcript.json")
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		respondError(w, r, err)
 		return
 	}
