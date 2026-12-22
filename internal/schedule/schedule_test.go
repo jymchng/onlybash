@@ -42,7 +42,7 @@ func TestCardShowsExpiryAndMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := Card(s.View(3, time.Local))
-	for _, want := range []string{"daily at 09:00", "bypassPermissions", "expires:  Wed 2026-04-01 08:00", "Mon 2026-03-02 09:00, Tue 2026-03-03 09:00, Wed 2026-03-04 09:00"} {
+	for _, want := range []string{"daily at 09:00", "bypassPermissions; every command runs without asking", "expires:  Wed 2026-04-01 08:00", "Mon 2026-03-02 09:00, Tue 2026-03-03 09:00, Wed 2026-03-04 09:00"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("no %q in\n%s", want, card)
 		}

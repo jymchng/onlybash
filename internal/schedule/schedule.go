@@ -130,7 +130,12 @@ func Card(v *core.ScheduleView) string {
 		if mode == "" {
 			mode = "your settings' default"
 		}
-		row("mode", mode+"; what needs your approval is refused")
+		if v.PermissionMode == core.PermBypass {
+			mode += "; every command runs without asking"
+		} else {
+			mode += "; what needs your approval is refused"
+		}
+		row("mode", mode)
 		row("model", v.Model)
 		row("effort", v.Effort)
 		row("isolation", v.Isolation)
