@@ -92,7 +92,9 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 		Enabled:   trusted.EnabledMcpjsonServers,
 		Disabled:  trusted.DisabledMcpjsonServers,
 	}
-	return mcp.Merge(local, project, userServers, approval, source), nil
+	// Servers of enabled plugins come last; "plugin:<plugin>:<server>"
+	// cannot collide with a configured name.
+	return append(mcp.Merge(local, project, userServers, approval, source), pluginServers(projectDir)...), nil
 }
 
 // MCPEntry returns the merged config for one server by name.

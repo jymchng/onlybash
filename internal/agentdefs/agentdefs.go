@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -23,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/plugins"
 )
 
 const (
@@ -55,6 +55,32 @@ type Root struct {
 	Scope Scope
 	// Prefix is put before each name ("plugin:" gives "plugin:reviewer").
 	Prefix string
+	// Files, when set, are the only files read, relative to Dir.
+	Files []string
+	// Expand, when set, fills in a plugin's variables in the instructions.
+	Expand *strings.Replacer
+}
+
+// PluginRoots are the agent files of plugins (PRD-069): "plugin:name".
+func PluginRoots(list []*plugins.Plugin) []Root {
+	var roots []Root
+	for _, p := range list {
+		r := Root{Dir: p.Root, Scope: ScopePlugin, Prefix: p.Name + ":"}
+		var vars []string
+		for _, a := range p.Agents {
+			r.Files = append(r.Files, filepath.FromSlash(a.Path))
+			if vars == nil {
+				for k, v := range a.Vars {
+					vars = append(vars, "${"+k+"}", v)
+				}
+			}
+		}
+		if len(r.Files) > 0 {
+			r.Expand = strings.NewReplacer(vars...)
+			roots = append(roots, r)
+		}
+	}
+	return roots
 }
 
 func (r Root) path() string { return filepath.Join(r.Base, r.Dir) }
@@ -174,6 +200,16 @@ func (r Root) read(set *Set, seen map[string]bool) {
 		return
 	}
 	defer root.Close()
+	if len(r.Files) > 0 {
+		for i, p := range r.Files {
+			if i == maxFiles {
+				set.Problems = append(set.Problems, Problem{Path: r.path(), Error: fmt.Sprintf("more than %d agent files; the rest is not read", maxFiles)})
+				return
+			}
+			r.add(set, seen, root, p)
+		}
+		return
+	}
 	files, entries := 0, 0
 	_ = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if entries++; entries > maxEntries {
@@ -197,25 +233,33 @@ func (r Root) read(set *Set, seen map[string]bool) {
 			set.Problems = append(set.Problems, Problem{Path: r.path(), Error: fmt.Sprintf("more than %d agent files; the rest is not read", maxFiles)})
 			return fs.SkipAll
 		}
-		full := filepath.Join(r.path(), filepath.FromSlash(p))
-		def, err := load(root, filepath.FromSlash(p))
-		if def.Name == "" {
-			def.Name = strings.TrimSuffix(path.Base(p), ".md")
-		}
-		name := r.Prefix + def.Name
-		key := strings.ToLower(name)
-		if seen[key] {
-			return nil
-		}
-		seen[key] = true
-		if err != nil {
-			set.Problems = append(set.Problems, Problem{Name: name, Path: full, Error: err.Error()})
-			return nil
-		}
-		def.Name, def.Path, def.Scope = name, full, r.Scope
-		set.Definitions = append(set.Definitions, def)
+		r.add(set, seen, root, filepath.FromSlash(p))
 		return nil
 	})
+}
+
+// add reads one file, unless its name is taken.
+func (r Root) add(set *Set, seen map[string]bool, root *os.Root, file string) {
+	full := filepath.Join(r.path(), file)
+	def, err := load(root, file)
+	if def.Name == "" {
+		def.Name = strings.TrimSuffix(filepath.Base(file), ".md")
+	}
+	name := r.Prefix + def.Name
+	key := strings.ToLower(name)
+	if seen[key] {
+		return
+	}
+	seen[key] = true
+	if err != nil {
+		set.Problems = append(set.Problems, Problem{Name: name, Path: full, Error: err.Error()})
+		return
+	}
+	def.Name, def.Path, def.Scope = name, full, r.Scope
+	if r.Expand != nil {
+		def.Prompt = r.Expand.Replace(def.Prompt)
+	}
+	set.Definitions = append(set.Definitions, def)
 }
 
 func load(root *os.Root, name string) (Definition, error) {

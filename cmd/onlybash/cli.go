@@ -166,6 +166,7 @@ Commands:
   sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
+  plugin     Install and manage plugins and marketplaces (as "claude plugin")
   hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   status     Show the per-user daemon (pid, version, uptime)

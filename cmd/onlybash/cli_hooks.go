@@ -26,7 +26,8 @@ Flags:
   --user           your own ~/.onlybash/settings.json
   --hash HASH      approve without a prompt, only if the content still has this hash (see list)
 
-A hook runs only after you approved exactly its definition and the scripts it
+A plugin's hooks are approved with the plugin (see onlybash plugin).
+Any other hook runs only after you approved exactly its definition and the scripts it
 names; an edit to either needs a new approval. Decisions are kept in
 ~/.onlybash/hook-approvals.json and count from the next run.`
 
@@ -205,7 +206,7 @@ func hookProblems() []string {
 	set := hooks.Load(wd, nil)
 	var out []string
 	for _, src := range set.Sources {
-		if len(src.Handlers) == 0 {
+		if len(src.Handlers) == 0 && src.Scope != hooks.ScopePlugin {
 			continue // the file does not parse: the settings check says so
 		}
 		if src.Status != hooks.StatusApproved && src.Status != hooks.StatusDenied {

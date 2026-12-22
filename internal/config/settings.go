@@ -178,6 +178,14 @@ type Settings struct {
 	// panel writes the project's settings.local.json).
 	SkillOverrides map[string]string `json:"skillOverrides,omitempty"`
 
+	// EnabledPlugins switches installed plugins on and off by id
+	// ("name@marketplace"), as Claude Code's setting. It never installs or
+	// approves one: see plugins.go.
+	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
+	// shape). Nothing is added or fetched because of it.
+	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
+
 	// ModelPricing prices models for spend accounting and budgets, USD per
 	// million tokens, keyed by model id (Claude Code's "modelPricing").
 	// Prices a provider publishes in its /models list are used when a
@@ -575,6 +583,18 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.EnabledPlugins {
+		if s.EnabledPlugins == nil {
+			s.EnabledPlugins = PluginStates{}
+		}
+		s.EnabledPlugins[k] = v
+	}
+	for k, v := range o.ExtraKnownMarketplaces {
+		if s.ExtraKnownMarketplaces == nil {
+			s.ExtraKnownMarketplaces = KnownMarketplaces{}
+		}
+		s.ExtraKnownMarketplaces[k] = v
 	}
 	for k, v := range o.SkillOverrides {
 		if s.SkillOverrides == nil {

@@ -166,3 +166,20 @@ func TestRequireHooksReachesTheTask(t *testing.T) {
 		t.Fatal("not sent")
 	}
 }
+
+// A plugin's hooks are shown whole and decided with the plugin.
+func TestHooksPanelShowsPluginHooks(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.openHooksSheet()
+	list := &client.HookList{Set: hooks.Set{Sources: []hooks.Source{{Scope: hooks.ScopePlugin, Plugin: "guard@team", Path: "/p/hooks/hooks.json",
+		Status: hooks.StatusApproved, Hash: "sha256:abc", Handlers: []hooks.Handler{{Event: "Stop", Type: "command", Command: "check-me"}}}}}}
+	m.applyHooks(hooksLoadedMsg{list: list})
+	if v := m.View(); !strings.Contains(v, "plugin guard@team   1 hook · approved") {
+		t.Fatalf("list:\n%s", v)
+	}
+	m = pressKeys(t, m, kEnter)
+	if v := m.View(); !strings.Contains(v, "runs: check-me") || !strings.Contains(v, "Part of the plugin guard@team") || strings.Contains(v, "Deny") {
+		t.Fatalf("page:\n%s", v)
+	}
+}

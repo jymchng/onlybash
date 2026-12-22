@@ -151,7 +151,10 @@ compactions and `web_fetch` answers included.
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
-servers only. See `docs/skills-and-mcp.md`.
+servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
+(`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
+plugin's name, and a single-file command `"file"`. The per-user daemon also reads
+the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
 ```json
 GET /v1/skills?project_dir=/home/me/app
@@ -186,7 +189,8 @@ GET /v1/hooks?project_dir=/home/me/app
 A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
 `enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
-for a decision. A hook with a `state` (`invalid`, `unsupported`) never runs
+for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
+they are decided with the plugin. A hook with a `state` (`invalid`, `unsupported`) never runs
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
