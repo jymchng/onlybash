@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.141] - 2026-12-22
+
 ### Security
 
 - **A repository's settings can no longer run a program or redirect your keys.** A committed `.onlybash/settings.json` could name an `apiKeyHelper` or `statusLine` command that ran as soon as OnlyBash started there, send your key and conversation elsewhere (`providers`, `env`, `server`), or start in bypass mode. It now sets only an allow-list of harmless and narrowing keys, listed in `docs/configuration.md`; the rest is ignored with a warning. **If your team commits providers, `env`, `sandboxNetwork: true` or `statusLine` there, each person moves them to `settings.local.json` or user settings.** A `settings.local.json` that git tracks counts as committed.

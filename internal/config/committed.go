@@ -160,13 +160,17 @@ func (s *Settings) narrowed() *Settings {
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
+		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
+		// LoadSettings takes only what is lower than the person's.
+		BackgroundWake: s.BackgroundWake, BackgroundWakeLimit: s.BackgroundWakeLimit,
 		// Off is narrower.
 		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
 		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
 		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
-		// These wait for an approval (MCPEntries, internal/hooks).
+		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
+		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
 		MCPServers: s.MCPServers,
 		Hooks:      s.Hooks, DisableAllHooks: s.DisableAllHooks, AllowManagedHooksOnly: s.AllowManagedHooksOnly, EnableHooks: s.EnableHooks,
 
