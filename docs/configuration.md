@@ -101,9 +101,13 @@ a provider and in `permissions`: it is ignored.
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
   "autoCompactTokens": 400000,        // context size that triggers it
+  "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
+  "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
@@ -792,6 +796,25 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
+`text`), automatic compaction sends the conversation exactly as the next turn
+would and asks for the summary at its end, so a provider with a prompt cache
+bills most of it as cached input. Tools the model calls in that reply do not
+run. The usual request, the conversation as clipped text, is used for
+`/compact`, for a request that was too long, when caching is off, when the
+last reply is older than the cache (5 minutes, or 1 hour with a longer
+`promptCacheTTL`) or came from another model, and when the warm request
+fails; both attempts are then paid for.
+
+`"compactKeepTokens": 20000` (or `ONLYBASH_COMPACT_KEEP_TOKENS`; default `0`)
+keeps about that much of the newest conversation word for word after the
+summary, at most half of `autoCompactTokens`. A tool result is only kept with
+its call. A request that was too long keeps nothing.
+
+A summary that would not make the conversation smaller is refused and the
+conversation stays as it is. After a failed automatic compaction the run tries
+again once the context has grown by a tenth of `autoCompactTokens`.
+
 ## Limits: execution, workflow and safety bounds
 
 OnlyBash imposes **no implicit run budget**. A task's tokens, cost, turns
@@ -1051,11 +1074,12 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
-The rest belong to Claude Code features OnlyBash does not have (plugins,
- OpenTelemetry, cloud and claude.ai options…).
+The rest belong to Claude Code features OnlyBash does not have
+(OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
@@ -1111,9 +1135,13 @@ runs that rely on a guard.
 
 Administrators: hooks in the managed settings run without an approval, but
 only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
-everyone else's off. `disableAllHooks` turns off every hook in the managed
+everyone else's off, plugins' included. `disableAllHooks` turns off every hook in the managed
 file, user and project hooks in the user's file, and only its own in a
 project's file.
+
+**Plugins.** An installed plugin's hooks are approved with the plugin and listed
+here as `plugin NAME`. A project's settings cannot switch them off
+([plugins.md](plugins.md#hooks)).
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
 allow is an allow rule for that one call: a deny or ask rule and plan mode

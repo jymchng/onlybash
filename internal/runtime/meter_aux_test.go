@@ -85,6 +85,7 @@ func TestCompactionIsMetered(t *testing.T) {
 		"empty summary": {"<summary></summary>", "context.compact_failed"},
 	} {
 		run := newTestRun(t)
+		run.cfg.Prompt = strings.Repeat("do the thing ", 200) // more than its summary
 		calls := 0
 		run.cfg.Provider = providerFunc(func(context.Context, model.Request) (*model.Response, error) {
 			calls++
@@ -109,6 +110,7 @@ func TestCompactionOverBudgetEndsRun(t *testing.T) {
 	for _, overflow := range []bool{false, true} {
 		run := newTestRun(t)
 		run.cfg.Execution.MaxBudgetUSD = 0.01
+		run.cfg.Prompt = strings.Repeat("do the thing ", 200) // more than its summary
 		if !overflow {
 			run.cfg.AutoCompactTokens = 1
 		}

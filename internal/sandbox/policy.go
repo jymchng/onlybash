@@ -199,7 +199,30 @@ func (b *planner) addRoots() ([]projectRoot, error) {
 			}
 		}
 	}
+	if c.Mode == ModeReadOnly {
+		// A project in the temporary folder is still read-only.
+		for _, d := range append([]string{c.Workspace}, c.ExtraDirs...) {
+			real, _, exists, err := realPath(d)
+			if err != nil {
+				return nil, fmt.Errorf("sandbox: %w", err)
+			}
+			if exists && b.inherited(real) == AccessWrite || b.rules[real] == AccessWrite && b.isRoot(real) {
+				if err := b.protectPath(real); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	return projects, b.trustLinks(links)
+}
+
+func (b *planner) isRoot(path string) bool {
+	for _, r := range b.roots {
+		if r == path {
+			return true
+		}
+	}
+	return false
 }
 
 // trustLinks refuses symbolic links that a sandboxed command could replace:

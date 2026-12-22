@@ -17,6 +17,7 @@ commands:
   logs
   mcp
   msg
+  plugin
   remote
   restart
   rm
@@ -73,6 +74,8 @@ settings:
   availableModels[].
   backgroundWake
   backgroundWakeLimit
+  compactKeepTokens
+  compactMethod
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir
@@ -84,9 +87,13 @@ settings:
   enableHooks
   enabledMcpjsonServers[]
   enabledMcpjsonServers[].
+  enabledPlugins{}
+  enabledPlugins{}.
   env{}
   env{}.
   executor
+  extraKnownMarketplaces{}
+  extraKnownMarketplaces{}.
   fabric.acceptSpawn
   fileSnapshots
   goalFlow.limits.maxGoalTextChars
@@ -270,6 +277,7 @@ usage:
     sandbox    Run one command as agents' commands run under a sandbox mode
     config     Show or change settings (~/.onlybash/settings.json) and list providers
     mcp        Add, list and approve MCP servers (as "claude mcp")
+    plugin     Install and manage plugins and marketplaces (as "claude plugin")
     hooks      List, approve and deny command hooks (settings "hooks")
     skills     List the skills agents can use (SKILL.md, shared with Claude Code)
     status     Show the per-user daemon (pid, version, uptime)

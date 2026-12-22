@@ -135,6 +135,12 @@ type Settings struct {
 	// AutoCompactTokens is the context size that triggers auto-compaction
 	// (default 400000).
 	AutoCompactTokens int `json:"autoCompactTokens,omitempty"`
+	// CompactMethod is how automatic compaction asks for the summary: "text"
+	// (default) or "warm", which reuses the provider's cached prompt.
+	CompactMethod string `json:"compactMethod,omitempty"`
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when a conversation is compacted (default 0).
+	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -177,6 +183,14 @@ type Settings struct {
 	// Code's: "name-only", "user-invocable-only" or "off" (the /skills
 	// panel writes the project's settings.local.json).
 	SkillOverrides map[string]string `json:"skillOverrides,omitempty"`
+
+	// EnabledPlugins switches installed plugins on and off by id
+	// ("name@marketplace"), as Claude Code's setting. It never installs or
+	// approves one: see plugins.go.
+	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
+	// shape). Nothing is added or fetched because of it.
+	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
 
 	// ModelPricing prices models for spend accounting and budgets, USD per
 	// million tokens, keyed by model id (Claude Code's "modelPricing").
@@ -534,6 +548,10 @@ func (s *Settings) merge(o *Settings) {
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
+	str(&s.CompactMethod, o.CompactMethod)
+	if o.CompactKeepTokens != nil {
+		s.CompactKeepTokens = o.CompactKeepTokens
+	}
 	if o.RepeatCallNotice != nil {
 		s.RepeatCallNotice = o.RepeatCallNotice
 	}
@@ -578,6 +596,18 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.EnabledPlugins {
+		if s.EnabledPlugins == nil {
+			s.EnabledPlugins = PluginStates{}
+		}
+		s.EnabledPlugins[k] = v
+	}
+	for k, v := range o.ExtraKnownMarketplaces {
+		if s.ExtraKnownMarketplaces == nil {
+			s.ExtraKnownMarketplaces = KnownMarketplaces{}
+		}
+		s.ExtraKnownMarketplaces[k] = v
 	}
 	for k, v := range o.SkillOverrides {
 		if s.SkillOverrides == nil {

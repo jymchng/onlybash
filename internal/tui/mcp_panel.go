@@ -48,6 +48,7 @@ var mcpGroups = []struct {
 	{mcp.ScopeLocal, "Local MCPs (this project, only you)"},
 	{mcp.ScopeProject, "Project MCPs (.mcp.json)"},
 	{mcp.ScopeUser, "User MCPs"},
+	{mcp.ScopePlugin, "Plugin MCPs"},
 }
 
 // openMCPSheet opens the panel and fetches the live state.

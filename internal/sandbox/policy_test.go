@@ -116,6 +116,21 @@ func TestPlanPrecedence(t *testing.T) {
 	})
 }
 
+// In read-only mode a project inside the temporary folder is read-only too,
+// also when it is that folder; the rest of the folder stays writable.
+func TestPlanReadOnlyProjectInTemp(t *testing.T) {
+	r := tree(t, "tmp/deep/ws/", "tmp/added/")
+	c := write(r + "/tmp/deep/ws")
+	c.Mode, c.TempDirs, c.ExtraDirs = ModeReadOnly, []string{r + "/tmp"}, []string{r + "/tmp/added"}
+	p := mustPlan(t, c)
+	wantAccess(t, p, map[string]Access{r + "/tmp/deep/ws/a": AccessRead, r + "/tmp/added/a": AccessRead, r + "/tmp/a": AccessWrite})
+	if !contains(p.Pins, r+"/tmp/deep") {
+		t.Errorf("a command could rename the folder above the project: %v", p.Pins)
+	}
+	c.Workspace, c.ExtraDirs = r+"/tmp", nil
+	wantAccess(t, mustPlan(t, c), map[string]Access{r + "/tmp/a": AccessRead})
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {

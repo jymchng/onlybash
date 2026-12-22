@@ -73,7 +73,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 				timeout = limit // the most the model may ask for (Claude Code's variable)
 			}
-			notify, err := checkNotify(cfg, args)
+			notify, err := checkNotify(cfg, args.bashArgs)
 			if err != nil {
 				return errorResult("%v", err)
 			}

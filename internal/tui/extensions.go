@@ -89,6 +89,9 @@ func taskMetadata(o Options) map[string]string {
 	if o.StrictMCPConfig {
 		md["strict_mcp_config"] = "true"
 	}
+	if len(o.PluginDirs) > 0 {
+		md["plugin_dirs"] = strings.Join(o.PluginDirs, "\n")
+	}
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
@@ -194,7 +197,7 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 	}
 	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
-	m.skillCmds = skillCommands(msg.list.Skills)
+	m.skillCmds = skillCommands(append(m.pluginDirSkills(), msg.list.Skills...))
 	if msg.show {
 		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
 	}

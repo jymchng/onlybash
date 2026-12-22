@@ -37,6 +37,7 @@ var slashCommands = []slashCommand{
 	{Name: "/hooks", Description: "Review and approve command hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: "[approve|deny NAME]"},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
+	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | enable | disable | uninstall NAME]"},
 	{Name: "/skills", Description: "List Available Skills"},
 	{Name: "/clear", Description: "Clear the Visible Transcript"},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
