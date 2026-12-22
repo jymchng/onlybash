@@ -1,7 +1,6 @@
 # PRD-069: Plugins and marketplaces
 
-Status: implemented (agents and hooks not wired) · Wave: owner request · Depends on: — ·
-Enables: plugin agents (PRD-066), plugin hooks (PRD-058)
+Status: implemented · Wave: owner request · Depends on: PRD-058 (hooks), PRD-066 (agent files)
 
 Research: [plugins](../../research/plugins/README.md)
 
@@ -26,7 +25,6 @@ marketplace. A person sees everything it would run before it can, and again when
 
 ## Non-goals
 
-- Running hooks and agents (PRD-058, PRD-066 connect them through the seams below).
 - LSP servers, monitors, output styles, themes, workflows, `bin/`, channels, `.mcpb` bundles.
 - `npm`, `archive` and `command` sources; automatic updates; installing dependencies.
 - A sandbox. An approved plugin's server runs with the person's rights, as any MCP server does.
@@ -44,7 +42,8 @@ name serves.
 | Skill | `skills/*/SKILL.md`, `skills` paths, a root `SKILL.md` | skill and slash command `plugin:name` |
 | Command | `commands/**/*.md`, or what `commands` names | the same; `db/migrate.md` is `plugin:db:migrate` |
 | MCP server | `.mcp.json`, `mcp.json`, `mcpServers` | `plugin:<plugin>:<server>`, tools `mcp__plugin_<plugin>_<server>__<tool>` |
-| Agent, hook | `agents/`, `hooks/hooks.json`, manifest keys | read and shown, not used yet |
+| Agent | `agents/`, `agents` paths | agent file `plugin:name` (PRD-066), which only narrows |
+| Hook | `hooks/hooks.json`, `hooks` | hooks of the plugin (PRD-058), approved with it |
 
 `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` are replaced in server
 definitions and Markdown bodies and exported to stdio servers. A part that cannot work as written (a
@@ -103,12 +102,20 @@ the project's plugins. The repository must name the worktree back, or a folder c
   never cut.
 - No API route. `/v1/skills` and `/v1/mcp` report plugin parts with `"scope": "plugin"`.
 
-### 6. Seams
+### 6. Hooks and agents
 
-Both are in `internal/config/plugins.go`, tested, and called by nothing yet:
-
-- `PluginHookSources(projectDir)` for PRD-058: each hooks object with the variables to replace and export.
-- `PluginAgentFiles(projectDir)` for PRD-066: each agent file with its namespace.
+- **One approval.** The review shows each hook as the runner reads it: exact keys, with `if`, `timeout` and
+  `onFailure`. The plugin's hash pins it. Every file is hashed again just before a hook runs, since a script may
+  load others beside it.
+- **A repository cannot switch off a guard.** For a plugin on at user scope, a project's `false` (or a project
+  file that does not parse) drops everything but the hooks. The managed file, the user's file, and the person's
+  own answer for the project stop them.
+- **Whose `settings.local.json`?** The file does not say: a repository or an archive can ship it.
+  `plugin disable --scope local` therefore also records the answer in `installed.json`, and the hooks stop only
+  when both say so. A `false` written by hand does not stop them; `plugin list` says what does.
+- `--plugin-dir` hooks never run. Agents from such a folder do, because they only narrow.
+- Agent files go to `agentdefs` as roots with a fixed list of files, after the person's and the project's.
+- The store is in OnlyBash's home, which the command sandbox (PRD-060) never makes writable.
 
 ## Alternatives
 
@@ -145,6 +152,10 @@ any command. A file that a server creates inside its own folder is not covered b
 | S69-9 | Repository settings never enable, in either file, installed or not; scopes; worktrees, real and forged | `internal/config/plugins_test.go` |
 | S69-10 | A run gets approved plugins only; `--plugin-dir` is ignored on a shared server | `internal/server/plugins_test.go` |
 | S69-11 | No terminal, `n` and an empty answer install nothing; the full command cycle | `cmd/onlybash/cli_plugin_test.go` |
+| S69-13 | Plugin hooks run from the installed copy; changed files, switches, two plugins with one command line | `internal/hooks/plugin_test.go` |
+| S69-14 | A shipped `false`, in either file, or a broken file leaves guards on; the person's answer stops them | same |
+| S69-15 | The review shows the command that runs, not a `Command` key beside it | `internal/plugins/plugins_test.go` |
+| S69-16 | A run with plugin hooks and agents; sandboxed commands cannot write the store | `internal/server/plugin_hooks_test.go` |
 | S69-12 | `/plugin`: `y` before the end does nothing; closing while fetching drops the result | `internal/tui/plugin_panel_test.go` |
 
 ## Implementation notes
@@ -158,12 +169,10 @@ Decisions made on the way:
 - A plugin installed directly has the id `name@local`; a second one of that name from elsewhere is refused.
 - `marketplace remove` refuses while its plugins are installed; Claude Code uninstalls them.
 - Hooks and MCP servers in a marketplace entry are ignored, and reported, when the plugin has its own manifest.
-- A repository can still switch a person's plugin **off** in its folder. PRD-058 wants a person's guards to
-  survive that, so `PluginHookSources` may have to ignore a project's `false` when it is wired.
-- The approval text says hooks are not run yet and that approving covers them. If PRD-058 prefers its own
-  approval for plugin hooks, change that line.
+- A hook that uses `${user_config.…}` is listed as unsupported.
+- A changed plugin is listed under hooks even if it had none: its files can no longer be trusted to say so.
 
-Not wired: agents and hooks. Not supported, and named in the review: the parts under Non-goals.
+Not supported, and named in the review: the parts under Non-goals.
 
 **Later:** plugin options (`userConfig` beyond defaults, `pluginConfigs`), `cwd` for MCP servers,
 `--plugin-dir` for subagents, `forceRemoveDeletedPlugins` and `renames`, a start-up line for suggested

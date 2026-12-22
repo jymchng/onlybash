@@ -36,6 +36,8 @@ Everything is named after the plugin:
 | --- | --- |
 | `skills/review/SKILL.md` | `/tools:review`, and the model can load it |
 | `commands/db/migrate.md` | `/tools:db:migrate` |
+| `agents/reviewer.md` | the agent `tools:reviewer` ([agents.md](agents.md)); it can only do less than its parent |
+| `hooks/hooks.json` | hooks, in `/hooks` and `onlybash hooks list` as `plugin tools@…` |
 | server `db` in `.mcp.json` | `plugin:tools:db` in `/mcp`; its tools match the rule `mcp__plugin_tools_db__*` |
 
 A running session has the change from its next turn.
@@ -53,13 +55,38 @@ records it.
 
 A repository's settings only suggest a plugin or a marketplace. `onlybash plugin
 list` shows the suggestion; the plugin is installed and switched on when you
-say so. They can switch one off in their folder.
+say so. They can switch one off in their folder, except its [hooks](#hooks).
 
 ```sh
 onlybash plugin disable tools
 onlybash plugin enable tools --scope project
 onlybash plugin uninstall tools            # --keep-data keeps its data folder
 ```
+
+## Hooks
+
+Approving a plugin approves the hooks shown in the review, and nothing else: a
+change to any file of the installed copy stops them until you run `plugin update`.
+They run outside the sandbox, as [your own hooks](configuration.md#hooks) do, with
+`CLAUDE_PLUGIN_ROOT` (the installed copy) and `CLAUDE_PLUGIN_DATA` set.
+`disableAllHooks` in your settings or the managed ones, `allowManagedHooksOnly`,
+`--setting-sources` and `--bare` apply to them.
+
+A hook may be a guard, so a repository cannot switch it off. Where a project's
+settings say `false` for a plugin you have on for yourself, its skills, commands,
+agents and MCP servers go and **its hooks keep running**. To stop them there:
+
+```sh
+onlybash plugin disable tools --scope local
+```
+
+Editing `settings.local.json` by hand is not enough. A repository can ship that
+file, and nothing in it says who wrote it, so the command also records your answer
+in `~/.onlybash/plugins/installed.json`. A plugin allowed for one project only
+follows that project's settings, hooks included.
+
+Hooks of a `--plugin-dir` folder do not run, because nothing pins their content.
+A run reports them as withheld, and `--require-hooks` fails.
 
 ## Update
 
@@ -73,7 +100,8 @@ Under `~/.onlybash/plugins`: `installed.json` (what you approved: source, commit
 and a hash of every file), `cache/` (the copies that run) and `data/` (what
 plugins keep, `${CLAUDE_PLUGIN_DATA}`). The copy is checked before every use. If a
 file in it changed, the plugin is not loaded and `plugin list` says which file;
-`plugin update` puts it right.
+`plugin update` puts it right. Commands in the [sandbox](configuration.md#command-sandbox)
+cannot write there, so nor can an agent's command store data in `data/`.
 
 ## Write one
 
@@ -91,11 +119,10 @@ onlybash plugin validate ./my-plugin   # also checks a marketplace folder
 ```
 
 `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` work in
-server definitions and in Markdown.
+server definitions, hooks and Markdown.
 
 ## Not supported yet
 
-- **Agents and hooks** are shown before you install and are not used.
 - Options a plugin asks for (`userConfig`): only their defaults are used. A
   server that needs one without a default is not started.
 - `cwd` and `headersHelper` of an MCP server; `.mcpb` bundles.

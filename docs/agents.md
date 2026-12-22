@@ -29,6 +29,7 @@ repository cannot replace your own agent. (Claude Code puts the project first.)
 2. `~/.claude/agents/`
 3. `<project>/.onlybash/agents/`
 4. `<project>/.claude/agents/`
+5. `agents/` of each [plugin](plugins.md) that is on, named `plugin:name`
 
 At most 200 files of 64 KiB per folder; links may not lead out of the folder
 (for a project: out of the project). A bad file is skipped, and starting an

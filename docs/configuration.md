@@ -1070,9 +1070,13 @@ runs that rely on a guard.
 
 Administrators: hooks in the managed settings run without an approval, but
 only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
-everyone else's off. `disableAllHooks` turns off every hook in the managed
+everyone else's off, plugins' included. `disableAllHooks` turns off every hook in the managed
 file, user and project hooks in the user's file, and only its own in a
 project's file.
+
+**Plugins.** An installed plugin's hooks are approved with the plugin and listed
+here as `plugin NAME`. A project's settings cannot switch them off
+([plugins.md](plugins.md#hooks)).
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
 allow is an allow rule for that one call: a deny or ask rule and plan mode
