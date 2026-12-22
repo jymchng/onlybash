@@ -375,7 +375,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 058 command hooks | 1 | ⏳ | — | — | — | — |
 | 059 workspace snapshots and file rewind | 1 | ⏳ | — | — | — | — |
 | 060 os sandbox for the local executor | 1 | ⏳ | — | — | — | — |
-| 056 honest cost and tool call hygiene | 2 | ⏳ | — | — | — | — |
+| 056 honest cost and tool call hygiene | 2 | 🔍 | `feat/prd-056-cost` | — | — | — |
 | 061 sandbox escalation | 2 | ⏳ | — | — | — | — |
 | 062 interrupted tool call notice | 2 | 🔍 | `feat/harness-wave1` | — | — | — |
 | 064 executable goal checks | 2 | ⏳ | — | — | — | — |
