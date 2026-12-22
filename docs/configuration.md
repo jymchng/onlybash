@@ -103,6 +103,7 @@ a provider and in `permissions`: it is ignored.
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "subagentWorktrees": true,          // each subagent gets its own git worktree
@@ -114,7 +115,8 @@ a provider and in `permissions`: it is ignored.
     "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
-    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+               "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers by name
   "enableAllProjectMcpServers": false,
@@ -640,6 +642,38 @@ More specific instruction files have priority when space is limited. Each
 instruction file contributes up to 16 KiB, and all memory together
 contributes up to 48 KiB, subject to the runtime's input budget.
 
+### Scoped instructions
+
+Instruction files that concern only part of a project are not loaded. The
+system prompt lists them, one line each, and the model reads the ones it
+needs with `bash`:
+
+| Files | Paths shown |
+| --- | --- |
+| `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md`, from the checkout root through the starting directory | `paths` in the file's frontmatter, else the folder that holds the rules folder |
+
+```markdown
+---
+description: Writing SQL migrations
+paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
+---
+```
+
+Without a `description` the first heading is shown, else the first line.
+OnlyBash shows `paths` and does not match them. **Unlike Claude Code**, it
+does not load a rule without `paths` at the start, or one whose paths a
+command touches: put what every task needs in `AGENTS.md`.
+
+Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
+and folders whose name starts with a dot, are left out. The list takes at
+most 4 KiB, and at most an eighth of the memory limit; its last line then
+says how many files are missing and how to find them. A new file shows from
+the next task. Set `instructionIndex: false` in any settings file to turn the
+list off. A project without such files has the same prompt as before.
+
+### Learned notes
+
 The model can use `auto_memory` to read or save up to 8 KiB of Markdown
 for future sessions. Notes live under
 `$ONLYBASH_HOME/projects/<project-path-hash>/memory/MEMORY.md`, with one
@@ -647,7 +681,8 @@ document per checkout. A save is a permission-checked replacement using the
 version returned by a read. The model decides when a durable preference,
 project fact, or recurring pitfall is worth saving.
 
-In `onlybash chat`, `/memory` lists the active files and opens the selected
+In `onlybash chat`, `/memory` lists the active files, then the scoped ones
+under **Indexed (read on demand)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings

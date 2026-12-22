@@ -116,6 +116,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if so, ok := data["structured_output"]; ok {
 			obj["structured_output"] = so
 		}
+		if shells := runningShells(ctx, opts, sessionID); len(shells) > 0 {
+			obj["background_shells"] = shells
+		}
 		if isError {
 			obj["stop_reason"], obj["terminal_reason"] = nil, subtype
 		}

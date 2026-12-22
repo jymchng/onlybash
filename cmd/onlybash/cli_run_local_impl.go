@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -67,6 +68,11 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 		fmt.Fprintln(stderr, "onlybash run --local:", err)
 	}
 
+	memoryIndex, err := config.InstructionIndex(ctx, wd, memory.NewIndexer())
+	if err != nil {
+		fmt.Fprintln(stderr, "onlybash run --local:", err)
+	}
+
 	result, err := engine.Run(ctx, runtime.Config{
 		Provider:          provider,
 		Executor:          exec,
@@ -80,6 +86,7 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 		Prompt:            input,
 		Skills:            runSkills,
 		MemoryFiles:       memoryFiles,
+		MemoryIndex:       memoryIndex,
 		AutoMemory:        autoMemory,
 		ExternalTools:     runTools,
 		Execution:         execution,

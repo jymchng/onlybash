@@ -87,7 +87,7 @@ Accepted by `onlybash` and `onlybash chat`:
 |---|---|
 | `-p`, `--print` | Print the response and exit |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
-| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose` |
+| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
@@ -116,7 +116,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
-| `--no-session-persistence` | With `-p`: the daemon deletes the session and its folder after the run, so it can't be resumed |
+| `--no-session-persistence` | With `-p`: the daemon deletes the session and its folder after the run, so it can't be resumed, and stops the session's background shells |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
 | `--fallback-model MODELS` | Models to try in order (comma separated) when a turn's model is rate limited or failing |
@@ -195,6 +195,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `web_fetch` | `url*`, `prompt*` | Fetch a page and answer a question about it |
 | `finish` | `answer*` | End the run with an answer (guided mode) |
 | `structured_output` | the task's JSON Schema | Deliver the result in the required format and end the run (`--json-schema` only) |
+| `mcp` | `server*`, `tool`, `arguments` | List, describe and run the tools of on-demand MCP servers ([skills-and-mcp.md](skills-and-mcp.md#on-demand-tools)); only with such a server |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
 The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)

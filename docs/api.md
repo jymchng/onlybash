@@ -164,6 +164,7 @@ GET /v1/mcp?project_dir=/home/me/app
     "state":"failed","error":"HTTP 401 unauthorized: …"}]}
 ```
 
+`tool_loading` is `on-demand` for a server so configured and absent otherwise.
 `state` is `connected`, `failed`, `needs-approval` or `disabled`. A connected
 server's tools reach the model as `mcp__<server>__<tool>`; the `skill` tool
 loads skills (`{"name": …, "file": …, "args": …}`).
@@ -587,6 +588,11 @@ to their width). For shell tools `tool.end` carries `summary` (the first
 stdout line, `(No output)`, or `Error: Exit code N`), `output` (up to 12
 further stdout lines), `stderr` (stderr lines, at least the first two) and
 `more` (lines left out).
+
+A call that runs an on-demand MCP tool through the `mcp` tool is reported as the
+tool it runs: `tool` and `name` are `mcp__<server>__<tool>`, `arguments` the
+inner arguments, and both events carry `"via": "mcp"`. The transcript keeps the
+call to `mcp`.
 
 Task metadata `allowed_tools` and `disallowed_tools` (one permission rule
 per line) are added to the settings' allow and deny rules for that task. A

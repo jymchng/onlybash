@@ -82,6 +82,8 @@ type Config struct {
 	Skills []skills.Skill
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
+	// MemoryIndex lists scoped instruction files that are not loaded.
+	MemoryIndex memory.Index
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').
