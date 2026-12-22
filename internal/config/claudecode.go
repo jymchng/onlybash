@@ -18,7 +18,7 @@ import (
 )
 
 // claudeCodeOnlyKeys are Claude Code settings OnlyBash accepts but does not
-// use: features it does not have (IDE, claude.ai, plugins, voice, OTel …)
+// use: features it does not have (IDE, claude.ai, voice, OTel …)
 // or terminal UI details of Claude Code's own.
 var claudeCodeOnlyKeys = map[string]bool{}
 
@@ -38,8 +38,8 @@ func init() {
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
-	emojiCompletionEnabled enableArtifact enabledPlugins enableWorkflows enforceAnthropicSignIn
-	enforceAvailableModels externalEditorContext extraKnownMarketplaces fallbackModel fastMode
+	emojiCompletionEnabled enableArtifact enableWorkflows enforceAnthropicSignIn
+	enforceAvailableModels externalEditorContext fallbackModel fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileCheckpointingEnabled fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh hooks httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy

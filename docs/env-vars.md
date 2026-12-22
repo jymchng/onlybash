@@ -360,13 +360,13 @@ OnlyBash does with it.
 | `CLAUDE_CODE_OVERLOADED_RETRY_MAX_DELAY_MS` | — Anthropic 529 backoff tuning (see ONLYBASH_MAX_RETRIES) |
 | `CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE` | — update with onlybash update |
 | `CLAUDE_CODE_PERFORCE_MODE` | — no Perforce mode |
-| `CLAUDE_CODE_PLUGIN_CACHE_DIR` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_DIRS` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_DIR_WATCH` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_PREFER_HTTPS` | — OnlyBash has no plugins (skills and MCP servers instead) |
-| `CLAUDE_CODE_PLUGIN_SEED_DIR` | — OnlyBash has no plugins (skills and MCP servers instead) |
+| `CLAUDE_CODE_PLUGIN_CACHE_DIR` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_DIRS` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_DIR_WATCH` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_PREFER_HTTPS` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
+| `CLAUDE_CODE_PLUGIN_SEED_DIR` | — plugins live under ONLYBASH_HOME/plugins and update only when you ask (docs/plugins.md) |
 | `CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY` | — no PowerShell tool |
 | `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_PROCESS_WRAPPER` | — see ONLYBASH_SHELL_PREFIX |
@@ -415,8 +415,8 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` | — see ONLYBASH_SUBAGENT_MODEL |
 | `CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL` | — one cache lifetime for all requests |
 | `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` | — agents run with the user's environment |
-| `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` | — OnlyBash has no plugins |
-| `CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS` | — OnlyBash has no plugins |
+| `CLAUDE_CODE_SYNC_PLUGIN_INSTALL` | — plugins are never installed without a person |
+| `CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS` | — plugins are never installed without a person |
 | `CLAUDE_CODE_SYNC_SKILLS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS` | — claude.ai skills are not synced |
 | `CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS` | — claude.ai skills are not synced |
@@ -486,7 +486,7 @@ OnlyBash does with it.
 | `ENABLE_PROMPT_CACHING_1H` | ✅ read as is: ask for a 1-hour cache lifetime |
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
 | `ENABLE_TOOL_SEARCH` | — OnlyBash gives every MCP tool to the model |
-| `FORCE_AUTOUPDATE_PLUGINS` | — OnlyBash has no plugins |
+| `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
 | `FORCE_HYPERLINK` | — terminal behaviour of Claude Code's own UI |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
 | `HTTP_PROXY` | ✅ read as is: proxy for HTTP requests |

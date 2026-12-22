@@ -6,11 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -47,6 +49,8 @@ func (x *extensions) projectDir(dir string) string {
 func (x *extensions) skills(projectDir string) ([]skills.Skill, []error) {
 	home, _ := os.UserHomeDir()
 	found, problems := skills.Discover(skills.Roots(config.Home(), home, projectDir))
+	on, bad := config.Plugins(projectDir)
+	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	// The user's /skills choices (skillOverrides) shape what runs see.
 	overrides, err := config.SkillOverrides(projectDir)
 	if err != nil {
@@ -70,6 +74,7 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 	dir := x.projectDir(rawDir)
 	found, _ := x.skills(dir)
 	entries := runEntries(dir, md)
+	found, entries = x.withPluginDirs(ctx, dir, md, found, entries)
 	if len(entries) == 0 {
 		return found, nil
 	}
@@ -98,6 +103,37 @@ func (x *extensions) forRun(ctx context.Context, rawDir string, md map[string]st
 		})
 	}
 	return found, tools
+}
+
+// withPluginDirs adds the plugins given with --plugin-dir. Such a folder is
+// read as it is, for a plugin under development, and hides an installed
+// plugin of the same name. Like project_dir, it is honoured only from the
+// person's own machine.
+func (x *extensions) withPluginDirs(ctx context.Context, dir string, md map[string]string, found []skills.Skill, entries []mcp.Entry) ([]skills.Skill, []mcp.Entry) {
+	if md["plugin_dirs"] == "" || !x.localProjects {
+		return found, entries
+	}
+	list, _ := config.DirPlugins(ctx, strings.Split(md["plugin_dirs"], "\n"), dir)
+	for _, p := range list {
+		keptSkills := found[:0:0]
+		for _, s := range found {
+			if s.Plugin != p.Name {
+				keptSkills = append(keptSkills, s)
+			}
+		}
+		found = append(keptSkills, config.PluginSkills([]*plugins.Plugin{p})...)
+		kept := entries[:0:0]
+		for _, e := range entries {
+			if e.Scope != mcp.ScopePlugin || !strings.HasPrefix(e.Name, "plugin:"+p.Name+":") {
+				kept = append(kept, e)
+			}
+		}
+		entries = kept
+		if md["strict_mcp_config"] != "true" {
+			entries = append(entries, config.PluginServers([]*plugins.Plugin{p})...)
+		}
+	}
+	return found, entries
 }
 
 // Skills implements api.Extensions.
