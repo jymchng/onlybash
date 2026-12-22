@@ -75,8 +75,25 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
-	confined, network := sandbox.Describe(strings.ToLower(executor), st.SandboxNetworkOn())
+	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
 	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
+	if confined == st.Sandbox.ModeName() && st.Sandbox.On() {
+		backend := firstNonEmptyStr(st.Sandbox.Backend, sandbox.BackendAuto)
+		abi := sandbox.LandlockABI()
+		fmt.Fprintf(stdout, "- Backend: %s · Landlock ABI %d\n", backend, abi)
+		if err := trySandbox(context.Background(), st); err != nil {
+			fmt.Fprintln(stdout, "- Test: failed, so no command can run")
+			issues = append(issues, err.Error())
+		} else {
+			fmt.Fprintln(stdout, "- Test: commands are confined")
+		}
+		if abi < 6 {
+			fmt.Fprintln(stdout, "- Limit: commands can signal your other processes (needs Landlock ABI 6, Linux 6.12)")
+		}
+		if st.SandboxNetworkOn() {
+			fmt.Fprintln(stdout, "- Limit: Unix sockets made after a command starts are not hidden from it")
+		}
+	}
 
 	fmt.Fprintln(stdout, "\nProvider")
 	name := firstNonEmptyStr(os.Getenv("ONLYBASH_PROVIDER"), st.Provider)

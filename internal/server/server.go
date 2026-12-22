@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
@@ -41,13 +42,15 @@ type Server struct {
 	httpServer *http.Server
 	closers    []func() error
 	executor   *Executor
-	ext        *extensions
-	shells     *runtime.Shells
-	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
-	modes      *runtime.Modes
-	remote     *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
-	inbox      *inbox           // fabric inbox consumers (PRD-014)
-	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
+	// sandboxProber remembers which sandbox policies work here (PRD-060).
+	sandboxProber *sandbox.Prober
+	ext           *extensions
+	shells        *runtime.Shells
+	ctl           *controlSockets // per-session control sockets (Options.ControlSockets)
+	modes         *runtime.Modes
+	remote        *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
+	inbox         *inbox           // fabric inbox consumers (PRD-014)
+	workflows     *workflow.Driver // workflow runs (PRD-018); nil when off
 }
 
 // Options control assembly, mainly for tests.
@@ -77,6 +80,10 @@ type Options struct {
 	// Remote overrides the remote-host registry (tests); default: the
 	// user's settings "remoteHosts".
 	Remote *remote.Registry
+	// SandboxHelper starts this program as the sandbox helper (see
+	// sandbox.HelperCommand). Without it a run whose settings ask for the
+	// sandbox fails.
+	SandboxHelper []string
 }
 
 // New assembles a Server from configuration.
@@ -84,7 +91,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if cfg == nil {
 		return nil, errors.New("server: nil config")
 	}
-	s := &Server{Config: cfg}
+	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper)}
 	if opts.Logger != nil {
 		s.Logger = opts.Logger
 	} else {

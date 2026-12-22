@@ -44,7 +44,7 @@ The daemon reads settings when it starts: after a change, run onlybash restart.
 
 Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
-  sandboxNetwork, transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
+  sandboxNetwork, sandbox.mode (off|read-only|workspace-write; user and managed files only), transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
@@ -146,7 +146,7 @@ func configShow(stdout, stderr io.Writer) int {
 	row("mode", r.Mode)
 	row("dataDir", r.DataDir)
 	row("executor", r.Executor)
-	confined, network := sandbox.Describe(r.Executor, r.SandboxNet)
+	confined, network := sandbox.Describe(r.Executor, cfg.Sandbox.ModeName(), r.SandboxNet)
 	row("sandbox", confined)
 	row("sandboxNetwork", fmt.Sprintf("%t · network: %s", r.SandboxNet, network))
 	row("transport", r.Transport)
@@ -155,6 +155,9 @@ func configShow(stdout, stderr io.Writer) int {
 		row("env (from settings)", strings.Join(cfg.EnvApplied, ", "))
 	}
 	_ = tw.Flush()
+	for _, f := range config.ProjectSandboxFiles() {
+		fmt.Fprintf(stdout, "\n\"sandbox\" in %s is not used: only the user and managed settings can set it.\n", f)
+	}
 	ignored := config.IgnoredKeys()
 	ignoredIn := make([]string, 0, len(ignored))
 	for f := range ignored {

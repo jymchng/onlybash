@@ -45,6 +45,9 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	if s.Sandbox != nil {
+		errs = append(errs, s.Sandbox.check()...)
+	}
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}

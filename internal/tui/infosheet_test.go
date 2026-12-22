@@ -19,7 +19,11 @@ func TestSettingsSheetSandboxRows(t *testing.T) {
 		`{}`:                        {"off", "not restricted (local executor)"},
 		`{"sandboxNetwork": false}`: {"off", "not restricted (local executor)"},
 		`{"executor":"docker"}`:     {"docker container", "off"},
-		`{"executor":"docker","sandboxNetwork":true}`: {"docker container", "on"},
+		`{"executor":"docker","sandboxNetwork":true}`:            {"docker container", "on"},
+		`{"sandbox":{"mode":"workspace-write"}}`:                 {"workspace-write", "off"},
+		`{"sandbox":{"mode":"read-only"},"sandboxNetwork":true}`: {"read-only", "on"},
+		`{"sandbox":{"mode":"read-only"},"executor":"docker"}`:   {"docker container", "off"},
+		`{"sandbox":{"enabled":true}}`:                           {"off", "not restricted (local executor)"},
 	} {
 		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {
 			t.Fatal(err)

@@ -72,6 +72,7 @@ type Config struct {
 	Executor      string
 	SandboxImage  string
 	SandboxNet    bool
+	Sandbox       *SandboxSettings // nil when none is asked for
 	SandboxCPUs   string
 	SandboxMemory string
 
@@ -147,6 +148,7 @@ func Load() (*Config, error) {
 		c.DaemonAutoUpgrade = "idle"
 	}
 
+	c.Sandbox = st.Sandbox
 	c.settings = st
 	if err := c.resolveProvider(); err != nil {
 		return nil, err
@@ -181,6 +183,11 @@ func (c *Config) Validate() error {
 	case "local", "docker", "none":
 	default:
 		return fmt.Errorf("ONLYBASH_EXECUTOR %q: want local, docker or none", c.Executor)
+	}
+	if c.Sandbox != nil {
+		if errs := c.Sandbox.check(); len(errs) > 0 {
+			return errors.Join(errs...)
+		}
 	}
 	if c.APIAddr == "" {
 		return errors.New("ONLYBASH_API_ADDR must not be empty")

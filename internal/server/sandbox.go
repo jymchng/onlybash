@@ -1,0 +1,111 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/auth"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/sandbox"
+)
+
+// ConfinedExecutor is the local executor under the sandbox st describes
+// (settings "sandbox", PRD-060). policy.Network is the network value in
+// force; dataDir is the server's data folder. An error means that commands
+// cannot be confined as asked, and then none may run.
+func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sandbox.Policy, extraDirs []string, dataDir string, prober *sandbox.Prober) (*sandbox.Confined, error) {
+	home, err := filepath.Abs(config.Home())
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	if dataDir, err = filepath.Abs(dataDir); err != nil {
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	if policy.Workspace, err = filepath.Abs(policy.Workspace); err != nil {
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	c := sandbox.Confinement{
+		Mode: st.Mode, Backend: st.Backend, ProtectGit: st.ProtectGit,
+		Network:   policy.Network,
+		Workspace: policy.Workspace,
+		ExtraDirs: extraDirs,
+		TempDirs:  []string{"/tmp"},
+		Private:   []string{home, dataDir},
+		Secrets: []string{
+			daemon.Manager{Home: home}.KeyPath(),
+			filepath.Join(home, auth.FileName),
+			filepath.Join(home, mcp.MCPAuthFileName),
+		},
+	}
+	for _, name := range policy.AllowedEnv {
+		if d := os.Getenv("TMPDIR"); strings.TrimSpace(name) == "TMPDIR" && filepath.IsAbs(d) {
+			c.TempDirs = append(c.TempDirs, d)
+		}
+	}
+	for _, l := range []struct {
+		from []string
+		to   *[]string
+	}{
+		{st.Filesystem.AllowWrite, &c.AllowWrite},
+		{st.Filesystem.DenyWrite, &c.DenyWrite},
+		{st.Filesystem.DenyRead, &c.DenyRead},
+	} {
+		for _, p := range l.from {
+			abs, err := config.ExpandHome(p)
+			if err != nil {
+				return nil, fmt.Errorf("sandbox: %s: %w", p, err)
+			}
+			*l.to = append(*l.to, abs)
+		}
+	}
+	if policy.Network {
+		if c.SocketDir, err = ctlsock.EnsureDir(); err != nil {
+			return nil, fmt.Errorf("sandbox: %w", err)
+		}
+	}
+	return sandbox.NewConfined(ctx, policy, c, prober)
+}
+
+// sandboxNetwork is the network value for a confined run: the agent's flag,
+// or sandboxNetwork as the user or the administrator set it. The server's
+// own value may have been read when no sandbox was on and a project's
+// settings still counted.
+func (e *Executor) sandboxNetwork(agent *core.Agent) bool {
+	if agent.Sandbox.Network {
+		return true
+	}
+	st, err := config.LoadSettings()
+	return err == nil && e.srv.Config.SandboxNet && st.SandboxNetworkOn()
+}
+
+// taskExtraDirs are the folders a task may use besides its own: the
+// settings' permissions.additionalDirectories (not with --bare) and Claude
+// Code's --add-dir (absolute paths, one per line in the metadata add_dirs).
+func taskExtraDirs(task *core.Task) []string {
+	var dirs []string
+	add := func(d string) {
+		if filepath.IsAbs(d) {
+			dirs = append(dirs, filepath.Clean(d))
+		}
+	}
+	if task.Metadata["bare"] != "true" {
+		home, _ := os.UserHomeDir()
+		for _, d := range taskPermissionSettings(task).AdditionalDirectories {
+			if rest, ok := strings.CutPrefix(d, "~/"); ok && home != "" {
+				d = filepath.Join(home, rest)
+			}
+			add(d)
+		}
+	}
+	for _, d := range strings.Split(task.Metadata["add_dirs"], "\n") {
+		add(strings.TrimSpace(d))
+	}
+	return dirs
+}

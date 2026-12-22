@@ -305,7 +305,7 @@ func (m model) configTab() []string {
 		}
 		return fmt.Sprint(n)
 	}
-	confined, network := sandbox.Describe(s.Executor, s.SandboxNetworkOn())
+	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},

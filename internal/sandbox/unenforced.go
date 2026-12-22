@@ -46,17 +46,20 @@ func UnenforcedForAgent(executor string, c core.SandboxConfig) []Limit {
 }
 
 // Describe says, for status views, what confines the commands of an
-// executor and whether they can use the network.
-func Describe(executor string, network bool) (sandbox, net string) {
+// executor and whether they can use the network. mode is the settings'
+// sandbox mode; it applies to the local executor.
+func Describe(executor, mode string, network bool) (sandbox, net string) {
 	net = "off"
 	if network {
 		net = "on"
 	}
-	switch executor {
-	case "docker":
+	switch {
+	case executor == "docker":
 		return "docker container", net
-	case "none":
+	case executor == "none":
 		return "no commands run", "off"
+	case mode != "" && mode != ModeOff:
+		return mode, net
 	}
 	return "off", "not restricted (local executor)"
 }

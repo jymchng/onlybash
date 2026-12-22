@@ -1,0 +1,219 @@
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// SandboxSettings is settings "sandbox" (PRD-060). Without "mode" the object
+// is Claude Code's and is ignored, so that an upgrade never turns a sandbox
+// on. Field names under filesystem are Claude Code's.
+type SandboxSettings struct {
+	// Comment is ignored; it documents the block.
+	Comment Comment `json:"$comment,omitempty"`
+	// Mode is off (default), read-only or workspace-write.
+	Mode string `json:"mode,omitempty"`
+	// Backend is auto (default) or landlock.
+	Backend string `json:"backend,omitempty"`
+	// ProtectGit is hooks (default: .git/hooks and .git/config) or all.
+	ProtectGit string `json:"protectGit,omitempty"`
+	// Filesystem adds paths, absolute or starting with ~/.
+	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
+}
+
+// SandboxFilesystem is settings "sandbox.filesystem".
+type SandboxFilesystem struct {
+	AllowWrite []string `json:"allowWrite,omitempty"`
+	DenyWrite  []string `json:"denyWrite,omitempty"`
+	DenyRead   []string `json:"denyRead,omitempty"`
+}
+
+const (
+	sandboxOff            = "off"
+	sandboxReadOnly       = "read-only"
+	sandboxWorkspaceWrite = "workspace-write"
+)
+
+// On reports whether commands are to be confined.
+func (s *SandboxSettings) On() bool { return s != nil && s.Mode != "" && s.Mode != sandboxOff }
+
+// ModeName is the mode, "off" when unset.
+func (s *SandboxSettings) ModeName() string {
+	if !s.On() {
+		return sandboxOff
+	}
+	return s.Mode
+}
+
+// hasSandboxMode tells OnlyBash's sandbox object from Claude Code's.
+func hasSandboxMode(raw json.RawMessage) bool {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return false
+	}
+	_, ok := obj["mode"]
+	return ok
+}
+
+func (s *SandboxSettings) check() []error {
+	var errs []error
+	oneOf := func(key, val string, want ...string) {
+		for _, w := range want {
+			if val == w {
+				return
+			}
+		}
+		errs = append(errs, fmt.Errorf("sandbox.%s: %q is not valid (want %s)", key, val, strings.Join(want, ", ")))
+	}
+	oneOf("mode", s.Mode, sandboxOff, sandboxReadOnly, sandboxWorkspaceWrite)
+	if s.Backend != "" {
+		oneOf("backend", s.Backend, "auto", "landlock")
+	}
+	if s.ProtectGit != "" {
+		oneOf("protectGit", s.ProtectGit, "hooks", "all")
+	}
+	for key, paths := range map[string][]string{"allowWrite": s.Filesystem.AllowWrite, "denyWrite": s.Filesystem.DenyWrite, "denyRead": s.Filesystem.DenyRead} {
+		for _, p := range paths {
+			switch {
+			case p != "~" && !strings.HasPrefix(p, "~/") && !filepath.IsAbs(p):
+				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (want an absolute path or one starting with ~/)", key, p))
+			case strings.ContainsAny(p, "*?["):
+				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (patterns are not supported)", key, p))
+			case key == "allowWrite" && filepath.Clean(p) == "/":
+				errs = append(errs, fmt.Errorf("sandbox.filesystem.%s: %q is not valid (it would turn the sandbox off)", key, p))
+			}
+		}
+	}
+	return errs
+}
+
+// under puts the managed settings m over the user's s. When m turns the
+// sandbox on, the user can only make it stricter.
+func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
+	if s == nil {
+		return m
+	}
+	out := *s
+	if modeRank(m.Mode) > modeRank(out.Mode) {
+		out.Mode = m.Mode
+	}
+	if m.On() || m.Backend != "" {
+		out.Backend = m.Backend // landlock protects less, so it is not the user's choice
+	}
+	if m.ProtectGit == "all" || out.ProtectGit == "" {
+		out.ProtectGit = m.ProtectGit
+	}
+	if len(m.Filesystem.AllowWrite) > 0 {
+		out.Filesystem.AllowWrite = m.Filesystem.AllowWrite
+	}
+	out.Filesystem.DenyWrite = appendNew(append([]string{}, s.Filesystem.DenyWrite...), m.Filesystem.DenyWrite...)
+	out.Filesystem.DenyRead = appendNew(append([]string{}, s.Filesystem.DenyRead...), m.Filesystem.DenyRead...)
+	return &out
+}
+
+func modeRank(mode string) int {
+	switch mode {
+	case "", sandboxOff:
+		return 0
+	case sandboxWorkspaceWrite:
+		return 1
+	}
+	return 2 // read-only, and whatever check refuses
+}
+
+// SandboxSetting reads the sandbox in force from the user and managed
+// settings only, for each run, so that a change applies to the next turn.
+// Nil means none was asked for. When it cannot be told whether one was, or
+// what was asked for is not valid, that is an error and nothing may run.
+func SandboxSetting() (*SandboxSettings, error) {
+	var out *SandboxSettings
+	for _, path := range []string{SettingsPath(), ManagedSettingsPath()} {
+		data, err := os.ReadFile(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("settings: cannot tell whether commands must be sandboxed: %w", err)
+		}
+		var s Settings
+		if err := decodeSettings(data, &s); err != nil {
+			if bytes.Contains(data, []byte(`"sandbox"`)) {
+				return nil, fmt.Errorf("settings %s: cannot tell whether commands must be sandboxed: %w", path, err)
+			}
+			continue
+		}
+		if s.Sandbox == nil {
+			continue
+		}
+		if errs := s.Sandbox.check(); len(errs) > 0 {
+			return nil, fmt.Errorf("settings %s: %w", path, errors.Join(errs...))
+		}
+		if out == nil {
+			out = s.Sandbox
+		} else {
+			out = out.under(s.Sandbox)
+		}
+	}
+	if !out.On() {
+		return nil, nil
+	}
+	return out, nil
+}
+
+// sandboxRequested errs towards yes.
+func sandboxRequested() bool {
+	s, err := SandboxSetting()
+	return err != nil || s != nil
+}
+
+// sandboxEnv are the variables that would change what the sandbox allows or
+// which settings it is read from.
+var sandboxEnv = []string{"ONLYBASH_SANDBOX_NETWORK", "ONLYBASH_MANAGED_SETTINGS", "ONLYBASH_HOME", "ONLYBASH_CONFIG_DIR", "ONLYBASH_DATA_DIR", "TMPDIR"}
+
+// dropSandboxKeys removes from a project's settings what could loosen or
+// enable the sandbox. sandboxNetwork and the variables keep their meaning
+// while no sandbox is on; tightening the network is always allowed.
+func (s *Settings) dropSandboxKeys(confined bool) {
+	s.Sandbox = nil
+	if !confined {
+		return
+	}
+	if s.SandboxNetwork != nil && *s.SandboxNetwork {
+		s.SandboxNetwork = nil
+	}
+	for _, k := range sandboxEnv {
+		delete(s.Env, k)
+	}
+}
+
+// ProjectSandboxFiles lists the project settings files whose "sandbox" is
+// not used, for `onlybash config`.
+func ProjectSandboxFiles() []string {
+	var out []string
+	for _, p := range SettingsPaths() {
+		if p == SettingsPath() || p == ManagedSettingsPath() {
+			continue
+		}
+		if s, err := readSettings(p); err == nil && s.Sandbox != nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// ExpandHome turns a settings path's leading ~ into the home folder.
+func ExpandHome(p string) (string, error) {
+	if p != "~" && !strings.HasPrefix(p, "~/") {
+		return filepath.Clean(p), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, p[1:]), nil
+}

@@ -221,7 +221,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		workdir = filepath.Join(ws, "workspace")
 	}
 	mode := runPermissionMode(e, task, session)
-	executor, err := e.executorFor(agent, workdir, mode)
+	extraDirs := taskExtraDirs(task)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -283,7 +284,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
-		Network:           s.Config.SandboxNet,
+		Network:           network,
+		ExtraDirs:         extraDirs,
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
 	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
@@ -302,13 +304,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if !bare {
 		applyPermissionSettings(&cfg)
-	}
-	// Claude Code's --add-dir: more folders for this task (absolute paths,
-	// one per line in the metadata add_dirs).
-	for _, d := range strings.Split(task.Metadata["add_dirs"], "\n") {
-		if d = strings.TrimSpace(d); filepath.IsAbs(d) {
-			cfg.ExtraDirs = append(cfg.ExtraDirs, filepath.Clean(d))
-		}
 	}
 
 	// Each run gets its own engine so a delegated child can execute while the
@@ -685,8 +680,11 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 	}})
 }
 
-// executorFor builds the sandbox for a run rooted at workdir.
-func (e *Executor) executorFor(agent *core.Agent, workdir string, mode core.PermissionMode) (sandbox.Executor, error) {
+// executorFor builds the executor for a run rooted at workdir and returns the
+// network value in force. With the settings' sandbox on, local commands are
+// confined or the run does not start; the permission mode, --bare and
+// --setting-sources do not change that.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -695,12 +693,28 @@ func (e *Executor) executorFor(agent *core.Agent, workdir string, mode core.Perm
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
 	switch name {
 	case "docker":
-		return sandbox.NewDocker(policy)
+		ex, err := sandbox.NewDocker(policy)
+		return ex, policy.Network, err
 	case "none":
-		return sandbox.NewNoop(), nil
-	default:
-		return sandbox.NewLocal(policy), nil
+		return sandbox.NewNoop(), policy.Network, nil
 	}
+	st, err := config.SandboxSetting()
+	if err != nil {
+		return nil, false, err
+	}
+	if !st.On() {
+		return sandbox.NewLocal(policy), policy.Network, nil
+	}
+	policy.Network = e.sandboxNetwork(agent)
+	dataDir, err := e.srv.DataDir()
+	if err != nil {
+		return nil, false, err
+	}
+	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
+	if err != nil {
+		return nil, false, err
+	}
+	return ex, policy.Network, nil
 }
 
 // checkpointAdapter saves runtime checkpoints into the store.
@@ -1048,15 +1062,6 @@ func applyPermissionSettings(cfg *runtime.Config) {
 		cfg.DefaultPermission = m
 	}
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
-	home, _ := os.UserHomeDir()
-	for _, d := range p.AdditionalDirectories {
-		if rest, ok := strings.CutPrefix(d, "~/"); ok && home != "" {
-			d = filepath.Join(home, rest)
-		}
-		if filepath.IsAbs(d) {
-			cfg.ExtraDirs = append(cfg.ExtraDirs, filepath.Clean(d))
-		}
-	}
 	cfg.NoAuto = p.DisableAutoMode == "disable"
 }
 

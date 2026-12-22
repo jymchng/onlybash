@@ -93,6 +93,9 @@ func managementInvocation(args []string) bool {
 // subcommand), where each subcommand's flag parser expects them. Flags already
 // in the right place are left untouched.
 func hoistGlobalFlags(args []string) []string {
+	if args[0] == "sandbox" {
+		return args // what follows is another program's command line
+	}
 	var globals []string
 	var positional []string
 	for i := 0; i < len(args); i++ {
@@ -155,6 +158,7 @@ Commands:
   task       Manage tasks (submit, get, list, watch, cancel, result)
   session    Manage sessions (create, list, get, close, transcript)
   auth       Sign in (ChatGPT OAuth) and manage API keys
+  sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)

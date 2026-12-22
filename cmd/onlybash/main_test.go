@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // TestMain points ONLYBASH_HOME at an empty directory so the developer's
@@ -13,6 +15,10 @@ func TestMain(m *testing.M) {
 	// test again, start another, and so on until the machine has no memory.
 	if len(os.Args) > 1 && os.Args[1] == "server" {
 		os.Exit(1)
+	}
+	// The sandbox helper is this binary too.
+	if len(os.Args) > 1 && os.Args[1] == sandbox.HelperArg {
+		os.Exit(sandbox.RunHelper(os.Args[2:]))
 	}
 	dir, err := os.MkdirTemp("", "onlybash-home-")
 	if err != nil {

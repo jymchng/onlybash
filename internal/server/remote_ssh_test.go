@@ -13,10 +13,19 @@ import (
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/remote/sshtest"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func TestMain(m *testing.M) {
 	sshtest.MaybeServe() // the ssh stub's -L helper (PRD-013 tests)
+	// Only the sandbox helper may be started from this binary otherwise; a
+	// copy started for any other reason must not run the tests again.
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		if os.Args[1] == sandbox.HelperArg {
+			os.Exit(sandbox.RunHelper(os.Args[2:]))
+		}
+		os.Exit(1)
+	}
 	os.Exit(m.Run())
 }
 
