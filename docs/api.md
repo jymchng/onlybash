@@ -575,6 +575,9 @@ Task metadata `allowed_tools` and `disallowed_tools` (one permission rule
 per line) are added to the settings' allow and deny rules for that task. A
 deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
+Subagents and turns started by a message inherit `disallowed_tools` and the
+other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
+`mcp_config`, `strict_mcp_config`), not `allowed_tools`.
 
 Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that

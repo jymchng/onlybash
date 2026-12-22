@@ -8,6 +8,12 @@ import (
 // TestMain points ONLYBASH_HOME at an empty directory so the developer's
 // ~/.onlybash/settings.json never leaks into tests.
 func TestMain(m *testing.M) {
+	// Code that starts the per-user daemon runs os.Executable, which here is
+	// this test binary. Without this check a started "daemon" would run every
+	// test again, start another, and so on until the machine has no memory.
+	if len(os.Args) > 1 && os.Args[1] == "server" {
+		os.Exit(1)
+	}
 	dir, err := os.MkdirTemp("", "onlybash-home-")
 	if err != nil {
 		panic(err)
