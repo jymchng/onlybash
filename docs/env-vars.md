@@ -29,6 +29,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
+| `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
+| `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | most read-only tool calls of one turn run at once (default 8; 1 runs every call in order) |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864) |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |

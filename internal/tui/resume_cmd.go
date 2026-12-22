@@ -32,6 +32,7 @@ type resumedMsg struct {
 	command   string
 	id, title string
 	entries   []map[string]any
+	earlier   int // entries before these, loaded after (PRD-049)
 	err       error
 }
 
@@ -74,16 +75,9 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if pick == nil {
 			return resumedMsg{command: command, err: fmt.Errorf("no conversation %q here; /resume lists them", sel)}
 		}
-		tr, err := c.Transcript(ctx, pick.id)
+		entries, earlier, err := ResumeEntries(ctx, c, pick.id)
 		if err != nil && !client.IsNotFound(err) {
 			return resumedMsg{command: command, err: err}
-		}
-		var entries []map[string]any
-		raw, _ := tr["entries"].([]any)
-		for _, v := range raw {
-			if e, ok := v.(map[string]any); ok {
-				entries = append(entries, e)
-			}
 		}
 		title := pick.title
 		if title == "" {
@@ -93,7 +87,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 				return resumedMsg{command: command, err: err}
 			}
 		}
-		return resumedMsg{command: command, id: pick.id, title: title, entries: entries}
+		return resumedMsg{command: command, id: pick.id, title: title, entries: entries, earlier: earlier}
 	}
 }
 

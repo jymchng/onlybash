@@ -63,7 +63,11 @@ type Options struct {
 	HubDirectory                  string
 	SessionID                     string
 	History                       []map[string]any
-	Model                         string
+	// HistoryEarlier is how many entries came before History and were not
+	// fetched yet: a resume draws the newest first and loads the rest after
+	// the first frame (PRD-049).
+	HistoryEarlier int
+	Model          string
 	// Provider is the agent's provider (a settings provider name).
 	Provider string
 	Mode     core.AutonomyMode

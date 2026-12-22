@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Task {
@@ -27,28 +28,30 @@ func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Ta
 	return rows
 }
 
-func selectConversation(ctx context.Context, c *client.Client, ws string, latest bool, args []string, out io.Writer) (*core.Session, []map[string]any, error) {
+// The entries are the newest tui.ResumeTail; earlier is how many came
+// before them (PRD-049), and fullTranscript fetches them all.
+func selectConversation(ctx context.Context, c *client.Client, ws string, latest bool, args []string, out io.Writer) (_ *core.Session, _ []map[string]any, earlier int, _ error) {
 	var id string
 	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
 		id = args[0]
 	} else {
 		tasks, err := c.ListTasks(ctx, nil)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 		ws, err = filepath.Abs(ws)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, 0, err
 		}
 		rows := conversationTasks(tasks, func(dir string) bool { return dir == ws })
 		if len(rows) == 0 {
-			return nil, nil, fmt.Errorf("no conversations in %s", ws)
+			return nil, nil, 0, fmt.Errorf("no conversations in %s", ws)
 		}
 		id = rows[0].SessionID
 		if !latest {
 			sessions, err := c.ListSessions(ctx, nil)
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, 0, err
 			}
 			titles := map[string]string{}
 			for _, session := range sessions {
@@ -67,10 +70,10 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 			if picker.chosen == "" {
 				_, err := tea.NewProgram(picker, tea.WithContext(ctx), tea.WithOutput(out)).Run()
 				if err != nil {
-					return nil, nil, err
+					return nil, nil, 0, err
 				}
 				if picker.chosen == "" {
-					return nil, nil, nil
+					return nil, nil, 0, nil
 				}
 			}
 			id = picker.chosen
@@ -78,14 +81,23 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 	}
 	session, err := c.GetSession(ctx, id)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
 	}
-	tr, err := c.Transcript(ctx, id)
+	entries, earlier, err := tui.ResumeEntries(ctx, c, id)
 	if client.IsNotFound(err) {
-		return session, nil, nil
+		return session, nil, 0, nil
 	} // An idle session has no transcript until its first turn.
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, 0, err
+	}
+	return session, entries, earlier, nil
+}
+
+// fullTranscript fetches every entry of a session's transcript.
+func fullTranscript(ctx context.Context, c *client.Client, id string) ([]map[string]any, error) {
+	tr, err := c.Transcript(ctx, id)
+	if err != nil {
+		return nil, err
 	}
 	raw, _ := tr["entries"].([]any)
 	var entries []map[string]any
@@ -94,7 +106,7 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 			entries = append(entries, entry)
 		}
 	}
-	return session, entries, nil
+	return entries, nil
 }
 
 type conversationPicker struct {

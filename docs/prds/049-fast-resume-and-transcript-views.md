@@ -114,3 +114,22 @@ rendering all entries it received.
 One PR for the server and client (1–3), one for the TUI (4–5). Document the
 query parameters and `ETag` in `docs/api.md`; the loading row in
 `docs/tui.md`.
+
+## Implementation notes (wave 3)
+
+- Server: the plain GET sends the stored bytes after `json.Valid` with an
+  `ETag` and 304; `?tail=` keeps a circular ring of raw entries, `?offset=&limit=`
+  a window (`TestTranscriptBytesAndETag`, `TestTranscriptWindows`).
+- Client: `TranscriptTail`; an older server's full answer is normalised to
+  `offset 0`.
+- Resume (`--resume`/`--continue` and `/resume`) fetches the newest 200, draws
+  them under `… N earlier messages (loading)`, and after the first frame
+  fetches the whole transcript and swaps it in place (`TestTailFirstResume`,
+  `TestResumeWithoutEarlier`). `--fork-session` and `--bg` copies still fetch
+  every entry before copying. `attach --logs` asks for the last 100 only.
+- Agent transcript view: rendered once per (entries, width)
+  (`TestAgentTranscriptRenderCached`).
+- Differences: the earlier entries load in one background fetch rather than
+  window by window on scroll, and the renderer still takes `map[string]any`
+  (no typed decode); both keep the change small, and the first frame no
+  longer waits for the whole transcript.

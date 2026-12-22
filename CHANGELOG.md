@@ -18,6 +18,10 @@ the GitHub release notes.
 
 ### Changed
 
+- **Fast resume** (PRD-049, P156): `GET …/transcript` sends the stored file with an ETag and takes `?tail=` and `?offset=&limit=`; resuming draws the newest 200 entries first and loads the rest after the first frame; agent transcripts render once per width.
+- **File mention index** (PRD-050, P156): `@` offers every non-ignored file and folder of the workspace (git's list, or a `.gitignore`-aware walk; up to `ONLYBASH_MENTION_MAX_FILES`), ranked by fuzzy match.
+- **Prompt history search and editor** (PRD-051, P156): `ctrl+r` reverse-searches what you typed (tab: all projects); `ctrl+g` edits the prompt in `$EDITOR`; history loads from the end of the file (52 MB: 1.14 s → 55 ms) and is compacted past `ONLYBASH_HISTORY_MAX_BYTES`.
+
 - **Shell output capture** (PRD-046, P156): the live shell log is a ring buffer (10 MiB of output: 9.1 s and 5.46 GB → 4.0 ms and 2.09 MB); bash results keep the beginning and the end of long output, and output that outgrew the result is kept whole in `tool-output/<shell>.log`, named by `output_path` and readable with `read`.
 - **Parallel read-only tool calls** (PRD-047, P156): adjacent calls that only read and need no approval (`read`, `web_fetch`, `web_search`, read-only `bash`) run together, up to `ONLYBASH_TOOL_CONCURRENCY`; other calls are barriers and results stay in call order.
 - **Live command output** (PRD-048, P156): `tool.output` events carry a running command's newest lines, drawn under its row in the TUI; `GET /v1/shells/{id}?offset=` returns only new output and the Background page follows shells by offset.

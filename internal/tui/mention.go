@@ -100,23 +100,69 @@ func (m model) mentionTargets(filter string) []mention {
 		out = append(out, mention{Token: token, Description: desc, Kind: "mcp"})
 	}
 
+	// Files and folders, ranked by fuzzy match (PRD-050): at most
+	// mentionFileRows of them, best first; with no filter, the listing's
+	// order (folders and shallow paths are cheap to reach by typing).
+	type scored struct {
+		path  string
+		score int
+	}
+	query := strings.TrimPrefix(filter, "@")
+	if c := m.mentionCache; c != nil && c.query == query && c.n == len(m.files) && (len(m.files) == 0 || &m.files[0] == c.first) {
+		return append(out, c.rows...)
+	}
+	fileStart := len(out)
+	var hits []scored
 	for _, path := range m.files {
 		// Session internals are not things an operator mentions.
-		if strings.HasPrefix(path, "data/") || strings.HasSuffix(path, ".log") {
+		if strings.HasPrefix(path, "data/") || strings.HasSuffix(path, ".log") || seenToken["@"+path] {
 			continue
 		}
-		token := "@" + path
-		if seenToken[token] {
+		if query == "" {
+			if len(hits) < mentionFileRows {
+				hits = append(hits, scored{path: path})
+			}
 			continue
 		}
-		seenToken[token] = true
-		if !matches(path) {
-			continue
+		if sc, ok := fuzzyScore(query, path); ok {
+			hits = append(hits, scored{path, sc})
 		}
-		out = append(out, mention{Token: token, Description: "file", Kind: "file"})
+	}
+	if query != "" {
+		sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	}
+	if len(hits) > mentionFileRows {
+		hits = hits[:mentionFileRows]
+	}
+	for _, h := range hits {
+		kind, desc := "file", "file"
+		if strings.HasSuffix(h.path, "/") {
+			desc = "folder"
+		}
+		out = append(out, mention{Token: "@" + h.path, Description: desc, Kind: kind})
+	}
+	if m.mentionCache != nil {
+		c := m.mentionCache
+		c.query, c.n, c.rows, c.first = query, len(m.files), append([]mention(nil), out[fileStart:]...), nil
+		if len(m.files) > 0 {
+			c.first = &m.files[0]
+		}
 	}
 	return out
 }
+
+// mentionFileCache remembers the file rows of the last filter: the view
+// asks for them on every frame, and ranking a large index is not free.
+// Keyed by the filter and the index's identity, so a new listing misses.
+type mentionFileCache struct {
+	query string
+	n     int
+	first *string
+	rows  []mention
+}
+
+// mentionFileRows bounds the file rows a filter offers.
+const mentionFileRows = 50
 
 // mentionMenu renders the @-completion list above the input rule, using the same
 // two-column shape as the slash menu.
@@ -195,7 +241,7 @@ func (m model) loadMentionSources() tea.Cmd {
 	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
 		out := agentsLoadedMsg{
-			files:   workspaceFiles(workspace, 200),
+			files:   workspaceFiles(workspace, mentionFileLimit()),
 			repos:   workspaceRepos(workspace, addDirs, 20),
 			addDirs: len(addDirs),
 		}
@@ -328,38 +374,6 @@ func repoMentionName(root string, roots []string) string {
 		}
 	}
 	return strings.TrimPrefix(filepath.ToSlash(filepath.Clean(root)), "/")
-}
-
-// workspaceFiles lists the files an operator can mention, as workspace-relative
-// paths. It is bounded so a large tree cannot stall the UI.
-func workspaceFiles(root string, limit int) []string {
-	if root == "" || limit <= 0 {
-		return nil
-	}
-	var files []string
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() {
-			name := d.Name()
-			if path != root && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return nil
-		}
-		files = append(files, rel)
-		if len(files) >= limit {
-			return filepath.SkipAll
-		}
-		return nil
-	})
-	sort.Strings(files)
-	return files
 }
 
 // activeMention reports whether the input currently ends in an @token being
