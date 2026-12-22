@@ -27,7 +27,7 @@ the local daemon runs them on the remote machine. 'onlybash status' shows the
 daemon for people.`
 
 func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+	if len(args) == 0 || wantsHelp(args) { // `daemon ensure --help` starts nothing
 		fmt.Fprintln(stdout, daemonUsage)
 		return exitOK
 	}
