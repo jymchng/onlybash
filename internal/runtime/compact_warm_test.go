@@ -71,7 +71,8 @@ func TestWarmRequestIsTheTurnsRequest(t *testing.T) {
 	norm := func(r model.Request, dir string) string {
 		r.Messages = r.Messages[:n]
 		b, _ := json.Marshal(r)
-		return strings.ReplaceAll(string(b), dir, "DIR")
+		quoted, _ := json.Marshal(dir) // as it stands in b
+		return strings.ReplaceAll(string(b), strings.Trim(string(quoted), `"`), "DIR")
 	}
 	if a, b := norm(got, warm.workdir), norm(want, plain.workdir); a != b {
 		t.Fatalf("the warm request differs:\n%s\n%s", a, b)

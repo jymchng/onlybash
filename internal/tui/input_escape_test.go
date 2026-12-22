@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -36,6 +37,9 @@ func readAllN(t *testing.T, r io.Reader, n int, timeout time.Duration) []byte {
 // A mouse sequence split across two writes arrives as one complete escape
 // sequence, never leaking its tail into the input.
 func TestEscapeReaderReassemblesSplitSGR(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("waitReadable does not wait there: the console sends whole events")
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

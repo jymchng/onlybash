@@ -5,6 +5,8 @@ import (
 	"context"
 	"net"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -32,10 +34,10 @@ func TestListenCallAndPlainLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+	if fi, err := os.Stat(dir); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
 		t.Fatalf("socket dir mode = %v, %v", fi.Mode().Perm(), err)
 	}
-	if fi, err := os.Stat(l.Path); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(l.Path); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("socket mode = %v, %v", fi.Mode().Perm(), err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -89,7 +91,8 @@ func TestListenReplacesStaleSocketButNotLiveOne(t *testing.T) {
 }
 
 func TestParseAddress(t *testing.T) {
-	for in, want := range map[string]string{"uds:/tmp/x/s.sock": "/tmp/x/s.sock", "/a/b.sock": "/a/b.sock", "ses_1": "", "uds:rel.sock": ""} {
+	p := filepath.Join(t.TempDir(), "s.sock")
+	for in, want := range map[string]string{"uds:" + p: p, p: p, "ses_1": "", "uds:rel.sock": ""} {
 		got, ok := ParseAddress(in)
 		if got != want || ok != (want != "") {
 			t.Fatalf("ParseAddress(%q) = %q, %v", in, got, ok)

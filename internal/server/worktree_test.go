@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -112,8 +113,8 @@ func TestWorktreesAddedTogether(t *testing.T) {
 }
 
 func TestWorktreeFailureLeavesNoBranch(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores folder permissions")
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("folder permissions do not stop root, or anyone on Windows")
 	}
 	ctx := context.Background()
 	repo := gitRepo(t)

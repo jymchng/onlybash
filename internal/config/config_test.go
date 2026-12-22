@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -181,7 +182,7 @@ func TestSettingsLayersAndEnv(t *testing.T) {
 			t.Fatalf("set %s: %v", kv[0], err)
 		}
 	}
-	if fi, err := os.Stat(filepath.Join(home, SettingsFile)); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(filepath.Join(home, SettingsFile)); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("settings file mode: %v %v", fi, err)
 	}
 	cfg, err := Load()

@@ -1,10 +1,21 @@
 package runtime
 
-import "testing"
+import (
+	"path/filepath"
+	goruntime "runtime"
+	"strings"
+	"testing"
+)
 
 // Claude Code's rule forms match as documented.
 func TestPermissionRuleMatching(t *testing.T) {
-	root := "/proj"
+	native := func(p string) string { // /proj is C:\proj on Windows
+		if goruntime.GOOS == "windows" && strings.HasPrefix(p, "/") {
+			return "C:" + filepath.FromSlash(p)
+		}
+		return p
+	}
+	root := native("/proj")
 	r := &PermissionRules{
 		Allow: []string{"Bash(npm run test:*)", "Bash(git commit *)", "WebFetch(domain:*.example.com)", "mcp__files"},
 		Ask:   []string{"Bash(git push *)"},
@@ -33,14 +44,14 @@ func TestPermissionRuleMatching(t *testing.T) {
 		{"mcp__files__read", "{}", ruleAllow},
 		{"mcp__other__read", "{}", ruleNone},
 	} {
-		if got, rule := r.decide(c.tool, c.detail, root); got != c.want {
+		if got, rule := r.decide(c.tool, native(c.detail), root); got != c.want {
 			t.Errorf("%s %q = %v (%q), want %v", c.tool, c.detail, got, rule, c.want)
 		}
 	}
 	// Unanchored paths match at any depth, as in .gitignore.
 	r = &PermissionRules{Deny: []string{"Read(*.key)", "Read(//etc/passwd)"}}
 	for p, want := range map[string]ruleDecision{"/proj/a/b.key": ruleDeny, "/etc/passwd": ruleDeny, "/proj/a.txt": ruleNone} {
-		if got, _ := r.decide("read", p, root); got != want {
+		if got, _ := r.decide("read", native(p), root); got != want {
 			t.Errorf("read %s = %v, want %v", p, got, want)
 		}
 	}
@@ -64,7 +75,7 @@ func TestAdditionalDirectories(t *testing.T) {
 	root, extra := t.TempDir(), t.TempDir()
 	ws := &Workspace{Workspace: root}
 	cfg := &Config{ExtraDirs: []string{extra}}
-	if p, err := resolveWorkspacePath(ws, cfg, extra+"/notes.md"); err != nil || p != extra+"/notes.md" {
+	if p, err := resolveWorkspacePath(ws, cfg, extra+"/notes.md"); err != nil || p != filepath.Join(extra, "notes.md") {
 		t.Fatalf("extra dir: %q %v", p, err)
 	}
 	if _, err := resolveWorkspacePath(ws, cfg, "/etc/passwd"); err == nil {

@@ -13,6 +13,8 @@ package remote
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +24,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -170,11 +173,40 @@ func controlDir(dir string) string {
 	if len(dir)+1+40+17 <= 100 {
 		return dir
 	}
-	short := filepath.Join(os.TempDir(), fmt.Sprintf("ob-ssh-%d", os.Getuid()))
-	if err := os.MkdirAll(short, 0o700); err == nil && os.Chmod(short, 0o700) == nil {
+	if short := shortDir(); short != "" {
 		return short
 	}
 	return dir
+}
+
+// shortDir is a private folder with a short path, or "". macOS's own
+// temporary folder is too long for a socket, so it is not used there.
+func shortDir() string {
+	tmp := os.TempDir()
+	if len(tmp) > 20 && runtime.GOOS != "windows" {
+		tmp = "/tmp"
+	}
+	short := filepath.Join(tmp, fmt.Sprintf("ob-ssh-%d", os.Getuid()))
+	_ = os.Mkdir(short, 0o700)
+	// Chmod fails on a folder of another user.
+	if fi, err := os.Lstat(short); err != nil || !fi.IsDir() || os.Chmod(short, 0o700) != nil {
+		return ""
+	}
+	return short
+}
+
+// tunnelSock is the socket of a host's tunnel: <dir>/<name>.sock, unless
+// that is too long for a socket.
+func tunnelSock(dir, name string) string {
+	sock := filepath.Join(dir, name+".sock")
+	if len(sock) <= 100 {
+		return sock
+	}
+	if short := shortDir(); short != "" {
+		sum := sha256.Sum256([]byte(sock)) // other homes have hosts of this name too
+		return filepath.Join(short, hex.EncodeToString(sum[:12])+".sock")
+	}
+	return sock
 }
 
 // sshArgs is the options every bootstrap command uses: never prompt, and
@@ -370,7 +402,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	if err != nil {
 		return nil, err
 	}
-	sock := filepath.Join(dir, name+".sock")
+	sock := tunnelSock(dir, name)
 	_ = os.Remove(sock)
 	args := []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ControlMaster=no", "-o", "ControlPath=none",
 		"-o", "ExitOnForwardFailure=yes", "-o", "StreamLocalBindUnlink=yes",

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -42,6 +43,9 @@ type sshFixture struct {
 
 func newSSHFixture(t *testing.T) *sshFixture {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows' ssh has no Unix-socket tunnels or shared connections")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -326,5 +330,27 @@ func TestSSHCloseEndsSharedConnections(t *testing.T) {
 	f.reg.Close()
 	if !strings.Contains(f.sshLog(), "-O exit me@gpu") {
 		t.Fatalf("no -O exit:\n%s", f.sshLog())
+	}
+}
+
+// A socket path that is too long for the system gets a short one, private
+// to the user and different for each home and host.
+func TestTunnelSockLength(t *testing.T) {
+	if got := tunnelSock("/home/me/.onlybash/ssh", "gpu"); runtime.GOOS != "windows" && got != "/home/me/.onlybash/ssh/gpu.sock" {
+		t.Fatal(got)
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("no ssh tunnels there")
+	}
+	long := "/home/" + strings.Repeat("x", 100)
+	a, b, c := tunnelSock(long, "gpu"), tunnelSock(long, "cpu"), tunnelSock(long+"y", "gpu")
+	if len(a) > 100 || a == b || a == c || a != tunnelSock(long, "gpu") {
+		t.Fatal(a, b, c)
+	}
+	if fi, err := os.Stat(filepath.Dir(a)); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatal(fi, err)
+	}
+	if d := controlDir(long); len(d)+1+40+17 > 100 {
+		t.Fatal(d)
 	}
 }

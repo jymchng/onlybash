@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ func TestMain(m *testing.M) {
 // spawned there completes and notifies; with no mirror left the tunnel
 // closes after the idle period.
 func TestSSHHostSpawnNotifyAndIdleClose(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("Windows' ssh has no Unix-socket tunnels or shared connections")
+	}
 	// Before the servers start: cleanups run last-in first-out, so the
 	// stub stays in place until both servers have closed.
 	exe, err := os.Executable()

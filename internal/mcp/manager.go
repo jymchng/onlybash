@@ -44,6 +44,9 @@ type Status struct {
 	ToolLoading string `json:"tool_loading,omitempty"`
 	// ApprovalHash is what an approval of this project server covers.
 	ApprovalHash string `json:"approval_hash,omitempty"`
+	// Unpinned names packages a project server downloads without an exact
+	// version, which an approval does not cover.
+	Unpinned []string `json:"unpinned,omitempty"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -123,6 +126,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source, ApprovalHash: e.ApprovalHash}
+		if e.Scope == ScopeProject {
+			st.Unpinned = e.Config.Unpinned()
+		}
 		if e.Config.OnDemand() {
 			st.ToolLoading = LoadOnDemand
 		}

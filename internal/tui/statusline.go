@@ -5,12 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
+	goruntime "runtime"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // statusLineMsg carries the statusLine command's output.
@@ -40,7 +41,7 @@ func (m model) refreshStatusLine() tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "sh", "-c", command)
+		cmd := shell.Command(ctx, statusShell(), command)
 		cmd.Stdin = bytes.NewReader(input)
 		out, err := cmd.Output()
 		if err != nil && len(out) == 0 {
@@ -89,4 +90,12 @@ var saveStatusLine = func(command string) error {
 	}
 	b, _ := json.Marshal(config.StatusLine{Type: "command", Command: command})
 	return config.SetSetting("statusLine", string(b))
+}
+
+// statusShell runs the status line: sh, or on Windows the bash tool's shell.
+func statusShell() string {
+	if goruntime.GOOS == "windows" {
+		return shell.Path()
+	}
+	return "sh"
 }

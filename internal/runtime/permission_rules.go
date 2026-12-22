@@ -27,6 +27,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"strings"
 )
 
@@ -190,6 +191,13 @@ func pathMatches(spec, p, root string) bool {
 	switch {
 	case strings.HasPrefix(spec, "//"):
 		base, spec = "/", spec[2:]
+		if goruntime.GOOS == "windows" {
+			// //c/Users/x and //C:/Users/x, or any drive without a letter.
+			base = filepath.VolumeName(abs) + `\`
+			if drive, rest, ok := strings.Cut(spec, "/"); ok && len(strings.TrimSuffix(drive, ":")) == 1 {
+				base, spec = drive[:1]+`:\`, rest
+			}
+		}
 	case strings.HasPrefix(spec, "~/"):
 		home, _ := os.UserHomeDir()
 		base, spec = home, spec[2:]
@@ -216,6 +224,9 @@ func pathMatches(spec, p, root string) bool {
 func pathGlob(pattern, rel string) bool {
 	pattern = strings.TrimSuffix(pattern, "/")
 	var b strings.Builder
+	if goruntime.GOOS == "windows" || goruntime.GOOS == "darwin" {
+		b.WriteString("(?i)") // .ENV opens .env there
+	}
 	b.WriteString("^")
 	for i := 0; i < len(pattern); i++ {
 		switch c := pattern[i]; {

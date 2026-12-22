@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"path/filepath"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -909,8 +909,8 @@ func pathWithin(p, dir string) bool {
 	if p == dir {
 		return true
 	}
-	prefix := strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
-	return strings.HasPrefix(p, prefix)
+	rest, ok := strings.CutPrefix(p, dir)
+	return ok && (os.IsPathSeparator(dir[len(dir)-1]) || os.IsPathSeparator(rest[0]))
 }
 
 // AppendEvent records an event, assigning a per-task sequence number when the

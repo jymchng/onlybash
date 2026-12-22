@@ -243,7 +243,8 @@ func TestParseConfigArg(t *testing.T) {
 	if s, err := ParseConfigArg(`{"mcpServers":{"b":{"type":"http","url":"http://h"}}}`, dir); err != nil || s["b"].URL != "http://h" {
 		t.Fatalf("json: %v %v", s, err)
 	}
-	if _, err := ParseConfigArg("/no/such.json", dir); err == nil || !strings.Contains(err.Error(), "MCP config file not found: /no/such.json") {
+	none := filepath.Join(dir, "none.json")
+	if _, err := ParseConfigArg(none, dir); err == nil || !strings.Contains(err.Error(), "MCP config file not found: "+none) {
 		t.Fatalf("missing: %v", err)
 	}
 	if _, err := ParseConfigArg(`{"bad":1}`, dir); err == nil || !strings.Contains(err.Error(), "mcpServers") {

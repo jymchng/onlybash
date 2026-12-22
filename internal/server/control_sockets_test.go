@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -48,7 +49,7 @@ func TestSessionControlSocket(t *testing.T) {
 	}
 	// The model was told its address.
 	reqs, _ := json.Marshal(fake.Requests())
-	if !strings.Contains(string(reqs), "Control socket: uds:"+path) {
+	if !strings.Contains(string(reqs), "Control socket: uds:"+strings.Trim(strconv.Quote(path), `"`)) {
 		t.Fatal("system prompt does not state the control socket")
 	}
 
@@ -119,7 +120,7 @@ func TestSendMessageToSocketAddress(t *testing.T) {
 		t.Fatalf("delivery = %+v", d)
 	}
 	got := waitTask(t, srv, d.TaskID)
-	if !strings.Contains(got.Input, `from="uds:`+ctlsock.PathFor(b.SessionID)+`"`) || !strings.Contains(got.Input, "reply with send_message") {
+	if !strings.Contains(got.Input, "from="+strconv.Quote("uds:"+ctlsock.PathFor(b.SessionID))) || !strings.Contains(got.Input, "reply with send_message") {
 		t.Fatalf("input = %q", got.Input)
 	}
 	if _, err := m.Send(context.Background(), ctlsock.Address(ctlsock.PathFor(b.SessionID)), "self"); err == nil {

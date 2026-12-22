@@ -1,6 +1,7 @@
 package schedule
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -10,8 +11,9 @@ import (
 )
 
 func TestParseAdd(t *testing.T) {
-	in, err := ParseAdd([]string{"--every", "2h", "check", "the deps", "--dir", "sub", "--max-turns=5"}, "/p")
-	want := core.ScheduleRequest{EverySeconds: 7200, Prompt: "check the deps", ProjectDir: "/p/sub", MaxTurns: 5}
+	dir := t.TempDir()
+	in, err := ParseAdd([]string{"--every", "2h", "check", "the deps", "--dir", "sub", "--max-turns=5"}, dir)
+	want := core.ScheduleRequest{EverySeconds: 7200, Prompt: "check the deps", ProjectDir: filepath.Join(dir, "sub"), MaxTurns: 5}
 	if err != nil || !reflect.DeepEqual(in, want) {
 		t.Fatalf("%+v %v", in, err)
 	}

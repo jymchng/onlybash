@@ -100,7 +100,7 @@ const sandboxOn = `{"sandbox":{"mode":"workspace-write"}}`
 // A whole run under the sandbox, in bypass mode and with --bare: neither
 // turns it off. S60-9: write, edit and read follow the policy too.
 func TestSandboxedRun(t *testing.T) {
-	outside := t.TempDir()
+	outside := filepath.ToSlash(t.TempDir())
 	settings := `{"sandbox":{"mode":"workspace-write","filesystem":{"denyWrite":["` + outside + `"]}}}`
 	task, project, results := sandboxRun(t, settings, sandbox.HelperCommand(),
 		func(_ *core.Agent, task *core.Task) { task.Metadata["bare"] = "true" },
@@ -198,7 +198,7 @@ func TestSandboxFailsClosed(t *testing.T) {
 // confined, created or refused.
 func TestSandboxAbsentChangesNothing(t *testing.T) {
 	for _, settings := range []string{`{}`, `{"sandbox":{"enabled":true}}`, `{"sandbox":{"mode":"off"}}`} {
-		outside := t.TempDir()
+		outside := filepath.ToSlash(t.TempDir())
 		task, project, results := sandboxRun(t, settings, nil, nil, bash("echo x > '"+outside+"/new' && echo x > .git/hooks/h"))
 		if task.State != core.TaskCompleted {
 			t.Fatalf("%s: %s %s", settings, task.State, task.Error)

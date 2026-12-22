@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -57,7 +58,7 @@ func TestRemoteAddTestLogin(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(home, "auth.json")); !strings.Contains(string(b), `"remote:box"`) {
 		t.Fatalf("auth.json: %s", b)
 	}
-	if fi, _ := os.Stat(filepath.Join(home, "auth.json")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(home, "auth.json")); goruntime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("auth.json mode %v", fi.Mode())
 	}
 	out.Reset()

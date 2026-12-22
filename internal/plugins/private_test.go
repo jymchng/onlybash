@@ -26,7 +26,8 @@ func bareRepo(t *testing.T) (root string) {
 func gitHome(t *testing.T, config string) {
 	t.Helper()
 	home := t.TempDir()
-	write(t, home, map[string]string{".gitconfig": config})
+	// The empty helper drops the system's: macOS's keychain would ask.
+	write(t, home, map[string]string{".gitconfig": "[credential]\n helper =\n" + config})
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
