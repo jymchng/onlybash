@@ -214,6 +214,8 @@ func TestDelegationRequestSpawnsSessionAndResponds(t *testing.T) {
 	if acc := toA.ofType(core.MsgDelegationResponse); len(acc) != 1 || acc[0].CorrelationID != reqs[0].MessageID {
 		t.Fatalf("delegation responses %+v", acc)
 	}
+	// The watcher is a subscriber of its own: A may have been told first.
+	waitFor(t, "the completion", func() bool { return len(toA.ofType(core.MsgTaskCompleted)) > 0 })
 	done := toA.ofType(core.MsgTaskCompleted)
 	if len(done) != 1 || done[0].CorrelationID != reqs[0].MessageID || done[0].Auth == nil {
 		t.Fatalf("completions %+v", done)

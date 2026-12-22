@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -414,5 +416,46 @@ func writeSettings(t *testing.T, dir, body string) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A message sent while the snapshot before a turn is being taken joins that
+// turn: with git held up, the session says a turn is running.
+func TestMessageDuringSnapshot(t *testing.T) {
+	if goruntime.GOOS == "windows" {
+		t.Skip("the slow git is a shell script")
+	}
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	reached, gate := filepath.Join(bin, "reached"), filepath.Join(bin, "gate")
+	slow := filepath.Join(bin, "slow")
+	script := fmt.Sprintf("#!/bin/sh\nif [ -e '%s' ]; then : > '%s'; while [ ! -e '%s' ]; do sleep 0.01; done; fi\nexec '%s' \"$@\"\n", slow, reached, gate, real)
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	r := newRewindRig(t, "true", "true")
+	ses := r.turn("", "one").SessionID
+	if err := os.WriteFile(slow, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := r.start(ses, "two", nil)
+	eventually(t, "the snapshot", func() bool { _, err := os.Stat(reached); return err == nil })
+	joined := false
+	for end := time.Now().Add(2 * time.Second); !joined && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		joined = r.srv.shells.PostUserMessage(ses, runtime.UserMessage{ID: "m1", Text: "also this"})
+	}
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, r.srv, id)
+	if !joined {
+		t.Fatal("no turn was running while the snapshot was taken")
+	}
+	if r.srv.shells.PostUserMessage(ses, runtime.UserMessage{Text: "late"}) {
+		t.Fatal("an ended turn takes messages")
 	}
 }

@@ -157,8 +157,9 @@ func addWorktree(ctx context.Context, dir, name string) (*worktree, error) {
 		return nil, firstErr
 	}
 	wt.Dir = wt.Path
-	if rel, err := filepath.Rel(top, dir); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
-		wt.Dir = filepath.Join(wt.Path, rel)
+	// Git's own answer: dir may reach the repository through a link.
+	if rel, err := git(ctx, dir, "rev-parse", "--show-prefix"); err == nil && rel != "" {
+		wt.Dir = filepath.Join(wt.Path, filepath.FromSlash(rel))
 	}
 	return wt, nil
 }

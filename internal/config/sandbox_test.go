@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -124,6 +125,9 @@ func TestSandboxManaged(t *testing.T) {
 		if err != nil || s.ModeName() != tc.mode || s.Backend != tc.backend || s.ProtectGit != tc.git {
 			t.Errorf("%s: %+v %v", name, s, err)
 		}
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the paths below have no drive letter")
 	}
 	sandboxFiles(t, `{"sandbox":{"mode":"workspace-write","filesystem":{"allowWrite":["/a"],"denyRead":["/b"]}}}`, "",
 		`{"sandbox":{"mode":"workspace-write","filesystem":{"allowWrite":["/c"],"denyRead":["/d"]}}}`)

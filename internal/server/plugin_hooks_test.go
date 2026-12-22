@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -98,8 +99,8 @@ func TestPluginAgents(t *testing.T) {
 // Sandboxed commands cannot change an installed plugin or its approval, not
 // even where the settings make the folder around them writable.
 func TestSandboxedCommandsCannotWritePlugins(t *testing.T) {
-	outside := t.TempDir()
-	settings := `{"sandbox":{"mode":"workspace-write","filesystem":{"allowWrite":["` + filepath.Dir(outside) + `"]}}}`
+	outside := filepath.ToSlash(t.TempDir())
+	settings := `{"sandbox":{"mode":"workspace-write","filesystem":{"allowWrite":["` + path.Dir(outside) + `"]}}}`
 	var root, before string
 	in := func(cmd string) model.ToolCall { return bash(`cd "$(cat '` + outside + `/where')" && ` + cmd) }
 	task, _, results := sandboxRun(t, settings, sandbox.HelperCommand(),

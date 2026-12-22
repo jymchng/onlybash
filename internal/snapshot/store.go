@@ -475,7 +475,8 @@ func lookBorrowed(objects string, old borrowed) borrowed {
 		if len(e.Name()) != 2 {
 			continue
 		}
-		fi, err := e.Info()
+		// Not e.Info(): Windows lists folders with times that lag behind.
+		fi, err := os.Stat(filepath.Join(objects, e.Name()))
 		if err != nil {
 			continue
 		}

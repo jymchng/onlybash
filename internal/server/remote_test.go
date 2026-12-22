@@ -514,7 +514,7 @@ func TestRemoteSpawnRefusals(t *testing.T) {
 	if _, err := p.sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "p", Host: "badtoken", Workspace: &runtime.SpawnWorkspace{Dir: t.TempDir()}}); err == nil || !strings.Contains(err.Error(), "unauthorized") {
 		t.Fatalf("bad token: %v", err)
 	}
-	if _, err := p.sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "p", Host: "box", Workspace: &runtime.SpawnWorkspace{Dir: "/no/such/dir"}}); err == nil || !strings.Contains(err.Error(), "does not exist") {
+	if _, err := p.sp.Spawn(ctx, runtime.SpawnRequest{Prompt: "p", Host: "box", Workspace: &runtime.SpawnWorkspace{Dir: filepath.Join(t.TempDir(), "none")}}); err == nil || !strings.Contains(err.Error(), "does not exist") {
 		t.Fatalf("missing dir: %v", err)
 	}
 	t.Setenv("ONLYBASH_REFUSE_REMOTE_SPAWN", "1")

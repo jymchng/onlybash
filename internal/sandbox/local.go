@@ -8,9 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/shell"
 )
 
 // Defaults applied by the local executor when the request does not specify a
@@ -60,7 +63,7 @@ func NewLocal(p Policy) *Local {
 // Name identifies the backend.
 func (l *Local) Name() string { return "local" }
 
-// Exec runs req.Command through /bin/sh -c inside the workspace.
+// Exec runs req.Command through the shell (shell.Path) inside the workspace.
 func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -92,7 +95,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(runCtx, shellPath, shellArg(), req.Command)
+	cmd := shell.Command(runCtx, shell.Path(), req.Command)
 	cmd.Dir = dir
 	cmd.Env = l.buildEnv(req.Env)
 	cmd.Stdin = strings.NewReader(req.Stdin)
@@ -279,6 +282,24 @@ func (l *Local) resolveDir(dir string) (string, error) {
 	return resolved, nil
 }
 
+// systemEnv are the variables Windows programs need to start and to find the
+// user's folders. None holds a secret.
+var systemEnv = func() []string {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	return []string{"SystemRoot", "SystemDrive", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "USERNAME",
+		"HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)"}
+}()
+
+// envKey is name as looked up: Windows names ignore case ("Path").
+func envKey(name string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToUpper(name)
+	}
+	return name
+}
+
 // buildEnv returns the allow-listed environment plus a sane PATH.
 func (l *Local) buildEnv(reqEnv map[string]string) []string {
 	host := make(map[string]string)
@@ -287,17 +308,22 @@ func (l *Local) buildEnv(reqEnv map[string]string) []string {
 		if !ok {
 			continue
 		}
-		host[name] = value
+		host[envKey(name)] = value
 	}
 	// Request overrides only apply to allow-listed names.
 	for name, value := range reqEnv {
 		if l.env[name] {
-			host[name] = value
+			host[envKey(name)] = value
 		}
 	}
 	out := make([]string, 0, len(l.env)+1)
 	for name := range l.env {
-		if value, ok := host[name]; ok && name != "PATH" {
+		if value, ok := host[envKey(name)]; ok && name != "PATH" {
+			out = append(out, name+"="+value)
+		}
+	}
+	for _, name := range systemEnv {
+		if value, ok := host[envKey(name)]; ok && !l.env[name] {
 			out = append(out, name+"="+value)
 		}
 	}

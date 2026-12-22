@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // Workspace is the per-session file layout. Everything the model may touch
@@ -157,7 +159,7 @@ func safeSegment(name string) bool {
 // resolveInside joins rel onto root and verifies the result stays inside root,
 // following symlinks of the longest existing prefix.
 func resolveInside(root, rel string) (string, error) {
-	if filepath.IsAbs(rel) {
+	if sandbox.Rooted(rel) {
 		return "", fmt.Errorf("path %q must be relative to the workspace", rel)
 	}
 	joined := filepath.Join(root, rel)

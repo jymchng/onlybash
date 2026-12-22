@@ -24,6 +24,8 @@ func TestProjectMemorySettingsAndScopes(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, notes, err := ProjectMemory(sub)
+	project, _ = filepath.EvalSymlinks(project) // files are named by their real path
+	sub, _ = filepath.EvalSymlinks(sub)
 	if err != nil || notes == nil {
 		t.Fatalf("ProjectMemory: notes=%v err=%v", notes, err)
 	}

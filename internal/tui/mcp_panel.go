@@ -311,6 +311,9 @@ func (m model) renderMCPPage(s mcp.Status, width int) string {
 		rows = append(rows, [2]string{"Server", s.Server})
 	}
 	rows = append(rows, [2]string{"Capabilities", text})
+	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
+		rows = append(rows, [2]string{"Warning", previewOneLine(note)})
+	}
 	if s.Error != "" {
 		rows = append(rows, [2]string{"Error", st.red.Render(previewOneLine(s.Error))})
 	}

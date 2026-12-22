@@ -29,6 +29,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -107,7 +108,14 @@ func Dir() string {
 	if d := os.Getenv("XDG_RUNTIME_DIR"); d != "" {
 		return filepath.Join(d, "onlybash")
 	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("onlybash-socks-%d", os.Getuid()))
+	name := fmt.Sprintf("onlybash-socks-%d", os.Getuid())
+	dir := filepath.Join(os.TempDir(), name)
+	// A socket path stops at 103 characters on macOS, whose temporary folder
+	// is long; "/ses_….sock" takes 34.
+	if len(dir) > 69 && runtime.GOOS != "windows" {
+		return filepath.Join("/tmp", name)
+	}
+	return dir
 }
 
 // PathFor is the socket path of a session.

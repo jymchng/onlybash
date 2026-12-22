@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func TestControlKeyStableAndPrivate(t *testing.T) {
 	if k1 != k2 {
 		t.Fatal("key changed between calls")
 	}
-	if fi, _ := os.Stat(m.KeyPath()); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(m.KeyPath()); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
 }

@@ -81,13 +81,14 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 		// What is approved is printed, and nothing else gets approved.
-		shown := ""
+		shown, unpinned := "", ""
 		if entries, err := config.MCPEntries(wd); err == nil && args[0] == "approve" {
 			for _, e := range entries {
 				if e.Name == args[1] && e.Scope == mcp.ScopeProject {
 					cfg, _ := json.MarshalIndent(e.Config, "  ", "  ")
 					fmt.Fprintf(stdout, "  %s\n", cfg)
 					shown = e.ApprovalHash
+					unpinned = mcp.UnpinnedNote(e.Config.Unpinned())
 				}
 			}
 		}
@@ -97,6 +98,9 @@ func runMCP(args []string, stdout, stderr io.Writer) int {
 		}
 		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[args[0]]
 		fmt.Fprintf(stdout, "%s project MCP server %q for %s\n", verb, args[1], wd)
+		if unpinned != "" {
+			fmt.Fprintln(stderr, "warning:", unpinned)
+		}
 		return exitOK
 	case "login":
 		if len(args) < 2 {
@@ -204,6 +208,9 @@ func mcpGet(wd, name string, stdout, stderr io.Writer) int {
 		for _, s := range st {
 			if s.Name == name {
 				fmt.Fprintf(stdout, "  Status: %s\n", describeState(s))
+				if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
+					fmt.Fprintf(stdout, "  Warning: %s\n", note)
+				}
 				for _, t := range s.Tools {
 					fmt.Fprintf(stdout, "    %s\n", mcp.ToolName(name, t))
 				}

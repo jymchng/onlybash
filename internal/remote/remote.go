@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/auth"
@@ -383,6 +384,9 @@ func classify(err error) (string, string) {
 	return StatusUnreachable, netReason(err)
 }
 
+// wsaRefused is Windows' "connection refused", which it words at length.
+const wsaRefused = syscall.Errno(10061)
+
 // netReason is the short cause of a failed connection: "connection
 // refused", "no such host", "timed out"; the full error otherwise.
 func netReason(err error) string {
@@ -393,6 +397,9 @@ func netReason(err error) string {
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
 		return "timed out"
+	}
+	if errors.Is(err, wsaRefused) {
+		return "connection refused"
 	}
 	var sc *os.SyscallError
 	if errors.As(err, &sc) {
