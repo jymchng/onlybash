@@ -487,3 +487,43 @@ func TestRunPermissionModeDowngradesAndBare(t *testing.T) {
 		t.Fatalf("auto task under disableAutoMode = %q, want manual", got)
 	}
 }
+
+// S62-10: a forgotten session leaves no shell behind, and stops no other
+// session's.
+func TestForgetSessionKillsItsShells(t *testing.T) {
+	background := model.FakeTurn{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 60","run_in_background":true}`}}}
+	srv, exec := executorHarness(t, []model.FakeTurn{background, {Text: "ok"}, background, {Text: "ok"}})
+	ctx := context.Background()
+	_, kept := seedAgentAndTask(t, srv, "keep")
+	run := func(id string) runtime.ShellInfo {
+		t.Helper()
+		if err := exec.Run(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		got := waitTask(t, srv, id)
+		shells := srv.shells.List(got.SessionID)
+		if got.State != core.TaskCompleted || len(shells) != 1 {
+			t.Fatalf("%s %s: shells %+v", got.State, got.Error, shells)
+		}
+		return shells[0]
+	}
+	other := run(kept.ID)
+	forgotten := *kept
+	forgotten.ID, forgotten.SessionID, forgotten.Version = "tsk_forget", "", 1
+	forgotten.State = core.TaskAccepted
+	forgotten.Metadata = map[string]string{"no_session_persistence": "true"}
+	if err := srv.Store.CreateTask(ctx, &forgotten); err != nil {
+		t.Fatal(err)
+	}
+	mine := run(forgotten.ID)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if sh, _ := srv.shells.Get(mine.ID); sh.State == runtime.ShellKilled {
+			break
+		} else if time.Now().After(deadline) {
+			t.Fatalf("the forgotten session's shell is %s", sh.State)
+		}
+	}
+	if sh, _ := srv.shells.Get(other.ID); sh.State != runtime.ShellRunning {
+		t.Fatalf("another session's shell is %s", sh.State)
+	}
+}

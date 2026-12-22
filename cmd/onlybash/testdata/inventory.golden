@@ -84,6 +84,7 @@ settings:
   goalFlow.models{}
   goalFlow.models{}.
   goalFlow.skipClarify
+  instructionIndex
   logFormat
   logLevel
   maxOutputTokens

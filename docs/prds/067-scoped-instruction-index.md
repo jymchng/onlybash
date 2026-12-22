@@ -1,6 +1,6 @@
 # PRD-067: Scoped instruction index
 
-Status: proposed · Wave: 4 · Depends on: 044 (cache-stable prompt), 050 (file listing) · Enables: —
+Status: implemented · Wave: 4 · Depends on: 044 (cache-stable prompt), 050 (file listing) · Enables: —
 
 Rests on the [Qoder study](../../research/qoder/README.md) (rules the model
 picks by description), compared with the path-triggered rules in the
@@ -210,3 +210,35 @@ One PR: move the two helpers without changing behaviour, add the index, then
 `/memory` and documentation ("Project memory" in `docs/configuration.md`).
 Check a sample of real tasks in a monorepo before release, and record whether
 the model read the right files; that decides the first item under Later.
+
+
+## Implementation notes
+
+Shipped as designed: `internal/frontmatter` (moved from skills),
+`internal/filelist` (moved from the TUI), `internal/memory/index.go`,
+`Config.MemoryIndex`, the `instructionIndex` setting and `/memory`.
+`BenchmarkInstructionIndex`: about 6 ms per run on 10,000 files.
+
+Deviations:
+
+- `config.InstructionIndex` is a function beside `ProjectMemory`, which keeps
+  its signature. The remembered results live in a `memory.Indexer` owned by
+  the server (or the TUI), not in package state.
+- Nested files under a folder whose name starts with a dot are left out, also
+  when git lists them. The walk skips those folders, and they hold tools'
+  copies of the project (`.claude/worktrees`).
+- The `vendor`, `node_modules` and `third_party` exclusion applies to nested
+  files, not to the names of folders inside a rules folder.
+- A run that works in a folder of its own (`run --local`,
+  `projectWorkspace: false`) is told which directory the paths start from.
+- The command in the last line names the kinds of files that are missing, and
+  includes untracked ones: `git ls-files -co --exclude-standard '*AGENTS.md'`.
+- Identical rule files in one directory's rules folders give one line too
+  (`.claude/rules` linked to `.onlybash/rules`). Paths over 512 bytes are left
+  out. Files longer than the 4 KiB read count as the same only when they are
+  links to one file.
+- The frontmatter parser also accepts a list that is not indented, as YAML
+  does. This applies to `allowed-tools` in skills as well.
+- The `@` file index now also runs git with `core.fsmonitor=false`.
+
+Not done: the check on real tasks in a monorepo before release (see Rollout).

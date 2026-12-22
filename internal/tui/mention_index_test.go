@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/filelist"
 )
 
 func writeTree(t *testing.T, root string, files ...string) {
@@ -50,7 +52,7 @@ func TestWorkspaceFilesWalkIgnores(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, "a/keep.go", "a/drop.tmp", "a/keep.tmp", "logs/x/y.txt", "deep/x/gen/z.go", "deep/x/real.go")
 	_ = os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*.tmp\n!keep.tmp\nlogs/\ndeep/**/gen/\n"), 0o644)
-	got := strings.Join(walkFiles(dir, 100), ",")
+	got := strings.Join(filelist.Walk(t.Context(), dir, 100, 0), ",")
 	if !strings.Contains(got, "a/keep.go") || !strings.Contains(got, "a/keep.tmp") || !strings.Contains(got, "deep/x/real.go") {
 		t.Fatalf("kept files missing: %s", got)
 	}

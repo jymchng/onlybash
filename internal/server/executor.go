@@ -37,6 +37,9 @@ type Executor struct {
 	mu         sync.Mutex
 	inflight   map[string]context.CancelFunc
 	engineOpts runtime.Options
+	// checked holds the sessions already searched for tool calls a crash
+	// interrupted (PRD-062).
+	checked map[string]bool
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -297,6 +300,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if err != nil {
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
+		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer)
+		if err != nil {
+			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
+		}
 	}
 	if !bare {
 		applyPermissionSettings(&cfg)
@@ -333,6 +340,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
 	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	if depth == 0 {
+		e.noteInterrupted(ctx, session, task.ID)
+	}
 	result, err := engine.Run(runCtx, cfg)
 	switch {
 	case err == nil:
@@ -645,9 +655,17 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 }
 
 // forgetSession deletes a session record and its folder (transcript,
-// scratch workspace, memory), so it can't be listed or resumed.
+// scratch workspace, memory), so it can't be listed or resumed. Its running
+// shells are stopped first: nothing could address them afterwards.
 func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	ctx = context.WithoutCancel(ctx)
+	if e.srv.shells != nil && sess.ID != "" { // List("") is every session's
+		for _, sh := range e.srv.shells.List(sess.ID) {
+			if sh.State == runtime.ShellRunning {
+				e.srv.shells.Kill(sh.ID)
+			}
+		}
+	}
 	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil {
 		slog.Warn("forget session", "session_id", sess.ID, "err", err)
 	}
@@ -761,6 +779,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
+	// Compare with the event log while the transcript still has its calls.
+	e.noteInterrupted(ctx, session, "")
 	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
 	if err := tr.Load(); err != nil {
 		return nil, err

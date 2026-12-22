@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -27,10 +28,12 @@ type extensions struct {
 	// daemon sets it: there the client is the user on the same machine. A
 	// shared server must not read paths its callers name.
 	localProjects bool
+	// indexer finds projects' scoped instruction files (PRD-067).
+	indexer *memory.Indexer
 }
 
 func newExtensions(version string, localProjects bool) *extensions {
-	return &extensions{mcp: &mcp.Manager{ClientVersion: version}, localProjects: localProjects}
+	return &extensions{mcp: &mcp.Manager{ClientVersion: version}, localProjects: localProjects, indexer: memory.NewIndexer()}
 }
 
 // projectDir validates a client-supplied project directory.
