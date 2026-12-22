@@ -18,7 +18,9 @@ import (
 )
 
 type memorySheet struct {
-	files         []memory.File
+	files         []memory.File  // loaded files, notes, then indexed files
+	indexed       []memory.Entry // the last len(indexed) files
+	shown         int            // how many of indexed the model sees
 	notes         *memory.Notes
 	selected      int // 1-based file row, followed by the optional folder action
 	toggleFocused bool
@@ -48,6 +50,17 @@ func (m *model) openMemory() {
 	}
 	if notes != nil {
 		p.files = append(p.files, notes.File())
+	}
+	if m.indexer == nil {
+		m.indexer = memory.NewIndexer()
+	}
+	index, err := config.InstructionIndex(context.Background(), dir, m.indexer)
+	if err != nil && p.problem == "" {
+		p.problem = err.Error()
+	}
+	p.indexed, p.shown = index.Entries, index.Shown(memory.MaxIndexBytes)
+	for _, e := range p.indexed {
+		p.files = append(p.files, e.File)
 	}
 	m.memoryPanel = p
 }
@@ -212,6 +225,19 @@ func (m model) renderMemorySheet(width int) string {
 			continue
 		}
 		f := p.files[i]
+		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
+			e := p.indexed[k]
+			if k == 0 || i == start {
+				b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
+			}
+			row(i+1, stripANSI(e.Path))
+			detail := e.Scope
+			if k >= p.shown {
+				detail += " · not shown to the model"
+			}
+			b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
+			continue
+		}
 		row(i+1, f.Scope+" · "+stripANSI(filepath.Base(f.Name)))
 		b.WriteString("    " + st.dim.Render(truncate(stripANSI(f.Path()), max(1, width-4))) + "\n")
 	}

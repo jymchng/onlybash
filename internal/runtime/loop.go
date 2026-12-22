@@ -173,6 +173,8 @@ type runState struct {
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
+	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
+	reasoningOff bool
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
 }
@@ -237,12 +239,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
-	if len(cfg.MemoryFiles) > 0 {
+	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
+		index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), ws.Workspace)
 		if cfg.AutoMemory != nil {
 			limit -= min(limit/4, memory.MaxNotesBytes+256)
 		}
-		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit)
+		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit-len(index)) + index
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
@@ -417,6 +420,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp == nil {
 			resp = &model.Response{}
 		}
+		if resp.ReasoningOff > 0 && !st.reasoningOff {
+			st.reasoningOff = true
+			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
+		}
 
 		if err := st.meter.Add(resp.Usage, cfg.Pricing, now()); err != nil {
 			e.failRun(st, err, "budget_exceeded")
@@ -451,6 +458,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Role:      model.RoleAssistant,
 			Content:   text,
 			ToolCalls: resp.Message.ToolCalls,
+			Reasoning: resp.Message.Reasoning,
 			Timestamp: now(),
 		}
 		tr.Append(assistant)
@@ -1076,6 +1084,11 @@ func resultSummary(tool string, out toolResult) string {
 			return "Read " + f
 		}
 		return "Successfully loaded skill"
+	case mcpToolName:
+		if n, ok := out.Data["count"].(int); ok {
+			return fmt.Sprintf("Listed %d %s", n, pluralWord(n, "tool", "tools"))
+		}
+		return "Read the tool's schema"
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		// As Claude Code: the tool's own output, first line.
@@ -1187,6 +1200,11 @@ func commandPreview(tool, rawArgs string) string {
 	}
 	if strings.HasPrefix(tool, "mcp__") {
 		return argsPreview(args)
+	}
+	if tool == mcpToolName {
+		server, _ := args["server"].(string)
+		name, _ := args["tool"].(string)
+		return firstLine(strings.TrimSpace(server+" "+name), 400)
 	}
 	if tool == "skill" {
 		if n, _ := args["name"].(string); n != "" {
@@ -1414,14 +1432,22 @@ func humanBytes(n int) string {
 // runToolCall runs one tool call: tool.start, the tool, tool.end. It
 // returns the result and its transcript payload.
 func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState, call model.ToolCall) (toolResult, string) {
-	e.emit(cfg, "tool.start", map[string]any{
+	// From here on call is the tool that runs: a call through mcp has become
+	// mcp__server__tool with the inner arguments (PRD-068). The transcript
+	// keeps the call as the model wrote it.
+	call, via := st.tools.resolveMCP(call)
+	startData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
 		"name":         call.Name,
 		"command":      commandPreview(call.Name, call.Arguments),
 		"arguments":    call.Arguments,
 		"turn":         st.turn,
-	})
+	}
+	if via != "" {
+		startData["via"] = via
+	}
+	e.emit(cfg, "tool.start", startData)
 	toolStart := e.now(cfg)
 	out := st.tools.dispatch(ctx, call)
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
@@ -1438,6 +1464,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		// A short, line-numbered preview powers the reference's ⎿ block
 		// under Write/Edit results. Bounded so the event stays small.
 		"preview": resultPreview(call.Name, call.Arguments, out),
+	}
+	if via != "" {
+		endData["via"] = via
 	}
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v

@@ -467,3 +467,62 @@ func TestAgentRetention(t *testing.T) {
 		t.Fatalf("Check(-2) = %v, want an agentRetentionDays error", errs)
 	}
 }
+
+// S55-9: a provider's reasoning block merges field by field, and set but
+// empty fields clear the lower layer's.
+func TestReasoningSettingsMerge(t *testing.T) {
+	builtin := BuiltinSettings().Providers["deepseek"].Reasoning
+	if builtin == nil || builtin.Replay != "reasoning_content" || len(builtin.Efforts) != 3 || builtin.Off["thinking"] == nil {
+		t.Fatalf("deepseek default %+v", builtin)
+	}
+	for _, c := range []struct {
+		name, file string
+		replay     string
+		efforts    int
+		off        int
+	}{
+		{"untouched", `{"providers":{"deepseek":{"model":"m"}}}`, "reasoning_content", 3, 1},
+		{"replay only", `{"providers":{"deepseek":{"reasoning":{"replay":"none"}}}}`, "none", 3, 1},
+		{"efforts only", `{"providers":{"deepseek":{"reasoning":{"efforts":["low"]}}}}`, "reasoning_content", 1, 1},
+		{"cleared", `{"providers":{"deepseek":{"reasoning":{"efforts":[],"off":{}}}}}`, "reasoning_content", 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var o Settings
+			if err := decodeSettings([]byte(c.file), &o); err != nil {
+				t.Fatal(err)
+			}
+			s := BuiltinSettings()
+			s.merge(&o)
+			pc, err := (&Config{settings: s}).ProviderConfigFor("deepseek", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r := pc.Reasoning; string(r.Replay) != c.replay || len(r.Efforts) != c.efforts || len(r.Off) != c.off {
+				t.Fatalf("got %+v", r)
+			}
+		})
+	}
+}
+
+func TestReasoningSettingsCheck(t *testing.T) {
+	for _, c := range []struct{ file, want string }{
+		{`{"deepseek":{"reasoning":{"replay":"reasoning_content","efforts":["max"]}}}`, ""},
+		{`{"anthropic":{"reasoning":{"replay":"thinking"}}}`, ""},
+		{`{"claude":{"reasoning":{"replay":"none"}}}`, ""},
+		{`{"x":{"api":"openai","reasoning":{"replay":"thinking"}}}`, "providers.x.reasoning.replay"},
+		{`{"anthropic":{"reasoning":{"replay":"reasoning_content"}}}`, "providers.anthropic.reasoning.replay"},
+		{`{"chatgpt":{"reasoning":{"replay":"reasoning_content"}}}`, "providers.chatgpt.reasoning.replay"},
+		{`{"deepseek":{"reasoning":{"replay":"always"}}}`, "providers.deepseek.reasoning.replay"},
+		{`{"deepseek":{"reasoning":{"efforts":["huge"]}}}`, "providers.deepseek.reasoning.efforts"},
+		{`{"deepseek":{"reasoning":{"efforts":[""]}}}`, "providers.deepseek.reasoning.efforts"},
+	} {
+		var s Settings
+		if err := decodeSettings([]byte(`{"providers":`+c.file+`}`), &s); err != nil {
+			t.Fatal(err)
+		}
+		errs := s.Check()
+		if c.want == "" && len(errs) > 0 || c.want != "" && (len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), c.want+":")) {
+			t.Errorf("%s: %v, want %q", c.file, errs, c.want)
+		}
+	}
+}

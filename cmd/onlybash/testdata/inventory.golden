@@ -84,6 +84,7 @@ settings:
   goalFlow.models{}
   goalFlow.models{}.
   goalFlow.skipClarify
+  instructionIndex
   logFormat
   logLevel
   maxOutputTokens
@@ -103,6 +104,7 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
+  mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
   mode
@@ -159,6 +161,11 @@ settings:
   providers{}..models[]
   providers{}..models[].
   providers{}..promptCache
+  providers{}..reasoning.efforts[]
+  providers{}..reasoning.efforts[].
+  providers{}..reasoning.off{}
+  providers{}..reasoning.off{}.
+  providers{}..reasoning.replay
   providers{}..title
   remoteHosts{}
   remoteHosts{}..allowSpawn

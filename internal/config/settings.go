@@ -125,6 +125,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -233,6 +236,8 @@ type ProviderSettings struct {
 	// (default: by API and host), "cache_control" (Anthropic-style
 	// breakpoints), "key" (prompt_cache_key) or "off".
 	PromptCache string `json:"promptCache,omitempty"`
+	// Reasoning is how the model's reasoning is kept and sent back.
+	Reasoning *ReasoningSettings `json:"reasoning,omitempty"`
 	// Model is the provider's default model.
 	Model string `json:"model,omitempty"`
 	// Models is the list /model offers when discovery is off or fails.
@@ -252,6 +257,20 @@ type ProviderSettings struct {
 	Disabled bool `json:"disabled,omitempty"`
 	// Comment is ignored; it documents the entry.
 	Comment Comment `json:"$comment,omitempty"`
+}
+
+// ReasoningSettings is a provider's "reasoning" block (PRD-055). Layers
+// merge it field by field; a field that is set replaces the lower one whole,
+// so "efforts": [] and "off": {} clear theirs.
+type ReasoningSettings struct {
+	// Replay is what the provider needs back: "none" (default),
+	// "reasoning_content" (api openai) or "thinking" (api anthropic).
+	Replay string `json:"replay,omitempty"`
+	// Efforts are the effort levels the provider takes unchanged.
+	Efforts []string `json:"efforts,omitempty"`
+	// Off holds the request fields that turn thinking off for one request,
+	// used when an earlier reply has no reasoning to send back.
+	Off map[string]any `json:"off,omitempty"`
 }
 
 // PriceSettings is one model's price in USD per million tokens.
@@ -471,6 +490,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}
@@ -540,6 +562,20 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
 		str(&cur.Model, p.Model)
+		if r := p.Reasoning; r != nil {
+			next := ReasoningSettings{}
+			if cur.Reasoning != nil {
+				next = *cur.Reasoning
+			}
+			str(&next.Replay, r.Replay)
+			if r.Efforts != nil {
+				next.Efforts = r.Efforts
+			}
+			if r.Off != nil {
+				next.Off = r.Off
+			}
+			cur.Reasoning = &next
+		}
 		if len(p.APIKeyEnv) > 0 {
 			cur.APIKeyEnv = p.APIKeyEnv
 		}

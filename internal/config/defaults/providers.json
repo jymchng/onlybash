@@ -38,7 +38,11 @@
     },
     "deepseek": {
       "title": "DeepSeek", "api": "openai",
-      "baseUrl": "https://api.deepseek.com/v1", "apiKeyEnv": ["DEEPSEEK_API_KEY"], "discoverModels": true
+      "baseUrl": "https://api.deepseek.com/v1", "apiKeyEnv": ["DEEPSEEK_API_KEY"], "discoverModels": true,
+      "reasoning": {
+        "replay": "reasoning_content", "efforts": ["low", "high", "max"],
+        "off": {"thinking": {"type": "disabled"}}
+      }
     },
     "groq": {
       "title": "Groq", "api": "openai",

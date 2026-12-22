@@ -113,6 +113,8 @@ type toolRegistry struct {
 	// schemaLen caches each registered schema's JSON-encoded byte size, so
 	// context accounting never re-marshals tools per turn.
 	schemaLen map[string]int
+	// onDemand are the tools behind mcp (PRD-068), nil without any.
+	onDemand *onDemandTools
 }
 
 func newToolRegistry() *toolRegistry {
@@ -166,14 +168,14 @@ func (r *toolRegistry) has(name string) bool {
 
 // schemas returns tool schemas in registration order.
 // schemaBytes returns the total JSON-encoded bytes of built-in and MCP tool
-// schemas (names beginning "mcp__"), cached from registration.
+// schemas (mcp and names beginning "mcp__"), cached from registration.
 func (r *toolRegistry) schemaBytes() (tools, mcpTools int) {
 	for _, name := range r.order {
 		if _, ok := r.tools[name]; !ok {
 			continue
 		}
 		n := r.schemaLen[name]
-		if strings.HasPrefix(name, "mcp__") {
+		if name == mcpToolName || strings.HasPrefix(name, "mcp__") {
 			mcpTools += n
 		} else {
 			tools += n
@@ -196,6 +198,9 @@ func (r *toolRegistry) schemas() []model.ToolSchema {
 // error results; only a cancelled context short-circuits as an error.
 func (r *toolRegistry) dispatch(ctx context.Context, call model.ToolCall) toolResult {
 	t, ok := r.tools[call.Name]
+	if !ok {
+		t, ok = r.deferred(call.Name)
+	}
 	if !ok {
 		names := make([]string, 0, len(r.order))
 		names = append(names, r.order...)
@@ -234,6 +239,7 @@ var builtinNames = map[string]bool{
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
+	mcpToolName: true,
 }
 
 // buildTools registers the standard tool set for a run.
@@ -283,10 +289,11 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(t)
 	}
 	for _, x := range cfg.ExternalTools {
-		if !r.has(x.Schema.Name) { // built-ins keep their names
+		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
 			r.register(e.externalTool(cfg, x))
 		}
 	}
+	e.registerMCP(r, cfg)
 	if schema := taskSchema(cfg); schema != nil {
 		r.register(structuredOutputTool(schema))
 		r.pin(structuredToolName)
@@ -335,7 +342,7 @@ func keepTools(r *toolRegistry, spec string) {
 		names = strings.FieldsFunc(spec, func(c rune) bool { return c == ',' || c == ' ' || c == '\n' })
 	}
 	for _, tool := range append([]string(nil), r.order...) {
-		if tool == "finish" || tool == structuredToolName || strings.HasPrefix(tool, "mcp__") {
+		if tool == "finish" || tool == structuredToolName || tool == mcpToolName || strings.HasPrefix(tool, "mcp__") {
 			continue
 		}
 		kept := false

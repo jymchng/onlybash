@@ -87,3 +87,18 @@ func TestReplayedEventAfterReconnectIsIgnored(t *testing.T) {
 		t.Fatalf("duplicate rendered: tools %d -> %d, seq %d", before, m.tools, m.streamSeq)
 	}
 }
+
+// PRD-055: a run whose earlier replies have no reasoning says so in one dim
+// line.
+func TestReasoningOffLine(t *testing.T) {
+	m := newModel(plainOpts())
+	m.startTurn()
+	for n, want := range map[float64]string{1: "1 earlier reply has no reasoning", 3: "3 earlier replies have no reasoning"} {
+		before := len(m.history)
+		mm, _ := m.handleEvent(&core.Event{Type: "model.reasoning_off", Data: map[string]any{"turn": 1.0, "missing": n}})
+		m = mm.(model)
+		if got := stripANSI(strings.Join(m.history[before:], "")); strings.Count(got, "\n") != 1 || !strings.Contains(got, want) {
+			t.Fatalf("line %q", got)
+		}
+	}
+}

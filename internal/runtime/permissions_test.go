@@ -381,3 +381,88 @@ func TestModesCeilingOverride(t *testing.T) {
 		t.Fatalf("mode = %q, %v; want bypassPermissions kept", got, ok)
 	}
 }
+
+// S68-4: no permission rule, mode or approval is weaker (or stronger) when
+// an MCP tool is reached through the on-demand mcp tool (PRD-068).
+func TestOnDemandMCPPermissionParity(t *testing.T) {
+	type outcome struct {
+		ran   int
+		asked string
+		gated string
+	}
+	play := func(onDemand bool, mode core.PermissionMode, rules *runtime.PermissionRules, answer string, policy string) outcome {
+		s := &mcpServer{}
+		var out outcome
+		c := func(id string) model.ToolCall {
+			if onDemand {
+				return raw(id, `{"server":"github","tool":"create_issue","arguments":{"title":"x"}}`)
+			}
+			return call(id, "mcp__github__create_issue", map[string]any{"title": "x"})
+		}
+		// Twice, so "don't ask again" is compared too.
+		mcpRun(t, []runtime.ExternalTool{s.tool("github", "create_issue", "Create", onDemand, issueSchema)}, func(tr *testRun) {
+			tr.cfg.Modes = runtime.NewModes()
+			tr.cfg.Rules = rules
+			tr.cfg.Execution.PermissionMode = mode
+			tr.cfg.Execution.ApprovalPolicy = policy
+			tr.cfg.Approvals = func(_ context.Context, _ *core.Task, action, detail string) error {
+				out.gated += action + " " + detail + "\n"
+				return nil
+			}
+			if answer == "" {
+				return
+			}
+			tr.cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+				out.asked += qs[0].Question + "\n"
+				for _, o := range qs[0].Options {
+					if strings.HasPrefix(o.Label, answer) {
+						return map[string]string{qs[0].Question: o.Label}, nil
+					}
+				}
+				return nil, runtime.ErrDeclined
+			}
+		}, c("c1"), c("c2"))
+		out.ran = len(s.calls)
+		return out
+	}
+	modes := []core.PermissionMode{core.PermAuto, core.PermManual, core.PermAcceptEdits, core.PermPlan, core.PermBypass, core.PermDontAsk}
+	patterns := []string{"mcp__github__create_issue", "mcp__github", "mcp__github__*", "mcp__other", "mcp"}
+	prompted, ran, refused := 0, 0, 0
+	for _, mode := range modes {
+		for _, kind := range []string{"none", "allow", "ask", "deny"} {
+			for _, p := range patterns {
+				rules := &runtime.PermissionRules{}
+				switch kind {
+				case "allow":
+					rules.Allow = []string{p}
+				case "ask":
+					rules.Ask = []string{p}
+				case "deny":
+					rules.Deny = []string{p}
+				}
+				if kind == "deny" && p == "mcp" {
+					continue // takes the mcp tool itself away: stricter on purpose
+				}
+				for _, answer := range []string{"Yes, and don't ask again", "No", ""} {
+					for _, policy := range []string{core.ApprovalNever, core.ApprovalAlways} {
+						eager, lazy := play(false, mode, rules, answer, policy), play(true, mode, rules, answer, policy)
+						if eager != lazy {
+							t.Errorf("%s, %s %s, answer %q, policy %s: eager %+v, on demand %+v", mode, kind, p, answer, policy, eager, lazy)
+						}
+						if lazy.asked != "" {
+							prompted++
+						}
+						if lazy.ran > 0 {
+							ran++
+						} else {
+							refused++
+						}
+					}
+				}
+			}
+		}
+	}
+	if prompted == 0 || ran == 0 || refused == 0 {
+		t.Fatalf("matrix proves nothing: prompted %d, ran %d, refused %d", prompted, ran, refused)
+	}
+}

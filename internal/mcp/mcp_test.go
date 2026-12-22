@@ -338,3 +338,43 @@ func TestLegacySSEServer(t *testing.T) {
 		t.Fatalf("call %+v %v", res, err)
 	}
 }
+
+// S68-10: the toolLoading setting, and names that become equal once safe.
+func TestToolLoading(t *testing.T) {
+	t.Parallel()
+	for v, ok := range map[string]bool{"": true, "eager": true, "on-demand": true, "lazy": false, "On-Demand": false} {
+		if err := (ServerConfig{Command: "x", ToolLoading: v}).Validate(); (err == nil) != ok {
+			t.Errorf("%q: %v", v, err)
+		}
+	}
+	got, err := ParseConfigArg(`{"mcpServers":{"a":{"command":"x","toolLoading":"on-demand"}}}`, "")
+	if err != nil || !got["a"].OnDemand() {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if b, _ := json.Marshal(ServerConfig{Command: "x"}); strings.Contains(string(b), "toolLoading") {
+		t.Fatalf("an unmarked server changed: %s", b)
+	}
+
+	m := &Manager{Timeout: 10 * time.Second}
+	defer m.Close()
+	entry := stdioEntry(t)
+	entry.Config.ToolLoading = LoadOnDemand
+	clash := stdioEntry(t)
+	clash.Name = "my.srv"
+	other := stdioEntry(t)
+	other.Name = "my_srv"
+	bad := stdioEntry(t)
+	bad.Name, bad.Config.ToolLoading = "bad", "lazy"
+	tools, st := m.Tools(context.Background(), []Entry{entry, clash, other, bad}, "")
+	if len(tools) != 4 || st[0].ToolLoading != LoadOnDemand || st[1].ToolLoading != "" {
+		t.Fatalf("%+v %+v", tools, st)
+	}
+	if st[3].State != StateFailed || !strings.Contains(st[3].Error, "toolLoading") {
+		t.Fatalf("invalid value: %+v", st[3])
+	}
+	for _, b := range tools {
+		if fake := b.Server == "fake"; b.OnDemand != fake || b.Ambiguous == fake {
+			t.Errorf("%s: on demand %v, ambiguous %v", b.Name, b.OnDemand, b.Ambiguous)
+		}
+	}
+}

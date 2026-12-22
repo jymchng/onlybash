@@ -96,6 +96,8 @@ type Options struct {
 	Plain bool
 	// Out is where rendered output goes.
 	Out io.Writer
+	// Err is where print mode writes its notes; nil is os.Stderr.
+	Err io.Writer
 	// Warning is a launch-time warning shown in the conversation (e.g. the
 	// active provider has no key); it warns, it does not block.
 	Warning string
@@ -454,6 +456,7 @@ var previewKeys = map[string][]string{
 	"read":           {"path", "command"},
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
+	"mcp":            {"command"},
 	"skill":          {"command"},
 	"web_fetch":      {"url", "command"},
 	"web_search":     {"query", "command"},
@@ -526,6 +529,8 @@ func toolDisplayName(name string) string {
 		return "KillShell"
 	case "finish":
 		return "Finish"
+	case "mcp":
+		return "MCP"
 	case "skill":
 		return "Skill"
 	}
@@ -909,6 +914,13 @@ func RenderEvent(o Options, ev *core.Event) string {
 		after, _ := ev.Data["tokens_after"].(float64)
 		return st.dim.Render(fmt.Sprintf("✻ Conversation compacted · %s → %s tokens",
 			humanTokens(int64(before)), humanTokens(int64(after)))) + "\n"
+	case "model.reasoning_off":
+		n, _ := ev.Data["missing"].(float64)
+		replies := "1 earlier reply has"
+		if n != 1 {
+			replies = fmt.Sprintf("%d earlier replies have", int(n))
+		}
+		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
 		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"

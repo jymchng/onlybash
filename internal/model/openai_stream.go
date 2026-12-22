@@ -16,8 +16,9 @@ type openAIChunk struct {
 	Choices []struct {
 		Index int `json:"index"`
 		Delta struct {
-			Content   string `json:"content"`
-			ToolCalls []struct {
+			Content          string          `json:"content"`
+			ReasoningContent json.RawMessage `json:"reasoning_content"`
+			ToolCalls        []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
 				Function struct {
@@ -48,6 +49,7 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 	}
 	var (
 		text   strings.Builder
+		reason strings.Builder // this attempt's; a restarted stream has its own
 		calls  = map[int]*call{}
 		finish string
 		done   bool
@@ -96,6 +98,12 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 				text.WriteString(c.Delta.Content)
 				st.text(c.Delta.Content)
 			}
+			if st.keepReasoning && len(c.Delta.ReasoningContent) > 0 {
+				var s string
+				if json.Unmarshal(c.Delta.ReasoningContent, &s) == nil {
+					reason.WriteString(s)
+				}
+			}
 			for _, tc := range c.Delta.ToolCalls {
 				cl := calls[tc.Index]
 				if cl == nil {
@@ -121,14 +129,8 @@ func readOpenAIStream(ctx context.Context, body io.ReadCloser, st *streamState) 
 	if !done && finish == "" {
 		return nil, fmt.Errorf("openai: stream ended early (no data for too long or connection closed): %w", ErrTransient)
 	}
-	out.Choices = make([]struct {
-		Message struct {
-			Role      string           `json:"role"`
-			Content   string           `json:"content"`
-			ToolCalls []openAIToolCall `json:"tool_calls"`
-		} `json:"message"`
-		FinishReason string `json:"finish_reason"`
-	}, 1)
+	out.reasoning = reason.String()
+	out.Choices = make([]openAIChoice, 1)
 	choice := &out.Choices[0]
 	choice.Message.Role = RoleAssistant
 	choice.Message.Content = text.String()

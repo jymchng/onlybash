@@ -50,6 +50,9 @@ type openAIRequest struct {
 	// text as it arrives); StreamOptions asks for usage in the last chunk.
 	Stream        bool                 `json:"stream,omitempty"`
 	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"`
+	// reasoningOff counts the assistant messages whose missing reasoning
+	// turns thinking off for this request (Response.ReasoningOff).
+	reasoningOff int
 }
 
 type openAIStreamOptions struct {
@@ -63,6 +66,9 @@ type openAIMessage struct {
 	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
 	Name       string           `json:"name,omitempty"`
+	// ReasoningContent goes back only to providers that ask for it; empty
+	// but present when the model returned none.
+	ReasoningContent *string `json:"reasoning_content,omitempty"`
 }
 
 // openAIPart is a text content part; gateways that front Anthropic or Gemini
@@ -91,18 +97,25 @@ type openAITool struct {
 	} `json:"function"`
 }
 
+type openAIChoice struct {
+	Message struct {
+		Role      string           `json:"role"`
+		Content   string           `json:"content"`
+		ToolCalls []openAIToolCall `json:"tool_calls"`
+		// ReasoningContent stays raw: a server that puts something else
+		// than a string there must not break a reply nobody keeps it for.
+		ReasoningContent json.RawMessage `json:"reasoning_content"`
+	} `json:"message"`
+	FinishReason string `json:"finish_reason"`
+}
+
 type openAIResponse struct {
-	Model   string `json:"model"`
-	Choices []struct {
-		Message struct {
-			Role      string           `json:"role"`
-			Content   string           `json:"content"`
-			ToolCalls []openAIToolCall `json:"tool_calls"`
-		} `json:"message"`
-		FinishReason string `json:"finish_reason"`
-	} `json:"choices"`
-	Usage openAIUsage `json:"usage"`
-	Error *struct {
+	Model   string         `json:"model"`
+	Choices []openAIChoice `json:"choices"`
+	Usage   openAIUsage    `json:"usage"`
+	// reasoning is the reply's reasoning_content as text.
+	reasoning string
+	Error     *struct {
 		Message string `json:"message"`
 		Type    string `json:"type"`
 		Code    string `json:"code"`
@@ -190,6 +203,11 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 		if err != nil {
 			return nil, fmt.Errorf("openai: encode request: %w", err)
 		}
+		if b.reasoningOff > 0 {
+			if payload, err = mergeBody(payload, o.cfg.Reasoning.Off); err != nil {
+				return nil, fmt.Errorf("openai: turn reasoning off: %w", err)
+			}
+		}
 		return withExtraBody(payload), nil
 	}
 	if h.Text != nil {
@@ -200,8 +218,8 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 		if err != nil {
 			return nil, err
 		}
-		st := &streamState{h: h}
-		resp, err := retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, req, url, payload, st) })
+		st := &streamState{h: h, keepReasoning: o.replays()}
+		resp, err := retryTransient(ctx, st, func() (*Response, error) { return o.send(ctx, req, body, url, payload, st) })
 		if !errors.Is(err, errStreamRefused) {
 			return resp, err
 		}
@@ -210,7 +228,7 @@ func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandle
 	if err != nil {
 		return nil, err
 	}
-	return o.send(ctx, req, url, payload, nil)
+	return o.send(ctx, req, body, url, payload, nil)
 }
 
 // errStreamRefused is a streamed request the server rejected with 400; it is
@@ -220,7 +238,7 @@ var errStreamRefused = errors.New("openai: stream request refused")
 // send posts one chat-completions request, retrying connection failures and
 // retryable statuses, and reads the response: SSE chunks when the server
 // streams, otherwise one JSON body.
-func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []byte, st *streamState) (*Response, error) {
+func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url string, payload []byte, st *streamState) (*Response, error) {
 	client := clientOr(o.cfg.HTTPClient)
 	if st != nil {
 		client = streamClientOr(o.cfg.HTTPClient)
@@ -251,7 +269,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []by
 		if err != nil {
 			return nil, err
 		}
-		return fromOpenAIResponse(out), nil
+		return o.response(out, body), nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
@@ -278,7 +296,26 @@ func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []by
 		// A gateway that ignored "stream": the whole answer arrives at once.
 		st.text(out.Choices[0].Message.Content)
 	}
-	return fromOpenAIResponse(&out), nil
+	if o.replays() {
+		// Not a string: treated as no reasoning.
+		_ = json.Unmarshal(out.Choices[0].Message.ReasoningContent, &out.reasoning)
+	}
+	return o.response(&out, body), nil
+}
+
+// replays reports whether reasoning_content is kept and sent back.
+func (o *OpenAI) replays() bool { return o.cfg.Reasoning.Replay == ReplayContent }
+
+// response converts a reply to body and attaches its reasoning. A reply
+// made with thinking turned off has none, which is not the same as a model
+// that thought nothing.
+func (o *OpenAI) response(in *openAIResponse, body openAIRequest) *Response {
+	out := fromOpenAIResponse(in)
+	out.ReasoningOff = body.reasoningOff
+	if o.replays() && body.reasoningOff == 0 {
+		out.Message.Reasoning = &Reasoning{Text: in.reasoning, Provider: o.cfg.Name, Model: body.Model}
+	}
+	return out
 }
 
 func (o *OpenAI) buildRequest(req Request) openAIRequest {
@@ -290,7 +327,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		Model:           modelName,
 		Temperature:     req.Temperature,
 		Stop:            req.Stop,
-		ReasoningEffort: OpenAIEffort(req.Effort),
+		ReasoningEffort: o.cfg.Reasoning.effort(req.Effort),
 	}
 	if req.MaxTokens > 0 {
 		out.MaxTokens = req.MaxTokens
@@ -305,6 +342,22 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		tool.Function.Description = t.Description
 		tool.Function.Parameters = t.Parameters
 		out.Tools = append(out.Tools, tool)
+	}
+	replay := o.replays()
+	if replay && len(req.Tools) > 0 {
+		// The API refuses a request with tools when an earlier reply lacks
+		// its reasoning, so one gap means none is sent and thinking is
+		// turned off, where the settings say how.
+		missing := 0
+		for _, m := range req.Messages {
+			if _, ok := contentReasoning(m, o.cfg.Name); m.Role == RoleAssistant && !ok {
+				missing++
+			}
+		}
+		replay = missing == 0
+		if missing > 0 && len(o.cfg.Reasoning.Off) > 0 {
+			out.reasoningOff, out.ReasoningEffort = missing, ""
+		}
 	}
 	for _, m := range req.Messages {
 		msg := openAIMessage{
@@ -325,6 +378,9 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			call.Function.Name = tc.Name
 			call.Function.Arguments = tc.Arguments
 			msg.ToolCalls = append(msg.ToolCalls, call)
+		}
+		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
+			msg.ReasoningContent = &text
 		}
 		out.Messages = append(out.Messages, msg)
 	}

@@ -222,7 +222,7 @@ skill on → `name-only` (the model sees the name, not the description) →
 descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
-servers (`✔ connected · N tools`, `✘ failed: …`, `needs approval · /mcp approve
+servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
 NAME`); `/mcp approve|deny NAME` records the decision for a project server. At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention. MCP calls render as `● server - tool (MCP)(key: "value")` with
@@ -443,7 +443,7 @@ Commands manage the active session, client settings or local project files:
 | --- | --- |
 | `/help` | Browse General, Commands and Custom commands. Left and Right switch tabs, Up and Down select a command, and Esc returns to the composer. |
 | `/model` | Choose a provider and model for the conversation on screen (a session opened from the agents hub included, not the launch agent): every provider from `GET /v1/models` with its models underneath, ready providers first, the current model marked and selected; type to filter, ↑/↓ to select. Enter applies the choice and saves it as the default for new sessions (`provider` and `model` in user settings); Tab toggles the scope so Enter applies to this session only, and ctrl+s applies to this session only at once. The result is a short notification above the prompt, not a transcript line. Esc clears the filter then closes. Providers that need a key or sign-in are collapsed to one line saying what they need. The command menu and the help sheet name the current model in the description (`Choose a Provider and Model (currently gpt-6-luna)`), as Claude Code's `Switch model (currently …)` does. |
-| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`. Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
+| `/memory` | On the per-user daemon, view user and project instruction files and the project's `MEMORY.md`, then the scoped instruction files under **Indexed (read on demand)** with the paths they cover ("not shown to the model" when the prompt has no room for them). Use ↑/↓ to select, Enter to view or edit in your editor, and Esc to close. Tab focuses Auto-memory and Space toggles learned notes for the project. The folder action opens the notes directory. |
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
@@ -474,6 +474,9 @@ Measured in tmux with Claude Code 2.1.346:
   `Provider overloaded`, `Provider error 503`, `Connection failed`,
   `Response interrupted`), cleared when the model answers. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
+* When earlier replies have no reasoning to send back to a provider that needs
+  it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:
+  3 earlier replies have no reasoning to send back · /compact restores it`.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

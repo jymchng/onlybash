@@ -67,6 +67,25 @@ func (s *Settings) Check() []error {
 				bad(key+".promptCache", p.PromptCache, "auto, cache_control, key or off")
 			}
 		}
+		if r := p.Reasoning; r != nil {
+			api := p.API
+			if api == "" {
+				// The file only overrides a built-in provider.
+				_, def, _ := BuiltinSettings().LookupProvider(n)
+				api = def.API
+			}
+			if style, err := model.ParseReplayStyle(r.Replay); err != nil {
+				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content or thinking")
+			} else if w := style.Wire(); w != "" && api != "" && api != string(w) {
+				errs = append(errs, fmt.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
+			}
+			for _, e := range r.Efforts {
+				if e == "" {
+					bad(key+".reasoning.efforts", e, "low, medium, high, xhigh, max")
+				}
+				oneOf(key+".reasoning.efforts", e, false, "low", "medium", "high", "xhigh", "max")
+			}
+		}
 		if b := p.BaseURL; b != "" && !strings.HasPrefix(b, "http://") && !strings.HasPrefix(b, "https://") {
 			bad(key+".baseUrl", b, "an http:// or https:// URL")
 		}
