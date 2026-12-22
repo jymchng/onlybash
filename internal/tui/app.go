@@ -2692,6 +2692,10 @@ func runPlain(ctx context.Context, opts Options) error {
 		return printJSON(ctx, opts, ref.TaskID, stream)
 	}
 
+	sessionID := opts.SessionID
+	if opts.PrintResult {
+		defer func() { reportShells(ctx, opts, sessionID) }()
+	}
 	start := time.Now()
 	var tools int
 	var names []string
@@ -2705,6 +2709,9 @@ func runPlain(ctx context.Context, opts Options) error {
 				return fmt.Errorf("task stream closed before completion")
 			}
 			return nil
+		}
+		if sessionID == "" {
+			sessionID = ev.SessionID
 		}
 		switch ev.Type {
 		case "tool.start":
