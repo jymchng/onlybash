@@ -45,6 +45,7 @@ func runServer(args []string) error {
 		cfg.APIAddr = *addr
 	}
 	setupLogger(cfg)
+	logDropped(cfg)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -64,6 +65,12 @@ func runServer(args []string) error {
 		"executor", cfg.Executor,
 		"version", version)
 	return srv.ListenAndServe(ctx)
+}
+
+func logDropped(cfg *config.Config) {
+	for _, d := range cfg.Settings().Dropped {
+		slog.Warn(d.String())
+	}
 }
 
 func setupLogger(cfg *config.Config) {
@@ -97,6 +104,7 @@ func runDaemon() error {
 		return err
 	}
 	setupLogger(cfg)
+	logDropped(cfg)
 	m := daemon.Manager{Home: config.Home(), Version: version}
 	if st := m.Status(context.Background()); st.Running && st.Lock.PID != os.Getpid() {
 		slog.Info("another daemon is already running", "pid", st.Lock.PID, "url", st.Lock.URL)

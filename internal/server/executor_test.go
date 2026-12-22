@@ -117,6 +117,8 @@ func TestExecutorCompletesTask(t *testing.T) {
 	}
 
 	// Events were recorded, ending with a completion that carries resources.
+	// The state is saved first, then the event.
+	eventually(t, "the completion event", func() bool { return len(taskEvents(t, srv, task.ID, "task.completed")) > 0 })
 	events, err := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
 	if err != nil {
 		t.Fatal(err)

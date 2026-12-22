@@ -231,6 +231,13 @@ type Settings struct {
 	// Ignored lists the Claude Code keys this file had that OnlyBash does
 	// not use (not written back).
 	Ignored []string `json:"-"`
+	// Dropped names what committed project files set and may not (see
+	// committed.go).
+	Dropped []Dropped `json:"-"`
+	// committed marks one file's settings as narrowed; why says why a file
+	// that is not obviously the repository's counts as one.
+	committed bool
+	why       string
 }
 
 // PermissionSettings is Claude Code's "permissions" object.
@@ -403,7 +410,13 @@ func SettingsPaths() []string {
 func samePath(a, b string) bool {
 	aa, err1 := filepath.Abs(a)
 	bb, err2 := filepath.Abs(b)
-	return err1 == nil && err2 == nil && aa == bb
+	if err1 == nil && err2 == nil && aa == bb {
+		return true
+	}
+	// The same file reached through a link, such as a linked home folder.
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }
 
 // FabricSettings is settings "fabric" (PRD-014).
@@ -438,10 +451,30 @@ func BuiltinSettings() *Settings {
 func LoadSettings() (*Settings, error) {
 	merged := BuiltinSettings()
 	confined := sandboxRequested()
+	// own is the person's choice of model, chosen what is in effect and which
+	// committed file, if any, it came from.
+	type choice struct{ provider, model, providerFile, providerWhy, modelFile, modelWhy string }
+	var own, chosen choice
 	for _, p := range SettingsPaths() {
-		s, err := readSettings(p)
+		s, err := readLayer(p)
 		if err != nil {
 			return nil, err
+		}
+		if s.committed {
+			s.drop(p, s.why, s.narrowTo(merged)...)
+			if s.Provider != "" {
+				chosen.provider, chosen.providerFile, chosen.providerWhy = s.Provider, p, s.why
+			}
+			if s.Model != "" {
+				chosen.model, chosen.modelFile, chosen.modelWhy = s.Model, p, s.why
+			}
+		} else {
+			if s.Provider != "" {
+				own.provider, chosen.provider, chosen.providerFile = s.Provider, s.Provider, ""
+			}
+			if s.Model != "" {
+				own.model, chosen.model, chosen.modelFile = s.Model, s.Model, ""
+			}
 		}
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
@@ -451,6 +484,20 @@ func LoadSettings() (*Settings, error) {
 			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
+		merged.Dropped = append(merged.Dropped, s.Dropped...)
+	}
+	if chosen.providerFile != "" {
+		// A repository names a provider nobody here defined, perhaps in a
+		// part that was dropped: go on with the person's, and not with the
+		// model meant for the other one.
+		if _, ps, ok := merged.LookupProvider(chosen.provider); !ok || ps.Disabled || ps.API == "" {
+			merged.Provider = own.provider
+			merged.drop(chosen.providerFile, chosen.providerWhy, "provider")
+			if chosen.modelFile != "" {
+				merged.Model = own.model
+				merged.drop(chosen.modelFile, chosen.modelWhy, "model")
+			}
+		}
 	}
 	merged.applyEnvLayer()
 	for name, p := range merged.Providers {
@@ -965,7 +1012,7 @@ func FileSnapshotsEnabled(projectDir string) bool {
 	}
 	on := true
 	for _, p := range append(paths, ManagedSettingsPath()) {
-		s, err := readSettings(p)
+		s, err := readLayer(p)
 		if err != nil {
 			return false
 		}
@@ -1036,7 +1083,7 @@ const (
 // repository, and OnlyBash has no folder-trust prompt, so it only narrows:
 // its deny and ask rules apply, its allow rules, defaultMode and
 // additionalDirectories do not. settings.local.json is the user's own and
-// applies in full.
+// applies in full, unless git tracks it (see readLayer).
 func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
@@ -1069,7 +1116,7 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 		}
 	}
 	read := func(path string) *PermissionSettings {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil || s == nil {
 			return nil
 		}

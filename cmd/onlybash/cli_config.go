@@ -370,6 +370,9 @@ func configEdit(verb string, args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "%s %s in %s\n", verb, args[0], path)
+	if verb == "set" {
+		warnUnused(stderr, path, args[0])
+	}
 	restartHint(stdout)
 	return exitOK
 }
@@ -400,6 +403,17 @@ func configGet(key string, stdout, stderr io.Writer) int {
 		}
 		b, _ := json.MarshalIndent(v, "", "  ")
 		return string(b)
+	}
+	used := srcs[:0:0]
+	for _, s := range srcs {
+		if s.Unused {
+			fmt.Fprintf(stderr, "⚠ %s in %s is not used: a repository cannot set it\n", key, s.Path)
+		} else {
+			used = append(used, s)
+		}
+	}
+	if srcs = used; len(srcs) == 0 {
+		return exitError
 	}
 	in := srcs[len(srcs)-1]
 	fmt.Fprintln(stdout, show(redactSetting(key, in.Value)))
@@ -505,6 +519,7 @@ func configAddProvider(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "added provider %s to %s\n", name, path)
+	warnUnused(stderr, path, "providers."+name)
 	if *use {
 		if err := config.SetSettingAt(path, "provider", name); err != nil {
 			return fail(stderr, err)

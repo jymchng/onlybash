@@ -11,8 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.141] - 2026-12-22
+
 ### Security
 
+- **A repository's settings can no longer run a program or redirect your keys.** A committed `.onlybash/settings.json` could name an `apiKeyHelper` or `statusLine` command that ran as soon as OnlyBash started there, send your key and conversation elsewhere (`providers`, `env`, `server`), or start in bypass mode. It now sets only an allow-list of harmless and narrowing keys, listed in `docs/configuration.md`; the rest is ignored with a warning. **If your team commits providers, `env`, `sandboxNetwork: true` or `statusLine` there, each person moves them to `settings.local.json` or user settings.** A `settings.local.json` that git tracks counts as committed.
 - **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
 - **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
 
@@ -42,6 +45,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- **Models that refuse a temperature work.** Every request carried one, so a model that does not take the parameter failed on its first turn with "Unsupported parameters: temperature". Such a request is sent again without it, and later ones leave it out.
 - **Limits the local executor ignores are now visible** (PRD-060): an agent with `cpu_limit`, `memory_limit` or `pids_limit` on the local executor gets `warnings` in the API's answer and one `sandbox.unenforced` event per task; `onlybash config`, `onlybash doctor` and the settings sheet say `Sandbox: off` and `Network: not restricted (local executor)`. The sheet used to show the network as `on` when unset.
 - `sandboxNetwork: true` now also lifts auto mode's check for network commands such as `curl`, which read only the agent's own flag (PRD-060).
 - A tool call cut off by the output limit no longer runs with empty arguments (Anthropic format) and names the limit; malformed arguments in the history are sent as `{}` so they cannot make a provider refuse every later request (PRD-056).

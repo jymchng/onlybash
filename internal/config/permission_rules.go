@@ -41,7 +41,7 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 	var out []PermissionRule
 	seen := map[string]bool{}
 	add := func(scope, path string, lists ...string) {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil || s == nil || s.Permissions == nil {
 			return
 		}

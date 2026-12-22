@@ -1,0 +1,428 @@
+package config
+
+// Settings files a repository can bring along. OnlyBash does not ask whether
+// a folder is trusted, so such a file only narrows: narrowed lists what it
+// may set, and everything else is dropped and reported (Settings.Dropped).
+// The list is an allow-list on purpose: a new setting stays the person's
+// own until it is added there.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+// Dropped names the keys of one committed settings file that are not used.
+type Dropped struct {
+	Path string
+	Keys []string // dotted, e.g. "env.PATH"; never values
+	why  string   // for a file that is not obviously the repository's
+}
+
+// Has reports whether key, or a part of it, is not used.
+func (d Dropped) Has(key string) bool {
+	return d.covers(key) || slices.ContainsFunc(d.Keys, func(k string) bool { return strings.HasPrefix(k, key+".") })
+}
+
+// covers reports whether all of key is not used.
+func (d Dropped) covers(key string) bool {
+	return slices.ContainsFunc(d.Keys, func(k string) bool { return k == key || strings.HasPrefix(key, k+".") })
+}
+
+// userOnlyKeys do not count in any project file, the person's own included.
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true}
+
+// String is the warning for a person. Names come from the repository, so
+// they are quoted when they hold anything unusual.
+func (d Dropped) String() string {
+	const most = 50
+	var keys []string
+	for i, k := range d.Keys {
+		if i == most {
+			keys = append(keys, fmt.Sprintf("and %d more", len(d.Keys)-most))
+			break
+		}
+		if userOnlyKeys[k] {
+			k += " (user settings only)"
+		} else {
+			k = plain(k)
+		}
+		keys = append(keys, k)
+	}
+	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
+	why := "a repository cannot set them"
+	if d.why != "" {
+		where, why = SettingsPath(), d.why
+	}
+	return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To use them, put them in %s", plain(d.Path), strings.Join(keys, ", "), why, where)
+}
+
+// plain is s, quoted when it holds a character that could disturb a terminal.
+func plain(s string) string {
+	if len(s) > 200 {
+		s = s[:200] + "…"
+	}
+	if strings.ContainsFunc(s, func(r rune) bool { return !strconv.IsPrint(r) }) {
+		return strconv.Quote(s)
+	}
+	return s
+}
+
+// DroppedSettings is what the settings files of the working directory's
+// project ask for and do not get.
+func DroppedSettings() []Dropped {
+	st, err := LoadSettings()
+	if err != nil {
+		return nil // reported where the settings are needed
+	}
+	return st.Dropped
+}
+
+// readLayer reads a settings file as the layer it is: the person's and the
+// administrator's in full, a file the repository may have brought narrowed.
+func readLayer(path string) (*Settings, error) {
+	s, err := readSettings(path)
+	if err != nil {
+		return nil, err
+	}
+	why := ""
+	switch {
+	case samePath(path, ManagedSettingsPath()):
+		return s, nil
+	case samePath(path, SettingsPath()):
+		if !homeless() {
+			return s, nil
+		}
+		why = "there is no home folder (is HOME set?), so this is the project's file"
+	case filepath.Base(path) == LocalSettingsFile:
+		if reflect.DeepEqual(s, &Settings{}) {
+			return s, nil
+		}
+		if why = notOwn(path); why == "" {
+			return s, nil
+		}
+	}
+	out := s.narrowed()
+	out.committed, out.why = true, why
+	out.drop(path, why, droppedKeys(s, out)...)
+	return out, nil
+}
+
+// homeless reports whether the user's folder fell back to one in the working
+// directory, which is the project's.
+func homeless() bool {
+	return os.Getenv("ONLYBASH_HOME") == "" && os.Getenv("ONLYBASH_CONFIG_DIR") == "" && !filepath.IsAbs(Home())
+}
+
+// drop records keys of the committed file at path that are not used.
+func (s *Settings) drop(path, why string, keys ...string) {
+	if len(keys) == 0 {
+		return
+	}
+	for i := range s.Dropped {
+		if s.Dropped[i].Path == path {
+			s.Dropped[i].Keys = appendNew(s.Dropped[i].Keys, keys...)
+			return
+		}
+	}
+	s.Dropped = append(s.Dropped, Dropped{Path: path, Keys: keys, why: why})
+}
+
+// narrowed is what a committed file may set: names of providers and models
+// the person has, looks, and switches in their restrictive direction.
+func (s *Settings) narrowed() *Settings {
+	off := func(b *bool) *bool {
+		if b != nil && *b {
+			return nil
+		}
+		return b
+	}
+	o := &Settings{
+		// Which provider and model, by name. narrowTo drops unknown ones.
+		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels,
+		// Harmless either way.
+		Theme: s.Theme, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
+		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
+		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
+		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
+		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens,
+		// Compared with the person's by narrowTo.
+		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
+		// LoadSettings takes only what is lower than the person's.
+		BackgroundWake: s.BackgroundWake, BackgroundWakeLimit: s.BackgroundWakeLimit,
+		// Off is narrower.
+		WebTools: off(s.WebTools), ProjectWorkspace: off(s.ProjectWorkspace), SpawnSessions: off(s.SpawnSessions),
+		AcceptRemoteSpawn: off(s.AcceptRemoteSpawn), SandboxNetwork: off(s.SandboxNetwork), AutoMemoryEnabled: off(s.AutoMemoryEnabled),
+		EnableAllProjectMcpServers: off(s.EnableAllProjectMcpServers), DisabledMcpjsonServers: s.DisabledMcpjsonServers,
+		// These wait for an approval (MCPEntries, internal/hooks, plugins.go).
+		EnabledPlugins: s.EnabledPlugins, ExtraKnownMarketplaces: s.ExtraKnownMarketplaces,
+		MCPServers: s.MCPServers,
+		Hooks:      s.Hooks, DisableAllHooks: s.DisableAllHooks, AllowManagedHooksOnly: s.AllowManagedHooksOnly, EnableHooks: s.EnableHooks,
+
+		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored,
+	}
+	if s.NotifySpawner != "turn" {
+		o.NotifySpawner = s.NotifySpawner
+	}
+	if p := s.Permissions; p != nil {
+		disable := func(v string) string {
+			if v == "disable" {
+				return v
+			}
+			return ""
+		}
+		o.Permissions = &PermissionSettings{Comment: p.Comment, Ask: p.Ask, Deny: p.Deny,
+			DisableBypassPermissionsMode: disable(p.DisableBypassPermissionsMode), DisableAutoMode: disable(p.DisableAutoMode)}
+	}
+	for k, v := range s.Env {
+		if harmlessEnv(k, v) {
+			if o.Env == nil {
+				o.Env = map[string]string{}
+			}
+			o.Env[k] = v
+		}
+	}
+	for name, p := range s.Providers {
+		// Never where requests go, what they carry, or how a key is found.
+		q := ProviderSettings{Model: p.Model, Models: p.Models, DiscoverModels: p.DiscoverModels, Hidden: p.Hidden, Disabled: p.Disabled}
+		if !reflect.DeepEqual(q, ProviderSettings{}) {
+			if o.Providers == nil {
+				o.Providers = map[string]ProviderSettings{}
+			}
+			o.Providers[name] = q
+		}
+	}
+	return o
+}
+
+// narrowTo drops from a committed layer what would widen lower, the layers
+// below it, and returns the keys.
+func (s *Settings) narrowTo(lower *Settings) []string {
+	var keys []string
+	if s.Mode != "" && autonomy(s.Mode) > autonomy(lower.Mode) {
+		s.Mode = ""
+		keys = append(keys, "mode")
+	}
+	if len(s.AvailableModels) > 0 && len(lower.AvailableModels) > 0 {
+		var both []string
+		for _, m := range s.AvailableModels {
+			if slices.ContainsFunc(lower.AvailableModels, func(l string) bool {
+				prefix, pattern := strings.CutSuffix(l, "*")
+				return l == m || pattern && strings.HasPrefix(m, prefix)
+			}) {
+				both = append(both, m)
+			}
+		}
+		if len(both) < len(s.AvailableModels) {
+			s.AvailableModels = both
+			keys = append(keys, "availableModels")
+		}
+	}
+	for name := range s.Providers {
+		// Not an alias either: an entry of that name would hide the provider.
+		if _, ok := lower.Providers[strings.ToLower(name)]; !ok {
+			delete(s.Providers, name)
+			keys = append(keys, "providers."+name)
+		}
+	}
+	for name, mode := range s.SkillOverrides {
+		if !narrowerSkill(mode, lower.SkillOverrides[name]) {
+			delete(s.SkillOverrides, name)
+			if mode != lower.SkillOverrides[name] {
+				keys = append(keys, "skillOverrides."+name)
+			}
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// autonomy ranks autonomy modes; unset is the default, autonomous.
+func autonomy(mode string) int {
+	switch m, _ := core.ParseAutonomyMode(mode); m {
+	case core.ModeGuided:
+		return 0
+	case core.ModeAdaptive:
+		return 1
+	}
+	return 2
+}
+
+// narrowerSkill reports whether the override mode hides a skill more than
+// the override cur ("" for none) does.
+func narrowerSkill(mode, cur string) bool {
+	order := []string{"name-only", "user-invocable-only", "off"}
+	return slices.Index(order, mode) > slices.Index(order, cur)
+}
+
+// harmlessEnvNames are variables that change how common tools report or
+// which profile they use, and can neither start a program, load a file nor
+// send anything anywhere. OnlyBash itself reads none of them.
+var harmlessEnvNames = map[string]bool{}
+
+func init() {
+	for _, k := range strings.Fields(`CI TZ LANG LANGUAGE NO_COLOR FORCE_COLOR CLICOLOR CLICOLOR_FORCE COLUMNS
+		NODE_ENV RAILS_ENV RACK_ENV APP_ENV FLASK_ENV MIX_ENV GO_ENV ASPNETCORE_ENVIRONMENT DOTNET_ENVIRONMENT
+		PYTHONUNBUFFERED PYTHONDONTWRITEBYTECODE PYTHONUTF8 PYTHONIOENCODING PYTHONHASHSEED RUST_BACKTRACE RUST_LOG
+		CARGO_TERM_COLOR CGO_ENABLED GOOS GOARCH SOURCE_DATE_EPOCH DOTNET_CLI_TELEMETRY_OPTOUT NEXT_TELEMETRY_DISABLED`) {
+		harmlessEnvNames[k] = true
+	}
+}
+
+var (
+	// harmlessEnvPrefixes are names projects give their own variables.
+	harmlessEnvPrefixes = regexp.MustCompile(`^(APP|PROJECT|VITE|NEXT_PUBLIC|REACT_APP)_[A-Z0-9_]+$`)
+	localeEnv           = regexp.MustCompile(`^LC_[A-Z]+$`)
+)
+
+func harmlessEnv(name, value string) bool {
+	if name == "LANG" || name == "LANGUAGE" || localeEnv.MatchString(name) {
+		return !strings.ContainsAny(value, `/\`) // a locale can be a path
+	}
+	if name == "TZ" {
+		return !strings.HasPrefix(value, ":") && !strings.HasPrefix(value, "/") && !strings.Contains(value, "..")
+	}
+	return harmlessEnvNames[name] || harmlessEnvPrefixes.MatchString(name)
+}
+
+// droppedKeys names what before has and after has not, dotted.
+func droppedKeys(before, after *Settings) []string {
+	doc := func(s *Settings) map[string]any {
+		var m map[string]any
+		if b, err := json.Marshal(s); err == nil {
+			_ = json.Unmarshal(b, &m)
+		}
+		return m
+	}
+	var keys []string
+	var walk func(prefix string, a, b map[string]any)
+	walk = func(prefix string, a, b map[string]any) {
+		for k, v := range a {
+			if k == "$comment" || reflect.DeepEqual(v, b[k]) {
+				continue
+			}
+			path := prefix + k
+			if m, ok := v.(map[string]any); ok && (path == "env" || path == "permissions" || path == "providers" || prefix == "providers.") {
+				rest, _ := b[k].(map[string]any)
+				walk(path+".", m, rest)
+				continue
+			}
+			keys = append(keys, path)
+		}
+	}
+	walk("", doc(before), doc(after))
+	slices.Sort(keys)
+	return keys
+}
+
+// A verdict about a settings.local.json is kept briefly: settings are read
+// several times a turn. A file that changed is asked about again.
+var (
+	ownMu    sync.Mutex
+	ownCache = map[string]ownResult{}
+)
+
+type ownResult struct {
+	why  string
+	mod  time.Time
+	size int64
+	at   time.Time
+}
+
+const ownTTL = 10 * time.Second
+
+// notOwn says why the settings.local.json at path does not count as the
+// person's own, or "" when it does.
+func notOwn(path string) string {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return "its folder is not known"
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "it cannot be read"
+	}
+	ownMu.Lock()
+	defer ownMu.Unlock()
+	if r, ok := ownCache[path]; ok && r.mod.Equal(fi.ModTime()) && r.size == fi.Size() && time.Since(r.at) < ownTTL {
+		return r.why
+	}
+	why := askOwn(path)
+	ownCache[path] = ownResult{why: why, mod: fi.ModTime(), size: fi.Size(), at: time.Now()}
+	return why
+}
+
+// askOwn decides it. Outside version control the file is the person's. In a
+// Git work tree it is only when git lists it as untracked, so a file, folder
+// link or submodule that came with the repository, and a git that is missing
+// or fails, all count against it.
+func askOwn(path string) string {
+	dir := filepath.Dir(path)
+	if samePath(dir, Home()) {
+		return ""
+	}
+	const unsure = "it cannot be told whether the file came with the repository"
+	project, err := filepath.EvalSymlinks(filepath.Dir(dir))
+	if err != nil {
+		return unsure
+	}
+	exists := func(p string) bool { // or cannot be told
+		_, err := os.Lstat(p)
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	for d := project; ; d = filepath.Dir(d) {
+		if exists(filepath.Join(d, ".git")) {
+			break
+		}
+		for _, other := range []string{".hg", ".svn", ".jj"} {
+			if exists(filepath.Join(d, other)) {
+				return unsure + " (only git can be asked)"
+			}
+		}
+		if exists(filepath.Join(d, "HEAD")) && exists(filepath.Join(d, "objects")) && exists(filepath.Join(d, "refs")) {
+			// A bare repository, perhaps committed inside another one: git
+			// would take its word, and its configuration.
+			return unsure
+		}
+		if filepath.Dir(d) == d {
+			return "" // no repository
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rel := filepath.ToSlash(filepath.Join(filepath.Base(dir), filepath.Base(path)))
+	// The repository's configuration must not name a program to start.
+	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit",
+		"ls-files", "--others", "-z", "--", rel)
+	cmd.Dir = project
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(strings.ToUpper(kv), "GIT_") { // GIT_DIR would ask another repository
+			cmd.Env = append(cmd.Env, kv)
+		}
+	}
+	cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=1", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_DISCOVERY_ACROSS_FILESYSTEM=1")
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+	if err != nil {
+		return unsure + " (git failed)"
+	}
+	if !bytes.Equal(out, []byte(rel+"\x00")) {
+		return "git tracks this file, so it counts as the repository's (git rm --cached makes it yours)"
+	}
+	return ""
+}

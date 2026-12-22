@@ -263,6 +263,24 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 	return c
 }
 
+// warnDropped says which keys of the project's settings files are not used,
+// because a repository could have set them.
+func warnDropped(stderr io.Writer) {
+	for _, d := range config.DroppedSettings() {
+		fmt.Fprintf(stderr, "⚠ %s\n", d)
+	}
+}
+
+// warnUnused says so when key, just written to the settings file at path, is
+// not used there.
+func warnUnused(stderr io.Writer, path, key string) {
+	for _, d := range config.DroppedSettings() {
+		if d.Path == path && d.Has(key) {
+			fmt.Fprintf(stderr, "⚠ %s\n", d)
+		}
+	}
+}
+
 // loadedConfig is config.Load's result, read once per process. A broken
 // settings file leaves it nil, and callers fall back to the environment.
 var loadedConfig = sync.OnceValue(func() *config.Config {
