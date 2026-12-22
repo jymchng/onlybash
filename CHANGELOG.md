@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.138] - 2026-12-22
+
 ### Added
 
 - **PRDs 043–053** (P155): a study of v0.8.137 and ten planning documents for a faster, friendlier OnlyBash — cache-stable system prompt, rate-limit-aware retries, shell output capture, parallel read-only tools, live command output, fast resume, a file mention index, prompt history search and `$EDITOR`, stale-daemon handover, and shell completion (`docs/prds/README.md`).
