@@ -85,8 +85,8 @@ func TestSandboxProjectScope(t *testing.T) {
 		t.Errorf("a project turned the sandbox on: %+v %v", s, err)
 	}
 	st, err := LoadSettings()
-	if err != nil || st.Sandbox != nil || !st.SandboxNetworkOn() {
-		t.Errorf("without a sandbox sandboxNetwork must keep working: %+v %v", st, err)
+	if err != nil || st.Sandbox != nil || st.SandboxNetworkOn() {
+		t.Errorf("a project opened the network (Docker's too): %v %v", st.SandboxNetworkOn(), err)
 	}
 	if got := ProjectSandboxFiles(); !reflect.DeepEqual(got, []string{p}) {
 		t.Errorf("project files %v", got)
@@ -94,7 +94,7 @@ func TestSandboxProjectScope(t *testing.T) {
 
 	sandboxFiles(t, `{"sandbox":{"mode":"workspace-write"}}`,
 		`{"sandbox":{"mode":"off","filesystem":{"allowWrite":["/home"]}},"sandboxNetwork":true,
-		  "env":{"ONLYBASH_SANDBOX_NETWORK":"1","ONLYBASH_MANAGED_SETTINGS":"/x","TMPDIR":"/home","KEEP":"1"}}`, "")
+		  "env":{"ONLYBASH_SANDBOX_NETWORK":"1","ONLYBASH_MANAGED_SETTINGS":"/x","TMPDIR":"/home","APP_KEEP":"1"}}`, "")
 	st, err = LoadSettings()
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestSandboxProjectScope(t *testing.T) {
 	if st.Sandbox.ModeName() != "workspace-write" || len(st.Sandbox.Filesystem.AllowWrite) != 0 || st.SandboxNetworkOn() {
 		t.Errorf("a project changed the sandbox: %+v network %t", st.Sandbox, st.SandboxNetworkOn())
 	}
-	if len(st.Env) != 1 || st.Env["KEEP"] != "1" {
+	if len(st.Env) != 1 || st.Env["APP_KEEP"] != "1" {
 		t.Errorf("env %v", st.Env)
 	}
 }

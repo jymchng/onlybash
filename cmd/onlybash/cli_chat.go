@@ -346,6 +346,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			warning = providerNotReadyWarning(cfg)
 		}
 	}
+	if !printResult {
+		// What runCLI printed is behind the TUI's screen.
+		for _, d := range config.DroppedSettings() {
+			if warning != "" {
+				warning += "\n\n⚠ "
+			}
+			warning += d.String()
+		}
+	}
 	c := newAPIClient(cf)
 
 	ws := *workspace

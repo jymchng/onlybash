@@ -24,6 +24,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			}
 			return runCLI(run, stdout, stderr)
 		}
+		warnDropped(stderr)
 		return launchChat("root", args, stdout, stderr)
 	}
 	args = hoistGlobalFlags(args)
@@ -57,6 +58,9 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		if fn, ok := subcommands[cmd]; ok {
+			if cmd != "__complete" && cmd != "completion" {
+				warnDropped(stderr)
+			}
 			return fn(rest, stdout, stderr)
 		}
 		if s := suggest(cmd, topCommands()); s != "" {

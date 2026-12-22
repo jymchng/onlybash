@@ -65,7 +65,9 @@ onlybash -p "say hello"
 * `--model ID` pins a model; without it `/model` lists what the gateway
   offers (`discoverModels`).
 * `--local` marks a server on your machine (no data leaves it).
-* `--scope project` writes it to `.onlybash/settings.json` instead.
+* `--scope local` writes it to `.onlybash/settings.local.json` instead. A provider in
+  the committed `.onlybash/settings.json` is not used: a repository must not
+  choose where your key and code go.
 
 The same entry, by hand:
 
@@ -151,6 +153,10 @@ onlybash config get model
 #    from ./.onlybash/settings.json
 #    overrides ~/.onlybash/settings.json: other-model
 ```
+
+The committed file may name a provider and model, add `ask` and `deny` rules and
+switch things off; OnlyBash warns about anything else and ignores it
+([what it may set](configuration.md#what-a-committed-file-may-set)).
 
 `config get` shows the value in effect, the file it comes from, and what it
 overrides. Keys are redacted (`apiKey`).

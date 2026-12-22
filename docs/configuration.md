@@ -45,12 +45,11 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `/Library/Application Support/OnlyBash/managed-settings.json` (macOS),
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
-3. `./.onlybash/settings.local.json`: personal project settings (do not commit).
+3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
+   when git tracks this file it counts as a committed one).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
-   OnlyBash does not ask whether you trust a folder, so for permissions a
-   committed project file only narrows: its `deny` and `ask` rules apply;
-   its `allow` rules, `defaultMode` and `additionalDirectories` are ignored.
-   Put those in `settings.local.json` or your user settings.
+   OnlyBash does not ask whether you trust a folder, so a committed project
+   file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
 5. `~/.onlybash/settings.json`: user settings.
 6. **Built-in provider definitions**:
@@ -65,6 +64,31 @@ has no use for are accepted and listed by `onlybash config`; any other
 unknown key is rejected with the file's name, so typos do not pass silently.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### What a committed file may set
+
+Anyone who can push to a repository can write its `.onlybash/settings.json`,
+so OnlyBash takes only these keys from it. The rest are dropped with a warning
+that names them, and the run goes on. Put them in `settings.local.json` or
+your user settings instead.
+
+| Key | From a committed file |
+| --- | --- |
+| `provider`, `model`, `goalFlow` | Applies. The provider must be built in or defined in your own settings; otherwise yours stays, with your model. |
+| `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
+| `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
+| `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. |
+| `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
+| `mcpServers`, `hooks` | Wait for your approval. |
+| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
+
+`settings.local.json` is yours, and applies in full, when the folder is not
+under version control or git lists the file as untracked. When git tracks it,
+is missing or fails, or the folder is under another version control system,
+the file is treated as committed. `git rm --cached .onlybash/settings.local.json`
+makes a tracked one yours. A folder unpacked from an archive has no such
+record: look at its `.onlybash` before you start OnlyBash there.
 
 ```jsonc
 {
@@ -199,7 +223,7 @@ provider lists. Every built-in provider discovers its models.
 ### Add a provider
 
 1. **Write the entry** in `~/.onlybash/settings.json` (or the project's
-   `.onlybash/settings.json`). `onlybash config init` gives you three to
+   `.onlybash/settings.local.json`; not the committed file). `onlybash config init` gives you three to
    copy. For an OpenAI-compatible API (any `/v1/chat/completions` server:
    LiteLLM, Portkey, vLLM, a company gateway):
 
@@ -972,7 +996,7 @@ executor writes and reaches (PRD-060). It is off by default.
   the setting is not valid, the task fails with the reason and no command runs.
   So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
 * **Who can set it.** User and managed settings only. A project's `sandbox` is
-  not used (`onlybash config` says so), and while the sandbox is on a project
+  not used (`onlybash config` says so), and a project
   cannot turn the network on. A user can make a managed sandbox stricter, not
   looser; a managed `allowWrite` replaces the user's.
 * **Where it applies.** Local runs and their subagents, in every permission

@@ -35,9 +35,12 @@ func SkillOverrides(projectDir string) (map[string]string, error) {
 	}
 	paths = append(paths, ManagedSettingsPath())
 	for _, p := range paths {
-		s, err := readSettings(p)
+		s, err := readLayer(p)
 		if err != nil {
 			return nil, err
+		}
+		if s.committed {
+			s.narrowTo(&Settings{SkillOverrides: out})
 		}
 		add(s.SkillOverrides)
 	}

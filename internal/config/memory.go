@@ -28,7 +28,7 @@ func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
 	paths := memorySettingsPaths(project, dirs)
 	enabled, base := true, filepath.Join(home, "projects")
 	for i, path := range paths {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil {
 			return files, nil, err
 		}
@@ -76,7 +76,7 @@ func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.In
 	}
 	enabled := true
 	for _, path := range memorySettingsPaths(project, dirs) {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil {
 			return memory.Index{}, err // it may hold the switch
 		}
