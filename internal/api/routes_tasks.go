@@ -130,24 +130,6 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 		task.SessionID = sess.ID
 	}
 
-	if key != "" {
-		claimed, cerr := s.deps.Store.ClaimIdempotency(r.Context(), "task.submit:"+key, 24*time.Hour)
-		if cerr != nil {
-			respondError(w, r, cerr)
-			return
-		}
-		if !claimed {
-			// Replay: return the original task.
-			existing, lerr := s.findTaskByKey(r.Context(), key)
-			if lerr != nil {
-				respondError(w, r, lerr)
-				return
-			}
-			writeJSON(w, http.StatusAccepted, taskRef{TaskID: existing.ID, State: existing.State, SessionID: existing.SessionID})
-			return
-		}
-	}
-
 	// Transition through the state machine rather than assigning directly.
 	accepted, terr := task.State.TransitionTo(core.TaskAccepted)
 	if terr != nil {
@@ -157,8 +139,32 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 	task.State = accepted
 	task.AcceptedAt = &now
 
-	if err := s.deps.Store.CreateTask(r.Context(), task); err != nil {
+	// create stores the task, or returns the one an earlier request with the
+	// same key made.
+	create := func() (*core.Task, error) {
+		if key != "" {
+			claimed, err := s.deps.Store.ClaimIdempotency(r.Context(), "task.submit:"+key, 24*time.Hour)
+			if err != nil {
+				return nil, err
+			}
+			if !claimed {
+				return s.findTaskByKey(r.Context(), key)
+			}
+		}
+		return nil, s.deps.Store.CreateTask(r.Context(), task)
+	}
+	var existing *core.Task
+	if s.turns != nil {
+		existing, err = s.turns.Submit(r.Context(), task, create)
+	} else {
+		existing, err = create()
+	}
+	if err != nil {
 		respondError(w, r, err)
+		return
+	}
+	if existing != nil {
+		writeJSON(w, http.StatusAccepted, taskRef{TaskID: existing.ID, State: existing.State, SessionID: existing.SessionID})
 		return
 	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})

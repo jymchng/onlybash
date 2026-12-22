@@ -73,6 +73,10 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Config != nil {
 		machine = s.deps.Config.MachineID
 	}
+	capabilities := Capabilities
+	if s.turns != nil {
+		capabilities = append(append([]string(nil), capabilities...), CapabilitySessionWake)
+	}
 	info := map[string]any{
 		"version":      s.deps.Version,
 		"provider":     s.deps.Provider,
@@ -80,7 +84,7 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 		"transport":    transportName(s.deps),
 		"api_version":  APIVersion,
 		"machine_id":   machine,
-		"capabilities": Capabilities,
+		"capabilities": capabilities,
 	}
 	if d := s.daemon; d != nil {
 		info["build_id"] = d.BuildID

@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -50,6 +51,9 @@ type ShellInfo struct {
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 	// Notified is true once the agent has been told the shell ended.
 	Notified bool `json:"notified"`
+	// WakeHeld is set in lists when the agent will only hear of the end
+	// with the session's next prompt: no turn starts for it (PRD-065).
+	WakeHeld bool `json:"wake_held,omitempty"`
 	// Output is the live log (stdout and stderr interleaved), for GET of
 	// one shell; lists leave it out.
 	Output    string `json:"output,omitempty"`
@@ -102,6 +106,47 @@ type Shells struct {
 	keep time.Duration
 	// inboxes hold what the user typed while a session's turn runs.
 	inboxes map[string]*inbox
+	// onNotice hears of notices worth a turn (PRD-065); agentNotes counts
+	// those of notes that came from AgentEnded.
+	onNotice   func(sessionID string)
+	agentNotes map[string]int
+}
+
+// SetOnNotice installs fn, called (without the registry's lock) when a
+// notice worth waking an idle session is pending: a background shell ended or
+// a background agent finished. Notify's notes only wait for the next turn.
+func (r *Shells) SetOnNotice(fn func(sessionID string)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.onNotice = fn
+}
+
+func (r *Shells) noticed(sessionID string) {
+	r.mu.Lock()
+	fn := r.onNotice
+	r.mu.Unlock()
+	if fn != nil && sessionID != "" {
+		fn(sessionID)
+	}
+}
+
+// PendingWake says what an idle session should be woken for (core.WakeShell
+// or core.WakeAgent), "" when nothing worth a turn is waiting.
+func (r *Shells) PendingWake(sessionID string) string {
+	if r == nil || sessionID == "" {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sh := range r.shells {
+		if sh.info.SessionID == sessionID && sh.info.EndedAt != nil && !sh.info.Notified {
+			return core.WakeShell
+		}
+	}
+	if r.agentNotes[sessionID] > 0 {
+		return core.WakeAgent
+	}
+	return ""
 }
 
 // NewShells returns an empty registry.
@@ -330,9 +375,13 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 			// A turn was waiting: it reports the result itself.
 			sh.info.Notified = true
 		}
+		tell := !sh.info.Notified
 		r.mu.Unlock()
 		cancel()
 		close(sh.done)
+		if tell {
+			r.noticed(sessionID)
+		}
 	}()
 	return sh
 }
@@ -366,7 +415,13 @@ func (r *Shells) List(sessionID string) []ShellInfo {
 			out = append(out, r.snapshot(sh, false))
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if !a.StartedAt.Equal(b.StartedAt) {
+			return a.StartedAt.Before(b.StartedAt)
+		}
+		return len(a.ID) < len(b.ID) || (len(a.ID) == len(b.ID) && a.ID < b.ID) // started in the same tick
+	})
 	return out
 }
 
@@ -456,6 +511,7 @@ func (r *Shells) TakeNotices(sessionID string) []string {
 	}
 	out = append(out, r.notes[sessionID]...)
 	delete(r.notes, sessionID)
+	delete(r.agentNotes, sessionID)
 	return out
 }
 
@@ -492,8 +548,13 @@ func (r *Shells) AgentEnded(sessionID, notice string) {
 	if r == nil || sessionID == "" {
 		return
 	}
+	defer r.noticed(sessionID)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.agentNotes == nil {
+		r.agentNotes = map[string]int{}
+	}
+	r.agentNotes[sessionID]++
 	if r.agents[sessionID] > 0 {
 		r.agents[sessionID]--
 	}

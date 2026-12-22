@@ -23,6 +23,7 @@ type Shell struct {
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 	Notified    bool       `json:"notified"`
+	WakeHeld    bool       `json:"wake_held,omitempty"` // told with the next prompt only (PRD-065)
 	Output      string     `json:"output,omitempty"`
 	Truncated   bool       `json:"output_truncated,omitempty"`
 	OutputPath  string     `json:"output_path,omitempty"`

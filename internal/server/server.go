@@ -48,6 +48,7 @@ type Server struct {
 	remote     *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
 	inbox      *inbox           // fabric inbox consumers (PRD-014)
 	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
+	turns      *turnGates       // per-session turn gate and wakes (PRD-065)
 }
 
 // Options control assembly, mainly for tests.
@@ -77,6 +78,8 @@ type Options struct {
 	// Remote overrides the remote-host registry (tests); default: the
 	// user's settings "remoteHosts".
 	Remote *remote.Registry
+	// clock overrides the time source of wakes and schedules (tests).
+	clock clock
 }
 
 // New assembles a Server from configuration.
@@ -174,6 +177,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetShells(s.shells)
 	s.modes = runtime.NewModes()
 	apiSrv.SetModes(s.modes)
+	s.turns = newTurnGates(s, opts.clock)
+	apiSrv.SetTurnGate(s.turns)
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so
@@ -202,6 +207,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	}
 	s.startInbox(ctx)
 	s.startWorkflows(ctx)
+	s.shells.SetOnNotice(s.turns.poke)
 	return s, nil
 }
 
@@ -248,21 +254,26 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 func (s *Server) touch() { s.lastSeen.Store(time.Now().UnixNano()) }
 
-// Activity counts running tasks and running background shells (PRD-052).
+// Activity counts running tasks, with wakes about to start (PRD-065), and
+// running background shells (PRD-052).
 func (s *Server) Activity() (tasks, backgroundShells int) {
 	if s.executor != nil {
 		tasks = s.executor.Active()
 	}
+	tasks += s.turns.pending()
 	if s.shells != nil {
 		backgroundShells = s.shells.RunningBackground()
 	}
 	return tasks, backgroundShells
 }
 
-// IdleFor is how long the server has had no request and no running task.
-// A connected TUI polls, so an open client keeps it from going idle.
+// IdleFor is how long the server has had no request, no running task and no
+// wake about to start. A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
+		return 0
+	}
+	if s.turns.pending() > 0 {
 		return 0
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
@@ -287,6 +298,7 @@ func (s *Server) DataDir() (string, error) {
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
+	s.turns.close() // no new turns from here on
 	// Workflow runs are paused (daemon_stopped) before their phase tasks
 	// are cancelled, so the next start resumes them (PRD-022).
 	if s.workflows != nil {

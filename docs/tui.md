@@ -259,7 +259,11 @@ one) or, for a single shell, its page (Status, Runtime, Command, the last ten
 lines of Output in a box). When a shell ends the transcript shows `●
 Background command "…" completed (exit code 0)` (or `● Task "…" was stopped
 by the user`), and, if no turn is running, a turn starts so the agent can
-react, with the notice in its prompt.
+react, with the notice in its prompt. The daemon starts that turn (PRD-065),
+also with no terminal attached, and every terminal on the session shows it;
+after ten such turns in a row without a prompt from you (settings
+`backgroundWakeLimit`), or with `backgroundWake: false`, the line ends `· the
+agent will hear of it with your next message` instead.
 
 **Shell mode.** `!` on an empty prompt turns the prompt glyph into a magenta
 `!` and the footer into `! for shell mode` (`Backspace` on the empty prompt or

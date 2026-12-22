@@ -174,6 +174,7 @@ type model struct {
 	toast          string   // a passing notice above the prompt
 	toastUntil     time.Time
 	autoTurn       bool       // the running turn was started by a shell's end
+	serverWakes    bool       // the server starts those turns itself (PRD-065)
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
 	flow           *flowState // /goal-max: the session's run, while followed
@@ -400,7 +401,7 @@ func (m model) Init() tea.Cmd {
 			return r
 		}, stripANSI(m.opts.SessionTitle)))
 	}
-	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -1040,6 +1041,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case goalRemoteMsg:
 		m.applyRemoteGoal(msg)
+		return m, nil
+
+	case serverWakesMsg:
+		m.serverWakes = msg.on
 		return m, nil
 
 	case shellsTickMsg:

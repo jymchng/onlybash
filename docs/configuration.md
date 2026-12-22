@@ -106,6 +106,8 @@ a provider and in `permissions`: it is ignored.
   "projectWorkspace": true,           // agents work in the folder you started from
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
+  "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
+  "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)

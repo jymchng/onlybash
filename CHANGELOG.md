@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Added
 
+- **An idle session hears of its background work with no terminal attached** (PRD-065): the daemon, not the terminal, starts the turn when a background command or agent ends, once however many terminals are open, and at most 10 times in a row without a prompt from you (settings `backgroundWake`, `backgroundWakeLimit`). This is a behaviour change: a session you closed now gets that turn. `bash` also takes `notify_on`, a pattern: the agent is told when a line of a background command's output matches.
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
 
 ### Changed

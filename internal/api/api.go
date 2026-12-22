@@ -57,6 +57,8 @@ type Server struct {
 	consuming func(sessionID string) bool
 	// workflows serves the workflow-run routes (PRD-024). Optional.
 	workflows Workflows
+	// turns orders the turns of a session (PRD-065). Optional.
+	turns TurnGate
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl

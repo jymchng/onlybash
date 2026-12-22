@@ -142,5 +142,5 @@ func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
 		}
 		m.notes = nil
 	}
-	return m.openNotes()
+	return tea.Batch(m.openNotes(), m.checkServerWakes())
 }

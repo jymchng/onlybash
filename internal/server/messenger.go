@@ -377,7 +377,10 @@ func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text,
 		return "", err
 	}
 	t.State, t.AcceptedAt = accepted, nowPtr()
-	if err := e.srv.Store.CreateTask(ctx, t); err != nil {
+	unlock := e.srv.turns.lock(t.SessionID)
+	err = e.srv.Store.CreateTask(ctx, t)
+	unlock()
+	if err != nil {
 		return "", fmt.Errorf("create task: %w", err)
 	}
 	if err := e.Run(context.WithoutCancel(ctx), t.ID); err != nil {

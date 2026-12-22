@@ -53,7 +53,13 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/shells", func(w http.ResponseWriter, r *http.Request) {
 		out := ShellList{Shells: []runtime.ShellInfo{}}
 		if s.shells != nil {
-			out.Shells = s.shells.List(chi.URLParam(r, "session_id"))
+			sid := chi.URLParam(r, "session_id")
+			out.Shells = s.shells.List(sid)
+			if s.turns != nil && s.turns.WakeHeld(r.Context(), sid) {
+				for i := range out.Shells {
+					out.Shells[i].WakeHeld = out.Shells[i].Background && out.Shells[i].EndedAt != nil && !out.Shells[i].Notified
+				}
+			}
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

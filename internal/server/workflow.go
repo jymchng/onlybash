@@ -27,9 +27,14 @@ const metaHeadless = "goal_flow_headless"
 func (s *Server) startWorkflows(ctx context.Context) {
 	ev := &workflowEvents{s: s, last: map[string]*goalflow.Context{}}
 	s.workflows = workflow.NewDriver(workflowHost{s}, workflow.Options{
-		Store:    s.Store,
-		Owner:    s.Config.MachineID + "/" + core.NewID("drv_"),
-		OnChange: ev.onChange,
+		Store: s.Store,
+		Owner: s.Config.MachineID + "/" + core.NewID("drv_"),
+		OnChange: func(run *core.WorkflowRun, event string) {
+			ev.onChange(run, event)
+			if run.State.Terminal() {
+				s.turns.poke(run.SessionID)
+			}
+		},
 	})
 	s.API.SetWorkflows(workflowService{s})
 	if n, err := s.workflows.Recover(ctx); err != nil {
@@ -116,7 +121,10 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 		return err
 	}
 	t.State, t.AcceptedAt = accepted, nowPtr()
-	if err := s.Store.CreateTask(ctx, t); err != nil {
+	unlock := s.turns.lock(sessionID)
+	err = s.Store.CreateTask(ctx, t)
+	unlock()
+	if err != nil {
 		return fmt.Errorf("create phase task: %w", err)
 	}
 	if s.executor.onChange != nil {
