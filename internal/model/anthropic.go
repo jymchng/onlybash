@@ -193,7 +193,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 // response converts a reply from modelName and attaches its reasoning.
 func (a *Anthropic) response(in *anthropicResponse, modelName string) *Response {
 	out := fromAnthropicResponse(in)
-	if len(in.blocks) > 0 {
+	if len(in.blocks) > 0 && !(in.StopReason == "max_tokens" && unsigned(in.blocks)) {
 		out.Message.Reasoning = nativeReasoning(in.blocks, out.Message, a.cfg.Name, modelName)
 	}
 	return out

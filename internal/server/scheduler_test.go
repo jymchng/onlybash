@@ -134,14 +134,18 @@ func TestScheduleInExistingSession(t *testing.T) {
 }
 
 // S63-5
-func TestTwoSchedulersOneStore(t *testing.T) {
-	st := store.NewMemory()
+func TestTwoSchedulersOneStore(t *testing.T) { testTwoSchedulers(t, store.NewMemory(), 15) }
+
+func TestTwoSchedulersOnePostgres(t *testing.T) { testTwoSchedulers(t, openPostgres(t), 15) }
+
+func testTwoSchedulers(t *testing.T, st store.Store, slots int) {
+	t.Helper()
 	a := newHarnessWith(t, okProvider, Options{Store: st})
 	b := newHarnessWith(t, okProvider, Options{Store: st})
 	id := a.schedule(core.ScheduleRequest{EverySeconds: 3600})
 	a.srv.schedules.start()
 	b.srv.schedules.start()
-	for i := range 15 {
+	for i := range slots {
 		var wg sync.WaitGroup
 		for _, w := range []*wakeHarness{a, b} {
 			wg.Add(1)
@@ -156,8 +160,8 @@ func TestTwoSchedulersOneStore(t *testing.T) {
 		}
 	}
 	sessions, err := st.ListSessions(context.Background(), store.SessionFilter{})
-	if err != nil || len(sessions) != 15 {
-		t.Fatalf("%d sessions for 15 slots, %v", len(sessions), err)
+	if err != nil || len(sessions) != slots {
+		t.Fatalf("%d sessions for %d slots, %v", len(sessions), slots, err)
 	}
 }
 
