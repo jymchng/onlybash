@@ -481,7 +481,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `context.usage`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `context.usage`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`.
 
@@ -507,7 +507,22 @@ in place.
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
-`mcp_tools`, `messages`) computed from sizes.
+`mcp_tools`, `messages`) computed from sizes. `input_tokens`,
+`cache_read_tokens` and `cache_write_tokens` are that request's prompt
+tokens as the provider billed them (uncached, read from the prompt cache,
+written to it); the TUI's `/usage` sums them into the share read from cache.
+
+`model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
+`reason`, `retry_after_ms`) says a model request is waiting to be sent again:
+the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
+provider's error type and message in `reason`), the connection failed
+(`status` 0), or its response stream broke (`status` 0, `reason` starting
+"response stream interrupted"). `retry_after_ms` is the wait the provider
+asked for (`Retry-After` or its rate-limit reset headers), 0 when it named
+none. Waits back off from 1 s to 32 s with jitter, honour the provider's
+wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
+`ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
+asks for more than is left fails at once, saying so.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it

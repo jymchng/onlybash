@@ -28,7 +28,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
-| `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a failed model request (default 2; a broken response stream: default 4) |
+| `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
+| `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
 | `ONLYBASH_EXTRA_BODY` | `CLAUDE_CODE_EXTRA_BODY` | JSON object merged into the top level of every model request body |
 | `ONLYBASH_MAX_OUTPUT_TOKENS` | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | output token cap per reply (default 128000; a model with a lower limit is retried at it) |
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
@@ -322,7 +323,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` | — the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW) |
 | `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` | — MCP descriptions are sent whole |
 | `CLAUDE_CODE_MAX_OUTPUT_TOKENS` | ✅ `ONLYBASH_MAX_OUTPUT_TOKENS`: output token cap per reply (default 128000; a model with a lower limit is retried at it) |
-| `CLAUDE_CODE_MAX_RETRIES` | ✅ `ONLYBASH_MAX_RETRIES`: retries of a failed model request (default 2; a broken response stream: default 4) |
+| `CLAUDE_CODE_MAX_RETRIES` | ✅ `ONLYBASH_MAX_RETRIES`: retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION` | — removed in Claude Code |
 | `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` | ✅ `ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`: subagent nesting allowed (default 4) |
 | `CLAUDE_CODE_MAX_TURNS` | ✅ `ONLYBASH_MAX_TURNS`: cap on model turns per task |

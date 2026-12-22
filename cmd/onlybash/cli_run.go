@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -74,6 +75,13 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			if text, ok := ev.Data["text"].(string); ok && newStyle(stdout).enabled {
 				fmt.Fprint(stdout, text)
 			}
+		case "model.retry":
+			// PRD-045: say why the run is waiting.
+			reason, _ := ev.Data["reason"].(string)
+			delay, _ := ev.Data["delay_ms"].(float64)
+			attempt, _ := ev.Data["attempt"].(float64)
+			most, _ := ev.Data["max_attempts"].(float64)
+			fmt.Fprintf(stderr, "↻ %s · retrying in %s (%d/%d)\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
 		case "task.failed":
 			failed = true
 			msg, _ := ev.Data["error"].(string)

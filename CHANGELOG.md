@@ -18,6 +18,9 @@ the GitHub release notes.
 
 ### Changed
 
+- **Cache-stable system prompt** (PRD-044, P156): the permission mode, todo list and remaining budget moved out of the system prompt into a `<system-reminder>` turn context on the newest message, sent when it changes and repeated on the message that carried it, so every request's prefix is read back from the provider's prompt cache; `/usage` shows the share of prompt tokens read from cache.
+- **Rate-limit-aware retries** (PRD-045, P156): refused model requests (429, 408, 5xx, 529) and failed connections are retried up to 10 times with 1–32 s jittered backoff honouring `Retry-After` and rate-limit reset headers, bounded by `ONLYBASH_MAX_RETRY_WAIT_MS`; each wait emits `model.retry`, shown as a countdown in the TUI and on `onlybash run`'s stderr.
+
 - **Resumable task event streams** (PRD-028, P154): the SSE stream accepts `after_seq`/`Last-Event-ID`, sends `id:` per frame, and the TUI, `run`, print mode and `task watch` reconnect from the last sequence instead of ending the turn; the server waits without a goroutine per wait.
 - **Batched event persistence** (PRD-030, P154): one store write per batch, one writer per task with contiguous unique sequences, the real sequence in notifications, and a unique `(task_id, seq)` index with a de-duplication migration.
 - **Coalesced transcript saves** (PRD-031, P154): `SaveAsync` records a version and the writer encodes at most once more per burst; no-op saves are skipped and `Save` stays the durability barrier.

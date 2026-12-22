@@ -267,3 +267,47 @@ func TestCodexCacheKeyRetentionAndUsage(t *testing.T) {
 		t.Fatalf("usage = %+v", u)
 	}
 }
+
+// PRD-044 S44-3: a wire-only reminder is a separate text block after the
+// tool result on Anthropic, carrying the newest message's breakpoint, and
+// the tool result keeps its exact content.
+func TestAnthropicReminderBlock(t *testing.T) {
+	t.Parallel()
+	a := &Anthropic{cfg: ProviderConfig{}}
+	msgs := conversation()[:3]
+	msgs[2].Reminder = "<system-reminder>\nRemaining: 5 tokens\n</system-reminder>"
+	out := a.buildRequest(Request{System: "sys", Messages: msgs, Cache: PromptCache{}})
+	last := out.Messages[len(out.Messages)-1]
+	if len(last.Content) != 2 || last.Content[0].Type != "tool_result" || last.Content[0].Content != "a.txt" {
+		t.Fatalf("tool message parts: %+v", last.Content)
+	}
+	if last.Content[1].Type != "text" || last.Content[1].Text != msgs[2].Reminder {
+		t.Fatalf("reminder part: %+v", last.Content[1])
+	}
+	if last.Content[1].CacheControl == nil {
+		t.Fatalf("the newest block carries no breakpoint")
+	}
+	if out.System[0].CacheControl == nil {
+		t.Fatalf("system block: %+v", out.System[0])
+	}
+}
+
+func TestOpenAIAndCodexReminder(t *testing.T) {
+	t.Parallel()
+	o := &OpenAI{cfg: ProviderConfig{}}
+	msgs := conversation()
+	msgs[3].Reminder = "<system-reminder>x</system-reminder>"
+	out := o.buildRequest(Request{Messages: msgs})
+	raw, _ := json.Marshal(out.Messages[len(out.Messages)-1])
+	if !strings.Contains(string(raw), `and now?\n\n\u003csystem-reminder\u003ex`) {
+		t.Fatalf("openai user message: %s", raw)
+	}
+	in := codexInput(msgs)
+	last := in[len(in)-1]
+	if got := last.Content[0].Text; got != "and now?\n\n<system-reminder>x</system-reminder>" {
+		t.Fatalf("codex: %q", got)
+	}
+	if withReminder("", "r") != "r" || withReminder("c", "") != "c" {
+		t.Fatal("withReminder edge cases")
+	}
+}

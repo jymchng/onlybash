@@ -135,3 +135,31 @@ message).
 One PR in `internal/runtime` + `internal/model` + `/usage`. Document in
 `docs/prompts.md` (where the volatile sections now appear) and
 `docs/OPERATIONS.md` (cache share metric).
+
+## Implementation notes (wave 1)
+
+- Implemented as designed with three deliberate differences, found while
+  building it:
+  1. **Blocks are repeated, not re-sent.** Attaching the block to the newest
+     message only would change that message on the next request (it would
+     lose its block), breaking the prefix at the previous breakpoint. A block
+     is therefore sent only when its text changed, and every earlier block is
+     repeated on the message that carried it, recorded in
+     `turn-context.json` beside the transcript (keyed by entry index, role and
+     timestamp; a rewritten or compacted transcript drops stale keys). Each
+     request's prefix is byte-identical to the previous request's
+     (`TestSystemPromptStableAcrossTurns`, across runs
+     `TestTurnContextSurvivesRuns`).
+  2. **A wire-only field.** The block travels in `model.Message.Reminder`,
+     not in `Content`, so tool results stay exact JSON
+     (`TestToolResultStaysValidJSON`); Anthropic sends it as a text block
+     after the `tool_result`, string APIs after the content
+     (`TestAnthropicReminderBlock`, `TestOpenAIAndCodexReminder`).
+  3. **Date and auto-memory stay in the system prompt.** The date changes at
+     most daily and the learned notes are large and change rarely; moving
+     them to the uncached tail would cost more than the rare cache miss.
+- Cache accounting: `context.usage` carries `input_tokens`,
+  `cache_read_tokens`, `cache_write_tokens`; `/usage` shows the share read
+  from cache (`TestPromptCacheText`).
+- Open: the live 20-turn measurement against Anthropic (no key on the build
+  machine); the byte-identity test is the gate that guards it.

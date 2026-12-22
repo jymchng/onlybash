@@ -225,11 +225,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []by
 	if st != nil {
 		client = streamClientOr(o.cfg.HTTPClient)
 	}
-	var resp *http.Response
-	for attempt := 1; ; attempt++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
+	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
 		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, fmt.Errorf("openai: build request: %w", err)
@@ -240,22 +236,13 @@ func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []by
 			// xAI routes a conversation to its cache by this header.
 			httpReq.Header.Set("x-grok-conv-id", key)
 		}
-
-		resp, err = client.Do(httpReq)
-		if err != nil {
-			if attempt < defaultRetry.attempts && ctx.Err() == nil {
-				sleepBackoff(ctx, defaultRetry.backoff(attempt))
-				continue
-			}
-			return nil, fmt.Errorf("openai: request: %w", err)
+		return httpReq, nil
+	})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, err
 		}
-		if isRetryableStatus(resp.StatusCode) && attempt < defaultRetry.attempts {
-			io.Copy(io.Discard, resp.Body)
-			resp.Body.Close()
-			sleepBackoff(ctx, defaultRetry.backoff(attempt))
-			continue
-		}
-		break
+		return nil, fmt.Errorf("openai: request: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -274,7 +261,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, url string, payload []by
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, openAIError(resp.StatusCode, raw)
+		return nil, withGaveUp(openAIError(resp.StatusCode, raw), gaveUp)
 	}
 
 	var out openAIResponse
@@ -325,8 +312,8 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			ToolCallID: m.ToolCallID,
 			Name:       m.Name,
 		}
-		if m.Content != "" {
-			msg.Content = m.Content
+		if text := withReminder(m.Content, m.Reminder); text != "" {
+			msg.Content = text
 		}
 		if msg.Role == "" {
 			msg.Role = RoleUser

@@ -267,6 +267,12 @@ type model struct {
 	shellRunning  bool               // a shell-mode command is running
 	shellCancel   context.CancelFunc // stops it
 	ctxPercent    int                // context used, as a share of the auto-compact threshold
+	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
+	// of this session's requests by how the provider billed them (PRD-044).
+	promptIn, promptCacheRead, promptCacheWrite int64
+	// retry is the model request waiting to be sent again (PRD-045); nil
+	// when none is.
+	retry *retryWait
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -1835,6 +1841,11 @@ func (m model) fetchResult(ev *core.Event) tea.Cmd {
 // handleEvent folds one SSE event into the model.
 func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
+	switch {
+	case ev.Type == "model.delta", ev.Type == "model.restart", ev.Type == "tool.start", ev.Type == "turn.start", strings.HasPrefix(ev.Type, "task."):
+		// The retried request answered, or the turn moved on (PRD-045).
+		m.retry = nil
+	}
 	switch ev.Type {
 	case "permission.mode":
 		// The agent's plan was approved, or edits were allowed for the
@@ -1962,6 +1973,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.readUsage(ev)
 	case "todo.updated":
 		m.applyTodo(ev)
+	case "model.retry":
+		m.readRetry(ev, time.Now())
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -2015,6 +2028,15 @@ func (m *model) readContext(ev *core.Event) {
 	}
 	if limit > 0 {
 		m.ctxLimit = int(limit)
+	}
+	if ev.Type == "context.usage" {
+		// Prompt-cache accounting per request, summed for /usage (PRD-044).
+		in, _ := ev.Data["input_tokens"].(float64)
+		read, _ := ev.Data["cache_read_tokens"].(float64)
+		write, _ := ev.Data["cache_write_tokens"].(float64)
+		m.promptIn += int64(in)
+		m.promptCacheRead += int64(read)
+		m.promptCacheWrite += int64(write)
 	}
 	if ok && limit > 0 {
 		m.ctxPercent = min(100, int(used*100/limit))
@@ -2466,12 +2488,20 @@ func (m model) liveView() string {
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
 	status := m.verb + "…" + m.workingStatus(time.Since(m.started))
+	tip := m.tip
+	if line := m.retryLine(time.Now()); line != "" {
+		tip = line
+	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
-		b.WriteString("  ⎿  " + m.tip + "\n")
+		b.WriteString("  ⎿  " + tip + "\n")
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
-		b.WriteString(st.dim.Render("  ⎿  "+m.tip) + "\n")
+		if tip != m.tip {
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n")
+		} else {
+			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
+		}
 	}
 
 	return b.String()

@@ -1305,3 +1305,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `evidence/169-shell-log-copy-cost.txt` — the live shell log's copy-on-every-write costs 9.1 s and 5.46 GB of allocation for 10 MiB of output in 4 KiB writes.
 - Docs-only change; no code touched, so no test run was needed beyond the measurement.
 - Open: implementation of the four waves.
+
+### 2026-12-22 — P156 wave 1: waiting on the model (PRDs 044, 045)
+
+- 044: `BuildSystemPrompt` gains `OmitVolatile`; `BuildTurnContext` renders the permission mode, todo list and remaining budget as a `<system-reminder>` sent on `model.Message.Reminder` (wire-only; Anthropic text block after the tool result, string APIs append). `turnNotes` (`internal/runtime/turn_context.go`) records which message carried each block in `turn-context.json` beside the transcript and repeats it, so request prefixes are byte-identical across turns and runs. `context.usage` carries per-request `input_tokens`/`cache_read_tokens`/`cache_write_tokens`; `/usage` shows the cache share.
+- 045: `doWithRetry` in `internal/model/provider.go` for Anthropic, OpenAI-compatible and Codex: 10 attempts, 1–32 s jittered backoff, `Retry-After`/reset headers honoured, `ONLYBASH_MAX_RETRY_WAIT_MS` bound, `model.retry` via `WithRetryNotifier`; runtime emits the event, the TUI shows a countdown, `onlybash run` prints it.
+- Evidence: `go test` of `internal/runtime`, `internal/model`, `internal/tui`, `cmd/onlybash`, `internal/envvar`, `internal/server`, `internal/api` pass locally; the full race suite runs in CI.
+- Honest notes: date and auto-memory stay in the system prompt (rare change, large); no live Anthropic cache-share measurement (no key here). `TestBackgroundShells` failed once under load locally and passed on 5 reruns (pre-existing timing).
+- Open: PR, CI, release; waves 2–4.

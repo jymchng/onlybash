@@ -115,3 +115,21 @@ new event; old clients ignore it.
 One PR in `internal/model`, `internal/runtime` (event) and `internal/tui`.
 Document `model.retry` in `docs/protocol.md`/`docs/api.md`,
 `ONLYBASH_MAX_RETRY_WAIT` in `docs/env-vars.md`.
+
+## Implementation notes (wave 1)
+
+- One helper, `doWithRetry` (`internal/model/provider.go`), sends requests
+  for the Anthropic, OpenAI-compatible and ChatGPT/Codex providers (Codex did
+  not retry statuses at all before). Defaults: 10 attempts, backoff 1 s
+  doubling to 32 s with jitter in [0.5, 1.0), `Retry-After` (seconds or
+  date), `anthropic-ratelimit-*-reset` and `x-ratelimit-reset-*` honoured,
+  at most `ONLYBASH_MAX_RETRY_WAIT_MS` (default 300000) of waiting; a longer
+  provider wait fails at once with that reason in the error.
+- Differences: the variable is `ONLYBASH_MAX_RETRY_WAIT_MS` (milliseconds,
+  like `API_TIMEOUT_MS`); 409 is not retried (not transient on every
+  provider); broken response streams keep their own 5-attempt policy but now
+  also emit `model.retry`.
+- Surfaces: `model.retry` events from the runtime
+  (`TestModelRetryEvent`), the TUI countdown (`TestRetryCountdownLine`),
+  `onlybash run` stderr lines. Model tests S45-1…6 in
+  `internal/model/model_test.go`.

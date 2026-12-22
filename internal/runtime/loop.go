@@ -173,6 +173,8 @@ type runState struct {
 	// contextTokens is the size of the last request plus its reply: the
 	// context the next turn starts from.
 	contextTokens int
+	// notes are the turn-context blocks given in this session (PRD-044).
+	notes *turnNotes
 }
 
 // Run executes the Freehand loop for one task.
@@ -351,7 +353,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// and a provider client is shared by every agent on it.
 			Model:       agentModel(&cfg),
 			System:      system,
-			Messages:    tr.ModelMessages(),
+			Messages:    e.requestMessages(&cfg, st, now()),
 			Tools:       st.tools.schemas(),
 			MaxTokens:   outputCap(&cfg, e.maxTokensPerTurn),
 			Temperature: e.temperature,
@@ -359,14 +361,28 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Effort:      taskEffort(&cfg),
 		}
 		deltas := newDeltaStream(e, &cfg, st.turn)
-		resp, err := completeCapped(runCtx, cfg.Provider, &req, deltas)
+		// Each wait before a model request is sent again is reported, so
+		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
+		turn := st.turn
+		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
+			e.emit(&cfg, "model.retry", map[string]any{
+				"turn":           turn,
+				"attempt":        i.Attempt,
+				"max_attempts":   i.MaxAttempts,
+				"delay_ms":       i.Delay.Milliseconds(),
+				"status":         i.Status,
+				"reason":         i.Reason,
+				"retry_after_ms": i.RetryAfter.Milliseconds(),
+			})
+		})
+		resp, err := completeCapped(modelCtx, cfg.Provider, &req, deltas)
 		if err != nil && isContextOverflow(err) && runCtx.Err() == nil {
 			// Too long for the model: compact once and retry the turn.
 			if cerr := e.compactRun(runCtx, st, CompactOverflow); cerr == nil {
 				req.System = e.systemPrompt(&cfg, st, now())
-				req.Messages = tr.ModelMessages()
+				req.Messages = e.requestMessages(&cfg, st, now())
 				deltas.restart()
-				resp, err = completeCapped(runCtx, cfg.Provider, &req, deltas)
+				resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas)
 			}
 		}
 		if err != nil && runCtx.Err() == nil && !errors.Is(err, model.ErrInvalidRequest) && !errors.Is(err, model.ErrContextOverflow) {
@@ -379,7 +395,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				e.emit(&cfg, "model.fallback", map[string]any{"from": req.Model, "to": fb, "error": err.Error(), "turn": st.turn})
 				req.Model = fb
 				deltas.restart()
-				if resp, err = completeCapped(runCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
+				if resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
 					break
 				}
 			}
@@ -419,6 +435,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"context_tokens":     st.contextTokens,
 			"autocompact_tokens": cfg.AutoCompactTokens,
 			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes(), toolBytes, mcpBytes),
+			// This request's prompt accounting, so clients can show how much
+			// of the prompt was read from the provider's cache (PRD-044).
+			"input_tokens":       resp.Usage.InputTokens,
+			"cache_read_tokens":  resp.Usage.CacheRead,
+			"cache_write_tokens": resp.Usage.CacheWrite,
 		})
 
 		text := resp.Message.Content
@@ -664,6 +685,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		Now:            now,
 		ExtraDirs:      cfg.ExtraDirs,
 		Todos:          st.ws.Todos(),
+		OmitVolatile:   true,
 	})
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and
@@ -723,6 +745,26 @@ func memoryPromptLimit(exec core.ExecutionConfig, prompt string) int {
 		return memory.MaxPromptBytes
 	}
 	return max(0, min(memory.MaxPromptBytes, cap/2, cap-len(prompt)))
+}
+
+// requestMessages is the transcript as model messages with the turn
+// context (PRD-044) added after the cache breakpoints. A task whose system
+// prompt replaces the built one (--system-prompt) gets no turn context, as
+// it got no environment before.
+func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) []model.Message {
+	msgs := st.tr.ModelMessages()
+	if cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != "" {
+		return msgs
+	}
+	if st.notes == nil {
+		st.notes = loadTurnNotes(turnNotesPath(st.tr))
+	}
+	text := BuildTurnContext(PromptContext{
+		Todos:          st.ws.Todos(),
+		Budget:         st.meter.Snapshot(now),
+		PermissionMode: effectiveMode(cfg),
+	})
+	return st.notes.apply(st.tr, msgs, text)
 }
 
 func (e *EngineImpl) systemPrompt(cfg *Config, st *runState, now time.Time) string {

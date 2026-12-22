@@ -54,6 +54,12 @@ type PromptContext struct {
 	// Todos is the task list the model last recorded (todo_write), carried
 	// from earlier turns so it survives a new turn or a compaction.
 	Todos []TodoItem
+	// OmitVolatile leaves out what changes during a conversation (the
+	// permission mode, the task list and the remaining budget) so the system
+	// prompt stays byte-identical and the provider's prompt cache holds;
+	// BuildTurnContext renders those parts for the newest message instead
+	// (PRD-044).
+	OmitVolatile bool
 }
 
 // BuildSystemPrompt renders the system prompt. Its sections follow the
@@ -105,7 +111,7 @@ func BuildSystemPrompt(p PromptContext) string {
 	if p.Executor != "" {
 		fmt.Fprintf(&b, "Shell executor: %s\n", p.Executor)
 	}
-	if line := permissionLine(p.PermissionMode); line != "" {
+	if line := permissionLine(p.PermissionMode); line != "" && !p.OmitVolatile {
 		b.WriteString(line + "\n")
 	}
 	if p.ArtifactDir != "" {
@@ -147,27 +153,12 @@ func BuildSystemPrompt(p PromptContext) string {
 	} else {
 		b.WriteString("The transcript is editable working memory. You may append to it, replace it, or prune and summarise it; the infrastructure checkpoints state independently.\n")
 	}
-	if len(p.Todos) > 0 {
-		b.WriteString("\n## Task list\n")
-		b.WriteString("Your current todo list, carried from earlier turns:\n")
-		for _, t := range p.Todos {
-			label := "pending"
-			switch t.Status {
-			case TodoInProgress:
-				label = "in progress"
-			case TodoCompleted:
-				label = "completed"
-			}
-			line := t.Content
-			if t.Status == TodoInProgress && t.ActiveForm != "" {
-				line = t.ActiveForm
-			}
-			fmt.Fprintf(&b, "- [%s] %s\n", label, line)
-		}
+	if !p.OmitVolatile {
+		writeTodos(&b, p.Todos)
 	}
 
 	b.WriteString("\n## Budget\n")
-	writeBudget(&b, p.Budget, p.ApprovalPolicy)
+	writeBudget(&b, p.Budget, p.ApprovalPolicy, !p.OmitVolatile)
 
 	b.WriteString("\n## Finishing\n")
 	b.WriteString("A turn with no tool calls ends the run: its text is the final answer. In guided mode you may also call the finish tool with your answer. If you run out of budget, turns or wall time the run stops where it is, so keep the transcript and workspace able to reconstruct your progress.\n")
@@ -290,7 +281,15 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-func writeBudget(b *strings.Builder, res core.Resources, approval string) {
+func writeBudget(b *strings.Builder, res core.Resources, approval string, remaining bool) {
+	if remaining {
+		writeRemaining(b, res)
+	}
+	writeApproval(b, res, approval)
+}
+
+// writeRemaining states the budget left at this turn.
+func writeRemaining(b *strings.Builder, res core.Resources) {
 	// A zero limit means unlimited (a delegated subagent carries no budget);
 	// never print a negative "remaining" that would tell the model it is out
 	// of budget and make it refuse work.
@@ -307,6 +306,11 @@ func writeBudget(b *strings.Builder, res core.Resources, approval string) {
 		wall = formatDuration(time.Duration(res.MaxRuntime)*time.Second - time.Duration(res.ElapsedSec)*time.Second)
 	}
 	fmt.Fprintf(b, "Remaining: %s tokens, %s spend, %s wall time.\n", tokens, spend, wall)
+}
+
+// writeApproval states the approval policy and the run's hard limits, which
+// do not change during a run.
+func writeApproval(b *strings.Builder, res core.Resources, approval string) {
 	switch approval {
 	case core.ApprovalAlways:
 		b.WriteString("Approval policy: always. Actions are submitted for human approval before they run; a denial returns a tool result explaining why, and you may choose another approach.\n")
@@ -338,4 +342,46 @@ func formatSeconds(d time.Duration) string {
 		return fmt.Sprintf("%.1fs", d.Seconds())
 	}
 	return fmt.Sprintf("%.0fs", d.Seconds())
+}
+
+// writeTodos renders the task list carried from earlier turns.
+func writeTodos(b *strings.Builder, todos []TodoItem) {
+	if len(todos) == 0 {
+		return
+	}
+	b.WriteString("\n## Task list\n")
+	b.WriteString("Your current todo list, carried from earlier turns:\n")
+	for _, t := range todos {
+		label := "pending"
+		switch t.Status {
+		case TodoInProgress:
+			label = "in progress"
+		case TodoCompleted:
+			label = "completed"
+		}
+		line := t.Content
+		if t.Status == TodoInProgress && t.ActiveForm != "" {
+			line = t.ActiveForm
+		}
+		fmt.Fprintf(b, "- [%s] %s\n", label, line)
+	}
+}
+
+// BuildTurnContext renders the parts of the environment that change during a
+// conversation (permission mode, task list, remaining budget) as one
+// <system-reminder> block. With OmitVolatile set on the system prompt, the
+// runtime adds this block to the newest message of a request, after the
+// prompt-cache breakpoints, so the cached prefix stays valid (PRD-044). It
+// carries the same words the system prompt used to carry.
+func BuildTurnContext(p PromptContext) string {
+	var b strings.Builder
+	b.WriteString("<system-reminder>\n")
+	if line := permissionLine(p.PermissionMode); line != "" {
+		b.WriteString(line + "\n")
+	}
+	writeTodos(&b, p.Todos)
+	b.WriteString("\n## Budget\n")
+	writeRemaining(&b, p.Budget)
+	b.WriteString("</system-reminder>")
+	return b.String()
 }
