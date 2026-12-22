@@ -65,6 +65,7 @@ func TestAutoCompactOffBelowThreshold(t *testing.T) {
 func TestOverflowCompactsAndRetries(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t)
+	run.cfg.Prompt = strings.Repeat("do the thing ", 200) // more than its summary
 	calls := 0
 	run.cfg.Provider = providerFunc(func(ctx context.Context, req model.Request) (*model.Response, error) {
 		calls++

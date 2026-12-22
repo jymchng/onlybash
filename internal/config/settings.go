@@ -129,6 +129,12 @@ type Settings struct {
 	// AutoCompactTokens is the context size that triggers auto-compaction
 	// (default 400000).
 	AutoCompactTokens int `json:"autoCompactTokens,omitempty"`
+	// CompactMethod is how automatic compaction asks for the summary: "text"
+	// (default) or "warm", which reuses the provider's cached prompt.
+	CompactMethod string `json:"compactMethod,omitempty"`
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when a conversation is compacted (default 0).
+	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -528,6 +534,10 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	str(&s.CompactMethod, o.CompactMethod)
+	if o.CompactKeepTokens != nil {
+		s.CompactKeepTokens = o.CompactKeepTokens
 	}
 	if o.RepeatCallNotice != nil {
 		s.RepeatCallNotice = o.RepeatCallNotice

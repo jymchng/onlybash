@@ -71,6 +71,8 @@ settings:
   autoMemoryEnabled
   availableModels[]
   availableModels[].
+  compactKeepTokens
+  compactMethod
   daemonAutoUpgrade
   daemonIdleMinutes
   dataDir

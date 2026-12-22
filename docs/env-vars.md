@@ -111,6 +111,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_LEASE_TTL` | (OnlyBash's own) | session lease lifetime (default 30s) |
 | `ONLYBASH_MACHINE_ID` | (OnlyBash's own) | machine id (default: hostname) |
 | `ONLYBASH_AUTOCOMPACT_TOKENS` | (OnlyBash's own) | auto-compaction threshold in tokens (0 or off: none) |
+| `ONLYBASH_COMPACT_METHOD` | (OnlyBash's own) | `text` or `warm`: how automatic compaction asks for the summary (setting `compactMethod`) |
+| `ONLYBASH_COMPACT_KEEP_TOKENS` | (OnlyBash's own) | tokens of the newest messages a compaction keeps word for word (setting `compactKeepTokens`; default 0) |
 | `ONLYBASH_DISABLE_PROMPT_CACHING` | (OnlyBash's own) | same as DISABLE_PROMPT_CACHING |
 | `ONLYBASH_MANAGED_SETTINGS` | (OnlyBash's own) | path of the managed settings file |
 
@@ -540,4 +542,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-50 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+51 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

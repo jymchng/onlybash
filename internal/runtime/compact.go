@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -65,32 +66,109 @@ type CompactResult struct {
 	// nil when that is not known or a run's meter counted it.
 	Tokens  int64    `json:"tokens"`
 	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// KeptEntries is how many recent entries follow the summary unchanged.
+	KeptEntries int `json:"kept_entries,omitempty"`
+	// warm is set when the summary came from the warm request (PRD-057).
+	warm bool
+}
+
+// CompactOptions say how to compact a transcript.
+type CompactOptions struct {
+	Trigger CompactTrigger
+	// Instructions, if any, steer the summary (as in `/compact focus on the
+	// API changes`).
+	Instructions string
+	// KeepTokens keeps about this many tokens of the newest entries word for
+	// word after the summary; 0 keeps none. An overflow compaction ignores it.
+	KeepTokens int
+	// AutoCompactTokens is the automatic threshold, which limits KeepTokens
+	// to half of it; 0 is no limit.
+	AutoCompactTokens int
+	// warm, when set, is the request the turn was about to send. The summary
+	// is asked for at its end, so the provider's prompt cache covers it.
+	warm *model.Request
 }
 
 // ErrNothingToCompact is returned for an empty transcript.
 var ErrNothingToCompact = errors.New("nothing to compact yet")
+
+// ErrNotSmaller is returned when the summary would not shrink the transcript,
+// which is then left as it was.
+var ErrNotSmaller = errors.New("the summary is not smaller than the conversation")
 
 // maxCompactEntryChars bounds one entry in the text the summariser reads, so
 // a single huge tool output cannot crowd out the rest of the conversation.
 const maxCompactEntryChars = 24_000
 
 // Compact summarises tr with complete and replaces its entries with the
-// summary. instructions, if any, steer the summary (as in `/compact focus on
-// the API changes`). The transcript is saved.
+// summary. The transcript is saved.
 func Compact(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, trigger CompactTrigger, instructions string) (*CompactResult, error) {
+	return CompactWith(ctx, complete, modelName, tr, CompactOptions{Trigger: trigger, Instructions: instructions})
+}
+
+// CompactWith is Compact with every option.
+func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, opts CompactOptions) (*CompactResult, error) {
 	if complete == nil {
 		return nil, ErrNoModel
 	}
 	entries := tr.Entries()
-	if len(entries) == 0 || (len(entries) == 1 && strings.HasPrefix(entries[0].Content, continuationPreamble) && instructions == "") {
+	kept := entries[keepFrom(entries, opts.keepTokens()):]
+	older := entries[:len(entries)-len(kept)]
+	if len(older) == 0 || (len(older) == 1 && strings.HasPrefix(older[0].Content, continuationPreamble) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
 	}
-	res := &CompactResult{Trigger: trigger, Entries: len(entries), TokensBefore: EstimateTokens(tr.Size())}
+	sizeBefore := tr.Size()
+	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
 
 	prompt := compactPrompt
-	if s := strings.TrimSpace(instructions); s != "" {
+	if s := strings.TrimSpace(opts.Instructions); s != "" {
 		prompt += "\n\nAdditional instructions from the user for this summary:\n" + s
 	}
+	switch n := len(kept); {
+	case n == 1:
+		prompt += "\n\nThe last message of the conversation stays in place after the summary, word for word; do not repeat it."
+	case n > 1:
+		prompt += fmt.Sprintf("\n\nThe last %d messages of the conversation stay in place after the summary, word for word; do not repeat them.", n)
+	}
+	summary := ""
+	var err error
+	if opts.warm != nil {
+		summary, err = warmSummary(ctx, complete, *opts.warm, prompt, res)
+		if err != nil && (ctx.Err() != nil || errors.Is(err, context.Canceled)) {
+			return nil, fmt.Errorf("compact: %w", err)
+		}
+		res.warm = err == nil
+	}
+	if !res.warm {
+		// Also after a warm request that failed, whatever the reason.
+		if summary, err = textSummary(ctx, complete, modelName, entries, prompt, res); err != nil {
+			return nil, err
+		}
+	}
+	res.Summary = summary
+
+	content := continuationPreamble + "Summary:\n" + summary
+	if opts.Trigger != CompactManual {
+		content += continueDirective
+	}
+	compacted := append([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}, kept...)
+	if encodedSize(compacted) >= sizeBefore {
+		return nil, fmt.Errorf("compact: %w", ErrNotSmaller)
+	}
+	if err := tr.Replace(compacted); err != nil {
+		return nil, fmt.Errorf("compact: save transcript: %w", err)
+	}
+	// The entries have moved: no turn-context block given before applies.
+	if p := turnNotesPath(tr); p != "" {
+		_ = os.Remove(p)
+	}
+	res.TokensAfter = EstimateTokens(tr.Size())
+	return res, nil
+}
+
+// textSummary asks for the summary in a request of its own, with the
+// conversation as clipped text.
+func textSummary(ctx context.Context, complete CompleteFunc, modelName string, entries []TranscriptEntry, prompt string, res *CompactResult) (string, error) {
 	conversation := renderForSummary(entries)
 	resp, err := complete(ctx, model.Request{
 		Model:  modelName,
@@ -101,27 +179,22 @@ func Compact(ctx context.Context, complete CompleteFunc, modelName string, tr *T
 		}},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("compact: %w", err)
+		return "", fmt.Errorf("compact: %w", err)
 	}
-	res.Tokens = promptAndReply(resp.Usage)
-	if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead); n > 0 {
-		res.TokensBefore = n
-	}
+	res.count(resp.Usage)
 	summary := extractSummary(resp.Message.Content)
 	if summary == "" {
-		return nil, errors.New("compact: the model returned an empty summary")
+		return "", errors.New("compact: the model returned an empty summary")
 	}
-	res.Summary = summary
+	return summary, nil
+}
 
-	content := continuationPreamble + "Summary:\n" + summary
-	if trigger != CompactManual {
-		content += continueDirective
+// count adds one call's usage; its prompt is the size of the conversation.
+func (r *CompactResult) count(u model.Usage) {
+	r.Tokens += promptAndReply(u)
+	if n := int(u.InputTokens + u.CacheRead); n > 0 {
+		r.TokensBefore = n
 	}
-	if err := tr.Replace([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}); err != nil {
-		return nil, fmt.Errorf("compact: save transcript: %w", err)
-	}
-	res.TokensAfter = EstimateTokens(tr.Size())
-	return res, nil
 }
 
 // promptAndReply counts the tokens of one call, cached ones included.

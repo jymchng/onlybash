@@ -75,7 +75,7 @@ limits.
 
 | Prompt | File | Purpose |
 |---|---|---|
-| Compaction | `internal/runtime/compact.go` (`compactPrompt`) | the summary that replaces the conversation, in Claude Code's nine sections |
+| Compaction | `internal/runtime/compact.go` (`compactPrompt`) | the summary that replaces the conversation, in Claude Code's nine sections; a warm compaction adds `warmDirective` (`compact_warm.go`) |
 | Goal check | `internal/runtime/goal.go` (`goalPrompt`) | strict yes/no judgement with a one-sentence reason |
 | Goal turns | `internal/tui/goal.go` | the first goal turn and each "not met yet" continuation |
 | Web page answer | `internal/runtime/tools_web.go` | the concise answer `web_fetch` returns |

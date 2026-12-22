@@ -45,6 +45,10 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
+	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
+		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
+	}
 	if s.Sandbox != nil {
 		errs = append(errs, s.Sandbox.check()...)
 	}

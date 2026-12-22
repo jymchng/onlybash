@@ -86,6 +86,8 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 		Workspace:         ws,
 		TranscriptPath:    filepath.Join(ws, "memory", "transcript.json"),
 		AutoCompactTokens: config.AutoCompactThreshold(),
+		CompactWarm:       config.CompactWarm(),
+		CompactKeepTokens: config.CompactKeepTokens(),
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		Prompt:            input,
 		Skills:            runSkills,

@@ -101,6 +101,8 @@ a provider and in `permissions`: it is ignored.
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
   "autoCompactTokens": 400000,        // context size that triggers it
+  "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
+  "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
@@ -791,6 +793,25 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `/compact` included), `ONLYBASH_AUTO_COMPACT_WINDOW` and
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
+
+With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
+`text`), automatic compaction sends the conversation exactly as the next turn
+would and asks for the summary at its end, so a provider with a prompt cache
+bills most of it as cached input. Tools the model calls in that reply do not
+run. The usual request, the conversation as clipped text, is used for
+`/compact`, for a request that was too long, when caching is off, when the
+last reply is older than the cache (5 minutes, or 1 hour with a longer
+`promptCacheTTL`) or came from another model, and when the warm request
+fails; both attempts are then paid for.
+
+`"compactKeepTokens": 20000` (or `ONLYBASH_COMPACT_KEEP_TOKENS`; default `0`)
+keeps about that much of the newest conversation word for word after the
+summary, at most half of `autoCompactTokens`. A tool result is only kept with
+its call. A request that was too long keeps nothing.
+
+A summary that would not make the conversation smaller is refused and the
+conversation stays as it is. After a failed automatic compaction the run tries
+again once the context has grown by a tenth of `autoCompactTokens`.
 
 ## Limits: execution, workflow and safety bounds
 
