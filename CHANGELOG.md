@@ -22,6 +22,7 @@ the GitHub release notes.
 ### Security
 
 - **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
+- **Subagents are bound by their parent's restrictions.** `--disallowedTools`, `--tools`, `--bare`, `--setting-sources`, `--strict-mcp-config` and a goal-max phase's read-only ceiling did not reach the subagents a run spawned, nor turns started by a message, so a subagent could run what its parent could not. goal-max phases now also keep `--allowedTools` and `--disallowedTools`. A subagent of a run with `--mcp-config` gets those servers.
 
 ## [0.8.140] - 2026-12-22
 
