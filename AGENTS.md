@@ -36,11 +36,12 @@ Before changing anything, read:
   instruction the project owner gives in `REQUIREMENTS.md`, with its status
   (✅ / 🚧 / ⏳), as soon as it is given. Record what was done, its evidence
   and what is still open in `PROGRESS.md` whenever a piece of work is
-  finished or its state changes. Both are committed with the work.
+  finished or its state changes. Both are internal and never committed: see
+  [Internal files](#internal-files-keep-them-never-commit-them).
 * **Record every question and answer in `ANSWERS.md`.** When the project
   owner asks a question, append it with the date, the question as asked and
   the answer given (with the files or evidence it rests on), as soon as it is
-  answered. Commit it with the next piece of work.
+  answered. It is internal too: never commit it.
 * **Note every answer down in a guide as well.** Each answer that tells a
   user how to do something, or how OnlyBash behaves, also goes into a
   user-facing guide: [`docs/guides/questions-answered.md`](docs/guides/questions-answered.md)
@@ -62,8 +63,37 @@ Before changing anything, read:
   any. Findings are evidence
   for parity decisions (P36; see `docs/tui.md`), so do not leave them only in
   a conversation — write them down and commit them with the work. `ANSWERS.md`
-  gets the questions/answers, `PROGRESS.md` the outcome, and `research/` the
-  observation itself.
+  gets the questions/answers, `PROGRESS.md` the outcome (both untracked), and
+  `research/` the observation itself (committed).
+
+## Internal files: keep them, never commit them
+
+Three files at the root of the main checkout are the project's internal
+working record. They **ought to exist** and be kept current, but they **must
+remain untracked**: they are listed in `.gitignore`, and no commit, branch or
+pull request may contain them.
+
+| File | Purpose |
+| --- | --- |
+| `REQUIREMENTS.md` | What was asked for: every instruction the project owner has given, numbered (`P…`, `T…`, `D…`), with its status (✅ done / 🚧 in progress / ⏳ queued) and where it was delivered. Read it to learn what is wanted and what is still owed. |
+| `PROGRESS.md` | What was done: one dated entry per piece of work, newest first, with the outcome, its evidence (tests, captures, PRs, releases) and what is still open. Read it to pick up where the last agent stopped. |
+| `ANSWERS.md` | What was asked and answered: every question the owner asked, with the date, the question as asked, the answer given and the files or evidence it rests on, newest last. Read it before answering again. |
+
+* **If one is missing** (a fresh clone has none of them), create it with a
+  title and the purpose above, and start recording. Do not take its absence
+  as a sign that the record is no longer kept.
+* **Never `git add -f` them**, and do not remove them from `.gitignore`.
+  `git ls-files PROGRESS.md REQUIREMENTS.md ANSWERS.md` must print nothing.
+* **In a worktree they do not exist**, because git only checks out tracked
+  files. Do not create copies there: an agent in a worktree reports its
+  outcome, and the orchestrator records it in the main checkout.
+* **Checking out a commit from before they were untracked overwrites them**
+  without a warning, because they are ignored, and switching back deletes
+  them. Look at old commits in a separate worktree, or back the files up
+  first.
+* **Nothing committed may depend on them.** Do not link to them from tracked
+  files. Whatever a user or contributor needs goes into the guides, the PRDs,
+  `CHANGELOG.md` or `evidence/`.
 
 ## Conventions
 
