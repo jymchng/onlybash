@@ -257,10 +257,11 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		sessionID = cfg.Session.ID
 	}
 	key, scope := ruleKey(class, tool, detail)
-	if key != "" && cfg.Modes.allowed(sessionID, key) {
-		return nil
-	}
-	if class == permExec && commandAllowedBySegments(cfg.Modes, sessionID, detail) {
+	if class == permExec {
+		if commandAllowedBySession(cfg.Modes, sessionID, detail) {
+			return nil
+		}
+	} else if key != "" && cfg.Modes.allowed(sessionID, key) {
 		return nil
 	}
 	if effectiveMode(cfg) == core.PermDontAsk {
@@ -408,18 +409,18 @@ func ruleKey(class permClass, tool, detail string) (key, scope string) {
 	return "tool:" + tool, tool
 }
 
-// commandAllowedBySegments allows a compound command when every part is
-// read-only or covered by a rule.
-func commandAllowedBySegments(m *Modes, sessionID, cmd string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) < 2 {
+// commandAllowedBySession allows a command when every part of it is
+// read-only or covered by a "don't ask again" answer.
+func commandAllowedBySession(m *Modes, sessionID, cmd string) bool {
+	parts := splitCommand(cmd)
+	if len(parts) == 0 {
 		return false
 	}
-	for _, s := range segs {
-		if readOnlyCommand(s) {
+	for _, s := range parts {
+		if readOnlyCommand(s.text) {
 			continue
 		}
-		if p := commandPrefix(s); p == "" || !m.allowed(sessionID, "bash:"+p) {
+		if p := commandPrefix(s.text); s.subst || p == "" || !m.allowed(sessionID, "bash:"+p) {
 			return false
 		}
 	}
@@ -460,15 +461,24 @@ func firstSegment(cmd string) string {
 	return cmd
 }
 
-// commandSegments splits on ;, &&, || and | (quotes are not parsed, which
-// only makes the checks stricter).
+// commandSegments splits on ;, &, &&, ||, | and newlines (quotes are not
+// parsed, which only makes the checks stricter).
 func commandSegments(cmd string) []string {
-	r := strings.NewReplacer("&&", "\n", "||", "\n", ";", "\n", "|", "\n")
 	var out []string
-	for _, s := range strings.Split(r.Replace(cmd), "\n") {
-		if s = strings.TrimSpace(s); s != "" {
+	start := 0
+	add := func(end int) {
+		if s := strings.TrimSpace(cmd[start:end]); s != "" {
 			out = append(out, s)
 		}
+		start = end + 1
+	}
+	for i := range len(cmd) {
+		if isSeparator(cmd, i) {
+			add(i)
+		}
+	}
+	if start <= len(cmd) {
+		add(len(cmd))
 	}
 	return out
 }
@@ -514,6 +524,9 @@ func readOnlySegment(seg string) bool {
 	}
 	if redirectsToFile(seg) {
 		return false
+	}
+	if t, ok := strings.CutPrefix(strings.TrimSpace(seg), ">"); ok && strings.TrimSpace(t) == "/dev/null" {
+		return true // what is left of "cmd &>/dev/null"
 	}
 	f := commandWords(seg)
 	if len(f) == 0 || !readOnlyPrograms[f[0]] {
@@ -564,7 +577,8 @@ func redirectsToFile(seg string) bool {
 		}
 		rest := strings.TrimLeft(seg[i+1:], ">")
 		rest = strings.TrimSpace(rest)
-		if strings.HasPrefix(rest, "&") || strings.HasPrefix(rest, "/dev/null") {
+		target, _, _ := strings.Cut(strings.ReplaceAll(rest, "\t", " "), " ")
+		if fd, ok := strings.CutPrefix(target, "&"); ok && strings.Trim(fd, "0123456789-") == "" && fd != "" || target == "/dev/null" {
 			continue
 		}
 		return true
