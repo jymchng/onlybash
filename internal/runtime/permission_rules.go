@@ -82,30 +82,22 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 	}
 	switch tool {
 	case "bash":
+		if d == ruleAllow {
+			return allowRuleCovers(spec, detail)
+		}
 		segs := commandSegments(detail)
 		if len(segs) == 0 {
-			return false
-		}
-		if d != ruleAllow {
-			if commandMatches(spec, detail) {
-				return true
-			}
-			for _, s := range segs {
-				if commandMatches(spec, s) {
-					return true
-				}
-			}
 			return false
 		}
 		if commandMatches(spec, detail) {
 			return true
 		}
 		for _, s := range segs {
-			if !commandMatches(spec, s) && !readOnlySegment(s) {
-				return false
+			if commandMatches(spec, s) {
+				return true
 			}
 		}
-		return true
+		return false
 	case "web_fetch":
 		if host, ok := strings.CutPrefix(spec, "domain:"); ok {
 			u, err := url.Parse(detail)
@@ -169,9 +161,9 @@ func commandMatches(spec, cmd string) bool {
 	return globMatch(spec, cmd)
 }
 
-// globMatch is * as "anything".
+// globMatch is * as "anything", newlines included.
 func globMatch(pattern, s string) bool {
-	re := "^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$"
+	re := "(?s)^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$"
 	ok, _ := regexp.MatchString(re, s)
 	return ok
 }

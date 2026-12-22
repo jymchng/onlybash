@@ -774,7 +774,11 @@ The `permissions` block is Claude Code's:
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
   (`*.host` for subdomains); `WebSearch`; `mcp__server`,
   `mcp__server__tool`. A compound command (`a && b`) is allowed only when
-  every part is allowed or read-only, and denied when any part is denied.
+  every part is allowed or read-only, and denied when any part is denied:
+  `Bash(git push *)` does not cover `git push o; rm -rf x`,
+  `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
+  quotes are text. A rule without `*` covers exactly the command it spells
+  out. "Don't ask again" answers work the same way.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
