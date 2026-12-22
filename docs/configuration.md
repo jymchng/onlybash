@@ -116,6 +116,8 @@ a provider and in `permissions`: it is ignored.
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
+  "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
+  "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
@@ -949,6 +951,8 @@ The `permissions` block is Claude Code's:
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
   out. "Don't ask again" answers work the same way.
+  `BashUnsandboxed(cmd)` is about commands outside the
+  [command sandbox](#leaving-the-sandbox) only.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -970,6 +974,8 @@ executor writes and reaches (PRD-060). It is off by default.
   "mode": "workspace-write",          // off | read-only | workspace-write
   "backend": "auto",                  // auto | landlock
   "protectGit": "hooks",              // hooks | all
+  "allowUnsandboxed": true,           // may the agent ask to run one command outside?
+  "autoAllow": false,                 // run commands that stay inside without asking
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
@@ -1018,6 +1024,44 @@ onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, ret
 onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
+
+### Leaving the sandbox
+
+While the sandbox is on, the agent can ask to run one command outside it, with
+a one-sentence reason (PRD-061). You see the command and the agent's words, and
+answer `Yes, this once` or `No`. The answer covers that one call: the same
+command asks again, and subagents and goal checks do not inherit it.
+
+| Mode | A command outside the sandbox |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto` | asks you; with nobody to ask (`-p`) refused |
+| `bypassPermissions`, `dontAsk` | refused without asking |
+| `plan` | refused |
+
+* API tasks with an approval queue put the request there; `approval_policy:
+  "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
+* **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
+  in every mode but plan. It covers one simple command: anything with
+  `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
+  (a newline anywhere) asks instead. It counts in your own settings, managed
+  settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
+  "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
+  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
+* **What you approve** runs with all your rights, and may run files that a
+  sandboxed command wrote before: `make install` runs the workspace's Makefile.
+* `"allowUnsandboxed": false` removes the choice; a managed `false` is final.
+
+`"autoAllow": true` drops prompts for commands that stay inside. `manual` and
+`acceptEdits` run them, except destructive ones (`rm -rf` …), which still ask;
+`auto` no longer refuses writes outside and network use by their text, since the
+kernel stops them; `plan` runs any command in a read-only sandbox without
+network. `ask` and `deny` rules still apply and `dontAsk` is unchanged. It is
+ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with it.
+
+A command that fails in the sandbox tells the agent so:
+`"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
+`likely_denied` is a guess from the error text.
 
 ## Claude Code parity
 

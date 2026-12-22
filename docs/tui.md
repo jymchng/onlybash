@@ -266,6 +266,10 @@ OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
 (`● Declined to answer OnlyBash's questions:`) and ends the turn. The
 spinner rests while the dialog is open.
 
+`Run outside the sandbox` is the prompt for a command that leaves the command
+sandbox: the command in full, `The agent says: …`, and `1. Yes, this once` /
+`2. No`. Its row then reads `⎿  outside sandbox · …`, as does the shell list.
+
 **Background shells.** As Claude Code: a Bash call the agent starts with
 `run_in_background`, or one you move there with `Ctrl+B` while the turn waits
 on it (the row shows `(ctrl+b to run in background)`; a passing `command
@@ -280,7 +284,11 @@ one) or, for a single shell, its page (Status, Runtime, Command, the last ten
 lines of Output in a box). When a shell ends the transcript shows `●
 Background command "…" completed (exit code 0)` (or `● Task "…" was stopped
 by the user`), and, if no turn is running, a turn starts so the agent can
-react, with the notice in its prompt.
+react, with the notice in its prompt. The daemon starts that turn (PRD-065),
+also with no terminal attached, and every terminal on the session shows it;
+after ten such turns in a row without a prompt from you (settings
+`backgroundWakeLimit`), or with `backgroundWake: false`, the line ends `· the
+agent will hear of it with your next message` instead.
 
 **Shell mode.** `!` on an empty prompt turns the prompt glyph into a magenta
 `!` and the footer into `! for shell mode` (`Backspace` on the empty prompt or
@@ -478,6 +486,7 @@ Commands manage the active session, client settings or local project files:
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [file]` | Save the conversation as plain text in the current folder (`conversation-<date>-<time>.txt` by default; `.txt` is added to a name without an extension). |
 | `/background` | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. |
+| `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
 

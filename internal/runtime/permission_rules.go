@@ -12,6 +12,8 @@ package runtime
 //	                            reads /x from the project root), //x is
 //	                            absolute, ~/x is in the home directory
 //	Write(…)                    as Edit, for new files only
+//	BashUnsandboxed(git push *) a command outside the sandbox (PRD-061); an
+//	                            allow rule covers one simple command only
 //	WebFetch(domain:example.com)
 //	WebSearch
 //	mcp__server  mcp__server__tool  (mcp__server__* also works)
@@ -77,11 +79,17 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 	if !ruleCovers(name, tool) {
 		return false
 	}
+	if tool == unsandboxedAction && d == ruleAllow && !singleCommand(detail) {
+		return false
+	}
 	if !hasSpec || spec == "" || spec == "*" {
 		return true
 	}
 	switch tool {
-	case "bash":
+	case "bash", unsandboxedAction:
+		if d == ruleAllow && tool == unsandboxedAction {
+			return commandMatches(spec, detail)
+		}
 		if d == ruleAllow {
 			return allowRuleCovers(spec, detail)
 		}
@@ -122,6 +130,9 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 
 // ruleCovers maps Claude Code's tool names onto OnlyBash's.
 func ruleCovers(name, tool string) bool {
+	if tool == unsandboxedAction || name == ruleUnsandboxed {
+		return tool == unsandboxedAction && name == ruleUnsandboxed
+	}
 	switch name {
 	case "Bash":
 		return tool == "bash"

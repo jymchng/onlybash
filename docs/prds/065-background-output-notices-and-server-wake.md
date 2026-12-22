@@ -218,3 +218,32 @@ A deadline per watch, and notices kept across restarts.
 One PR, two commits: the gate and server wake with the TUI change (problems
 2–5), then `notify_on`; docs in `configuration.md`, `api.md`, `tui.md`. If 063 lands in the same wave, its scheduled
 turns should start through this gate; whichever lands second adapts.
+
+## Implementation notes
+
+Shipped as designed: `internal/server/wake.go` (gate and wakes),
+`internal/api/turngate.go`, `internal/runtime/shell_notify.go`,
+`internal/config/wake.go`, capability `session_wake`. Details and deviations:
+
+- **Runs, not only tasks, count as busy.** Cancelling makes a task terminal in
+  the store before its run has stopped writing the transcript, so the gate also
+  tracks this process's runs until their goroutine is done.
+- **Turns behind a wake run one after another**, in the order they were
+  launched, not all at once when the wake ends. Turns that never met a
+  daemon-started turn are ordered as before (see Non-goals).
+- The wake names no permission mode, so the session's mode applies live, even
+  if it changes between the wake's creation and its start.
+- `shell_output` had no `offset`. It now accepts one, and answers with
+  `next_offset`; the parameter is not in the schema, so requests still differ
+  only by `notify_on`. The notice tells the model about it.
+- `GET /v1/sessions/{id}/shells` marks ends no turn will start for with
+  `wake_held`, which is how the TUI knows what its row should say.
+- Text typed into a running wake turn does not reset the cap: the messages
+  route cannot tell a person from an agent on another host. The next prompt
+  does. A message from another agent does not reset it either.
+- Settings that cannot be read allow no wake.
+- Shells started in the same clock tick were listed in random order; they are
+  now ordered by id.
+
+Later: a TUI row for matching output (the wake's turn shows it today); a
+deadline per watch; notices kept across restarts.

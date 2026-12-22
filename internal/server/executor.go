@@ -61,15 +61,19 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 
 	task, err := e.srv.Store.GetTask(ctx, taskID)
 	if err != nil {
+		e.srv.turns.abandon(taskID)
 		return fmt.Errorf("load task %s: %w", taskID, err)
 	}
+	after := e.srv.turns.began(task.SessionID, task)
 	agent, err := e.srv.Store.GetAgent(ctx, task.AgentID)
 	if err != nil {
 		e.fail(ctx, task, fmt.Errorf("load agent %s: %w", task.AgentID, err))
+		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
 	if _, err := e.srv.providerFor(agent.Provider); err != nil {
 		e.fail(ctx, task, err)
+		e.srv.turns.ended(task.SessionID, task.ID)
 		return nil
 	}
 
@@ -88,7 +92,13 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 			delete(e.inflight, taskID)
 			e.mu.Unlock()
 			cancel()
+			e.srv.schedules.taskEnded(task)
 		}()
+		// A turn the daemon started runs to its end first (PRD-065).
+		e.srv.turns.wait(runCtx, after)
+		// Before inflight is cleared, so a wake that follows keeps the
+		// daemon up without a gap. The first turn learns its session late.
+		defer func() { e.srv.turns.ended(task.SessionID, task.ID) }()
 		e.execute(runCtx, task, agent)
 	}()
 	return nil
@@ -174,6 +184,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 
+	if depth == 0 {
+		s.turns.began(session.ID, task) // a first turn had no session yet
+	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
@@ -293,6 +306,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
+		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
@@ -544,6 +558,7 @@ func (e *Executor) approvalGate(task *core.Task) runtime.ApprovalGate {
 		// In autonomous/server mode the gate is async: the request is recorded and
 		// the operator decides through the API. For synchronous policies, block
 		// until decided or the context ends.
+		e.srv.turns.releaseFor(ctx, t)
 		return waitForDecision(ctx, e.srv.Store, apr.ID)
 	}
 }
@@ -980,7 +995,7 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 		apr := &core.Approval{
 			ID:          core.NewID(core.PrefixApproval),
 			TaskID:      task.ID,
-			Action:      "ask_user_question",
+			Action:      firstNonEmpty(questions[0].Action, "ask_user_question"),
 			Detail:      questions[0].Question,
 			Kind:        core.ApprovalKindQuestion,
 			Questions:   questions,
@@ -1003,6 +1018,7 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 				}
 			}
 		}()
+		e.srv.turns.releaseFor(ctx, task)
 		e.recordEvent(ctx, task, session, core.Event{Type: "question.asked", Data: map[string]any{
 			"approval_id": apr.ID, "questions": questions,
 		}})

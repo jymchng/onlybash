@@ -501,7 +501,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// Something ended during this last call: tell the model and go
 			// on rather than finish without it.
-			if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
+			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
 				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
 				continue
 			}
@@ -511,7 +511,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// its parent) does not end while its background agents work:
 			// it waits for the next one to finish and goes on with its
 			// answer.
-			if notices := cfg.Shells.TakeNotices(cfg.Session.ID); len(notices) > 0 {
+			if notices := cfg.Shells.TakeEndNotices(cfg.Session.ID); len(notices) > 0 {
 				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(notices), Timestamp: now()})
 				continue
 			}
@@ -1537,6 +1537,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v
+	}
+	if out.Data["unsandboxed"] == true {
+		endData["unsandboxed"] = true
 	}
 	e.emit(cfg, "tool.end", endData)
 	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)

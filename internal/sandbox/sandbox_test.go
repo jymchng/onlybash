@@ -542,3 +542,11 @@ func TestCappedBufferHeadTail(t *testing.T) {
 		}
 	}
 }
+
+// Without a sandbox to narrow, a read-only command must not run at all.
+func TestLocalReadOnlyNeedsSandbox(t *testing.T) {
+	l := NewLocal(Policy{Workspace: t.TempDir()})
+	if _, err := l.Exec(context.Background(), ExecRequest{Command: "true", ReadOnly: true}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("got %v", err)
+	}
+}

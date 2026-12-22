@@ -80,6 +80,7 @@ func doRunLocal(ctx context.Context, modelName, input string, stdout, stderr io.
 	result, err := engine.Run(ctx, runtime.Config{
 		Provider:          provider,
 		Executor:          exec,
+		Sandbox:           server.SandboxInfo(exec),
 		PricingFor:        localPricing(ctx, cfg),
 		RepeatNotice:      config.RepeatCallNotice(),
 		DefaultTimeout:    120 * time.Second,

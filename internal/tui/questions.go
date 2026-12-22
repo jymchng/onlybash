@@ -414,15 +414,23 @@ func (m model) renderQuestionSheet(width int) string {
 	}
 	q := s.questions[s.tab]
 	cur := s.cursor[s.tab]
+	var text []string
 	for _, para := range strings.Split(q.Question, "\n") {
 		if strings.TrimSpace(para) == "" {
-			b.WriteString("\n")
+			text = append(text, "")
 			continue
 		}
 		for _, line := range wrapText(para, max(10, width-4)) {
-			b.WriteString("  " + line + "\n")
+			text = append(text, "  "+line)
 		}
 	}
+	if room := max(12, m.height-12); q.Action != "" && m.height > 0 && len(text) > room {
+		// What does not fit would scroll away unseen: say so (PRD-061).
+		cut := len(text) - room + 1
+		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))
+		text = append(append(append([]string{}, text[:room-9]...), note), text[room-9+cut:]...)
+	}
+	b.WriteString(strings.Join(text, "\n") + "\n")
 	b.WriteString("\n")
 	box := func(i int) string {
 		if !q.MultiSelect {
@@ -534,7 +542,23 @@ func renderDeclined(st *styles, qs []core.Question, width int) string {
 func wrapText(s string, width int) []string {
 	var lines []string
 	line := ""
+	var words []string
 	for _, w := range strings.Fields(s) {
+		// The terminal would cut a longer word, hiding part of a command.
+		if lipgloss.Width(w) > width {
+			n, start := 0, 0
+			for i, r := range w {
+				rw := lipgloss.Width(string(r))
+				if n+rw > width {
+					words, n, start = append(words, w[start:i]), 0, i
+				}
+				n += rw
+			}
+			w = w[start:]
+		}
+		words = append(words, w)
+	}
+	for _, w := range words {
 		if line != "" && lipgloss.Width(line+" "+w) > width {
 			lines = append(lines, line)
 			line = w

@@ -89,6 +89,12 @@ type Settings struct {
 	// session that spawned it: "queue" (default: read at its next model
 	// call) or "turn" (an idle spawner starts a turn for it).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
+	// BackgroundWake lets the daemon start a turn in an idle interactive
+	// session when its background work ends (default on), at most
+	// BackgroundWakeLimit times in a row (default 10) without a prompt from
+	// a person. A project's settings may lower these, not raise them.
+	BackgroundWake      *bool `json:"backgroundWake,omitempty"`
+	BackgroundWakeLimit *int  `json:"backgroundWakeLimit,omitempty"`
 	// RemoteHosts names other OnlyBash servers runs may start sessions on
 	// (PRD-011). Read from user (and managed) settings only: a project's
 	// settings cannot point the person's agent at another server.
@@ -440,6 +446,7 @@ func LoadSettings() (*Settings, error) {
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.lowerWakeOnly(merged)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.dropSandboxKeys(confined)
 		}
@@ -510,6 +517,12 @@ func (s *Settings) merge(o *Settings) {
 		s.SpawnSessions = o.SpawnSessions
 	}
 	str(&s.NotifySpawner, o.NotifySpawner)
+	if o.BackgroundWake != nil {
+		s.BackgroundWake = o.BackgroundWake
+	}
+	if o.BackgroundWakeLimit != nil {
+		s.BackgroundWakeLimit = o.BackgroundWakeLimit
+	}
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
@@ -1074,7 +1087,11 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 			}
 		}
 		if use(SourceLocal) {
-			full(read(filepath.Join(dir, LocalSettingsFile)))
+			p := read(filepath.Join(dir, LocalSettingsFile))
+			if p != nil {
+				p.Allow = withoutUnsandboxed(p.Allow)
+			}
+			full(p)
 		}
 	}
 	full(read(ManagedSettingsPath()))

@@ -90,6 +90,33 @@ func shellsLabel(shells, agents int) string {
 	return plural(shells, "shell", "shells")
 }
 
+// serverWakesMsg says whether the server starts the turn itself when an idle
+// session's background work ends (capability session_wake, PRD-065).
+type serverWakesMsg struct{ on bool }
+
+// checkServerWakes asks once per connection. Until the answer is there the
+// TUI wakes as with an older server, which a newer one folds into its own.
+func (m model) checkServerWakes() tea.Cmd {
+	c := m.opts.Client
+	if c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		info, err := c.RuntimeInfo(ctx)
+		if err != nil {
+			return nil
+		}
+		for _, k := range info.Capabilities {
+			if k == "session_wake" {
+				return serverWakesMsg{on: true}
+			}
+		}
+		return serverWakesMsg{}
+	}
+}
+
 // pollShells fetches the session's shells.
 func (m model) pollShells() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
@@ -129,7 +156,11 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 			continue
 		}
 		m.shellSeen[s.ID] = true
-		m.history = append(m.history, renderShellNotice(m.styles, s))
+		row := renderShellNotice(m.styles, s)
+		if s.WakeHeld {
+			row = strings.TrimSuffix(row, "\n") + m.styles.dim.Render(" · the agent will hear of it with your next message") + "\n"
+		}
+		m.history = append(m.history, row)
 		if !s.Notified {
 			wake = true
 		}
@@ -138,7 +169,7 @@ func (m *model) applyShells(msg shellsMsg) tea.Cmd {
 	if m.bg != nil && m.bg.detail != "" {
 		cmds = append(cmds, m.loadShellDetail(m.bg.detail))
 	}
-	if wake && !m.running && m.question == nil {
+	if wake && !m.serverWakes && !m.running && m.question == nil {
 		// Nothing is running: start a turn so the agent hears of it, as
 		// Claude Code does. The server adds the notice to the prompt.
 		m.startTurn()
@@ -313,6 +344,14 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// outsideNote marks a command that ran outside the sandbox (PRD-061).
+func outsideNote(outside bool, before string) string {
+	if !outside {
+		return ""
+	}
+	return before + "outside sandbox"
+}
+
 func (m model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
 	var out strings.Builder
@@ -332,7 +371,7 @@ func (m model) renderBackgroundSheet(width int) string {
 			return out.String()
 		}
 		out.WriteString("  " + st.bold.Render(s.Title()) + "\n")
-		out.WriteString("  " + st.dim.Render("shell") + "\n\n")
+		out.WriteString("  " + st.dim.Render("shell"+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
 		end := time.Now()
 		if s.EndedAt != nil {
 			end = *s.EndedAt
@@ -381,7 +420,7 @@ func (m model) renderBackgroundSheet(width int) string {
 			prefix = "  " + st.cyan.Render("❯") + " "
 			name = st.cyan.Render(name)
 		}
-		out.WriteString(prefix + st.dim.Render("●") + " " + name + pad + "   " + st.dim.Render("running") + "\n")
+		out.WriteString(prefix + st.dim.Render("●") + " " + name + pad + "   " + st.dim.Render("running"+outsideNote(s.Unsandboxed, " · ")) + "\n")
 	}
 	earlier := fmt.Sprintf("Earlier in this session (%d)", len(m.earlierShells()))
 	if b.cursor == len(rows) {

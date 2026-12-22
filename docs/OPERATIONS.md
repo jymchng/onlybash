@@ -73,6 +73,20 @@ opened; fetch `/result` instead.
 daemon. Either mount the socket, grant the server user access, or switch to
 `ONLYBASH_EXECUTOR=local`.
 
+## Scheduled prompts
+
+`onlybash schedule` (PRD-063) runs inside the per-user daemon. An active
+schedule keeps the daemon from exiting when idle; `onlybash status` shows how
+many there are and when the next is due.
+
+- **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next
+  used.** What was missed then becomes one run, which says how late it is.
+- A run cut off by a crash or a stop is `interrupted` and is not started again;
+  the next slot runs as usual. `onlybash schedule show ID` lists the runs.
+- Times are the daemon machine's local time.
+- An older OnlyBash binary does not know schedules and drops them from
+  `state.json` when it next saves.
+
 ## Remote hosts over SSH
 
 For a host in `remoteHosts` with `ssh` (PRD-013), the per-user daemon owns

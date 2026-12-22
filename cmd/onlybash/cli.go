@@ -179,6 +179,7 @@ Commands:
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+  schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
   version    Print build information
   help       Show this help

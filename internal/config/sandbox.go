@@ -22,6 +22,11 @@ type SandboxSettings struct {
 	Backend string `json:"backend,omitempty"`
 	// ProtectGit is hooks (default: .git/hooks and .git/config) or all.
 	ProtectGit string `json:"protectGit,omitempty"`
+	// AllowUnsandboxed lets the agent ask to run one command outside the
+	// sandbox (default true). AutoAllow lets commands inside it run without
+	// a prompt (default false). PRD-061.
+	AllowUnsandboxed *bool `json:"allowUnsandboxed,omitempty"`
+	AutoAllow        *bool `json:"autoAllow,omitempty"`
 	// Filesystem adds paths, absolute or starting with ~/.
 	Filesystem SandboxFilesystem `json:"filesystem,omitzero"`
 }
@@ -41,6 +46,16 @@ const (
 
 // On reports whether commands are to be confined.
 func (s *SandboxSettings) On() bool { return s != nil && s.Mode != "" && s.Mode != sandboxOff }
+
+// UnsandboxedAllowed reports whether the agent may ask to leave the sandbox.
+func (s *SandboxSettings) UnsandboxedAllowed() bool {
+	return s.On() && (s.AllowUnsandboxed == nil || *s.AllowUnsandboxed)
+}
+
+// AutoAllowed reports whether sandboxed commands run without a prompt.
+func (s *SandboxSettings) AutoAllowed() bool {
+	return s.On() && s.AutoAllow != nil && *s.AutoAllow
+}
 
 // ModeName is the mode, "off" when unset.
 func (s *SandboxSettings) ModeName() string {
@@ -108,6 +123,13 @@ func (s *SandboxSettings) under(m *SandboxSettings) *SandboxSettings {
 	if m.ProtectGit == "all" || out.ProtectGit == "" {
 		out.ProtectGit = m.ProtectGit
 	}
+	stricter := func(own **bool, managed *bool) {
+		if managed != nil && (*own == nil || **own) {
+			*own = managed
+		}
+	}
+	stricter(&out.AllowUnsandboxed, m.AllowUnsandboxed)
+	stricter(&out.AutoAllow, m.AutoAllow)
 	if len(m.Filesystem.AllowWrite) > 0 {
 		out.Filesystem.AllowWrite = m.Filesystem.AllowWrite
 	}
