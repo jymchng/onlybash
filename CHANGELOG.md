@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.140] - 2026-12-22
+
 ### Added
 
 - **Goal-max from the command line** (PRD-026, P157): `onlybash --goal-max "<intent>"` starts a run as the TUI opens; with `-p` it runs to the end with nobody to ask (give-up questions are answered "Stop", phases are not offered `ask_user_question`), printing progress to stderr and the summary to stdout, one `{"type":"result","subtype":"goal_flow",…}` object with `--output-format json`, or every run event with `stream-json`; exit 0 completed, 1 failed or cancelled, 130 interrupted (the run is cancelled). `--bg` starts it in a background session. `--goal-max-goals FILE` starts from a goal list and `--skip-clarify` at decide_goals; `goal-flow` is accepted for every spelling. New `onlybash goal-max list|show|goals|pause|resume|cancel|add|skip|postpone|delete|first|logs`, `GET /v1/workflow-runs` (every session's runs), and a `goal_max` field in `onlybash agents --json`.
