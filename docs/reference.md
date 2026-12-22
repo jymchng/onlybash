@@ -128,7 +128,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
 | `--provider`, `--model` | Choose the provider and model for this conversation |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
-| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle |
+| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
 | `--mode` | Autonomy mode: `guided`, `adaptive`, `autonomous` (default) |
 | `--max-budget-usd` | Cost limit of a print-mode task (omitted or `0` = unlimited) |
@@ -219,7 +219,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 | Tool | Parameters | What it does |
 |---|---|---|
-| `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background` | Run a shell command in the workspace |
+| `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background`; with the command sandbox on also `unsandboxed`, `justification` | Run a shell command in the workspace; [outside the sandbox](configuration.md#leaving-the-sandbox) only with your approval |
 | `shell_output` | `shell_id*`, `block`, `timeout_seconds` | Read a background shell's state and output |
 | `kill_shell` | `shell_id*` | Stop a background shell |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |

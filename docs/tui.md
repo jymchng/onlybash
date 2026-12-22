@@ -260,6 +260,10 @@ OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
 (`● Declined to answer OnlyBash's questions:`) and ends the turn. The
 spinner rests while the dialog is open.
 
+`Run outside the sandbox` is the prompt for a command that leaves the command
+sandbox: the command in full, `The agent says: …`, and `1. Yes, this once` /
+`2. No`. Its row then reads `⎿  outside sandbox · …`, as does the shell list.
+
 **Background shells.** As Claude Code: a Bash call the agent starts with
 `run_in_background`, or one you move there with `Ctrl+B` while the turn waits
 on it (the row shows `(ctrl+b to run in background)`; a passing `command

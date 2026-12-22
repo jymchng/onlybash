@@ -559,6 +559,12 @@ the agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
 
+With the command sandbox on, a `bash` call with `unsandboxed` asks to run outside
+it (PRD-061; [who decides](configuration.md#leaving-the-sandbox)). The question
+has `action: "bash_unsandboxed"`, as has its approval, and the options
+`Yes, this once` and `No, …`; only the exact first label approves. Without an
+interactive client it is an approval with that action when the task has a queue.
+
 ## Artifacts
 
 | Method | Path | Description |
@@ -592,7 +598,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`,
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -604,6 +610,12 @@ sets `cpu_limit`, `memory_limit` or `pids_limit`; `error` says why.
 which does not enforce them:
 `{"executor":"local","limits":[{"name":"memory_limit","value":"512m"}]}`.
 The run goes on. The server's default limits are not reported.
+
+`sandbox.escalation` records each decision about a command outside the sandbox:
+`{"tool_call_id","command","justification","outcome":"approved|refused","decided_by":"person|rule|queue|hook|policy|none"}`
+(`policy`: the mode, the settings or nobody to ask; `none`: the prompt failed).
+`tool.end` and the shell list carry `"unsandboxed": true` for a command that ran
+outside.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
