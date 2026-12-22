@@ -157,8 +157,12 @@ type runState struct {
 	clock       func() time.Time
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
-	structured   string
-	nudges       int
+	structured string
+	nudges     int
+	// stopRow counts the Stop hook continuations since the last tool call,
+	// stopTotal those of the run (hooks.go).
+	stopRow, stopTotal int
+
 	cfg          *Config
 	exec         core.ExecutionConfig
 	ws           *Workspace
@@ -247,7 +251,20 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
 
-	prompt := userPrompt(&cfg)
+	hookAdd := ""
+	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if blocked != "" {
+			err := fmt.Errorf("%w: %s", errPromptBlocked, blocked)
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: now().Sub(startedAt)}, err
+		}
+		hookAdd = add
+	}
+	prompt := userPrompt(&cfg) + hookAdd
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
@@ -480,11 +497,27 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Content: "Deliver the result by calling the " + structuredToolName + " tool with it as the parameters; a plain-text answer is not accepted."})
 			continue
 		}
+		if len(resp.Message.ToolCalls) == 0 && cfg.Hooks != nil {
+			if more := e.stopHook(runCtx, &cfg, st, text); more != "" {
+				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: more, Timestamp: now()})
+				continue
+			}
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr) // cancelled while a hook ran
+			}
+		}
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
 			// The user wrote while this last call ran: answer that before
 			// finishing, rather than leave it for another turn.
-			if msgs := cfg.Shells.CloseInbox(cfg.Session.ID); len(msgs) > 0 {
-				e.deliverUserMessages(&cfg, tr, msgs)
+			delivered := false
+			for !delivered {
+				msgs := cfg.Shells.CloseInbox(cfg.Session.ID)
+				if len(msgs) == 0 {
+					break
+				}
+				delivered = e.deliverUserMessages(runCtx, &cfg, st, msgs)
+			}
+			if delivered {
 				continue
 			}
 		}
@@ -510,7 +543,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if parallel == nil {
 			parallel = map[string]*pendingCall{}
 		}
-		endedAt := -1
+		endedAt, doneAt := -1, -1 // the call that ended the turn, or gave the result
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
 			var payload string
@@ -549,13 +582,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Timestamp:  now(),
 			})
 			if call.Name == structuredToolName && !out.IsError {
-				finished = true
+				finished, doneAt = true, i
 				st.structured, _ = out.Data["structured"].(string)
 				result.Output = st.structured
 				break
 			}
 			if call.Name == "finish" && !out.IsError {
-				finished = true
+				finished, doneAt = true, i
 				if answer, ok := out.Data["answer"].(string); ok {
 					result.Output = answer
 				}
@@ -596,7 +629,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code.
 			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID); len(msgs) > 0 {
-				e.deliverUserMessages(&cfg, tr, msgs)
+				e.deliverUserMessages(runCtx, &cfg, st, msgs)
 			}
 		}
 		tr.SaveAsync()
@@ -609,6 +642,24 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// say what to do instead, as Claude Code does.
 			finished = true
 			result.Output = "Stopped: you declined a permission prompt. What should OnlyBash do instead?"
+		}
+		if doneAt != 0 {
+			st.stopRow = 0 // it worked before it said it was done
+		}
+		if doneAt >= 0 && !stopTurn && cfg.Hooks != nil {
+			// The model says it is done; a Stop hook may disagree.
+			if more := e.stopHook(runCtx, &cfg, st, result.Output); more != "" {
+				for _, call := range resp.Message.ToolCalls[doneAt+1:] {
+					if parallel[call.ID] == nil {
+						tr.Append(TranscriptEntry{Role: model.RoleTool, Content: notRunResult(resp.Message.ToolCalls[doneAt].Name), ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
+					}
+				}
+				tr.Append(TranscriptEntry{Role: model.RoleUser, Content: more, Timestamp: now()})
+				tr.SaveAsync()
+				finished, st.structured, result.Output = false, "", ""
+			} else if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
+			}
 		}
 		if finished {
 			if err := tr.Save(); err != nil {
@@ -1414,6 +1465,7 @@ func humanBytes(n int) string {
 // runToolCall runs one tool call: tool.start, the tool, tool.end. It
 // returns the result and its transcript payload.
 func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState, call model.ToolCall) (toolResult, string) {
+	ctx, refused, notes := e.preToolUse(ctx, cfg, st, &call)
 	e.emit(cfg, "tool.start", map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
@@ -1423,14 +1475,20 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		"turn":         st.turn,
 	})
 	toolStart := e.now(cfg)
-	out := st.tools.dispatch(ctx, call)
+	var out toolResult
+	if refused != nil {
+		out = *refused
+	} else {
+		out = st.tools.dispatch(ctx, call)
+	}
+	took := e.now(cfg).Sub(toolStart).Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
 	endData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
 		"name":         call.Name,
 		"is_error":     out.IsError,
-		"duration_ms":  e.now(cfg).Sub(toolStart).Milliseconds(),
+		"duration_ms":  took,
 		"turn":         st.turn,
 		// A short human-readable outcome powers the ⎿ result line in
 		// clients without shipping the whole payload.
@@ -1443,7 +1501,8 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		endData[k] = v
 	}
 	e.emit(cfg, "tool.end", endData)
-	return out, payload
+	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
+	return out, withHookNotes(payload, notes)
 }
 
 // pendingCall is a tool call running alongside others.
@@ -1464,7 +1523,7 @@ func parallelTool(name string) bool {
 func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall) map[string]*pendingCall {
 	n := 0
 	for _, c := range calls {
-		if parallelTool(c.Name) {
+		if parallelTool(c.Name) && !hookConcerns(cfg, c) {
 			n++
 		}
 	}
@@ -1473,7 +1532,7 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	}
 	out := make(map[string]*pendingCall, n)
 	for _, c := range calls {
-		if !parallelTool(c.Name) {
+		if !parallelTool(c.Name) || hookConcerns(cfg, c) {
 			continue
 		}
 		p := &pendingCall{done: make(chan struct{})}
@@ -1511,14 +1570,30 @@ func awaitsAgents(cfg *Config) bool {
 
 // deliverUserMessages adds messages typed mid-turn to the transcript and
 // tells clients they were read ("user.message"), so the TUI moves them from
-// its queue into the conversation at this point.
-func (e *EngineImpl) deliverUserMessages(cfg *Config, tr *Transcript, msgs []UserMessage) {
-	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(msgs), Timestamp: e.now(cfg)})
-	ids := make([]string, 0, len(msgs))
-	texts := make([]string, 0, len(msgs))
+// its queue into the conversation at this point. One a UserPromptSubmit hook
+// blocks is dropped: clients are told so, the model is not. It reports
+// whether any message reached the transcript.
+func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *runState, msgs []UserMessage) bool {
+	kept := make([]UserMessage, 0, len(msgs))
+	add := ""
 	for _, m := range msgs {
+		more, blocked := e.promptHook(ctx, cfg, st, m.Text)
+		if blocked != "" && ctx.Err() == nil {
+			e.emit(cfg, "user.message", map[string]any{"ids": []string{m.ID}, "texts": []string{m.Text}, "blocked": true, "reason": blocked})
+			continue
+		}
+		kept, add = append(kept, m), add+more
+	}
+	if len(kept) == 0 {
+		return false
+	}
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add, Timestamp: e.now(cfg)})
+	ids := make([]string, 0, len(kept))
+	texts := make([]string, 0, len(kept))
+	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
 	e.emit(cfg, "user.message", map[string]any{"ids": ids, "texts": texts})
+	return true
 }

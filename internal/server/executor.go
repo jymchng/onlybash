@@ -302,6 +302,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if !bare {
 		applyPermissionSettings(&cfg)
 	}
+	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	// Claude Code's --add-dir: more folders for this task (absolute paths,
 	// one per line in the metadata add_dirs).
 	for _, d := range strings.Split(task.Metadata["add_dirs"], "\n") {
@@ -979,14 +984,7 @@ func taskPermissionSettings(task *core.Task) *config.PermissionSettings {
 	var sources []string
 	if task != nil {
 		dir = settingsDir(task)
-		for _, s := range strings.Split(task.Metadata["setting_sources"], ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				sources = append(sources, s)
-			}
-		}
-		if len(sources) == 0 && task.Metadata["setting_sources"] != "" {
-			sources = []string{"none"}
-		}
+		sources = settingSources(task)
 	}
 	return config.TaskPermissions(dir, sources)
 }

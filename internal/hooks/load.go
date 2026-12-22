@@ -1,11 +1,13 @@
 package hooks
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 )
@@ -70,6 +72,31 @@ func (s *Set) PendingCount() int {
 		}
 	}
 	return n
+}
+
+// Missing is an error naming what keeps a configured hook from running, or
+// nil when every one can run.
+func (s *Set) Missing() error {
+	var why []string
+	for _, src := range s.Sources {
+		if src.Status != StatusApproved {
+			line := fmt.Sprintf("%s: %s", src.Label(), strings.ReplaceAll(string(src.Status), "_", " "))
+			if src.Error != "" {
+				line += " (" + src.Error + ")"
+			}
+			why = append(why, line)
+			continue
+		}
+		for _, h := range src.Handlers {
+			if h.State != "" {
+				why = append(why, fmt.Sprintf("%s: a %s hook is %s (%s)", src.Label(), Printable(h.Event), h.State, Printable(h.Problem)))
+			}
+		}
+	}
+	if len(why) == 0 {
+		return nil
+	}
+	return errors.New("hooks are required, but some would not run: " + strings.Join(why, "; ") + ". See: onlybash hooks list")
 }
 
 // Load reads the hooks that apply to projectDir ("" for none), from the
