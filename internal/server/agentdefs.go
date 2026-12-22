@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -27,7 +28,32 @@ func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
 	if x == nil || task == nil || task.Metadata["bare"] == "true" {
 		return agentdefs.Set{}
 	}
-	return x.agentDefs(settingsDir(task), task.Metadata["setting_sources"])
+	dir := settingsDir(task)
+	return x.agentDefs(dir, task.Metadata["setting_sources"], x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)
+}
+
+// pluginAgents are the agent files of the plugins that are on, a --plugin-dir
+// folder in place of an installed plugin of its name.
+func (x *extensions) pluginAgents(rawDir, pluginDirs string) []agentdefs.Root {
+	if !x.localProjects {
+		return nil
+	}
+	dir := x.projectDir(rawDir)
+	var list []*plugins.Plugin
+	if pluginDirs != "" {
+		list, _ = config.DirPlugins(context.Background(), strings.Split(pluginDirs, "\n"), dir)
+	}
+	named := map[string]bool{}
+	for _, p := range list {
+		named[p.Name] = true
+	}
+	installed, _ := config.Plugins(dir)
+	for _, p := range installed {
+		if !named[p.Name] {
+			list = append(list, p)
+		}
+	}
+	return agentdefs.PluginRoots(list)
 }
 
 // agentDefs discovers the definitions for a project folder. extra adds
@@ -59,7 +85,7 @@ func (x *extensions) agentDefs(dir, sources string, extra ...agentdefs.Root) age
 
 // AgentDefinitions implements api.Extensions.
 func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.AgentDefinitionList {
-	set := x.agentDefs(rawDir, "")
+	set := x.agentDefs(rawDir, "", x.pluginAgents(rawDir, "")...)
 	out := api.AgentDefinitionList{Definitions: set.Definitions}
 	if out.Definitions == nil {
 		out.Definitions = []agentdefs.Definition{}

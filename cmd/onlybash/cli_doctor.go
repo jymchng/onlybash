@@ -63,7 +63,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	if st.AgentDefinitions == nil || *st.AgentDefinitions {
 		home, _ := os.UserHomeDir()
 		wd, _ := os.Getwd()
-		set := agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd))
+		pluginsOn, _ := config.Plugins(wd)
+		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, wd), agentdefs.PluginRoots(pluginsOn)...))
 		if len(set.Definitions)+len(set.Problems) > 0 {
 			fmt.Fprintln(stdout, "\nAgent files")
 			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))

@@ -85,3 +85,44 @@ func TestPluginCLI(t *testing.T) {
 		}
 	}
 }
+
+// A person who disables a plugin only in the shared file is told its hooks
+// go on, and how to stop them; `hooks list` names the plugin.
+func TestDisableSaysHooksGoOn(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	wd := t.TempDir()
+	t.Chdir(wd)
+	for p, b := range map[string]string{
+		"src/.claude-plugin/plugin.json": `{"name":"demo"}`,
+		"src/hooks/hooks.json":           `{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"check-me"}]}]}}`,
+	} {
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	do := func(args ...string) string {
+		var out bytes.Buffer
+		c := pluginCLI{wd: wd, in: strings.NewReader("y\n"), interactive: true, out: &out, err: &out}
+		if code := c.run(context.Background(), args); code != exitOK {
+			t.Fatalf("%v: %s", args, out.String())
+		}
+		return out.String()
+	}
+	hooked := func() string {
+		var out bytes.Buffer
+		hooksCommand([]string{"list"}, nil, &out, &out)
+		return out.String()
+	}
+	do("install", "./src")
+	if s := hooked(); !strings.Contains(s, "runs: check-me") || !strings.Contains(s, "Part of the plugin demo@local") || strings.Contains(s, "Decide:") {
+		t.Fatal(s)
+	}
+	if s := do("disable", "demo", "-s", "project"); !strings.Contains(s, "Its hooks still run here") || !strings.Contains(s, "--scope local") {
+		t.Fatal(s)
+	}
+	if s := do("disable", "demo", "-s", "local"); strings.Contains(s, "still run") || strings.Contains(hooked(), "check-me") {
+		t.Fatal(s, hooked())
+	}
+}

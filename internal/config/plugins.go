@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,7 +29,8 @@ import (
 //	          user
 //
 // So a repository can suggest a plugin or switch one off, and never causes
-// an install, an enable or a run.
+// an install, an enable or a run. The hooks of a plugin the person has on may
+// be guards, so no file in a repository stops them (pluginSettings.hooksOn).
 
 // PluginStates is enabledPlugins. A value that is not true or false (Claude
 // Code has other forms) is skipped, so it never stops a file from loading.
@@ -153,9 +157,15 @@ type pluginSettings struct {
 	// project holds one merged map per checkout (the worktree and its main
 	// checkout), local settings over the committed ones.
 	project []PluginStates
+	// local are the settings.local.json files alone. They are meant to be the
+	// person's, but nothing in one says whether it came with the repository.
+	local   []PluginStates
 	markets KnownMarketplaces
 }
 
+// readPluginSettings reads the settings that apply to a project. When only a
+// project's file cannot be read, the user's and the managed values come with
+// the error.
 func readPluginSettings(projectDir string) (*pluginSettings, error) {
 	out := &pluginSettings{key: projectKey(projectDir)}
 	user, err := readSettings(SettingsPath())
@@ -184,7 +194,10 @@ func readPluginSettings(projectDir string) (*pluginSettings, error) {
 			}
 			s, err := readSettings(p)
 			if err != nil {
-				return nil, err
+				return &pluginSettings{key: out.key, user: out.user, managed: out.managed}, err
+			}
+			if p == local {
+				out.local = append(out.local, s.EnabledPlugins)
 			}
 			one.merge(&Settings{EnabledPlugins: s.EnabledPlugins})
 			merged.merge(&Settings{ExtraKnownMarketplaces: s.ExtraKnownMarketplaces})
@@ -200,13 +213,9 @@ func (p *pluginSettings) enabled(id string, r plugins.Record) (on bool, why stri
 	if v, ok := p.managed[id]; ok {
 		return v, "managed settings"
 	}
-	asked := false
-	for _, m := range p.project {
-		v, ok := m[id]
-		if ok && !v {
-			return false, "switched off by this project"
-		}
-		asked = asked || ok
+	asked, off := p.projectSays(id)
+	if off {
+		return false, "switched off by this project"
 	}
 	if asked && r.ApprovedIn(p.key) {
 		return true, "this project"
@@ -218,6 +227,35 @@ func (p *pluginSettings) enabled(id string, r plugins.Record) (on bool, why stri
 		return false, "this project asks for it; allow it with: onlybash plugin enable " + id + " --scope project"
 	}
 	return false, "disabled"
+}
+
+func (p *pluginSettings) projectSays(id string) (asked, off bool) {
+	for _, m := range p.project {
+		v, ok := m[id]
+		asked, off = asked || ok, off || ok && !v
+	}
+	return asked, off
+}
+
+// hooksOn decides whether a plugin's hooks run. They follow the plugin, but a
+// plugin the person has on for themselves keeps them where a project's files
+// say false: only their own recorded answer for this project (disable --scope
+// local), with that file still saying so, stops them. user and project say
+// which settings count (--setting-sources).
+func (p *pluginSettings) hooksOn(id string, r plugins.Record, user, project bool) bool {
+	if v, ok := p.managed[id]; ok {
+		return v
+	}
+	mine := false
+	for _, m := range p.local {
+		v, ok := m[id]
+		mine = mine || ok && !v && r.HooksOffIn(p.key)
+	}
+	if user && r.User && p.user[id] && !mine {
+		return true
+	}
+	asked, off := p.projectSays(id)
+	return project && asked && !off && r.ApprovedIn(p.key)
 }
 
 // Plugins loads the plugins that are on for a project ("" = none). Without
@@ -316,29 +354,62 @@ func pluginServers(projectDir string) []mcp.Entry {
 	return PluginServers(list)
 }
 
-// PluginHookSources is the seam for command hooks (PRD-058). NOT WIRED YET:
-// nothing calls it. The hooks were shown when the plugin was approved and are
-// covered by its content hash, so they need no second approval; expand
-// ${CLAUDE_PLUGIN_ROOT} and the like from HookSource.Env and export it.
-func PluginHookSources(projectDir string) []plugins.HookSource {
-	list, _ := Plugins(projectDir)
-	var out []plugins.HookSource
-	for _, p := range list {
-		out = append(out, p.Hooks...)
-	}
-	return out
+// PluginHooks are the hooks of one installed plugin (PRD-058 runs them).
+type PluginHooks struct {
+	ID   string
+	Root string
+	Hash string // of the whole plugin, as approved
+	// Sources are its hooks. The person saw them when they approved the
+	// plugin, so they take no second approval.
+	Sources []plugins.HookSource
+	// Err says why they cannot run; Sources is then empty.
+	Err error
+	// Verify checks the installed copy again, for use just before a run.
+	Verify func() error
 }
 
-// PluginAgentFiles is the seam for agent definition files (PRD-066). NOT
-// WIRED YET: nothing calls it. Each file defines the agent
-// "<Plugin>:<name>", below the user's and the project's own in precedence.
-func PluginAgentFiles(projectDir string) []plugins.AgentFile {
-	list, _ := Plugins(projectDir)
-	var out []plugins.AgentFile
-	for _, p := range list {
-		out = append(out, p.Agents...)
+// PluginHookSources returns the hooks that run in a project ("" = none), by
+// plugin id. user and project say which settings count.
+func PluginHookSources(projectDir string, user, project bool) ([]PluginHooks, error) {
+	store := PluginStore()
+	st, err := store.State()
+	if err != nil {
+		return nil, err
 	}
-	return out
+	if len(st.Plugins) == 0 {
+		return nil, nil
+	}
+	set, setErr := readPluginSettings(projectDir)
+	if set == nil {
+		return nil, setErr
+	}
+	var out []PluginHooks
+	for _, id := range slices.Sorted(maps.Keys(st.Plugins)) {
+		r := st.Plugins[id]
+		h := PluginHooks{ID: id, Root: filepath.Join(store.Root, filepath.FromSlash(r.Dir)), Hash: r.Hash, Verify: func() error { return store.Verify(r) }}
+		if !set.hooksOn(id, r, user, project) {
+			// A project file that cannot be read may ask for this one.
+			if setErr == nil || !project || !r.ApprovedIn(set.key) {
+				continue
+			}
+			h.Err = setErr
+			out = append(out, h)
+			continue
+		}
+		p, err := store.Load(id, r, projectDir)
+		if err != nil {
+			h.Err = err
+			out = append(out, h)
+			continue
+		}
+		if len(p.Hooks) == 0 {
+			continue
+		}
+		_ = p.EnsureData() // a hook that needs the folder says so itself
+		h.Sources = p.Hooks
+		out = append(out, h)
+	}
+	return out, nil
 }
 
 // PluginStatus is one row of `onlybash plugin list` and /plugin.
@@ -349,13 +420,18 @@ type PluginStatus struct {
 	Installed   bool   `json:"installed"`
 	Enabled     bool   `json:"enabled"`
 	// Reason says what decided Enabled.
-	Reason   string   `json:"reason,omitempty"`
-	Source   string   `json:"source,omitempty"`
-	Commit   string   `json:"commit,omitempty"`
-	Hash     string   `json:"hash,omitempty"`
-	Path     string   `json:"path,omitempty"`
-	Skills   []string `json:"skills,omitempty"`
-	Servers  []string `json:"mcp_servers,omitempty"`
+	Reason  string   `json:"reason,omitempty"`
+	Source  string   `json:"source,omitempty"`
+	Commit  string   `json:"commit,omitempty"`
+	Hash    string   `json:"hash,omitempty"`
+	Path    string   `json:"path,omitempty"`
+	Skills  []string `json:"skills,omitempty"`
+	Servers []string `json:"mcp_servers,omitempty"`
+	Agents  []string `json:"agents,omitempty"`
+	// Hooks counts its hook files; HooksOn is whether they run, which they
+	// can where Enabled is false.
+	Hooks    int      `json:"hooks,omitempty"`
+	HooksOn  bool     `json:"hooks_on,omitempty"`
 	Problems []string `json:"problems,omitempty"`
 }
 
@@ -386,6 +462,13 @@ func PluginList(projectDir string) (list []PluginStatus, suggested map[string]st
 			}
 			for _, v := range p.Servers {
 				s.Servers = append(s.Servers, v.FullName(p.Name))
+			}
+			for _, a := range p.Agents {
+				s.Agents = append(s.Agents, plugins.Clean(p.Name+":"+strings.TrimSuffix(path.Base(a.Path), ".md")))
+			}
+			s.Hooks = len(p.Hooks)
+			if s.HooksOn = s.Hooks > 0 && set.hooksOn(id, r, true, true); s.HooksOn && !s.Enabled {
+				s.Reason += "; its hooks still run, stop them with: onlybash plugin disable " + id + " --scope local"
 			}
 		}
 		list = append(list, s)
@@ -514,6 +597,10 @@ func SetPluginEnabled(ctx context.Context, projectDir, scope, id string, on bool
 	}
 	if on {
 		if err := PluginStore().Allow(ctx, id, project); err != nil {
+			return err
+		}
+	} else if scope == PluginScopeLocal {
+		if err := PluginStore().HooksOff(ctx, id, project); err != nil {
 			return err
 		}
 	}

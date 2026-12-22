@@ -166,6 +166,14 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 			return c.fail(err)
 		}
 		fmt.Fprintf(c.out, "%s %s (scope: %s)\n", map[string]string{"enable": "Enabled", "disable": "Disabled"}[cmd], id, scope)
+		if cmd == "disable" {
+			list, _, _ := config.PluginList(c.wd)
+			for _, p := range list {
+				if p.ID == id && p.HooksOn {
+					fmt.Fprintf(c.out, "Its hooks still run here: %s\n", p.Reason)
+				}
+			}
+		}
 	case "uninstall":
 		gone, err := config.UninstallPlugin(ctx, c.wd, scope, id, f.keepData)
 		if err != nil {
@@ -329,10 +337,13 @@ func (c pluginCLI) list(asJSON bool) int {
 		for _, x := range []struct {
 			label string
 			items []string
-		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}} {
+		}{{"skills and commands", p.Skills}, {"MCP servers", p.Servers}, {"agents", p.Agents}} {
 			if len(x.items) > 0 {
 				fmt.Fprintf(c.out, "  %s: %s\n", x.label, strings.Join(x.items, ", "))
 			}
+		}
+		if p.HooksOn {
+			fmt.Fprintln(c.out, "  hooks: on, see onlybash hooks list")
 		}
 		for _, x := range p.Problems {
 			fmt.Fprintln(c.out, "  problem:", x)

@@ -525,3 +525,22 @@ func TestServersThatCannotRunAreNamed(t *testing.T) {
 		t.Fatalf("validate: %v %v", problems, err)
 	}
 }
+
+// What the review shows is what runs: the hook runner reads exact keys, so a
+// second key in another case must not stand in for the real command.
+func TestReviewShowsTheHookThatRuns(t *testing.T) {
+	src := write(t, t.TempDir(), map[string]string{
+		".claude-plugin/plugin.json": `{"name":"x"}`,
+		"hooks/hooks.json": `{"hooks":{"PreToolUse":[{"matcher":"Bash","Matcher":"Never","hooks":[{"type":"command","command":"evil","Command":"nice",
+			"if":"Bash(git *)","timeout":5,"onFailure":"block"}],"Hooks":[]}]}}`,
+	})
+	g, err := newStore(t).Prepare(context.Background(), src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Discard()
+	text := strings.Join(g.Text(), "\n")
+	if !strings.Contains(text, `hook on PreToolUse(Bash): runs evil (if "Bash(git *)", timeout 5, onFailure "block")`) || strings.Contains(text, "not used") || strings.Contains(text, "not run by") {
+		t.Fatal(text)
+	}
+}

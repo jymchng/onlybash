@@ -309,7 +309,11 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 	if out == nil {
 		out = os.Stderr
 	}
-	fmt.Fprintf(out, "onlybash: %s not run (%s): see `onlybash hooks list`, then `onlybash hooks approve`\n",
-		plural(w.count, "hook was", "hooks were"), w.file)
+	then := ", then `onlybash hooks approve`"
+	if strings.HasPrefix(w.file, "plugin ") {
+		then = "" // approved with the plugin; the list says what to do
+	}
+	fmt.Fprintf(out, "onlybash: %s not run (%s): see `onlybash hooks list`%s\n",
+		plural(w.count, "hook was", "hooks were"), w.file, then)
 	w.count, w.file = 0, ""
 }

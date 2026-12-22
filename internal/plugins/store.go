@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,20 +39,20 @@ type Record struct {
 	// Entry is the marketplace entry, part of what was approved.
 	Entry json.RawMessage `json:"entry,omitempty"`
 	// User and Projects say where a person allowed it to be switched on.
-	User       bool      `json:"user,omitempty"`
-	Projects   []string  `json:"projects,omitempty"`
+	User     bool     `json:"user,omitempty"`
+	Projects []string `json:"projects,omitempty"`
+	// HooksOff are projects where the person switched the plugin off in
+	// settings.local.json. A repository can ship that file too, so only an
+	// answer recorded here stops the hooks of a plugin they have on.
+	HooksOff   []string  `json:"hooks_off,omitempty"`
 	ApprovedAt time.Time `json:"approved_at"`
 }
 
 // ApprovedIn reports whether a person allowed the plugin for a project.
-func (r Record) ApprovedIn(project string) bool {
-	for _, p := range r.Projects {
-		if p == project {
-			return true
-		}
-	}
-	return false
-}
+func (r Record) ApprovedIn(project string) bool { return slices.Contains(r.Projects, project) }
+
+// HooksOffIn reports whether the person switched the plugin off there.
+func (r Record) HooksOffIn(project string) bool { return slices.Contains(r.HooksOff, project) }
 
 // MarketplaceRecord is one registered marketplace.
 type MarketplaceRecord struct {
@@ -406,7 +407,7 @@ func (g *Staged) Commit(ctx context.Context, project string) error {
 		rec := g.rec
 		rec.Dir, rec.ApprovedAt = filepath.ToSlash(rel), time.Now().UTC().Truncate(time.Second)
 		old, had := st.Plugins[g.ID]
-		rec.User, rec.Projects = old.User, old.Projects
+		rec.User, rec.Projects, rec.HooksOff = old.User, old.Projects, old.HooksOff
 		allow(&rec, project)
 		if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 			return err
@@ -429,7 +430,12 @@ func (g *Staged) Commit(ctx context.Context, project string) error {
 	})
 }
 
+func without(list []string, s string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(x string) bool { return x == s })
+}
+
 func allow(r *Record, project string) {
+	r.HooksOff = without(r.HooksOff, project)
 	if project == "" {
 		r.User = true
 	} else if !r.ApprovedIn(project) {
@@ -452,6 +458,30 @@ func (s Store) Allow(ctx context.Context, id, project string) error {
 	})
 }
 
+// HooksOff records that a person switched a plugin off in one project.
+func (s Store) HooksOff(ctx context.Context, id, project string) error {
+	return s.update(ctx, func(st *State) error {
+		r, ok := st.Plugins[id]
+		if !ok {
+			return fmt.Errorf("%s is not installed", Clean(id))
+		}
+		if !r.HooksOffIn(project) {
+			r.HooksOff = append(r.HooksOff, project)
+		}
+		st.Plugins[id] = r
+		return nil
+	})
+}
+
+// Verify checks an installed copy against what was approved.
+func (s Store) Verify(r Record) error {
+	t, err := s.tree(r)
+	if err != nil {
+		return err
+	}
+	return t.verify()
+}
+
 // Remove withdraws the approval for the user (project "") or one project.
 // When none is left the copies go too, and the data unless keepData.
 func (s Store) Remove(ctx context.Context, id, project string, keepData bool) (gone bool, err error) {
@@ -467,13 +497,7 @@ func (s Store) Remove(ctx context.Context, id, project string, keepData bool) (g
 		if project == "" {
 			r.User = false
 		} else {
-			var rest []string
-			for _, p := range r.Projects {
-				if p != project {
-					rest = append(rest, p)
-				}
-			}
-			r.Projects = rest
+			r.Projects, r.HooksOff = without(r.Projects, project), without(r.HooksOff, project)
 		}
 		if r.User || len(r.Projects) > 0 {
 			st.Plugins[id] = r

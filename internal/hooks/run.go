@@ -113,7 +113,8 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				continue
 			}
 			// Identical hooks run once.
-			key := string(encode([]any{h.State, h.Command, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
+			// Plugins share command lines that name different files.
+			key := string(encode([]any{src.Plugin, h.State, h.Command, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
 			if seen[key] {
 				continue
 			}
@@ -231,8 +232,11 @@ func (r *Runner) document(req Request) json.RawMessage {
 // stillPinned compares the scripts the handler would run now with the ones
 // that were approved. A script that is new or gone counts as changed.
 func (r *Runner) stillPinned(j job) bool {
-	if j.src.Scope == config.ScopeManaged {
+	switch j.src.Scope {
+	case config.ScopeManaged:
 		return true
+	case ScopePlugin: // every file: a script may load others beside it
+		return j.src.verify() == nil
 	}
 	pl := userPlaces()
 	if j.src.Scope != config.ScopeUser {
@@ -288,7 +292,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	emit("hook.started", base())
 	started := time.Now()
-	res, err := r.exec(ctx, h, stdin)
+	res, err := r.exec(ctx, j, stdin)
 	d := base()
 	d["duration_ms"] = time.Since(started).Milliseconds()
 	finish := func(outcome string) {
@@ -355,19 +359,24 @@ func keptEnv() []string {
 	return keep
 }
 
-func (r *Runner) exec(ctx context.Context, h Handler, stdin string) (*sandbox.ExecResult, error) {
+func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecResult, error) {
+	h := j.h
 	dir := r.set.dir
 	if dir == "" {
 		dir = r.cwd
 	}
+	env, allowed := maps.Clone(j.src.env), keptEnv()
+	if env == nil {
+		env = map[string]string{}
+	}
+	env["CLAUDE_PROJECT_DIR"], env["ONLYBASH_PROJECT_DIR"] = dir, dir
+	var vars []string
+	for k, v := range env {
+		allowed, vars = append(allowed, k), append(vars, "${"+k+"}", v)
+	}
 	command := h.Command
 	if h.hasArgs { // the program and its arguments, with no shell reading them
-		expand := func(s string) string {
-			for _, v := range []string{"${CLAUDE_PROJECT_DIR}", "${ONLYBASH_PROJECT_DIR}"} {
-				s = strings.ReplaceAll(s, v, dir)
-			}
-			return s
-		}
+		expand := strings.NewReplacer(vars...).Replace
 		// Quoted even when plain: a bare word could be a shell keyword.
 		quote := func(s string) string { return "'" + strings.ReplaceAll(expand(s), "'", `'\''`) + "'" }
 		command = quote(h.Command)
@@ -375,11 +384,11 @@ func (r *Runner) exec(ctx context.Context, h Handler, stdin string) (*sandbox.Ex
 			command += " " + quote(a)
 		}
 	}
-	local := sandbox.NewLocal(sandbox.Policy{Workspace: r.cwd, AllowedEnv: keptEnv()})
+	local := sandbox.NewLocal(sandbox.Policy{Workspace: r.cwd, AllowedEnv: allowed})
 	defer local.Close()
 	res, err := local.Exec(ctx, sandbox.ExecRequest{
 		Command: command, Stdin: stdin, Timeout: h.timeout(), MaxOutput: maxOutput,
-		Env: map[string]string{"CLAUDE_PROJECT_DIR": dir, "ONLYBASH_PROJECT_DIR": dir},
+		Env: env,
 	})
 	if errors.Is(err, exec.ErrWaitDelay) && res != nil {
 		return res, nil // it exited 0 and left a child holding its output

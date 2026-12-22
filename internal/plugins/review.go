@@ -55,6 +55,9 @@ func serverLine(c mcp.ServerConfig) string {
 	return b.String()
 }
 
+// hookLines shows each hook as the runner will read it: by exact key (a
+// "Command" beside "command" has no effect there), with everything that
+// decides when it runs and what a failure does.
 func hookLines(raw json.RawMessage) []string {
 	var events map[string]json.RawMessage
 	if json.Unmarshal(raw, &events) != nil {
@@ -62,38 +65,56 @@ func hookLines(raw json.RawMessage) []string {
 	}
 	var out []string
 	for _, ev := range sortedKeys(events) {
-		var groups []struct {
-			Matcher string            `json:"matcher"`
-			Hooks   []json.RawMessage `json:"hooks"`
-		}
+		var groups []map[string]json.RawMessage
 		if json.Unmarshal(events[ev], &groups) != nil {
 			out = append(out, "hook on "+Clean(ev)+" (unreadable): "+Clean(string(events[ev])))
 			continue
 		}
 		for _, g := range groups {
 			on := "hook on " + Clean(ev)
-			if g.Matcher != "" {
-				on += "(" + Clean(g.Matcher) + ")"
+			var matcher string
+			if m := g["matcher"]; json.Unmarshal(m, &matcher) != nil && set(m) {
+				matcher = string(m)
 			}
-			for _, h := range g.Hooks {
-				var c struct {
-					Type    string   `json:"type"`
-					Command string   `json:"command"`
-					Args    []string `json:"args"`
-				}
-				if json.Unmarshal(h, &c) == nil && c.Type == "command" && c.Command != "" {
-					line := Clean(c.Command)
-					if len(c.Args) > 0 {
-						line += " " + quoted(c.Args...)
-					}
-					out = append(out, on+": runs "+line)
-					continue
-				}
-				out = append(out, on+": "+Clean(string(h)))
+			if matcher != "" {
+				on += "(" + Clean(matcher) + ")"
+			}
+			var list []json.RawMessage
+			if json.Unmarshal(g["hooks"], &list) != nil {
+				out = append(out, on+" (unreadable): "+Clean(string(g["hooks"])))
+				continue
+			}
+			for _, h := range list {
+				out = append(out, on+": "+hookLine(h))
 			}
 		}
 	}
 	return out
+}
+
+func hookLine(raw json.RawMessage) string {
+	whole := Clean(string(raw))
+	var f map[string]json.RawMessage
+	var kind, command string
+	var args []string
+	if json.Unmarshal(raw, &f) != nil || json.Unmarshal(f["type"], &kind) != nil || kind != "command" ||
+		json.Unmarshal(f["command"], &command) != nil || command == "" || set(f["args"]) && json.Unmarshal(f["args"], &args) != nil {
+		return whole
+	}
+	line := "runs " + Clean(command)
+	if len(args) > 0 {
+		line += " " + quoted(args...)
+	}
+	var more []string
+	for _, k := range []string{"if", "timeout", "onFailure"} {
+		if set(f[k]) {
+			more = append(more, k+" "+Clean(string(f[k])))
+		}
+	}
+	if len(more) > 0 {
+		line += " (" + strings.Join(more, ", ") + ")"
+	}
+	return line
 }
 
 // passive reports files no program would run: prose and pictures.
@@ -154,7 +175,7 @@ func Review(p *Plugin, t *Tree) []string {
 		out = append(out, "It starts nothing by itself: no MCP servers and no hooks.")
 	}
 	if len(p.Hooks) > 0 {
-		out = append(out, "  (hooks are not run by this version of OnlyBash; a later one may, and approving covers them)")
+		out = append(out, "  (hooks run by themselves at these points, outside any sandbox; approving the plugin approves them)")
 	}
 	add := func(label, v string) {
 		if v != "" {
@@ -169,7 +190,7 @@ func Review(p *Plugin, t *Tree) []string {
 		agents = append(agents, Clean(p.Name+":"+strings.TrimSuffix(path.Base(strings.ReplaceAll(a.Path, "\\", "/")), ".md")))
 	}
 	if len(agents) > 0 {
-		add("Agents (not used by this version)", strings.Join(agents, ", "))
+		add("Agents", strings.Join(agents, ", "))
 	}
 	add("Programs in the package", listed(programs(t)))
 	add("Not supported by OnlyBash", strings.Join(p.Unsupported, "; "))

@@ -37,10 +37,8 @@ type Plugin struct {
 	Skills   []skills.Skill
 	Commands []skills.Skill
 	Servers  []Server
-	// Agents and Hooks are read and shown, and not used yet: PRD-066 and
-	// PRD-058 connect them (config.PluginAgentFiles, config.PluginHookSources).
-	Agents []AgentFile
-	Hooks  []HookSource
+	Agents   []AgentFile
+	Hooks    []HookSource
 
 	// Unsupported names parts OnlyBash does not use; Problems are parts it
 	// could not read.
@@ -65,7 +63,9 @@ func (s Server) FullName(plugin string) string { return "plugin:" + plugin + ":"
 // AgentFile is one agents/*.md file.
 type AgentFile struct {
 	Plugin string // namespace: the agent is "<Plugin>:<name>"
-	Path   string // absolute
+	Path   string // relative to the plugin, with slashes
+	// Vars are the values of ${CLAUDE_PLUGIN_ROOT} and the like.
+	Vars map[string]string
 }
 
 // HookSource is one hooks object: event name → matchers, as in settings.
@@ -467,7 +467,7 @@ func (l *loader) agents(raw json.RawMessage, onlyExtra bool) {
 	for _, a := range list {
 		for _, f := range l.t.paths() {
 			if (f == a || within(f, a)) && strings.HasSuffix(f, ".md") {
-				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: l.abs(f)})
+				l.p.Agents = append(l.p.Agents, AgentFile{Plugin: l.p.Name, Path: f, Vars: l.vars})
 			}
 		}
 	}
@@ -650,8 +650,11 @@ func DataDir(pluginsRoot, id string) string {
 	return filepath.Join(pluginsRoot, "data", regexp.MustCompile(`[^A-Za-z0-9_-]`).ReplaceAllString(id, "-"))
 }
 
-// EnsureData creates the data folder when a server may use it.
+// EnsureData creates the data folder when a server or hook may use it.
 func (p *Plugin) EnsureData() error {
+	if len(p.Hooks) > 0 {
+		return os.MkdirAll(p.Data, 0o700)
+	}
 	for _, s := range p.Servers {
 		if s.Config.Transport() == mcp.TypeStdio {
 			return os.MkdirAll(p.Data, 0o700)

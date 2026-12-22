@@ -62,7 +62,11 @@ func on(t *testing.T, dir string) bool {
 	for _, x := range entries {
 		served = served || x.Name == "plugin:demo:srv" && x.Scope == mcp.ScopePlugin && !x.NeedsApproval
 	}
-	if served != (len(list) == 1) || served != (len(PluginHookSources(dir)) == 1) || served != (len(PluginAgentFiles(dir)) == 1) {
+	hooked, err := PluginHookSources(dir, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if served != (len(list) == 1) || served != (len(hooked) == 1) || served && len(list[0].Agents) != 1 {
 		t.Fatalf("the parts disagree: servers %v, plugins %d", served, len(list))
 	}
 	return served
