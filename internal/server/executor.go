@@ -57,6 +57,9 @@ func (s *Server) NewExecutor() *Executor {
 // Run launches a task. It returns as soon as the task is accepted; execution
 // continues in the background. It is wired to api.TaskExecutor.
 func (e *Executor) Run(ctx context.Context, taskID string) error {
+	if e.Tracked(taskID) {
+		return fmt.Errorf("task %s is running: %w", taskID, core.ErrInvalidTransition)
+	}
 	e.srv.Logger.Info("launching task", "task_id", taskID)
 
 	task, err := e.srv.Store.GetTask(ctx, taskID)
@@ -190,6 +193,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
+	}
+	if task.State == core.TaskRunning {
+		// Resumed after the process that ran it died; Run refuses a task that
+		// runs in this one.
+		if err := e.transition(ctx, task, core.TaskRecovering); err != nil {
+			e.fail(ctx, task, err)
+			e.report(out, "", err)
+			return
+		}
 	}
 	if err := e.transition(ctx, task, core.TaskRunning); err != nil {
 		e.fail(ctx, task, err)
