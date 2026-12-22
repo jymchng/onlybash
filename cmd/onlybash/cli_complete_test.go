@@ -72,6 +72,21 @@ func TestCommandWordsDispatch(t *testing.T) {
 	}
 }
 
+// Asking for help never starts or restarts the daemon.
+func TestDaemonHelpStartsNothing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	for _, args := range [][]string{{"daemon", "ensure", "--help"}, {"daemon", "key", "-h"}, {"restart", "--help"}} {
+		var out, errb bytes.Buffer
+		if code := runCLI(args, &out, &errb); code != exitOK || !strings.Contains(out.String(), "nlybash") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out.String(), errb.String())
+		}
+		if files, _ := os.ReadDir(home); len(files) > 0 {
+			t.Fatalf("%v touched the daemon's home: %v", args, files)
+		}
+	}
+}
+
 // S53-3: did you mean, for subcommands and commands.
 func TestDidYouMean(t *testing.T) {
 	if got := didYouMean("mcp", "lsit"); got != ` — did you mean "list"?` {
