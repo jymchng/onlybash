@@ -72,6 +72,7 @@ a provider and in `permissions`: it is ignored.
                                       // first model from <baseUrl>/models (nothing is built in)
   "availableModels": [],              // limit /model to these ids ("prefix*" allowed)
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
+  "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
@@ -102,6 +103,7 @@ a provider and in `permissions`: it is ignored.
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "subagentWorktrees": true,          // each subagent gets its own git worktree
@@ -113,7 +115,8 @@ a provider and in `permissions`: it is ignored.
     "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
-    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+               "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers by name
   "enableAllProjectMcpServers": false,
@@ -282,6 +285,7 @@ Override or remove a built-in with the same keys:
 | `models` | Models `/model` offers when discovery is off. |
 | `modelPricing` | Prices for this provider's models (see below). |
 | `promptCache` | `auto` \| `cache_control` \| `key` \| `off` (see "Prompt caching"). |
+| `reasoning` | Whether the model's reasoning is kept and sent back, and which effort levels pass unchanged (see "Reasoning"). |
 | `aliases` | Other names that select the provider. |
 | `local` | A server on this machine; `/model` shows "not running" when it does not answer. |
 | `hidden` / `disabled` | Leave out of listings / remove entirely. |
@@ -293,6 +297,35 @@ Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Reasoning
+
+Some providers need what the model thought before each reply back in the next
+request. A provider's `reasoning` block says so; without it nothing is kept
+and requests carry no reasoning:
+
+```json
+{"providers": {"my-deepseek-gateway": {
+  "reasoning": {
+    "replay": "reasoning_content",
+    "efforts": ["low", "high", "max"],
+    "off": {"thinking": {"type": "disabled"}}
+  }
+}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
+| `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+
+The built-in `deepseek` provider has the block above. Every other provider
+starts with none, `anthropic` included. Settings files merge the block field by
+field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+
+The reasoning is stored with its reply in the session's `transcript.json` and
+goes only to the provider that wrote it. It counts as context (`/context`).
 
 ### Session id headers
 
@@ -328,10 +361,44 @@ one in this order:
     "my-model": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 } } }
 ```
 
-Values are USD per million tokens; `cacheRead` and `cacheWrite` default to
-`input`. With no price, the summary line leaves the cost out and the
+Values are USD per million tokens. Without them, `cacheRead` costs what
+`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+local model). With none, the summary line leaves the cost out and the
 session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
-bind when a price is known.
+bind when a price is known: a run with such a budget and no price goes
+ahead, and says once that its spend is not measured.
+
+A run's cost counts every model call made for it: its turns, compactions and
+`web_fetch` answers, each at the price of the model that wrote the reply (a
+`--fallback-model` has its own). `/compact` and goal checks run between
+turns; the TUI adds them to the session's cost.
+
+Some providers charge more at some hours. `peak` holds those rates; one left
+out keeps the normal rate. The ids and numbers below are placeholders: copy
+the current ones from your provider's pricing page.
+
+```json
+{ "modelPricing": {
+    "MODEL-ID": {
+      "input": 0.66, "output": 1.98, "cacheRead": 0.022,
+      "peak": {
+        "input": 1.32, "output": 3.96, "cacheRead": 0.044,
+        "tz": "UTC",
+        "windows": [
+          { "days": "mon-fri", "from": "01:00", "to": "04:00" },
+          { "days": "mon-fri", "from": "06:00", "to": "10:00" } ],
+        "holidays": ["2027-01-01"] } } } }
+```
+
+- `days` is a day, a range or a comma list (`mon`, `mon-fri`, `sat,sun`);
+  without it the window applies every day.
+- `from` is inclusive and `to` exclusive, both `HH:MM`; `to` may be `24:00`.
+  A window may not cross midnight: write two.
+- `tz` is `UTC` (default) or a fixed offset such as `+08:00`.
+- `holidays` are dates in `tz` without a peak.
+
+A request is priced by the time it was sent. `onlybash config check` reports
+an entry that is not valid; until it is fixed the model has no known price.
 
 ### Limiting the models: `availableModels`
 
@@ -575,6 +642,38 @@ More specific instruction files have priority when space is limited. Each
 instruction file contributes up to 16 KiB, and all memory together
 contributes up to 48 KiB, subject to the runtime's input budget.
 
+### Scoped instructions
+
+Instruction files that concern only part of a project are not loaded. The
+system prompt lists them, one line each, and the model reads the ones it
+needs with `bash`:
+
+| Files | Paths shown |
+| --- | --- |
+| `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md`, from the checkout root through the starting directory | `paths` in the file's frontmatter, else the folder that holds the rules folder |
+
+```markdown
+---
+description: Writing SQL migrations
+paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
+---
+```
+
+Without a `description` the first heading is shown, else the first line.
+OnlyBash shows `paths` and does not match them. **Unlike Claude Code**, it
+does not load a rule without `paths` at the start, or one whose paths a
+command touches: put what every task needs in `AGENTS.md`.
+
+Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
+and folders whose name starts with a dot, are left out. The list takes at
+most 4 KiB, and at most an eighth of the memory limit; its last line then
+says how many files are missing and how to find them. A new file shows from
+the next task. Set `instructionIndex: false` in any settings file to turn the
+list off. A project without such files has the same prompt as before.
+
+### Learned notes
+
 The model can use `auto_memory` to read or save up to 8 KiB of Markdown
 for future sessions. Notes live under
 `$ONLYBASH_HOME/projects/<project-path-hash>/memory/MEMORY.md`, with one
@@ -582,7 +681,8 @@ document per checkout. A save is a permission-checked replacement using the
 version returned by a read. The model decides when a durable preference,
 project fact, or recurring pitfall is worth saving.
 
-In `onlybash chat`, `/memory` lists the active files and opens the selected
+In `onlybash chat`, `/memory` lists the active files, then the scoped ones
+under **Indexed (read on demand)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings

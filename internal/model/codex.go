@@ -181,7 +181,7 @@ func codexInput(msgs []Message) []codexItem {
 					Content: []codexContent{{Type: "output_text", Text: m.Content}}})
 			}
 			for _, tc := range m.ToolCalls {
-				in = append(in, codexItem{Type: "function_call", Name: tc.Name, Arguments: tc.Arguments, CallID: tc.ID})
+				in = append(in, codexItem{Type: "function_call", Name: tc.Name, Arguments: objectArguments(tc.Arguments), CallID: tc.ID})
 			}
 		default:
 			in = append(in, codexItem{Type: "message", Role: "user",
@@ -297,7 +297,11 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 	var r struct {
 		Output []codexOutItem `json:"output"`
 		Status string         `json:"status"`
-		Usage  struct {
+		// Incomplete says why an "incomplete" response ended.
+		Incomplete struct {
+			Reason string `json:"reason"`
+		} `json:"incomplete_details"`
+		Usage struct {
 			InputTokens  int64 `json:"input_tokens"`
 			OutputTokens int64 `json:"output_tokens"`
 			// input_tokens includes the cached subset, as on the Chat API.
@@ -315,26 +319,37 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 	if r.Error != nil && r.Error.Message != "" {
 		return nil, fmt.Errorf("chatgpt: %s", r.Error.Message)
 	}
-	if text == "" && len(calls) == 0 {
+	// A call that was cut off may be only here: the stream has no
+	// output_item.done for it.
+	noText, noCalls := text == "", len(calls) == 0
+	if noText || noCalls {
 		var b strings.Builder
 		for _, it := range r.Output {
 			switch it.Type {
 			case "message":
+				if !noText {
+					continue
+				}
 				for _, c := range it.Content {
 					b.WriteString(c.Text)
 				}
 			case "function_call":
+				if !noCalls {
+					continue
+				}
 				calls = append(calls, ToolCall{ID: it.CallID, Name: it.Name, Arguments: it.Arguments})
 			}
 		}
-		text = b.String()
+		if noText {
+			text = b.String()
+		}
 	}
 	stop := "end_turn"
 	switch {
+	case r.Status == "incomplete" && (len(calls) == 0 || r.Incomplete.Reason == "" || r.Incomplete.Reason == "max_output_tokens"):
+		stop = StopMaxTokens
 	case len(calls) > 0:
 		stop = "tool_use"
-	case r.Status == "incomplete":
-		stop = "max_tokens"
 	}
 	return &Response{
 		Message: Message{Role: RoleAssistant, Content: text, ToolCalls: calls},

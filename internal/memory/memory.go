@@ -124,28 +124,34 @@ func read(dir, name string, limit int) (string, bool, error) {
 		return "", false, err
 	}
 	defer root.Close()
+	text, _, truncated, err := readIn(root, name, limit)
+	return text, truncated, err
+}
+
+// readIn reads the start of a regular file; no link leads out of root.
+func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, error) {
 	info, err := root.Stat(name)
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", false, fmt.Errorf("%s is not a regular file", name)
+		return "", nil, false, fmt.Errorf("%s is not a regular file", name)
 	}
 	f, err := root.OpenFile(name, os.O_RDONLY|nonblockRead, 0)
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	defer f.Close()
 	info, err = f.Stat()
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return "", false, fmt.Errorf("%s is not a regular file", name)
+		return "", nil, false, fmt.Errorf("%s is not a regular file", name)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
 	truncated := len(data) > limit
 	if truncated {
@@ -158,7 +164,7 @@ func read(dir, name string, limit int) (string, bool, error) {
 			data = data[:end]
 		}
 	}
-	return strings.ToValidUTF8(string(data), "\uFFFD"), truncated, nil
+	return strings.ToValidUTF8(string(data), "\uFFFD"), info, truncated, nil
 }
 
 // Notes is one project's editable, size-limited memory document.

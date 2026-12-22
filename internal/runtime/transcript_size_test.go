@@ -192,3 +192,74 @@ func TestTranscriptSaveAsyncErrorSurfacesOnSave(t *testing.T) {
 		t.Fatalf("Save after the error was cleared: %v", err)
 	}
 }
+
+// TestTranscriptReasoningBytes (S55-8) checks that the accounting includes
+// reasoning and still equals a recount after append, reload, prune and
+// replace.
+func TestTranscriptReasoningBytes(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "transcript.json")
+	tr := NewTranscript(path)
+	recount := func(tr *Transcript) {
+		t.Helper()
+		n := 0
+		for _, e := range tr.Entries() {
+			n += encodeMessageBytes(e)
+		}
+		if got := tr.MessageBytes(); got != n {
+			t.Fatalf("MessageBytes %d, recount %d", got, n)
+		}
+		b, err := json.MarshalIndent(transcriptFile{Version: transcriptVersion, Entries: tr.Entries()}, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := tr.Size(); got != len(b) {
+			t.Fatalf("Size %d, encoded %d", got, len(b))
+		}
+	}
+	thinking := `{"type":"thinking","thinking":"why","signature":"c2ln"}`
+	native := json.RawMessage(`[` + thinking + `,{"type":"text","text":"answer"}]`)
+	text := &model.Reasoning{Text: "because é", Provider: "p", Model: "m"}
+	// A fixed time: the encoded length of the clock's nanoseconds varies.
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "q", Timestamp: at})
+	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "answer", Reasoning: &model.Reasoning{Native: native, Provider: "p", Model: "m"}, Timestamp: at})
+	tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "a", Reasoning: text, Timestamp: at})
+	recount(tr)
+	if got, want := tr.MessageBytes(), len("q"+"answer"+thinking+"a"+text.Text); got != want {
+		t.Fatalf("MessageBytes %d, want %d: the reply inside the native array must not count twice", got, want)
+	}
+	if err := tr.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	loaded := NewTranscript(path)
+	if err := loaded.Load(); err != nil {
+		t.Fatal(err)
+	}
+	recount(loaded)
+	if loaded.MessageBytes() != tr.MessageBytes() || loaded.Size() != tr.Size() {
+		t.Fatalf("reloaded %d/%d, want %d/%d", loaded.MessageBytes(), loaded.Size(), tr.MessageBytes(), tr.Size())
+	}
+	if got := loaded.ModelMessages()[2].Reasoning; got == nil || got.Text != text.Text || got.Provider != "p" {
+		t.Fatalf("reloaded reasoning %+v", got)
+	}
+
+	// One entry left that is still too large: its reasoning goes first and
+	// the content stays.
+	if err := loaded.Prune(150); err != nil {
+		t.Fatal(err)
+	}
+	recount(loaded)
+	if e := loaded.Entries(); len(e) != 1 || e[0].Content != "a" || e[0].Reasoning != nil {
+		t.Fatalf("pruned to %+v", e)
+	}
+	if text.Text == "" {
+		t.Fatal("prune changed the shared value")
+	}
+
+	if err := tr.Replace(tr.Entries()[1:]); err != nil {
+		t.Fatal(err)
+	}
+	recount(tr)
+}

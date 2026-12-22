@@ -16,6 +16,8 @@ type GoalCheck struct {
 	Reason string `json:"reason"`
 	// Tokens is what the check itself cost.
 	Tokens int64 `json:"tokens"`
+	// CostUSD is nil when the price is not known.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // goalWindow is how much of the conversation's tail the check reads.
@@ -29,8 +31,8 @@ Reply with a JSON object and nothing else: {"met": true|false, "reason": "<one s
 
 // CheckGoal asks the model whether the session's transcript shows the goal
 // met. The transcript is read, never changed.
-func CheckGoal(ctx context.Context, p model.Provider, modelName string, tr *Transcript, goal string) (*GoalCheck, error) {
-	if p == nil {
+func CheckGoal(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, goal string) (*GoalCheck, error) {
+	if complete == nil {
 		return nil, ErrNoModel
 	}
 	goal = strings.TrimSpace(goal)
@@ -41,7 +43,7 @@ func CheckGoal(ctx context.Context, p model.Provider, modelName string, tr *Tran
 	if len(conversation) > goalWindow {
 		conversation = "…\n" + conversation[len(conversation)-goalWindow:]
 	}
-	resp, err := p.Complete(ctx, model.Request{
+	resp, err := complete(ctx, model.Request{
 		Model:  modelName,
 		System: "You are a strict reviewer. You answer only with the JSON object asked for.",
 		Messages: []model.Message{{
@@ -53,7 +55,8 @@ func CheckGoal(ctx context.Context, p model.Provider, modelName string, tr *Tran
 		return nil, fmt.Errorf("goal: %w", err)
 	}
 	out := parseGoalCheck(resp.Message.Content)
-	out.Tokens = resp.Usage.InputTokens + resp.Usage.OutputTokens + resp.Usage.CacheRead
+	// Both come from the call, never from the JSON the model wrote.
+	out.Tokens, out.CostUSD = promptAndReply(resp.Usage), nil
 	return out, nil
 }
 

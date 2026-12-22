@@ -51,7 +51,7 @@ func Diff(prev *Context, next *Context) []Event {
 	if prev != nil {
 		base = prev
 	}
-	var out []Event
+	out := checkEvents(base, next)
 	verified, controlled := false, ""
 	for _, r := range next.Goals.Receipts {
 		if r.Revision <= base.Goals.Revision {
@@ -68,7 +68,7 @@ func Diff(prev *Context, next *Context) []Event {
 				goals = append(goals, map[string]any{"goal_id": g.ID, "text": bound(g.Text)})
 			}
 			out = append(out, Event{"goal.list_initialized", map[string]any{"revision": r.Revision, "goal_count": next.Goals.Live(), "goals": goals, "source": r.Source}})
-		case op == "append" || op == "insert" || op == "edit" || op == "move":
+		case op == "append" || op == "insert" || op == "edit" || op == "move" || op == "check_set" || op == "check_cleared":
 			data["index"] = r.Index
 			data["goal_count"] = next.Goals.Live()
 			data["active_goal_id"] = r.ActiveGoalID
@@ -77,6 +77,9 @@ func Diff(prev *Context, next *Context) []Event {
 			}
 			if g := goalByID(next, r.GoalID); g != nil {
 				data["text"] = bound(g.Text)
+				if op == "check_set" && g.Check != nil {
+					data["check"] = bound(g.Check.Command)
+				}
 			}
 			out = append(out, Event{"goal.list_mutated", data})
 		case strings.HasSuffix(op, "_requested"):
@@ -92,6 +95,9 @@ func Diff(prev *Context, next *Context) []Event {
 			data["index"] = r.Index
 			data["goal_count"] = next.Goals.Live()
 			data["disposition"] = "applied"
+			if r.HadPersonCheck {
+				data["had_person_check"] = true
+			}
 			if r.PreviousStatus == string(GoalActive) {
 				data["disposition"] = "finalized"
 				controlled = op

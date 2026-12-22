@@ -142,7 +142,7 @@ func TestHookEventsInTheConversation(t *testing.T) {
 func TestPrintModeNamesWithheldHooks(t *testing.T) {
 	var errOut bytes.Buffer
 	o := plainOpts()
-	o.ErrOut = &errOut
+	o.Err = &errOut
 	var w withheldNote
 	for _, ev := range []core.Event{
 		{Type: "task.started"},

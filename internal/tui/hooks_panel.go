@@ -305,7 +305,7 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 	if w.count == 0 {
 		return
 	}
-	out := o.ErrOut
+	out := o.Err
 	if out == nil {
 		out = os.Stderr
 	}

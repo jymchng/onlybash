@@ -37,6 +37,9 @@ type Executor struct {
 	mu         sync.Mutex
 	inflight   map[string]context.CancelFunc
 	engineOpts runtime.Options
+	// checked holds the sessions already searched for tool calls a crash
+	// interrupted (PRD-062).
+	checked map[string]bool
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -257,7 +260,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
-		Pricing:        s.pricingFor(ctx, agent.Provider, agent.Model),
+		PricingFor:     s.pricesOf(ctx, agent.Provider),
+		RepeatNotice:   config.RepeatCallNotice(),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
 		StateDir:       ws,
@@ -297,6 +301,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir)
 		if err != nil {
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
+		}
+		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer)
+		if err != nil {
+			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
 	if !bare {
@@ -339,6 +347,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
 	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	if depth == 0 {
+		e.noteInterrupted(ctx, session, task.ID)
+	}
 	result, err := engine.Run(runCtx, cfg)
 	switch {
 	case err == nil:
@@ -651,9 +662,17 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 }
 
 // forgetSession deletes a session record and its folder (transcript,
-// scratch workspace, memory), so it can't be listed or resumed.
+// scratch workspace, memory), so it can't be listed or resumed. Its running
+// shells are stopped first: nothing could address them afterwards.
 func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	ctx = context.WithoutCancel(ctx)
+	if e.srv.shells != nil && sess.ID != "" { // List("") is every session's
+		for _, sh := range e.srv.shells.List(sess.ID) {
+			if sh.State == runtime.ShellRunning {
+				e.srv.shells.Kill(sh.ID)
+			}
+		}
+	}
 	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil {
 		slog.Warn("forget session", "session_id", sess.ID, "err", err)
 	}
@@ -767,11 +786,19 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err != nil {
 		return nil, err
 	}
+	// Compare with the event log while the transcript still has its calls.
+	e.noteInterrupted(ctx, session, "")
 	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, runtime.CompactManual, instructions)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	res, err := runtime.Compact(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactManual, instructions)
+	if err != nil {
+		return nil, err
+	}
+	res.CostUSD = cost()
+	return res, nil
 }
 
 // CheckGoal judges a /goal condition against the session's transcript with
@@ -802,7 +829,13 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	return runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), provider, modelName, tr, goal)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
+	if err != nil {
+		return nil, err
+	}
+	res.CostUSD = cost()
+	return res, nil
 }
 
 // promptCachePolicy reads the caching settings for one run; the runtime adds

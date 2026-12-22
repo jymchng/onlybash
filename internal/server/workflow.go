@@ -30,6 +30,7 @@ func (s *Server) startWorkflows(ctx context.Context) {
 		Store:    s.Store,
 		Owner:    s.Config.MachineID + "/" + core.NewID("drv_"),
 		OnChange: ev.onChange,
+		OnEvent:  ev.onEvent,
 	})
 	s.API.SetWorkflows(workflowService{s})
 	if n, err := s.workflows.Recover(ctx); err != nil {

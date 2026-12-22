@@ -1116,6 +1116,21 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 	return out, nil
 }
 
+// SessionEvents implements SessionEventStore over the per-session logs.
+func (m *Memory) SessionEvents(ctx context.Context, sessionID string) ([]*core.Event, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	if m.logs == nil {
+		return nil, false, nil
+	}
+	events, err := m.logs.Load(sessionID)
+	if err != nil {
+		return nil, true, err
+	}
+	return events, true, nil
+}
+
 // PutArtifact stores or replaces an artifact reference by ID.
 func (m *Memory) PutArtifact(ctx context.Context, a *core.Artifact) error {
 	if err := ctx.Err(); err != nil {

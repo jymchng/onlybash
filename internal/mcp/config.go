@@ -99,7 +99,19 @@ type ServerConfig struct {
 	OAuth *OAuthConfig `json:"oauth,omitempty"`
 	// Disabled keeps an entry without starting it.
 	Disabled bool `json:"disabled,omitempty"`
+	// ToolLoading is eager (the default when empty: every tool's schema is
+	// sent with each request) or on-demand (only the tools' names are).
+	ToolLoading string `json:"toolLoading,omitempty"`
 }
+
+// ToolLoading values.
+const (
+	LoadEager    = "eager"
+	LoadOnDemand = "on-demand"
+)
+
+// OnDemand reports whether the server's tools are loaded on demand.
+func (c ServerConfig) OnDemand() bool { return c.ToolLoading == LoadOnDemand }
 
 // OAuthEnabled reports whether the server uses OAuth.
 func (c ServerConfig) OAuthEnabled() bool {
@@ -123,6 +135,11 @@ func (c ServerConfig) Transport() string {
 
 // Validate reports a config that cannot start.
 func (c ServerConfig) Validate() error {
+	switch c.ToolLoading {
+	case "", LoadEager, LoadOnDemand:
+	default:
+		return fmt.Errorf("unknown toolLoading %q (want eager or on-demand)", c.ToolLoading)
+	}
 	switch c.Transport() {
 	case TypeStdio:
 		if c.Command == "" {
@@ -340,6 +357,10 @@ func ToolName(server, tool string) string {
 }
 
 var unsafeRE = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+
+// SafeName is s with every character a tool name may not have replaced, as
+// in ToolName.
+func SafeName(s string) string { return sanitize(s) }
 
 func sanitize(s string) string { return unsafeRE.ReplaceAllString(s, "_") }
 

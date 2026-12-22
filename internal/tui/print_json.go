@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -115,6 +116,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if so, ok := data["structured_output"]; ok {
 			obj["structured_output"] = so
 		}
+		if shells := runningShells(ctx, opts, sessionID); len(shells) > 0 {
+			obj["background_shells"] = shells
+		}
 		if isError {
 			obj["stop_reason"], obj["terminal_reason"] = nil, subtype
 		}
@@ -162,6 +166,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
+		case "budget.unpriced":
+			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

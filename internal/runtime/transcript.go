@@ -23,7 +23,10 @@ type TranscriptEntry struct {
 	ToolCalls  []model.ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
 	Name       string           `json:"name,omitempty"`
-	Timestamp  time.Time        `json:"timestamp"`
+	// Reasoning is kept for providers that need it back (PRD-055). It is
+	// shared, never changed in place.
+	Reasoning *model.Reasoning `json:"reasoning,omitempty"`
+	Timestamp time.Time        `json:"timestamp"`
 }
 
 // transcriptFile is the on-disk envelope. A bare JSON array is also accepted
@@ -169,6 +172,7 @@ func (t *Transcript) ModelMessages() []model.Message {
 			ToolCalls:  e.ToolCalls,
 			ToolCallID: e.ToolCallID,
 			Name:       e.Name,
+			Reasoning:  e.Reasoning,
 		})
 	}
 	return msgs
@@ -371,9 +375,10 @@ func encodeEntry(e TranscriptEntry) []byte {
 }
 
 // encodeMessageBytes is the context-accounting size of the model message an
-// entry becomes: its content plus the JSON encoding of every tool call.
+// entry becomes: its content plus the JSON encoding of every tool call and
+// the reasoning kept with it.
 func encodeMessageBytes(e TranscriptEntry) int {
-	n := len(e.Content)
+	n := len(e.Content) + e.Reasoning.Size()
 	for _, c := range e.ToolCalls {
 		b, err := json.Marshal(c)
 		if err == nil {
@@ -501,8 +506,8 @@ func (t *Transcript) computeSizeLocked() int {
 		len(transcriptComma)*(len(t.entries)-1) + len(transcriptClose)
 }
 
-// MessageBytes is the cached context-accounting size (content plus tool-call
-// JSON) of all entries.
+// MessageBytes is the cached context-accounting size (content, tool-call
+// JSON and reasoning) of all entries.
 func (t *Transcript) MessageBytes() int {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -550,6 +555,13 @@ func (t *Transcript) Prune(maxBytes int) error {
 	// One entry remains and is too large. Find the byte prefix that fits by
 	// encoding only that entry at each binary-search step.
 	last := &t.entries[len(t.entries)-1]
+	if last.Reasoning != nil {
+		// Reasoning goes before content: it is no use without the whole
+		// reply it belongs to.
+		t.messageBytes -= last.Reasoning.Size()
+		last.Reasoning = nil
+		t.version.Add(1)
+	}
 	base := len(transcriptHead) + len(transcriptOpen) + len(transcriptClose)
 	// The encoded size with this entry's content is base + len(encoded).
 	// Cached entryBytes includes the old encoding; recompute from the entry.
