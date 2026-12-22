@@ -124,6 +124,7 @@ type Store interface {
 	ApprovalStore
 	IdempotencyStore
 	WorkflowStore
+	ScheduleStore
 	Ping(ctx context.Context) error
 	Close() error
 }

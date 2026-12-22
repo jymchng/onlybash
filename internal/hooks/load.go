@@ -27,8 +27,11 @@ const (
 
 // Source is one settings file's hooks.
 type Source struct {
-	Scope string `json:"scope"` // user, project, local or managed
+	Scope string `json:"scope"` // user, plugin, project, local or managed
 	Path  string `json:"path"`
+	// Plugin is the id of the plugin (PRD-069) the hooks belong to. They
+	// were approved with it, and Hash is the whole plugin's.
+	Plugin string `json:"plugin,omitempty"`
 	// Project and File name the approval: the folder with links resolved
 	// ("~" for the user's own file) and the settings file's name. Empty for
 	// the managed file, which takes no approval.
@@ -46,13 +49,24 @@ type Source struct {
 	Notes    []string  `json:"notes,omitempty"`
 	Error    string    `json:"error,omitempty"`
 	Handlers []Handler `json:"hooks"`
+
+	env    map[string]string // a plugin's variables
+	verify func() error      // checks a plugin's files again
 }
 
 // Pending reports whether a person still has to decide.
-func (s Source) Pending() bool { return s.Status == StatusUnapproved || s.Status == StatusChanged }
+// A plugin's hooks are decided with the plugin.
+func (s Source) Pending() bool {
+	return s.Scope != ScopePlugin && (s.Status == StatusUnapproved || s.Status == StatusChanged)
+}
 
 // Label names the source's file for a person.
-func (s Source) Label() string { return filepath.ToSlash(config.PermissionScopeLabel(s.Scope)) }
+func (s Source) Label() string {
+	if s.Scope == ScopePlugin {
+		return strings.TrimSpace("plugin " + s.Plugin)
+	}
+	return filepath.ToSlash(config.PermissionScopeLabel(s.Scope))
+}
 
 // Set is every hook that applies to one folder.
 type Set struct {
@@ -126,6 +140,7 @@ func Load(projectDir string, sources []string) *Set {
 		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
 		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
 	}
+	set.addPlugins(projectDir, use(config.SourceUser), use(config.SourceProject) || use(config.SourceLocal), off || managedOnly || offUser)
 	if projectDir != "" {
 		for _, f := range []struct{ source, scope, name string }{
 			{config.SourceProject, config.ScopeProject, config.SettingsFile},

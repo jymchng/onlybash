@@ -89,6 +89,12 @@ type Settings struct {
 	// session that spawned it: "queue" (default: read at its next model
 	// call) or "turn" (an idle spawner starts a turn for it).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
+	// BackgroundWake lets the daemon start a turn in an idle interactive
+	// session when its background work ends (default on), at most
+	// BackgroundWakeLimit times in a row (default 10) without a prompt from
+	// a person. A project's settings may lower these, not raise them.
+	BackgroundWake      *bool `json:"backgroundWake,omitempty"`
+	BackgroundWakeLimit *int  `json:"backgroundWakeLimit,omitempty"`
 	// RemoteHosts names other OnlyBash servers runs may start sessions on
 	// (PRD-011). Read from user (and managed) settings only: a project's
 	// settings cannot point the person's agent at another server.
@@ -129,6 +135,12 @@ type Settings struct {
 	// AutoCompactTokens is the context size that triggers auto-compaction
 	// (default 400000).
 	AutoCompactTokens int `json:"autoCompactTokens,omitempty"`
+	// CompactMethod is how automatic compaction asks for the summary: "text"
+	// (default) or "warm", which reuses the provider's cached prompt.
+	CompactMethod string `json:"compactMethod,omitempty"`
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when a conversation is compacted (default 0).
+	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -171,6 +183,14 @@ type Settings struct {
 	// Code's: "name-only", "user-invocable-only" or "off" (the /skills
 	// panel writes the project's settings.local.json).
 	SkillOverrides map[string]string `json:"skillOverrides,omitempty"`
+
+	// EnabledPlugins switches installed plugins on and off by id
+	// ("name@marketplace"), as Claude Code's setting. It never installs or
+	// approves one: see plugins.go.
+	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
+	// shape). Nothing is added or fetched because of it.
+	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
 
 	// ModelPricing prices models for spend accounting and budgets, USD per
 	// million tokens, keyed by model id (Claude Code's "modelPricing").
@@ -459,6 +479,7 @@ func LoadSettings() (*Settings, error) {
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.lowerWakeOnly(merged)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.dropSandboxKeys(confined)
 		}
@@ -543,6 +564,12 @@ func (s *Settings) merge(o *Settings) {
 		s.SpawnSessions = o.SpawnSessions
 	}
 	str(&s.NotifySpawner, o.NotifySpawner)
+	if o.BackgroundWake != nil {
+		s.BackgroundWake = o.BackgroundWake
+	}
+	if o.BackgroundWakeLimit != nil {
+		s.BackgroundWakeLimit = o.BackgroundWakeLimit
+	}
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
@@ -567,6 +594,10 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	str(&s.CompactMethod, o.CompactMethod)
+	if o.CompactKeepTokens != nil {
+		s.CompactKeepTokens = o.CompactKeepTokens
 	}
 	if o.RepeatCallNotice != nil {
 		s.RepeatCallNotice = o.RepeatCallNotice
@@ -612,6 +643,18 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.EnabledPlugins {
+		if s.EnabledPlugins == nil {
+			s.EnabledPlugins = PluginStates{}
+		}
+		s.EnabledPlugins[k] = v
+	}
+	for k, v := range o.ExtraKnownMarketplaces {
+		if s.ExtraKnownMarketplaces == nil {
+			s.ExtraKnownMarketplaces = KnownMarketplaces{}
+		}
+		s.ExtraKnownMarketplaces[k] = v
 	}
 	for k, v := range o.SkillOverrides {
 		if s.SkillOverrides == nil {
@@ -1091,7 +1134,11 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 			}
 		}
 		if use(SourceLocal) {
-			full(read(filepath.Join(dir, LocalSettingsFile)))
+			p := read(filepath.Join(dir, LocalSettingsFile))
+			if p != nil {
+				p.Allow = withoutUnsandboxed(p.Allow)
+			}
+			full(p)
 		}
 	}
 	full(read(ManagedSettingsPath()))

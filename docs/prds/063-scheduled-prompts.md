@@ -218,3 +218,34 @@ reboot limit; update both inventory goldens.
 
 **Later:** a service unit for reboots; approvals that wait and expire; cron
 expressions and named zones; editing (for now, remove and add); an agent tool that always asks a person.
+
+## Implementation notes
+
+Shipped: `internal/core/schedule.go`, `internal/store/schedule.go`,
+`internal/server/scheduler.go`, the routes, `onlybash schedule` and
+`/schedule`. The last two share `internal/schedule`. Details and deviations:
+
+- **The timer is a chain, not a goroutine**, and stops when no schedule is
+  active and no run is under way.
+- For an existing session, the idle check, the claim and the task's creation are
+  one step under 065's turn gate. Prompts sent during the run wait for it.
+- If the claim cannot be saved to disk, the run does not start and counts as a
+  failure.
+- **A run names the process that claimed it** (`owner`). Without that, a second
+  scheduler on the same store could take a run in progress for a crashed one. A
+  process adopts another's unfinished run only in its first tick.
+- A run recorded as started is `interrupted` even when both its task and its
+  events are lost; the PRD's table only covers a claimed one.
+- Stopping the daemon marks its runs `interrupted`. That is not a failure and
+  does not count towards the three.
+- When the settings' default mode is `bypassPermissions` and the schedule names
+  none, a new session runs in `auto`.
+- `POST /v1/schedules?dry_run=true` produces the card shown before saving.
+- `--effort`, `--max-runtime` and `--max-budget` exist too.
+- The state file is replaced atomically but not synced, as before: a power
+  failure just after a claim can lose the claim and repeat the slot.
+
+Not verified: the Postgres store, which needs `ONLYBASH_TEST_DB_URL`.
+
+Later: pausing, resuming and removing from the TUI, and a TUI row on
+`schedule.changed`.

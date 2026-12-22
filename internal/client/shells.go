@@ -19,10 +19,12 @@ type Shell struct {
 	Description string     `json:"description,omitempty"`
 	State       string     `json:"state"` // running | completed | failed | killed
 	Background  bool       `json:"background"`
+	Unsandboxed bool       `json:"unsandboxed,omitempty"` // approved to run outside the sandbox
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 	Notified    bool       `json:"notified"`
+	WakeHeld    bool       `json:"wake_held,omitempty"` // told with the next prompt only (PRD-065)
 	Output      string     `json:"output,omitempty"`
 	Truncated   bool       `json:"output_truncated,omitempty"`
 	OutputPath  string     `json:"output_path,omitempty"`
@@ -30,6 +32,11 @@ type Shell struct {
 	// NextOffset and Gap answer GetShellFrom (PRD-048).
 	NextOffset *int64 `json:"next_offset,omitempty"`
 	Gap        bool   `json:"gap,omitempty"`
+	// The notify_on pattern, its matches so far, and whether the agent has
+	// yet to hear of some or of the end (PRD-065).
+	NotifyOn      string `json:"notify_on,omitempty"`
+	Matches       int    `json:"matches,omitempty"`
+	PendingNotice bool   `json:"pending_notice,omitempty"`
 }
 
 // Title is the description, else the command.

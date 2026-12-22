@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -71,6 +72,23 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		}
 	}
 	return sandbox.NewConfined(ctx, policy, c, prober)
+}
+
+// SandboxInfo tells a run about the sandbox ex confines its commands with;
+// nil when it does not. Settings that cannot be read allow nothing extra.
+func SandboxInfo(ex sandbox.Executor) *runtime.SandboxInfo {
+	c, ok := ex.(*sandbox.Confined)
+	if !ok {
+		return nil
+	}
+	want := c.Confinement()
+	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network,
+		Writable: append(append([]string{}, want.ExtraDirs...), want.AllowWrite...)}
+	if st, err := config.SandboxSetting(); err == nil && st.On() {
+		info.AllowUnsandboxed = st.UnsandboxedAllowed()
+		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock
+	}
+	return info
 }
 
 // sandboxNetwork is the network value for a confined run: the agent's flag,

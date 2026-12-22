@@ -22,6 +22,11 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   to OnlyBash's keys. If the sandbox cannot be enforced the run fails and no
   command starts. It is off by default. See "Command sandbox" in
   [docs/configuration.md](docs/configuration.md).
+* A command leaves that sandbox only if a person approves that exact command, or
+  wrote a `BashUnsandboxed(…)` rule for it (PRD-061). Bypass mode, hooks and
+  `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
+  influenced by text it read. An approved command has all your rights and may run
+  files that sandboxed commands wrote.
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The

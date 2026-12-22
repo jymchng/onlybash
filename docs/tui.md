@@ -228,6 +228,12 @@ the transcript.
 child's last three tool calls (`+N more tool uses`), then
 `⎿  Done (4 tool uses · 34.5k tokens · 1m 2s)`, `Error: …` or `Stopped`.
 
+**Plugins.** `/plugin` opens a panel in the prompt box's place: rows such as
+`❯ ✔ fmt@team 1.2.0   user · 2 skills · 1 MCP server`; `space` switches one on or
+off, `u` fetches an update, `esc` closes. `/plugin install SOURCE` shows
+`Fetching …`, then the review (`Install this plugin?`), which scrolls; `y` works
+once its last line has been on screen, `n` or `esc` refuses. See `docs/plugins.md`.
+
 **Skills and MCP.** `/skills` opens Claude Code's skills panel in the prompt
 box's place (`Skills` / `N skills` / `⌕ Search skills…`, then rows such as
 `❯ ✔ hello   name-only · project · < 20 tokens`). `↑/↓` move, `space` cycles a
@@ -260,6 +266,10 @@ OnlyBash's questions:` with `· question → answer` lines. `Esc` declines
 (`● Declined to answer OnlyBash's questions:`) and ends the turn. The
 spinner rests while the dialog is open.
 
+`Run outside the sandbox` is the prompt for a command that leaves the command
+sandbox: the command in full, `The agent says: …`, and `1. Yes, this once` /
+`2. No`. Its row then reads `⎿  outside sandbox · …`, as does the shell list.
+
 **Background shells.** As Claude Code: a Bash call the agent starts with
 `run_in_background`, or one you move there with `Ctrl+B` while the turn waits
 on it (the row shows `(ctrl+b to run in background)`; a passing `command
@@ -274,7 +284,11 @@ one) or, for a single shell, its page (Status, Runtime, Command, the last ten
 lines of Output in a box). When a shell ends the transcript shows `●
 Background command "…" completed (exit code 0)` (or `● Task "…" was stopped
 by the user`), and, if no turn is running, a turn starts so the agent can
-react, with the notice in its prompt.
+react, with the notice in its prompt. The daemon starts that turn (PRD-065),
+also with no terminal attached, and every terminal on the session shows it;
+after ten such turns in a row without a prompt from you (settings
+`backgroundWakeLimit`), or with `backgroundWake: false`, the line ends `· the
+agent will hear of it with your next message` instead.
 
 **Shell mode.** `!` on an empty prompt turns the prompt glyph into a magenta
 `!` and the footer into `! for shell mode` (`Backspace` on the empty prompt or
@@ -472,6 +486,7 @@ Commands manage the active session, client settings or local project files:
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [file]` | Save the conversation as plain text in the current folder (`conversation-<date>-<time>.txt` by default; `.txt` is added to a name without an extension). |
 | `/background` | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. |
+| `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
 
@@ -568,7 +583,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/tasks`, `/doctor`, `/keybindings`, `/statusline`, `/theme`, `/color`, `/permissions`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/statusline`, `/theme`, `/color`, `/permissions`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

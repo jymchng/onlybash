@@ -1,0 +1,38 @@
+package core
+
+// Turns the daemon starts so an idle session hears of its background work
+// (PRD-065). The task notification itself is added by the run.
+const (
+	// MetaWake marks a wake task; its value is one of the Wake kinds. Only
+	// the daemon sets it: a client's own value is dropped.
+	MetaWake = "wake"
+
+	WakeShell  = "shell"  // a background command ended
+	WakeOutput = "output" // a background command printed a line it watches for
+	WakeAgent  = "agent"  // a background agent finished
+)
+
+// Inputs of wake tasks. Clients draw no prompt line for them, and the server
+// recognises the first two from clients that still submit wakes themselves.
+const (
+	WakeAgentInput  = "(A background agent finished; see the task notification above.)"
+	WakeShellInput  = "(A background command ended; see the task notification above.)"
+	WakeOutputInput = "(A background command reported output; see the task notification above.)"
+)
+
+// WakeInput is the input of a wake of the given kind.
+func WakeInput(kind string) string {
+	switch kind {
+	case WakeAgent:
+		return WakeAgentInput
+	case WakeOutput:
+		return WakeOutputInput
+	}
+	return WakeShellInput
+}
+
+// IsWakeInput reports whether text is a wake's input, not something a person
+// typed.
+func IsWakeInput(text string) bool {
+	return text == WakeAgentInput || text == WakeShellInput || text == WakeOutputInput
+}

@@ -115,8 +115,11 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	cmd.WaitDelay = 2 * time.Second
 
 	var g *guard
-	if l.box != nil {
-		plan, err := l.box.plan(ctx)
+	if req.ReadOnly && (l.box == nil || req.Unsandboxed) {
+		return nil, fmt.Errorf("a read-only command needs the sandbox: %w", ErrUnavailable)
+	}
+	if l.box != nil && !req.Unsandboxed {
+		plan, err := l.box.plan(ctx, req.ReadOnly)
 		if err != nil {
 			return nil, err
 		}

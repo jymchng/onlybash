@@ -168,6 +168,7 @@ type model struct {
 	memoryPanel *memorySheet
 	indexer     *memory.Indexer // for /memory; made on first use
 	skillsPanel *skillsSheet    // the /skills panel, when open
+	pluginPanel *pluginSheet    // the /plugin panel, when open
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
@@ -178,6 +179,7 @@ type model struct {
 	toast          string   // a passing notice above the prompt
 	toastUntil     time.Time
 	autoTurn       bool       // the running turn was started by a shell's end
+	serverWakes    bool       // the server starts those turns itself (PRD-065)
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
 	flow           *flowState // /goal-max: the session's run, while followed
@@ -295,6 +297,8 @@ type model struct {
 	earlier *earlierState
 	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
 	confirmRestart bool
+	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
+	confirmSchedule *core.ScheduleRequest
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -411,7 +415,7 @@ func (m model) Init() tea.Cmd {
 			return r
 		}, stripANSI(m.opts.SessionTitle)))
 	}
-	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -608,6 +612,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.memoryPanel != nil {
 			return m, m.handleMemoryKey(msg)
+		}
+		if m.pluginPanel != nil {
+			return m, m.handlePluginKey(msg)
 		}
 		if m.skillsPanel != nil {
 			return m, m.handleSkillsKey(msg)
@@ -963,6 +970,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.answerRestart(text)
 			}
+			if m.confirmSchedule != nil && !m.shellMode {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.answerSchedule(text)
+			}
 			if m.flow != nil && m.flow.confirmCancel && !m.shellMode {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
@@ -1059,12 +1071,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyRemoteGoal(msg)
 		return m, nil
 
+	case serverWakesMsg:
+		m.serverWakes = msg.on
+		return m, nil
+
 	case shellsTickMsg:
 		m.shellPollArmed = false
 		return m, m.pollShells()
 
 	case restartInfoMsg:
 		return m, m.applyRestartInfo(msg)
+	case scheduleMsg:
+		m.applySchedule(msg)
+		return m, nil
 	case daemonReboundMsg:
 		return m, m.applyRebound(msg)
 	case earlierLoadedMsg:
@@ -1492,6 +1511,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applySkillsReloaded(msg)
 		return m, nil
 
+	case pluginStagedMsg:
+		return m, m.applyPluginStaged(msg)
+
+	case pluginDoneMsg:
+		return m, m.applyPluginDone(msg)
+
 	case skillsLoadedMsg:
 		m.applySkills(msg)
 		return m, nil
@@ -1678,7 +1703,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
-		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
+		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
 		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
 		return false
 	}
@@ -2055,6 +2080,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if summary != "" {
 			detail := append(anyStrings(ev.Data["preview"]), anyStrings(ev.Data["output"])...)
 			more, _ := ev.Data["more"].(float64)
+			if ev.Data["unsandboxed"] == true {
+				summary = outsideNote(true, "") + " · " + summary
+			}
 			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)
@@ -2316,6 +2344,8 @@ func (m model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else if m.memoryPanel != nil {
 		bottom.WriteString(m.renderMemorySheet(width))
+	} else if m.pluginPanel != nil {
+		bottom.WriteString(m.renderPluginSheet(width))
 	} else if m.skillsPanel != nil {
 		// And the /skills panel.
 		bottom.WriteString(m.renderSkillsSheet(width))

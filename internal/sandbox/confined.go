@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"sync"
 )
 
@@ -66,7 +69,7 @@ func NewConfined(ctx context.Context, p Policy, c Confinement, prober *Prober) (
 		return nil, fmt.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
 	}
 	b := &box{want: c, prober: prober}
-	if _, err := b.plan(ctx); err != nil {
+	if _, err := b.plan(ctx, false); err != nil {
 		return nil, err
 	}
 	l := NewLocal(p)
@@ -74,13 +77,34 @@ func NewConfined(ctx context.Context, p Policy, c Confinement, prober *Prober) (
 	return &Confined{Local: l, box: b}, nil
 }
 
+// readOnly is c for a command that may only read. The project's folders are
+// named, or one inside /tmp would stay writable.
+func (c Confinement) readOnly() Confinement {
+	c.Mode, c.Network = ModeReadOnly, false
+	deny := append([]string{}, c.DenyWrite...)
+	for _, d := range append(append([]string{c.Workspace}, c.ExtraDirs...), c.AllowWrite...) {
+		if _, err := os.Stat(d); err == nil && !slices.Contains(c.TempDirs, filepath.Clean(d)) {
+			deny = append(deny, d)
+		}
+	}
+	c.DenyWrite = deny
+	return c
+}
+
+// Confinement is what the executor was asked to enforce.
+func (c *Confined) Confinement() Confinement { return c.box.want }
+
 // plan resolves the policy as the file system is now and makes sure that it
-// has been seen to work.
-func (b *box) plan(ctx context.Context) (*Plan, error) {
+// has been seen to work. readOnly narrows it to reading, without network.
+func (b *box) plan(ctx context.Context, readOnly bool) (*Plan, error) {
 	if !supported {
 		return nil, fmt.Errorf("sandbox: not supported on %s/%s (only linux/amd64 and linux/arm64); set sandbox.mode to \"off\" or use the docker executor: %w", runtime.GOOS, runtime.GOARCH, ErrUnavailable)
 	}
-	p, err := b.want.Plan()
+	want := b.want
+	if readOnly {
+		want = want.readOnly()
+	}
+	p, err := want.Plan()
 	if err != nil {
 		return nil, err
 	}

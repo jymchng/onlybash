@@ -151,7 +151,10 @@ compactions and `web_fetch` answers included.
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
-servers only. See `docs/skills-and-mcp.md`.
+servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
+(`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
+plugin's name, and a single-file command `"file"`. The per-user daemon also reads
+the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
 ```json
 GET /v1/skills?project_dir=/home/me/app
@@ -186,7 +189,8 @@ GET /v1/hooks?project_dir=/home/me/app
 A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
 `enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
-for a decision. A hook with a `state` (`invalid`, `unsupported`) never runs
+for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
+they are decided with the plugin. A hook with a `state` (`invalid`, `unsupported`) never runs
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -198,7 +202,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. The result has `tokens` (what the call used) and `cost_usd` (absent when the model has no known price). |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
@@ -463,10 +467,25 @@ Shells live in the server, per session, and stop when it does.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false}]}` |
+| `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false,"wake_held":true}]}` With `notify_on` (PRD-065) a shell also has `notify_on`, `matches` and `pending_notice`. `wake_held`: the agent hears of this end with the session's next prompt only; no turn starts for it. |
 | `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
+
+## Schedules
+
+Prompts the per-user daemon starts by itself (PRD-063); 404
+`schedules_unavailable` on any other server.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/v1/schedules` | `{"schedules":[…]}`, this machine's, oldest first |
+| `POST` | `/v1/schedules` | `prompt`; one of `at` (RFC 3339, or local `2026-12-24 09:00`), `every_seconds` (at least 60), `daily` (`09:00`), `weekly` (`mon,wed 09:00`); `project_dir` or `session_id`; optional `name`, `model`, `effort`, `permission_mode`, `isolation`, `max_turns`, `max_runtime` (seconds), `max_budget` (USD), `expires` (a date or `never`; 30 days by default). 201 with the schedule and its `next_times`; 422 when invalid or when 50 have not ended. `?dry_run=true` answers the same and saves nothing |
+| `GET` | `/v1/schedules/{id}` | `status` (`active`, `paused`, `ended`), `status_reason`, `next_at`, `expires_at` and the newest 20 `runs`: `slot`, `missed`, `session_id`, `task_id`, `outcome` (`claimed`, `running`, `completed`, `failed`, `cancelled`, `interrupted`), `reason`, `shells` left running |
+| `DELETE` | `/v1/schedules/{id}` | 204; the sessions it made stay |
+| `POST` | `/v1/schedules/{id}/pause`, `/resume`, `/run` | `resume` goes on from the next slot to come; `run` starts one now and leaves `next_at` alone. 409 when the schedule has ended, or its run or session is busy |
+
+A run's task has the metadata `schedule_id`.
 
 ## Approvals
 
@@ -559,6 +578,12 @@ the agent gets `exit_plan_mode`; approving the plan switches the session to
 `acceptEdits` or `manual` and emits `permission.mode {"mode":"…"}`.
 Subagents inherit the parent session's mode.
 
+With the command sandbox on, a `bash` call with `unsandboxed` asks to run outside
+it (PRD-061; [who decides](configuration.md#leaving-the-sandbox)). The question
+has `action: "bash_unsandboxed"`, as has its approval, and the options
+`Yes, this once` and `No, …`; only the exact first label approves. Without an
+interactive client it is an approval with that action when the task has a queue.
+
 ## Artifacts
 
 | Method | Path | Description |
@@ -578,7 +603,7 @@ Subagents inherit the parent session's mode.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output` or `agent`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
 | `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
@@ -592,7 +617,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`,
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -604,6 +629,12 @@ sets `cpu_limit`, `memory_limit` or `pids_limit`; `error` says why.
 which does not enforce them:
 `{"executor":"local","limits":[{"name":"memory_limit","value":"512m"}]}`.
 The run goes on. The server's default limits are not reported.
+
+`sandbox.escalation` records each decision about a command outside the sandbox:
+`{"tool_call_id","command","justification","outcome":"approved|refused","decided_by":"person|rule|queue|hook|policy|none"}`
+(`policy`: the mode, the settings or nobody to ask; `none`: the prompt failed).
+`tool.end` and the shell list carry `"unsandboxed": true` for a command that ran
+outside.
 
 `model.delta` (`{"text","turn"}`) is emitted as the provider generates the
 text (Anthropic, OpenAI-compatible chat completions with `stream: true`,
@@ -643,6 +674,14 @@ count of the context), `autocompact_tokens` (the threshold) and
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
 written to it); the TUI's `/usage` sums them into the share read from cache.
+
+`context.compacted` says the conversation was replaced by a summary:
+`trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,
+`autocompact_tokens`, `method` (`warm` when the summary came from a request
+that reuses the cached prompt, else `text`), `kept_entries` (recent messages
+kept word for word) and what it used: `input_tokens` (uncached),
+`cached_tokens` and `cost_usd` (absent when the model has no known price). A
+warm attempt that failed is included in those three.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:
@@ -935,6 +974,10 @@ data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at"
 The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
 just before a handover exits (reconnect: the next connect starts the newer
 daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
+
+A schedule that was added, removed, claimed a slot or finished a run sends
+`{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
+(`deleted` once it is removed).
 
 Notices are hints: clients still fetch the task/session/subagent state they
 need. Slow consumers may miss a notice and should keep a slow

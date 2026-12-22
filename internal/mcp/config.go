@@ -53,6 +53,8 @@ const (
 	ScopeUser    Scope = "user"
 	// ScopeDynamic is a server given for one conversation (--mcp-config).
 	ScopeDynamic Scope = "dynamic"
+	// ScopePlugin is a server from an enabled plugin.
+	ScopePlugin Scope = "plugin"
 )
 
 // ParseConfigArg reads one --mcp-config value: a JSON string, or the path

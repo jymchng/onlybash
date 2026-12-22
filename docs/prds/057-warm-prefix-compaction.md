@@ -1,6 +1,6 @@
 # PRD-057: Compaction that reuses the cached prefix
 
-Status: proposed · Wave: 3 · Depends on: 055, 056 · Enables: —
+Status: implemented · Wave: 3 · Depends on: 055, 056 · Enables: —
 
 Research: [DeepSeek harness study](../../research/deepseek-harness/README.md)
 (sections 3.2 and 5.2). Finding F3 of [PRD-054](054-other-harnesses-study.md).
@@ -155,3 +155,35 @@ One PR in `internal/runtime` and `internal/config`, after 055 and 056. Document
 **Later:** `compactPruneToolResults`, which trims large old results and skips
 the summary when that is enough; warm manual compaction; a non-zero default
 for `compactKeepTokens` once its effect has been measured.
+
+## Implementation notes
+
+Shipped as designed, in `internal/runtime/compact.go` and `compact_warm.go`
+(`turnRequest`, `warmRequest`, `keepFrom`, `compactRun`). Both features are off
+by default. No live check against a provider was made, and summary quality was
+not compared.
+
+Differences from the design:
+
+- **The warm reply must contain a whole `<summary>…</summary>`.** Text without
+  it falls back, also when it comes with a tool call. With its tools and system
+  prompt in place a model may simply go on with the task ("Let me look at…"),
+  and that sentence must not replace the conversation.
+- The text request is also used when the last reply of the run came from
+  another model (a fallback, or a switch during the run), and when a tiny token
+  budget makes the turn prune its transcript first. A model switched between
+  two runs is not noticed.
+- After a warm attempt that used up the budget there is no second attempt.
+- A run cancelled during a compaction ends there, without the turn's request.
+- When every message fits in `compactKeepTokens` there is nothing to summarise:
+  "nothing to compact yet", without a model call.
+- Turn-context notes are dropped explicitly after a compaction. Matching by
+  index, time and role is not enough when entries share a timestamp.
+- `/compact` answers 409 when the summary would not be smaller, and its result
+  has `kept_entries`.
+- `input_tokens`, `cached_tokens` and `cost_usd` cover both attempts when the
+  warm one failed.
+- The wait after a failed attempt lasts for the run; the next run may try once.
+
+Four existing tests compacted a conversation of a few words, which point 3 now
+refuses. They got a longer prompt; what they check is unchanged.

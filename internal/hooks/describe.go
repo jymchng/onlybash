@@ -74,6 +74,12 @@ func Describe(src Source) []string {
 			add("   %s", Printable(c))
 		}
 	}
+	if src.Scope == ScopePlugin && src.Status == StatusApproved {
+		add("")
+		add("Part of the plugin %s and approved with it; a change to any of its files", src.Plugin)
+		add("stops them. Hooks run outside the sandbox with your rights.")
+		add("Plugin hash: %s", src.Hash)
+	}
 	if src.ApprovalHash != "" {
 		add("")
 		for _, n := range src.Notes {

@@ -75,6 +75,12 @@ type Config struct {
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.
 	AutoCompactTokens int
+	// CompactWarm makes an automatic compaction reuse the turn's request, and
+	// so its cached prefix (settings compactMethod "warm", PRD-057).
+	CompactWarm bool
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when compacting; 0 keeps none.
+	CompactKeepTokens int
 	// MaxOutputTokens caps each reply; 0 uses Options.MaxTokensPerTurn. A
 	// model that rejects it is retried at the limit its error names.
 	MaxOutputTokens int
@@ -151,6 +157,8 @@ type Config struct {
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool
+	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
+	Sandbox *SandboxInfo
 
 	Execution core.ExecutionConfig
 

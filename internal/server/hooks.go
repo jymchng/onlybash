@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -55,7 +56,12 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		}
 		return nil, nil
 	}
-	set := hooks.Load(x.projectDir(settingsDir(task)), settingSources(task))
+	dir := x.projectDir(settingsDir(task))
+	set := hooks.Load(dir, settingSources(task))
+	if raw := task.Metadata["plugin_dirs"]; raw != "" {
+		list, _ := config.DirPlugins(ctx, strings.Split(raw, "\n"), dir)
+		set.AddPluginDirs(list)
+	}
 	approved := false
 	for _, src := range set.Sources {
 		switch src.Status {
@@ -67,7 +73,8 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		}
 		if depth == 0 { // a subagent's are its parent's
 			e.recordEvent(ctx, task, session, core.Event{Type: "hooks.withheld", Data: map[string]any{
-				"file": src.Label(), "count": len(src.Handlers), "reason": string(src.Status),
+				"file": src.Label(), "count": max(1, len(src.Handlers)), // a changed plugin's are not read
+				"reason": string(src.Status),
 			}})
 		}
 	}

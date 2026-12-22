@@ -490,16 +490,11 @@ func networkAllowed(cfg *Config) bool {
 // policy: destructive commands, writes to absolute paths outside the
 // workspace, or network use when network is disabled.
 func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
-	lower := strings.ToLower(cmd)
-	for _, p := range destructivePatterns {
-		if strings.Contains(lower, p) {
-			return true
-		}
-	}
-	if writesOutside(cmd, workspace) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd) {
+	if commandDangerous(cmd) || writesOutside(cmd, workspace) {
 		return true
 	}
 	if !networkAllowed {
+		lower := strings.ToLower(cmd)
 		for _, p := range []string{"curl ", "wget ", "nc ", "ncat ", "ssh ", "scp ", "git clone", "pip install", "npm install", "go get "} {
 			if strings.Contains(lower, p) {
 				return true
@@ -507,6 +502,18 @@ func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
 		}
 	}
 	return false
+}
+
+// commandDangerous is the part of commandSensitive no sandbox stands in for:
+// destructive commands, and changes to what is the person's to change.
+func commandDangerous(cmd string) bool {
+	lower := strings.ToLower(cmd)
+	for _, p := range destructivePatterns {
+		if strings.Contains(lower, p) {
+			return true
+		}
+	}
+	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd)
 }
 
 // writesOutside is a conservative heuristic for shell output that targets an

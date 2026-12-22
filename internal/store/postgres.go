@@ -131,6 +131,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS workflow_runs_one_active_idx ON workflow_runs 
 	WHERE state IN ('running','paused','failed');
 CREATE INDEX IF NOT EXISTS workflow_runs_state_idx ON workflow_runs (state);
 
+CREATE TABLE IF NOT EXISTS schedules (
+	id          text PRIMARY KEY,
+	version     bigint NOT NULL,
+	created_at  timestamptz NOT NULL,
+	data        jsonb NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS idempotency (
 	key         text PRIMARY KEY,
 	expires_at  timestamptz NOT NULL

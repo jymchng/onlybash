@@ -58,7 +58,7 @@ sentence that stands alone, because the prompt lists it.
 
 | Tool | Description covers |
 |---|---|
-| `bash` | fresh shell per call, quoting, what not to use it for, `&&` vs `;`, output cap, `run_in_background`, non-interactive flags, git safety |
+| `bash` | fresh shell per call, quoting, what not to use it for, `&&` vs `;`, output cap, `run_in_background`, `notify_on`, non-interactive flags, git safety; with the command sandbox on, two more arguments whose descriptions say what the sandbox allows (`runtime/escalate.go`) |
 | `read`, `write`, `edit` | not offered to the model (removed from its toolset; the code stays behind `runtime.Options.FileTools`, which tests use). The `bash` description and the "Using your tools" section tell it to read files with `cat -n`/`sed -n`/`head`/`tail`, create them with a quoted heredoc and change part of one with `sed -i` or a patch, then check the result |
 | `transcript` | view/append/replace/prune, what working memory is for |
 | `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees; the agents defined in files, when there are any |
@@ -75,7 +75,7 @@ limits.
 
 | Prompt | File | Purpose |
 |---|---|---|
-| Compaction | `internal/runtime/compact.go` (`compactPrompt`) | the summary that replaces the conversation, in Claude Code's nine sections |
+| Compaction | `internal/runtime/compact.go` (`compactPrompt`) | the summary that replaces the conversation, in Claude Code's nine sections; a warm compaction adds `warmDirective` (`compact_warm.go`) |
 | Goal check | `internal/runtime/goal.go` (`goalPrompt`) | strict yes/no judgement with a one-sentence reason |
 | Goal turns | `internal/tui/goal.go` | the first goal turn and each "not met yet" continuation |
 | Web page answer | `internal/runtime/tools_web.go` | the concise answer `web_fetch` returns |

@@ -170,6 +170,7 @@ Commands:
   sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
+  plugin     Install and manage plugins and marketplaces (as "claude plugin")
   hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   status     Show the per-user daemon (pid, version, uptime)
@@ -182,6 +183,7 @@ Commands:
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+  schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
   version    Print build information
   help       Show this help

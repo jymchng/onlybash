@@ -54,6 +54,37 @@ func AutoCompactThreshold() int {
 	return DefaultAutoCompactTokens
 }
 
+// CompactWarm reports whether automatic compaction reuses the turn's request
+// (PRD-057): ONLYBASH_COMPACT_METHOD, else the compactMethod setting, is
+// "warm", and prompt caching is not turned off.
+func CompactWarm() bool {
+	method := strings.ToLower(strings.TrimSpace(os.Getenv("ONLYBASH_COMPACT_METHOD")))
+	if method != "warm" && method != "text" {
+		st, err := LoadSettings()
+		if err != nil {
+			return false
+		}
+		method = st.CompactMethod
+	}
+	disabled, _ := PromptCachePolicy()
+	return method == "warm" && !disabled
+}
+
+// CompactKeepTokens is how much of the newest conversation a compaction keeps
+// word for word: ONLYBASH_COMPACT_KEEP_TOKENS, else the compactKeepTokens
+// setting, else 0.
+func CompactKeepTokens() int {
+	if v := strings.TrimSpace(os.Getenv("ONLYBASH_COMPACT_KEEP_TOKENS")); v != "" {
+		if n, err := ParseTokens(v); err == nil {
+			return n
+		}
+	}
+	if st, err := LoadSettings(); err == nil && st.CompactKeepTokens != nil {
+		return max(0, *st.CompactKeepTokens)
+	}
+	return 0
+}
+
 // ParseTokens reads a token count such as "400000", "400k" or "1.5m".
 func ParseTokens(s string) (int, error) {
 	s = strings.ToLower(strings.TrimSpace(strings.ReplaceAll(s, "_", "")))

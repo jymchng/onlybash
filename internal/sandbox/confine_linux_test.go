@@ -260,6 +260,40 @@ func TestConfinedReadOnly(t *testing.T) {
 	b.unchanged()
 }
 
+// S61-11: a command approved to leave the sandbox runs as the plain executor
+// runs it, the next one is confined again, and a read-only command cannot
+// write the workspace even inside /tmp.
+func TestConfinedPerCommand(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) { c.TempDirs = []string{r} })
+	ctx := context.Background()
+	exec := func(req ExecRequest) int {
+		t.Helper()
+		req.Timeout = 30 * time.Second
+		res, err := b.Exec(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.ExitCode
+	}
+	home := "echo a > " + b.root + "/home/a"
+	if exec(ExecRequest{Command: home}) == 0 {
+		t.Error("the sandboxed command wrote outside")
+	}
+	if exec(ExecRequest{Command: home, Unsandboxed: true}) != 0 {
+		t.Error("the approved command could not write outside")
+	}
+	if exec(ExecRequest{Command: home + "2"}) == 0 {
+		t.Error("the next command left the sandbox too")
+	}
+	b.works("echo a > a")
+	if exec(ExecRequest{Command: "echo b > a", ReadOnly: true}) == 0 {
+		t.Error("a read-only command wrote the workspace")
+	}
+	if exec(ExecRequest{Command: "cat a && echo t > " + b.root + "/tmp/t", ReadOnly: true}) != 0 {
+		t.Error("a read-only command could not read, or write the temporary folder")
+	}
+}
+
 func gitRepo(t *testing.T, dir string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {

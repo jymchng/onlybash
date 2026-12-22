@@ -48,6 +48,8 @@ type Scope string
 const (
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
+	// ScopePlugin is a skill or command from an enabled plugin.
+	ScopePlugin Scope = "plugin"
 )
 
 // Skill is one discovered skill.
@@ -72,6 +74,12 @@ type Skill struct {
 	// Mode is the user's override from /skills (skillOverrides): "" (on),
 	// ModeNameOnly, ModeUserOnly or ModeOff.
 	Mode string `json:"mode,omitempty"`
+	// Plugin names the plugin a skill came from; File is its Markdown file
+	// when that is not Dir/SKILL.md (a plugin's command). See plugin.go.
+	Plugin string `json:"plugin,omitempty"`
+	File   string `json:"file,omitempty"`
+
+	source pluginSource
 }
 
 // Root is one directory searched for skills.
@@ -187,6 +195,9 @@ func Load(dir string) (*Skill, error) {
 
 // Body returns the skill's instructions: SKILL.md without its frontmatter.
 func (s Skill) Body() (string, error) {
+	if s.Plugin != "" {
+		return s.pluginBody()
+	}
 	data, err := os.ReadFile(filepath.Join(s.Dir, FileName))
 	if err != nil {
 		return "", err
@@ -204,6 +215,9 @@ func (s Skill) Body() (string, error) {
 // Files lists the skill's supporting files (relative paths, SKILL.md
 // excluded), so the model knows what it can load next.
 func (s Skill) Files() []string {
+	if s.File != "" {
+		return nil // a plugin's command is one file; its neighbours are other commands
+	}
 	var out []string
 	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || len(out) >= maxFiles {
@@ -226,6 +240,9 @@ func (s Skill) Files() []string {
 
 // ReadFile reads a supporting file, confined to the skill directory.
 func (s Skill) ReadFile(rel string) (string, error) {
+	if s.File != "" {
+		return "", fmt.Errorf("%q has no supporting files", s.Name)
+	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%q is outside the skill directory", rel)

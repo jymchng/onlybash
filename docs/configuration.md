@@ -125,9 +125,13 @@ record: look at its `.onlybash` before you start OnlyBash there.
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
   "autoCompactTokens": 400000,        // context size that triggers it
+  "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
+  "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
@@ -136,6 +140,8 @@ record: look at its `.onlybash` before you start OnlyBash there.
   "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
+  "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
+  "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
@@ -814,6 +820,25 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
 
+With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
+`text`), automatic compaction sends the conversation exactly as the next turn
+would and asks for the summary at its end, so a provider with a prompt cache
+bills most of it as cached input. Tools the model calls in that reply do not
+run. The usual request, the conversation as clipped text, is used for
+`/compact`, for a request that was too long, when caching is off, when the
+last reply is older than the cache (5 minutes, or 1 hour with a longer
+`promptCacheTTL`) or came from another model, and when the warm request
+fails; both attempts are then paid for.
+
+`"compactKeepTokens": 20000` (or `ONLYBASH_COMPACT_KEEP_TOKENS`; default `0`)
+keeps about that much of the newest conversation word for word after the
+summary, at most half of `autoCompactTokens`. A tool result is only kept with
+its call. A request that was too long keeps nothing.
+
+A summary that would not make the conversation smaller is refused and the
+conversation stays as it is. After a failed automatic compaction the run tries
+again once the context has grown by a tenth of `autoCompactTokens`.
+
 ## Limits: execution, workflow and safety bounds
 
 OnlyBash imposes **no implicit run budget**. A task's tokens, cost, turns
@@ -950,6 +975,8 @@ The `permissions` block is Claude Code's:
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
   out. "Don't ask again" answers work the same way.
+  `BashUnsandboxed(cmd)` is about commands outside the
+  [command sandbox](#leaving-the-sandbox) only.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -971,6 +998,8 @@ executor writes and reaches (PRD-060). It is off by default.
   "mode": "workspace-write",          // off | read-only | workspace-write
   "backend": "auto",                  // auto | landlock
   "protectGit": "hooks",              // hooks | all
+  "allowUnsandboxed": true,           // may the agent ask to run one command outside?
+  "autoAllow": false,                 // run commands that stay inside without asking
   "filesystem": {                     // absolute paths or ~/…, no patterns
     "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
     "denyWrite": [],
@@ -1020,6 +1049,44 @@ onlybash sandbox --mode read-only -- make
 onlybash doctor                             # backend, Landlock ABI and whether it works
 ```
 
+### Leaving the sandbox
+
+While the sandbox is on, the agent can ask to run one command outside it, with
+a one-sentence reason (PRD-061). You see the command and the agent's words, and
+answer `Yes, this once` or `No`. The answer covers that one call: the same
+command asks again, and subagents and goal checks do not inherit it.
+
+| Mode | A command outside the sandbox |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto` | asks you; with nobody to ask (`-p`) refused |
+| `bypassPermissions`, `dontAsk` | refused without asking |
+| `plan` | refused |
+
+* API tasks with an approval queue put the request there; `approval_policy:
+  "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
+* **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
+  in every mode but plan. It covers one simple command: anything with
+  `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
+  (a newline anywhere) asks instead. It counts in your own settings, managed
+  settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
+  "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
+  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
+* **What you approve** runs with all your rights, and may run files that a
+  sandboxed command wrote before: `make install` runs the workspace's Makefile.
+* `"allowUnsandboxed": false` removes the choice; a managed `false` is final.
+
+`"autoAllow": true` drops prompts for commands that stay inside. `manual` and
+`acceptEdits` run them, except destructive ones (`rm -rf` …), which still ask;
+`auto` no longer refuses writes outside and network use by their text, since the
+kernel stops them; `plan` runs any command in a read-only sandbox without
+network. `ask` and `deny` rules still apply and `dontAsk` is unchanged. It is
+ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with it.
+
+A command that fails in the sandbox tells the agent so:
+`"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
+`likely_denied` is a guess from the error text.
+
 ## Claude Code parity
 
 Every key of Claude Code's `settings.json` is accepted. These work:
@@ -1031,11 +1098,12 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
-The rest belong to Claude Code features OnlyBash does not have (plugins,
- OpenTelemetry, cloud and claude.ai options…).
+The rest belong to Claude Code features OnlyBash does not have
+(OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
@@ -1091,9 +1159,13 @@ runs that rely on a guard.
 
 Administrators: hooks in the managed settings run without an approval, but
 only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
-everyone else's off. `disableAllHooks` turns off every hook in the managed
+everyone else's off, plugins' included. `disableAllHooks` turns off every hook in the managed
 file, user and project hooks in the user's file, and only its own in a
 project's file.
+
+**Plugins.** An installed plugin's hooks are approved with the plugin and listed
+here as `plugin NAME`. A project's settings cannot switch them off
+([plugins.md](plugins.md#hooks)).
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
 allow is an allow rule for that one call: a deny or ask rule and plan mode

@@ -63,7 +63,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	if st.AgentDefinitions == nil || *st.AgentDefinitions {
 		home, _ := os.UserHomeDir()
 		wd, _ := os.Getwd()
-		set := agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd))
+		pluginsOn, _ := config.Plugins(wd)
+		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, wd), agentdefs.PluginRoots(pluginsOn)...))
 		if len(set.Definitions)+len(set.Problems) > 0 {
 			fmt.Fprintln(stdout, "\nAgent files")
 			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))
@@ -112,6 +113,9 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			issues = append(issues, err.Error())
 		} else {
 			fmt.Fprintln(stdout, "- Test: commands are confined")
+		}
+		if st.Sandbox.AutoAllowed() && backend == sandbox.BackendLandlock {
+			fmt.Fprintln(stdout, "- Limit: sandbox.autoAllow is ignored with the landlock backend, which does not protect .onlybash and .git/hooks")
 		}
 		if abi < 6 {
 			fmt.Fprintln(stdout, "- Limit: commands can signal your other processes (needs Landlock ABI 6, Linux 6.12)")
