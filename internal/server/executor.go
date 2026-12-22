@@ -333,7 +333,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
 	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	// Before and after are taken here, inside the turn, so the next one
+	// cannot start in between (PRD-059).
+	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
+	s.snapshots.End(ctx, snap)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -651,6 +655,7 @@ func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil {
 		slog.Warn("forget session", "session_id", sess.ID, "err", err)
 	}
+	e.srv.snapshots.Forget(ctx, sess.ID)
 	if root, err := e.srv.DataDir(); err == nil && sess.ID != "" {
 		_ = os.RemoveAll(filepath.Join(root, "sessions", sess.ID))
 	}

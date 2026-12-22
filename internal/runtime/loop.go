@@ -264,11 +264,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt = noticeMessage(notices) + "\n\n" + prompt
 		}
 	}
-	tr.Append(TranscriptEntry{
-		Role:      model.RoleUser,
-		Content:   prompt,
-		Timestamp: now(),
-	})
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Timestamp: now()}
+	if cfg.Task != nil {
+		entry.TaskID = cfg.Task.ID
+	}
+	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
 	}

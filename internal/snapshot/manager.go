@@ -529,3 +529,47 @@ func (m *Manager) Records(session string) ([]*Record, string, error) {
 	}
 	return f.Records, undo, nil
 }
+
+// Turns answers questions about a session's recorded turns.
+type Turns struct {
+	recs []*Record
+	// CanUndo: the last restore can be taken back.
+	CanUndo bool
+}
+
+// Turns reads a session's records.
+func (m *Manager) Turns(session string) (*Turns, error) {
+	recs, undo, err := m.Records(session)
+	if err != nil {
+		return nil, err
+	}
+	return &Turns{recs: recs, CanUndo: undo != ""}, nil
+}
+
+// Project is the folder of the latest recorded turn, or "".
+func (t *Turns) Project() string {
+	for i := len(t.recs) - 1; i >= 0; i-- {
+		if p := t.recs[i].Project; p != "" {
+			return p
+		}
+	}
+	return ""
+}
+
+// Changes sums what a task's runs changed. The error says why the files
+// cannot be taken back to before it.
+func (t *Turns) Changes(task string) (files, insertions, deletions int, err error) {
+	first := -1
+	for i, r := range t.recs {
+		if r.ofTask(task) {
+			if first < 0 {
+				first = i
+			}
+			files, insertions, deletions = files+r.Files, insertions+r.Insertions, deletions+r.Deletions
+		}
+	}
+	if first < 0 {
+		return 0, 0, 0, unavailable("no snapshot was taken for this prompt")
+	}
+	return files, insertions, deletions, usable(t.recs[first:])
+}

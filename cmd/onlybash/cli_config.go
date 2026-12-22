@@ -45,7 +45,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
   sandboxNetwork, transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
-  maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
+  fileSnapshots, maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
   permissions.defaultMode        auto|default|acceptEdits|plan|dontAsk|bypassPermissions

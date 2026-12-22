@@ -76,6 +76,7 @@ settings:
   env{}.
   executor
   fabric.acceptSpawn
+  fileSnapshots
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars

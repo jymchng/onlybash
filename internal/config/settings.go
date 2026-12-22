@@ -108,6 +108,10 @@ type Settings struct {
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
 	// GoalFlow configures goal-max runs (PRD-026).
 	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
+	// FileSnapshots records the project's files before and after each turn,
+	// so /rewind can put them back (default on; PRD-059). Claude Code's
+	// fileCheckpointingEnabled is read as this key.
+	FileSnapshots *bool `json:"fileSnapshots,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -457,6 +461,9 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.DaemonAutoUpgrade, o.DaemonAutoUpgrade)
 	if o.GoalFlow != nil {
 		s.GoalFlow = s.GoalFlow.merged(o.GoalFlow)
+	}
+	if o.FileSnapshots != nil {
+		s.FileSnapshots = o.FileSnapshots
 	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact
@@ -809,6 +816,32 @@ func ProjectWorkspaceEnabled() bool {
 func SubagentWorktreesEnabled() bool {
 	st, err := LoadSettings()
 	return err != nil || st.SubagentWorktrees == nil || *st.SubagentWorktrees
+}
+
+// FileSnapshotsEnabled reports whether turns in projectDir get file
+// snapshots (settings "fileSnapshots", default on). The project's own
+// settings files count, as for auto memory: a repository may opt out. A
+// settings file that cannot be read turns them off, since it may say so.
+func FileSnapshotsEnabled(projectDir string) bool {
+	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
+		return false
+	}
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	on := true
+	for _, p := range append(paths, ManagedSettingsPath()) {
+		s, err := readSettings(p)
+		if err != nil {
+			return false
+		}
+		if s.FileSnapshots != nil {
+			on = *s.FileSnapshots
+		}
+	}
+	return on
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a

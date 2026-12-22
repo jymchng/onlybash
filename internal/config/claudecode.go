@@ -40,7 +40,7 @@ func init() {
 	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
 	emojiCompletionEnabled enableArtifact enabledPlugins enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext extraKnownMarketplaces fallbackModel fastMode
-	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileCheckpointingEnabled fileSuggestion
+	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
 	gatewayInternalNetworks gcpAuthRefresh hooks httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
@@ -68,6 +68,8 @@ var claudeCodeAliases = map[string]string{
 	"autoCompactEnabled": "autoCompact",
 	"autoCompactWindow":  "autoCompactTokens",
 	"promptCacheTtl":     "promptCacheTTL",
+
+	"fileCheckpointingEnabled": "fileSnapshots",
 }
 
 // decodeSettings reads one settings file: Claude Code aliases become their

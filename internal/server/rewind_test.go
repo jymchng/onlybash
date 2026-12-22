@@ -1,0 +1,418 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/snapshot"
+)
+
+// rewindRig is a server whose scripted model runs shell commands in a
+// project, apart from the machine's settings and git identity.
+type rewindRig struct {
+	t       *testing.T
+	srv     *Server
+	project string
+	url     string
+	n       int
+}
+
+func newRewindRig(t *testing.T, commands ...string) *rewindRig {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	var script []model.FakeTurn
+	for i, c := range commands {
+		if c == "FAIL" {
+			script = append(script, model.FakeTurn{Err: fmt.Errorf("model broke")})
+			continue
+		}
+		args, _ := json.Marshal(map[string]string{"command": c, "description": "run"})
+		script = append(script,
+			model.FakeTurn{ToolCalls: []model.ToolCall{{ID: fmt.Sprint("c", i), Name: "bash", Arguments: string(args)}}},
+			model.FakeTurn{Text: "done"})
+	}
+	srv, _ := executorHarness(t, script)
+	project, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &rewindRig{t: t, srv: srv, project: project}
+	r.git("init", "-q")
+	r.write("a.txt", "a\n")
+	r.write("old.txt", "old\n")
+	r.git("add", "-A")
+	r.git("commit", "-qm", "init")
+	now := core.Now()
+	ex := core.DefaultExecutionConfig()
+	ex.MaxRuntimeSec = 60
+	ex.PermissionMode = core.PermBypass
+	if err := srv.Store.CreateAgent(context.Background(), &core.Agent{ID: "agt_r", Name: "r", Model: "fake-1", Provider: "fake",
+		Runtime: core.RuntimeFreehand, Execution: ex, Sandbox: core.SandboxConfig{Executor: "local"}, Version: 1, CreatedAt: now, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	r.url = ts.URL
+	return r
+}
+
+func (r *rewindRig) git(args ...string) {
+	r.t.Helper()
+	cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+	cmd.Dir = r.project
+	if out, err := cmd.CombinedOutput(); err != nil {
+		r.t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func (r *rewindRig) write(name, content string) {
+	r.t.Helper()
+	if err := os.WriteFile(filepath.Join(r.project, name), []byte(content), 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *rewindRig) want(name, content string) {
+	r.t.Helper()
+	b, err := os.ReadFile(filepath.Join(r.project, name))
+	got := string(b)
+	if os.IsNotExist(err) {
+		got = "absent"
+	}
+	if got != content {
+		r.t.Fatalf("%s = %q, want %q", name, got, content)
+	}
+}
+
+// start submits a task; session "" opens a new one.
+func (r *rewindRig) start(session, prompt string, meta map[string]string) string {
+	r.t.Helper()
+	r.n++
+	md := map[string]string{ProjectDirKey: r.project}
+	for k, v := range meta {
+		md[k] = v
+	}
+	agent, err := r.srv.Store.GetAgent(context.Background(), "agt_r")
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	task := &core.Task{ID: fmt.Sprintf("tsk_r%d", r.n), AgentID: "agt_r", SessionID: session, State: core.TaskAccepted,
+		Input: prompt, Execution: agent.Execution, Metadata: md, CreatedAt: core.Now(), Version: 1}
+	if err := r.srv.Store.CreateTask(context.Background(), task); err != nil {
+		r.t.Fatal(err)
+	}
+	if err := r.srv.executor.Run(context.Background(), task.ID); err != nil {
+		r.t.Fatal(err)
+	}
+	return task.ID
+}
+
+func (r *rewindRig) turn(session, prompt string) *core.Task {
+	r.t.Helper()
+	return waitTask(r.t, r.srv, r.start(session, prompt, nil))
+}
+
+func (r *rewindRig) call(method, session string, body any) (int, map[string]any) {
+	r.t.Helper()
+	var in io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		in = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, r.url+"/v1/sessions/"+session+"/rewind", in)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out := map[string]any{}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		r.t.Fatal(err)
+	}
+	return resp.StatusCode, out
+}
+
+func (r *rewindRig) records(session string) []*snapshot.Record {
+	r.t.Helper()
+	recs, _, err := r.srv.snapshots.Records(session)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return recs
+}
+
+func (r *rewindRig) prompts(session string) []map[string]any {
+	r.t.Helper()
+	code, out := r.call("GET", session, nil)
+	if code != 200 {
+		r.t.Fatalf("GET: %d %v", code, out)
+	}
+	var ps []map[string]any
+	for _, p := range out["prompts"].([]any) {
+		ps = append(ps, p.(map[string]any))
+	}
+	return ps
+}
+
+func errCode(out map[string]any) string {
+	e, _ := out["error"].(map[string]any)
+	c, _ := e["code"].(string)
+	return c
+}
+
+// The acceptance case: a turn that edits, creates and deletes files through
+// bash is undone by "both", and undo brings the edits back.
+func TestRewindBothAndUndo(t *testing.T) {
+	r := newRewindRig(t, "echo first > first.txt", "echo agent > a.txt; echo new > new.txt; rm old.txt")
+	ses := r.turn("", "one").SessionID
+	second := r.turn(ses, "two")
+	r.want("a.txt", "agent\n")
+	ps := r.prompts(ses)
+	if len(ps) != 2 || ps[1]["task_id"] != second.ID || ps[1]["files"] != 3.0 || ps[1]["insertions"] != 2.0 || ps[1]["deletions"] != 2.0 || ps[1]["can_restore_files"] != true {
+		t.Fatalf("prompts %v", ps)
+	}
+	code, out := r.call("POST", ses, map[string]any{"task_id": second.ID, "scope": "both", "dry_run": true})
+	if code != 200 || out["conversation"] != "cut" || len(r.prompts(ses)) != 2 {
+		t.Fatalf("dry run %d %v", code, out)
+	}
+	r.want("a.txt", "agent\n")
+	if code, out = r.call("POST", ses, map[string]any{"task_id": second.ID, "scope": "both"}); code != 200 || out["conversation"] != "cut" {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.want("a.txt", "a\n")
+	r.want("new.txt", "absent")
+	r.want("old.txt", "old\n")
+	r.want("first.txt", "first\n")
+	if ps := r.prompts(ses); len(ps) != 1 {
+		t.Fatalf("prompts %v", ps)
+	}
+	if code, out = r.call("POST", ses, map[string]any{"undo": true}); code != 200 {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.want("a.txt", "agent\n")
+	r.want("new.txt", "new\n")
+	r.want("old.txt", "absent")
+
+	// Before the first prompt nothing is left to cut: a new session is due.
+	first := ps[0]["task_id"]
+	if code, out = r.call("POST", ses, map[string]any{"task_id": first, "scope": "both"}); code != 200 || out["conversation"] != "new_session" {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.want("first.txt", "absent")
+	r.want("a.txt", "a\n")
+}
+
+// S59-11: with a conflict, "both" leaves the transcript and the files.
+func TestRewindConflictCutsNothing(t *testing.T) {
+	r := newRewindRig(t, "true", "echo agent > a.txt; echo agent > old.txt")
+	ses := r.turn("", "one").SessionID
+	second := r.turn(ses, "two")
+	r.write("a.txt", "person\n")
+	body := map[string]any{"task_id": second.ID, "scope": "both"}
+	code, out := r.call("POST", ses, body)
+	if code != 409 || errCode(out) != "rewind_conflict" || !strings.Contains(fmt.Sprint(out), "a.txt") {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.want("a.txt", "person\n")
+	r.want("old.txt", "agent\n")
+	if len(r.prompts(ses)) != 2 {
+		t.Fatal("the transcript was cut")
+	}
+	body["on_conflict"] = "skip"
+	if code, out = r.call("POST", ses, body); code != 200 || out["conversation"] != "cut" {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.want("a.txt", "person\n")
+	r.want("old.txt", "old\n")
+}
+
+func TestRewindRequestsAreChecked(t *testing.T) {
+	r := newRewindRig(t, "true")
+	ses := r.turn("", "one").SessionID
+	for _, b := range []map[string]any{
+		{}, {"task_id": "tsk_r1"}, {"task_id": "tsk_r1", "scope": "all"}, {"scope": "files"},
+		{"task_id": "tsk_r1", "scope": "files", "on_conflict": "maybe"}, {"undo": true, "scope": "both"}, {"undo": true, "task_id": "tsk_r1"},
+	} {
+		if code, out := r.call("POST", ses, b); code != 400 {
+			t.Errorf("%v: %d %v", b, code, out)
+		}
+	}
+	if code, out := r.call("POST", ses, map[string]any{"undo": true}); code != 409 || errCode(out) != "files_unavailable" {
+		t.Errorf("undo of nothing: %d %v", code, out)
+	}
+	if code, _ := r.call("POST", ses, map[string]any{"task_id": "tsk_none", "scope": "both"}); code != 404 {
+		t.Errorf("unknown prompt: %d", code)
+	}
+	if code, _ := r.call("GET", "ses_none", nil); code != 404 {
+		t.Errorf("unknown session: %d", code)
+	}
+}
+
+// S59-9: completed, failed and cancelled turns have a before and an after,
+// written before the task ends; a subagent's run has none.
+func TestSnapshotForEveryOutcome(t *testing.T) {
+	r := newRewindRig(t, "echo 1 > a.txt", "FAIL", "echo 3 > a.txt; sleep 30")
+	done := r.turn("", "one")
+	ses := done.SessionID
+	failed := r.turn(ses, "two")
+	id := r.start(ses, "three", nil)
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		if b, _ := os.ReadFile(filepath.Join(r.project, "a.txt")); string(b) == "3\n" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the command never ran")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if code, out := r.call("POST", ses, map[string]any{"task_id": done.ID, "scope": "files"}); code != 409 || errCode(out) != "session_busy" {
+		t.Fatalf("restore under a turn: %d %v", code, out)
+	}
+	r.srv.executor.Cancel(id)
+	cancelled := waitTask(t, r.srv, id)
+	if done.State != core.TaskCompleted || failed.State != core.TaskFailed || cancelled.State != core.TaskCancelled {
+		t.Fatalf("states %s %s %s", done.State, failed.State, cancelled.State)
+	}
+	recs := r.records(ses)
+	if len(recs) != 3 {
+		t.Fatalf("%d records", len(recs))
+	}
+	for i, rec := range recs {
+		if rec.Before == "" || rec.After == "" || rec.Error != "" {
+			t.Errorf("record %d: %+v", i, rec)
+		}
+	}
+	if recs[2].Files != 1 {
+		t.Errorf("the cancelled turn's change is missing: %+v", recs[2])
+	}
+
+	task := &core.Task{ID: "tsk_sub", Metadata: map[string]string{ProjectDirKey: r.project}}
+	sub := &core.Session{ID: "ses_sub"}
+	turn := r.srv.executor.beginSnapshot(context.Background(), task, sub, 1)
+	if turn == nil {
+		t.Fatal("a subagent's run does not count as activity")
+	}
+	if code, out := r.call("POST", ses, map[string]any{"task_id": done.ID, "scope": "files"}); code != 409 || errCode(out) != "project_busy" {
+		t.Fatalf("restore under a subagent: %d %v", code, out)
+	}
+	r.srv.snapshots.End(context.Background(), turn)
+	if recs := r.records("ses_sub"); len(recs) != 0 {
+		t.Fatalf("a subagent has snapshots: %+v", recs)
+	}
+}
+
+// S59-10: two sessions in one project mark each other.
+func TestSharedProject(t *testing.T) {
+	r := newRewindRig(t, "touch one; while [ ! -e two ]; do sleep 0.05; done", "true")
+	// The scripted model answers in call order, so the second session only
+	// starts once the first runs its command.
+	a := r.start("", "one", nil)
+	for i := 0; ; i++ {
+		if _, err := os.Stat(filepath.Join(r.project, "one")); err == nil {
+			break
+		}
+		if i > 600 {
+			t.Fatal("the first turn never ran")
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	b := waitTask(t, r.srv, r.start("", "two", nil))
+	if code, out := r.call("POST", b.SessionID, map[string]any{"task_id": b.ID, "scope": "files"}); code != 409 || errCode(out) != "project_busy" {
+		t.Fatalf("%d %v", code, out)
+	}
+	r.write("two", "")
+	first := waitTask(t, r.srv, a)
+	if got := r.records(first.SessionID)[0].SharedWith; len(got) != 1 || got[0] != b.SessionID {
+		t.Fatalf("first shared with %v", got)
+	}
+	if got := r.records(b.SessionID)[0].SharedWith; len(got) != 1 || got[0] != first.SessionID {
+		t.Fatalf("second shared with %v", got)
+	}
+}
+
+// S59-11: deleting a session drops its snapshots.
+func TestDeleteSessionDropsSnapshots(t *testing.T) {
+	r := newRewindRig(t, "echo x > a.txt")
+	ses := r.turn("", "one").SessionID
+	stores := filepath.Join(r.srv.Config.DataDir, "snapshots")
+	if left, _ := os.ReadDir(stores); len(left) != 1 {
+		t.Fatalf("stores %v", left)
+	}
+	req, _ := http.NewRequest("DELETE", r.url+"/v1/sessions/"+ses, nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil || resp.StatusCode != 204 {
+		t.Fatal(resp, err)
+	}
+	resp.Body.Close()
+	if left, _ := os.ReadDir(stores); len(left) != 0 {
+		t.Fatalf("left %v", left)
+	}
+}
+
+// Off: no snapshot process, nothing on disk, and the reason is given.
+func TestFileSnapshotsOff(t *testing.T) {
+	for name, off := range map[string]func(t *testing.T, r *rewindRig){
+		"user": func(t *testing.T, r *rewindRig) { writeSettings(t, config.Home(), `{"fileSnapshots": false}`) },
+		"project": func(t *testing.T, r *rewindRig) {
+			writeSettings(t, filepath.Join(r.project, ".onlybash"), `{"fileSnapshots": false}`)
+		},
+		"claude": func(t *testing.T, r *rewindRig) {
+			writeSettings(t, config.Home(), `{"fileCheckpointingEnabled": false}`)
+		},
+		"env": func(t *testing.T, r *rewindRig) { t.Setenv("ONLYBASH_DISABLE_FILE_CHECKPOINTING", "1") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRewindRig(t, "echo x > a.txt")
+			off(t, r)
+			task := r.turn("", "one")
+			if left, err := os.ReadDir(filepath.Join(r.srv.Config.DataDir, "snapshots")); err == nil {
+				t.Fatalf("snapshots/ exists: %v", left)
+			}
+			if fileExists(filepath.Join(r.srv.Config.DataDir, "sessions", task.SessionID, "snapshots.json")) {
+				t.Fatal("a record was written")
+			}
+			_, out := r.call("GET", task.SessionID, nil)
+			if !strings.Contains(fmt.Sprint(out["files_off"]), "turned off") {
+				t.Fatalf("%v", out)
+			}
+			if code, out := r.call("POST", task.SessionID, map[string]any{"task_id": task.ID, "scope": "files"}); code != 409 || errCode(out) != "files_unavailable" {
+				t.Fatalf("%d %v", code, out)
+			}
+		})
+	}
+}
+
+func writeSettings(t *testing.T, dir, body string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}

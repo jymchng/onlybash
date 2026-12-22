@@ -174,7 +174,7 @@ func (m *Manager) Restore(ctx context.Context, req Request) (*Result, error) {
 	if !m.store(p.Key).exists() {
 		return nil, unavailable("the snapshots of this project were removed")
 	}
-	release, err := m.claim(req.Session, p.Key)
+	release, err := m.claim(ctx, req.Session, p.Key)
 	if err != nil {
 		return nil, err
 	}
@@ -197,30 +197,59 @@ func (m *Manager) Restore(ctx context.Context, req Request) (*Result, error) {
 	return res, req.Then(res)
 }
 
-// claim keeps turns out of a project while its files are restored.
-func (m *Manager) claim(session, key string) (func(), error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for t := range m.active {
-		if t.session == session && t.top {
-			return nil, ErrSessionBusy
-		}
-	}
-	for t := range m.active {
-		if t.key == key || t.key == "" {
-			return nil, ErrProjectBusy
-		}
-	}
-	if m.restoring[key] {
-		return nil, ErrProjectBusy
-	}
-	m.restoring[key] = true
-	return func() {
+// claim keeps turns out of a project while its files are restored. A turn
+// that was just stopped gets a moment to finish.
+func (m *Manager) claim(ctx context.Context, session, key string) (func(), error) {
+	deadline := time.NewTimer(dyingWait)
+	defer deadline.Stop()
+	for late := false; ; {
 		m.mu.Lock()
-		delete(m.restoring, key)
-		m.broadcastLocked()
+		err, dying := m.busyLocked(session, key)
+		if err == nil {
+			m.restoring[key] = true
+			m.mu.Unlock()
+			return func() {
+				m.mu.Lock()
+				delete(m.restoring, key)
+				m.broadcastLocked()
+				m.mu.Unlock()
+			}, nil
+		}
+		ch := m.changed
 		m.mu.Unlock()
-	}, nil
+		if !dying || late {
+			return nil, err
+		}
+		select {
+		case <-ch:
+		case <-deadline.C:
+			late = true
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// busyLocked says what stands in the way of a restore, and whether all of
+// it is on its way out.
+func (m *Manager) busyLocked(session, key string) (err error, dying bool) {
+	dying = true
+	for t := range m.active {
+		own := t.session == session && t.top
+		if !own && t.key != key && t.key != "" {
+			continue
+		}
+		if own {
+			err = ErrSessionBusy
+		} else if err == nil {
+			err = ErrProjectBusy
+		}
+		dying = dying && t.ctx.Err() != nil
+	}
+	if m.restoring[key] && err == nil {
+		return ErrProjectBusy, false
+	}
+	return err, dying
 }
 
 // step is one file to put back.
