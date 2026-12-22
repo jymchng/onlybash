@@ -484,7 +484,7 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		switch last := lastMessage(req); {
 		case last == "start it":
-			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; sleep 600",
+			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; : > "+filepath.ToSlash(gate)+".done; sleep 600",
 				map[string]any{"run_in_background": true, "notify_on": "^ready$"}), nil
 		case strings.Contains(last, core.WakeOutputInput):
 			got.Store(last)
@@ -494,10 +494,12 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	id := w.mustSubmit("", "start it", interactive)
 	k := waitTask(t, w.srv, id) // ends although the command keeps matching
 	w.quiet(k.SessionID)
+	// Only then the end: the turn may have read every line printed so far.
+	eventually(t, "wake scheduled", func() bool { return w.srv.turns.pending() == 1 })
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "wake scheduled", func() bool { return w.srv.turns.pending() == 1 })
+	eventually(t, "the last line", func() bool { _, err := os.Stat(gate + ".done"); return err == nil })
 	w.clock.Advance(wakeGather)
 	wakes := w.wakes(k.SessionID)
 	if len(wakes) != 1 || wakes[0].Metadata[core.MetaWake] != core.WakeOutput {
