@@ -266,7 +266,7 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 			role = RoleUser
 		}
 		var parts []anthropicPart
-		if m.Content != "" {
+		if strings.TrimSpace(m.Content) != "" {
 			parts = append(parts, anthropicPart{Type: "text", Text: m.Content})
 		}
 		for _, tc := range m.ToolCalls {
@@ -288,7 +288,10 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 			parts = append(parts, anthropicPart{Type: "text", Text: m.Reminder})
 		}
 		if len(parts) == 0 {
-			parts = append(parts, anthropicPart{Type: "text", Text: ""})
+			// A turn can end without text, for one that waits for background
+			// work. The API refuses blank text blocks, and joins the user
+			// messages around the one left out.
+			continue
 		}
 		out.Messages = append(out.Messages, anthropicMessage{Role: role, Content: parts})
 	}

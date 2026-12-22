@@ -258,7 +258,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				prompt += string(data)
 			}
 		}
-		if printResult && strings.TrimSpace(prompt) == "" {
+		if printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() { // a goal carries its own
 			return fail(stderr, fmt.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
 	}

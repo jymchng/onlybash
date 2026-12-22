@@ -157,6 +157,10 @@ func TestGoalFlowFlagValidation(t *testing.T) {
 	if s, err := (&goalFlowFlags{}).start("a prompt"); s != nil || err != nil {
 		t.Fatal("no flags should start nothing")
 	}
+	// -p needs no prompt beside a goal: it gets as far as reading the list.
+	if _, _, e := run("-p", "--goal-max", "x", "--goal-max-goals", empty); !strings.Contains(e, "lists no goals") {
+		t.Fatalf("-p --goal-max without a prompt: %q", e)
+	}
 	if code, _, e := run("-p", "--goal-max", "x", "a prompt"); code != exitUsage || !strings.Contains(e, "ambiguous") {
 		t.Fatalf("root flags: %d %q", code, e)
 	}
