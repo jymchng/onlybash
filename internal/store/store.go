@@ -202,6 +202,14 @@ type EventStore interface {
 	ListEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error)
 }
 
+// SessionEventStore is implemented by stores that keep a log of events per
+// session. It has events of tasks whose record was lost in a crash.
+type SessionEventStore interface {
+	// SessionEvents returns the session's retained events in the order they
+	// were recorded. ok is false when the store keeps no such log.
+	SessionEvents(ctx context.Context, sessionID string) (events []*core.Event, ok bool, err error)
+}
+
 // EventBatchStore is implemented by stores that persist events in batches.
 // AppendEvents assigns each event its sequence and returns them in input
 // order (e.Seq is set on the caller's value); on error no event is assumed
