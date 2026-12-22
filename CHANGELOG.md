@@ -14,6 +14,9 @@ the GitHub release notes.
 ### Security
 
 - **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
+### Fixed
+
+- `onlybash daemon ensure --help` started the daemon instead of printing help. In the test suite, which asks every command for help, that started copies of the test binary without end until the machine ran out of memory; a test binary started as a daemon now exits at once.
 
 ## [0.8.140] - 2026-12-22
 
