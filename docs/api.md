@@ -9,12 +9,60 @@ Base path: `/v1`. All bodies are JSON. Errors use:
 When `ONLYBASH_API_TOKEN` is set, every `/v1` request must send
 `Authorization: Bearer <token>`. `GET /healthz` is always unauthenticated.
 
+## List queries
+
+The list routes share one query grammar. Unknown parameters are ignored
+(forward compatibility), but a known parameter with a bad value is
+`400 invalid_request` naming it:
+
+- `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
+  larger value is refused rather than silently truncated.
+- `after_seq` and `wait` are non-negative integers.
+- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
+  `on_host` are `true` or `false` only.
+- `order` is `asc` (the default) or `desc`.
+- `project_dir` matches the folder itself or anything below it.
+- `label=k=v` may be repeated; a later value for the same key wins.
+
+Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
+Filters are applied in the store before `limit`.
+
+### Cursors
+
+A full page (as many rows as `limit`) carries `next_cursor` beside the array:
+
+```json
+{"tasks": [ … ], "next_cursor": "eyJ0IjoiMjAyNi0xMi0yMVQxMDoxMToxMloiLCJpIjoidHNrXy4uLiJ9"}
+```
+
+Pass it back as `after=` to read the next page; a short page has no
+`next_cursor`, so its absence is the end marker. The cursor is the base64url
+of `{"t": "<created_at, RFC3339Nano>", "i": "<id>"}`; a cursor made under
+`order=desc` also carries `"o": "desc"`. It is self-contained (no lookup), so
+a row deleted between pages does not break the next one. A cursor made under
+one order is refused (`400`) with the other. `count=true` answers
+`{"count": N}` and no cursor. Event logs page with `after_seq` instead: they
+are ordered by sequence number, not creation time.
+
+### Slim projections
+
+`slim=true` returns a defined projection rather than the full row:
+
+| Route | `slim=true` omits |
+| --- | --- |
+| `GET /v1/tasks` | `result`, `execution`, `artifact_refs`, `idempotency_key` |
+| `GET /v1/sessions` | `endpoint`, `capabilities`, `resources` |
+| `GET /v1/agents` | `system_prompt`, `sandbox`, `execution` |
+
+`input` and `metadata` stay on tasks: the hub shows a brief and needs
+`project_dir`.
+
 ## Agent management
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents` | Create an agent. |
-| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v`, `?limit=`). |
+| `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v` repeated, `?auto=`, `?slim=`, `?limit=`, `?after=`, `?order=`). `auto=false` hides agents labelled `auto=true` (auto-created ones); the default, `auto=true`, lists all. |
 | `GET` | `/v1/agents/{agent_id}` | Fetch an agent. |
 | `PATCH` | `/v1/agents/{agent_id}` | Update fields (optimistic: send `version`). |
 | `DELETE` | `/v1/agents/{agent_id}` | Delete an agent. |
@@ -123,7 +171,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&limit=&slim=&count=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -156,15 +204,15 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&limit=&slim=`). `slim=true` omits `result`; `parent_task_id` narrows to a task's subagents. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
-| `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream. |
+| `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
 | `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
-| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=`), or `404` if unknown. Answered from the store's parent index where available. |
+| `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
 
 The event log of a task on the per-user daemon is the session's own
 append-only file, `$ONLYBASH_DATA_DIR/sessions/<id>/events.jsonl`. Stream
@@ -433,7 +481,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `context.usage`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `context.usage`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`.
 
@@ -459,7 +507,22 @@ in place.
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
-`mcp_tools`, `messages`) computed from sizes.
+`mcp_tools`, `messages`) computed from sizes. `input_tokens`,
+`cache_read_tokens` and `cache_write_tokens` are that request's prompt
+tokens as the provider billed them (uncached, read from the prompt cache,
+written to it); the TUI's `/usage` sums them into the share read from cache.
+
+`model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
+`reason`, `retry_after_ms`) says a model request is waiting to be sent again:
+the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
+provider's error type and message in `reason`), the connection failed
+(`status` 0), or its response stream broke (`status` 0, `reason` starting
+"response stream interrupted"). `retry_after_ms` is the wait the provider
+asked for (`Retry-After` or its rate-limit reset headers), 0 when it named
+none. Waits back off from 1 s to 32 s with jitter, honour the provider's
+wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
+`ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
+asks for more than is left fails at once, saying so.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it
@@ -624,23 +687,41 @@ curl -s localhost:8080/v1/tasks/$TASK/result | jq -r .output
 
 ## Streaming format
 
-`GET /v1/tasks/{task_id}/events/stream` responds with
-`Content-Type: text/event-stream`:
+`GET /v1/tasks/{task_id}/events/stream?after_seq=<n>` responds with
+`Content-Type: text/event-stream`. `after_seq` (integer ≥ 0) resumes after that
+sequence. Without it the `Last-Event-ID` request header is used (an
+EventSource client sends it automatically on reconnect); when both are
+present the query wins. The default 0 replays the whole retained log, and a
+cursor past the newest event is valid: the stream waits for new ones.
 
 ```
-: ping
+retry: 1000
 
-data: {"event_id":"evt_...","type":"task.started","task_id":"tsk_...","at":"2026-12-10T18:00:00Z"}
+id: 12
+data: {"event_id":"evt_...","task_id":"tsk_...","seq":12,"type":"tool.start","data":{"tool":"bash","command":"ls"},"at":"..."}
 
-data: {"event_id":"evt_...","type":"tool.start","data":{"tool":"bash","command":"ls"},"at":"..."}
+id: 13
+data: {"event_id":"evt_...","task_id":"tsk_...","seq":13,"type":"task.completed","data":{"turns":3,"cost_usd":0.02},"at":"..."}
+```
 
-data: {"event_id":"evt_...","type":"task.completed","data":{"turns":3,"cost_usd":0.02},"at":"..."}
+The stream opens with `retry: 1000` (a 1 s reconnect delay), and every frame
+carries its sequence as `id:`, so a standard SSE client can resume with
+`Last-Event-ID`. When the cursor is below the retained window (stream frames
+are kept as a bounded tail per task), the stream first sends one synthetic
+`events.gap` event carrying `data.requested_after` and `data.oldest_seq`. It
+has no `event_id` of its own and is never stored:
+
+```
+id: 500
+data: {"task_id":"tsk_...","seq":500,"type":"events.gap","data":{"requested_after":12,"oldest_seq":500},"at":"..."}
 ```
 
 The stream closes after a terminal event (`task.completed`, `task.failed`,
 `task.cancelled`) or when the client disconnects. Events are pushed as they
 are appended (no polling interval); keep-alive `: ping` comments are written
-every 15 s while idle.
+every 15 s while idle. The `onlybash` client reconnects from the last event it
+saw with a capped backoff, so a dropped connection does not end a turn whose
+task is still running.
 
 ## Change notifications (`GET /v1/events/stream`)
 

@@ -96,6 +96,11 @@ func TestGoalTerminalFailure(t *testing.T) {
 			m.width, m.height = 65, 30
 			m.goalCommand("study this repo")
 			m = update(t, m, tc.msg)
+			if tc.name == "disconnected" {
+				// A dropped stream reconnects first; the goal pauses when
+				// reconnection gives up.
+				m = update(t, m, streamReconnectFailedMsg{err: io.EOF}, streamReconnectFailedMsg{err: io.EOF}, streamReconnectFailedMsg{err: io.EOF})
+			}
 			hint := "Send a message to resume"
 			if tc.name == "quota" {
 				hint = "Check provider limits or use /model"

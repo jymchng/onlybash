@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -185,11 +186,25 @@ func (s *Server) workflowRunEvents(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	after, limit := int64Query(r, "after_seq", 0), intQuery(r, "limit", 0)
+	after, err := queryInt64(r, "after_seq", 0, math.MaxInt64)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	limit, err := queryInt(r, "limit", 0, maxListLimit)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	wait, err := queryInt(r, "wait", 0, math.MaxInt)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	events, err := s.deps.Store.ListEvents(r.Context(), id, after, limit)
 	if err == nil && len(events) == 0 {
-		if secs := intQuery(r, "wait", 0); secs > 0 {
-			ctx, cancel := context.WithTimeout(r.Context(), time.Duration(min(secs, 30))*time.Second)
+		if wait > 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), time.Duration(min(wait, 30))*time.Second)
 			defer cancel()
 			if n, ok := s.deps.Store.(store.EventNotifier); ok {
 				events, err = n.WaitEvents(ctx, id, after, limit)

@@ -52,12 +52,43 @@ func (c *Client) GetAgent(ctx context.Context, id string) (*core.Agent, error) {
 	return &out, nil
 }
 
+// AgentListFilter narrows ListAgents. Labels are sent as repeated
+// ?label=k=v values, so the store filters on all of them.
+type AgentListFilter struct {
+	Name   string
+	Labels map[string]string
+	// HideAuto sends auto=false: agents a CLI or collaboration run created
+	// for itself are left out (PRD-035).
+	HideAuto bool
+	Limit    int
+}
+
+func (f AgentListFilter) query() string {
+	q := url.Values{}
+	if f.Name != "" {
+		q.Set("name", f.Name)
+	}
+	if f.HideAuto {
+		q.Set("auto", "false")
+	}
+	if f.Limit > 0 {
+		q.Set("limit", itoa(f.Limit))
+	}
+	for k, v := range f.Labels {
+		q.Add("label", k+"="+v)
+	}
+	if len(q) == 0 {
+		return ""
+	}
+	return "?" + q.Encode()
+}
+
 // ListAgents lists agents, optionally filtered.
-func (c *Client) ListAgents(ctx context.Context, filter map[string]string) ([]*core.Agent, error) {
+func (c *Client) ListAgents(ctx context.Context, f AgentListFilter) ([]*core.Agent, error) {
 	var out struct {
 		Agents []*core.Agent `json:"agents"`
 	}
-	if err := c.do(ctx, "GET", "/v1/agents"+query(filter), nil, &out); err != nil {
+	if err := c.do(ctx, "GET", "/v1/agents"+f.query(), nil, &out); err != nil {
 		return nil, err
 	}
 	return out.Agents, nil

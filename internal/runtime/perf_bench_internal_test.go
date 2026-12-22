@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -42,6 +43,64 @@ func BenchmarkTranscriptSave(b *testing.B) {
 		if err := t.Save(); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+// BenchmarkTranscriptSaveAsyncBurst measures a burst of 100 asynchronous
+// saves over a 1,000-entry transcript, followed by the Save durability
+// barrier. The burst must coalesce: the transcript is encoded for the writer's
+// first write and at most once more, not once per SaveAsync call.
+func BenchmarkTranscriptSaveAsyncBurst(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		b.StopTimer()
+		tr := benchTranscript(b, 1000)
+		b.StartTimer()
+		for j := 0; j < 100; j++ {
+			tr.SaveAsync()
+		}
+		if err := tr.Save(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// TestPerformanceBudgetTranscriptSaveAsync guards PRD-031: a burst of 100
+// SaveAsync calls over a 1,000-entry transcript, then one Save, must allocate
+// like at most two payload builds (~707 KB) instead of one per call (~35 MB),
+// and write the file at most twice. The byte bound is exact, not a timing
+// bound, so -race does not loosen it.
+func TestPerformanceBudgetTranscriptSaveAsync(t *testing.T) {
+	if testing.Short() {
+		t.Skip("performance budget")
+	}
+	const (
+		burst = 100
+		runs  = 5
+	)
+	trs := make([]*Transcript, runs)
+	for i := range trs {
+		trs[i] = benchTranscript(t, 1000)
+	}
+	writes := transcriptWrites.Load()
+	var ms runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&ms)
+	startAlloc := ms.TotalAlloc
+	for _, tr := range trs {
+		for j := 0; j < burst; j++ {
+			tr.SaveAsync()
+		}
+		if err := tr.Save(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtime.ReadMemStats(&ms)
+	if perRun := (ms.TotalAlloc - startAlloc) / runs; perRun > 1<<20 {
+		t.Errorf("SaveAsync burst at 1,000 entries: %d B/op allocated, budget %d", perRun, 1<<20)
+	}
+	if w := transcriptWrites.Load() - writes; w > 2*runs {
+		t.Errorf("SaveAsync burst at 1,000 entries: %d file writes, budget %d", w, 2*runs)
 	}
 }
 

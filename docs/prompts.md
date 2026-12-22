@@ -12,7 +12,18 @@ steps and phrases such as "begin by" or "follow these steps".
 ## System prompt
 
 `runtime.BuildSystemPrompt` (`internal/runtime/prompt.go`) is rebuilt for
-every model turn, so the budget, the date and the permission mode are current.
+every model turn but is byte-identical across the turns of a conversation,
+so the provider's prompt cache holds (PRD-044). What changes during a
+conversation — the permission mode, the todo list and the remaining budget —
+is not in it: `runtime.BuildTurnContext` renders those, in the same words, as
+one `<system-reminder>` block that rides on the newest user or tool-result
+message of the request (`model.Message.Reminder`; Anthropic gets it as a text
+block after the tool result, string-content APIs after the content). A block
+is sent only when it differs from the last one, and every earlier block is
+repeated on the message that carried it (recorded in `turn-context.json`
+beside the transcript), so each request's prefix equals the previous
+request's. The transcript itself never holds these blocks. A task with
+`--system-prompt` gets no turn context, as it gets no built environment.
 Its fixed sections are in `internal/runtime/prompt_text.go`.
 
 | Section | Says |
@@ -23,9 +34,10 @@ Its fixed sections are in `internal/runtime/prompt_text.go`.
 | Executing actions with care | reversibility and reach decide what needs the user's confirmation; commit or push only when asked |
 | Using your tools | dedicated tools over shell equivalents, parallel independent calls, when to delegate and to wait for a subagent, background long commands, ask when a decision is the user's |
 | Tone and style | concise, answer first, `path:line`, no emoji, brief close |
-| Environment | workspace root, git repository, platform, date, model, session, executor, permission mode, artifacts, output cap; guided mode adds the folder layout |
+| Environment | workspace root, git repository, platform, date, model, session, executor, artifacts, output cap; guided mode adds the folder layout |
 | Tools | one line per tool: `name(param*, …) — first sentence of its description`; `*` marks a required parameter and enum values are listed |
-| Working memory, Budget, Finishing | the editable transcript, remaining tokens/cost/time and approval policy, how a run ends |
+| Working memory, Budget, Finishing | the editable transcript, approval policy and hard limits, how a run ends |
+| Turn context (newest message) | permission mode, todo list, remaining tokens/cost/time |
 
 After it come the user and project instructions (`ONLYBASH.md`, `CLAUDE.md`,
 `AGENTS.md`) and the learned project notes (see [memory](configuration.md)).
@@ -34,7 +46,7 @@ command line, `--system-prompt` replaces the built prompt and
 `--append-system-prompt` adds to its end (Claude Code's flags; they reach the
 runtime as the task metadata `system_prompt` and `append_system_prompt`).
 
-The permission mode line tells the model what the mode allows (for example
+The permission mode line (in the turn context) tells the model what the mode allows (for example
 "plan. Read-only … present it with exit_plan_mode"), so it works within the
 mode instead of discovering it through refusals.
 

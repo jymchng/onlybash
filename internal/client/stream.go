@@ -5,10 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -177,7 +181,14 @@ type EventStream struct {
 
 	resp   *http.Response
 	cancel context.CancelFunc
+	// lastSeq is the sequence of the last stored event delivered, so a
+	// caller can resume after it.
+	lastSeq atomic.Int64
 }
+
+// LastSeq is the sequence of the last stored event delivered on this stream;
+// 0 before any. It is safe to read while the stream is live.
+func (s *EventStream) LastSeq() int64 { return s.lastSeq.Load() }
 
 // Close terminates the stream.
 func (s *EventStream) Close() {
@@ -192,13 +203,29 @@ func (s *EventStream) Close() {
 // StreamEvents opens the SSE stream for a task. The caller must Close the
 // stream; Events and Errs are closed when the stream ends.
 func (c *Client) StreamEvents(ctx context.Context, taskID string) (*EventStream, error) {
+	return c.StreamEventsFrom(ctx, taskID, 0)
+}
+
+// StreamEventsFrom opens the SSE stream for a task, after afterSeq: the
+// server sends only events with a greater sequence. afterSeq 0 reads from the
+// start.
+func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq int64) (*EventStream, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	req, err := http.NewRequestWithContext(ctx, "GET", c.base+"/v1/tasks/"+taskID+"/events/stream", nil)
+	path := "/v1/tasks/" + taskID + "/events/stream"
+	if afterSeq > 0 {
+		path += "?after_seq=" + strconv.FormatInt(afterSeq, 10)
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", c.base+path, nil)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
 	req.Header.Set("Accept", "text/event-stream")
+	if afterSeq > 0 {
+		// EventSource clients send this on reconnect; the server reads it
+		// when after_seq is absent. Sending both keeps proxies honest.
+		req.Header.Set("Last-Event-ID", strconv.FormatInt(afterSeq, 10))
+	}
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -233,8 +260,15 @@ func (s *EventStream) pump() {
 	defer close(s.Errs)
 	sc := bufio.NewScanner(s.resp.Body)
 	sc.Buffer(make([]byte, 64*1024), 8<<20)
+	var wireID int64
 	for sc.Scan() {
 		line := sc.Text()
+		if strings.HasPrefix(line, "id: ") {
+			if n, err := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(line, "id: ")), 10, 64); err == nil {
+				wireID = n
+			}
+			continue
+		}
 		if !strings.HasPrefix(line, "data: ") {
 			continue
 		}
@@ -244,10 +278,167 @@ func (s *EventStream) pump() {
 			s.Errs <- fmt.Errorf("decode event: %w", err)
 			return
 		}
+		if ev.Seq == 0 {
+			ev.Seq = wireID // an older frame: the SSE id is the sequence
+		}
+		// events.gap carries the oldest retained sequence but is not itself
+		// stored: resuming after it would skip that oldest event.
+		if ev.Seq > 0 && ev.Type != "events.gap" {
+			s.lastSeq.Store(ev.Seq)
+		}
 		debugf("events", "%s", payload)
 		s.Events <- &ev
 	}
 	if err := sc.Err(); err != nil && !strings.Contains(err.Error(), "context canceled") {
 		s.Errs <- err
+	}
+}
+
+// Retry pacing for FollowEvents: 250 ms doubling to 2 s, retried for at most
+// followRetryWindow after the first failure. Variables so tests can shorten
+// them.
+var (
+	followRetryBase   = 250 * time.Millisecond
+	followRetryMax    = 2 * time.Second
+	followRetryWindow = 30 * time.Second
+)
+
+// FollowEvents consumes the SSE stream of a task until a terminal event or
+// ctx ends, reconnecting after a dropped connection with capped backoff from
+// the last sequence seen. onEvent (may be nil) sees every event once, in
+// order.
+//
+// It returns the task's error if the task failed, nil after a completed or
+// cancelled task, and the last connection error when ctx is still live but
+// reconnection has exhausted its retry window.
+func (c *Client) FollowEvents(ctx context.Context, taskID string, afterSeq int64, onEvent func(*core.Event)) error {
+	cursor := afterSeq
+	backoff := followRetryBase
+	var windowEnd time.Time
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		stream, err := c.StreamEventsFrom(ctx, taskID, cursor)
+		if err == nil {
+			out := consumeEvents(stream, &cursor, onEvent)
+			stream.Close()
+			if out.terminal {
+				return out.err
+			}
+			if cerr := ctx.Err(); cerr != nil {
+				return cerr
+			}
+			if out.delivered > 0 {
+				// The connection carried events: the next drop starts a
+				// fresh retry window and backoff.
+				windowEnd = time.Time{}
+				backoff = followRetryBase
+			}
+			err = out.err
+		}
+		if windowEnd.IsZero() {
+			windowEnd = time.Now().Add(followRetryWindow)
+		}
+		if !time.Now().Before(windowEnd) {
+			return err
+		}
+		if werr := sleepContext(ctx, backoff); werr != nil {
+			return werr
+		}
+		if backoff *= 2; backoff > followRetryMax {
+			backoff = followRetryMax
+		}
+	}
+}
+
+// streamOutcome is how one connection ended.
+type streamOutcome struct {
+	// terminal is set when a terminal task event was delivered.
+	terminal bool
+	// delivered is how many events reached onEvent.
+	delivered int
+	// err is the task's error (terminal) or the connection's.
+	err error
+}
+
+// consumeEvents reads one stream to its end, advancing cursor over stored
+// events and delivering each event at most once.
+func consumeEvents(s *EventStream, cursor *int64, onEvent func(*core.Event)) streamOutcome {
+	delivered := 0
+	for {
+		ev, err, done := nextEvent(s)
+		if done {
+			if err != nil {
+				return streamOutcome{err: err, delivered: delivered}
+			}
+			return streamOutcome{err: fmt.Errorf("event stream for task closed before a terminal event"), delivered: delivered}
+		}
+		if ev.Type != "events.gap" {
+			if ev.Seq != 0 && ev.Seq <= *cursor {
+				continue // already delivered: a replay after a reconnect
+			}
+			if ev.Seq > *cursor {
+				*cursor = ev.Seq
+			}
+		}
+		if onEvent != nil {
+			onEvent(ev)
+		}
+		delivered++
+		switch ev.Type {
+		case "task.completed", "task.cancelled":
+			return streamOutcome{terminal: true, delivered: delivered}
+		case "task.failed":
+			msg, _ := ev.Data["error"].(string)
+			if msg == "" {
+				msg = "task failed"
+			}
+			return streamOutcome{terminal: true, delivered: delivered, err: errors.New(msg)}
+		}
+	}
+}
+
+// nextEvent reads the next event, preferring buffered events over the error
+// channel (both close together at end of stream).
+func nextEvent(s *EventStream) (*core.Event, error, bool) {
+	events, errs := s.Events, s.Errs
+	for events != nil || errs != nil {
+		select {
+		case ev, ok := <-events:
+			if ok {
+				return ev, nil, false
+			}
+			events = nil
+		default:
+		}
+		if events == nil && errs == nil {
+			break
+		}
+		select {
+		case ev, ok := <-events:
+			if ok {
+				return ev, nil, false
+			}
+			events = nil
+		case err, ok := <-errs:
+			if ok && err != nil {
+				return nil, err, true
+			}
+			errs = nil
+		}
+	}
+	return nil, nil, true
+}
+
+// sleepContext waits for d or ctx, whichever comes first.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
 	}
 }

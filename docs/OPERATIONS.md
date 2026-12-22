@@ -150,12 +150,43 @@ record events are kept. A reader asking below the retained window gets one
 `events.gap` event with `requested_after` and `oldest_seq`. Purging a session
 removes its log. There is no setting yet; the bound is `store.DefaultDeltaBytes`.
 
+## Schema upgrades
+
+`OpenPostgres` applies the schema idempotently: it creates missing tables,
+columns and indexes, including the generated `sessions.workspace` and
+`tasks.project_dir` columns and their `text_pattern_ops` indexes that the
+`project_dir` list filters use (PRD-032).
+
+Adding a stored generated column rewrites the table once, and `CREATE INDEX`
+holds a lock while it builds. On a large database, do both in a maintenance
+window, creating the indexes concurrently beforehand (the schema then finds
+them and skips them):
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS sessions_agent_idx ON sessions (agent_id);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
+```
+
+**Event sequence migration (PRD-030).** On Postgres, `(task_id, seq)` is now
+unique. The first start of a new server against an existing database runs a
+one-time migration inside a transaction: it deletes historical duplicate
+`(task_id, seq)` rows, keeping the lowest `event_id` of each pair, logs
+`store: removed duplicate event sequences` with the count, then creates the
+unique index `events_task_seq_uniq`. Duplicates could only come from two
+appenders racing for the same sequence, and one of each pair was already
+unreachable through `after_seq`, so no event a reader could see is lost. The
+migration locks the `events` table briefly (concurrent event writes wait), is
+idempotent, and needs no manual step; back the database up first if you want to
+inspect the removed rows. A duplicate insert after it fails instead of being
+lost silently.
+
 ## Performance budgets
 
 `go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`
-tests that guard the performance work of `docs/prds/001`–`006`. Bounds leave
-roughly 4× headroom over measured costs, and time bounds are 10× looser under
-`-race`; allocation bounds are exact. `-short` skips them.
+tests that guard the performance work of `docs/prds/001`–`007` and `031`.
+Bounds leave roughly 4× headroom over measured costs, and time bounds are 10×
+looser under `-race`; allocation bounds are exact. `-short` skips them.
 
 | Budget | Bound | Measured (evidence/163) | Guards |
 | --- | --- | --- | --- |
@@ -164,6 +195,7 @@ roughly 4× headroom over measured costs, and time bounds are 10× looser under
 | `Memory.Save`, 10k events, one new | ≤ 100 ms/op | ~30 ms | PRD-003 cached encoding |
 | `Transcript.Size`, 1,000 entries | ≤ 50 µs/op | ~60 ns | PRD-004 |
 | `Transcript.Prune`, 1,000 entries to half | ≤ 100 ms | ~20 µs | PRD-004 |
+| `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
 | SSE delivery of an appended event | ≤ 200 ms (400 ms under `-race`) | push, ms | PRD-002 |
 | Binary size, linux/amd64 | ≤ 19,700,000 B | 19,550,368 B | PRD-036 |
 
@@ -180,3 +212,23 @@ on timing. Before/after numbers: `evidence/158` (baseline) and `evidence/163`.
 Closed sessions leave their workspace on disk for inspection. Reclaim space with
 a periodic job that removes `$ONLYBASH_DATA_DIR/sessions/<id>` for sessions that are
 `stopped` and older than your retention window.
+
+**Agent records.** `onlybash run`, `chat`, `task submit`, the subagent
+delegator and `spawn_session` label the agents they create (`auto=true`,
+`auto_kind=cli|subagent|spawn`, and `created_by` for the session-scoped
+ones). These records used to accumulate forever. Now:
+
+* Purging a session (`DELETE /v1/sessions/{id}`, `onlybash rm`) also deletes the
+  auto-created agents that session owned when no remaining session, task or
+  approval references them.
+* A reaper runs when a server or the per-user daemon starts and every 24 h. It
+  deletes unreferenced auto agents older than `agentRetentionDays` (settings,
+  default 7; `-1` keeps them forever, `0` deletes as soon as one is
+  unreferenced) and logs how many it deleted. Hand-made agents, and agents a
+  session or task still references, are never deleted.
+* `onlybash agent list` hides auto agents; `onlybash agent list --all` shows
+  them. `GET /v1/agents?auto=false` does the same for API clients.
+
+With a large database the reaper's reference check uses
+`sessions_agent_idx`; create it concurrently in a maintenance window as
+described under "Schema upgrades".

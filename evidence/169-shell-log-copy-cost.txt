@@ -1,0 +1,23 @@
+# 169 — shell live-log copy cost (PRD-043 F3, PRD-046)
+
+Date: 2026-12-22 · Go go1.27.4 · linux/amd64 · shared 8-core machine under load
+
+shellLog.Write from internal/runtime/shells.go:100-116 (dev f159a1d) reproduced verbatim:
+
+```go
+package sl
+import ("sync";"testing")
+const limit = 1<<20
+type shellLog struct{mu sync.Mutex;buf []byte;truncated bool}
+func (l *shellLog) Write(p []byte)(int,error){l.mu.Lock();defer l.mu.Unlock();l.buf=append(l.buf,p...);if over:=len(l.buf)-limit;over>0{l.buf=append([]byte(nil),l.buf[over:]...);l.truncated=true};return len(p),nil}
+// 10 MiB of output in 4 KiB writes
+func BenchmarkShellLog10MiB4K(b *testing.B){chunk:=make([]byte,4096);for i:=0;i<b.N;i++{l:=&shellLog{};for j:=0;j<2560;j++{l.Write(chunk)}}}
+```
+
+Result (go test -bench . -benchmem -count 1):
+
+```
+BenchmarkShellLog10MiB4K-8   1   9107208877 ns/op   5458640640 B/op   5073 allocs/op
+```
+
+Each write past the 1 MiB cap allocates and copies a fresh 1 MiB slice; 2,560 writes of 4 KiB = 10 MiB of output cost 9.1 s and 5.46 GB allocated. PRD-046's gate: <= 50 ms and <= 4 MiB for the same benchmark.

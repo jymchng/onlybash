@@ -11,6 +11,26 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.138] - 2026-12-22
+
+### Added
+
+- **PRDs 043–053** (P155): a study of v0.8.137 and ten planning documents for a faster, friendlier OnlyBash — cache-stable system prompt, rate-limit-aware retries, shell output capture, parallel read-only tools, live command output, fast resume, a file mention index, prompt history search and `$EDITOR`, stale-daemon handover, and shell completion (`docs/prds/README.md`).
+- **Transcript search** (PRD-034, P154): `ctrl+f` finds text in the conversation incrementally, with a match counter, `n`/`N` jumps, `esc` restoring the old scroll and viewport-only highlighting; `/search <text>` and a remappable `search` action open the same.
+
+### Changed
+
+- **Cache-stable system prompt** (PRD-044, P156): the permission mode, todo list and remaining budget moved out of the system prompt into a `<system-reminder>` turn context on the newest message, sent when it changes and repeated on the message that carried it, so every request's prefix is read back from the provider's prompt cache; `/usage` shows the share of prompt tokens read from cache.
+- **Rate-limit-aware retries** (PRD-045, P156): refused model requests (429, 408, 5xx, 529) and failed connections are retried up to 10 times with 1–32 s jittered backoff honouring `Retry-After` and rate-limit reset headers, bounded by `ONLYBASH_MAX_RETRY_WAIT_MS`; each wait emits `model.retry`, shown as a countdown in the TUI and on `onlybash run`'s stderr.
+
+- **Resumable task event streams** (PRD-028, P154): the SSE stream accepts `after_seq`/`Last-Event-ID`, sends `id:` per frame, and the TUI, `run`, print mode and `task watch` reconnect from the last sequence instead of ending the turn; the server waits without a goroutine per wait.
+- **Batched event persistence** (PRD-030, P154): one store write per batch, one writer per task with contiguous unique sequences, the real sequence in notifications, and a unique `(task_id, seq)` index with a de-duplication migration.
+- **Coalesced transcript saves** (PRD-031, P154): `SaveAsync` records a version and the writer encodes at most once more per burst; no-op saves are skipped and `Save` stays the durability barrier.
+- **Strict list queries, complete filters and keyset cursors** (PRD-032, P154): invalid query values are 400s naming the parameter, filters run in the store before `limit`, the documented `label`/`auto` agent filters are wired, `slim` is a defined projection, and lists return `next_cursor`.
+- **Hub refresh without full scans** (PRD-033, P154): the hub refreshes only while visible, one fetch at a time, asks for one row per session plus the project filter, fetches both lists concurrently and shares the agent-name cache.
+- **Agent record lifecycle** (PRD-035, P154): auto-created agents are labelled, CLI agents are reused, purged sessions release their agents, a retention-bounded reaper removes unreferenced ones, and listings hide auto agents by default.
+
+
 ## [0.8.137] - 2026-12-21
 
 ### Changed

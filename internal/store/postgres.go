@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -24,6 +27,9 @@ type Postgres struct {
 
 // Compile-time assertion that Postgres satisfies the full Store interface.
 var _ Store = (*Postgres)(nil)
+
+// And the optional batched event path (PRD-030).
+var _ EventBatchStore = (*Postgres)(nil)
 
 // schema is the idempotent DDL applied on open. It is intentionally portable to
 // plain PostgreSQL without extensions.
@@ -50,6 +56,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
 CREATE INDEX IF NOT EXISTS sessions_spawned_by_idx ON sessions ((data->'spawned_by'->>'session_id'));
+CREATE INDEX IF NOT EXISTS sessions_agent_idx ON sessions (agent_id);
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS workspace text GENERATED ALWAYS AS (data->>'workspace') STORED;
+CREATE INDEX IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
 
 CREATE TABLE IF NOT EXISTS tasks (
 	id              text PRIMARY KEY,
@@ -71,6 +80,8 @@ CREATE INDEX IF NOT EXISTS tasks_parent_idx ON tasks (parent_task_id);
 CREATE INDEX IF NOT EXISTS tasks_idem_key_idx ON tasks (idempotency_key) WHERE idempotency_key <> '';
 CREATE INDEX IF NOT EXISTS tasks_session_created_idx ON tasks (session_id, created_at, id);
 CREATE INDEX IF NOT EXISTS sessions_created_idx ON sessions (created_at, id);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_dir text GENERATED ALWAYS AS (data->'metadata'->>'project_dir') STORED;
+CREATE INDEX IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
 
 CREATE TABLE IF NOT EXISTS events (
 	id       text PRIMARY KEY,
@@ -145,7 +156,52 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		db.Close()
 		return nil, fmt.Errorf("store: create schema: %w", err)
 	}
+	// (task_id, seq) must be unique before batched appends rely on it; old
+	// databases may hold duplicates from the unlocked MAX(seq)+1 race.
+	if err := migrateEventSequences(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return &Postgres{db: db}, nil
+}
+
+// migrateEventSequences de-duplicates (task_id, seq) rows and makes the pair
+// unique (PRD-030). It keeps the lowest event id of each pair: before the fix a
+// duplicate was already unreachable through after_seq, so no readable event is
+// lost. The table lock serialises servers opening the same database; the
+// migration is idempotent.
+func migrateEventSequences(ctx context.Context, db *sql.DB) error {
+	// The common case: nothing to do once the index exists.
+	var done bool
+	if err := db.QueryRowContext(ctx,
+		`SELECT to_regclass('events_task_seq_uniq') IS NOT NULL`).Scan(&done); err != nil {
+		return fmt.Errorf("store: migrate event sequences: check: %w", err)
+	}
+	if done {
+		return nil
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: migrate event sequences: begin: %w", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return fmt.Errorf("store: migrate event sequences: lock: %w", err)
+	}
+	tag, err := tx.ExecContext(ctx,
+		`DELETE FROM events e USING events d
+		 WHERE e.task_id = d.task_id AND e.seq = d.seq AND e.id > d.id`)
+	if err != nil {
+		return fmt.Errorf("store: migrate event sequences: dedupe: %w", err)
+	}
+	if n := rowsAffected(tag); n > 0 {
+		slog.Warn("store: removed duplicate event sequences", "rows", n)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`CREATE UNIQUE INDEX IF NOT EXISTS events_task_seq_uniq ON events (task_id, seq)`); err != nil {
+		return fmt.Errorf("store: migrate event sequences: unique index: %w", err)
+	}
+	return tx.Commit()
 }
 
 // Ping verifies database connectivity.
@@ -233,13 +289,16 @@ func (p *Postgres) DeleteAgent(ctx context.Context, id string) error {
 
 // ListAgents returns agents matching the filter ordered by creation time.
 func (p *Postgres) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, error) {
+	order, cmp := listOrderSQL(f.Descending)
 	rows, err := p.db.QueryContext(ctx,
 		`SELECT data FROM agents
 		 WHERE ($1::text = '' OR name = $1::text)
 		   AND ($2::jsonb IS NULL OR data->'labels' @> $2::jsonb)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $3::bigint`,
-		f.Name, jsonFilter(f.Label), limitOrAll(f.Limit))
+		   AND (NOT $3::boolean OR COALESCE(data->'labels'->>'auto','') <> 'true')
+		   AND ($4::timestamptz IS NULL OR (created_at, id) `+cmp+` ($4::timestamptz, $5::text))
+		 ORDER BY created_at `+order+`, id `+order+`
+		 LIMIT $6::bigint`,
+		f.Name, jsonFilter(f.Label), f.ExcludeAuto, pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list agents: %w", err)
 	}
@@ -257,6 +316,68 @@ func (p *Postgres) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent
 		out = append(out, &a)
 	}
 	return out, rows.Err()
+}
+
+// reapAgentsWhere selects auto-created agents that nothing references. The
+// anti-joins use sessions_agent_idx (sessions) and tasks_agent_idx (tasks)
+// (PRD-035).
+const reapAgentsWhere = `a.data->'labels'->>'auto' = 'true'
+	AND ($1::text[] IS NULL OR a.data->'labels'->>'created_by' = ANY($1::text[]))
+	AND ($2::timestamptz IS NULL OR a.created_at < $2::timestamptz)
+	AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.agent_id = a.id)
+	AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.agent_id = a.id)
+	AND NOT EXISTS (SELECT 1 FROM approvals ap JOIN tasks t ON t.id = ap.task_id WHERE t.agent_id = a.id)`
+
+// ReapAgents implements AgentStore: it deletes auto-created agents that no
+// session, task or approval references, in one transaction.
+func (p *Postgres) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]string, error) {
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("reap agents: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	ids, err := reapAgentsTx(ctx, tx, opts)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("reap agents: commit: %w", err)
+	}
+	return ids, nil
+}
+
+// reapAgentsTx runs one reap statement inside tx. Hold one transaction: the
+// reference check and the delete see the same snapshot.
+func reapAgentsTx(ctx context.Context, tx *sql.Tx, opts AgentReapOptions) ([]string, error) {
+	var createdBy, before any
+	if len(opts.CreatedBy) > 0 {
+		createdBy = pq.Array(opts.CreatedBy)
+	}
+	if !opts.Before.IsZero() {
+		before = opts.Before
+	}
+	q := `DELETE FROM agents a WHERE ` + reapAgentsWhere + ` RETURNING a.id`
+	if opts.DryRun {
+		q = `SELECT a.id FROM agents a WHERE ` + reapAgentsWhere
+	}
+	rows, err := tx.QueryContext(ctx, q, createdBy, before)
+	if err != nil {
+		return nil, fmt.Errorf("reap agents: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("reap agents: scan: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("reap agents: rows: %w", err)
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 // CreateSession stores a new session, returning ErrConflict on a duplicate ID.
@@ -425,6 +546,12 @@ func (p *Postgres) PurgeSession(ctx context.Context, id string) ([]string, error
 	if _, err := tx.ExecContext(ctx, `DELETE FROM checkpoints WHERE session_id = ANY($1)`, sids); err != nil {
 		return nil, fmt.Errorf("purge session: checkpoints: %w", err)
 	}
+	// The sessions' own auto-created agents go with them, unless something
+	// that remains still references them (PRD-035). Same transaction: the
+	// check and the delete cannot be split by a concurrent create.
+	if _, err := reapAgentsTx(ctx, tx, AgentReapOptions{CreatedBy: sids}); err != nil {
+		return nil, fmt.Errorf("purge session: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("purge session: commit: %w", err)
 	}
@@ -442,16 +569,21 @@ func keys(m map[string]bool) []string {
 
 // ListSessions returns sessions matching the filter ordered by creation time.
 func (p *Postgres) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Session, error) {
+	order, cmp := listOrderSQL(f.Descending)
+	dir, prefix := dirPrefix(f.ProjectDir)
 	rows, err := p.db.QueryContext(ctx,
 		`SELECT data FROM sessions
 		 WHERE ($1::text = '' OR agent_id = $1::text)
 		   AND ($2::text = '' OR machine_id = $2::text)
 		   AND ($3::text = '' OR status = $3::text)
 		   AND (NOT $4::boolean OR lease_expiry IS NULL OR lease_expiry > now())
-		   AND ($6::text = '' OR data->'spawned_by'->>'session_id' = $6::text)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $5::bigint`,
-		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, limitOrAll(f.Limit), f.SpawnedBy)
+		   AND ($5::text = '' OR data->'spawned_by'->>'session_id' = $5::text)
+		   AND ($6::text = '' OR workspace = $6::text OR workspace LIKE $7::text ESCAPE E'\\')
+		   AND ($8::timestamptz IS NULL OR (created_at, id) `+cmp+` ($8::timestamptz, $9::text))
+		 ORDER BY created_at `+order+`, id `+order+`
+		 LIMIT $10::bigint`,
+		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, f.SpawnedBy,
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
@@ -616,15 +748,28 @@ func (p *Postgres) UpdateTask(ctx context.Context, t *core.Task, expectedVersion
 
 // ListTasks returns tasks matching the filter ordered by creation time.
 func (p *Postgres) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, error) {
-	rows, err := p.db.QueryContext(ctx,
-		`SELECT data FROM tasks
-		 WHERE ($1::text = '' OR agent_id = $1::text)
+	order, cmp := listOrderSQL(f.Descending)
+	dir, prefix := dirPrefix(f.ProjectDir)
+	where := `($1::text = '' OR agent_id = $1::text)
 		   AND ($2::text = '' OR session_id = $2::text)
 		   AND ($3::text = '' OR state = $3::text)
 		   AND ($4::text = '' OR parent_task_id = $4::text)
-		 ORDER BY created_at ASC, id ASC
-		 LIMIT $5::bigint`,
-		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, limitOrAll(f.Limit))
+		   AND (NOT $5::boolean OR parent_task_id = '')
+		   AND ($6::text = '' OR project_dir = $6::text OR project_dir LIKE $7::text ESCAPE E'\\')
+		   AND ($8::timestamptz IS NULL OR (created_at, id) ` + cmp + ` ($8::timestamptz, $9::text))`
+	q := `SELECT data FROM tasks WHERE ` + where +
+		` ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+	if f.LatestPerSession {
+		q = `SELECT data FROM (
+		        SELECT DISTINCT ON (session_id) data, created_at, id FROM tasks
+		        WHERE ` + where + `
+		        ORDER BY session_id ASC, created_at DESC, id DESC
+		      ) latest
+		      ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+	}
+	rows, err := p.db.QueryContext(ctx, q,
+		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, f.Roots,
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
@@ -667,36 +812,82 @@ func (p *Postgres) FindTaskByIdempotencyKey(ctx context.Context, key string) (*c
 
 // AppendEvent records an event, assigning a per-task sequence number.
 func (p *Postgres) AppendEvent(ctx context.Context, e *core.Event) error {
-	if e == nil {
-		return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+	return p.AppendEvents(ctx, []*core.Event{e})
+}
+
+// AppendEvents records a batch of events in one transaction (PRD-030). Per
+// task it takes an advisory lock, reads the maximum sequence once and assigns
+// the batch's sequences in input order, so concurrent appenders (goroutines or
+// servers) never pick the same (task_id, seq).
+func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, e := range events {
+		if e == nil {
+			return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+		}
+	}
+	if len(events) == 0 {
+		return nil
 	}
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("append event: begin: %w", err)
+		return fmt.Errorf("append events: begin: %w", err)
 	}
 	defer tx.Rollback()
 
-	var next int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(seq),0)+1 FROM events WHERE task_id=$1`, e.TaskID).Scan(&next); err != nil {
-		return fmt.Errorf("append event: next seq: %w", err)
+	tasks := make([]string, 0, len(events))
+	seen := make(map[string]bool, len(events))
+	for _, e := range events {
+		if !seen[e.TaskID] {
+			seen[e.TaskID] = true
+			tasks = append(tasks, e.TaskID)
+		}
 	}
-	if e.Seq > next {
-		next = e.Seq
+	// One lock order for every caller: two batches holding X and Y would
+	// deadlock if they took them in opposite orders.
+	sort.Strings(tasks)
+	next := make(map[string]int64, len(tasks))
+	for _, task := range tasks {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, task); err != nil {
+			return fmt.Errorf("append events: lock %s: %w", task, err)
+		}
+		var maxSeq int64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT COALESCE(MAX(seq),0) FROM events WHERE task_id=$1`, task).Scan(&maxSeq); err != nil {
+			return fmt.Errorf("append events: next seq: %w", err)
+		}
+		next[task] = maxSeq
 	}
-	cp := cloneEvent(e)
-	if cp.ID == "" {
-		cp.ID = core.NewID(core.PrefixEvent)
-	}
-	cp.Seq = next
-	data, err := json.Marshal(cp)
-	if err != nil {
-		return fmt.Errorf("append event: encode: %w", err)
+
+	var values strings.Builder
+	args := make([]any, 0, len(events)*5)
+	for i, e := range events {
+		seq := next[e.TaskID] + 1
+		if e.Seq > seq {
+			seq = e.Seq
+		}
+		next[e.TaskID] = seq
+		e.Seq = seq
+		cp := cloneEvent(e)
+		if cp.ID == "" {
+			cp.ID = core.NewID(core.PrefixEvent)
+		}
+		data, err := json.Marshal(cp)
+		if err != nil {
+			return fmt.Errorf("append events: encode: %w", err)
+		}
+		if i > 0 {
+			values.WriteString(",")
+		}
+		n := i * 5
+		fmt.Fprintf(&values, "($%d,$%d,$%d,$%d,$%d)", n+1, n+2, n+3, n+4, n+5)
+		args = append(args, cp.ID, cp.TaskID, cp.Seq, cp.At, data)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO events (id, task_id, seq, at, data) VALUES ($1,$2,$3,$4,$5)`,
-		cp.ID, cp.TaskID, cp.Seq, cp.At, data); err != nil {
-		return fmt.Errorf("append event: insert: %w", err)
+		`INSERT INTO events (id, task_id, seq, at, data) VALUES `+values.String(), args...); err != nil {
+		return fmt.Errorf("append events: insert: %w", err)
 	}
 	return tx.Commit()
 }
@@ -1036,6 +1227,48 @@ func limitOrAll(limit int) any {
 		return nil
 	}
 	return limit
+}
+
+// listOrderSQL returns the ORDER BY direction and the keyset comparison
+// operator for a list order.
+func listOrderSQL(desc bool) (order, cmp string) {
+	if desc {
+		return "DESC", "<"
+	}
+	return "ASC", ">"
+}
+
+// pageTime and pageID render a Page cursor for SQL; nil/empty means no page.
+func pageTime(p *Page) any {
+	if p == nil {
+		return nil
+	}
+	return p.AfterCreatedAt.UTC()
+}
+
+func pageID(p *Page) string {
+	if p == nil {
+		return ""
+	}
+	return p.AfterID
+}
+
+// dirPrefix splits a project directory into the exact value and the prefix
+// that matches everything below it.
+func dirPrefix(dir string) (exact, prefix string) {
+	if dir == "" {
+		return "", ""
+	}
+	return dir, strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
+}
+
+// likePattern escapes LIKE wildcards so a folder path matches literally, and
+// appends the "anything below" wildcard.
+func likePattern(prefix string) string {
+	if prefix == "" {
+		return ""
+	}
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix) + "%"
 }
 
 // jsonFilter renders a label map as a JSON containment operand, or nil.

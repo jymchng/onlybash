@@ -68,9 +68,11 @@ func buildThemedStyles(p palette) *styles {
 	return &styles{
 		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: lipgloss.NewStyle(),
 		cyan: fg(p.cyan), green: fg(p.green), yellow: fg(p.yellow), red: fg(p.red),
-		bold:   lipgloss.NewStyle().Bold(true),
-		user:   lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
-		userFg: fg(p.accent).Background(lipgloss.Color(p.userBg)),
+		bold:      lipgloss.NewStyle().Bold(true),
+		user:      lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
+		userFg:    fg(p.accent).Background(lipgloss.Color(p.userBg)),
+		find:      lipgloss.NewStyle().Background(lipgloss.Color(p.accent)).Foreground(lipgloss.Color("0")),
+		findOther: lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
 	}
 }
 

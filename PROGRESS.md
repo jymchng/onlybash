@@ -1287,4 +1287,29 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 ### 2026-12-21 — P153: wave-4 release record
 
 - Wave 4 shipped no runtime change (the PGO gate failed: TUI +10.70 % and store +14.06 % geomean, +147,456 B), but the objective asks for a release after each wave, so v0.8.137 records the evaluation: `scripts/pgo-profile.sh`, `evidence/168-pgo-gate.txt` and the PRD-038 decision note.
-- The changelog → dev → main flow is running; the outcome is verified against the published tag and assets before this is closed.
+- Released as v0.8.137 (tag `d54e0e8`, CI run 50845402145 passed Verify, Model gate and Tag and publish; 7 assets). P152 is complete: v0.8.134 (wave 1), v0.8.135 (wave 2), v0.8.136 (wave 3), v0.8.137 (wave 4 record).
+
+### 2026-12-21 — P154: PRDs 028, 030–035 implemented by subagents
+
+- Seven subagents, each in its own worktree/branch: 028 (resumable streams), 030 (batched persistence), 031 (coalesced saves), 032 (list queries/filters/cursors), 034 (transcript search) from `dev`; then 033 (hub refresh) and 035 (agent lifecycle) stacked on 032's branch.
+- Integration: one branch merged them in dependency order. Conflicts were only 030×032 (`log/slog` + `path/filepath` imports, and OPERATIONS keeps 032's schema-upgrade section with 030's sequence-migration note) and 035 (dropped the `streamNext` helper 028 had made dead, kept both test imports, restored `strconv`).
+- Evidence: `ONLYBASH_TEST_DB_URL=… go test -race -count=1 ./...` all packages ok; e2e ok; `make gate` ok; `scripts/binary-size.sh --json` 16,326,816 B, reproducible, within budget.
+- Highlights from the subagents' benchmarks: hub refresh 0.89–1.03 s → 73–100 ms (task payload 3.18 MB → 0.21 MB); async transcript burst 35.6 MB → 0.71 MB; Postgres event writes one transaction per batch; search 100k lines in 16 ms.
+- Honest notes: 033 applies `project_dir` to sessions as its PRD specifies, which hides out-of-scope background sessions in a scoped hub; 030's Memory path is memory-bound (no 2× win) while Postgres gains the transaction reduction; 035 has no `evidence/` reaper capture because the measured daemon's records predate the labels and are correctly never reaped.
+- Open: none.
+
+### 2026-12-22 — P155: PRDs 043–053 (waiting less and typing less)
+
+- Studied v0.8.137 (`dev` at `f159a1d`) for what a person still waits on or fights with after PRDs 000–042, and wrote PRDs 043 (study, findings F1–F11) and 044–053, each grounded in cited code with tests, numeric acceptance gates and rollout/docs targets. `docs/prds/README.md` gains the "Waiting less and typing less (043–053)" section: wave 1 model (044, 045), wave 2 tools (046–048), wave 3 TUI (049–051), wave 4 start-up and CLI (052, 053), with an all-⏳ tracker.
+- Headline findings verified in code: the system prompt marked as the stable cache prefix carries the todo list, remaining budget, permission mode and auto-memory (`prompt.go:150-170`, `anthropic.go:208-233`); retries are 3 attempts 100/200 ms apart with no `Retry-After` (`provider.go:176-195`); bash results keep only the head of output (`local.go:271-297`, `tools.go:383-393`); only `task`/`delegate` run concurrently (`loop.go:1403-1406`); resume renders all history before the first frame and the server re-encodes the transcript (`app.go:323-326`, `routes_sessions.go:365-391`); `@` mentions see the first 200 files — in this repository nothing under `internal/` (`mention.go:198`); `onlybash statsu` is sent to the model as a prompt (`cli.go:56-74`).
+- Evidence: `evidence/169-shell-log-copy-cost.txt` — the live shell log's copy-on-every-write costs 9.1 s and 5.46 GB of allocation for 10 MiB of output in 4 KiB writes.
+- Docs-only change; no code touched, so no test run was needed beyond the measurement.
+- Open: implementation of the four waves.
+
+### 2026-12-22 — P156 wave 1: waiting on the model (PRDs 044, 045)
+
+- 044: `BuildSystemPrompt` gains `OmitVolatile`; `BuildTurnContext` renders the permission mode, todo list and remaining budget as a `<system-reminder>` sent on `model.Message.Reminder` (wire-only; Anthropic text block after the tool result, string APIs append). `turnNotes` (`internal/runtime/turn_context.go`) records which message carried each block in `turn-context.json` beside the transcript and repeats it, so request prefixes are byte-identical across turns and runs. `context.usage` carries per-request `input_tokens`/`cache_read_tokens`/`cache_write_tokens`; `/usage` shows the cache share.
+- 045: `doWithRetry` in `internal/model/provider.go` for Anthropic, OpenAI-compatible and Codex: 10 attempts, 1–32 s jittered backoff, `Retry-After`/reset headers honoured, `ONLYBASH_MAX_RETRY_WAIT_MS` bound, `model.retry` via `WithRetryNotifier`; runtime emits the event, the TUI shows a countdown, `onlybash run` prints it.
+- Evidence: `go test` of `internal/runtime`, `internal/model`, `internal/tui`, `cmd/onlybash`, `internal/envvar`, `internal/server`, `internal/api` pass locally; the full race suite runs in CI.
+- Honest notes: date and auto-memory stay in the system prompt (rare change, large); no live Anthropic cache-share measurement (no key here). `TestBackgroundShells` failed once under load locally and passed on 5 reruns (pre-existing timing).
+- Open: PR, CI, release; waves 2–4.

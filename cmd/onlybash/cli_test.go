@@ -2,13 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -304,6 +312,64 @@ func TestTaskWatchJSON(t *testing.T) {
 	}
 }
 
+// S28-8: `onlybash run` survives a dropped stream. The first connection is
+// hijacked after two events; the client resumes from the last sequence and
+// the run still prints the result.
+func TestRunSurvivesStreamDrop(t *testing.T) {
+	var streams atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/agents/agt_1", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"agt_1","name":"researcher","model":"m","execution":{"mode":"autonomous"}}`)
+	})
+	mux.HandleFunc("/v1/agents/agt_1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"task_id":"tsk_drop","state":"CREATED"}`)
+	})
+	mux.HandleFunc("/v1/tasks/tsk_drop/events/stream", func(w http.ResponseWriter, r *http.Request) {
+		n := streams.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fl := w.(http.Flusher)
+		if n == 1 {
+			_, _ = io.WriteString(w, "id: 1\ndata: {\"seq\":1,\"type\":\"task.started\"}\n\n")
+			_, _ = io.WriteString(w, "id: 2\ndata: {\"seq\":2,\"type\":\"tool.start\",\"data\":{\"tool\":\"bash\",\"command\":\"rg foo\"}}\n\n")
+			fl.Flush()
+			hj, ok := w.(http.Hijacker)
+			if !ok {
+				t.Error("server cannot hijack")
+				return
+			}
+			conn, _, err := hj.Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = conn.Close()
+			return
+		}
+		if got := r.URL.Query().Get("after_seq"); got != "2" {
+			t.Errorf("resume after_seq = %q, want 2", got)
+		}
+		_, _ = io.WriteString(w, "id: 3\ndata: {\"seq\":3,\"type\":\"task.completed\",\"data\":{\"output\":\"done\"}}\n\n")
+		fl.Flush()
+	})
+	mux.HandleFunc("/v1/tasks/tsk_drop/result", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"task_id":"tsk_drop","state":"COMPLETED","output":"the answer"}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	code, out, errOut := run("run", "--server", srv.URL, "--agent", "agt_1", "hello")
+	if code != exitOK {
+		t.Fatalf("code %d err %q", code, errOut)
+	}
+	if !strings.Contains(out, "the answer") {
+		t.Fatalf("result missing from %q", out)
+	}
+	if streams.Load() < 2 {
+		t.Fatalf("stream opened %d times, want a reconnect", streams.Load())
+	}
+}
+
 func TestTaskResult(t *testing.T) {
 	t.Parallel()
 	srv := apiStub(t)
@@ -398,5 +464,257 @@ func TestStopSessionTargetsOnlyItsActiveTask(t *testing.T) {
 	}
 	if code, _, _ := run("kill"); code != exitUsage {
 		t.Fatalf("kill without ID: %d", code)
+	}
+}
+
+// autoAgentAPI is a stateful /v1/agents for the ephemeral-agent tests: it
+// stores agents, filters like the server (repeated label, auto, name, limit)
+// and counts creations.
+type autoAgentAPI struct {
+	mu      sync.Mutex
+	agents  map[string]*core.Agent
+	next    int
+	creates int
+	base    time.Time
+}
+
+func newAutoAgentAPI(t *testing.T) (*autoAgentAPI, *httptest.Server) {
+	t.Helper()
+	a := &autoAgentAPI{agents: map[string]*core.Agent{}, base: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/agents", a.handleAgents)
+	mux.HandleFunc("/v1/agents/", a.handleAgent)
+	for _, path := range []string{"/v1/sessions", "/v1/tasks"} {
+		p := path
+		mux.HandleFunc(p, func(w http.ResponseWriter, r *http.Request) {
+			kind := strings.TrimPrefix(p, "/v1/")
+			_, _ = w.Write([]byte(`{"` + kind + `":[]}`))
+		})
+	}
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return a, srv
+}
+
+func (a *autoAgentAPI) add(ag *core.Agent) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.agents[ag.ID] = ag
+}
+
+func (a *autoAgentAPI) snapshot() []*core.Agent {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]*core.Agent, 0, len(a.agents))
+	for _, ag := range a.agents {
+		out = append(out, ag)
+	}
+	return out
+}
+
+func (a *autoAgentAPI) created() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.creates
+}
+
+func (a *autoAgentAPI) handleAgents(w http.ResponseWriter, r *http.Request) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	switch r.Method {
+	case http.MethodGet:
+		q := r.URL.Query()
+		var labels []string
+		for _, l := range q["label"] {
+			k, v, ok := strings.Cut(l, "=")
+			if ok {
+				labels = append(labels, k+"\x00"+v)
+			}
+		}
+		var out []*core.Agent
+		for _, ag := range a.agents {
+			match := true
+			for _, l := range labels {
+				k, v, _ := strings.Cut(l, "\x00")
+				if ag.Labels[k] != v {
+					match = false
+				}
+			}
+			if !match || (q.Get("name") != "" && ag.Name != q.Get("name")) {
+				continue
+			}
+			if q.Get("auto") == "false" && ag.Labels["auto"] == "true" {
+				continue
+			}
+			out = append(out, ag)
+		}
+		sort.Slice(out, func(i, j int) bool {
+			if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+				return out[i].CreatedAt.Before(out[j].CreatedAt)
+			}
+			return out[i].ID < out[j].ID
+		})
+		if n, err := strconv.Atoi(q.Get("limit")); err == nil && n > 0 && len(out) > n {
+			out = out[:n]
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"agents": out})
+	case http.MethodPost:
+		var in struct {
+			Name     string            `json:"name"`
+			Model    string            `json:"model"`
+			Provider string            `json:"provider"`
+			Runtime  string            `json:"runtime"`
+			Labels   map[string]string `json:"labels"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		a.next++
+		a.creates++
+		ag := &core.Agent{
+			ID: fmt.Sprintf("agt_auto_%03d", a.next), Name: in.Name, Model: in.Model,
+			Provider: in.Provider, Runtime: in.Runtime, Labels: in.Labels,
+			CreatedAt: a.base.Add(time.Duration(a.next) * time.Millisecond), Version: 1,
+		}
+		a.agents[ag.ID] = ag
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(ag)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
+}
+
+func (a *autoAgentAPI) handleAgent(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/v1/agents/")
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if r.Method == http.MethodDelete {
+		if _, ok := a.agents[id]; !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"code":"not_found","message":"agent not found"}}`))
+			return
+		}
+		delete(a.agents, id)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	ag, ok := a.agents[id]
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":{"code":"not_found","message":"agent not found"}}`))
+		return
+	}
+	_ = json.NewEncoder(w).Encode(ag)
+}
+
+// TestEnsureAgentReusesOne is S35-1: launches with the same provider/model
+// share one auto CLI agent (100 sequential launches create one, not 100).
+func TestEnsureAgentReusesOne(t *testing.T) {
+	t.Parallel()
+	reg, srv := newAutoAgentAPI(t)
+	c := client.New(srv.URL)
+	ctx := context.Background()
+	first, err := ensureAgent(ctx, c, "", "model-1", "prov-1", "autonomous")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 99; i++ {
+		id, err := ensureAgent(ctx, c, "", "model-1", "prov-1", "autonomous")
+		if err != nil {
+			t.Fatalf("launch %d: %v", i+2, err)
+		}
+		if id != first {
+			t.Fatalf("launch %d used agent %s, want %s", i+2, id, first)
+		}
+	}
+	if n := reg.created(); n != 1 {
+		t.Fatalf("created %d agents over 100 launches, want 1", n)
+	}
+	agents := reg.snapshot()
+	if len(agents) != 1 || agents[0].Labels["auto"] != "true" || agents[0].Labels["auto_kind"] != "cli" {
+		t.Fatalf("agents = %+v, want one labelled auto CLI agent", agents)
+	}
+
+	// A different model is a different configuration: it gets its own agent.
+	other, err := ensureAgent(ctx, c, "", "model-2", "prov-1", "autonomous")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other == first {
+		t.Fatalf("model-2 reused model-1's agent %s", first)
+	}
+	if n := reg.created(); n != 2 {
+		t.Fatalf("created %d agents after a second model, want 2", n)
+	}
+}
+
+// TestEnsureAgentConcurrent is S35-2: 20 concurrent launches all return a
+// usable id, never an error, and leave exactly one auto CLI agent.
+func TestEnsureAgentConcurrent(t *testing.T) {
+	t.Parallel()
+	reg, srv := newAutoAgentAPI(t)
+	c := client.New(srv.URL)
+	ctx := context.Background()
+	const runs = 20
+	ids := make([]string, runs)
+	errs := make([]error, runs)
+	var wg sync.WaitGroup
+	for i := 0; i < runs; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			ids[i], errs[i] = ensureAgent(ctx, c, "", "model-1", "prov-1", "autonomous")
+		}(i)
+	}
+	wg.Wait()
+	for i := range ids {
+		if errs[i] != nil {
+			t.Fatalf("run %d: %v", i, errs[i])
+		}
+		if _, err := c.GetAgent(ctx, ids[i]); err != nil {
+			t.Fatalf("run %d returned unusable id %s: %v", i, ids[i], err)
+		}
+	}
+	var auto []*core.Agent
+	for _, ag := range reg.snapshot() {
+		if ag.Labels["auto"] == "true" && ag.Labels["auto_kind"] == "cli" {
+			auto = append(auto, ag)
+		}
+	}
+	if len(auto) != 1 {
+		t.Fatalf("auto CLI agents = %d, want exactly 1", len(auto))
+	}
+}
+
+// TestAgentListHidesAutoByDefault is S35-5: agent list hides auto-created
+// agents, and --all (also with --json) restores them.
+func TestAgentListHidesAutoByDefault(t *testing.T) {
+	t.Parallel()
+	reg, srv := newAutoAgentAPI(t)
+	reg.add(&core.Agent{ID: "agt_user", Name: "person", Model: "m", CreatedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+	reg.add(&core.Agent{ID: "agt_auto", Name: "onlybash-cli", Model: "m", Labels: map[string]string{"auto": "true", "auto_kind": "cli"},
+		CreatedAt: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)})
+
+	code, out, errOut := run("agent", "list", "--server", srv.URL)
+	if code != exitOK {
+		t.Fatalf("code %d err %q", code, errOut)
+	}
+	if strings.Contains(out, "agt_auto") || !strings.Contains(out, "agt_user") {
+		t.Fatalf("default list = %q, want only the hand-made agent", out)
+	}
+
+	code, out, _ = run("agent", "list", "--server", srv.URL, "--all")
+	if code != exitOK || !strings.Contains(out, "agt_auto") || !strings.Contains(out, "agt_user") {
+		t.Fatalf("--all list = %q, want both agents", out)
+	}
+
+	code, out, _ = run("agent", "list", "--server", srv.URL, "--json")
+	if code != exitOK || strings.Contains(out, "agt_auto") || !strings.Contains(out, "agt_user") {
+		t.Fatalf("default JSON = %q, want only the hand-made agent", out)
+	}
+	code, out, _ = run("agent", "list", "--server", srv.URL, "--json", "--all")
+	if code != exitOK || !strings.Contains(out, "agt_auto") {
+		t.Fatalf("--all JSON = %q, want the auto agent too", out)
 	}
 }

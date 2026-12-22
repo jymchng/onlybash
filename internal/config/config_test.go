@@ -443,3 +443,27 @@ func TestFabricAcceptSpawnUserScopeOnly(t *testing.T) {
 		t.Fatal("ONLYBASH_FABRIC_ACCEPT_SPAWN=0 ignored")
 	}
 }
+
+func TestAgentRetention(t *testing.T) {
+	intp := func(n int) *int { return &n }
+	for _, tc := range []struct {
+		name string
+		in   *int
+		want int
+	}{
+		{"unset defaults to a week", nil, 7},
+		{"explicit", intp(30), 30},
+		{"immediate", intp(0), 0},
+		{"never", intp(-1), -1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := (&Settings{AgentRetentionDays: tc.in}).AgentRetention(); got != tc.want {
+				t.Fatalf("AgentRetention() = %d, want %d", got, tc.want)
+			}
+		})
+	}
+	errs := (&Settings{AgentRetentionDays: intp(-2)}).Check()
+	if len(errs) == 0 || !strings.Contains(errs[0].Error(), "agentRetentionDays") {
+		t.Fatalf("Check(-2) = %v, want an agentRetentionDays error", errs)
+	}
+}

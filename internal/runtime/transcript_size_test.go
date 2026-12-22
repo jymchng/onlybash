@@ -1,8 +1,12 @@
 package runtime
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -72,14 +76,28 @@ func TestTranscriptConcurrentAppendSize(t *testing.T) {
 	<-done
 }
 
+// TestTranscriptSaveAsyncCoalescesAndDrains (S31-5) appends while the async
+// writer runs: no entry may be lost and the reloaded file must have the same
+// size as memory.
 func TestTranscriptSaveAsyncCoalescesAndDrains(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "transcript.json")
 	tr := NewTranscript(path)
-	for i := 0; i < 20; i++ {
-		tr.Append(TranscriptEntry{Role: model.RoleUser, Content: string(rune('a' + i)), Timestamp: time.Now()})
+	const n = 100
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < n; i++ {
+			tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: fmt.Sprintf("writer %d", i), Timestamp: time.Now()})
+			tr.SaveAsync()
+		}
+	}()
+	for i := 0; i < n; i++ {
+		tr.Append(TranscriptEntry{Role: model.RoleUser, Content: fmt.Sprintf("main %d", i), Timestamp: time.Now()})
 		tr.SaveAsync()
 	}
+	wg.Wait()
 	if err := tr.Save(); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
@@ -87,10 +105,90 @@ func TestTranscriptSaveAsyncCoalescesAndDrains(t *testing.T) {
 	if err := got.Load(); err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if got.Len() != 20 {
-		t.Fatalf("reloaded %d entries, want 20", got.Len())
+	if got.Len() != 2*n || got.Len() != tr.Len() {
+		t.Fatalf("reloaded %d entries, want %d", got.Len(), tr.Len())
 	}
 	if got.Size() != tr.Size() {
 		t.Fatalf("reloaded size %d != %d", got.Size(), tr.Size())
+	}
+}
+
+// TestTranscriptSaveAsyncBurstMatchesSave (S31-2) checks the coalesced burst
+// writes the same file as one synchronous Save, byte for byte.
+func TestTranscriptSaveAsyncBurstMatchesSave(t *testing.T) {
+	dir := t.TempDir()
+	asyncPath := filepath.Join(dir, "async.json")
+	syncPath := filepath.Join(dir, "sync.json")
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	async := NewTranscript(asyncPath)
+	syncTr := NewTranscript(syncPath)
+	for i := 0; i < 200; i++ {
+		e := TranscriptEntry{Role: model.RoleUser, Content: fmt.Sprintf("entry %d", i), Timestamp: now.Add(time.Duration(i) * time.Second)}
+		async.Append(e)
+		syncTr.Append(e)
+	}
+	for i := 0; i < 100; i++ {
+		async.SaveAsync()
+	}
+	if err := async.Save(); err != nil {
+		t.Fatalf("async Save: %v", err)
+	}
+	if err := syncTr.Save(); err != nil {
+		t.Fatalf("sync Save: %v", err)
+	}
+	got, err := os.ReadFile(asyncPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(syncPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("async burst file differs from synchronous Save (%d vs %d bytes)", len(got), len(want))
+	}
+}
+
+// TestTranscriptSaveAsyncSkipsNoOpWrite (S31-3) checks a save with no change
+// since the last write does not touch the disk.
+func TestTranscriptSaveAsyncSkipsNoOpWrite(t *testing.T) {
+	tr := NewTranscript(filepath.Join(t.TempDir(), "transcript.json"))
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "unchanged", Timestamp: time.Now()})
+	if err := tr.Save(); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	before := transcriptWrites.Load()
+	tr.SaveAsync()
+	if err := tr.waitSaves(); err != nil {
+		t.Fatalf("waitSaves: %v", err)
+	}
+	if writes := transcriptWrites.Load() - before; writes != 0 {
+		t.Fatalf("no-op SaveAsync wrote %d times, want 0", writes)
+	}
+}
+
+// TestTranscriptSaveAsyncErrorSurfacesOnSave (S31-4) checks a background
+// write error is returned by the next Save and cleared afterwards.
+func TestTranscriptSaveAsyncErrorSurfacesOnSave(t *testing.T) {
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "blocker")
+	if err := os.WriteFile(blocker, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tr := NewTranscript(filepath.Join(blocker, "transcript.json"))
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "x", Timestamp: time.Now()})
+	tr.SaveAsync()
+	if err := tr.Save(); err == nil {
+		t.Fatal("Save: want the background write error, got nil")
+	}
+	// The error is cleared: once the path works again the next Save succeeds.
+	if err := os.Remove(blocker); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(blocker, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Save(); err != nil {
+		t.Fatalf("Save after the error was cleared: %v", err)
 	}
 }

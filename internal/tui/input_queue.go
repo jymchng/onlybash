@@ -40,6 +40,8 @@ var immediateCommands = map[string]bool{
 	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
 	"/quit": true, "/exit": true,
+	// /search only moves the viewport's search, never the conversation.
+	"/search": true,
 	// /background frees the terminal and leaves the turn running.
 	"/background": true, "/bg": true,
 }

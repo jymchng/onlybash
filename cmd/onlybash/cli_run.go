@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -61,24 +62,10 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 
-	stream, err := c.StreamEvents(ctx, ref.TaskID)
-	if err != nil {
-		return fail(stderr, err)
-	}
-	defer stream.Close()
-
-	var tools int
-	for {
-		ev, serr, done := streamNext(stream)
-		if done {
-			if serr != nil {
-				return fail(stderr, serr)
-			}
-			return runFinish(ctx, c, ref.TaskID, stdout, stderr, cf.json)
-		}
+	var failed, cancelled bool
+	err = c.FollowEvents(ctx, ref.TaskID, 0, func(ev *core.Event) {
 		switch ev.Type {
 		case "tool.start":
-			tools++
 			tool, _ := ev.Data["tool"].(string)
 			cmd, _ := ev.Data["command"].(string)
 			fmt.Fprintf(stderr, "⏺ %-8s %s\n", tool, truncateRunes(cmd, 100))
@@ -88,15 +75,31 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			if text, ok := ev.Data["text"].(string); ok && newStyle(stdout).enabled {
 				fmt.Fprint(stdout, text)
 			}
+		case "model.retry":
+			// PRD-045: say why the run is waiting.
+			reason, _ := ev.Data["reason"].(string)
+			delay, _ := ev.Data["delay_ms"].(float64)
+			attempt, _ := ev.Data["attempt"].(float64)
+			most, _ := ev.Data["max_attempts"].(float64)
+			fmt.Fprintf(stderr, "↻ %s · retrying in %s (%d/%d)\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
 		case "task.failed":
+			failed = true
 			msg, _ := ev.Data["error"].(string)
 			fmt.Fprintf(stderr, "onlybash: task failed: %s\n", msg)
-			return exitError
 		case "task.cancelled":
+			cancelled = true
 			fmt.Fprintln(stderr, "■ cancelled")
-			return exitOK
 		}
+	})
+	switch {
+	case failed:
+		return exitError
+	case cancelled:
+		return exitOK
+	case err != nil:
+		return fail(stderr, err)
 	}
+	return runFinish(ctx, c, ref.TaskID, stdout, stderr, cf.json)
 }
 
 // runFinish prints the final result of a one-shot run.

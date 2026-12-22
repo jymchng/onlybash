@@ -80,7 +80,7 @@ func TestBearerToken(t *testing.T) {
 	defer srv.Close()
 
 	c := New(srv.URL, WithToken("sekret"))
-	if _, err := c.ListAgents(context.Background(), nil); err != nil {
+	if _, err := c.ListAgents(context.Background(), AgentListFilter{}); err != nil {
 		t.Fatal(err)
 	}
 }

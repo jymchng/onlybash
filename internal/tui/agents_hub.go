@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -91,19 +92,79 @@ func (h hubSession) group() string {
 	return "completed"
 }
 
-// agentHubLoadedMsg carries the hub's sessions.
+// agentHubLoadedMsg carries the hub's sessions and the agent names the fetch
+// resolved (the model folds them into its cache).
 type agentHubLoadedMsg struct {
 	sessions []hubSession
+	names    map[string]string
 	err      error
 	refresh  bool
 }
 
-// fetchHubSessions groups top-level tasks by session, newest task first.
-func fetchHubSessions(ctx context.Context, c *client.Client, current string, names map[string]string, directory string) ([]hubSession, error) {
-	tasks, err := c.ListTasks(ctx, map[string]string{"slim": "true"})
-	if err != nil {
-		return nil, err
+// hubTaskFilter asks for exactly what the hub draws: top-level tasks, the
+// newest one per session, in scope. An older server ignores the parameters and
+// returns everything, which groupHubSessions still handles.
+func hubTaskFilter(directory string) map[string]string {
+	f := map[string]string{"roots": "true", "latest_per_session": "true", "slim": "true"}
+	if directory != "" {
+		f["project_dir"] = directory
 	}
+	return f
+}
+
+// hubSessionFilter narrows the session list to the hub's directory.
+func hubSessionFilter(directory string) map[string]string {
+	f := map[string]string{"slim": "true"}
+	if directory != "" {
+		f["project_dir"] = directory
+	}
+	return f
+}
+
+// fetchHubSessions returns the hub's rows: the newest top-level task of each
+// session and the session list, fetched at once. known is the set of agent ids
+// the model already has names for; only the others are looked up, and the new
+// names come back for the model to cache.
+func fetchHubSessions(ctx context.Context, c *client.Client, current string, known map[string]bool, directory string) ([]hubSession, map[string]string, error) {
+	var tasks []*core.Task
+	var sessions []*core.Session
+	var taskErr, sessionErr error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		tasks, taskErr = c.ListTasks(ctx, hubTaskFilter(directory))
+	}()
+	go func() {
+		defer wg.Done()
+		sessions, sessionErr = c.ListSessions(ctx, hubSessionFilter(directory))
+	}()
+	wg.Wait()
+	if taskErr != nil {
+		return nil, nil, taskErr
+	}
+	if sessionErr != nil {
+		// The tasks still make the hub, as before.
+		sessions = nil
+	}
+	out := groupHubSessions(tasks, sessions, current, directory)
+	names := lookupAgentNames(ctx, c, unknownAgentIDs(out, known))
+	for i := range out {
+		if out[i].Host != "" {
+			continue // a remote row's agent lives on the host
+		}
+		if name := names[out[i].AgentID]; name != "" {
+			out[i].Name = name
+		}
+	}
+	return out, names, nil
+}
+
+// groupHubSessions builds the hub rows from a task and session list, newest
+// sessions first. It is the hub's display logic: fetchHubSessions feeds it the
+// narrow lists, and a server that ignores the filters feeds it everything, in
+// which case the checks below do the work as they always did.
+func groupHubSessions(tasks []*core.Task, sessions []*core.Session, current, directory string) []hubSession {
 	bySession := map[string]*hubSession{}
 	var order []string
 	for _, t := range tasks {
@@ -136,42 +197,40 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 		}
 	}
 	titles, spawnedBy, fromHost := map[string]string{}, map[string]string{}, map[string]string{}
-	if sessions, err := c.ListSessions(ctx, map[string]string{"slim": "true"}); err == nil {
-		for _, s := range sessions {
-			titles[s.ID] = s.Title
-			if s.Remote != nil {
-				// A session on another host: its state is the mirror's,
-				// as the host last reported it.
-				if s.SpawnedBy != nil {
-					spawnedBy[s.ID] = s.SpawnedBy.SessionID
-				}
-				if h := mirrorHubSession(s, current); directory == "" || h.Directory == directory || h.Background {
-					bySession[s.ID] = &h
-					order = append(order, s.ID)
-				}
-				continue
-			}
+	for _, s := range sessions {
+		titles[s.ID] = s.Title
+		if s.Remote != nil {
+			// A session on another host: its state is the mirror's,
+			// as the host last reported it.
 			if s.SpawnedBy != nil {
 				spawnedBy[s.ID] = s.SpawnedBy.SessionID
-				if s.SpawnedBy.Host != "" {
-					fromHost[s.ID] = s.SpawnedBy.Host
-				}
 			}
-			if h := bySession[s.ID]; h != nil {
-				h.Background = s.Background
-				h.Model, h.Provider = s.Model, s.Provider
-				continue
-			}
-			// A session with no top-level task in this directory is still a
-			// conversation the operator can open: named ones (ctrl+r, --name)
-			// and background ones are listed, so every session is reachable
-			// from the hub rather than only those that ran here.
-			inScope := directory == "" || s.Workspace == directory ||
-				strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))
-			if s.Background || (s.Title != "" && inScope) {
-				bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Current: s.ID == current, Started: s.CreatedAt}
+			if h := mirrorHubSession(s, current); directory == "" || h.Directory == directory || h.Background {
+				bySession[s.ID] = &h
 				order = append(order, s.ID)
 			}
+			continue
+		}
+		if s.SpawnedBy != nil {
+			spawnedBy[s.ID] = s.SpawnedBy.SessionID
+			if s.SpawnedBy.Host != "" {
+				fromHost[s.ID] = s.SpawnedBy.Host
+			}
+		}
+		if h := bySession[s.ID]; h != nil {
+			h.Background = s.Background
+			h.Model, h.Provider = s.Model, s.Provider
+			continue
+		}
+		// A session with no top-level task in this directory is still a
+		// conversation the operator can open: named ones (ctrl+r, --name)
+		// and background ones are listed, so every session is reachable
+		// from the hub rather than only those that ran here.
+		inScope := directory == "" || s.Workspace == directory ||
+			strings.HasPrefix(s.Workspace, strings.TrimSuffix(directory, string(filepath.Separator))+string(filepath.Separator))
+		if s.Background || (s.Title != "" && inScope) {
+			bySession[s.ID] = &hubSession{SessionID: s.ID, AgentID: s.AgentID, Directory: s.Workspace, Model: s.Model, Provider: s.Provider, Current: s.ID == current, Started: s.CreatedAt}
+			order = append(order, s.ID)
 		}
 	}
 	out := make([]hubSession, 0, len(order))
@@ -198,20 +257,65 @@ func fetchHubSessions(ctx context.Context, c *client.Client, current string, nam
 				h.SpawnedBy = t
 			}
 		}
-		h.Name = names[h.AgentID]
-		if h.Name == "" && c != nil {
-			if ag, err := c.GetAgent(ctx, h.AgentID); err == nil {
-				h.Name = ag.Name
-				names[h.AgentID] = ag.Name
-			}
-		}
 		out = append(out, *h)
 	}
 	if current == "" {
 		// No turn yet: the operator's session still exists as a row.
 		out = append([]hubSession{{Current: true}}, out...)
 	}
-	return out, nil
+	return out
+}
+
+// unknownAgentIDs lists the agent ids of rows the name cache does not know,
+// each once. Remote rows are skipped: their agent lives on the host.
+func unknownAgentIDs(rows []hubSession, known map[string]bool) []string {
+	seen := map[string]bool{}
+	var ids []string
+	for _, h := range rows {
+		if h.Host != "" || h.AgentID == "" || known[h.AgentID] || seen[h.AgentID] {
+			continue
+		}
+		seen[h.AgentID] = true
+		ids = append(ids, h.AgentID)
+	}
+	return ids
+}
+
+// hubNameWorkers bounds the concurrent agent lookups of one hub refresh.
+const hubNameWorkers = 4
+
+// lookupAgentNames resolves agent ids to names a few at a time. A failed
+// lookup is left out, so a later refresh retries it.
+func lookupAgentNames(ctx context.Context, c *client.Client, ids []string) map[string]string {
+	names := make(map[string]string, len(ids))
+	if c == nil || len(ids) == 0 {
+		return names
+	}
+	type found struct{ id, name string }
+	jobs := make(chan string)
+	results := make(chan found, len(ids))
+	var wg sync.WaitGroup
+	for i := 0; i < min(hubNameWorkers, len(ids)); i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for id := range jobs {
+				if ag, err := c.GetAgent(ctx, id); err == nil {
+					results <- found{id, ag.Name}
+				}
+			}
+		}()
+	}
+	for _, id := range ids {
+		jobs <- id
+	}
+	close(jobs)
+	wg.Wait()
+	close(results)
+	for r := range results {
+		names[r.id] = r.name
+	}
+	return names
 }
 
 // mirrorHubSession is the hub row of a session on another host.
@@ -256,27 +360,40 @@ func liveRemoteCount(sessions []hubSession) (int, string) {
 	return n, host
 }
 
-// openAgentHub loads the hub (refresh=false opens it).
-func (m model) openAgentHub() tea.Cmd { return m.loadHub(false) }
+// openAgentHub opens the hub and loads it. The overlay exists before the
+// fetch starts, so the open path is the one load that does not need a visible
+// hub.
+func (m *model) openAgentHub() tea.Cmd {
+	if m.overlay == nil {
+		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
+	}
+	return m.loadHub(false)
+}
 
-func (m model) loadHub(refresh bool) tea.Cmd {
+// loadHub fetches the hub's rows. A closed hub costs nothing, and a refresh
+// while one fetch is in flight is dropped (the next notification or tick
+// picks up the state).
+func (m *model) loadHub(refresh bool) tea.Cmd {
 	c := m.opts.Client
-	if c == nil {
+	if c == nil || m.overlay == nil || m.hubLoading {
 		return nil
 	}
+	m.hubLoading = true
 	current := m.sessionID
-	names := make(map[string]string, len(m.agentNames))
-	for k, v := range m.agentNames {
-		names[k] = v
+	// Only the ids cross into the fetch: the names stay in the model.
+	known := make(map[string]bool, len(m.agentNames))
+	for id := range m.agentNames {
+		known[id] = true
 	}
+	directory := m.opts.HubDirectory
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		sessions, err := fetchHubSessions(ctx, c, current, names, m.opts.HubDirectory)
+		sessions, names, err := fetchHubSessions(ctx, c, current, known, directory)
 		if m.opts.AgentHub && len(sessions) > 0 && sessions[0].SessionID == "" {
 			sessions = sessions[1:]
 		}
-		return agentHubLoadedMsg{sessions: sessions, err: err, refresh: refresh}
+		return agentHubLoadedMsg{sessions: sessions, names: names, err: err, refresh: refresh}
 	}
 }
 

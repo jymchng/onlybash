@@ -137,17 +137,22 @@ func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler
 
 // send posts one Responses API request and reads its stream.
 func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *streamState) (*Response, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
+	resp, gaveUp, err := doWithRetry(ctx, clientOr(c.cfg.HTTPClient), func() (*http.Request, error) {
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/responses", bytes.NewReader(payload))
+		if err != nil {
+			return nil, err
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		httpReq.Header.Set("Accept", "text/event-stream")
+		if err := c.headers(ctx, httpReq); err != nil {
+			return nil, err
+		}
+		return httpReq, nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "text/event-stream")
-	if err := c.headers(ctx, httpReq); err != nil {
-		return nil, err
-	}
-	resp, err := clientOr(c.cfg.HTTPClient).Do(httpReq)
-	if err != nil {
+		if ctx.Err() != nil {
+			return nil, err
+		}
 		return nil, fmt.Errorf("chatgpt: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -156,7 +161,7 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		if resp.StatusCode == http.StatusBadRequest && isContextOverflow(string(snippet)) {
 			return nil, fmt.Errorf("%w: %s", ErrContextOverflow, snippet)
 		}
-		return nil, codexHTTPError(resp.StatusCode, modelName, snippet)
+		return nil, withGaveUp(codexHTTPError(resp.StatusCode, modelName, snippet), gaveUp)
 	}
 	return parseCodexStream(resp.Body, modelName, st)
 }
@@ -168,7 +173,7 @@ func codexInput(msgs []Message) []codexItem {
 		case RoleSystem:
 			continue // sent as instructions
 		case RoleTool:
-			out := m.Content
+			out := withReminder(m.Content, m.Reminder)
 			in = append(in, codexItem{Type: "function_call_output", CallID: m.ToolCallID, Output: &out})
 		case RoleAssistant:
 			if m.Content != "" {
@@ -180,7 +185,7 @@ func codexInput(msgs []Message) []codexItem {
 			}
 		default:
 			in = append(in, codexItem{Type: "message", Role: "user",
-				Content: []codexContent{{Type: "input_text", Text: m.Content}}})
+				Content: []codexContent{{Type: "input_text", Text: withReminder(m.Content, m.Reminder)}}})
 		}
 	}
 	return in

@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +72,9 @@ type Memory struct {
 
 // Compile-time assertion that Memory satisfies the full Store interface.
 var _ Store = (*Memory)(nil)
+
+// And the optional batched event path (PRD-030).
+var _ EventBatchStore = (*Memory)(nil)
 
 // NewMemory returns an empty, ready-to-use in-memory store.
 func NewMemory() *Memory {
@@ -347,15 +352,83 @@ func (m *Memory) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, 
 		if !labelsMatch(a.Labels, f.Label) {
 			continue
 		}
+		if f.ExcludeAuto && a.Labels["auto"] == "true" {
+			continue
+		}
 		out = append(out, cloneAgent(a))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	out = out[pageStart(out, f.Page, f.Descending, func(a *core.Agent) (time.Time, string) {
+		return a.CreatedAt, a.ID
+	}):]
 	return limitAgents(out, f.Limit), nil
+}
+
+// ReapAgents implements AgentStore: it deletes auto-created agents that no
+// session, task or approval references (PRD-035).
+func (m *Memory) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.reapAgentsLocked(opts), nil
+}
+
+// reapAgentsLocked deletes (or, with DryRun, reports) unreferenced auto
+// agents. Hold mu: the reference check and the delete are one critical
+// section, so a concurrently created session cannot be orphaned.
+func (m *Memory) reapAgentsLocked(opts AgentReapOptions) []string {
+	if len(m.agents) == 0 {
+		return nil
+	}
+	createdBy := make(map[string]bool, len(opts.CreatedBy))
+	for _, id := range opts.CreatedBy {
+		createdBy[id] = true
+	}
+	referenced := make(map[string]bool, len(m.sessions)+len(m.tasks))
+	for _, s := range m.sessions {
+		if s.AgentID != "" {
+			referenced[s.AgentID] = true
+		}
+	}
+	for _, t := range m.tasks {
+		if t.AgentID != "" {
+			referenced[t.AgentID] = true
+		}
+	}
+	for _, a := range m.approvals {
+		if t := m.tasks[a.TaskID]; t != nil && t.AgentID != "" {
+			referenced[t.AgentID] = true
+		}
+		if s := m.sessions[a.SessionID]; s != nil && s.AgentID != "" {
+			referenced[s.AgentID] = true
+		}
+	}
+	var out []string
+	for id, a := range m.agents {
+		if a.Labels["auto"] != "true" {
+			continue // hand-made agents are never reaped
+		}
+		if len(createdBy) > 0 && !createdBy[a.Labels["created_by"]] {
+			continue
+		}
+		if !opts.Before.IsZero() && !a.CreatedAt.Before(opts.Before) {
+			continue
+		}
+		if referenced[id] {
+			continue
+		}
+		out = append(out, id)
+		if !opts.DryRun {
+			delete(m.agents, id)
+			m.invalidateEncodeLocked('a', id)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // CreateSession stores a new session. A duplicate ID returns ErrConflict.
@@ -534,6 +607,9 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			_ = m.logs.Delete(sid)
 		}
 	}
+	// The sessions' own auto-created agents go with them, unless something
+	// that remains still references them (PRD-035).
+	m.reapAgentsLocked(AgentReapOptions{CreatedBy: removed})
 	sort.Strings(removed)
 	return removed, nil
 }
@@ -576,14 +652,17 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 		if f.AliveOnly && !s.IsAlive(now) {
 			continue
 		}
+		if !pathWithin(s.Workspace, f.ProjectDir) {
+			continue
+		}
 		out = append(out, cloneSession(s))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	out = out[pageStart(out, f.Page, f.Descending, func(s *core.Session) (time.Time, string) {
+		return s.CreatedAt, s.ID
+	}):]
 	return limitSessions(out, f.Limit), nil
 }
 
@@ -749,29 +828,127 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 		if f.State != "" && t.State != f.State {
 			continue
 		}
+		if f.Roots && t.ParentTaskID != "" {
+			continue
+		}
+		if !pathWithin(t.Metadata["project_dir"], f.ProjectDir) {
+			continue
+		}
 		out = append(out, cloneTask(t))
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return out[i].ID < out[j].ID
+		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
 	})
+	if f.LatestPerSession {
+		out = latestPerSession(out, f.Descending)
+	}
+	out = out[pageStart(out, f.Page, f.Descending, func(t *core.Task) (time.Time, string) {
+		return t.CreatedAt, t.ID
+	}):]
 	return limitTasks(out, f.Limit), nil
+}
+
+// listLess orders rows by (created_at, id), ascending or descending.
+func listLess(at time.Time, aid string, bt time.Time, bid string, desc bool) bool {
+	if !at.Equal(bt) {
+		if desc {
+			return at.After(bt)
+		}
+		return at.Before(bt)
+	}
+	if desc {
+		return aid > bid
+	}
+	return aid < bid
+}
+
+// pageStart is the index of the first row after the page cursor in an
+// already sorted list, or len(in) when the page is exhausted.
+func pageStart[T any](in []T, page *Page, desc bool, key func(T) (time.Time, string)) int {
+	if page == nil {
+		return 0
+	}
+	for i, v := range in {
+		at, id := key(v)
+		if desc {
+			if at.Before(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id < page.AfterID) {
+				return i
+			}
+			continue
+		}
+		if at.After(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id > page.AfterID) {
+			return i
+		}
+	}
+	return len(in)
+}
+
+// latestPerSession keeps the newest task (by created_at, id) of each session
+// from a list sorted by (created_at, id) in the given direction.
+func latestPerSession(in []*core.Task, desc bool) []*core.Task {
+	keep := make(map[string]int, len(in))
+	for i, t := range in {
+		if j, ok := keep[t.SessionID]; !ok || (!desc && i > j) {
+			keep[t.SessionID] = i
+		}
+	}
+	out := in[:0]
+	for i, t := range in {
+		if keep[t.SessionID] == i {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// pathWithin reports whether p is dir itself or a folder below it. An empty
+// dir matches everything.
+func pathWithin(p, dir string) bool {
+	if dir == "" {
+		return true
+	}
+	if p == dir {
+		return true
+	}
+	prefix := strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
+	return strings.HasPrefix(p, prefix)
 }
 
 // AppendEvent records an event, assigning a per-task sequence number when the
 // event does not carry a newer one.
 func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
+	return m.AppendEvents(ctx, []*core.Event{e})
+}
+
+// AppendEvents records a batch of events under one lock, assigning per-task
+// sequence numbers in input order and waking event waiters once (PRD-030).
+func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if e == nil {
-		return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+	for _, e := range events {
+		if e == nil {
+			return fmt.Errorf("append event: nil event: %w", ErrInvalidArgument)
+		}
+	}
+	if len(events) == 0 {
+		return nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.initLocked()
+	// Waiters are woken even on error: the events before it are stored.
+	defer m.notifyEventWaitLocked()
+	for _, e := range events {
+		if err := m.appendEventLocked(e); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// appendEventLocked stores one event and reports its sequence on e. Hold mu.
+func (m *Memory) appendEventLocked(e *core.Event) error {
 	cp := cloneEvent(e)
 	if cp.ID == "" {
 		cp.ID = core.NewID(core.PrefixEvent)
@@ -781,6 +958,7 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 		next = cp.Seq
 	}
 	cp.Seq = next
+	e.Seq = next
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
@@ -790,7 +968,6 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 			return fmt.Errorf("append event to session log: %w", err)
 		}
 	}
-	m.notifyEventWaitLocked()
 	return nil
 }
 

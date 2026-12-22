@@ -38,6 +38,7 @@ var slashCommands = []slashCommand{
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/skills", Description: "List Available Skills"},
 	{Name: "/clear", Description: "Clear the Visible Transcript"},
+	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
 	{Name: "/export", Description: "Save the Conversation to a Text File", Hint: "[filename]"},
 	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal"},
