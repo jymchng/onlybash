@@ -312,16 +312,33 @@ prompt or workflow event.
 | Route | Does |
 | --- | --- |
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
-| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
+| `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; a goal is a string or `{"text","check":{"command","timeout_seconds"}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
 | `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
 | `GET /v1/workflow-runs/{run_id}/events?after_seq=<n>&limit=<n>&wait=<s>` | The run's `workflow.*` and `goal.*` events, long-polled |
 | `POST /v1/workflow-runs/{run_id}/pause` · `/resume` · `/cancel` | Pause lets the running phase task finish; resume runs the same phase again; cancel keeps the goal list |
 | `GET /v1/workflow-runs/{run_id}/goals` | The goal list; `ETag` is its revision |
-| `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index`); `If-Match: <revision>` required (`428 if_match_required` without it) |
+| `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index` and `check`); `If-Match: <revision>` required (`428 if_match_required` without it) |
 | `PATCH /v1/workflow-runs/{run_id}/goals/{goal_id}` | Edit a goal's text; `If-Match` required |
 | `POST /v1/workflow-runs/{run_id}/goals/{goal_id}/{op}` | `move` (`index`), `postpone`, `skip`, `delete`, `bring_forward` (`reason`); `If-Match` required |
+| `PUT /v1/workflow-runs/{run_id}/goals/{goal_id}/check` | Set or replace an unfinished goal's check: `{"command":"go test ./x","timeout_seconds":300}`; `If-Match` required |
+| `DELETE /v1/workflow-runs/{run_id}/goals/{goal_id}/check` | Remove it (with none, nothing changes and `receipt` is null); `If-Match` required |
+
+**Checks** (PRD-064). A goal with a `check` becomes `verified` only when that
+shell command exits 0; the daemon runs it when the model calls `verify_goal`,
+in the project folder, with the permissions, prompts and sandbox a `bash`
+call of the session has. `command` is 1 to 4,096 characters, `timeout_seconds`
+1 to 1,800 (default 300; `BASH_MAX_TIMEOUT_MS` still caps it); anything else
+is `400 check_invalid`. A goal shows `check` (`command`, `timeout_seconds`,
+`source`: `person` for a check that came through the API, `model` for one the
+model gave a goal it created) and, after a run, `check_result`: `outcome`
+(`passed`, `failed`, `not_run`), `exit_code`, `output_tail` (the last 4 KB),
+`reason` (why it did not run), `duration_ms`, `at`, and the consecutive
+counts `failed` and `not_run`. A `source` in a request is refused. Changing a
+check while it runs discards that result; pausing or cancelling the run stops
+the command. The receipt of a goal skipped or deleted with the person's check
+not passed has `had_person_check: true`.
 
 With `ONLYBASH_DISABLE_GOAL_FLOW` set, the start route answers
 `403 goal_flow_disabled`; reads, steering and goal operations of existing

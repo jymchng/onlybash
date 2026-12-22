@@ -109,8 +109,14 @@ above the prompt.
 | `/goal-max status` · `goals` | The run's state; the goal list |
 | `/goal-max pause` · `resume` · `cancel` | Pause lets the phase turn finish; cancel asks first and keeps the goals |
 | `/goal-max add <text>` · `edit` · `move` · `skip` · `postpone` · `delete` · `first` | Change the list while a run is active; the running phase turn is told at its next tool call |
+| `/goal-max check <N> <command>` · `check <N> clear` | Goal N is verified only if the command exits 0 ([reference.md](reference.md#goal-max-without-the-tui)); while a run is active |
 
 Permission changes with Shift+Tab apply at the next tool boundary and persist across goal-max phase turns; Shift+Tab also works while the Goals tab or a phase's question dialog is open. A change made during an active flow overrides that run's phase mode ceilings, including the read-only clarify, goal-decision and summary phases. A mode selected before the flow starts still respects those ceilings for that run. Managed settings restrictions still apply, and a refused permission update is shown as an error.
+
+A goal with a check has a second line in the Goals tab: `check passed`,
+`check failed (exit 1)`, `check not run` or `check not run yet`, then who set
+it (`person` or `model`) and the command; enter shows the end of its output.
+Pausing stops a check that is running; it runs again on resume.
 
 The control words are commands only alone (`status`, `goals`, …) or, for
 `add` and the rest, only while a run is active, so `/goal-max add rate

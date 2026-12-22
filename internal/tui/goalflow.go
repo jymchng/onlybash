@@ -36,7 +36,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-const flowHint = "[<intent> | status | goals | pause | resume | cancel | add | edit | move | skip | postpone | delete | first]"
+const flowHint = "[<intent> | status | goals | pause | resume | cancel | add | edit | move | skip | postpone | delete | first | check]"
 
 // flowState is the session's goal-max run as this terminal follows it.
 type flowState struct {
@@ -134,7 +134,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 	// Anything else, "/goal-max add rate limiting to the API" included
 	// when no run is active, is an intent.
 	control := rest == "" && map[string]bool{"status": true, "goals": true, "pause": true, "resume": true, "cancel": true}[word]
-	goalOp := map[string]bool{"add": true, "edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true}[word]
+	goalOp := map[string]bool{"add": true, "edit": true, "move": true, "skip": true, "postpone": true, "delete": true, "first": true, "check": true}[word]
 	if args != "" && !control && !goalOp {
 		if goalFlowDisabled() {
 			m.sessionReply(command, "goal-max is disabled (ONLYBASH_DISABLE_GOAL_FLOW); existing runs stay readable", true)
@@ -195,6 +195,7 @@ func goalFlowDisabled() bool {
 type GoalFlowStart struct {
 	Intent      string
 	Goals       []string
+	Checks      map[int]client.WorkflowCheck // by goal index (PRD-064)
 	SkipClarify bool
 }
 
@@ -275,7 +276,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if g == nil {
 			return m, nil
 		}
-		return m, m.startFlow("/goal-max "+g.Intent, client.StartWorkflowRequest{Intent: g.Intent, Goals: g.Goals, SkipClarify: g.SkipClarify})
+		return m, m.startFlow("/goal-max "+g.Intent, client.StartWorkflowRequest{Intent: g.Intent, Goals: g.Goals, Checks: g.Checks, SkipClarify: g.SkipClarify})
 	case flowStartedMsg:
 		if msg.err != nil {
 			text := msg.err.Error()
@@ -720,6 +721,7 @@ func (m model) flowGoalCommand(word, rest string) tea.Cmd {
 		"add": "/goal-max add [@N] <text>", "edit": "/goal-max edit <N> <text>", "move": "/goal-max move <N> <M>",
 		"skip": "/goal-max skip <N> [reason]", "postpone": "/goal-max postpone <N> [reason]",
 		"delete": "/goal-max delete <N> [reason]", "first": "/goal-max first <N> [reason]",
+		"check": "/goal-max check <N> <command> · /goal-max check <N> clear",
 	}[word]
 	bad := func() tea.Cmd {
 		return func() tea.Msg { return flowOpMsg{err: fmt.Errorf("usage: %s", usage)} }
@@ -775,6 +777,23 @@ func (m model) flowGoalCommand(word, rest string) tea.Cmd {
 				return flowOpMsg{err: err}
 			}
 			return flowOpMsg{text: fmt.Sprintf("Goal %d edited", i+1), list: nl}
+		case "check":
+			i, ok := pos(arg)
+			if !ok || tail == "" {
+				return bad()()
+			}
+			if tail == "clear" {
+				nl, err := c.ClearGoalCheck(ctx, id, l.Revision, vis[i].ID)
+				if err != nil {
+					return flowOpMsg{err: err}
+				}
+				return flowOpMsg{text: fmt.Sprintf("Goal %d has no check now", i+1), list: nl}
+			}
+			nl, err := c.SetGoalCheck(ctx, id, l.Revision, vis[i].ID, client.WorkflowCheck{Command: tail})
+			if err != nil {
+				return flowOpMsg{err: err}
+			}
+			return flowOpMsg{text: fmt.Sprintf("Goal %d is verified only if this exits 0 · %s", i+1, truncate(tail, 60)), list: nl}
 		case "move":
 			i, ok := pos(arg)
 			j, ok2 := pos(tail)
@@ -827,6 +846,20 @@ func goalGlyph(st *styles, status string) string {
 		return st.dim.Render("✕")
 	}
 	return "○"
+}
+
+// goalCheckLine is a goal's check: its outcome, who set it, the command.
+func goalCheckLine(st *styles, g client.WorkflowGoal, width int) string {
+	outcome := g.CheckOutcome()
+	style := st.dim
+	switch {
+	case g.CheckResult == nil:
+	case g.CheckResult.Outcome == "passed":
+		style = st.green
+	default:
+		style = st.red
+	}
+	return style.Render("check "+outcome) + st.dim.Render(truncate(" · set by "+g.Check.Source+" · "+strings.Join(strings.Fields(g.Check.Command), " "), max(10, width-len(outcome)-6)))
 }
 
 func goalNote(g client.WorkflowGoal, phase string) string {
@@ -890,6 +923,9 @@ func (m model) goalsTab(width int) []string {
 			row += strings.Repeat(" ", max(2, textW-len([]rune(text))+2)) + st.dim.Render(note)
 		}
 		lines = append(lines, row)
+		if g.Check != nil {
+			lines = append(lines, "       "+goalCheckLine(st, g, max(10, width-12)))
+		}
 		if f.detail && i == f.sel {
 			lines = append(lines, m.goalDetail(g, width)...)
 		}
@@ -911,6 +947,14 @@ func (m model) goalDetail(g client.WorkflowGoal, width int) []string {
 	}
 	if g.VerificationEvidence != "" {
 		rows = append(rows, [2]string{"Evidence", g.VerificationEvidence})
+	}
+	if r := g.CheckResult; r != nil {
+		if r.Reason != "" {
+			rows = append(rows, [2]string{"Check", r.Reason})
+		}
+		if r.OutputTail != "" {
+			rows = append(rows, [2]string{"Check output", r.OutputTail})
+		}
 	}
 	if len(g.Files) > 0 {
 		rows = append(rows, [2]string{"Files", strings.Join(g.Files, ", ")})
@@ -992,6 +1036,9 @@ func (m model) renderGoalsBlock(l *client.GoalList) string {
 		fmt.Fprintf(&b, "\n%s %d. %s", goalGlyph(st, g.Status), i+1, g.Text)
 		if note := goalNote(g, l.Phase); note != "" && g.Status != "pending" {
 			b.WriteString(" · " + note)
+		}
+		if g.Check != nil {
+			b.WriteString("\n     " + goalCheckLine(st, g, 100))
 		}
 	}
 	return b.String()
@@ -1082,9 +1129,14 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 			"insert": fmt.Sprintf("goal %d of %d, added", pos, intOf(d["goal_count"])),
 			"edit":   fmt.Sprintf("goal %d edited", pos),
 			"move":   fmt.Sprintf("a goal moved to position %d", pos),
+
+			"check_set":     fmt.Sprintf("goal %d has a new check", pos),
+			"check_cleared": fmt.Sprintf("goal %d has no check now", pos),
 		}[str("operation")]
 		row := strings.TrimSuffix(header(by+" · "+what), "\n")
-		if t := str("text"); t != "" && str("operation") != "move" {
+		if c := str("check"); c != "" {
+			row += st.dim.Render("■  "+truncate(strings.Join(strings.Fields(c), " "), max(10, width-4))) + "\n"
+		} else if t := str("text"); t != "" && str("operation") != "move" {
 			row += st.dim.Render("■  "+truncate(t, max(10, width-4))) + "\n"
 		}
 		if str("active_goal_id") != "" && str("source") == "model" {
@@ -1103,7 +1155,24 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		if r := str("reason"); r != "" && r != "by the person" {
 			text += " · «" + truncate(r, 80) + "»"
 		}
+		if d["had_person_check"] == true {
+			text += " · your check had not passed"
+		}
 		return sub(text)
+	case "goal.check_started":
+		return sub("Running the check · " + truncate(strings.Join(strings.Fields(str("command")), " "), max(10, width-28)))
+	case "goal.check_finished":
+		switch str("outcome") {
+		case "passed":
+			return st.green.Render("  ✔ ") + "Check passed" + "\n\n"
+		case "failed":
+			return st.red.Render("  ✗ ") + fmt.Sprintf("Check failed (exit %d)", intOf(d["exit_code"])) + "\n\n"
+		}
+		row := st.yellow.Render("  ! ") + "Check not run · the goal is not verified\n"
+		if r := flowFirstLine(str("reason")); r != "" {
+			row += st.dim.Render("     "+truncate(r, max(10, width-6))) + "\n"
+		}
+		return row + "\n"
 	case "goal.verified":
 		n := intOf(d["attempts"])
 		att := "1 attempt"
