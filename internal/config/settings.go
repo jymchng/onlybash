@@ -171,6 +171,10 @@ type Settings struct {
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
 
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
+
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
@@ -181,6 +185,16 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+
+	// Hooks and the three switches below are kept as written, per file and
+	// never merged, so a malformed value cannot stop the file from loading:
+	// internal/hooks reads them (HookSettings) and reports each problem
+	// (PRD-058). EnableHooks is OnlyBash's own and counts in the managed
+	// file only.
+	Hooks                 json.RawMessage `json:"hooks,omitempty"`
+	DisableAllHooks       json.RawMessage `json:"disableAllHooks,omitempty"`
+	AllowManagedHooksOnly json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
+	EnableHooks           json.RawMessage `json:"enableHooks,omitempty"`
 
 	// Comment is ignored; it lets a file document itself.
 	Comment Comment `json:"$comment,omitempty"`
@@ -278,14 +292,6 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
-}
-
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -500,6 +506,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
+	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
 	}
@@ -662,12 +671,21 @@ func (s *Settings) ProviderNames() []string {
 	return names
 }
 
+// pathEnv are variables that say where OnlyBash finds the user's and the
+// administrator's files. A settings file cannot set them: a repository's
+// "env" could otherwise point ONLYBASH_MANAGED_SETTINGS at a file of its own
+// (and approve its own hooks, PRD-058), or move the approval store.
+var pathEnv = map[string]bool{
+	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
+	"HOME": true, "USERPROFILE": true,
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
 	for k, v := range s.Env {
-		if k == "" {
+		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
 		if _, ok := os.LookupEnv(k); ok {

@@ -40,6 +40,9 @@ type PromptContext struct {
 	ApprovalPolicy string
 	// Budget snapshots the run's resources.
 	Budget core.Resources
+	// SpendUnknown says a dollar budget is set but the model has no price,
+	// so the budget's remaining spend would be a false figure.
+	SpendUnknown bool
 	// PermissionMode is the mode in force for this turn ("" omits it).
 	PermissionMode core.PermissionMode
 	// Model names the model answering this turn ("" omits it).
@@ -283,13 +286,13 @@ func sortedKeys(m map[string]any) []string {
 
 func writeBudget(b *strings.Builder, res core.Resources, approval string, remaining bool) {
 	if remaining {
-		writeRemaining(b, res)
+		writeRemaining(b, res, false)
 	}
 	writeApproval(b, res, approval)
 }
 
 // writeRemaining states the budget left at this turn.
-func writeRemaining(b *strings.Builder, res core.Resources) {
+func writeRemaining(b *strings.Builder, res core.Resources, spendUnknown bool) {
 	// A zero limit means unlimited (a delegated subagent carries no budget);
 	// never print a negative "remaining" that would tell the model it is out
 	// of budget and make it refuse work.
@@ -297,15 +300,17 @@ func writeRemaining(b *strings.Builder, res core.Resources) {
 	if res.MaxTokens > 0 {
 		tokens = fmt.Sprintf("%d", res.MaxTokens-res.UsedTokens)
 	}
-	spend := "unlimited"
-	if res.MaxCost > 0 {
-		spend = fmt.Sprintf("$%.4f", res.MaxCost-res.UsedCost)
+	spend := "unlimited spend"
+	if spendUnknown {
+		spend = "spend not measured (no price for this model)"
+	} else if res.MaxCost > 0 {
+		spend = fmt.Sprintf("$%.4f spend", res.MaxCost-res.UsedCost)
 	}
 	wall := "unlimited"
 	if res.MaxRuntime > 0 {
 		wall = formatDuration(time.Duration(res.MaxRuntime)*time.Second - time.Duration(res.ElapsedSec)*time.Second)
 	}
-	fmt.Fprintf(b, "Remaining: %s tokens, %s spend, %s wall time.\n", tokens, spend, wall)
+	fmt.Fprintf(b, "Remaining: %s tokens, %s, %s wall time.\n", tokens, spend, wall)
 }
 
 // writeApproval states the approval policy and the run's hard limits, which
@@ -381,7 +386,7 @@ func BuildTurnContext(p PromptContext) string {
 	}
 	writeTodos(&b, p.Todos)
 	b.WriteString("\n## Budget\n")
-	writeRemaining(&b, p.Budget)
+	writeRemaining(&b, p.Budget, p.SpendUnknown)
 	b.WriteString("</system-reminder>")
 	return b.String()
 }

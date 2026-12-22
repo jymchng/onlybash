@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -32,12 +33,21 @@ type AgentDefinitionList struct {
 	Problems []string `json:"problems,omitempty"`
 }
 
+// HookList is the GET /v1/hooks response: each settings file's hooks, what
+// was decided about them, and how many wait for a decision. Deciding is
+// done on this machine (`onlybash hooks approve`), never over the API.
+type HookList struct {
+	hooks.Set
+	Pending int `json:"pending"`
+}
+
 // Extensions serves the skills and MCP servers a run would get for a
 // project directory ("" = none; honoured only where the server allows it).
 type Extensions interface {
 	Skills(ctx context.Context, projectDir string) SkillList
 	MCP(ctx context.Context, projectDir string) MCPList
 	AgentDefinitions(ctx context.Context, projectDir string) AgentDefinitionList
+	Hooks(ctx context.Context, projectDir string) HookList
 }
 
 // SetExtensions installs the source for GET /v1/skills and GET /v1/mcp.
@@ -55,6 +65,13 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		out := AgentDefinitionList{Definitions: []agentdefs.Definition{}}
 		if s.extensions != nil {
 			out = s.extensions.AgentDefinitions(r.Context(), r.URL.Query().Get("project_dir"))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	r.Get("/hooks", func(w http.ResponseWriter, r *http.Request) {
+		out := HookList{Set: hooks.Set{Sources: []hooks.Source{}}}
+		if s.extensions != nil {
+			out = s.extensions.Hooks(r.Context(), r.URL.Query().Get("project_dir"))
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

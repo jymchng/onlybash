@@ -53,6 +53,15 @@ type Config struct {
 	Executor sandbox.Executor
 	// Pricing is used by the meter to compute spend.
 	Pricing model.Pricing
+	// PricingFor prices each reply by the model that wrote it, so a fallback
+	// model costs what it costs. It is asked once per run and model. Nil:
+	// Pricing applies to every model.
+	PricingFor func(model string) model.Pricing
+	// RepeatNotice lists the counts of identical tool calls in a row at which
+	// the result says so (settings repeatCallNotice). Empty: never.
+	RepeatNotice []int
+	// complete makes a metered model call for this run (set by Run).
+	complete CompleteFunc
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
@@ -128,6 +137,8 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// Hooks are the person's approved command hooks (PRD-058); nil: none.
+	Hooks HookRunner
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode

@@ -72,6 +72,7 @@ a provider and in `permissions`: it is ignored.
                                       // first model from <baseUrl>/models (nothing is built in)
   "availableModels": [],              // limit /model to these ids ("prefix*" allowed)
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
+  "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
@@ -116,7 +117,8 @@ a provider and in `permissions`: it is ignored.
     "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
-    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+               "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers by name
   "enableAllProjectMcpServers": false,
@@ -361,10 +363,44 @@ one in this order:
     "my-model": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 } } }
 ```
 
-Values are USD per million tokens; `cacheRead` and `cacheWrite` default to
-`input`. With no price, the summary line leaves the cost out and the
+Values are USD per million tokens. Without them, `cacheRead` costs what
+`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+local model). With none, the summary line leaves the cost out and the
 session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
-bind when a price is known.
+bind when a price is known: a run with such a budget and no price goes
+ahead, and says once that its spend is not measured.
+
+A run's cost counts every model call made for it: its turns, compactions and
+`web_fetch` answers, each at the price of the model that wrote the reply (a
+`--fallback-model` has its own). `/compact` and goal checks run between
+turns; the TUI adds them to the session's cost.
+
+Some providers charge more at some hours. `peak` holds those rates; one left
+out keeps the normal rate. The ids and numbers below are placeholders: copy
+the current ones from your provider's pricing page.
+
+```json
+{ "modelPricing": {
+    "MODEL-ID": {
+      "input": 0.66, "output": 1.98, "cacheRead": 0.022,
+      "peak": {
+        "input": 1.32, "output": 3.96, "cacheRead": 0.044,
+        "tz": "UTC",
+        "windows": [
+          { "days": "mon-fri", "from": "01:00", "to": "04:00" },
+          { "days": "mon-fri", "from": "06:00", "to": "10:00" } ],
+        "holidays": ["2027-01-01"] } } } }
+```
+
+- `days` is a day, a range or a comma list (`mon`, `mon-fri`, `sat,sun`);
+  without it the window applies every day.
+- `from` is inclusive and `to` exclusive, both `HH:MM`; `to` may be `24:00`.
+  A window may not cross midnight: write two.
+- `tz` is `UTC` (default) or a fixed offset such as `+08:00`.
+- `holidays` are dates in `tz` without a peak.
+
+A request is priced by the time it was sent. `onlybash config check` reports
+an entry that is not valid; until it is fixed the model has no known price.
 
 ### Limiting the models: `availableModels`
 
@@ -867,14 +903,88 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
-The rest belong to Claude Code features OnlyBash does not have (hooks,
-plugins, OpenTelemetry, cloud and claude.ai options…).
+The rest belong to Claude Code features OnlyBash does not have (plugins,
+ OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
 
+
+## Hooks
+
+A hook is a shell command OnlyBash runs at a point in a turn; it can refuse,
+allow or change what happens. The `hooks` block is Claude Code's:
+
+```jsonc
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash",
+        "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/check.sh",
+                     "if": "Bash(git push *)", "timeout": 30, "onFailure": "block" } ] }
+    ]
+  }
+}
+```
+
+| Event | When | What exit 2 (or `"decision": "block"`) does |
+| --- | --- | --- |
+| `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
+| `PermissionRequest` | before a permission prompt, also in `-p` | denies it |
+| `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
+| `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
+| `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+
+**Nothing runs before you approve it**, wherever it is written: your own
+`~/.onlybash/settings.json`, a project's shared or local file. This holds in
+the TUI, with `-p`, in background sessions and in the daemon. An approval
+covers exactly the definitions and the scripts their command lines name; an
+edit to either withdraws it. Approve with `/hooks` or:
+
+```console
+onlybash hooks list                 # what applies here, and its state
+onlybash hooks approve              # .onlybash/settings.json: shows it, then asks
+onlybash hooks approve --user       # ~/.onlybash/settings.json
+onlybash hooks approve --file settings.json --hash sha256:…   # CI: only if unchanged
+onlybash hooks deny | revoke        # refuse, or forget the decision
+```
+
+Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's
+worktrees, and count from the next run. Files a script loads in turn are not
+checked, and a project's hook pins only scripts inside the project: the ones
+under "Scripts this approval pins". Your own hooks pin scripts in your home
+folder; one that names a script in whatever project is open cannot be pinned,
+and the approval text says so.
+`--require-hooks` fails a run whose hooks would not all run, for unattended
+runs that rely on a guard.
+
+Administrators: hooks in the managed settings run without an approval, but
+only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
+everyone else's off. `disableAllHooks` turns off every hook in the managed
+file, user and project hooks in the user's file, and only its own in a
+project's file.
+
+**Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
+allow is an allow rule for that one call: a deny or ask rule and plan mode
+still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
+(`updatedInput`) pass every check again. Calls with a hook run one at a time.
+
+**Running.** Hooks run on your machine, outside any sandbox, in the run's
+folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
+project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
+keys are not passed. Input is Claude Code's JSON on stdin. A hook that fails
+in another way (another exit code, a timeout) is a warning and the action
+goes ahead, unless it sets `"onFailure": "block"`.
+
+**Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
+cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
+the environment above; `onFailure` and `enableHooks`. Refer to scripts with
+`$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
+is another one in a worktree. `SessionStart`, `SessionEnd`, `PreCompact`,
+`Notification` and hook types other than `command` are listed as unsupported.
 
 ## Skills and MCP servers
 

@@ -1,6 +1,6 @@
 # PRD-056: Honest cost and tool-call hygiene
 
-Status: proposed · Wave: 2 · Depends on: — · Enables: 057
+Status: implemented · Wave: 2 · Depends on: — · Enables: 057
 
 Research: [DeepSeek harness study](../../research/deepseek-harness/README.md)
 (sections 3.3, 3.4, 3.6, 5.3 and 5.5). Finding F2 of
@@ -177,3 +177,44 @@ in `docs/api.md`.
 
 **Later:** a `cost by kind` breakdown in the session sheet; named time zones;
 the time of the next price change in `/usage`.
+
+## Implementation notes
+
+Everything in the design shipped. The code is in `internal/model/pricing.go`
+and `tool_args.go`, `internal/config/pricing.go`, and
+`internal/runtime/metering.go` and `repeat.go`.
+
+Details the design left open, and deviations:
+
+- `CheckGoal` takes the model call as a function too, as `Compact` does.
+- The price is that of the requested model id, not of the (often dated) name
+  in the reply: settings are keyed by the former. It is looked up once per run
+  and model.
+- A rate above zero counts as known even without `Known`, so a caller that
+  builds a `Pricing` itself is not warned about.
+- An invalid entry in `modelPricing` makes the price unknown rather than
+  falling back to the provider's published one. Negative rates are invalid.
+- A request is priced by when it was first sent; waits before a retry
+  (`model.retry`) do not move it.
+- A cut-off reply whose last call has no arguments at all is treated as cut
+  off. The Anthropic API shows such a call as `{}`, which is its placeholder.
+  A tool called deliberately with no arguments exactly at the limit is
+  refused too; the model can call it again.
+- `null` as arguments is refused: it is not an object. An empty string in a
+  complete reply still means `{}`.
+- A whole (not streamed) Anthropic reply whose cut-off input is a non-empty
+  object cannot be told from a complete one. The client always streams, so
+  this only concerns a gateway that ignores `stream`.
+- ChatGPT: a call that is only in the final response object is now read when
+  text was streamed; it was dropped before.
+- `repeat_notice` is added after the output cap, so a long result keeps it.
+- `onlybash -p` prints the unpriced warning on stderr, like `onlybash run`.
+- `internal/model/testdata/requests.golden` changed only where its history
+  has the malformed arguments `not json`: the OpenAI-format providers now
+  send `{}`.
+- `cmd/onlybash/testdata/inventory.golden` gained the new settings keys.
+
+Not done: the cost of a manual `/compact` that fails (an empty summary) is
+not reported, because the error response has no place for it; a goal driven on
+a viewed session is not added to the main session's cost; usage of a stream
+that breaks midway is not known and not counted.

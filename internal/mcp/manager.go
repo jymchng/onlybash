@@ -40,6 +40,8 @@ type Status struct {
 	// that a token is stored. Neither ever carries the token itself.
 	OAuth    bool `json:"oauth,omitempty"`
 	SignedIn bool `json:"signed_in,omitempty"`
+	// ToolLoading is on-demand for a server so configured, else empty.
+	ToolLoading string `json:"tool_loading,omitempty"`
 }
 
 // BoundTool is a server tool ready for a run.
@@ -48,7 +50,12 @@ type BoundTool struct {
 	Name   string
 	Server string
 	Tool   Tool
-	call   func(ctx context.Context, args json.RawMessage) (*CallResult, error)
+	// OnDemand is the server's toolLoading setting.
+	OnDemand bool
+	// Ambiguous is set when another tool has the same Name (and was left
+	// out): two raw names became equal once made safe.
+	Ambiguous bool
+	call      func(ctx context.Context, args json.RawMessage) (*CallResult, error)
 }
 
 // Call invokes the tool.
@@ -114,6 +121,9 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		st := Status{Name: e.Name, Scope: e.Scope, Transport: e.Config.Transport(), Target: target(e.Config), Source: e.Source}
+		if e.Config.OnDemand() {
+			st.ToolLoading = LoadOnDemand
+		}
 		if e.Config.OAuthEnabled() {
 			st.OAuth = true
 			st.SignedIn = serverHasToken(m.home(), e.Name)
@@ -147,7 +157,7 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 				t := t
 				statuses[i].Tools = append(statuses[i].Tools, t.Name)
 				bound[i] = append(bound[i], BoundTool{
-					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t,
+					Name: ToolName(e.Name, t.Name), Server: e.Name, Tool: t, OnDemand: e.Config.OnDemand(),
 					call: func(ctx context.Context, args json.RawMessage) (*CallResult, error) {
 						res, err := client.CallTool(ctx, t.Name, args)
 						var rpc *rpcError
@@ -162,12 +172,15 @@ func (m *Manager) Tools(ctx context.Context, entries []Entry, dir string) ([]Bou
 	}
 	wg.Wait()
 	var out []BoundTool
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	for _, b := range bound {
 		for _, t := range b {
-			if !seen[t.Name] {
-				seen[t.Name] = true
+			i, dup := seen[t.Name]
+			if !dup {
+				seen[t.Name] = len(out)
 				out = append(out, t)
+			} else if out[i].Tool.Name != t.Tool.Name || out[i].Server != t.Server {
+				out[i].Ambiguous = true
 			}
 		}
 	}

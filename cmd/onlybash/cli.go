@@ -91,12 +91,17 @@ func managementInvocation(args []string) bool {
 // hoistGlobalFlags lets `onlybash --server URL agent create ...` work by moving
 // global flags to just after the command words (at most two: command and
 // subcommand), where each subcommand's flag parser expects them. Flags already
-// in the right place are left untouched.
+// in the right place are left untouched, and so is everything after "--":
+// it belongs to someone else's command.
 func hoistGlobalFlags(args []string) []string {
 	var globals []string
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if a == "--" {
+			positional = append(positional, args[i:]...)
+			break
+		}
 		switch {
 		case a == "--server" || a == "--token":
 			globals = append(globals, a)
@@ -157,6 +162,7 @@ Commands:
   auth       Sign in (ChatGPT OAuth) and manage API keys
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
+  hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   status     Show the per-user daemon (pid, version, uptime)
   doctor     Check the installation: settings, daemon, provider and its API

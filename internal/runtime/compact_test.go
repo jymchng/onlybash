@@ -93,12 +93,12 @@ func TestCompactManual(t *testing.T) {
 	t.Parallel()
 	tr := runtime.NewTranscript(filepath.Join(t.TempDir(), "transcript.json"))
 	p := &fakeProvider{turns: []*model.Response{textTurn(summaryReply, model.Usage{})}}
-	if _, err := runtime.Compact(context.Background(), p, "m", tr, runtime.CompactManual, ""); !errors.Is(err, runtime.ErrNothingToCompact) {
+	if _, err := runtime.Compact(context.Background(), p.Complete, "m", tr, runtime.CompactManual, ""); !errors.Is(err, runtime.ErrNothingToCompact) {
 		t.Fatalf("empty transcript: %v", err)
 	}
 	tr.Append(runtime.TranscriptEntry{Role: model.RoleUser, Content: strings.Repeat("long question ", 2000)})
 	tr.Append(runtime.TranscriptEntry{Role: model.RoleAssistant, Content: "answer"})
-	res, err := runtime.Compact(context.Background(), p, "m", tr, runtime.CompactManual, "focus on the API")
+	res, err := runtime.Compact(context.Background(), p.Complete, "m", tr, runtime.CompactManual, "focus on the API")
 	if err != nil {
 		t.Fatal(err)
 	}

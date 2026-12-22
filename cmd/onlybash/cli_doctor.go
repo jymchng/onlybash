@@ -76,6 +76,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			issues = append(issues, p.String())
 		}
 	}
+	if p := hookProblems(); len(p) > 0 {
+		// Not issues: hooks waiting for a decision are as they should be.
+		fmt.Fprintln(stdout, "\nHooks that do not run (onlybash hooks list)")
+		for _, l := range p {
+			fmt.Fprintf(stdout, "- %s\n", l)
+		}
+	}
 
 	fmt.Fprintln(stdout, "\nDaemon")
 	ds := daemonManager().Status(context.Background())

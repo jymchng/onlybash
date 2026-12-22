@@ -61,6 +61,10 @@ type CompactResult struct {
 	TokensAfter  int            `json:"tokens_after"`
 	Entries      int            `json:"entries_before"`
 	Summary      string         `json:"summary"`
+	// Tokens is what the compaction itself used, and CostUSD what it cost;
+	// nil when that is not known or a run's meter counted it.
+	Tokens  int64    `json:"tokens"`
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // ErrNothingToCompact is returned for an empty transcript.
@@ -70,11 +74,11 @@ var ErrNothingToCompact = errors.New("nothing to compact yet")
 // a single huge tool output cannot crowd out the rest of the conversation.
 const maxCompactEntryChars = 24_000
 
-// Compact summarises tr with provider p and replaces its entries with the
+// Compact summarises tr with complete and replaces its entries with the
 // summary. instructions, if any, steer the summary (as in `/compact focus on
 // the API changes`). The transcript is saved.
-func Compact(ctx context.Context, p model.Provider, modelName string, tr *Transcript, trigger CompactTrigger, instructions string) (*CompactResult, error) {
-	if p == nil {
+func Compact(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, trigger CompactTrigger, instructions string) (*CompactResult, error) {
+	if complete == nil {
 		return nil, ErrNoModel
 	}
 	entries := tr.Entries()
@@ -88,7 +92,7 @@ func Compact(ctx context.Context, p model.Provider, modelName string, tr *Transc
 		prompt += "\n\nAdditional instructions from the user for this summary:\n" + s
 	}
 	conversation := renderForSummary(entries)
-	resp, err := p.Complete(ctx, model.Request{
+	resp, err := complete(ctx, model.Request{
 		Model:  modelName,
 		System: "You summarise conversations between a user and a coding agent so the work can continue from the summary alone.",
 		Messages: []model.Message{{
@@ -99,6 +103,7 @@ func Compact(ctx context.Context, p model.Provider, modelName string, tr *Transc
 	if err != nil {
 		return nil, fmt.Errorf("compact: %w", err)
 	}
+	res.Tokens = promptAndReply(resp.Usage)
 	if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead); n > 0 {
 		res.TokensBefore = n
 	}
@@ -118,6 +123,9 @@ func Compact(ctx context.Context, p model.Provider, modelName string, tr *Transc
 	res.TokensAfter = EstimateTokens(tr.Size())
 	return res, nil
 }
+
+// promptAndReply counts the tokens of one call, cached ones included.
+func promptAndReply(u model.Usage) int64 { return u.InputTokens + u.OutputTokens + u.CacheRead }
 
 // EstimateTokens approximates a token count from a byte size (about four
 // bytes a token for English text and code).

@@ -80,6 +80,9 @@ func taskMetadata(o Options) map[string]string {
 	if o.Bare {
 		md["bare"] = "true"
 	}
+	if o.RequireHooks {
+		md["require_hooks"] = "true"
+	}
 	if o.MCPConfig != "" {
 		md["mcp_config"] = o.MCPConfig
 	}
@@ -273,6 +276,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			label := plural(len(s.Tools), "tool", "tools")
 			if s.OAuth {
 				label += " · oauth"
+			}
+			if s.ToolLoading != "" {
+				label += " · " + s.ToolLoading
 			}
 			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:

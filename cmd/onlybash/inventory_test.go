@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -90,6 +91,10 @@ func TestCLIInventory(t *testing.T) {
 func settingsKeys(t reflect.Type, prefix string, out *[]string) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
+	}
+	if t == reflect.TypeFor[json.RawMessage]() { // any JSON, checked elsewhere
+		*out = append(*out, prefix)
+		return
 	}
 	switch t.Kind() {
 	case reflect.Struct:

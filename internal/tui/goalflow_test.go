@@ -3,12 +3,16 @@ package tui
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
@@ -443,5 +447,72 @@ func TestFlowLaunchAndDisabled(t *testing.T) {
 	}
 	if h := strings.Join(d.history, ""); !strings.Contains(h, "goal-max is disabled") {
 		t.Fatalf("disabled: %s", h)
+	}
+}
+
+// S64-12: the Goals tab says what the check did and whose it is.
+func TestFlowGoalChecksShown(t *testing.T) {
+	m := flowModel(core.WorkflowRunning)
+	person := &client.WorkflowCheck{Command: "go test ./api", Source: "person"}
+	m.flow.goals = &client.GoalList{Revision: 3, Phase: "verify_goal", ActiveGoalID: "gol_2", Goals: []client.WorkflowGoal{
+		{ID: "gol_1", Text: "One", Status: "verified", Attempts: 1, Check: person, CheckResult: &client.WorkflowCheckResult{Outcome: "passed"}},
+		{ID: "gol_2", Text: "Two", Status: "active", Check: person, CheckResult: &client.WorkflowCheckResult{Outcome: "failed", ExitCode: 1, OutputTail: "FAIL TestX"}},
+		{ID: "gol_3", Text: "Three", Status: "pending", Check: &client.WorkflowCheck{Command: "make", Source: "model"}, CheckResult: &client.WorkflowCheckResult{Outcome: "not_run"}},
+		{ID: "gol_4", Text: "Four", Status: "pending", Check: person},
+		{ID: "gol_5", Text: "Five", Status: "pending"},
+	}}
+	m.openInfo("Goals")
+	v := ansi.Strip(m.View())
+	for _, want := range []string{"check passed · set by person · go test ./api", "check failed (exit 1) · set by person", "check not run · set by model · make", "check not run yet · set by person"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("missing %q in\n%s", want, v)
+		}
+	}
+	if strings.Count(v, "set by") != 4 {
+		t.Fatalf("a goal without a check has a check line:\n%s", v)
+	}
+	m = pressKeys(t, m, keyMsg("down"), keyMsg("enter"))
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "FAIL TestX") {
+		t.Fatalf("details:\n%s", v)
+	}
+	for _, tc := range []struct {
+		ev   *core.Event
+		want string
+	}{
+		{flowEv("goal.check_started", map[string]any{"command": "go test ./api"}), "Running the check · go test ./api"},
+		{flowEv("goal.check_finished", map[string]any{"outcome": "failed", "exit_code": 2}), "Check failed (exit 2)"},
+		{flowEv("goal.check_finished", map[string]any{"outcome": "passed"}), "Check passed"},
+		{flowEv("goal.check_finished", map[string]any{"outcome": "not_run", "reason": "timed out after 5m0s"}), "timed out after 5m0s"},
+		{flowEv("goal.plan_mutated", map[string]any{"operation": "skip", "index": 0, "had_person_check": true}), "your check had not passed"},
+		{flowEv("goal.list_mutated", map[string]any{"operation": "check_set", "source": "person", "index": 1, "check": "make"}), "goal 2 has a new check"},
+	} {
+		if row := ansi.Strip(flowEventRow(m.styles, tc.ev, 80, nil)); !strings.Contains(row, tc.want) {
+			t.Errorf("%s: %q", tc.ev.Type, row)
+		}
+	}
+}
+
+// /goal-max check sends the goal's id with the revision that was shown.
+func TestFlowCheckCommand(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+r.Header.Get("If-Match")+" "+string(b))
+		_, _ = w.Write([]byte(`{"revision":10,"goals":[]}`))
+	}))
+	defer srv.Close()
+	m := flowModel(core.WorkflowRunning)
+	m.opts.Client = client.New(srv.URL)
+	m.flow.goals = &client.GoalList{Revision: 9, Goals: []client.WorkflowGoal{{ID: "gol_1", Text: "One", Status: "active"}}}
+	for args, bad := range map[string]bool{"1 go test ./x": false, "1 clear": false, "1": true, "2 true": true, "x true": true} {
+		msg := m.flowGoalCommand("check", args)().(flowOpMsg)
+		if (msg.err != nil) != bad {
+			t.Errorf("%q: %v", args, msg.err)
+		}
+	}
+	sort.Strings(got)
+	want := []string{"DELETE /v1/workflow-runs/" + m.flow.run.ID + "/goals/gol_1/check 9 null", "PUT /v1/workflow-runs/" + m.flow.run.ID + `/goals/gol_1/check 9 {"command":"go test ./x"}`}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("%q", got)
 	}
 }

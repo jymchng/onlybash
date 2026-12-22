@@ -74,7 +74,7 @@ func (m model) spinnerGlyph() string {
 func randomVerb() string { return WorkingVerbs[rand.Intn(len(WorkingVerbs))] }
 
 func (m model) animationVisible() bool {
-	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.bg != nil {
+	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil {
 		return false
 	}
 	if e := m.viewedEntry(); e != nil {

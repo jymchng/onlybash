@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/workflow/goalflow"
 )
 
 func (f *flowServer) client(t *testing.T) *client.Client {
@@ -568,4 +570,202 @@ func TestWorkflowPermissionPatchSurvivesPhases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// S64-10 and the acceptance cases over HTTP, with the real executor: string
+// and object goals start a run; a failing check sends the goal back; check
+// writes need a current If-Match; the check is the person's.
+func TestWorkflowGoalChecks(t *testing.T) {
+	script := model.NewScript(
+		implemented("first"), verified(true), // the check fails
+		step("implement_goal", tc("bash", map[string]any{"command": "echo hi > made.txt"}), tc("goal_implemented", map[string]any{"summary": "s", "files": []string{"made.txt"}})),
+		verified(true),
+		model.ScriptStep{Phase: "implement_goal", Block: true},
+	)
+	f := newFlowServer(t, script, true)
+	hs := httptest.NewServer(f.s.Handler())
+	defer hs.Close()
+	send := func(method, path, ifMatch, body string) (int, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequest(method, hs.URL+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		if ifMatch != "" {
+			req.Header.Set("If-Match", ifMatch)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out
+	}
+	start := "/v1/sessions/" + f.sess.ID + "/workflows"
+	for _, bad := range []string{
+		`{"intent":"x","goals":[{"text":"a","check":{"command":"true","source":"model"}}]}`,
+		`{"intent":"x","goals":[{"text":"a","check":{"command":""}}]}`,
+		`{"intent":"x","goals":[{"text":"a","check":{"command":"true","timeout_seconds":0}}]}`,
+		`{"intent":"x","goals":[{"text":"a","chek":{"command":"true"}}]}`,
+		`{"intent":"x","goals":[7]}`,
+	} {
+		if code, out := send("POST", start, "", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d %v", bad, code, out)
+		}
+	}
+	code, out := send("POST", start, "", `{"intent":"x","goals":[{"text":"first","check":{"command":"cat made.txt","timeout_seconds":20}},"second"]}`)
+	if code != http.StatusCreated {
+		t.Fatalf("start %d %v", code, out)
+	}
+	runID := out["workflow_run_id"]
+	if runID == nil {
+		runID = out["id"]
+	}
+	id := fmt.Sprint(runID)
+	c := f.client(t)
+	ctx := context.Background()
+	var gl *client.GoalList
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		var err error
+		if gl, err = c.Goals(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if gl.Goals[0].Status == "verified" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	g := gl.Goals[0]
+	if g.Status != "verified" || g.Attempts != 2 || g.Check.Source != "person" || g.CheckOutcome() != "passed" || g.CheckResult.OutputTail != "hi" {
+		t.Fatalf("%+v %+v %+v", g, g.Check, g.CheckResult)
+	}
+	evs, err := c.WorkflowRunEvents(ctx, id, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	for _, e := range evs {
+		if strings.HasPrefix(e.Type, "goal.") {
+			seen = append(seen, strings.TrimSpace(fmt.Sprintf("%s %v", e.Type, e.Data["exit_code"])))
+		}
+	}
+	want := "goal.list_initialized <nil>|goal.check_started <nil>|goal.check_finished 1|goal.check_started <nil>|goal.check_finished 0|goal.verified <nil>"
+	if got := strings.Join(seen, "|"); got != want {
+		t.Fatalf("events %s", got)
+	}
+
+	path := "/v1/workflow-runs/" + id + "/goals/" + gl.Goals[1].ID + "/check"
+	rev := fmt.Sprint(gl.Revision)
+	for _, m := range []string{"PUT", "DELETE"} {
+		if code, _ := send(m, path, "", `{"command":"true"}`); code != http.StatusPreconditionRequired {
+			t.Errorf("%s without If-Match: %d", m, code)
+		}
+		if code, out := send(m, path, fmt.Sprint(gl.Revision-1), `{"command":"true"}`); code != http.StatusConflict {
+			t.Errorf("%s stale: %d %v", m, code, out)
+		}
+	}
+	if code, out := send("PUT", path, rev, `{"command":"true","source":"model"}`); code != http.StatusBadRequest {
+		t.Fatalf("source accepted: %d %v", code, out)
+	}
+	if code, out := send("PUT", "/v1/workflow-runs/"+id+"/goals/"+g.ID+"/check", rev, `{"command":"true"}`); code != http.StatusConflict {
+		t.Fatalf("a verified goal's check: %d %v", code, out)
+	}
+	l, err := c.SetGoalCheck(ctx, id, gl.Revision, gl.Goals[1].ID, client.WorkflowCheck{Command: "true"}) // the active goal
+	if err != nil || l.Receipt.Operation != "check_set" || l.Goal.Check.Command != "true" || *l.Goal.Check.TimeoutSeconds != 300 {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if l, err = c.ClearGoalCheck(ctx, id, l.Revision, gl.Goals[1].ID); err != nil || l.Receipt.Operation != "check_cleared" || l.Goal.Check != nil {
+		t.Fatalf("%+v %v", l, err)
+	}
+	if l, err = c.ClearGoalCheck(ctx, id, l.Revision, gl.Goals[1].ID); err != nil || l.Receipt != nil {
+		t.Fatalf("clearing twice: %+v %v", l, err)
+	}
+	if _, err := c.CancelWorkflowRun(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Acceptance: a long check does not hold up a pause, which stops it without
+// a trace; the resumed run runs it again.
+func TestWorkflowPauseDuringCheck(t *testing.T) {
+	script := model.NewScript(implemented("first"), verified(true), verified(true))
+	f := newFlowServer(t, script, true)
+	c := f.client(t)
+	ctx := context.Background()
+	run, err := c.StartWorkflow(ctx, f.sess.ID, client.StartWorkflowRequest{Intent: "x", Goals: []string{"first"},
+		Checks: map[int]client.WorkflowCheck{0: {Command: "echo go >> started; sleep 60"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := func(n int) {
+		t.Helper()
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			evs, err := c.WorkflowRunEvents(ctx, run.ID, 0, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := 0
+			for _, e := range evs {
+				switch e.Type {
+				case "goal.check_started":
+					got++
+				case "goal.check_finished", "goal.verified", "workflow.phase_retry":
+					t.Fatalf("a stopped check left %s", e.Type)
+				}
+			}
+			if got == n {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Fatalf("check %d did not start", n)
+	}
+	checks(1)
+	begin := time.Now()
+	if _, err := c.PauseWorkflowRun(ctx, run.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(begin); d > time.Second {
+		t.Fatalf("pause took %s", d)
+	}
+	r := f.wait(t, run.ID, core.WorkflowPaused) // the phase task ends too
+	if g := f.context(t, r).Goals.Goals[0]; r.Phase != "verify_goal" || g.CheckResult != nil || g.Status != goalflow.GoalActive {
+		t.Fatalf("%s %+v", r.Phase, g)
+	}
+	if _, err := c.ResumeWorkflowRun(ctx, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	checks(2)
+	begin = time.Now()
+	if _, err := c.CancelWorkflowRun(ctx, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	r = f.waitTaskEnd(t, run.ID)
+	if d := time.Since(begin); d > 5*time.Second || f.context(t, r).Goals.Goals[0].CheckResult != nil {
+		t.Fatalf("cancel took %s: %s", d, r.Context)
+	}
+}
+
+// waitTaskEnd waits until the cancelled run's last phase task has ended.
+func (f *flowServer) waitTaskEnd(t *testing.T, id string) *core.WorkflowRun {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		r, err := f.s.Workflows().Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		task, err := f.st.GetTask(context.Background(), r.PhaseTasks[len(r.PhaseTasks)-1])
+		if err == nil && task.State.Terminal() {
+			return r
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the phase task did not end")
+	return nil
 }

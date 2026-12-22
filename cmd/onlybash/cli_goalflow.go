@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,8 @@ type goalFlowFlags struct {
 	intent      string
 	goalsFile   string
 	skipClarify bool
+	// notice, set by start, says what a task list became; for stderr.
+	notice string
 }
 
 func (g *goalFlowFlags) register(fs *flag.FlagSet) {
@@ -38,7 +41,7 @@ func (g *goalFlowFlags) register(fs *flag.FlagSet) {
 		fs.StringVar(&g.intent, n, "", "start a goal-max run with this intent (clarify, plan goals, then implement and verify each)")
 	}
 	for _, n := range []string{"goal-max-goals", "goal-flow-goals"} {
-		fs.StringVar(&g.goalsFile, n, "", "with --goal-max: start from this goal list (one goal per line, # comments) at implement_goal")
+		fs.StringVar(&g.goalsFile, n, "", "with --goal-max: start from this goal list (one goal per line, # comments; or a Markdown task list) at implement_goal")
 	}
 	fs.BoolVar(&g.skipClarify, "skip-clarify", false, "with --goal-max: skip clarify and start at decide_goals (suggested with --print)")
 }
@@ -65,41 +68,47 @@ func (g *goalFlowFlags) start(prompt string) (*tui.GoalFlowStart, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.Goals = goals
+		s.Goals, s.Checks, g.notice = goals.goals, goals.checks, goals.notice()
 	}
 	return s, nil
 }
 
-// readGoalsFile reads one goal per line; blank lines and # comments are
-// skipped.
-func readGoalsFile(path string) ([]string, error) {
-	f, err := os.Open(path)
+// readGoalsFile reads a goal list: a Markdown task list (tasklist.go), or
+// one goal per line with blank lines and # comments skipped.
+func readGoalsFile(path string) (*goalsFile, error) {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("--goal-max-goals: %w", err)
 	}
-	defer f.Close()
-	var goals []string
-	sc := bufio.NewScanner(f)
+	if isTaskList(b) {
+		g, err := parseTaskList(b)
+		if err != nil {
+			return nil, fmt.Errorf("--goal-max-goals: %s: %w", path, err)
+		}
+		return g, nil
+	}
+	g := &goalsFile{}
+	sc := bufio.NewScanner(bytes.NewReader(b))
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		goals = append(goals, line)
+		g.goals = append(g.goals, line)
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("--goal-max-goals: %w", err)
 	}
-	if len(goals) == 0 {
+	if len(g.goals) == 0 {
 		return nil, fmt.Errorf("--goal-max-goals: %s lists no goals", path)
 	}
-	return goals, nil
+	return g, nil
 }
 
 // startRequest is the API request for a launch.
 func startRequest(s *tui.GoalFlowStart, settings map[string]string) client.StartWorkflowRequest {
-	return client.StartWorkflowRequest{Intent: s.Intent, Goals: s.Goals, SkipClarify: s.SkipClarify, Settings: settings}
+	return client.StartWorkflowRequest{Intent: s.Intent, Goals: s.Goals, Checks: s.Checks, SkipClarify: s.SkipClarify, Settings: settings}
 }
 
 // goalFlowResult is the print-mode JSON result.
@@ -294,6 +303,16 @@ func goalFlowEventLine(ev *core.Event) string {
 		return line
 	case "workflow.phase_retry":
 		return fmt.Sprintf("  ↻ %s retry %v/%v", strings.ReplaceAll(str("phase"), "_", " "), ev.Data["count"], ev.Data["limit"])
+	case "goal.check_started":
+		return "  … running check: " + clip(str("command"), 100)
+	case "goal.check_finished":
+		switch str("outcome") {
+		case "passed":
+			return "  ✓ check passed: " + clip(str("command"), 100)
+		case "failed":
+			return fmt.Sprintf("  ✗ check failed (exit %v): %s", ev.Data["exit_code"], clip(str("command"), 100))
+		}
+		return "  ✗ check not run: " + clip(str("reason"), 120)
 	case "goal.verified":
 		return "  ✓ verified: " + clip(str("text"), 100)
 	case "goal.list_initialized":
@@ -357,6 +376,9 @@ const goalFlowUsage = `usage: onlybash goal-max <command> [args]
   add RUN_ID [--at N] TEXT          Add a goal (at position N, 1-based)
   skip|postpone|delete|first RUN_ID N [--reason TEXT]
                                     Change goal N (as numbered by goals)
+  check RUN_ID N [--timeout SECONDS] -- COMMAND
+                                    Goal N is verified only if COMMAND exits 0
+  check RUN_ID N --clear            Remove goal N's check
   logs RUN_ID [-f]                  The run's workflow and goal events
 
 Start a run with: onlybash --goal-max "<intent>" (add -p to run it to the
@@ -383,6 +405,8 @@ func runGoalFlowCmd(args []string, stdout, stderr io.Writer) int {
 		return goalFlowAdd(rest, stdout, stderr)
 	case "skip", "postpone", "delete", "first":
 		return goalFlowControl(sub, rest, stdout, stderr)
+	case "check":
+		return goalFlowCheck(rest, stdout, stderr)
 	case "logs":
 		return goalFlowLogs(rest, stdout, stderr)
 	}
@@ -507,6 +531,9 @@ func goalFlowShow(sub string, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, " (attempts %d)", g.Attempts)
 		}
 		fmt.Fprintln(stdout)
+		if g.Check != nil {
+			fmt.Fprintf(stdout, "       check (%s): %s · %s\n", g.Check.Source, showCommand(g.Check.Command), g.CheckOutcome())
+		}
 	}
 	if run != nil && len(goals.Receipts) > 0 {
 		fmt.Fprintln(stdout, "\nreceipts:")
@@ -626,6 +653,79 @@ func goalFlowControl(op string, args []string, stdout, stderr io.Writer) int {
 	}
 	out, err := c.ControlGoal(ctx, pos[0], l.Revision, v[n-1].ID, apiOp, reason)
 	return goalWriteResult(out, err, cf, stdout, stderr)
+}
+
+// goalFlowCheck sets or clears goal N's check.
+func goalFlowCheck(args []string, stdout, stderr io.Writer) int {
+	const usage = "usage: onlybash goal-max check RUN_ID N [--timeout SECONDS] -- COMMAND, or check RUN_ID N --clear"
+	// What follows -- is the command, whatever it looks like.
+	var words []string
+	given := false
+	for i, a := range args {
+		if a == "--" {
+			args, words, given = args[:i], args[i+1:], true
+			break
+		}
+	}
+	var (
+		remove  bool
+		timeout *int
+	)
+	cf, pos, code, ok := goalFlowFlagSet("check", args, stderr, func(fs *flag.FlagSet) {
+		fs.BoolVar(&remove, "clear", false, "remove the goal's check")
+		fs.Func("timeout", "stop the command after this many `seconds` (1 to 1800, default 300)", func(v string) error {
+			n, err := strconv.Atoi(v)
+			timeout = &n
+			return err
+		})
+	})
+	if !ok {
+		return code
+	}
+	command := shellJoin(words)
+	if len(pos) != 2 || remove == given || (remove && timeout != nil) || (given && strings.TrimSpace(command) == "") {
+		return usageError(stderr, usage)
+	}
+	n, err := strconv.Atoi(pos[1])
+	if err != nil || n < 1 {
+		return usageError(stderr, "goal-max check: N is a goal's number in `onlybash goal-max goals %s`", pos[0])
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c := newAPIClient(cf)
+	l, err := c.Goals(ctx, pos[0])
+	if err != nil {
+		return fail(stderr, err)
+	}
+	v := l.Visible()
+	if n > len(v) {
+		return fail(stderr, fmt.Errorf("the run has %d goals; there is no goal %d", len(v), n))
+	}
+	var out *client.GoalList
+	if remove {
+		out, err = c.ClearGoalCheck(ctx, pos[0], l.Revision, v[n-1].ID)
+	} else {
+		out, err = c.SetGoalCheck(ctx, pos[0], l.Revision, v[n-1].ID, client.WorkflowCheck{Command: command, TimeoutSeconds: timeout})
+	}
+	return goalWriteResult(out, err, cf, stdout, stderr)
+}
+
+// shellJoin makes one shell command of words: one word is the command as it
+// is; several are quoted where the shell would read them otherwise.
+func shellJoin(words []string) string {
+	if len(words) == 1 {
+		return words[0]
+	}
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = w
+		if w == "" || strings.ContainsFunc(w, func(r rune) bool {
+			return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:,+@%", r))
+		}) {
+			out[i] = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 func goalWriteResult(out *client.GoalList, err error, cf commonFlags, stdout, stderr io.Writer) int {

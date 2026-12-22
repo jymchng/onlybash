@@ -45,13 +45,15 @@ Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
   sandboxNetwork, transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
+  repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
   permissions.defaultMode        auto|default|acceptEdits|plan|dontAsk|bypassPermissions
   permissions.disableBypassPermissionsMode, permissions.disableAutoMode   "disable"
   modelPricing.MODEL             {"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75}
-                                 USD per million tokens (also providers.NAME.modelPricing)
+                                 USD per million tokens (also providers.NAME.modelPricing);
+                                 "peak" adds rates by hour (docs/configuration.md)
   env.NAME                       environment variable for OnlyBash and its agents
   mcpServers.NAME                an MCP server entry (JSON); see "onlybash mcp help"
   enableAllProjectMcpServers, enabledMcpjsonServers, disabledMcpjsonServers
@@ -160,6 +162,9 @@ func configShow(stdout, stderr io.Writer) int {
 	sort.Strings(ignoredIn)
 	for _, f := range ignoredIn {
 		fmt.Fprintf(stdout, "\nIgnored Claude Code keys in %s (OnlyBash has no such feature):\n  %s\n", f, strings.Join(ignored[f], ", "))
+	}
+	if p := hookProblems(); len(p) > 0 {
+		fmt.Fprintf(stdout, "\nHooks that do not run (onlybash hooks list):\n  %s\n", strings.Join(p, "\n  "))
 	}
 	return exitOK
 }

@@ -53,6 +53,7 @@ type Options struct {
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
 	Bare                          bool     // --bare: minimal mode
+	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
 	StatusLineCommand             string   // statusLine setting: its output shows under the footer
@@ -456,6 +457,7 @@ var previewKeys = map[string][]string{
 	"read":           {"path", "command"},
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
+	"mcp":            {"command"},
 	"skill":          {"command"},
 	"web_fetch":      {"url", "command"},
 	"web_search":     {"query", "command"},
@@ -528,6 +530,8 @@ func toolDisplayName(name string) string {
 		return "KillShell"
 	case "finish":
 		return "Finish"
+	case "mcp":
+		return "MCP"
 	case "skill":
 		return "Skill"
 	}
@@ -918,12 +922,22 @@ func RenderEvent(o Options, ev *core.Event) string {
 			replies = fmt.Sprintf("%d earlier replies have", int(n))
 		}
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+	case "budget.unpriced":
+		name, _ := ev.Data["model"].(string)
+		limit, _ := ev.Data["max_cost"].(float64)
+		return st.yellow.Render("⚠ "+UnpricedBudget(name, limit)) + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
 		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"
 	default:
 		return ""
 	}
+}
+
+// UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
+// stop the run.
+func UnpricedBudget(name string, limit float64) string {
+	return fmt.Sprintf("the $%.2f budget cannot be enforced: no price for %s (set modelPricing)", limit, name)
 }
 
 // stripANSI removes ANSI escape sequences from s.

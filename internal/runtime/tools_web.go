@@ -139,7 +139,11 @@ func (e *EngineImpl) webFetchTool(cfg *Config) tool {
 				data["content"], _ = truncateOutput(text, e.toolOutputBudget(cfg), "content")
 				return toolResult{Data: data}
 			}
-			resp, err := cfg.Provider.Complete(ctx, model.Request{
+			complete := cfg.complete
+			if complete == nil { // the tool used outside a run
+				complete = cfg.Provider.Complete
+			}
+			resp, err := complete(ctx, model.Request{
 				Model:    agentModel(cfg),
 				System:   "You answer questions about a web page from its content alone. Be concise and quote the page where it matters. Do not reproduce long passages verbatim.",
 				Messages: []model.Message{{Role: model.RoleUser, Content: "Web page content from " + u.String() + ":\n---\n" + text + "\n---\n\n" + args.Prompt}},
