@@ -804,7 +804,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have (hooks,
-status line, themes, plugins, OpenTelemetry, cloud and claude.ai options…).
+plugins, OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
