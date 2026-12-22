@@ -852,8 +852,10 @@ onlybash hooks deny | revoke        # refuse, or forget the decision
 
 Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's
 worktrees, and count from the next run. Files a script loads in turn are not
-checked. A script outside the project or named through a variable other than
-`$CLAUDE_PROJECT_DIR` cannot always be pinned; `hooks list` says so.
+checked, and a project's hook pins only scripts inside the project: the ones
+under "Scripts this approval pins". Your own hooks pin scripts in your home
+folder; one that names a script in whatever project is open cannot be pinned,
+and the approval text says so.
 `--require-hooks` fails a run whose hooks would not all run, for unattended
 runs that rely on a guard.
 
