@@ -284,6 +284,15 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
 
+## Why do my hooks not run?
+
+Hooks in a settings file, also ones that were there before OnlyBash supported
+them, run only after you approved their exact content. `onlybash hooks list`
+shows each file's state; approve with `/hooks` or `onlybash hooks approve`
+(`--user` for your own file). An edit to a hook or to a script it names needs
+a new approval, and a decision counts from the next turn. See
+[configuration.md](../configuration.md#hooks).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

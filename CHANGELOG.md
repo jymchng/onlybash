@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Command hooks** (PRD-058): `hooks` in the settings files runs your own commands around tool calls, permission prompts, prompts and the end of a run, in Claude Code's format (`PreToolUse`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `UserPromptSubmit`, `Stop`, `SubagentStop`). Nothing runs before you approve its exact content, scripts included, so hooks already in your files stay off after an upgrade: `/hooks`, or `onlybash hooks list|approve|deny|revoke`. `--require-hooks` fails a run whose hooks would not all run. New `GET /v1/hooks`, the events `hook.started`, `hook.finished` and `hooks.withheld`, `disableAllHooks`, `allowManagedHooksOnly`, `enableHooks` (managed settings) and `ONLYBASH_STOP_HOOK_BLOCK_CAP`. A settings file's `env` can no longer move OnlyBash's own files (`ONLYBASH_HOME`, `ONLYBASH_CONFIG_DIR`, `ONLYBASH_MANAGED_SETTINGS`, `HOME`, `USERPROFILE`).
+
 ### Changed
 
 - `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).
