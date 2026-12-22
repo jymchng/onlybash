@@ -266,6 +266,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			if s.OAuth {
 				label += " · oauth"
 			}
+			if s.ToolLoading != "" {
+				label += " · " + s.ToolLoading
+			}
 			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:
 			state = st.yellow.Render("needs approval") + st.dim.Render(" · /mcp approve "+s.Name)
