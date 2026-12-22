@@ -575,6 +575,19 @@ func (r *Shells) Running(sessionID string) int {
 	return n
 }
 
+// RunningBackground counts running background shells in every session.
+func (r *Shells) RunningBackground() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, sh := range r.shells {
+		if sh.info.Background && sh.info.State == ShellRunning {
+			n++
+		}
+	}
+	return n
+}
+
 // Close stops every running shell (server shutdown).
 func (r *Shells) Close() {
 	r.mu.Lock()

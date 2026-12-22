@@ -33,7 +33,7 @@ func runAgent(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, agentUsage)
 		return exitOK
 	default:
-		fmt.Fprintf(stderr, "onlybash agent: unknown subcommand %q\n\n%s", sub, agentUsage)
+		fmt.Fprintf(stderr, "onlybash agent: unknown subcommand %q%s\n\n%s", sub, didYouMean("agent", sub), agentUsage)
 		return exitUsage
 	}
 }

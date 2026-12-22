@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/api"
@@ -14,6 +15,15 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	// Only explicit management commands enter the command dispatcher.
 	// Options and a positional prompt belong to the root conversation.
 	if !managementInvocation(args) {
+		// A short prompt that looks like a mistyped command is checked
+		// first (PRD-053).
+		interactive := isTerminal(os.Stdin) && isTerminal(os.Stderr)
+		if code, run, handled := confirmTypo(args, os.Stdin, interactive, stderr); handled {
+			if run == nil {
+				return code
+			}
+			return runCLI(run, stdout, stderr)
+		}
 		return launchChat("root", args, stdout, stderr)
 	}
 	args = hoistGlobalFlags(args)
@@ -48,6 +58,10 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		}
 		if fn, ok := subcommands[cmd]; ok {
 			return fn(rest, stdout, stderr)
+		}
+		if s := suggest(cmd, topCommands()); s != "" {
+			fmt.Fprintf(stderr, "onlybash: unknown command %q — did you mean %q?\n", cmd, s)
+			return 2
 		}
 		fmt.Fprintf(stderr, "onlybash: unknown command %q\n\n%s\n", cmd, usage())
 		return 2

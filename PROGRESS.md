@@ -1330,3 +1330,10 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - 051: ctrl+r reverse search (project/all), ctrl+g `$EDITOR`, backward history load (1.14 s → 55 ms on 52 MB), locked atomic compaction.
 - Evidence: tui, api, client, cmd/onlybash tests pass locally; benchmarks quoted in the PRD notes.
 - Open: PR, CI, release; wave 4.
+
+### 2026-12-22 — P156 wave 4: getting started and staying current (PRDs 052, 053)
+
+- 052: build ids in the daemon lock and runtime info, `daemon.Stale`, activity counts, `POST /v1/runtime/handover`, CLI `upgradeDaemon` (restart when idle, handover and notice when busy), `daemonAutoUpgrade` setting.
+- 053: `completion` scripts for four shells, `__complete`, did-you-mean, typo-prompt guard.
+- Evidence: cmd/onlybash, daemon, api, client, config, server tests pass locally (inventory goldens updated).
+- Open: PR, CI, release.

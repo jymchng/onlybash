@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"flag"
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -117,7 +119,9 @@ func runDaemon() error {
 		return err
 	}
 	exe, _ := os.Executable()
+	buildID := daemon.BuildID(exe)
 	lock := daemon.Lock{
+		BuildID:      buildID,
 		PID:          os.Getpid(),
 		Version:      version,
 		URL:          "http://" + ln.Addr().String(),
@@ -132,6 +136,37 @@ func runDaemon() error {
 	}
 	defer m.RemoveLock(lock.PID)
 
+	// A newer client may ask this daemon to make way (PRD-052): it exits
+	// once nothing runs, and that client's next connect starts its binary.
+	var handover sync.Once
+	srv.API.SetDaemonControl(&api.DaemonControl{
+		BuildID:  buildID,
+		Activity: srv.Activity,
+		Handover: func() bool {
+			already := true
+			handover.Do(func() {
+				already = false
+				slog.Info("handover requested; exiting once idle")
+				go func() {
+					t := time.NewTicker(time.Second)
+					defer t.Stop()
+					for {
+						select {
+						case <-ctx.Done():
+							return
+						case <-t.C:
+							if tasks, shells := srv.Activity(); tasks == 0 && shells == 0 {
+								slog.Info("handover: idle; exiting")
+								stop()
+								return
+							}
+						}
+					}
+				}()
+			})
+			return already
+		},
+	})
 	if cfg.DaemonIdle > 0 {
 		go func() {
 			t := time.NewTicker(30 * time.Second)

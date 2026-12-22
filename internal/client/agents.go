@@ -121,6 +121,17 @@ type RuntimeInfo struct {
 	APIVersion   int      `json:"api_version"`
 	MachineID    string   `json:"machine_id"`
 	Capabilities []string `json:"capabilities"`
+	// BuildID, RunningTasks and BackgroundShells come from the per-user
+	// daemon (PRD-052); other servers omit them.
+	BuildID          string `json:"build_id,omitempty"`
+	RunningTasks     int    `json:"running_tasks,omitempty"`
+	BackgroundShells int    `json:"background_shells,omitempty"`
+}
+
+// Handover asks the per-user daemon to exit once nothing runs, so the next
+// connect starts the newer binary (POST /v1/runtime/handover, PRD-052).
+func (c *Client) Handover(ctx context.Context) error {
+	return c.do(ctx, "POST", "/v1/runtime/handover", map[string]any{}, nil)
 }
 
 // RuntimeInfo fetches server runtime information.

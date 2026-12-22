@@ -34,6 +34,14 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check]` | Install the latest release | [README](../README.md) |
 | `onlybash version`, `help` | Build information, usage | |
+| `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and the ids of sessions in a daemon that is already running (never starting one) | — |
+
+An unknown command or subcommand that is close to a known one is answered
+with `did you mean "list"?` (exit 2). A prompt of at most three words whose
+first word is one edit from a command (two for words of seven letters or
+more), such as `onlybash statsu`, asks `Run it? [Y/n/p=send as prompt]` on a
+terminal and exits 2 with the suggestion elsewhere; quote a sentence, or
+write more words, to send it as a prompt.
 
 Global flags: `--server URL`, `--token TOKEN`, `--json`.
 

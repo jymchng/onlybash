@@ -1,0 +1,113 @@
+package main
+
+import (
+	"bytes"
+	"io"
+	"strings"
+	"testing"
+)
+
+// PRD-053 S53-1: completion of commands, subcommands, flags and values.
+func TestCompleteWords(t *testing.T) {
+	has := func(list []string, want string) bool {
+		for _, c := range list {
+			if strings.SplitN(c, "\t", 2)[0] == want {
+				return true
+			}
+		}
+		return false
+	}
+	if got, _ := completeWords(nil, "st"); !has(got, "status") || !has(got, "stop") || has(got, "__complete") {
+		t.Fatalf("top: %v", got)
+	}
+	if got, d := completeWords([]string{"mcp"}, "a"); !has(got, "add") || !has(got, "approve") || d != completeNoFiles {
+		t.Fatalf("mcp: %v %d", got, d)
+	}
+	if got, _ := completeWords([]string{"--permission-mode"}, "a"); !has(got, "acceptEdits") || !has(got, "auto") {
+		t.Fatalf("permission mode: %v", got)
+	}
+	if got, _ := completeWords(nil, "--re"); !has(got, "--resume") {
+		t.Fatalf("flags: %v", got)
+	}
+	if got, _ := completeWords([]string{"completion"}, ""); len(got) != 4 {
+		t.Fatalf("shells: %v", got)
+	}
+	var out bytes.Buffer
+	if runComplete([]string{"ag"}, &out, io.Discard) != 0 || !strings.Contains(out.String(), "agent\n") || !strings.HasSuffix(out.String(), ":0\n") {
+		t.Fatalf("__complete output %q", out.String())
+	}
+}
+
+// S53-2: every completion script calls __complete.
+func TestCompletionScripts(t *testing.T) {
+	for _, sh := range []string{"bash", "zsh", "fish", "powershell"} {
+		var out bytes.Buffer
+		if runCompletion([]string{sh}, &out, io.Discard) != 0 || !strings.Contains(out.String(), "__complete") {
+			t.Fatalf("%s script", sh)
+		}
+	}
+	if runCompletion([]string{"tcsh"}, io.Discard, io.Discard) != 2 {
+		t.Fatal("unknown shell accepted")
+	}
+}
+
+// commandWords stays in step with the dispatchers: every listed word is
+// known to its command.
+func TestCommandWordsDispatch(t *testing.T) {
+	t.Setenv("ONLYBASH_SERVER", "http://127.0.0.1:1") // nothing is reached
+	for cmd, words := range commandWords {
+		fn := subcommands[cmd]
+		if fn == nil {
+			t.Fatalf("no command %q", cmd)
+		}
+		for _, w := range words {
+			var errb bytes.Buffer
+			fn([]string{w, "--help"}, io.Discard, &errb)
+			if strings.Contains(errb.String(), "unknown") && strings.Contains(errb.String(), "command") {
+				t.Errorf("%s %s: %s", cmd, w, errb.String())
+			}
+		}
+	}
+}
+
+// S53-3: did you mean, for subcommands and commands.
+func TestDidYouMean(t *testing.T) {
+	if got := didYouMean("mcp", "lsit"); got != ` — did you mean "list"?` {
+		t.Fatalf("%q", got)
+	}
+	if got := didYouMean("mcp", "zzzzzz"); got != "" {
+		t.Fatalf("%q", got)
+	}
+	var errb bytes.Buffer
+	if code := runCLI([]string{"mcp", "lsit"}, io.Discard, &errb); code != 2 || !strings.Contains(errb.String(), `did you mean "list"`) {
+		t.Fatalf("%d %s", code, errb.String())
+	}
+	if editDistance("statsu", "status") != 1 || editDistance("kitten", "sitting") != 3 {
+		t.Fatal("distance")
+	}
+}
+
+// S53-4/S53-5: a short prompt that looks like a command is checked; longer
+// prompts, quoted sentences and greetings are not.
+func TestTypoPrompt(t *testing.T) {
+	for _, args := range [][]string{{"statsu"}, {"docter"}, {"restrat", "now"}} {
+		if typoCommand(args) == "" {
+			t.Errorf("%v not caught", args)
+		}
+	}
+	for _, args := range [][]string{{"hello"}, {"fix", "the", "session", "bug"}, {"status of the build"}, {"statsu", "a", "b", "c"}, {"-p", "statsu"}, {"explain"}} {
+		if c := typoCommand(args); c != "" {
+			t.Errorf("%v caught as %q", args, c)
+		}
+	}
+	var errb bytes.Buffer
+	if code, run, handled := confirmTypo([]string{"statsu"}, strings.NewReader(""), false, &errb); code != 2 || run != nil || !handled || !strings.Contains(errb.String(), `"status"`) {
+		t.Fatalf("off a terminal: %d %v %s", code, run, errb.String())
+	}
+	if _, run, _ := confirmTypo([]string{"statsu"}, strings.NewReader("y\n"), true, io.Discard); len(run) != 1 || run[0] != "status" {
+		t.Fatalf("yes: %v", run)
+	}
+	if _, _, handled := confirmTypo([]string{"statsu"}, strings.NewReader("p\n"), true, io.Discard); handled {
+		t.Fatal("p should send the prompt")
+	}
+}

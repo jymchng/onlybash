@@ -86,6 +86,7 @@ a provider and in `permissions`: it is ignored.
   "server": "",                       // use this API instead of the per-user daemon
   "apiToken": "",                     // bearer token for "server"
   "daemonIdleMinutes": 60,            // daemon exits after this long unused (-1 = never)
+  "daemonAutoUpgrade": "idle",        // a client with another build: idle (replace the daemon), prompt (say so) or off
   "agentRetentionDays": 7,           // delete unreferenced auto-created agents after this many days (-1 = never, 0 = as soon as unreferenced)
   "maxOutputTokens": 128000,          // cap on each model reply
   "promptCaching": true,              // send prompt-caching hints to providers
@@ -500,6 +501,14 @@ talk to **one daemon per user**, as Claude Code's do:
   be able to drive it.
 - It exits after `daemonIdleMinutes` (default 60) with no client request and
   no running task. An open TUI polls, so it keeps the daemon alive.
+- A client from another build (a new release, or a rebuilt development
+  binary, told apart by `buildId` in the lock) replaces the daemon: at once
+  when no task or background shell runs in it (`↻ daemon upgraded A → B`),
+  otherwise it asks the daemon to exit once idle (`POST
+  /v1/runtime/handover`) and prints `⚠ the daemon runs A (this is B) with …
+  running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
+  prints the notice; `"off"` does neither. `onlybash restart` switches at
+  once.
 
 ```sh
 onlybash status     # pid, version, URL, uptime, who started it

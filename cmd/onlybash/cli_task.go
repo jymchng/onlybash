@@ -38,7 +38,7 @@ func runTask(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, taskUsage)
 		return exitOK
 	default:
-		fmt.Fprintf(stderr, "onlybash task: unknown subcommand %q\n\n%s", sub, taskUsage)
+		fmt.Fprintf(stderr, "onlybash task: unknown subcommand %q%s\n\n%s", sub, didYouMean("task", sub), taskUsage)
 		return exitUsage
 	}
 }

@@ -59,7 +59,7 @@ func runRemote(args []string, stdout, stderr io.Writer) int {
 	case "add":
 		return remoteAdd(args[1:], stdout, stderr)
 	}
-	return usageError(stderr, "unknown remote command %q\n\n%s", args[0], remoteUsage)
+	return usageError(stderr, "unknown remote command %q%s\n\n%s", args[0], didYouMean("remote", args[0]), remoteUsage)
 }
 
 func remoteList(args []string, stdout, stderr io.Writer) int {
