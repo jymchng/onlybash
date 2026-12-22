@@ -284,3 +284,13 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
+
+## Are all PRDs completed?
+
+PRDs 044–053 (waiting less and typing less) are released: 044–045 in
+v0.8.138 and 046–053 in v0.8.139; 043 is the study behind them. Items cut
+back are listed under "Implementation notes" in each PRD (for example
+`/restart-daemon` from 052 and `install.sh` completion setup from 053).
+Two older PRDs are still open in `docs/prds/README.md`: 026 (goal flow in
+the CLI, background sessions and settings) is not started, and 027 (goal
+flow verification) is in progress.
