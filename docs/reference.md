@@ -157,7 +157,9 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
-| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts, or drop prompt n and everything after it from the conversation and put it back in the input (files are not restored) |
+| `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
+| `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
+| `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |

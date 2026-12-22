@@ -34,8 +34,16 @@ clear-input, history-prev, history-next, complete, clear-screen, search), to ano
 key, or to `none` to disable it. Plain characters cannot be bound, so
 typing is never lost. The file is read at start and on `/keybindings`.
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
-`/rewind` lists the prompts and `/rewind <n>` cuts the conversation back to
-before prompt n, putting it back in the input; files are not restored.
+`/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
+and `/rewind <n>` cuts the conversation back to before prompt n, putting it
+back in the input; files are left as they are. `/rewind <n> files` puts back
+the files the turns since prompt n changed, and `/rewind <n> both` does both.
+Either opens a sheet in place of the prompt box that lists the files it would
+restore and delete; Enter applies, Esc leaves. Files that changed since (your
+own edits, or another conversation's) are listed with the reason, and the
+sheet asks whether to leave them (the default) or replace them too. `/rewind
+undo` brings back what the last restore replaced. See "File snapshots" in
+[configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` lists the project's other conversations and `/resume <n>` switches
 to one. `/diff` shows the uncommitted changes; `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,

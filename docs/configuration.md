@@ -11,6 +11,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
 `apiKeyHelper`, `permissions`, managed settings, a lock-file-discovered
@@ -104,6 +105,7 @@ a provider and in `permissions`: it is ignored.
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
+  "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
@@ -590,6 +592,48 @@ or set `ONLYBASH_DISABLE_AUTO_MEMORY=1` to disable learned notes. User or
 managed settings can set `autoMemoryDirectory` to an absolute parent
 directory for the per-project folders. Instruction and setting changes take
 effect on the next task. Saved notes are visible at the next model call.
+
+## File snapshots
+
+Before and after each of your turns, OnlyBash records the project's files, so
+`/rewind n files`, `/rewind n both` and `/rewind undo` can put them back
+however they were changed, `bash` included. The setting is `fileSnapshots`
+(default `true`; Claude Code's `fileCheckpointingEnabled` is read as it, and
+`ONLYBASH_DISABLE_FILE_CHECKPOINTING=1` turns it off). A project's own
+settings files count, so a repository can opt out.
+
+- **Your repository is only read.** Snapshots live in a separate git
+  repository, `snapshots/<id>.git` in the data directory. Your `.git` is never
+  written and your hooks, filters and git config never run.
+- **Only files the rewound turns changed are touched.** A file that also
+  changed afterwards, between those turns, or while another conversation
+  worked in the project is a conflict: it stays as it is unless you choose to
+  replace it. What is replaced is saved first, and `/rewind undo` brings it
+  back. If it cannot be saved, nothing is restored.
+- **A change you make while a turn runs looks like the agent's.** It is
+  listed in the preview, and `/rewind undo` brings it back.
+- **Not covered:** files git ignores (`.gitignore`, `.git/info/exclude`, your
+  `core.excludesFile`), nested repositories and submodules, files over 10 MB,
+  files that cannot be read, permissions other than the executable bit,
+  hard links, empty folders, and anything outside the project folder. It is
+  not a backup.
+- **No snapshot is taken** without git, for `/`, your home folder or a folder
+  that contains the data directory, for a project of more than 100,000 files,
+  and when more than 10,000 files or 100 MB changed at once (a first snapshot
+  of a folder without git counts all of its files). One that takes longer than
+  5 s turns snapshots of that project off until the daemon restarts. The turn
+  always goes on, and `/rewind` gives the reason.
+- **They hold copies of your files**, untracked ones that are not ignored
+  included, such as a forgotten `.env`. The folder is private to you.
+  Deleting a session drops its snapshots; their contents leave the disk with
+  the store when it was the project's last session, else at the next clean-up
+  while the daemon is idle.
+- The newest 100 turns of a session are kept, and a project's store is held
+  under 1 GB by dropping the oldest turns.
+
+Unchanged files are borrowed from your repository's object store instead of
+copied. If you rewrite history and run `git gc --prune=now`, the old content
+of such a file can be gone; `/rewind` then says so and leaves the file.
 
 ## Context: output cap, prompt caching, compaction
 

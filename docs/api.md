@@ -176,10 +176,12 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. |
+| `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
+| `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
-| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
+| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
@@ -258,6 +260,61 @@ the per-user daemon. A successful write emits the existing task event
 `memory.updated` with `data.action: "auto_memory_save"`. The event carries
 neither the notes nor their path. The transcript endpoints continue to
 operate on the session transcript.
+
+## Rewind
+
+Each top-level turn in a project folder has its files recorded before and
+after it (settings `fileSnapshots`, PRD-059).
+
+`GET /v1/sessions/{session_id}/rewind`:
+
+```json
+{"prompts": [{"n": 1, "task_id": "tsk_…", "text": "fix the parser", "files": 3,
+              "insertions": 42, "deletions": 17, "can_restore_files": true}],
+ "can_undo": false}
+```
+
+`text` is cut to 200 characters. `can_restore_files: false` comes with a
+`reason`. `files_off` says why no snapshots are taken for the session at all.
+Prompts from before `/branch`, `/compact` or this version, and messages sent
+during a turn, have no `task_id`.
+
+`POST /v1/sessions/{session_id}/rewind`:
+
+| Field | Meaning |
+| --- | --- |
+| `task_id` | The prompt to go back to before (required unless `undo`) |
+| `scope` | `conversation`, `files` or `both` |
+| `dry_run` | Say what would happen; nothing is written |
+| `on_conflict` | `refuse` (default), `skip` (restore the rest) or `force` |
+| `expected_tree` | The `tree` of a dry run: refused when a file it would touch changed since |
+| `undo` | `true` takes the last restore of files back; no `task_id`, files only. Undoing an undo restores again |
+
+```json
+{"scope": "both", "conversation": "cut",
+ "files": {"dry_run": false, "restored": ["a.txt"], "deleted": ["new.txt"],
+           "skipped": [], "failed": [], "conflicts": [],
+           "not_covered": [{"path": "data.bin", "reason": "too_large"}], "tree": "…"}}
+```
+
+Paths are relative to the project folder. `conversation` is `cut`,
+`unchanged`, or `new_session` when the first prompt was named: nothing would be
+left, so the transcript stays and the client starts a new session. With `both`,
+files go first; the transcript is cut only when none of them `failed`. A
+transcript that could not be cut after that is reported in
+`conversation_error`.
+
+A conflict is `{"path", "reason", "can_force"}`. `edited_since`,
+`edited_between_turns`, `shared_turn` and `unfinished_turn` can be forced.
+`old_content_missing`, `ignored_before`, `not_captured`, `symlinked_folder`,
+`too_large`, `unreadable`, `not_regular` and `nested_repository` cannot: such
+files are always left as they are.
+
+`409` codes: `rewind_conflict` (with `conflicts` and `tree`, nothing was
+written), `session_busy` (a turn runs in the session), `project_busy` (another
+conversation or agent runs in the project), `files_unavailable` (no snapshot to
+restore from; the message says why). `404` for a prompt the transcript does not
+have.
 
 ## Session titles
 

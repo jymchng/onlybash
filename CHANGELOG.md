@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **`/rewind` can put files back** (PRD-059): the project's files are recorded before and after each turn, in a private git repository under the data directory, so changes made through `bash` count too. `/rewind` shows what each turn changed, `/rewind n files` and `/rewind n both` restore after a preview, and `/rewind undo` takes the last restore back. Your repository's `.git` is never written, and a file that changed since is left alone unless you choose to replace it. `GET` and `POST /v1/sessions/{id}/rewind`; transcript prompts carry `task_id`. On by default; `"fileSnapshots": false`, Claude Code's `fileCheckpointingEnabled: false` or `ONLYBASH_DISABLE_FILE_CHECKPOINTING=1` turns it off.
+
 ### Changed
 
 - `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).
