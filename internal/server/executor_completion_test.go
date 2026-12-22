@@ -103,3 +103,46 @@ func TestResumeRunningTaskIsRefused(t *testing.T) {
 		t.Fatalf("%s %q %q", got.State, got.Result, got.Error)
 	}
 }
+
+// cancelStore cancels a run at one step of its start, as a person might.
+type cancelStore struct {
+	store.Store
+	cancel func()
+	at     string
+}
+
+func (c *cancelStore) UpdateTask(ctx context.Context, task *core.Task, version int64) error {
+	if c.at == "attach" {
+		c.cancel()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return c.Store.UpdateTask(ctx, task, version)
+}
+
+func (c *cancelStore) CompareAndSwapTask(ctx context.Context, task *core.Task, state core.TaskState, version int64) error {
+	if c.at == "running" && task.State == core.TaskRunning {
+		c.cancel()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return c.Store.CompareAndSwapTask(ctx, task, state, version)
+}
+
+// A task cancelled while it starts ends as cancelled: it neither stays
+// ACCEPTED nor counts as failed.
+func TestCancelWhileStarting(t *testing.T) {
+	for _, at := range []string{"attach", "running"} {
+		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "too late"}})
+		_, task := seedAgentAndTask(t, srv, "go")
+		srv.Store = &cancelStore{Store: srv.Store, at: at, cancel: func() { exec.Cancel(task.ID) }}
+		if err := exec.Run(context.Background(), task.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := waitTask(t, srv, task.ID); got.State != core.TaskCancelled {
+			t.Errorf("cancelled at %s: %s %q", at, got.State, got.Error)
+		}
+	}
+}

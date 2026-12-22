@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- A task cancelled in the moment it starts ends as cancelled. It could stay `ACCEPTED` for good, or count as failed.
 - Resuming a task that a crashed server left `RUNNING` (`POST /v1/tasks/{id}/resume`, as `docs/OPERATIONS.md` recommends) runs it; it was marked failed. Resuming a task that is running no longer fails it.
 
 ## [0.8.141] - 2026-12-22

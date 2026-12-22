@@ -197,13 +197,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if task.State == core.TaskRunning {
 		// Resumed after the process that ran it died; Run refuses a task that
 		// runs in this one.
-		if err := e.transition(ctx, task, core.TaskRecovering); err != nil {
+		if err := e.transition(context.WithoutCancel(ctx), task, core.TaskRecovering); err != nil {
 			e.fail(ctx, task, err)
 			e.report(out, "", err)
 			return
 		}
 	}
-	if err := e.transition(ctx, task, core.TaskRunning); err != nil {
+	// A run cancelled by now ends as cancelled below, not as failed here.
+	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskRunning); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
@@ -657,6 +658,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	prevVersion := task.Version
 	task.Version = prevVersion + 1
 	if err := e.srv.Store.UpdateTask(ctx, task, prevVersion); err != nil {
+		task.Version = prevVersion // not saved: a cancelled task still has to be
 		return nil, fmt.Errorf("attach session: %w", err)
 	}
 	return sess, nil
