@@ -311,22 +311,22 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 
 | Wave | PRDs | State | Released in | Notes |
 | --- | --- | --- | --- | --- |
-| 1 — Waiting on the model | 044, 045 | 🔍 | — | byte-identical system prompt across turns and runs; ten jittered retries honouring Retry-After |
-| 2 — Waiting on tools | 046, 047, 048 | 🔍 | — | shell log 9.1 s → 4.0 ms for 10 MiB; head+tail results with a spill file; parallel read-only calls; live tail |
-| 3 — Waiting on the TUI | 049, 050, 051 | 🔍 | — | tail-first resume; gitignore-aware fuzzy @ index; ctrl+r and ctrl+g; history load 1.14 s → 55 ms on 52 MB |
-| 4 — Getting started and staying current | 052, 053 | 🔍 | — | stale daemons replaced when idle; shell completion, did-you-mean and the typo-prompt guard |
+| 1 — Waiting on the model | 044, 045 | 🚀 | v0.8.138 | byte-identical system prompt across turns and runs; ten jittered retries honouring Retry-After |
+| 2 — Waiting on tools | 046, 047, 048 | 🚀 | v0.8.139 | shell log 9.1 s → 4.0 ms for 10 MiB; head+tail results with a spill file; parallel read-only calls; live tail |
+| 3 — Waiting on the TUI | 049, 050, 051 | 🚀 | v0.8.139 | tail-first resume; gitignore-aware fuzzy @ index; ctrl+r and ctrl+g; history load 1.14 s → 55 ms on 52 MB |
+| 4 — Getting started and staying current | 052, 053 | 🚀 | v0.8.139 | stale daemons replaced when idle; shell completion, did-you-mean and the typo-prompt guard |
 
 **PRDs**
 
 | PRD | Wave | Implementation | Branch / PR | Tests | Evidence | Docs | Released in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 044 cache-stable system prompt | 1 | 🔍 | `feat/wave1-model-wait` | `prompt_cache_test.go` (runtime), `TestAnthropicReminderBlock`, `TestOpenAIAndCodexReminder`, `TestPromptCacheText` | — | ✅ `prompts.md`, `api.md`, `tui.md` | — |
-| 045 rate-limit-aware retries | 1 | 🔍 | `feat/wave1-model-wait` | `model_test.go` S45-1…6, `TestModelRetryEvent`, `TestRetryCountdownLine` | — | ✅ `protocol.md`, `api.md`, `env-vars.md`, `tui.md` | — |
-| 046 shell output capture | 2 | 🔍 | `feat/wave2-tool-wait` | `shell_capture_internal_test.go`, `TestCappedBufferHeadTail` | `BenchmarkShellLog10MiB4K` 4.0 ms / 2.09 MB (from 9.1 s / 5.46 GB) | ✅ `api.md`, `env-vars.md` | — |
-| 047 parallel read-only tool calls | 2 | 🔍 | `feat/wave2-tool-wait` | `parallel_tools_test.go` | six 150 ms reads < 600 ms | ✅ `api.md`, `env-vars.md` | — |
-| 048 live command output | 2 | 🔍 | `feat/wave2-tool-wait` | `TestLiveOutputEvents`, `TestShellsReadOutput`, `TestShellOffsetParams`, `live_output_test.go` | — | ✅ `protocol.md`, `api.md`, `tui.md` | — |
-| 049 fast resume and transcript views | 3 | 🔍 | `feat/wave3-tui-wait` | `transcript_window_test.go`, `resume_tail_test.go` | — | ✅ `api.md`, `tui.md` | — |
-| 050 file mention index | 3 | 🔍 | `feat/wave3-tui-wait` | `mention_index_test.go` | `BenchmarkMentionTargets50k` | ✅ `tui.md`, `env-vars.md` | — |
-| 051 prompt history search and editor | 3 | 🔍 | `feat/wave3-tui-wait` | `history_search_test.go`, `editor_test.go` | `BenchmarkHistoryLoad50MB` 55 ms (from 1.14 s) | ✅ `tui.md`, `env-vars.md` | — |
-| 052 stale daemon handover | 4 | 🔍 | `feat/wave4-cli` | `stale_test.go`, `handover_test.go`, `daemon_upgrade_test.go` | — | ✅ `api.md`, `configuration.md` | — |
-| 053 shell completion and suggestions | 4 | 🔍 | `feat/wave4-cli` | `cli_complete_test.go` | — | ✅ `reference.md` | — |
+| 044 cache-stable system prompt | 1 | 🚀 v0.8.138 | `feat/wave1-model-wait` | `prompt_cache_test.go` (runtime), `TestAnthropicReminderBlock`, `TestOpenAIAndCodexReminder`, `TestPromptCacheText` | — | ✅ `prompts.md`, `api.md`, `tui.md` | — |
+| 045 rate-limit-aware retries | 1 | 🚀 v0.8.138 | `feat/wave1-model-wait` | `model_test.go` S45-1…6, `TestModelRetryEvent`, `TestRetryCountdownLine` | — | ✅ `protocol.md`, `api.md`, `env-vars.md`, `tui.md` | — |
+| 046 shell output capture | 2 | 🚀 v0.8.139 | `feat/wave2-tool-wait` | `shell_capture_internal_test.go`, `TestCappedBufferHeadTail` | `BenchmarkShellLog10MiB4K` 4.0 ms / 2.09 MB (from 9.1 s / 5.46 GB) | ✅ `api.md`, `env-vars.md` | — |
+| 047 parallel read-only tool calls | 2 | 🚀 v0.8.139 | `feat/wave2-tool-wait` | `parallel_tools_test.go` | six 150 ms reads < 600 ms | ✅ `api.md`, `env-vars.md` | — |
+| 048 live command output | 2 | 🚀 v0.8.139 | `feat/wave2-tool-wait` | `TestLiveOutputEvents`, `TestShellsReadOutput`, `TestShellOffsetParams`, `live_output_test.go` | — | ✅ `protocol.md`, `api.md`, `tui.md` | — |
+| 049 fast resume and transcript views | 3 | 🚀 v0.8.139 | `feat/wave3-tui-wait` | `transcript_window_test.go`, `resume_tail_test.go` | — | ✅ `api.md`, `tui.md` | — |
+| 050 file mention index | 3 | 🚀 v0.8.139 | `feat/wave3-tui-wait` | `mention_index_test.go` | `BenchmarkMentionTargets50k` | ✅ `tui.md`, `env-vars.md` | — |
+| 051 prompt history search and editor | 3 | 🚀 v0.8.139 | `feat/wave3-tui-wait` | `history_search_test.go`, `editor_test.go` | `BenchmarkHistoryLoad50MB` 55 ms (from 1.14 s) | ✅ `tui.md`, `env-vars.md` | — |
+| 052 stale daemon handover | 4 | 🚀 v0.8.139 | `feat/wave4-cli` | `stale_test.go`, `handover_test.go`, `daemon_upgrade_test.go` | — | ✅ `api.md`, `configuration.md` | — |
+| 053 shell completion and suggestions | 4 | 🚀 v0.8.139 | `feat/wave4-cli` | `cli_complete_test.go` | — | ✅ `reference.md` | — |
