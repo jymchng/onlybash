@@ -22,11 +22,12 @@ type bashArgs struct {
 	Background      bool   `json:"background,omitempty"` // older name of run_in_background
 	RunInBackground bool   `json:"run_in_background,omitempty"`
 	Description     string `json:"description,omitempty"`
+	NotifyOn        string `json:"notify_on,omitempty"`
 }
 
 func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 	def := defaultTimeout(cfg)
-	return tool{
+	t := tool{
 		schema: model.ToolSchema{
 			Name:        "bash",
 			Description: bashDescription,
@@ -68,6 +69,10 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 				timeout = limit // the most the model may ask for (Claude Code's variable)
 			}
+			notify, err := checkNotify(cfg, args)
+			if err != nil {
+				return errorResult("%v", err)
+			}
 			networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
 			if r := e.permit(ctx, cfg, permExec, "bash", args.Command, commandSensitive(args.Command, networkAllowed, ws.Workspace)); r != nil {
 				return *r
@@ -85,7 +90,11 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 				Background: background,
 			}
 			if cfg.Shells != nil {
-				return e.runShell(ctx, cfg, req, args.Description, background, timeout, toolOutputDir(ws))
+				res := e.runWatchedShell(ctx, cfg, req, args.Description, background, notify, timeout, toolOutputDir(ws))
+				if res.Data != nil && notify != nil && !background {
+					res.Data["note"] = "notify_on was ignored: background commands are turned off here (ONLYBASH_DISABLE_BACKGROUND_TASKS)."
+				}
+				return res
 			}
 			res, err := cfg.Executor.Exec(ctx, req)
 			if err != nil {
@@ -103,6 +112,10 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			return bashResult(res, e.toolOutputBudget(cfg))
 		},
 	}
+	if cfg.Shells != nil {
+		t.schema.Parameters["properties"].(map[string]any)["notify_on"] = stringSchema("With run_in_background: a regular expression; you are told when a line of output matches. The end of the command is always reported.")
+	}
+	return t
 }
 
 func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
@@ -179,6 +192,12 @@ func toolOutputDir(ws *Workspace) string {
 }
 
 func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, timeout time.Duration, spillDir string) toolResult {
+	return e.runWatchedShell(ctx, cfg, req, desc, background, nil, timeout, spillDir)
+}
+
+// runWatchedShell is runShell for a command whose matching lines the agent
+// hears of (notify_on; nil for none).
+func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, notify *regexp.Regexp, timeout time.Duration, spillDir string) toolResult {
 	sessionID, taskID := "", ""
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
@@ -186,7 +205,7 @@ func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.Exec
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	sh := cfg.Shells.start(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, spillDir, e.toolOutputBudget(cfg))
+	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.toolOutputBudget(cfg))
 	if background {
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
@@ -256,8 +275,10 @@ wait:
 type shellArgs struct {
 	ShellID string `json:"shell_id"`
 	// Block waits for the shell to end (shell_output), up to Timeout.
-	Block          bool `json:"block,omitempty"`
-	TimeoutSeconds int  `json:"timeout_seconds,omitempty"`
+	Block bool `json:"block,omitempty"`
+	// Offset reads on from there; a notify_on notice names one (PRD-065).
+	Offset         *int64 `json:"offset,omitempty"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
 }
 
 func shellOutputTool(cfg *Config) tool {
@@ -296,8 +317,17 @@ func shellOutputTool(cfg *Config) tool {
 				// Read here: no separate "ended" notice later.
 				cfg.Shells.markNotified(info.ID)
 			}
+			var next *int64
+			if args.Offset != nil {
+				if at, ok := cfg.Shells.ReadOutput(info.ID, max(0, *args.Offset), 16<<10); ok {
+					info.Output, info.Truncated, next = at.Output, at.Gap, at.NextOffset
+				}
+			}
 			out, omitted := truncateOutput(tailBytes(info.Output, 64<<10), 16<<10, "output")
 			data := map[string]any{"shell_id": info.ID, "state": info.State, "command": info.Command, "output": out}
+			if next != nil {
+				data["next_offset"] = *next
+			}
 			if info.ExitCode != nil {
 				data["exit_code"] = *info.ExitCode
 			}

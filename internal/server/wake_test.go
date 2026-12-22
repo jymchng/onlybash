@@ -464,3 +464,45 @@ func TestPromptBehindWake(t *testing.T) {
 		t.Fatalf("wake: %s", state(wake))
 	}
 }
+
+// S065-8, S065-13: matches wake the session, but do not keep a turn from
+// ending; a watched command keeps the daemon up.
+func TestWakeForMatchingOutput(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "go")
+	var got atomic.Value
+	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		switch last := lastMessage(req); {
+		case last == "start it":
+			return bashCall("c1", "while [ ! -e "+gate+" ]; do echo ready; sleep 0.01; done; sleep 600",
+				map[string]any{"run_in_background": true, "notify_on": "^ready$"}), nil
+		case strings.Contains(last, core.WakeOutputInput):
+			got.Store(last)
+		}
+		return say("ok")
+	})
+	id := w.mustSubmit("", "start it", interactive)
+	k := waitTask(t, w.srv, id) // ends although the command keeps matching
+	w.quiet(k.SessionID)
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "wake scheduled", func() bool { return w.srv.turns.pending() == 1 })
+	w.clock.Advance(wakeGather)
+	wakes := w.wakes(k.SessionID)
+	if len(wakes) != 1 || wakes[0].Metadata[core.MetaWake] != core.WakeOutput {
+		t.Fatalf("wakes: %+v", wakes)
+	}
+	waitTask(t, w.srv, wakes[0].ID)
+	w.quiet(k.SessionID)
+	if s, _ := got.Load().(string); !strings.Contains(s, "| ready") {
+		t.Fatalf("the wake did not get the lines: %q", s)
+	}
+	w.clock.Advance(time.Hour)
+	w.quiet(k.SessionID)
+	if w.srv.turns.pending() != 0 || w.srv.IdleFor() != 0 {
+		t.Fatalf("a watched command must keep the daemon up: idle %v", w.srv.IdleFor())
+	}
+	if _, shells := w.srv.Activity(); shells != 1 {
+		t.Fatalf("a handover must wait for it: %d shells", shells)
+	}
+}

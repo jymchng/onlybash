@@ -267,13 +267,13 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	return tasks, backgroundShells
 }
 
-// IdleFor is how long the server has had no request, no running task and no
-// wake about to start. A connected TUI polls, so an open client keeps it from going idle.
+// IdleFor is how long the server has had no request, no running task, no wake
+// about to start and no background command somebody watches (notify_on). A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
 		return 0
 	}
-	if s.turns.pending() > 0 {
+	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
 		return 0
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))

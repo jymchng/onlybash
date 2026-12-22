@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -68,6 +69,12 @@ type ShellInfo struct {
 	// was dropped from the live log.
 	NextOffset *int64 `json:"next_offset,omitempty"`
 	Gap        bool   `json:"gap,omitempty"`
+	// NotifyOn is the pattern whose matching lines the agent hears of,
+	// Matches how many there were so far, and PendingNotice whether the
+	// agent has yet to be told of some, or of the end (PRD-065).
+	NotifyOn      string `json:"notify_on,omitempty"`
+	Matches       int    `json:"matches,omitempty"`
+	PendingNotice bool   `json:"pending_notice,omitempty"`
 }
 
 // Title is the description, else the command.
@@ -82,6 +89,7 @@ func (s ShellInfo) Title() string {
 type shell struct {
 	info     ShellInfo
 	log      *shellLog
+	watch    *lineMatcher // notify_on; nil without
 	cancel   context.CancelFunc
 	done     chan struct{}
 	promoted chan struct{} // closed when moved to the background
@@ -114,7 +122,7 @@ type Shells struct {
 
 // SetOnNotice installs fn, called (without the registry's lock) when a
 // notice worth waking an idle session is pending: a background shell ended or
-// a background agent finished. Notify's notes only wait for the next turn.
+// printed a first line it watches for, or a background agent finished. Notify's notes only wait for the next turn.
 func (r *Shells) SetOnNotice(fn func(sessionID string)) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -130,23 +138,30 @@ func (r *Shells) noticed(sessionID string) {
 	}
 }
 
-// PendingWake says what an idle session should be woken for (core.WakeShell
-// or core.WakeAgent), "" when nothing worth a turn is waiting.
+// PendingWake says what an idle session should be woken for (core.WakeShell,
+// core.WakeOutput or core.WakeAgent), "" when nothing worth a turn is waiting.
 func (r *Shells) PendingWake(sessionID string) string {
 	if r == nil || sessionID == "" {
 		return ""
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	kind := ""
 	for _, sh := range r.shells {
-		if sh.info.SessionID == sessionID && sh.info.EndedAt != nil && !sh.info.Notified {
+		if sh.info.SessionID != sessionID {
+			continue
+		}
+		if sh.info.EndedAt != nil && !sh.info.Notified {
 			return core.WakeShell
 		}
+		if sh.watch.has() {
+			kind = core.WakeOutput
+		}
 	}
-	if r.agentNotes[sessionID] > 0 {
-		return core.WakeAgent
+	if kind == "" && r.agentNotes[sessionID] > 0 {
+		kind = core.WakeAgent
 	}
-	return ""
+	return kind
 }
 
 // NewShells returns an empty registry.
@@ -319,12 +334,20 @@ func (s *spillFile) close() string {
 	return s.path
 }
 
-// start runs req on ex in a context of its own, so the shell outlives the
+// start is startWatched without a pattern.
+func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, spillDir string, spillAt int) *shell {
+	return r.startWatched(sessionID, taskID, callID, description, ex, req, background, nil, spillDir, spillAt)
+}
+
+// startWatched runs req on ex in a context of its own, so the shell outlives the
 // turn that started it. background says whether a turn waits on it.
+//
+// Lines of a background shell that match notify (nil for none) are reported
+// to the agent (PRD-065).
 //
 // When spillDir is set, output beyond spillAt bytes is also kept whole in
 // spillDir/<shell id>.log (PRD-046).
-func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, spillDir string, spillAt int) *shell {
+func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, notify *regexp.Regexp, spillDir string, spillAt int) *shell {
 	id := fmt.Sprintf("sh_%d_%d", time.Now().Unix()%100000, r.seq.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &shellLog{}
@@ -344,6 +367,11 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 	if background {
 		close(sh.promoted)
 	}
+	if notify != nil && background {
+		sh.info.NotifyOn = notify.String()
+		sh.watch = &lineMatcher{log: log, re: notify, onFirst: func() { r.noticed(sessionID) }}
+		req.Output = sh.watch
+	}
 	r.mu.Lock()
 	r.prune()
 	r.shells[id] = sh
@@ -353,6 +381,7 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 		log.mu.Lock()
 		spilled := log.spill.close()
 		log.mu.Unlock()
+		sh.watch.flush()
 		now := time.Now().UTC()
 		r.mu.Lock()
 		sh.result, sh.err = res, err
@@ -399,6 +428,10 @@ func (r *Shells) prune() {
 func (r *Shells) snapshot(sh *shell, withOutput bool) ShellInfo {
 	info := sh.info
 	info.OutputBytes = sh.log.Total()
+	if sh.watch != nil {
+		info.Matches = sh.watch.count()
+	}
+	info.PendingNotice = sh.info.Background && ((info.EndedAt != nil && !info.Notified) || sh.watch.has())
 	if withOutput {
 		info.Output, info.Truncated = sh.log.String()
 	}
@@ -493,21 +526,41 @@ func (r *Shells) Background(taskID string) int {
 }
 
 // TakeNotices returns, once each, the notices for a session's background
-// shells that have ended, in Claude Code's words.
-func (r *Shells) TakeNotices(sessionID string) []string {
+// shells that have ended or printed lines they watch for, in Claude Code's
+// words.
+func (r *Shells) TakeNotices(sessionID string) []string { return r.takeNotices(sessionID, true) }
+
+// TakeEndNotices is TakeNotices without the matches of commands still
+// running: a turn about to finish takes only these, or a command that keeps
+// matching would keep it from ever ending. The others wake the session.
+func (r *Shells) TakeEndNotices(sessionID string) []string { return r.takeNotices(sessionID, false) }
+
+func (r *Shells) takeNotices(sessionID string, matches bool) []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var ended []*shell
+	var ended, printed []*shell
 	for _, sh := range r.shells {
-		if sh.info.SessionID == sessionID && sh.info.EndedAt != nil && !sh.info.Notified {
+		switch {
+		case sh.info.SessionID != sessionID:
+		case sh.info.EndedAt != nil && !sh.info.Notified:
 			ended = append(ended, sh)
+		case (matches || sh.info.EndedAt != nil) && sh.watch.has():
+			printed = append(printed, sh)
 		}
 	}
 	sort.Slice(ended, func(i, j int) bool { return ended[i].info.EndedAt.Before(*ended[j].info.EndedAt) })
-	out := make([]string, 0, len(ended))
+	sort.Slice(printed, func(i, j int) bool { return printed[i].info.StartedAt.Before(printed[j].info.StartedAt) })
+	out := make([]string, 0, len(ended)+len(printed))
+	for _, sh := range printed {
+		out = append(out, sh.watch.take(sh.info))
+	}
 	for _, sh := range ended {
 		sh.info.Notified = true
-		out = append(out, ShellNotice(sh.info))
+		notice := ShellNotice(sh.info)
+		if m := sh.watch.take(sh.info); m != "" {
+			notice = m + "\n" + notice
+		}
+		out = append(out, notice)
 	}
 	out = append(out, r.notes[sessionID]...)
 	delete(r.notes, sessionID)
@@ -649,6 +702,20 @@ func (r *Shells) RunningBackground() int {
 	return n
 }
 
+// Watched counts running background shells with notify_on, in every session:
+// something is waiting for what they print.
+func (r *Shells) Watched() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, sh := range r.shells {
+		if sh.watch != nil && sh.info.State == ShellRunning {
+			n++
+		}
+	}
+	return n
+}
+
 // Close stops every running shell (server shutdown).
 func (r *Shells) Close() {
 	r.mu.Lock()
@@ -666,8 +733,12 @@ func (r *Shells) Close() {
 
 // noticeMessage wraps notices for the model, as Claude Code's
 // <task-notification>.
+//
+// What a command or an agent printed cannot close the block: the tag's name
+// is broken up inside it.
 func noticeMessage(notices []string) string {
-	return "<task-notification>\n" + strings.Join(notices, "\n") + "\n</task-notification>"
+	body := closingTag.ReplaceAllString(strings.Join(notices, "\n"), "<\\$1")
+	return "<task-notification>\n" + body + "\n</task-notification>"
 }
 
 // markNotified records that the agent already knows a shell ended.
@@ -676,6 +747,7 @@ func (r *Shells) markNotified(id string) {
 	defer r.mu.Unlock()
 	if sh, ok := r.shells[id]; ok {
 		sh.info.Notified = true
+		_ = sh.watch.take(sh.info) // read with the rest of the output
 	}
 }
 

@@ -180,7 +180,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 
 | Tool | Parameters | What it does |
 |---|---|---|
-| `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background` | Run a shell command in the workspace |
+| `bash` | `command*`, `description`, `timeout_seconds`, `run_in_background`, `notify_on` | Run a shell command in the workspace; `notify_on` (with `run_in_background`) is a regular expression, and the agent is told of output lines that match |
 | `shell_output` | `shell_id*`, `block`, `timeout_seconds` | Read a background shell's state and output |
 | `kill_shell` | `shell_id*` | Stop a background shell |
 | `transcript` | `action*` (`view`, `append`, `replace`, `prune`), `content`, `role`, `entries`, `max_bytes` | Read or change the run's working memory |

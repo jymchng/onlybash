@@ -31,6 +31,11 @@ type Shell struct {
 	// NextOffset and Gap answer GetShellFrom (PRD-048).
 	NextOffset *int64 `json:"next_offset,omitempty"`
 	Gap        bool   `json:"gap,omitempty"`
+	// The notify_on pattern, its matches so far, and whether the agent has
+	// yet to hear of some or of the end (PRD-065).
+	NotifyOn      string `json:"notify_on,omitempty"`
+	Matches       int    `json:"matches,omitempty"`
+	PendingNotice bool   `json:"pending_notice,omitempty"`
 }
 
 // Title is the description, else the command.
