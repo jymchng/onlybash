@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -530,6 +531,12 @@ type SkillList struct {
 	Problems []string       `json:"problems,omitempty"`
 }
 
+// HookList is the GET /v1/hooks response.
+type HookList struct {
+	hooks.Set
+	Pending int `json:"pending"`
+}
+
 // MCPList is the GET /v1/mcp response.
 type MCPList struct {
 	Servers []mcp.Status `json:"servers"`
@@ -541,6 +548,17 @@ type MCPList struct {
 func (c *Client) ListSkills(ctx context.Context, projectDir string) (*SkillList, error) {
 	var out SkillList
 	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListHooks returns the command hooks configured for projectDir and what was
+// decided about each. It changes nothing: approving is done on the daemon's
+// machine.
+func (c *Client) ListHooks(ctx context.Context, projectDir string) (*HookList, error) {
+	var out HookList
+	if err := c.do(ctx, "GET", "/v1/hooks?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

@@ -125,6 +125,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		return nil
 	}
 
+	var withheld withheldNote
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -136,6 +137,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
+		withheld.see(opts, ev)
 		sendInit()
 		sendReplay()
 		switch ev.Type {

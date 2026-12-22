@@ -190,6 +190,7 @@ type model struct {
 	viewNotes                         []string
 	info                              *infoSheet  // /status, /usage, /goal sheet
 	mcpPanel                          *mcpSheet   // the /mcp panel
+	hooksPanel                        *hooksSheet // the /hooks panel
 	permPanel                         *permSheet  // the /permissions dialog
 	permBlocks                        []permBlock // "Recently blocked" in /permissions
 	// Session totals for /usage and /status.
@@ -401,7 +402,7 @@ func (m model) Init() tea.Cmd {
 		}, stripANSI(m.opts.SessionTitle)))
 	}
 	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -609,6 +610,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.mcpPanel != nil {
 			return m, m.handleMCPKey(msg)
+		}
+		if m.hooksPanel != nil {
+			return m, m.handleHooksKey(msg)
 		}
 		if m.permPanel != nil {
 			return m, m.handlePermissionsKey(msg)
@@ -1482,6 +1486,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyMCP(msg)
 		return m, nil
 
+	case hooksLoadedMsg:
+		m.applyHooks(msg)
+		return m, nil
+
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
 			m.mcpPanel.loading = false
@@ -1634,7 +1642,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
 		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
-		m.mcpPanel != nil || m.permPanel != nil {
+		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
@@ -2029,6 +2037,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "hooks.withheld", "hook.finished":
+		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.answer += text
@@ -2271,6 +2281,9 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.mcpPanel != nil {
 		// And the /mcp panel.
 		bottom.WriteString(m.renderMCPSheet(width))
+	} else if m.hooksPanel != nil {
+		// And the /hooks panel.
+		bottom.WriteString(m.renderHooksSheet(width))
 	} else if m.permPanel != nil {
 		// And the /permissions dialog.
 		bottom.WriteString(m.renderPermissionsSheet(width))
@@ -2693,6 +2706,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	start := time.Now()
 	var tools int
 	var names []string
+	var withheld withheldNote
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2704,6 +2718,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			return nil
 		}
+		withheld.see(opts, ev)
 		switch ev.Type {
 		case "tool.start":
 			if opts.PrintResult {

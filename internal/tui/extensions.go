@@ -79,6 +79,9 @@ func taskMetadata(o Options) map[string]string {
 	if o.Bare {
 		md["bare"] = "true"
 	}
+	if o.RequireHooks {
+		md["require_hooks"] = "true"
+	}
 	if o.MCPConfig != "" {
 		md["mcp_config"] = o.MCPConfig
 	}
