@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -234,8 +236,19 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		return ag, nil
 	}
 	agents, err := d.exec.srv.Store.ListAgents(ctx, store.AgentFilter{Name: agentRef})
-	if err == nil && len(agents) == 1 {
-		return agents[0], nil
+	if err != nil {
+		return nil, fmt.Errorf("look up agent %q: %w", agentRef, err)
+	}
+	// A name finds an agent a person created. Automatic ones belong to the
+	// run that made them: see reusable below.
+	var made []*core.Agent
+	for _, a := range agents {
+		if a.Labels["auto"] != "true" {
+			made = append(made, a)
+		}
+	}
+	if len(made) == 1 {
+		return made[0], nil
 	}
 	// Anything else names a new subagent, except an id of another kind:
 	// a session or task is not an agent to delegate to.
@@ -275,12 +288,27 @@ func (d *delegator) resolveChild(ctx context.Context, agentRef, input string) (*
 		CreatedAt:    core.Now(),
 		UpdatedAt:    core.Now(),
 	}
+	for _, a := range agents {
+		if reusable(a, child) {
+			return a, nil
+		}
+	}
 	if err := d.exec.srv.Store.CreateAgent(ctx, child); err != nil {
 		return nil, fmt.Errorf("create child agent: %w", err)
 	}
 	slog.Info("spawned subagent", "agent_id", child.ID, "name", child.Name,
 		"parent", parent.ID, "task", d.parent.ID)
 	return child, nil
+}
+
+// reusable reports whether a is the improvised subagent that want would
+// create again: same name and parent, and still the model, sandbox and
+// policy the parent has now. A name another parent made up is not shared.
+func reusable(a, want *core.Agent) bool {
+	return a.Labels["auto_kind"] == "subagent" && a.Labels["definition"] == "" &&
+		a.Labels["parent"] == want.Labels["parent"] && a.SystemPrompt == "" &&
+		a.Model == want.Model && a.Provider == want.Provider && a.Execution == want.Execution &&
+		slices.Equal(a.Capabilities, want.Capabilities) && reflect.DeepEqual(a.Sandbox, want.Sandbox)
 }
 
 // childExecution derives a child's execution config from the parent's. A
