@@ -28,6 +28,9 @@ func toolConcurrency() int {
 // concurrentSafe reports whether a call may run beside its neighbours: it
 // only reads, and its permission check decides without asking anyone.
 func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolCall) bool {
+	if hookConcerns(cfg, call) {
+		return false // its hooks see the calls before it finished
+	}
 	var args map[string]any
 	if call.Arguments != "" && json.Unmarshal([]byte(call.Arguments), &args) != nil {
 		return false
@@ -54,8 +57,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd) {
 			return false
 		}
-		networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
-		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cmd, networkAllowed, ws.Workspace))
+		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cmd, networkAllowed(cfg), ws.Workspace))
 	case "session_status":
 		switch str("action") {
 		case "", "status", "output", "list", "hosts":

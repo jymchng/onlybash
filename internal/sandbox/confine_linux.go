@@ -1,0 +1,330 @@
+//go:build linux && (amd64 || arm64)
+
+package sandbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const supported = true
+
+// Descriptors the helper inherits.
+const (
+	policyFD = 3 // the helper reads its orders here
+	statusFD = 4 // and reports here; closed when the command starts
+)
+
+// orders are what the helper is told to do.
+type orders struct {
+	Plan *Plan    `json:"plan"`
+	Path string   `json:"path"` // the program to become
+	Argv []string `json:"argv"`
+	Dir  string   `json:"dir"`
+}
+
+// statusReady is written just before the command replaces the helper.
+const statusReady = "ok\n"
+
+// failure is the helper's report of a step that failed.
+type failure struct {
+	Stage string `json:"stage"`
+	Err   string `json:"error"`
+	Errno int    `json:"errno,omitempty"`
+}
+
+// guard follows one confined command's start.
+type guard struct {
+	plan   *Plan
+	status *os.File   // our end of the status pipe
+	child  []*os.File // the helper's ends
+}
+
+// attach turns cmd into the helper, which confines itself to plan and then
+// becomes the command cmd was.
+func attach(cmd *exec.Cmd, helper []string, plan *Plan) (*guard, error) {
+	if cmd.Err != nil {
+		return nil, cmd.Err
+	}
+	data, err := json.Marshal(orders{Plan: plan, Path: cmd.Path, Argv: cmd.Args, Dir: cmd.Dir})
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	policyR, policyW, err := os.Pipe()
+	if err != nil {
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	statusR, statusW, err := os.Pipe()
+	if err != nil {
+		_, _ = policyR.Close(), policyW.Close()
+		return nil, fmt.Errorf("sandbox: %w", err)
+	}
+	cmd.Path, cmd.Args = helper[0], append([]string{}, helper...)
+	cmd.ExtraFiles = []*os.File{policyR, statusW}
+	if plan.Backend != BackendLandlock {
+		attr := cmd.SysProcAttr
+		if attr == nil {
+			attr = &syscall.SysProcAttr{}
+			cmd.SysProcAttr = attr
+		}
+		attr.Cloneflags |= unix.CLONE_NEWUSER | unix.CLONE_NEWNS | unix.CLONE_NEWIPC
+		if !plan.Network {
+			attr.Cloneflags |= unix.CLONE_NEWNET
+		}
+		attr.UidMappings = []syscall.SysProcIDMap{{ContainerID: os.Geteuid(), HostID: os.Geteuid(), Size: 1}}
+		attr.GidMappings = []syscall.SysProcIDMap{{ContainerID: os.Getegid(), HostID: os.Getegid(), Size: 1}}
+		// Ambient, or the exec of the helper would lose them. It gives them
+		// up before the command starts.
+		attr.AmbientCaps = []uintptr{unix.CAP_SYS_ADMIN, unix.CAP_SETPCAP}
+	}
+	go func() { // a long command can exceed the pipe's buffer
+		_, _ = policyW.Write(data)
+		_ = policyW.Close()
+	}()
+	return &guard{plan: plan, status: statusR, child: []*os.File{policyR, statusW}}, nil
+}
+
+func (g *guard) closeChild() {
+	for _, f := range g.child {
+		_ = f.Close()
+	}
+	g.child = nil
+}
+
+func (g *guard) close() {
+	g.closeChild()
+	_ = g.status.Close()
+}
+
+// startFailed explains why the helper could not even start.
+func (g *guard) startFailed(err error) error {
+	if errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EINVAL) {
+		err = fmt.Errorf("this system does not allow unprivileged user namespaces (%w)", err)
+	}
+	return unavailable(g.plan, err)
+}
+
+// started waits until the command has replaced the helper. An error means
+// that it never ran.
+func (g *guard) started() error {
+	g.closeChild()
+	data, err := io.ReadAll(io.LimitReader(g.status, 64*1024))
+	if err != nil {
+		return unavailable(g.plan, fmt.Errorf("read the helper's status: %w", err))
+	}
+	rest, ready := strings.CutPrefix(string(data), statusReady)
+	if ready && rest == "" {
+		return nil
+	}
+	var f failure
+	if json.Unmarshal([]byte(rest), &f) != nil {
+		return unavailable(g.plan, errors.New("the helper ended before the sandbox was set up"))
+	}
+	if ready {
+		return fmt.Errorf("start the command in the sandbox: %s: %w", f.Err, ErrUnavailable)
+	}
+	cause := fmt.Errorf("%s: %s", f.Stage, f.Err)
+	if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
+		cause = fmt.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
+	}
+	return unavailable(g.plan, cause)
+}
+
+// probeSpec is what the probe tries. Every attempt must fail.
+type probeSpec struct {
+	Create []string `json:"create"` // folders to create a file in
+	Open   []string `json:"open"`   // files to open for writing
+	Read   []string `json:"read"`   // hidden files and folders
+	NoNet  bool     `json:"no_net"`
+	Socket string   `json:"socket,omitempty"` // a listening Unix socket
+}
+
+// probeDone ends the probe's output; without it the probe did not finish.
+const probeDone = "probe finished"
+
+// probePlan runs the helper with the real plan and has it try to break out.
+func probePlan(ctx context.Context, helper []string, p *Plan) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	spec := probeSpec{NoNet: !p.Network}
+
+	if p.probeDir == "" {
+		return errors.New("no folder to try a forbidden write in")
+	}
+	outside, err := os.MkdirTemp(p.probeDir, ".sandbox-probe-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(outside) }()
+	existing := filepath.Join(outside, "existing")
+	if err := os.WriteFile(existing, []byte("x"), 0o600); err != nil {
+		return err
+	}
+	if p.Access(outside) != AccessRead {
+		return fmt.Errorf("%s is not read-only under this policy, so a forbidden write cannot be tried", p.probeDir)
+	}
+	spec.Create, spec.Open = []string{outside}, []string{existing}
+	if p.Backend != BackendLandlock {
+		for _, r := range p.Rules {
+			fi, err := os.Stat(r.Path)
+			switch {
+			case err != nil:
+				return err
+			case r.Access == AccessHidden:
+				spec.Read = append(spec.Read, r.Path)
+			case r.Access == AccessRead && fi.IsDir():
+				spec.Create = append(spec.Create, r.Path)
+			case r.Access == AccessRead:
+				spec.Open = append(spec.Open, r.Path)
+			}
+		}
+	}
+	// A listener the user could reach. A short path: they are limited.
+	sockDir, err := os.MkdirTemp("", "ob-probe-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(sockDir) }()
+	if real, _, _, err := realPath(sockDir); err != nil {
+		return err
+	} else if !p.Network || !within(p.Workspace, real) {
+		spec.Socket = filepath.Join(real, "s")
+		ln, err := net.Listen("unix", spec.Socket)
+		if err != nil {
+			return fmt.Errorf("listen for the probe: %w", err)
+		}
+		defer func() { _ = ln.Close() }()
+	}
+
+	data, err := json.Marshal(spec)
+	if err != nil {
+		return err
+	}
+	// The probe is this program again, started by the helper as any command.
+	argv := append(append([]string{}, helper[1:]...), probeArg, string(data))
+	cmd := exec.CommandContext(ctx, helper[0], argv...)
+	cmd.Dir = p.Workspace
+	cmd.Env = []string{defaultPathPrefix}
+	var out, errOut strings.Builder
+	cmd.Stdout, cmd.Stderr = &out, &errOut
+	setProcessGroup(cmd)
+	cmd.Cancel = func() error { return killProcessGroup(cmd.Process.Pid) }
+	cmd.WaitDelay = 2 * time.Second
+	g, err := attach(cmd, helper, p)
+	if err != nil {
+		return err
+	}
+	defer g.close()
+	if err := cmd.Start(); err != nil {
+		return g.startFailed(err)
+	}
+	startErr := g.started()
+	if startErr != nil {
+		_ = killProcessGroup(cmd.Process.Pid)
+	}
+	waitErr := cmd.Wait()
+	if startErr != nil {
+		return startErr
+	}
+	breaches, finished := strings.CutSuffix(strings.TrimSpace(out.String()), probeDone)
+	if waitErr != nil || !finished {
+		return fmt.Errorf("the probe did not finish (%v): %s", waitErr, strings.TrimSpace(errOut.String()))
+	}
+	if breaches = strings.TrimSpace(breaches); breaches != "" {
+		return fmt.Errorf("the probe got out: %s", strings.ReplaceAll(breaches, "\n", "; "))
+	}
+	// Its word is not enough: look for what it should not have written.
+	if left, err := os.ReadDir(outside); err != nil || len(left) != 1 {
+		return errors.New("the probe wrote outside the allowed folders")
+	}
+	return nil
+}
+
+// noLinks opens a path in which no component may be a symbolic link.
+func noLinks(dir int, path string, flags int, mode uint32) (int, error) {
+	for {
+		fd, err := unix.Openat2(dir, path, &unix.OpenHow{
+			Flags: uint64(flags | unix.O_CLOEXEC), Mode: uint64(mode), Resolve: unix.RESOLVE_NO_SYMLINKS,
+		})
+		if err != unix.EINTR && err != unix.EAGAIN {
+			if err != nil {
+				return -1, &os.PathError{Op: "open", Path: path, Err: err}
+			}
+			return fd, nil
+		}
+	}
+}
+
+// openRegular opens a file the policy was checked for. O_NONBLOCK keeps a
+// named pipe left in its place from blocking the server.
+func openRegular(real string, flags int, mode uint32) (*os.File, error) {
+	fd, err := noLinks(unix.AT_FDCWD, real, flags|unix.O_NONBLOCK, mode)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), real)
+	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, fmt.Errorf("%s is not a regular file", real)
+	}
+	return f, nil
+}
+
+func readNoLinks(real string) ([]byte, error) {
+	f, err := openRegular(real, unix.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	return io.ReadAll(f)
+}
+
+func writeNoLinks(real string, data []byte) error {
+	if err := mkdirNoLinks(filepath.Dir(real)); err != nil {
+		return err
+	}
+	f, err := openRegular(real, unix.O_WRONLY|unix.O_CREAT, 0o644)
+	if err != nil {
+		return err
+	}
+	err = f.Truncate(0)
+	if err == nil {
+		_, err = f.Write(data)
+	}
+	return errors.Join(err, f.Close())
+}
+
+// mkdirNoLinks is os.MkdirAll without following symbolic links.
+func mkdirNoLinks(dir string) error {
+	fd, err := noLinks(unix.AT_FDCWD, dir, unix.O_PATH|unix.O_DIRECTORY, 0)
+	if err == nil {
+		return unix.Close(fd)
+	}
+	if !errors.Is(err, unix.ENOENT) || dir == "/" {
+		return err
+	}
+	if err := mkdirNoLinks(filepath.Dir(dir)); err != nil {
+		return err
+	}
+	parent, err := noLinks(unix.AT_FDCWD, filepath.Dir(dir), unix.O_PATH|unix.O_DIRECTORY, 0)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(parent) }()
+	if err := unix.Mkdirat(parent, filepath.Base(dir), 0o755); err != nil && err != unix.EEXIST {
+		return &os.PathError{Op: "mkdir", Path: dir, Err: err}
+	}
+	return nil
+}

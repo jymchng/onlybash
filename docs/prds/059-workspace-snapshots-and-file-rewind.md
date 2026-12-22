@@ -218,3 +218,44 @@ the time and disk space above.
 One PR in three commits: the package; the executor hook, records and API; `/rewind`, settings, docs.
 
 **Later:** a diff view per turn; restoring single files; a files-changed event; nested repositories.
+
+## Implementation notes
+
+Shipped: everything under Design, in `internal/snapshot`, `internal/server/snapshots.go`,
+`internal/api/routes_rewind.go` and `internal/tui/rewind_*.go`. S59-1 to S59-12 have tests.
+
+**Different from the text above, and why**
+
+- **Objects are borrowed per command, not through `info/alternates`.** When git writes an object that
+  an alternate already has, it refreshes the times of the *project's* object file. Commands that write
+  now run without the alternate, so `.git` stays identical down to its times, and trees and changed files
+  are always in the store itself. `write-tree` therefore runs with `--missing-ok`; instead of reseeding
+  when it fails, entries whose borrowed blob is gone are stored afresh when the project's object store
+  has lost objects since the last look.
+- **A restore is a record of its own** (`"kind": "restore"`), with a computed `after`: the safety tree plus
+  the steps that were done. Going further back later finds no false conflicts, a person's edit during
+  the restore is not taken for the restore's, and undo can be undone.
+- **More conflicts that cannot be forced.** A file that only looks new, because the turn stopped ignoring
+  it, or that was too large, unreadable or in a nested repository before, is never deleted; a file no
+  snapshot holds is never overwritten; nothing is written through a symlinked folder.
+- **Each file is compared with the safety snapshot right before it is replaced**, also with `force`.
+- **API additions:** `undo`, `expected_tree` (the TUI sends it, so `force` covers only what the preview
+  showed) and the code `files_unavailable`. With `both`, a file that failed keeps the transcript uncut.
+- **`/rewind n both` works right after `/rewind n`**, which names it although the prompt is gone by then.
+- **The environment variable is `ONLYBASH_DISABLE_FILE_CHECKPOINTING`**, by the naming rule in
+  `docs/env-vars.md`; `CLAUDE_CODE_*` names are never read.
+- **The safety snapshot may take 30 s**, and is tried even when snapshots of the project went off.
+- **Records carry more fields:** project folder, repository, store, ignore rules and error. A resumed task
+  gets a record per run (`tsk_…-2`).
+- A running subagent makes the project busy. `--no-session-persistence` runs take no snapshots.
+- After history was dropped, `git gc` prunes objects older than an hour, so deleted sessions' contents
+  leave the disk at a later clean-up unless the whole store goes.
+
+**Measured** with `BenchmarkSnapshot50k` (50,000 files of about 6 KB, git 2.47.3, warm cache, two of four
+cores, times include finding the repository): unchanged 162 ms on average and 199 ms at worst; first
+snapshot 1.3-1.5 s with a 5.7 MB store; 100 files changed 220-264 ms and restored in 360-476 ms; 1,000 files
+560-752 ms and 1.3-1.5 s; right after a commit 340-556 ms.
+
+**Not done or not verified:** macOS and Windows are only cross-compiled; cold caches and network disks were
+not measured; an empty folder a turn put its first file in is removed with that file; `.gitignore` files
+above a subfolder project are honoured, but a `.gitignore` that is itself a symlink is not.

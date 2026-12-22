@@ -68,8 +68,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
 				timeout = limit // the most the model may ask for (Claude Code's variable)
 			}
-			networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
-			if r := e.permit(ctx, cfg, permExec, "bash", args.Command, commandSensitive(args.Command, networkAllowed, ws.Workspace)); r != nil {
+			if r := e.permit(ctx, cfg, permExec, "bash", args.Command, commandSensitive(args.Command, networkAllowed(cfg), ws.Workspace)); r != nil {
 				return *r
 			}
 			background := (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")

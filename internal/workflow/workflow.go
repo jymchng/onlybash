@@ -94,12 +94,30 @@ type Instance interface {
 	Resumed()
 }
 
+// Interrupter is an Instance that may have a command running for a phase
+// tool; a pause stops it. Called with the run lock held.
+type Interrupter interface{ Interrupt() }
+
+// Emitter is an Instance with events that no saved change implies. It calls
+// emit with the run lock held.
+type Emitter interface {
+	BindEvents(emit func(eventType string, data map[string]any))
+}
+
+// Check is a goal's check as a client gives it (nil timeout: the default).
+type Check struct {
+	Command        string
+	TimeoutSeconds *int
+}
+
 // StartOptions shape a new run.
 type StartOptions struct {
 	// SkipClarify starts goal_flow at decide_goals.
 	SkipClarify bool
 	// Goals starts goal_flow at implement_goal with this list.
 	Goals []string
+	// Checks are the person's checks of those goals, by index (PRD-064).
+	Checks map[int]Check
 	// Settings are per-task settings (project_dir, tools, …) for the phase
 	// tasks when the session has no task of its own to copy them from.
 	Settings map[string]string

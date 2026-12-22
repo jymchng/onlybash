@@ -1,6 +1,6 @@
 # PRD-064: Executable goal checks and task-list import
 
-Status: proposed · Wave: 2 · Depends on: 018-022 (shipped) · Enables: —
+Status: implemented · Wave: 2 · Depends on: 018-022 (shipped) · Enables: —
 
 Research: [Kiro](../../research/kiro/README.md) (specs, task lists, candidate 3)
 
@@ -214,3 +214,36 @@ and TUI; then the Markdown import, which is independent and can ship first. Docs
 
 **Later:** must-fail-first; a final check for the whole run; writing `[x]` back to the file; import
 of other tools' task formats once their grammar is confirmed.
+
+## Implementation notes
+
+Shipped as designed: the check in the goal (`internal/workflow/goalflow/checks.go`), the two-step
+`verify_goal`, `TurnTool.CallExec` with a runner that uses `permit` and the executor as `bash` does,
+the CLI, TUI and API surfaces, and the task-list import (`cmd/onlybash/tasklist.go`).
+
+Deviations and decisions:
+
+- **Pause stops the check, not the turn's task.** `Pause` let the phase turn finish before; it now
+  also interrupts a running check (`workflow.Interrupter`). `verify_goal` then ends the turn, and no
+  attempt is counted.
+- **`goal.check_started` is not derived from a save**, because nothing is saved when a check starts.
+  Instances may now publish events of their own (`workflow.Emitter`). A stopped or stale check has a
+  start event and no finish event.
+- `check_result` has a `reason` for `not_run`. A failed result does not reset the `not_run` count
+  or the reverse, so alternating between them cannot avoid the question.
+- "Keep trying" for a check is not limited to three answers: each round needs a person's answer.
+  Resuming a run that stopped on the question starts the counts afresh.
+- The model's `check` is a string, always with the default timeout. A `source` field in a
+  `finalize_goals` item, ignored before, is refused.
+- Commands with control characters other than newline and tab are refused, and output is stored
+  without escape sequences, since both are shown in terminals.
+- `BASH_MAX_TIMEOUT_MS` caps a check's timeout, as it caps a `bash` call's.
+- `list_goals` shows a goal's check, so that a person's change is visible to the running turn.
+- Global flags after `--` are no longer taken from a CLI command (`-- go test --json`).
+
+**Known limit.** The goal tools cannot touch a person's check, but the model's shell runs as the same
+user as the CLI. In auto mode a command that contains `goal-max check` or the check's API path is
+treated as sensitive and refused; that catches the obvious route, not a determined one, and bypass
+mode has no such guard. Closing it needs the daemon to tell the agent's requests from the person's.
+
+Cut: showing checks in the print-mode JSON result; `goal-max add --check`.

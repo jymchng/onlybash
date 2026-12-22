@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func init() { subcommands["config"] = runConfig }
@@ -43,10 +44,10 @@ The daemon reads settings when it starts: after a change, run onlybash restart.
 
 Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
-  sandboxNetwork, transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
+  sandboxNetwork, sandbox.mode (off|read-only|workspace-write; user and managed files only), transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
   compactMethod (text|warm), compactKeepTokens,
-  repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
+  fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
@@ -148,13 +149,18 @@ func configShow(stdout, stderr io.Writer) int {
 	row("mode", r.Mode)
 	row("dataDir", r.DataDir)
 	row("executor", r.Executor)
-	row("sandboxNetwork", fmt.Sprint(r.SandboxNet))
+	confined, network := sandbox.Describe(r.Executor, cfg.Sandbox.ModeName(), r.SandboxNet)
+	row("sandbox", confined)
+	row("sandboxNetwork", fmt.Sprintf("%t · network: %s", r.SandboxNet, network))
 	row("transport", r.Transport)
 	row("log", r.LogLevel+" / "+r.LogFormat)
 	if len(cfg.EnvApplied) > 0 {
 		row("env (from settings)", strings.Join(cfg.EnvApplied, ", "))
 	}
 	_ = tw.Flush()
+	for _, f := range config.ProjectSandboxFiles() {
+		fmt.Fprintf(stdout, "\n\"sandbox\" in %s is not used: only the user and managed settings can set it.\n", f)
+	}
 	ignored := config.IgnoredKeys()
 	ignoredIn := make([]string, 0, len(ignored))
 	for f := range ignored {
@@ -163,6 +169,9 @@ func configShow(stdout, stderr io.Writer) int {
 	sort.Strings(ignoredIn)
 	for _, f := range ignoredIn {
 		fmt.Fprintf(stdout, "\nIgnored Claude Code keys in %s (OnlyBash has no such feature):\n  %s\n", f, strings.Join(ignored[f], ", "))
+	}
+	if p := hookProblems(); len(p) > 0 {
+		fmt.Fprintf(stdout, "\nHooks that do not run (onlybash hooks list):\n  %s\n", strings.Join(p, "\n  "))
 	}
 	return exitOK
 }

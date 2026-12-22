@@ -35,6 +35,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
 | `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
+| `ONLYBASH_STOP_HOOK_BLOCK_CAP` | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | most read-only tool calls of one turn run at once (default 8; 1 runs every call in order) |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864) |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
@@ -54,6 +55,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `DISABLE_COMPACT` | same name | no compaction at all, /compact included |
 | `ONLYBASH_AUTO_COMPACT_WINDOW` | `CLAUDE_CODE_AUTO_COMPACT_WINDOW` | context window compaction works against, in tokens (400k, 1m …) |
 | `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE` | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | compact at this percentage of the window (1-100) |
+| `ONLYBASH_DISABLE_FILE_CHECKPOINTING` | `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `ONLYBASH_DISABLE_AUTO_MEMORY` | `CLAUDE_CODE_DISABLE_AUTO_MEMORY` | disable loading and saving learned project notes |
 | `BASH_DEFAULT_TIMEOUT_MS` | same name | bash timeout when the model gives none (default 120000) |
 | `BASH_MAX_TIMEOUT_MS` | same name | longest bash timeout the model may ask for |
@@ -96,7 +98,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_MODE` | (OnlyBash's own) | initial autonomy mode (guided\|adaptive\|autonomous) |
 | `ONLYBASH_EXECUTOR` | (OnlyBash's own) | local or docker |
 | `ONLYBASH_SANDBOX_IMAGE` | (OnlyBash's own) | docker executor image |
-| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | docker executor network access |
+| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | network access for commands (docker executor or sandbox; also relaxes auto mode's network check) |
 | `ONLYBASH_SANDBOX_CPUS` | (OnlyBash's own) | docker executor CPUs |
 | `ONLYBASH_SANDBOX_MEMORY` | (OnlyBash's own) | docker executor memory |
 | `ONLYBASH_TRANSPORT` | (OnlyBash's own) | memory or nats |
@@ -249,7 +251,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_FAST_MODE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEATURE_FLAGS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
+| `CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING` | ✅ `ONLYBASH_DISABLE_FILE_CHECKPOINTING`: take no file snapshots, so /rewind restores the conversation only (settings fileSnapshots) |
 | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -392,7 +394,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SCRIPT_CAPS` | — no script caps |
 | `CLAUDE_CODE_SCROLL_SPEED` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_SEND_FEEDBACK` | — no feedback drafts |
-| `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | — no hooks |
+| `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | — no SessionEnd hooks |
 | `CLAUDE_CODE_SESSION_ID` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_SHELL` | ✅ `ONLYBASH_SHELL`: shell that runs bash commands (default /bin/sh) |
 | `CLAUDE_CODE_SHELL_PREFIX` | ✅ `ONLYBASH_SHELL_PREFIX`: wrapper command each bash command is passed to, for auditing |
@@ -409,7 +411,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SKIP_PROMPT_HISTORY` | — transcripts are always kept |
 | `CLAUDE_CODE_SKIP_VERTEX_AUTH` | — cloud-provider and Claude-account checks OnlyBash does not make |
 | `CLAUDE_CODE_STARTUP_FAILURE_RESULTS` | — Agent SDK behaviour |
-| `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | — no hooks |
+| `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | ✅ `ONLYBASH_STOP_HOOK_BLOCK_CAP`: how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
 | `CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT` | — auto mode uses OnlyBash's own risk checks |
 | `CLAUDE_CODE_SUBAGENT_EFFORT` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
 | `CLAUDE_CODE_SUBAGENT_HISTORY` | — subagent settings OnlyBash does not have (see ONLYBASH_SUBAGENT_MODEL) |
@@ -540,4 +542,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-49 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+50 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

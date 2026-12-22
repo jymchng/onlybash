@@ -65,6 +65,10 @@ type Config struct {
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
+	// TaskAgents lists the agents defined in files for the task tool's
+	// description, one per line; empty without any (PRD-066).
+	TaskAgents string
+
 	Workspace      string // absolute workspace root
 	TranscriptPath string // editable working-memory file (transcript.json)
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
@@ -139,6 +143,8 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// Hooks are the person's approved command hooks (PRD-058); nil: none.
+	Hooks HookRunner
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode
@@ -148,6 +154,9 @@ type Config struct {
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
+	// Network is whether the settings (sandboxNetwork) allow the run's
+	// commands to use the network, whatever the agent's own flag says.
+	Network bool
 
 	Execution core.ExecutionConfig
 

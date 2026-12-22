@@ -16,6 +16,7 @@ import (
 // at once and in which order they started and ended.
 type slowExecutor struct {
 	delay   time.Duration
+	started func() // called as each command starts, when set
 	mu      sync.Mutex
 	running int
 	most    int
@@ -30,6 +31,9 @@ func (s *slowExecutor) Exec(ctx context.Context, req sandbox.ExecRequest) (*sand
 	s.most = max(s.most, s.running)
 	s.log = append(s.log, "start "+req.Command)
 	s.mu.Unlock()
+	if s.started != nil {
+		s.started()
+	}
 	select {
 	case <-time.After(s.delay):
 	case <-ctx.Done():
@@ -117,9 +121,10 @@ func TestToolConcurrencyOne(t *testing.T) {
 func TestGroupCancelGivesEachCallAResult(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t, toolTurn(bashCall("1", "cat a"), bashCall("2", "cat b"), bashCall("3", "cat c")), textTurn("done", model.Usage{}))
-	run.cfg.Executor = &slowExecutor{delay: 5 * time.Second}
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	// Cancel once a call runs: a fixed time may end before the first turn.
+	run.cfg.Executor = &slowExecutor{delay: 5 * time.Second, started: cancel}
 	_, _ = run.engine.Run(ctx, run.cfg)
 	data, err := os.ReadFile(run.cfg.TranscriptPath)
 	if err != nil {

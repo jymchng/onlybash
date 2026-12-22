@@ -49,6 +49,9 @@ func (s *Settings) Check() []error {
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
 	}
+	if s.Sandbox != nil {
+		errs = append(errs, s.Sandbox.check()...)
+	}
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}

@@ -30,6 +30,7 @@ func (s *Server) startWorkflows(ctx context.Context) {
 		Store:    s.Store,
 		Owner:    s.Config.MachineID + "/" + core.NewID("drv_"),
 		OnChange: ev.onChange,
+		OnEvent:  ev.onEvent,
 	})
 	s.API.SetWorkflows(workflowService{s})
 	if n, err := s.workflows.Recover(ctx); err != nil {
@@ -48,9 +49,9 @@ type workflowHost struct{ s *Server }
 
 // carriedKeys are the session's per-task settings a phase task inherits
 // from the session's newest task, as a typed prompt would send them.
-var carriedKeys = []string{ProjectDirKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
+var carriedKeys = []string{ProjectDirKey, SettingsDirKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
 	"mcp_config", "strict_mcp_config", "settings", "tools", "disable_skills", "bare",
-	"allowed_tools", "disallowed_tools"}
+	"allowed_tools", "disallowed_tools", RequireHooksKey}
 
 func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, spec workflow.PhaseSpec, meta map[string]string) error {
 	s := h.s

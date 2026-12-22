@@ -16,6 +16,8 @@ import (
 type guard struct {
 	phase State
 	done  bool
+	// checking: the goal's check is running, with the run lock released.
+	checking bool
 }
 
 // tools are state s's turn tools (f.mu held).
@@ -52,6 +54,9 @@ func obj(props map[string]any, required ...string) map[string]any {
 
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 
+// checkDesc describes the check of a goal being created (064 §2).
+const checkDesc = "Optional shell command that exits 0 when the goal is met."
+
 func strList(desc string) map[string]any {
 	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": desc}
 }
@@ -82,35 +87,48 @@ func (f *Flow) transition(g *guard, name, desc string, params map[string]any, bo
 		Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
 			f.lk.Lock()
 			defer f.lk.Unlock()
-			if g.done || f.recorded != nil {
-				return fail(reject("transition_already_recorded", "this phase's transition is already recorded", "Stop; the next phase starts on its own."))
+			if e := f.ready(g, name); e != nil {
+				return fail(e)
 			}
-			if f.c.State != g.phase {
-				return fail(reject("phase_changed", fmt.Sprintf("%s belongs to the %s phase; the run is in %s", name, g.phase, f.c.State), "Use the current phase's tool."))
-			}
-			if a := f.c.Goals.Active(); a != nil && a.ControlRequest != nil {
-				return fail(reject("control_requested", "a "+a.ControlRequest.Operation+" of the current goal is pending", "Stop; the run applies it when this turn ends."))
-			}
-			// The tool's data and the next phase are saved together: the
-			// durable boundary (022 §4). A failed save rolls both back.
-			snap := f.c.clone()
-			f.batching = true
-			data, merr := body(raw)
-			f.batching = false
-			if merr == nil {
-				if err := f.saved(); err != nil {
-					merr = storeErr(err)
-				}
-			}
-			if merr != nil {
-				f.c, f.recorded = snap, nil
-				return fail(merr)
-			}
-			g.done = true
-			data["ok"] = true
-			return data, false
+			return f.commit(g, func() (map[string]any, *MutationError) { return body(raw) })
 		},
 	}
+}
+
+// ready refuses a transition that is already recorded, belongs to another
+// phase, or competes with a pending control (under the run lock).
+func (f *Flow) ready(g *guard, name string) *MutationError {
+	if g.done || f.recorded != nil {
+		return reject("transition_already_recorded", "this phase's transition is already recorded", "Stop; the next phase starts on its own.")
+	}
+	if f.c.State != g.phase {
+		return reject("phase_changed", fmt.Sprintf("%s belongs to the %s phase; the run is in %s", name, g.phase, f.c.State), "Use the current phase's tool.")
+	}
+	if a := f.c.Goals.Active(); a != nil && a.ControlRequest != nil {
+		return reject("control_requested", "a "+a.ControlRequest.Operation+" of the current goal is pending", "Stop; the run applies it when this turn ends.")
+	}
+	return nil
+}
+
+// commit saves the tool's data and the next phase together: the durable
+// boundary (022 §4). A failed save rolls both back.
+func (f *Flow) commit(g *guard, body func() (map[string]any, *MutationError)) (map[string]any, bool) {
+	snap := f.c.clone()
+	f.batching = true
+	data, merr := body()
+	f.batching = false
+	if merr == nil {
+		if err := f.saved(); err != nil {
+			merr = storeErr(err)
+		}
+	}
+	if merr != nil {
+		f.c, f.recorded = snap, nil
+		return fail(merr)
+	}
+	g.done = true
+	data["ok"] = true
+	return data, false
 }
 
 func (f *Flow) completeClarification(g *guard) runtime.TurnTool {
@@ -142,7 +160,7 @@ func (f *Flow) completeClarification(g *guard) runtime.TurnTool {
 func (f *Flow) finalizeGoals(g *guard) runtime.TurnTool {
 	item := map[string]any{"anyOf": []any{
 		map[string]any{"type": "string"},
-		map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}, "required": []string{"text"}},
+		map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}, "check": str(checkDesc)}, "required": []string{"text"}},
 	}}
 	return f.transition(g, "finalize_goals",
 		"End the goal-decision phase with the ordered list of concrete, testable goals. Implementation starts with goal 1.",
@@ -158,7 +176,7 @@ func (f *Flow) finalizeGoals(g *guard) runtime.TurnTool {
 			if err := json.Unmarshal(a.Goals, &items); err != nil || a.Goals == nil {
 				return nil, reject("goals_not_array", "goals must be an array", "Pass goals as an array of strings.")
 			}
-			if e := f.initGoals(items, string(DecideGoals)); e != nil {
+			if e := f.initGoals(items, string(DecideGoals), nil); e != nil {
 				return nil, e
 			}
 			f.recorded = &recorded{tool: "finalize_goals"}
@@ -230,59 +248,19 @@ func (f *Flow) goalImplemented(g *guard) runtime.TurnTool {
 }
 
 func (f *Flow) verifyGoal(g *guard) runtime.TurnTool {
-	return f.transition(g, "verify_goal",
-		"End the verify phase with the verdict for the current goal and the concrete evidence for it. satisfied=false sends the goal back to implementation.",
-		obj(map[string]any{"satisfied": map[string]any{"type": "boolean", "description": "Whether the goal is satisfied."}, "evidence": str("What was checked and what it showed.")}, "satisfied", "evidence"),
-		func(raw json.RawMessage) (map[string]any, *MutationError) {
-			var a struct {
-				Satisfied *bool  `json:"satisfied"`
-				Evidence  string `json:"evidence"`
-			}
-			if e := decode(raw, &a); e != nil {
-				return nil, e
-			}
-			if a.Satisfied == nil {
-				return nil, reject("satisfied_missing", "satisfied is required", "Pass satisfied as true or false.")
-			}
-			ev := strings.TrimSpace(a.Evidence)
-			if ev == "" {
-				return nil, reject("evidence_empty", "evidence is empty", "Say what you checked and what it showed.")
-			}
-			if n := len([]rune(ev)); n > f.lim.MaxSummary {
-				return nil, reject("evidence_too_long", fmt.Sprintf("evidence is %d characters; the limit is %d", n, f.lim.MaxSummary), "Shorten the evidence.")
-			}
-			act := f.c.Goals.Active()
-			if act == nil {
-				return nil, reject("no_active_goal", "there is no active goal", "Stop; the run moves on by itself.")
-			}
-			id := act.ID
-			if !*a.Satisfied {
-				act.VerificationEvidence = ev
-				f.recorded = &recorded{tool: "verify_goal"}
-				if e := f.advance(ImplementGoal); e != nil {
-					return nil, e
-				}
-				return map[string]any{"goal_id": id, "satisfied": false, "message": "Verdict recorded. The goal goes back to implementation."}, nil
-			}
-			_, e := f.mutate("model", func(l *GoalList) (*MutationReceipt, *MutationError) {
-				gl := &l.Goals[l.Index(id)]
-				gl.VerificationEvidence, gl.Status = ev, GoalVerified
-				l.activateNext()
-				return &MutationReceipt{Operation: "verify", GoalID: id, Index: l.position(id) - 1, PreviousStatus: string(GoalActive), NewStatus: string(GoalVerified)}, nil
-			})
-			if e != nil {
-				return nil, e
-			}
-			f.recorded = &recorded{tool: "verify_goal", satisfied: true}
-			next := ImplementGoal
-			if f.c.Goals.ActiveID == "" {
-				next = Summarize
-			}
-			if e := f.advance(next); e != nil {
-				return nil, e
-			}
-			return map[string]any{"goal_id": id, "satisfied": true, "next_goal_id": f.c.Goals.ActiveID, "message": "Verdict recorded."}, nil
-		})
+	exec := func(ctx context.Context, raw json.RawMessage, run runtime.CommandRunner) (map[string]any, bool) {
+		return f.verify(ctx, g, raw, run)
+	}
+	return runtime.TurnTool{
+		Schema: model.ToolSchema{Name: "verify_goal",
+			Description: "End the verify phase with the verdict for the current goal and the concrete evidence for it. satisfied=false sends the goal back to implementation.",
+			Parameters:  obj(map[string]any{"satisfied": map[string]any{"type": "boolean", "description": "Whether the goal is satisfied."}, "evidence": str("What was checked and what it showed.")}, "satisfied", "evidence")},
+		EndsTurn: true,
+		Pinned:   true,
+		CallExec: exec,
+		// Without a runner a goal's check cannot run, so it is not verified.
+		Call: func(ctx context.Context, raw json.RawMessage) (map[string]any, bool) { return exec(ctx, raw, nil) },
+	}
 }
 
 func (f *Flow) completeWorkflow(g *guard) runtime.TurnTool {
@@ -332,12 +310,13 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 	return []runtime.TurnTool{
 		{
 			Schema: model.ToolSchema{Name: "append_goal", Description: "Add a necessary goal the list lacks, at the end. Does not change the phase: continue the current goal.",
-				Parameters: obj(map[string]any{"goal": str("The new goal: concrete and testable.")}, "goal")},
+				Parameters: obj(map[string]any{"goal": str("The new goal: concrete and testable."), "check": str(checkDesc)}, "goal")},
 			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
 				f.lk.Lock()
 				defer f.lk.Unlock()
 				var a struct {
-					Goal *string `json:"goal"`
+					Goal  *string `json:"goal"`
+					Check *string `json:"check"`
 				}
 				if e := decode(raw, &a); e != nil {
 					return fail(reject("goal_text_invalid", e.Msg, "Pass goal as a string."))
@@ -348,7 +327,11 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 				if a.Goal == nil {
 					return fail(reject("goal_text_invalid", "goal is required", "Pass goal as a string."))
 				}
-				r, e := f.insert(*a.Goal, nil, string(g.phase), "model")
+				c, e := modelCheck(a.Check)
+				if e != nil {
+					return fail(e)
+				}
+				r, e := f.insert(*a.Goal, nil, string(g.phase), "model", c)
 				if e != nil {
 					return fail(e)
 				}
@@ -357,13 +340,14 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 		},
 		{
 			Schema: model.ToolSchema{Name: "insert_goal", Description: "Add a necessary goal the list lacks at a zero-based position. Does not change the phase: continue the current goal.",
-				Parameters: obj(map[string]any{"index": map[string]any{"type": "integer", "minimum": 0, "description": "Zero-based position; the list length appends."}, "goal": str("The new goal: concrete and testable.")}, "index", "goal")},
+				Parameters: obj(map[string]any{"index": map[string]any{"type": "integer", "minimum": 0, "description": "Zero-based position; the list length appends."}, "goal": str("The new goal: concrete and testable."), "check": str(checkDesc)}, "index", "goal")},
 			Call: func(_ context.Context, raw json.RawMessage) (map[string]any, bool) {
 				f.lk.Lock()
 				defer f.lk.Unlock()
 				var a struct {
 					Index *int    `json:"index"`
 					Goal  *string `json:"goal"`
+					Check *string `json:"check"`
 				}
 				if e := decode(raw, &a); e != nil {
 					return fail(reject("goal_index_invalid", e.Msg, "Pass index as an integer and goal as a string."))
@@ -377,7 +361,11 @@ func (f *Flow) mutationTools(g *guard) []runtime.TurnTool {
 				if a.Index == nil {
 					return fail(reject("goal_index_invalid", "index is required", "Pass a zero-based index."))
 				}
-				r, e := f.insert(*a.Goal, a.Index, string(g.phase), "model")
+				c, e := modelCheck(a.Check)
+				if e != nil {
+					return fail(e)
+				}
+				r, e := f.insert(*a.Goal, a.Index, string(g.phase), "model", c)
 				if e != nil {
 					return fail(e)
 				}

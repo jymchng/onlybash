@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/agentdefs"
 )
 
 func TestActiveMention(t *testing.T) {
@@ -99,5 +101,14 @@ func writeTestFile(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// "@" offers the agents defined in files.
+func TestMentionAgentDefinitions(t *testing.T) {
+	m := model{agentDefs: []agentdefs.Definition{{Name: "reviewer", Description: "Reviews a change", Scope: agentdefs.ScopeProject}}}
+	got := m.mentionTargets("@rev")
+	if len(got) != 1 || got[0].Token != "@reviewer" || got[0].Kind != "agent" || !strings.Contains(got[0].Description, "Reviews a change (project file)") {
+		t.Fatalf("%+v", got)
 	}
 }

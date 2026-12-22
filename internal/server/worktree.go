@@ -10,6 +10,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // worktreeDir is where subagent worktrees live, inside the repository.
@@ -40,6 +42,47 @@ func projectWorkdir(task *core.Task) string {
 		return ""
 	}
 	return filepath.Clean(dir)
+}
+
+// SettingsDirKey is the task metadata key of the folder whose settings
+// govern a run when that is not its project_dir: a run in a worktree OnlyBash
+// made keeps the settings of the project it came from, whose untracked
+// settings.local.json is not in the worktree.
+const SettingsDirKey = "settings_dir"
+
+// settingsDir is the folder whose settings files govern a task, or "".
+func settingsDir(task *core.Task) string {
+	if task == nil {
+		return ""
+	}
+	for _, k := range []string{SettingsDirKey, ProjectDirKey} {
+		if d := task.Metadata[k]; filepath.IsAbs(d) {
+			return filepath.Clean(d)
+		}
+	}
+	return ""
+}
+
+// inheritSettingsDir gives a turn typed in a worktree session (attach, the
+// agents hub) the settings_dir of the turn that made the worktree: the
+// client only knows the folder. Other folders are left alone.
+func (e *Executor) inheritSettingsDir(ctx context.Context, task *core.Task) {
+	dir := task.Metadata[ProjectDirKey]
+	if task.SessionID == "" || task.Metadata[SettingsDirKey] != "" ||
+		!strings.Contains(filepath.ToSlash(dir), "/"+worktreeDir+"/") {
+		return
+	}
+	tasks, err := e.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: task.SessionID})
+	if err != nil {
+		slog.Warn("look up the settings folder", "task_id", task.ID, "err", err)
+		return
+	}
+	for _, t := range tasks {
+		if d := t.Metadata[SettingsDirKey]; d != "" && t.Metadata[ProjectDirKey] == dir {
+			task.Metadata[SettingsDirKey] = d
+			return
+		}
+	}
 }
 
 // worktree is a subagent's checkout.

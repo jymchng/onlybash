@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -150,6 +151,7 @@ func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Age
 func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *core.Agent, depth int, out chan<- runOutcome) {
 	s := e.srv
 	started := core.Now()
+	e.inheritSettingsDir(ctx, task)
 	if depth == 0 && s.workflows != nil {
 		// A workflow phase (or a person's prompt that carried its tools)
 		// ends here, whatever the outcome (PRD-018).
@@ -224,13 +226,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		workdir = filepath.Join(ws, "workspace")
 	}
 	mode := runPermissionMode(e, task, session)
-	executor, err := e.executorFor(agent, workdir, mode)
+	extraDirs := taskExtraDirs(task)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs)
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
 	}
 	defer func() { _ = executor.Close() }()
+	e.reportUnenforced(ctx, task, session, agent)
 
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
@@ -288,6 +292,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
+		Network:           network,
+		ExtraDirs:         extraDirs,
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
 	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
@@ -308,15 +314,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
 	}
+	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
 	if !bare {
 		applyPermissionSettings(&cfg)
 	}
-	// Claude Code's --add-dir: more folders for this task (absolute paths,
-	// one per line in the metadata add_dirs).
-	for _, d := range strings.Split(task.Metadata["add_dirs"], "\n") {
-		if d = strings.TrimSpace(d); filepath.IsAbs(d) {
-			cfg.ExtraDirs = append(cfg.ExtraDirs, filepath.Clean(d))
-		}
+	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
 	}
 
 	// Each run gets its own engine so a delegated child can execute while the
@@ -346,7 +351,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
+	// Before and after are taken here, inside the turn, so the next one
+	// cannot start in between (PRD-059).
+	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
+	s.snapshots.End(ctx, snap)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -375,7 +384,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 // spawnerFor gives a run spawn_session and session_status when the daemon
 // allows them (nil otherwise, so neither tool is offered).
 func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
-	if !e.srv.spawnEnabled() {
+	if !e.srv.spawnEnabled() || task.Metadata[agentDefinitionKey] != "" {
+		// A spawned session runs with its own permissions, so it would be a
+		// way around an agent file's restrictions.
 		return nil
 	}
 	return &spawner{exec: e, task: task, session: session}
@@ -672,6 +683,7 @@ func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil {
 		slog.Warn("forget session", "session_id", sess.ID, "err", err)
 	}
+	e.srv.snapshots.Forget(ctx, sess.ID)
 	if root, err := e.srv.DataDir(); err == nil && sess.ID != "" {
 		_ = os.RemoveAll(filepath.Join(root, "sessions", sess.ID))
 	}
@@ -691,8 +703,24 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 	return dir, nil
 }
 
-// executorFor builds the sandbox for a run rooted at workdir.
-func (e *Executor) executorFor(agent *core.Agent, workdir string, mode core.PermissionMode) (sandbox.Executor, error) {
+// reportUnenforced records one sandbox.unenforced event when the agent itself
+// sets limits its executor does not enforce. It never fails a run.
+func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent) {
+	name := firstNonEmpty(agent.Sandbox.Executor, e.srv.Config.Executor)
+	limits := sandbox.UnenforcedForAgent(name, agent.Sandbox)
+	if len(limits) == 0 {
+		return
+	}
+	e.recordEvent(ctx, task, session, core.Event{Type: "sandbox.unenforced", Data: map[string]any{
+		"executor": firstNonEmpty(name, "local"), "limits": limits,
+	}})
+}
+
+// executorFor builds the executor for a run rooted at workdir and returns the
+// network value in force. With the settings' sandbox on, local commands are
+// confined or the run does not start; the permission mode, --bare and
+// --setting-sources do not change that.
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
@@ -701,12 +729,28 @@ func (e *Executor) executorFor(agent *core.Agent, workdir string, mode core.Perm
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)
 	switch name {
 	case "docker":
-		return sandbox.NewDocker(policy)
+		ex, err := sandbox.NewDocker(policy)
+		return ex, policy.Network, err
 	case "none":
-		return sandbox.NewNoop(), nil
-	default:
-		return sandbox.NewLocal(policy), nil
+		return sandbox.NewNoop(), policy.Network, nil
 	}
+	st, err := config.SandboxSetting()
+	if err != nil {
+		return nil, false, err
+	}
+	if !st.On() {
+		return sandbox.NewLocal(policy), policy.Network, nil
+	}
+	policy.Network = e.sandboxNetwork(agent)
+	dataDir, err := e.srv.DataDir()
+	if err != nil {
+		return nil, false, err
+	}
+	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
+	if err != nil {
+		return nil, false, err
+	}
+	return ex, policy.Network, nil
 }
 
 // checkpointAdapter saves runtime checkpoints into the store.
@@ -1011,23 +1055,14 @@ func permissionRules(task *core.Task) *runtime.PermissionRules {
 }
 
 // taskPermissionSettings reads the permission settings for the task's own
-// project folder (not the daemon's working directory), limited to the
+// settings folder (see settingsDir; not the daemon's working directory), limited to the
 // sources in metadata setting_sources (--setting-sources).
 func taskPermissionSettings(task *core.Task) *config.PermissionSettings {
 	dir := ""
 	var sources []string
 	if task != nil {
-		if d := task.Metadata[ProjectDirKey]; filepath.IsAbs(d) {
-			dir = d
-		}
-		for _, s := range strings.Split(task.Metadata["setting_sources"], ",") {
-			if s = strings.TrimSpace(s); s != "" {
-				sources = append(sources, s)
-			}
-		}
-		if len(sources) == 0 && task.Metadata["setting_sources"] != "" {
-			sources = []string{"none"}
-		}
+		dir = settingsDir(task)
+		sources = settingSources(task)
 	}
 	return config.TaskPermissions(dir, sources)
 }
@@ -1073,15 +1108,6 @@ func applyPermissionSettings(cfg *runtime.Config) {
 		cfg.DefaultPermission = m
 	}
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
-	home, _ := os.UserHomeDir()
-	for _, d := range p.AdditionalDirectories {
-		if rest, ok := strings.CutPrefix(d, "~/"); ok && home != "" {
-			d = filepath.Join(home, rest)
-		}
-		if filepath.IsAbs(d) {
-			cfg.ExtraDirs = append(cfg.ExtraDirs, filepath.Clean(d))
-		}
-	}
 	cfg.NoAuto = p.DisableAutoMode == "disable"
 }
 

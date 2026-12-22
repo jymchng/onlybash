@@ -27,6 +27,9 @@ type TranscriptEntry struct {
 	// shared, never changed in place.
 	Reasoning *model.Reasoning `json:"reasoning,omitempty"`
 	Timestamp time.Time        `json:"timestamp"`
+	// TaskID ties a prompt to the turn it started, and so to that turn's
+	// file snapshots (PRD-059). It is not sent to providers.
+	TaskID string `json:"task_id,omitempty"`
 }
 
 // transcriptFile is the on-disk envelope. A bare JSON array is also accepted

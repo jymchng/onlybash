@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -167,5 +169,148 @@ func TestHandoverMaxWait(t *testing.T) {
 		if got := handoverMaxWait(); got != want {
 			t.Errorf("%q: %v, want %v", v, got, want)
 		}
+	}
+}
+
+// S64-11: Markdown task lists as goal lists.
+func TestTaskListGoals(t *testing.T) {
+	type want struct {
+		goals       []string
+		checks      map[int]string
+		done, other int
+		err         string
+	}
+	for name, tc := range map[string]struct {
+		in string
+		want
+	}{
+		"kinds, done items and prose": {
+			"# Plan\n\nSome prose.\n- [ ] one\n* [ ] two\n+ [ ] three\n- [x] old\n- [X] older\n- a note\n",
+			want{goals: []string{"one", "two", "three"}, done: 2, other: 3}},
+		"nested open items join the parent": {
+			"- [ ] parent\n  more text\n  - [ ] child\n    child text\n    - [ ] grandchild\n  - [x] did\n- [ ] next\n",
+			want{goals: []string{"parent\n  more text\n  - child\n    child text\n    - grandchild", "next"}, done: 1}},
+		"open under finished is its own goal": {
+			"- [x] parent\n  about it\n  - [ ] child\n    - [ ] grandchild\n",
+			want{goals: []string{"child\n  - grandchild"}, done: 1, other: 1}},
+		"CRLF, BOM and tabs": {
+			"\uFEFF- [ ] one\r\n\t- [ ] sub\r\n- [ ] two\r\n",
+			want{goals: []string{"one\n  - sub", "two"}}},
+		"fences are ignored": {
+			"- [ ] real\n```md\n- [ ] fake\n```\n~~~\n```\n- [ ] fake too\n~~~\n- [ ] also real\n",
+			want{goals: []string{"real", "also real"}, other: 7}},
+		"checks": {
+			"- [ ] api (check: `go test ./api && make lint`)\n- [ ] wrapped\n  over lines (check: `make`)\n- [x] old (check: `no`)\n- [ ] says (check: later)\n",
+			want{goals: []string{"api", "wrapped\n  over lines", "says (check: later)"}, checks: map[int]string{0: "go test ./api && make lint", 1: "make"}, done: 1}},
+		"nested check":      {"- [ ] a\n  - [ ] b (check: `x`)\n", want{err: "line 2: a nested item"}},
+		"check alone":       {"- [ ] (check: `x`)\n", want{err: "line 1: the item has a check but no text"}},
+		"nothing open":      {"- [x] a\n", want{err: "no open items"}},
+		"plain list":        {"- one\n- [link] two\n# c\n  three\n", want{goals: []string{"- one", "- [link] two", "three"}}},
+		"task only in code": {"```\n- [ ] x\n```\n", want{goals: []string{"```", "- [ ] x", "```"}}},
+	} {
+		path := filepath.Join(t.TempDir(), "tasks.md")
+		if err := os.WriteFile(path, []byte(tc.in), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		g, err := readGoalsFile(path)
+		if tc.err != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%s: %v, want %q", name, err, tc.err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if fmt.Sprintf("%q", g.goals) != fmt.Sprintf("%q", tc.goals) || g.done != tc.done || g.other != tc.other || len(g.checks) != len(tc.checks) {
+			t.Errorf("%s:\n got %q %+v\nwant %q %+v", name, g.goals, g, tc.goals, tc.want)
+		}
+		for i, c := range tc.checks {
+			if g.checks[i].Command != c {
+				t.Errorf("%s: check %d %q", name, i, g.checks[i].Command)
+			}
+		}
+		if after, _ := os.ReadFile(path); string(after) != tc.in {
+			t.Errorf("%s: the file was written", name)
+		}
+	}
+}
+
+func TestTaskListNoticeShowsCommands(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tasks.md")
+	if err := os.WriteFile(path, []byte("- [ ] a (check: `make a`)\n- [ ] b (check: `true \x1b[2K`)\n- [x] c\n# h\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g := goalFlowFlags{intent: "x", goalsFile: path}
+	s, err := g.start("")
+	if err != nil || len(s.Checks) != 2 {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if want := "goal-max: 2 goals, 2 with checks; skipped 1 done item and 1 other line\n  check for goal 1: make a\n  check for goal 2: \"true \\x1b[2K\"\n"; g.notice != want {
+		t.Fatalf("%q", g.notice)
+	}
+	raw, _ := json.Marshal(startRequest(s, nil))
+	if !strings.Contains(string(raw), `"goals":[{"check":{"command":"make a"},"text":"a"}`) {
+		t.Fatalf("%s", raw)
+	}
+}
+
+// S64-12: goal-max check against a server.
+func TestGoalMaxCheckCommand(t *testing.T) {
+	c, url, sid := goalFlowServer(t, model.NewScript(model.ScriptStep{Phase: "implement_goal", Block: true}))
+	ctx := context.Background()
+	wr, err := c.StartWorkflow(ctx, sid, client.StartWorkflowRequest{Intent: "x", Goals: []string{"first", "second"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = c.CancelWorkflowRun(ctx, wr.ID) }()
+	cli := func(args ...string) (int, string, string) {
+		return run(append([]string{"goal-max", "check", "--server", url, wr.ID}, args...)...)
+	}
+	for _, tc := range []struct {
+		args    []string
+		command string
+		timeout int
+	}{
+		{[]string{"2", "--", "go test ./a && make lint"}, "go test ./a && make lint", 300},
+		{[]string{"2", "--timeout", "60", "--", "go", "test", "./a b", "--json", "-run=it's"}, `go test './a b' --json '-run=it'\''s'`, 60},
+		{[]string{"1", "--", "true"}, "true", 300}, // the active goal
+	} {
+		if code, o, e := cli(tc.args...); code != 0 || !strings.Contains(o, "check_set") {
+			t.Fatalf("%q: %d %q %q", tc.args, code, o, e)
+		}
+		gl, err := c.Goals(ctx, wr.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i, _ := strconv.Atoi(tc.args[0])
+		if ck := gl.Goals[i-1].Check; ck == nil || ck.Command != tc.command || *ck.TimeoutSeconds != tc.timeout || ck.Source != "person" {
+			t.Fatalf("%q: %+v", tc.args, ck)
+		}
+	}
+	if code, o, e := run("goal-max", "show", wr.ID, "--server", url); code != 0 || !strings.Contains(o, "check (person): true · not run yet") {
+		t.Fatalf("show %d %q %q", code, o, e)
+	}
+	for _, bad := range [][]string{{"1"}, {"1", "true"}, {"1", "--"}, {"1", "--clear", "--", "true"}, {"1", "--clear", "--timeout", "5"}, {"x", "--clear"}} {
+		if code, _, _ := cli(bad...); code != exitUsage {
+			t.Errorf("%q: exit %d", bad, code)
+		}
+	}
+	if code, _, e := cli("1", "--timeout", "0", "--", "true"); code != exitError || !strings.Contains(e, "1 to 1800") {
+		t.Fatalf("timeout 0: %d %q", code, e)
+	}
+	if code, o, e := cli("1", "--clear"); code != 0 || !strings.Contains(o, "check_cleared") {
+		t.Fatalf("clear %d %q %q", code, o, e)
+	}
+	if code, o, _ := cli("1", "--clear"); code != 0 || !strings.Contains(o, "done") {
+		t.Fatalf("clear twice %d %q", code, o)
+	}
+}
+
+func TestGlobalFlagsAfterDoubleDashStay(t *testing.T) {
+	got := hoistGlobalFlags([]string{"goal-max", "check", "r", "1", "--json", "--", "x", "--json", "--server", "u"})
+	if s := strings.Join(got, " "); s != "goal-max check --json r 1 -- x --json --server u" {
+		t.Fatal(s)
 	}
 }

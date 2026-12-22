@@ -70,6 +70,9 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// refused marks a call that a rule, the person or a hook did not let
+	// run, so no hook hears that it failed.
+	refused bool
 }
 
 func newResult() toolResult { return toolResult{Data: map[string]any{}} }
@@ -296,6 +299,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if t, ok := e.skillTool(cfg); ok {
 		r.register(t)
 	}
+	cfg.ExternalTools = agentExternalTools(cfg)
 	for _, x := range cfg.ExternalTools {
 		if !x.OnDemand && !r.has(x.Schema.Name) { // built-ins keep their names
 			r.register(e.externalTool(cfg, x))
@@ -335,8 +339,9 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 			keepTools(r, spec)
 		}
 	}
+	keepAgentTools(r, cfg)
 	if len(cfg.TurnTools) > 0 {
-		registerTurnTools(r, cfg, builtinNames)
+		e.registerTurnTools(r, cfg, ws, builtinNames)
 	}
 	return r
 }
@@ -474,6 +479,13 @@ func capToolPayload(payload string, max int) string {
 	return string(encoded)
 }
 
+// networkAllowed is the network value in effect for a run's commands: the
+// agent's flag or the server's setting. A run without an agent is the
+// caller's own and is not restricted.
+func networkAllowed(cfg *Config) bool {
+	return cfg.Agent == nil || cfg.Agent.Sandbox.Network || cfg.Network
+}
+
 // commandSensitive reports whether a shell command matches the sensitive
 // policy: destructive commands, writes to absolute paths outside the
 // workspace, or network use when network is disabled.
@@ -484,7 +496,7 @@ func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
 			return true
 		}
 	}
-	if writesOutside(cmd, workspace) {
+	if writesOutside(cmd, workspace) || goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd) {
 		return true
 	}
 	if !networkAllowed {

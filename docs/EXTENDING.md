@@ -80,8 +80,18 @@ A new executor should enforce the same `Policy`: working-directory confinement
 (`AllowHostFS` lifts it; the local executor no longer scans command arguments,
 the Docker executor confines the whole filesystem), network switch,
 CPU/memory/PID limits, environment allow-list. If it cannot enforce a
-policy field, it must return an error at construction rather than silently
-ignoring it.
+policy field, it must refuse or report, never ignore it silently: return an
+error at construction, or list the field in `sandbox.Unenforced`, as the plain
+local executor does for the network switch and the resource limits (a limit
+set on an agent then emits a `sandbox.unenforced` event).
+
+`sandbox.NewConfined` is the local executor with every command confined by the
+kernel (PRD-060). It starts the running program again as a helper, so a binary
+that embeds the server must call `sandbox.RunHelper(os.Args[2:])` first thing
+in `main` when `os.Args[1]` is `sandbox.HelperArg`, and pass
+`sandbox.HelperCommand()` as `server.Options.SandboxHelper`. Without that option
+a run whose settings ask for the sandbox fails. An executor whose policy should
+also bind the `read`, `write` and `edit` tools implements `sandbox.FileGuard`.
 
 ## Where the philosophy lives
 

@@ -17,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -147,6 +148,7 @@ type model struct {
 	mentionOpen    bool
 	mentionSel     int
 	knownAgents    []agentSummary
+	agentDefs      []agentdefs.Definition // agents defined in files
 	subagents      []subagentEntry
 	overlay        *overlayState // agent hub
 	hubPreferences hubPreferences
@@ -192,8 +194,15 @@ type model struct {
 	viewNotes                         []string
 	info                              *infoSheet  // /status, /usage, /goal sheet
 	mcpPanel                          *mcpSheet   // the /mcp panel
+	hooksPanel                        *hooksSheet // the /hooks panel
 	permPanel                         *permSheet  // the /permissions dialog
 	permBlocks                        []permBlock // "Recently blocked" in /permissions
+	// /rewind (PRD-059): the open preview, the prompt it last went back to,
+	// and the session files were last restored in.
+	rewindPanel *rewindSheet
+	rewound     rewindTarget
+	restoredIn  string
+
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
@@ -403,7 +412,7 @@ func (m model) Init() tea.Cmd {
 		}, stripANSI(m.opts.SessionTitle)))
 	}
 	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -612,8 +621,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mcpPanel != nil {
 			return m, m.handleMCPKey(msg)
 		}
+		if m.hooksPanel != nil {
+			return m, m.handleHooksKey(msg)
+		}
 		if m.permPanel != nil {
 			return m, m.handlePermissionsKey(msg)
+		}
+		if m.rewindPanel != nil {
+			return m, m.handleRewindKey(msg)
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -1485,6 +1500,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyMCP(msg)
 		return m, nil
 
+	case hooksLoadedMsg:
+		m.applyHooks(msg)
+		return m, nil
+
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
 			m.mcpPanel.loading = false
@@ -1519,12 +1538,31 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.statusText = msg.text
 		}
 		return m, nil
+	case rewindPreviewMsg:
+		if m.running {
+			m.sessionReply(msg.sheet.command, "Wait for the turn to finish before rewinding.", true)
+			return m, nil
+		}
+		m.rewindPanel, m.panelFocus = msg.sheet, false
+		return m, nil
+	case rewindFilesMsg:
+		m.rewindPanel = nil
+		if msg.session != "" {
+			m.restoredIn = msg.session
+		}
+		m.sessionReply(msg.command, msg.text, msg.failed)
+		return m, nil
 	case rewoundMsg:
+		m.rewindPanel = nil
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, msg.err.Error(), true)
 		case msg.prompt == "":
-			m.sessionReply(msg.command, rewindListText(msg.list), false)
+			text := rewindListText(msg.list)
+			if msg.filesNo != "" && len(msg.list) > 0 {
+				text += "\nFiles cannot be restored: " + msg.filesNo + "."
+			}
+			m.sessionReply(msg.command, text, false)
 		default:
 			if msg.fresh {
 				m.sessionID = ""
@@ -1534,7 +1572,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
 			}
-			m.sessionReply(msg.command, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.", false)
+			m.rewound = msg.target
+			if strings.HasSuffix(msg.command, " both") {
+				m.restoredIn = msg.target.session
+			}
+			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
 			m.input.SetValue(msg.prompt)
 			m.input.CursorEnd()
 		}
@@ -1637,7 +1679,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
 		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
-		m.mcpPanel != nil || m.permPanel != nil {
+		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
@@ -2032,6 +2074,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "hooks.withheld", "hook.finished":
+		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.answer += text
@@ -2284,9 +2328,15 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.mcpPanel != nil {
 		// And the /mcp panel.
 		bottom.WriteString(m.renderMCPSheet(width))
+	} else if m.hooksPanel != nil {
+		// And the /hooks panel.
+		bottom.WriteString(m.renderHooksSheet(width))
 	} else if m.permPanel != nil {
 		// And the /permissions dialog.
 		bottom.WriteString(m.renderPermissionsSheet(width))
+	} else if m.rewindPanel != nil {
+		// And the /rewind preview.
+		bottom.WriteString(m.renderRewindSheet(width))
 	} else {
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string
@@ -2710,6 +2760,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	start := time.Now()
 	var tools int
 	var names []string
+	var withheld withheldNote
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2721,6 +2772,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			return nil
 		}
+		withheld.see(opts, ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
 		}
