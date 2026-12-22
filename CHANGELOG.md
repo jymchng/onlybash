@@ -11,6 +11,8 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.142] - 2026-12-22
+
 ### Security
 
 - **A repository cannot change an MCP server you approved.** The approval went by name, so a later commit could put another command behind it, and a new repository could use a name from your user settings. It now covers the command, arguments, environment, URL, headers and the project's scripts on the command line; a changed server needs approval again and says so. Existing approvals are recorded as they are at the first start after the upgrade.
