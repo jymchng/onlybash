@@ -19,6 +19,9 @@ the GitHub release notes.
 ### Fixed
 
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
+### Security
+
+- **An approved command no longer approves what is chained to it.** An allow rule such as `Bash(git push *)` also allowed `git push o; rm -rf x` and `git push $(rm -rf x)`; a "don't ask again" answer covered everything after the first command; and `ls & rm -rf x` counted as read-only, so it ran without a prompt in manual and plan mode. Each command in a line is now checked by itself, `&` separates commands, and `*` never covers a separator or a command substitution. Separators inside quotes are text, so `git commit -m "a; b"` stays covered by `Bash(git commit *)`. Commands with a substitution or a here-document may ask where they did not before.
 
 ## [0.8.140] - 2026-12-22
 
