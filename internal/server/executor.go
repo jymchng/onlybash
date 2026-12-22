@@ -88,6 +88,7 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 			delete(e.inflight, taskID)
 			e.mu.Unlock()
 			cancel()
+			e.srv.schedules.taskEnded(task)
 		}()
 		// A turn the daemon started runs to its end first (PRD-065).
 		e.srv.turns.wait(runCtx, after)

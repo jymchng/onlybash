@@ -331,6 +331,23 @@ func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, fro
 // startMessageTurnMeta is startMessageTurn with extra task metadata (a
 // fabric request's reply address, PRD-014).
 func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text, from string, extra map[string]string) (string, error) {
+	return e.startTurnWith(ctx, r, text, from, turnStart{extra: extra})
+}
+
+// turnStart is how a turn in an existing session starts.
+type turnStart struct {
+	extra map[string]string
+	// taskID names the task; "" makes a new id.
+	taskID string
+	// admit, when set, runs under the session's gate before the task is
+	// created; its error stops the turn.
+	admit func() error
+	// edit adjusts the task before it is stored.
+	edit func(*core.Task)
+}
+
+func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from string, how turnStart) (string, error) {
+	extra := how.extra
 	if r.agentID == "" {
 		return "", fmt.Errorf("%s has no agent to run the message", r.Name)
 	}
@@ -377,11 +394,14 @@ func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text,
 		return "", err
 	}
 	t.State, t.AcceptedAt = accepted, nowPtr()
-	unlock := e.srv.turns.lock(t.SessionID)
-	err = e.srv.Store.CreateTask(ctx, t)
-	unlock()
-	if err != nil {
-		return "", fmt.Errorf("create task: %w", err)
+	if how.taskID != "" {
+		t.ID = how.taskID
+	}
+	if how.edit != nil {
+		how.edit(t)
+	}
+	if err := e.srv.turns.create(ctx, t, how.admit); err != nil {
+		return "", err
 	}
 	if err := e.Run(context.WithoutCancel(ctx), t.ID); err != nil {
 		return "", err

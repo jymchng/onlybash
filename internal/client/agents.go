@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -126,6 +127,9 @@ type RuntimeInfo struct {
 	BuildID          string `json:"build_id,omitempty"`
 	RunningTasks     int    `json:"running_tasks,omitempty"`
 	BackgroundShells int    `json:"background_shells,omitempty"`
+	// ActiveSchedules and NextScheduleAt describe its schedules (PRD-063).
+	ActiveSchedules int        `json:"active_schedules,omitempty"`
+	NextScheduleAt  *time.Time `json:"next_schedule_at,omitempty"`
 }
 
 // Handover asks the per-user daemon to exit once nothing runs, so the next

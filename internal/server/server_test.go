@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 func testConfig(t *testing.T) *config.Config {
@@ -68,5 +69,32 @@ func TestAssembleServer(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("healthz status %d", resp.StatusCode)
+	}
+}
+
+// S63-12: an active schedule keeps the daemon up; paused and ended ones do
+// not.
+func TestIdleForWithSchedules(t *testing.T) {
+	w := newWakeHarness(t, okProvider)
+	if w.srv.IdleFor() == 0 {
+		t.Fatal("idle without schedules")
+	}
+	id := w.schedule(core.ScheduleRequest{EverySeconds: 3600})
+	if d := w.srv.IdleFor(); d != 0 {
+		t.Fatalf("active: idle for %v", d)
+	}
+	if _, err := w.srv.schedules.Pause(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if w.srv.IdleFor() == 0 {
+		t.Fatal("a paused schedule keeps the daemon up")
+	}
+	s := w.get(id)
+	s.Version, s.Status = s.Version+1, core.ScheduleEnded
+	if err := w.srv.Store.UpdateSchedule(context.Background(), s, s.Version-1); err != nil {
+		t.Fatal(err)
+	}
+	if w.srv.IdleFor() == 0 {
+		t.Fatal("an ended schedule keeps the daemon up")
 	}
 }

@@ -285,6 +285,8 @@ type model struct {
 	earlier *earlierState
 	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
 	confirmRestart bool
+	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
+	confirmSchedule *core.ScheduleRequest
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -947,6 +949,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.answerRestart(text)
 			}
+			if m.confirmSchedule != nil && !m.shellMode {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.answerSchedule(text)
+			}
 			if m.flow != nil && m.flow.confirmCancel && !m.shellMode {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
@@ -1053,6 +1060,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case restartInfoMsg:
 		return m, m.applyRestartInfo(msg)
+	case scheduleMsg:
+		m.applySchedule(msg)
+		return m, nil
 	case daemonReboundMsg:
 		return m, m.applyRebound(msg)
 	case earlierLoadedMsg:

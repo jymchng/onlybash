@@ -96,6 +96,11 @@ type spawnHow struct {
 	// meta is added to the first task's metadata (a fabric request's
 	// reply address, PRD-014).
 	meta map[string]string
+	// taskID and sessionID name what is made ("" makes new ids); a schedule
+	// chose them before the start (PRD-063).
+	taskID, sessionID string
+	// edit adjusts the first task before it is stored.
+	edit func(*core.Task)
 }
 
 // spawnHere starts a background session in this daemon: for a run of its
@@ -140,13 +145,12 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		return nil, fmt.Errorf("isolation %q: use none or worktree", req.Isolation)
 	}
 
-	taskID := core.NewID(core.PrefixTask)
-	meta := map[string]string{
-		ProjectDirKey:        dir,
-		InteractiveKey:       "true",
-		SpawnedBySessionKey:  how.origin.SessionID,
-		SpawnedByTaskKey:     how.origin.TaskID,
-		SpawnedByToolCallKey: how.origin.ToolCallID,
+	taskID := firstNonEmpty(how.taskID, core.NewID(core.PrefixTask))
+	meta := map[string]string{ProjectDirKey: dir, InteractiveKey: "true"}
+	if how.origin != (core.SpawnOrigin{}) {
+		meta[SpawnedBySessionKey] = how.origin.SessionID
+		meta[SpawnedByTaskKey] = how.origin.TaskID
+		meta[SpawnedByToolCallKey] = how.origin.ToolCallID
 	}
 	if how.origin.Host != "" {
 		meta["spawned_by_host"] = how.origin.Host
@@ -171,17 +175,25 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		workspace, wtPath = w.Dir, w.Path
 	}
 
-	sessID := core.NewID(core.PrefixSession)
-	agent, err := sp.newAgent(ctx, req.Model, sessID)
+	sessID := firstNonEmpty(how.sessionID, core.NewID(core.PrefixSession))
+	name := strings.TrimSpace(req.Name)
+	var origin *core.SpawnOrigin
+	if how.origin != (core.SpawnOrigin{}) {
+		o := how.origin
+		o.At = core.Now()
+		origin = &o
+	}
+	agent, sess, err := sp.madeBefore(ctx, how.sessionID)
 	if err != nil {
 		return nil, err
 	}
-	name := strings.TrimSpace(req.Name)
-	origin := how.origin
-	origin.At = core.Now()
-	sess, err := sp.newSession(ctx, agent, workspace, name, &origin, sessID)
-	if err != nil {
-		return nil, err
+	if sess == nil {
+		if agent, err = sp.newAgent(ctx, req.Model, sessID); err != nil {
+			return nil, err
+		}
+		if sess, err = sp.newSession(ctx, agent, workspace, name, origin, sessID); err != nil {
+			return nil, err
+		}
 	}
 	exec := agent.Execution
 	exec.PermissionMode = mode
@@ -201,8 +213,11 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		return nil, err
 	}
 	t.State, t.AcceptedAt = accepted, nowPtr()
-	if err := st.CreateTask(ctx, t); err != nil {
-		return nil, fmt.Errorf("create task: %w", err)
+	if how.edit != nil {
+		how.edit(t)
+	}
+	if err := sp.exec.srv.turns.create(ctx, t, nil); err != nil {
+		return nil, err
 	}
 	if err := sp.exec.Run(context.WithoutCancel(ctx), t.ID); err != nil {
 		return nil, err
@@ -211,6 +226,26 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		SessionID: sess.ID, TaskID: t.ID, Name: name, Host: "local",
 		ProjectDir: workspace, Status: "started", Worktree: wtPath,
 	}, nil
+}
+
+// madeBefore finds the session a start that a crash cut short had already
+// made; nil when there is none.
+func (sp *spawner) madeBefore(ctx context.Context, id string) (*core.Agent, *core.Session, error) {
+	if id == "" {
+		return nil, nil, nil
+	}
+	sess, err := sp.exec.srv.Store.GetSession(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("load session %s: %w", id, err)
+	}
+	agent, err := sp.exec.srv.Store.GetAgent(ctx, sess.AgentID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load agent %s: %w", sess.AgentID, err)
+	}
+	return agent, sess, nil
 }
 
 // resolveDir is the spawned session's project folder: absolute, ~/…, or
@@ -709,10 +744,17 @@ func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *
 			r.last = ts[len(ts)-1]
 			r.agentID = r.last.AgentID
 		}
-		if _, err := e.startMessageTurn(ctx, r, notice, session.ID); err == nil {
+		// Checked again under the gate: two notices at once start one turn.
+		idle := func() error {
+			if sessionBusy(ctx, s.Store, spawnerSession.ID) {
+				return errSessionBusy
+			}
+			return nil
+		}
+		if _, err := e.startTurnWith(ctx, r, notice, session.ID, turnStart{admit: idle}); err == nil {
 			delivery = "turn"
 		} else {
-			slog.Warn("start spawner turn for notice", "spawner", spawnerSession.ID, "err", err)
+			slog.Info("start spawner turn for notice", "spawner", spawnerSession.ID, "err", err)
 			s.shells.Notify(spawnerSession.ID, notice)
 		}
 	} else {

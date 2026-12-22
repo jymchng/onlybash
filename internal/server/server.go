@@ -49,6 +49,7 @@ type Server struct {
 	inbox      *inbox           // fabric inbox consumers (PRD-014)
 	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
 	turns      *turnGates       // per-session turn gate and wakes (PRD-065)
+	schedules  *scheduler       // scheduled prompts (PRD-063); nil on a shared server
 }
 
 // Options control assembly, mainly for tests.
@@ -179,6 +180,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetModes(s.modes)
 	s.turns = newTurnGates(s, opts.clock)
 	apiSrv.SetTurnGate(s.turns)
+	if s.schedules = newScheduler(s, opts.clock); s.schedules != nil {
+		apiSrv.SetSchedules(s.schedules) // Serve starts it
+	}
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so
@@ -226,6 +230,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 // Serve runs the HTTP server on an existing listener.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.touch()
+	s.schedules.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -268,13 +273,16 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 }
 
 // IdleFor is how long the server has had no request, no running task, no wake
-// about to start and no background command somebody watches (notify_on). A connected TUI polls, so an open client keeps it from going idle.
+// about to start and no background command somebody watches (notify_on). An active schedule keeps it at 0. A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
 		return 0
 	}
 	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
 		return 0
+	}
+	if n, _ := s.schedules.Active(context.Background()); n > 0 {
+		return 0 // a timer in a daemon that exits never fires
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
 }
@@ -298,7 +306,8 @@ func (s *Server) DataDir() (string, error) {
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
-	s.turns.close() // no new turns from here on
+	s.schedules.close() // no new turns from here on
+	s.turns.close()
 	// Workflow runs are paused (daemon_stopped) before their phase tasks
 	// are cancelled, so the next start resumes them (PRD-022).
 	if s.workflows != nil {

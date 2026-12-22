@@ -32,6 +32,7 @@ var commandWords = map[string][]string{
 	"skills":    {"list", "path"},
 	"remote":    {"list", "test", "login", "add"},
 	"daemon":    {"ensure", "key"},
+	"schedule":  {"add", "list", "show", "pause", "resume", "run", "rm"},
 	"goal-max":  {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "logs"},
 	"goal-flow": {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "logs"},
 }

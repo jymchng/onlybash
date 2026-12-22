@@ -8,6 +8,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -98,9 +99,29 @@ func (t *turnGates) lock(sessionID string) func() {
 	return g.mu.Unlock
 }
 
+// create stores task under its session's gate, if admit (nil for always) lets
+// it.
+func (t *turnGates) create(ctx context.Context, task *core.Task, admit func() error) error {
+	defer t.lock(task.SessionID)()
+	if admit != nil {
+		if err := admit(); err != nil {
+			return err
+		}
+	}
+	if err := t.srv.Store.CreateTask(ctx, task); err != nil {
+		return fmt.Errorf("create task: %w", err)
+	}
+	if daemonTurn(task) {
+		t.link(task.SessionID, task)
+	}
+	return nil
+}
+
 // daemonTurn reports whether the daemon started the task by itself, so later
 // turns of the session wait for it.
-func daemonTurn(task *core.Task) bool { return task.Metadata[core.MetaWake] != "" }
+func daemonTurn(task *core.Task) bool {
+	return task.Metadata[core.MetaWake] != "" || task.Metadata[core.MetaSchedule] != ""
+}
 
 // link makes task the turn later ones wait for. The gate is held, or nobody
 // else knows the session yet.
@@ -323,7 +344,8 @@ func (t *turnGates) idle(ctx context.Context, sessionID string) ([]*core.Task, b
 	return tasks, true, nil
 }
 
-// clientTask is the newest task a client submitted: not a wake, a message
+// clientTask is the newest task a client submitted: not a wake, a schedule's
+// run, a message
 // from another agent, or a workflow's phase.
 func clientTask(tasks []*core.Task) *core.Task {
 	for i := len(tasks) - 1; i >= 0; i-- {
@@ -443,6 +465,7 @@ func wakeTask(last *core.Task, kind string) (*core.Task, error) {
 // the notice, is returned.
 func (t *turnGates) Submit(ctx context.Context, task *core.Task, create func() (*core.Task, error)) (*core.Task, error) {
 	delete(task.Metadata, core.MetaWake)
+	delete(task.Metadata, core.MetaSchedule)
 	if task.SessionID == "" {
 		return create()
 	}

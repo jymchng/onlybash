@@ -18,6 +18,7 @@ const (
 	PrefixEvent       = "evt_"
 	PrefixWorkflowRun = "wfr_"
 	PrefixGoal        = "gol_"
+	PrefixSchedule    = "sch_"
 )
 
 // NewID returns a prefixed, lexicographically sortable random identifier.

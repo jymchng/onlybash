@@ -38,6 +38,8 @@ type Memory struct {
 	approvals       map[string]*core.Approval
 	idempotency     map[string]time.Time
 	workflowRuns    map[string]*core.WorkflowRun
+	schedules       map[string]*core.Schedule
+	scheduleDeletes int64 // so that a deletion is always saved
 
 	closed bool
 
@@ -127,9 +129,6 @@ func (m *Memory) initLocked() {
 	}
 	if m.sessionsByAgent == nil {
 		m.sessionsByAgent = make(map[string]map[string]bool)
-	}
-	if m.encodeCache == nil {
-		m.encodeCache = make(map[encKey]json.RawMessage)
 	}
 	if m.eventWait == nil {
 		m.eventWait = make(chan struct{})

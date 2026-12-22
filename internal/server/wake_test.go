@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -47,6 +48,12 @@ type wakeHarness struct {
 
 func newWakeHarness(t *testing.T, fn func(ctx context.Context, req model.Request) (*model.Response, error)) *wakeHarness {
 	t.Helper()
+	return newHarnessWith(t, fn, Options{})
+}
+
+// newHarnessWith is newWakeHarness with a store or state file of the test's.
+func newHarnessWith(t *testing.T, fn func(ctx context.Context, req model.Request) (*model.Response, error), opts Options) *wakeHarness {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
@@ -54,7 +61,11 @@ func newWakeHarness(t *testing.T, fn func(ctx context.Context, req model.Request
 	c := newFakeClock()
 	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "machine-test", DataDir: t.TempDir(), Transport: "memory",
 		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}
-	srv, err := New(context.Background(), cfg, Options{Version: "test", Provider: &fnProvider{fn}, LocalProjects: true, clock: c})
+	if opts.StatePath != "" {
+		cfg.DataDir = filepath.Dir(opts.StatePath)
+	}
+	opts.Version, opts.Provider, opts.LocalProjects, opts.clock = "test", &fnProvider{fn}, true, c
+	srv, err := New(context.Background(), cfg, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +74,7 @@ func newWakeHarness(t *testing.T, fn func(ctx context.Context, req model.Request
 	exec := core.DefaultExecutionConfig()
 	agent := &core.Agent{ID: "agt_test", Name: "t", Model: "fake-1", Provider: "fake", Runtime: core.RuntimeFreehand,
 		Execution: exec, Sandbox: core.SandboxConfig{Executor: "local"}, Version: 1, CreatedAt: now, UpdatedAt: now}
-	if err := srv.Store.CreateAgent(context.Background(), agent); err != nil {
+	if err := srv.Store.CreateAgent(context.Background(), agent); err != nil && !errors.Is(err, store.ErrConflict) {
 		t.Fatal(err)
 	}
 	return &wakeHarness{t: t, srv: srv, clock: c, agent: agent, h: srv.Handler()}

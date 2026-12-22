@@ -68,9 +68,11 @@ type Notification struct {
 	TaskID    string `json:"task_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
 	AgentID   string `json:"agent_id,omitempty"`
-	State     string `json:"state,omitempty"`
-	Seq       int64  `json:"seq,omitempty"`
-	At        string `json:"at,omitempty"`
+	// ScheduleID names the schedule of schedule.changed (PRD-063).
+	ScheduleID string `json:"schedule_id,omitempty"`
+	State      string `json:"state,omitempty"`
+	Seq        int64  `json:"seq,omitempty"`
+	At         string `json:"at,omitempty"`
 }
 
 // NotificationStream is a live stream of change notifications.
