@@ -45,6 +45,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- **A conversation survives a reply without text.** With the Anthropic format, a turn that ended without text (common while a background agent works) was sent back as a blank text block, and every later request of the session was refused.
 - **Models that refuse a temperature work.** Every request carried one, so a model that does not take the parameter failed on its first turn with "Unsupported parameters: temperature". Such a request is sent again without it, and later ones leave it out.
 - **Limits the local executor ignores are now visible** (PRD-060): an agent with `cpu_limit`, `memory_limit` or `pids_limit` on the local executor gets `warnings` in the API's answer and one `sandbox.unenforced` event per task; `onlybash config`, `onlybash doctor` and the settings sheet say `Sandbox: off` and `Network: not restricted (local executor)`. The sheet used to show the network as `on` when unset.
 - `sandboxNetwork: true` now also lifts auto mode's check for network commands such as `curl`, which read only the agent's own flag (PRD-060).
