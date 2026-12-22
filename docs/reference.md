@@ -13,7 +13,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash -p [prompt]` | Print the response and exit; piped stdin is added to the prompt (if nothing arrives in 3 s, a warning is printed and the prompt runs without it, as in Claude Code) | [README](../README.md#quick-start) |
 | `onlybash --bg [-n name] [prompt]` | Start a session in the background | [tui.md](tui.md) |
 | `onlybash --goal-max "<intent>" [-p\|--bg]` | Start a goal-max run: in the TUI, to the end without it (`-p`), or in the background (`--bg`) | [tui.md](tui.md#goal-max-goal-max) |
-| `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |
+| `onlybash goal-max list\|show\|goals\|pause\|resume\|cancel\|add\|skip\|postpone\|delete\|first\|check\|logs` | Goal-max runs without the TUI (`goal-flow` too); below | [tui.md](tui.md#goal-max-goal-max) |
 | `onlybash --continue` / `-c` | Continue the latest conversation in this folder | [tui.md](tui.md) |
 | `onlybash --resume [session]` / `-r` | Pick a conversation, or resume one by id or title | [tui.md](tui.md) |
 | `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder; Ctrl+Z detaches | [tui.md](tui.md) |
@@ -51,7 +51,7 @@ Global flags: `--server URL`, `--token TOKEN`, `--json`.
 
 `onlybash --goal-max "<intent>"` (or `--goal-flow`) starts a goal-max run.
 `--goal-max-goals FILE` starts from a goal list (one goal per line, blank
-lines and `#` comments skipped) at implement; `--skip-clarify` starts at
+lines and `#` comments skipped; or a Markdown task list, below) at implement; `--skip-clarify` starts at
 decide goals. A prompt argument beside `--goal-max` is a usage error.
 
 - In the TUI (no `-p`/`--bg`): the run starts as the terminal opens.
@@ -74,7 +74,40 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
 | `onlybash goal-max pause\|resume\|cancel RUN_ID` | Steer the run |
 | `onlybash goal-max add RUN_ID [--at N] TEXT` | Add a goal, at position N |
 | `onlybash goal-max skip\|postpone\|delete\|first RUN_ID N [--reason TEXT]` | Change goal N; `first` brings it forward |
+| `onlybash goal-max check RUN_ID N [--timeout SECONDS] -- COMMAND` | Goal N is verified only if COMMAND exits 0; `check RUN_ID N --clear` removes the check |
 | `onlybash goal-max logs RUN_ID [-f]` | The run's events; `-f` follows until it ends |
+
+**Checks.** `goal-max check wfr_… 3 -- go test ./internal/api` says what
+"done" means for goal 3 in a form OnlyBash can test. One argument after `--`
+is the command as it is (`-- 'make && make test'`); several are quoted and
+joined. The model cannot change or remove it with its goal tools, and its
+"satisfied" does not count: exit 0 verifies the goal, any other exit code
+sends it back to implementing with the end of the output. A command that
+cannot be run (exit 126 or 127, a timeout, a refused permission) gives no
+verdict. After 5 failures in a row (`goalFlow.maxPhaseAttempts`), or 3 times
+not run, you are asked what to do; correct the check first if it is wrong.
+
+- A check has the power of a `bash` command in the session: the same rules,
+  permission mode, prompts and sandbox. With nobody to answer a prompt it is
+  refused, so allow it with a rule for `-p` runs.
+- It may run more than once (a daemon restart, a resumed run), so it should
+  be safe to repeat.
+- It proves that the command passes, not that the goal is right: the agent
+  can edit the tests the command runs, and it can skip or delete the goal
+  (the receipt then says `had_person_check`).
+- In auto mode the agent's own `goal-max check` commands are refused. An
+  agent whose shell can reach the daemon in bypass mode is not held back by
+  this; use a sandbox without that access when it matters.
+- An older OnlyBash ignores checks and drops them when it next saves the run.
+
+**Markdown task lists.** A `--goal-max-goals` file with a line such as
+`- [ ] text` outside a code fence is read as a task list: each open item is a
+goal, finished items (`- [x]`) are skipped, open items and text indented
+under an open item join its goal, and an open item under a finished one is
+its own goal. An item ending in ``(check: `make test`)`` has that check.
+Headings, prose and code fences are ignored. The start prints what was
+imported and every check command on stderr. **Read a file from someone else
+before you start it:** its commands run without a prompt in auto mode.
 
 `onlybash agents --json` adds `goal_max` (`implement 3/7`, `paused`, `done`)
 for a session with a run.

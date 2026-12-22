@@ -254,8 +254,10 @@ A run's own events are served by `GET /v1/workflow-runs/{id}/events`
 | `workflow.saved` | — |
 | `workflow.completed` | `summary`, `files`, goal counts by status, `phase_tasks` |
 | `workflow.failed` | `fail_reason`, `reason`, goal counts, `phase_tasks` |
-| `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation |
+| `goal.list_initialized` / `goal.list_mutated` / `goal.plan_mutated` | `revision`, `operation`, `goal_id`, `source`, `goal_count`; `goals` on initialisation; `check` for operation `check_set`; `had_person_check` when a goal is skipped or deleted with the person's check not passed |
 | `goal.control_requested` | `operation`, `goal_id`, `reason` (applied at the boundary) |
+| `goal.check_started` | `goal_id`, `index`, `source` (`person`/`model`), `command`, `timeout_seconds` |
+| `goal.check_finished` | `goal_id`, `index`, `source`, `command`, `outcome` (`passed`/`failed`/`not_run`), `exit_code`, `duration_ms`, `output_tail`, `reason`. A check that was stopped or went stale has no finish event |
 | `goal.verified` | `revision`, `goal_id`, `index`, `goal_count`, `attempts`, `evidence`, `text` |
 
 `workflow.phase` carries `attempt_limit`: settings

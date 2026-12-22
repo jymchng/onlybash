@@ -84,7 +84,8 @@ limits.
 | goal-max contract | `internal/workflow/goalflow/prompts.go` (`Contract`) | the stable part of every goal-max phase prompt (first, for prompt caching): phases move only on their tool, ask rather than guess, goal-list policy |
 | goal-max phases | `internal/workflow/goalflow/prompts.go` (`phasePrompt`, `reminder`) | each phase's `[goal-flow phase: <state>]` part (what it delivers, never how) and the retry reminders: "Continue the work…" after a working attempt, "You have not called …" after an idle one |
 | goal-max give-up question | `internal/workflow/goalflow/flow.go` (`giveUp`) | "goal-max: <phase> phase ended N times without calling <tool>() (goals: …). What should it do?" with Keep trying, Skip this goal (goal phases only) and Stop and save the run |
-| goal-max tools | `internal/workflow/goalflow/tools.go` | `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`, `append_goal`, `insert_goal`, `list_goals`, `postpone_goal`, `skip_goal`, `bring_forward_goal`, `delete_goal` (only during a goal-max run) |
+| goal-max tools | `internal/workflow/goalflow/tools.go` | `complete_clarification`, `finalize_goals`, `goal_implemented`, `verify_goal`, `complete_workflow`, `append_goal`, `insert_goal`, `list_goals`, `postpone_goal`, `skip_goal`, `bring_forward_goal`, `delete_goal` (only during a goal-max run). `finalize_goals` items, `append_goal` and `insert_goal` take an optional `check`: "Optional shell command that exits 0 when the goal is met." |
+| goal-max check line | `internal/workflow/goalflow/checks.go` (`checkLine`) | "Check (person): <command>" after the goal in the implement and verify openings, only for a goal with a check |
 
 ## Seeing the prompt
 

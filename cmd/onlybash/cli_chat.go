@@ -163,6 +163,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if gerr != nil {
 		return usageError(stderr, "%v", gerr)
 	}
+	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
 		out, ok := stdout.(*os.File)
 		printResult = printResult || !ok || !terminalFile(out)
