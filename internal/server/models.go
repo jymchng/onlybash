@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // modelCatalogTTL bounds how long a provider's live model list is reused.
@@ -163,8 +164,8 @@ func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderCo
 }
 
 // pricing is a model's price: settings (modelPricing) first, then what the
-// provider's /models list publishes. Unknown prices are zero: spend is not
-// counted and the TUI shows none.
+// provider's /models list publishes. Unknown prices are zero and not Known:
+// spend is not counted and the TUI shows none.
 func (p *providerSet) pricing(ctx context.Context, provider, modelID string) model.Pricing {
 	cfg := p.srv.Config
 	if cfg == nil {
@@ -271,6 +272,32 @@ func (s *Server) pricingFor(ctx context.Context, provider, modelID string) model
 		return pr
 	}
 	return s.providers.pricing(ctx, provider, modelID)
+}
+
+// pricesOf is Config.PricingFor for a run on provider.
+func (s *Server) pricesOf(ctx context.Context, provider string) func(string) model.Pricing {
+	return func(modelID string) model.Pricing { return s.pricingFor(ctx, provider, modelID) }
+}
+
+// pricedCall makes model calls outside a run. cost is what they have cost so
+// far, nil when the model's price is not known.
+func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, modelID string) (complete runtime.CompleteFunc, cost func() *float64) {
+	price := s.pricingFor(ctx, provider, modelID)
+	var usd float64
+	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
+		sentAt := time.Now()
+		resp, err := p.Complete(ctx, req)
+		if err == nil && resp != nil {
+			usd += model.UsageCost(resp.Usage, price.At(sentAt))
+		}
+		return resp, err
+	}
+	return complete, func() *float64 {
+		if !price.HasPrice() {
+			return nil
+		}
+		return &usd
+	}
 }
 
 // allowedModels keeps the models settings' availableModels allows (Claude

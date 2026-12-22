@@ -38,6 +38,8 @@ type Memory struct {
 	approvals       map[string]*core.Approval
 	idempotency     map[string]time.Time
 	workflowRuns    map[string]*core.WorkflowRun
+	schedules       map[string]*core.Schedule
+	scheduleDeletes int64 // so that a deletion is always saved
 
 	closed bool
 
@@ -127,9 +129,6 @@ func (m *Memory) initLocked() {
 	}
 	if m.sessionsByAgent == nil {
 		m.sessionsByAgent = make(map[string]map[string]bool)
-	}
-	if m.encodeCache == nil {
-		m.encodeCache = make(map[encKey]json.RawMessage)
 	}
 	if m.eventWait == nil {
 		m.eventWait = make(chan struct{})
@@ -1114,6 +1113,21 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 		out = append(out, cloneEvent(e))
 	}
 	return out, nil
+}
+
+// SessionEvents implements SessionEventStore over the per-session logs.
+func (m *Memory) SessionEvents(ctx context.Context, sessionID string) ([]*core.Event, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	if m.logs == nil {
+		return nil, false, nil
+	}
+	events, err := m.logs.Load(sessionID)
+	if err != nil {
+		return nil, true, err
+	}
+	return events, true, nil
 }
 
 // PutArtifact stores or replaces an artifact reference by ID.

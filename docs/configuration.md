@@ -11,6 +11,7 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
 | `sessions/` | Session workspaces (the default `dataDir`). |
+| `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
 The design follows Claude Code's `~/.claude` (settings hierarchy, `env`,
 `apiKeyHelper`, `permissions`, managed settings, a lock-file-discovered
@@ -44,12 +45,11 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `/Library/Application Support/OnlyBash/managed-settings.json` (macOS),
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
-3. `./.onlybash/settings.local.json`: personal project settings (do not commit).
+3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
+   when git tracks this file it counts as a committed one).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
-   OnlyBash does not ask whether you trust a folder, so for permissions a
-   committed project file only narrows: its `deny` and `ask` rules apply;
-   its `allow` rules, `defaultMode` and `additionalDirectories` are ignored.
-   Put those in `settings.local.json` or your user settings.
+   OnlyBash does not ask whether you trust a folder, so a committed project
+   file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
 5. `~/.onlybash/settings.json`: user settings.
 6. **Built-in provider definitions**:
@@ -65,6 +65,31 @@ unknown key is rejected with the file's name, so typos do not pass silently.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
+### What a committed file may set
+
+Anyone who can push to a repository can write its `.onlybash/settings.json`,
+so OnlyBash takes only these keys from it. The rest are dropped with a warning
+that names them, and the run goes on. Put them in `settings.local.json` or
+your user settings instead.
+
+| Key | From a committed file |
+| --- | --- |
+| `provider`, `model`, `goalFlow` | Applies. The provider must be built in or defined in your own settings; otherwise yours stays, with your model. |
+| `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
+| `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
+| `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. |
+| `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
+| `mcpServers`, `hooks` | Wait for your approval. |
+| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
+
+`settings.local.json` is yours, and applies in full, when the folder is not
+under version control or git lists the file as untracked. When git tracks it,
+is missing or fails, or the folder is under another version control system,
+the file is treated as committed. `git rm --cached .onlybash/settings.local.json`
+makes a tracked one yours. A folder unpacked from an archive has no such
+record: look at its `.onlybash` before you start OnlyBash there.
+
 ```jsonc
 {
   "provider": "anthropic",            // the active provider (a key of "providers" or an alias)
@@ -72,6 +97,7 @@ a provider and in `permissions`: it is ignored.
                                       // first model from <baseUrl>/models (nothing is built in)
   "availableModels": [],              // limit /model to these ids ("prefix*" allowed)
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
+  "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
   "permissions": {                    // Claude Code's block (see "Permissions")
     "defaultMode": "auto",
@@ -99,13 +125,23 @@ a provider and in `permissions`: it is ignored.
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
   "autoCompact": true,                // summarise the conversation when it gets large
   "autoCompactTokens": 400000,        // context size that triggers it
+  "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
+  "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
+  "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
+  "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
+  "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
+  "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
+  "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
+  "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
@@ -113,14 +149,16 @@ a provider and in `permissions`: it is ignored.
     "box": {"url": "https://box:8443", "tokenEnv": "BOX_TOKEN", "allowSpawn": true, "maxSessions": 3}
   },
   "mcpServers": {                     // MCP servers (see docs/skills-and-mcp.md)
-    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."] }
+    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
+               "toolLoading": "on-demand" }   // eager (default) | on-demand: send only tool names until one is used
   },
   "enabledMcpjsonServers": ["db"],    // approve project (.mcp.json) servers by name
   "enableAllProjectMcpServers": false,
   "dataDir": "~/.onlybash",
   "executor": "local",                // local | docker | none
   "sandboxImage": "python:3.12-slim",
-  "sandboxNetwork": false,
+  "sandboxNetwork": false,            // network for Docker and sandboxed commands
+  "sandbox": {"mode": "off"},         // user/managed settings only: off | read-only | workspace-write (see "Command sandbox")
   "transport": "memory",              // memory | nats
   "natsUrl": "nats://127.0.0.1:4222",
   "dbUrl": "",                        // PostgreSQL DSN; empty = in memory
@@ -191,7 +229,7 @@ provider lists. Every built-in provider discovers its models.
 ### Add a provider
 
 1. **Write the entry** in `~/.onlybash/settings.json` (or the project's
-   `.onlybash/settings.json`). `onlybash config init` gives you three to
+   `.onlybash/settings.local.json`; not the committed file). `onlybash config init` gives you three to
    copy. For an OpenAI-compatible API (any `/v1/chat/completions` server:
    LiteLLM, Portkey, vLLM, a company gateway):
 
@@ -282,6 +320,7 @@ Override or remove a built-in with the same keys:
 | `models` | Models `/model` offers when discovery is off. |
 | `modelPricing` | Prices for this provider's models (see below). |
 | `promptCache` | `auto` \| `cache_control` \| `key` \| `off` (see "Prompt caching"). |
+| `reasoning` | Whether the model's reasoning is kept and sent back, and which effort levels pass unchanged (see "Reasoning"). |
 | `aliases` | Other names that select the provider. |
 | `local` | A server on this machine; `/model` shows "not running" when it does not answer. |
 | `hidden` / `disabled` | Leave out of listings / remove entirely. |
@@ -293,6 +332,35 @@ Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Reasoning
+
+Some providers need what the model thought before each reply back in the next
+request. A provider's `reasoning` block says so; without it nothing is kept
+and requests carry no reasoning:
+
+```json
+{"providers": {"my-deepseek-gateway": {
+  "reasoning": {
+    "replay": "reasoning_content",
+    "efforts": ["low", "high", "max"],
+    "off": {"thinking": {"type": "disabled"}}
+  }
+}}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
+| `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
+
+The built-in `deepseek` provider has the block above. Every other provider
+starts with none, `anthropic` included. Settings files merge the block field by
+field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+
+The reasoning is stored with its reply in the session's `transcript.json` and
+goes only to the provider that wrote it. It counts as context (`/context`).
 
 ### Session id headers
 
@@ -328,10 +396,44 @@ one in this order:
     "my-model": { "input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75 } } }
 ```
 
-Values are USD per million tokens; `cacheRead` and `cacheWrite` default to
-`input`. With no price, the summary line leaves the cost out and the
+Values are USD per million tokens. Without them, `cacheRead` costs what
+`input` does and `cacheWrite` 1.25 times that. A price of 0 is a price (a
+local model). With none, the summary line leaves the cost out and the
 session sheet says "unknown". Budgets in dollars (`max_budget_usd`) only
-bind when a price is known.
+bind when a price is known: a run with such a budget and no price goes
+ahead, and says once that its spend is not measured.
+
+A run's cost counts every model call made for it: its turns, compactions and
+`web_fetch` answers, each at the price of the model that wrote the reply (a
+`--fallback-model` has its own). `/compact` and goal checks run between
+turns; the TUI adds them to the session's cost.
+
+Some providers charge more at some hours. `peak` holds those rates; one left
+out keeps the normal rate. The ids and numbers below are placeholders: copy
+the current ones from your provider's pricing page.
+
+```json
+{ "modelPricing": {
+    "MODEL-ID": {
+      "input": 0.66, "output": 1.98, "cacheRead": 0.022,
+      "peak": {
+        "input": 1.32, "output": 3.96, "cacheRead": 0.044,
+        "tz": "UTC",
+        "windows": [
+          { "days": "mon-fri", "from": "01:00", "to": "04:00" },
+          { "days": "mon-fri", "from": "06:00", "to": "10:00" } ],
+        "holidays": ["2027-01-01"] } } } }
+```
+
+- `days` is a day, a range or a comma list (`mon`, `mon-fri`, `sat,sun`);
+  without it the window applies every day.
+- `from` is inclusive and `to` exclusive, both `HH:MM`; `to` may be `24:00`.
+  A window may not cross midnight: write two.
+- `tz` is `UTC` (default) or a fixed offset such as `+08:00`.
+- `holidays` are dates in `tz` without a peak.
+
+A request is priced by the time it was sent. `onlybash config check` reports
+an entry that is not valid; until it is fixed the model has no known price.
 
 ### Limiting the models: `availableModels`
 
@@ -575,6 +677,38 @@ More specific instruction files have priority when space is limited. Each
 instruction file contributes up to 16 KiB, and all memory together
 contributes up to 48 KiB, subject to the runtime's input budget.
 
+### Scoped instructions
+
+Instruction files that concern only part of a project are not loaded. The
+system prompt lists them, one line each, and the model reads the ones it
+needs with `bash`:
+
+| Files | Paths shown |
+| --- | --- |
+| `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md`, from the checkout root through the starting directory | `paths` in the file's frontmatter, else the folder that holds the rules folder |
+
+```markdown
+---
+description: Writing SQL migrations
+paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
+---
+```
+
+Without a `description` the first heading is shown, else the first line.
+OnlyBash shows `paths` and does not match them. **Unlike Claude Code**, it
+does not load a rule without `paths` at the start, or one whose paths a
+command touches: put what every task needs in `AGENTS.md`.
+
+Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
+and folders whose name starts with a dot, are left out. The list takes at
+most 4 KiB, and at most an eighth of the memory limit; its last line then
+says how many files are missing and how to find them. A new file shows from
+the next task. Set `instructionIndex: false` in any settings file to turn the
+list off. A project without such files has the same prompt as before.
+
+### Learned notes
+
 The model can use `auto_memory` to read or save up to 8 KiB of Markdown
 for future sessions. Notes live under
 `$ONLYBASH_HOME/projects/<project-path-hash>/memory/MEMORY.md`, with one
@@ -582,7 +716,8 @@ document per checkout. A save is a permission-checked replacement using the
 version returned by a read. The model decides when a durable preference,
 project fact, or recurring pitfall is worth saving.
 
-In `onlybash chat`, `/memory` lists the active files and opens the selected
+In `onlybash chat`, `/memory` lists the active files, then the scoped ones
+under **Indexed (read on demand)**, and opens the selected
 file in `$VISUAL`, `$EDITOR`, or the system fallback (`vi` or Notepad).
 Press Tab to focus **Auto-memory** and Space to toggle it. This writes `autoMemoryEnabled` in the current folder's
 `.onlybash/settings.local.json`. Set `autoMemoryEnabled: false` in settings
@@ -590,6 +725,48 @@ or set `ONLYBASH_DISABLE_AUTO_MEMORY=1` to disable learned notes. User or
 managed settings can set `autoMemoryDirectory` to an absolute parent
 directory for the per-project folders. Instruction and setting changes take
 effect on the next task. Saved notes are visible at the next model call.
+
+## File snapshots
+
+Before and after each of your turns, OnlyBash records the project's files, so
+`/rewind n files`, `/rewind n both` and `/rewind undo` can put them back
+however they were changed, `bash` included. The setting is `fileSnapshots`
+(default `true`; Claude Code's `fileCheckpointingEnabled` is read as it, and
+`ONLYBASH_DISABLE_FILE_CHECKPOINTING=1` turns it off). A project's own
+settings files count, so a repository can opt out.
+
+- **Your repository is only read.** Snapshots live in a separate git
+  repository, `snapshots/<id>.git` in the data directory. Your `.git` is never
+  written and your hooks, filters and git config never run.
+- **Only files the rewound turns changed are touched.** A file that also
+  changed afterwards, between those turns, or while another conversation
+  worked in the project is a conflict: it stays as it is unless you choose to
+  replace it. What is replaced is saved first, and `/rewind undo` brings it
+  back. If it cannot be saved, nothing is restored.
+- **A change you make while a turn runs looks like the agent's.** It is
+  listed in the preview, and `/rewind undo` brings it back.
+- **Not covered:** files git ignores (`.gitignore`, `.git/info/exclude`, your
+  `core.excludesFile`), nested repositories and submodules, files over 10 MB,
+  files that cannot be read, permissions other than the executable bit,
+  hard links, empty folders, and anything outside the project folder. It is
+  not a backup.
+- **No snapshot is taken** without git, for `/`, your home folder or a folder
+  that contains the data directory, for a project of more than 100,000 files,
+  and when more than 10,000 files or 100 MB changed at once (a first snapshot
+  of a folder without git counts all of its files). One that takes longer than
+  5 s turns snapshots of that project off until the daemon restarts. The turn
+  always goes on, and `/rewind` gives the reason.
+- **They hold copies of your files**, untracked ones that are not ignored
+  included, such as a forgotten `.env`. The folder is private to you.
+  Deleting a session drops its snapshots; their contents leave the disk with
+  the store when it was the project's last session, else at the next clean-up
+  while the daemon is idle.
+- The newest 100 turns of a session are kept, and a project's store is held
+  under 1 GB by dropping the oldest turns.
+
+Unchanged files are borrowed from your repository's object store instead of
+copied. If you rewrite history and run `git gc --prune=now`, the old content
+of such a file can be gone; `/rewind` then says so and leaves the file.
 
 ## Context: output cap, prompt caching, compaction
 
@@ -642,6 +819,25 @@ work as there: `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT` (no compaction,
 `/compact` included), `ONLYBASH_AUTO_COMPACT_WINDOW` and
 `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`. A request a provider rejects as too
 long is compacted and retried either way.
+
+With `"compactMethod": "warm"` (or `ONLYBASH_COMPACT_METHOD=warm`; default
+`text`), automatic compaction sends the conversation exactly as the next turn
+would and asks for the summary at its end, so a provider with a prompt cache
+bills most of it as cached input. Tools the model calls in that reply do not
+run. The usual request, the conversation as clipped text, is used for
+`/compact`, for a request that was too long, when caching is off, when the
+last reply is older than the cache (5 minutes, or 1 hour with a longer
+`promptCacheTTL`) or came from another model, and when the warm request
+fails; both attempts are then paid for.
+
+`"compactKeepTokens": 20000` (or `ONLYBASH_COMPACT_KEEP_TOKENS`; default `0`)
+keeps about that much of the newest conversation word for word after the
+summary, at most half of `autoCompactTokens`. A tool result is only kept with
+its call. A request that was too long keeps nothing.
+
+A summary that would not make the conversation smaller is refused and the
+conversation stays as it is. After a failed automatic compaction the run tries
+again once the context has grown by a tenth of `autoCompactTokens`.
 
 ## Limits: execution, workflow and safety bounds
 
@@ -774,7 +970,13 @@ The `permissions` block is Claude Code's:
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
   (`*.host` for subdomains); `WebSearch`; `mcp__server`,
   `mcp__server__tool`. A compound command (`a && b`) is allowed only when
-  every part is allowed or read-only, and denied when any part is denied.
+  every part is allowed or read-only, and denied when any part is denied:
+  `Bash(git push *)` does not cover `git push o; rm -rf x`,
+  `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
+  quotes are text. A rule without `*` covers exactly the command it spells
+  out. "Don't ask again" answers work the same way.
+  `BashUnsandboxed(cmd)` is about commands outside the
+  [command sandbox](#leaving-the-sandbox) only.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -785,6 +987,105 @@ The `permissions` block is Claude Code's:
   settings to enforce them.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+## Command sandbox
+
+On Linux (amd64, arm64) the kernel can limit what each command of the `local`
+executor writes and reaches (PRD-060). It is off by default.
+
+```jsonc
+"sandbox": {
+  "mode": "workspace-write",          // off | read-only | workspace-write
+  "backend": "auto",                  // auto | landlock
+  "protectGit": "hooks",              // hooks | all
+  "allowUnsandboxed": true,           // may the agent ask to run one command outside?
+  "autoAllow": false,                 // run commands that stay inside without asking
+  "filesystem": {                     // absolute paths or ~/…, no patterns
+    "allowWrite": ["~/.cache/go-build", "~/go/pkg/mod"],
+    "denyWrite": [],
+    "denyRead": ["~/.ssh"]
+  }
+}
+```
+
+| Path | `read-only` | `workspace-write` |
+| --- | --- | --- |
+| Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
+| `/tmp`, `$TMPDIR` if the agent passes it on, `/dev/null` and similar | write | write |
+| `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
+| `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
+| Everything else | read | read |
+
+* The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
+  created empty when missing, because a missing path cannot be protected.
+* **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
+  on. Off means none at all, including localhost. On hides the Unix sockets
+  that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
+* **Fail closed.** Each new policy is tried first. If it cannot be enforced, or
+  the setting is not valid, the task fails with the reason and no command runs.
+  So does a task whose agent sets `cpu_limit`, `memory_limit` or `pids_limit`.
+* **Who can set it.** User and managed settings only. A project's `sandbox` is
+  not used (`onlybash config` says so), and a project
+  cannot turn the network on. A user can make a managed sandbox stricter, not
+  looser; a managed `allowWrite` replaces the user's.
+* **Where it applies.** Local runs and their subagents, in every permission
+  mode, bypass included. The `read`, `write` and `edit` tools follow the same
+  rules. Docker, MCP servers and commands you type yourself are not affected.
+* Claude Code's `sandbox` object has no `mode`, so it is ignored as before.
+* Changes apply to the next turn; run `onlybash restart` after changing
+  `sandboxNetwork`.
+* `"backend": "landlock"` is for systems without unprivileged user namespaces.
+  It does **not** protect `.git` and `.onlybash`, and refuses `protectGit:
+  "all"`, `denyWrite`, `denyRead` and network on. It is never chosen for you.
+
+Expect some friction: build caches need `allowWrite`; `git config` and `git push
+-u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
+add` and `git commit`; a workspace that is a subfolder of a repository cannot
+commit; symbolic links inside a writable folder cannot be used as rule paths.
+
+```sh
+onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
+onlybash sandbox --mode read-only -- make
+onlybash doctor                             # backend, Landlock ABI and whether it works
+```
+
+### Leaving the sandbox
+
+While the sandbox is on, the agent can ask to run one command outside it, with
+a one-sentence reason (PRD-061). You see the command and the agent's words, and
+answer `Yes, this once` or `No`. The answer covers that one call: the same
+command asks again, and subagents and goal checks do not inherit it.
+
+| Mode | A command outside the sandbox |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto` | asks you; with nobody to ask (`-p`) refused |
+| `bypassPermissions`, `dontAsk` | refused without asking |
+| `plan` | refused |
+
+* API tasks with an approval queue put the request there; `approval_policy:
+  "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
+* **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
+  in every mode but plan. It covers one simple command: anything with
+  `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
+  (a newline anywhere) asks instead. It counts in your own settings, managed
+  settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
+  "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
+  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
+* **What you approve** runs with all your rights, and may run files that a
+  sandboxed command wrote before: `make install` runs the workspace's Makefile.
+* `"allowUnsandboxed": false` removes the choice; a managed `false` is final.
+
+`"autoAllow": true` drops prompts for commands that stay inside. `manual` and
+`acceptEdits` run them, except destructive ones (`rm -rf` …), which still ask;
+`auto` no longer refuses writes outside and network use by their text, since the
+kernel stops them; `plan` runs any command in a read-only sandbox without
+network. `ask` and `deny` rules still apply and `dontAsk` is unchanged. It is
+ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with it.
+
+A command that fails in the sandbox tells the agent so:
+`"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
+`likely_denied` is a guess from the error text.
 
 ## Claude Code parity
 
@@ -797,14 +1098,93 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
+| `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
 
-The rest belong to Claude Code features OnlyBash does not have (hooks,
-status line, themes, plugins, OpenTelemetry, cloud and claude.ai options…).
+The rest belong to Claude Code features OnlyBash does not have
+(OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
 
+
+## Hooks
+
+A hook is a shell command OnlyBash runs at a point in a turn; it can refuse,
+allow or change what happens. The `hooks` block is Claude Code's:
+
+```jsonc
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash",
+        "hooks": [ { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/check.sh",
+                     "if": "Bash(git push *)", "timeout": 30, "onFailure": "block" } ] }
+    ]
+  }
+}
+```
+
+| Event | When | What exit 2 (or `"decision": "block"`) does |
+| --- | --- | --- |
+| `PreToolUse` | before a tool call | refuses the call; stderr is the reason |
+| `PermissionRequest` | before a permission prompt, also in `-p` | denies it |
+| `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
+| `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
+| `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+
+**Nothing runs before you approve it**, wherever it is written: your own
+`~/.onlybash/settings.json`, a project's shared or local file. This holds in
+the TUI, with `-p`, in background sessions and in the daemon. An approval
+covers exactly the definitions and the scripts their command lines name; an
+edit to either withdraws it. Approve with `/hooks` or:
+
+```console
+onlybash hooks list                 # what applies here, and its state
+onlybash hooks approve              # .onlybash/settings.json: shows it, then asks
+onlybash hooks approve --user       # ~/.onlybash/settings.json
+onlybash hooks approve --file settings.json --hash sha256:…   # CI: only if unchanged
+onlybash hooks deny | revoke        # refuse, or forget the decision
+```
+
+Decisions are in `~/.onlybash/hook-approvals.json`, shared by a repository's
+worktrees, and count from the next run. Files a script loads in turn are not
+checked, and a project's hook pins only scripts inside the project: the ones
+under "Scripts this approval pins". Your own hooks pin scripts in your home
+folder; one that names a script in whatever project is open cannot be pinned,
+and the approval text says so.
+`--require-hooks` fails a run whose hooks would not all run, for unattended
+runs that rely on a guard.
+
+Administrators: hooks in the managed settings run without an approval, but
+only with `"enableHooks": true` there. `allowManagedHooksOnly` (managed) turns
+everyone else's off, plugins' included. `disableAllHooks` turns off every hook in the managed
+file, user and project hooks in the user's file, and only its own in a
+project's file.
+
+**Plugins.** An installed plugin's hooks are approved with the plugin and listed
+here as `plugin NAME`. A project's settings cannot switch them off
+([plugins.md](plugins.md#hooks)).
+
+**Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
+allow is an allow rule for that one call: a deny or ask rule and plan mode
+still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
+(`updatedInput`) pass every check again. Calls with a hook run one at a time.
+
+**Running.** Hooks run on your machine, outside any sandbox, in the run's
+folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
+project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
+keys are not passed. Input is Claude Code's JSON on stdin. A hook that fails
+in another way (another exit code, a timeout) is a warning and the action
+goes ahead, unless it sets `"onFailure": "block"`.
+
+**Different from Claude Code:** the approval, in `-p` too; `PermissionRequest`
+cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
+the environment above; `onFailure` and `enableHooks`. Refer to scripts with
+`$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
+is another one in a worktree. `SessionStart`, `SessionEnd`, `PreCompact`,
+`Notification` and hook types other than `command` are listed as unsupported.
 
 ## Skills and MCP servers
 

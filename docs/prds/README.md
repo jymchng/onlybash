@@ -21,7 +21,7 @@ Baseline measurements: [`evidence/158-performance-probe-baseline.txt`](../../evi
 
 All seven PRDs are implemented (✅); `docs/OPERATIONS.md` ("Performance
 budgets") lists the budgets that guard them and `evidence/163` the numbers. Each implementation PR follows the repository rules in
-`AGENTS.md`, `docs/BRANCHING.md` and `REQUIREMENTS.md` (branch off `dev`,
+`AGENTS.md` and `docs/BRANCHING.md` (branch off `dev`,
 targeted tests locally, CI on `main`, patch release).
 
 ## Session spawning (008–016)
@@ -330,3 +330,59 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 051 prompt history search and editor | 3 | 🚀 v0.8.139 | `feat/wave3-tui-wait` | `history_search_test.go`, `editor_test.go` | `BenchmarkHistoryLoad50MB` 55 ms (from 1.14 s) | ✅ `tui.md`, `env-vars.md` | — |
 | 052 stale daemon handover | 4 | 🚀 v0.8.139 | `feat/wave4-cli` | `stale_test.go`, `handover_test.go`, `daemon_upgrade_test.go` | — | ✅ `api.md`, `configuration.md` | — |
 | 053 shell completion and suggestions | 4 | 🚀 v0.8.139 | `feat/wave4-cli` | `cli_complete_test.go` | — | ✅ `reference.md` | — |
+
+## Learned from other harnesses (054–068)
+
+Planning documents from a study of DeepSeek Harness, Claude Code, Codex,
+Agnes Code, Kiro and Qoder. [054](054-other-harnesses-study.md) records the
+findings (F1–F14), the principles and what was rejected; `research/` holds
+the mechanics and sources.
+
+| PRD | Wave | Scope | Learned from | Depends on |
+| --- | --- | --- | --- | --- |
+| [054](054-other-harnesses-study.md) | — | Study: findings F1–F14, principles, rejected features | all six | — |
+| [055](055-keep-and-replay-model-reasoning.md) | 1 | Keep model reasoning in the transcript and replay it to the model that produced it | DeepSeek | — |
+| [058](058-command-hooks.md) | 1 | Command hooks at lifecycle events, in Claude Code's settings format, run only after approval | Claude Code | — |
+| [059](059-workspace-snapshots-and-file-rewind.md) | 1 | Working-tree snapshots per turn in a private store; `/rewind` can restore files | Kiro, Qoder, Claude Code | — |
+| [060](060-os-sandbox-for-the-local-executor.md) | 1 | Opt-in OS sandbox for local commands; limits that cannot be enforced are reported | Codex | — |
+| [056](056-honest-cost-and-tool-call-hygiene.md) | 2 | Meter every model call, price windows, a warning for budgets that cannot trip; clean tool-call replay | DeepSeek | 055 |
+| [061](061-sandbox-escalation.md) | 2 | Sandboxed commands run without asking; leaving the sandbox needs approval | Codex | 060 |
+| [062](062-interrupted-tool-call-notice.md) | 2 | Tell the model when a tool call was cut off and its outcome is unknown | Agnes | — |
+| [064](064-executable-goal-checks.md) | 2 | A goal may carry a command that must pass before it is verified; Markdown task-list import | Kiro | 026 |
+| [057](057-warm-prefix-compaction.md) | 3 | Compaction reuses the cached request prefix | DeepSeek | 055, 056 |
+| [063](063-scheduled-prompts.md) | 3 | Prompts that start at a time or on a schedule | Agnes | — |
+| [065](065-background-output-notices-and-server-wake.md) | 3 | `notify_on` for background commands; the daemon wakes idle sessions | Qoder | — |
+| [066](066-agent-definition-files.md) | 3 | Subagents defined in Markdown files | Claude Code | 058 |
+| [067](067-scoped-instruction-index.md) | 4 | One line per nested instruction file, read on demand | Qoder | — |
+| [068](068-on-demand-mcp-tools.md) | 4 | Opt-in: MCP tool schemas fetched when needed | DeepSeek | — |
+
+**Waves**
+
+| Wave | Theme | PRDs |
+| --- | --- | --- |
+| 1 | Foundations: reasoning, hooks, snapshots, sandbox | 055, 058, 059, 060 |
+| 2 | Honest runs: cost, escalation, interruptions, checks | 056, 061, 062, 064 |
+| 3 | Running unattended | 057, 063, 065, 066 |
+| 4 | Smaller context | 067, 068 |
+
+### Progress tracker — learned from other harnesses
+
+Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ merged into `dev` · 🚀 released.
+
+| PRD | Wave | Implementation | Branch / PR | Tests | Docs | Released in |
+| --- | --- | --- | --- | --- | --- | --- |
+| 055 keep and replay model reasoning | 1 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
+| 058 command hooks | 1 | 🚀 | #242 | named in the PRD | ✅ | v0.8.141 |
+| 059 workspace snapshots and file rewind | 1 | 🚀 | #244 | named in the PRD | ✅ | v0.8.141 |
+| 060 os sandbox for the local executor | 1 | 🚀 | #244 | named in the PRD | ✅ | v0.8.141 |
+| 056 honest cost and tool call hygiene | 2 | 🚀 | #240 | named in the PRD | ✅ | v0.8.141 |
+| 061 sandbox escalation | 2 | 🚀 | #246 | named in the PRD | ✅ | v0.8.141 |
+| 062 interrupted tool call notice | 2 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
+| 064 executable goal checks | 2 | 🚀 | #241 | named in the PRD | ✅ | v0.8.141 |
+| 057 warm prefix compaction | 3 | 🚀 | #244 | named in the PRD | ✅ | v0.8.141 |
+| 063 scheduled prompts | 3 | 🚀 | #246 | named in the PRD | ✅ | v0.8.141 |
+| 065 background output notices and server wake | 3 | 🚀 | #246 | named in the PRD | ✅ | v0.8.141 |
+| 066 agent definition files | 3 | 🚀 | #244 | named in the PRD | ✅ | v0.8.141 |
+| 067 scoped instruction index | 4 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
+| 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
+| 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |

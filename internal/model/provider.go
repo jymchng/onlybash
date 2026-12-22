@@ -51,6 +51,9 @@ type ProviderConfig struct {
 	// PromptCache is how this provider is told what to cache; CacheAuto
 	// picks by API and host.
 	PromptCache CacheStyle
+
+	// Reasoning is how this provider's reasoning is kept and sent back.
+	Reasoning ReasoningConfig
 }
 
 // NewFromConfig constructs a provider for cfg.Wire. When Wire is empty the

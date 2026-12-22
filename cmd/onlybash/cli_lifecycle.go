@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/update"
@@ -43,10 +44,33 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(stdout, "daemon:  %s\npid:     %d\nversion: %s\nurl:     %s\nuptime:  %s\nstarted: by %s (pid %d) in %s\nlog:     %s\nbinary:  %s\n",
 		state, l.PID, l.Version, l.URL, time.Since(l.StartedAt).Round(time.Second),
 		l.SpawnedBy.Label, l.SpawnedBy.PID, l.SpawnedBy.Cwd, m.LogPath(), buildInfo())
+	printSchedules(m, st, stdout)
 	if l.Version != version {
 		fmt.Fprintln(stdout, "\nThe daemon runs a different version; `onlybash restart` switches it to this binary.")
 	}
 	return exitOK
+}
+
+// printSchedules says how many schedules keep the daemon up (PRD-063).
+func printSchedules(m daemon.Manager, st daemon.Status, stdout io.Writer) {
+	if !st.Running {
+		return
+	}
+	key, err := m.ControlKey()
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	info, err := client.New(st.Lock.URL, client.WithToken(key)).RuntimeInfo(ctx)
+	if err != nil || info.ActiveSchedules == 0 {
+		return
+	}
+	fmt.Fprintf(stdout, "schedules: %d active", info.ActiveSchedules)
+	if info.NextScheduleAt != nil {
+		fmt.Fprintf(stdout, ", next %s", info.NextScheduleAt.Local().Format("Mon 2006-01-02 15:04"))
+	}
+	fmt.Fprintln(stdout, " (they keep the daemon running)")
 }
 
 // runRestart is `onlybash restart`: stop the daemon and start a fresh one so

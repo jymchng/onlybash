@@ -47,6 +47,7 @@ type memorySnapshot struct {
 	// WorkflowRuns are kept as they were: the workflow driver decides how
 	// a run that was running continues (PRD-022).
 	WorkflowRuns []*core.WorkflowRun `json:"workflow_runs,omitempty"`
+	Schedules    []*core.Schedule    `json:"schedules,omitempty"` // PRD-063
 }
 
 // rawSnapshot is the encoded form built from cached per-record JSON. It
@@ -62,6 +63,7 @@ type rawSnapshot struct {
 	Artifacts    []json.RawMessage `json:"artifacts"`
 	Checkpoints  []json.RawMessage `json:"checkpoints"`
 	WorkflowRuns []json.RawMessage `json:"workflow_runs,omitempty"`
+	Schedules    []json.RawMessage `json:"schedules,omitempty"`
 }
 
 // interruptedError is the error of a task that was running when the daemon
@@ -223,6 +225,12 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	for _, r := range snap.WorkflowRuns {
 		m.workflowRuns[r.ID] = r
 	}
+	if len(snap.Schedules) > 0 {
+		m.schedules = make(map[string]*core.Schedule, len(snap.Schedules))
+		for _, s := range snap.Schedules {
+			m.schedules[s.ID] = s
+		}
+	}
 	m.rebuildIndexesLocked()
 	m.encodeCache = make(map[encKey]json.RawMessage)
 	m.saved = m.fingerprintLocked()
@@ -248,7 +256,7 @@ func (m *Memory) fingerprintLocked() string {
 	if m.logs != nil {
 		ev = 0 // events live in the per-session logs, not the snapshot
 	}
-	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), ev, len(m.artifacts), len(m.checkpoints), tv, sv, av, len(m.workflowRuns), wv)
+	return fmt.Sprintf("%d/%d/%d/%d/%d/%d/%d/%d/%d/%d/%d", len(m.agents), len(m.sessions), len(m.tasks), ev, len(m.artifacts), len(m.checkpoints), tv, sv, av, len(m.workflowRuns), wv) + m.schedulesPrintLocked()
 }
 
 // Save writes the store to its file if it changed since the last save. A
@@ -309,6 +317,10 @@ func (m *Memory) Save() error {
 	runs := make([]*core.WorkflowRun, 0, len(m.workflowRuns))
 	for _, r := range m.workflowRuns {
 		runs = append(runs, r)
+	}
+	schedules := make([]*core.Schedule, 0, len(m.schedules))
+	for _, s := range m.schedules {
+		schedules = append(schedules, s)
 	}
 	eventSeq := make(map[string]int64, len(m.eventSeq))
 	for k, v := range m.eventSeq {
@@ -438,6 +450,18 @@ func (m *Memory) Save() error {
 			raws = append(raws, raw)
 		}
 		writeArray("workflow_runs", raws)
+	}
+	if len(schedules) > 0 {
+		raws = raws[:0]
+		for _, s := range schedules {
+			raw, e := json.Marshal(s)
+			if e != nil {
+				m.encodeMu.Unlock()
+				return e
+			}
+			raws = append(raws, raw)
+		}
+		writeArray("schedules", raws)
 	}
 	buf.WriteByte('}')
 	data := buf.Bytes()

@@ -41,7 +41,7 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 	var out []PermissionRule
 	seen := map[string]bool{}
 	add := func(scope, path string, lists ...string) {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil || s == nil || s.Permissions == nil {
 			return
 		}
@@ -51,6 +51,9 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 			switch l {
 			case "allow":
 				rules = p.Allow
+				if scope == ScopeLocal {
+					rules = withoutUnsandboxed(rules)
+				}
 			case "ask":
 				rules = p.Ask
 			case "deny":
@@ -77,6 +80,19 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 		}
 	}
 	add(ScopeManaged, ManagedSettingsPath(), "allow", "ask", "deny")
+	return out
+}
+
+// withoutUnsandboxed drops the BashUnsandboxed allow rules of a file in the
+// project folder. Like "sandbox" itself they count only in the user's and
+// the managed settings, which no command the agent runs can write.
+func withoutUnsandboxed(rules []string) []string {
+	var out []string
+	for _, r := range rules {
+		if name, _, _ := strings.Cut(r, "("); strings.TrimSpace(name) != "BashUnsandboxed" {
+			out = append(out, r)
+		}
+	}
 	return out
 }
 

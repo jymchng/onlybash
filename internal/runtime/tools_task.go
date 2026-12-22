@@ -90,6 +90,10 @@ func (e *EngineImpl) transcriptTool(cfg *Config, tr *Transcript) tool {
 				if args.Entries == nil {
 					return errorResult("entries is required for replace; send an empty array to clear the transcript")
 				}
+				for i := range args.Entries {
+					// Rewritten entries are not what the provider sent.
+					args.Entries[i].Reasoning = nil
+				}
 				if err := tr.Replace(args.Entries); err != nil {
 					return errorResult("cannot save transcript: %v", err)
 				}
@@ -150,10 +154,14 @@ func renderTranscript(tr *Transcript) string {
 
 // taskTool delegates a subtask to another agent through the Delegator.
 func (e *EngineImpl) taskTool(cfg *Config) tool {
+	description := taskDescription
+	if cfg.TaskAgents != "" {
+		description += taskAgentsIntro + cfg.TaskAgents
+	}
 	return tool{
 		schema: model.ToolSchema{
 			Name:        "task",
-			Description: taskDescription,
+			Description: description,
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

@@ -1,0 +1,263 @@
+package hooks
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/config"
+)
+
+// Status is whether a source's hooks run, and why not.
+type Status string
+
+const (
+	StatusApproved   Status = "approved"
+	StatusUnapproved Status = "not_approved" // nobody decided yet
+	StatusChanged    Status = "changed"      // decided, then edited
+	StatusDenied     Status = "denied"
+	StatusDisabled   Status = "disabled"    // disableAllHooks or allowManagedHooksOnly
+	StatusNotEnabled Status = "not_enabled" // managed file without enableHooks
+	StatusUnreadable Status = "unreadable"  // the settings file or a script
+)
+
+// Source is one settings file's hooks.
+type Source struct {
+	Scope string `json:"scope"` // user, plugin, project, local or managed
+	Path  string `json:"path"`
+	// Plugin is the id of the plugin (PRD-069) the hooks belong to. They
+	// were approved with it, and Hash is the whole plugin's.
+	Plugin string `json:"plugin,omitempty"`
+	// Project and File name the approval: the folder with links resolved
+	// ("~" for the user's own file) and the settings file's name. Empty for
+	// the managed file, which takes no approval.
+	Project string `json:"project,omitempty"`
+	File    string `json:"file,omitempty"`
+	Status  Status `json:"status"`
+	// Hash pins the definitions and Files the scripts they name;
+	// ApprovalHash covers both.
+	Hash         string            `json:"hash,omitempty"`
+	Files        map[string]string `json:"files,omitempty"`
+	ApprovalHash string            `json:"approval_hash,omitempty"`
+	// Changes says what differs from the last decision (status changed).
+	Changes []string `json:"changes,omitempty"`
+	// Notes are what an approval of this source cannot cover.
+	Notes    []string  `json:"notes,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Handlers []Handler `json:"hooks"`
+
+	env    map[string]string // a plugin's variables
+	verify func() error      // checks a plugin's files again
+}
+
+// Pending reports whether a person still has to decide.
+// A plugin's hooks are decided with the plugin.
+func (s Source) Pending() bool {
+	return s.Scope != ScopePlugin && (s.Status == StatusUnapproved || s.Status == StatusChanged)
+}
+
+// Label names the source's file for a person.
+func (s Source) Label() string {
+	if s.Scope == ScopePlugin {
+		return strings.TrimSpace("plugin " + s.Plugin)
+	}
+	return filepath.ToSlash(config.PermissionScopeLabel(s.Scope))
+}
+
+// Set is every hook that applies to one folder.
+type Set struct {
+	Sources []Source `json:"sources"`
+	// Problems are mistakes outside a single hook.
+	Problems []string `json:"problems,omitempty"`
+
+	dir string // the settings folder
+}
+
+// PendingCount counts the hooks waiting for a decision.
+func (s *Set) PendingCount() int {
+	n := 0
+	for _, src := range s.Sources {
+		if src.Pending() {
+			n += len(src.Handlers)
+		}
+	}
+	return n
+}
+
+// Missing is an error naming what keeps a configured hook from running, or
+// nil when every one can run.
+func (s *Set) Missing() error {
+	var why []string
+	for _, src := range s.Sources {
+		if src.Status != StatusApproved {
+			line := fmt.Sprintf("%s: %s", src.Label(), strings.ReplaceAll(string(src.Status), "_", " "))
+			if src.Error != "" {
+				line += " (" + src.Error + ")"
+			}
+			why = append(why, line)
+			continue
+		}
+		for _, h := range src.Handlers {
+			if h.State != "" {
+				why = append(why, fmt.Sprintf("%s: a %s hook is %s (%s)", src.Label(), Printable(h.Event), h.State, Printable(h.Problem)))
+			}
+		}
+	}
+	if len(why) == 0 {
+		return nil
+	}
+	return errors.New("hooks are required, but some would not run: " + strings.Join(why, "; ") + ". See: onlybash hooks list")
+}
+
+// Load reads the hooks that apply to projectDir ("" for none), from the
+// given setting sources (config.SourceUser …; all when empty; the managed
+// file always counts), in the order they run, with what the person decided
+// about each. Files are read once: what is approved is what a Runner runs.
+func Load(projectDir string, sources []string) *Set {
+	set := &Set{Sources: []Source{}, dir: projectDir}
+	use := func(s string) bool { return len(sources) == 0 || slices.Contains(sources, s) }
+
+	managedPath, userPath := config.ManagedSettingsPath(), config.SettingsPath()
+	managed, managedErr := config.ReadHookSettings(managedPath)
+	// An administrator's file that cannot be read may have switched hooks off.
+	off := set.flag(managedPath, "disableAllHooks", managed.DisableAllHooks) || managedErr != nil
+	managedOnly := set.flag(managedPath, "allowManagedHooksOnly", managed.AllowManagedHooksOnly)
+
+	store, storeErr := readStore()
+	if storeErr != nil {
+		set.Problems = append(set.Problems, storeErr.Error())
+		store = approvals{}
+	}
+
+	offUser := false
+	if use(config.SourceUser) {
+		user, err := config.ReadHookSettings(userPath)
+		offUser = set.flag(userPath, "disableAllHooks", user.DisableAllHooks)
+		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
+		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
+	}
+	set.addPlugins(projectDir, use(config.SourceUser), use(config.SourceProject) || use(config.SourceLocal), off || managedOnly || offUser)
+	if projectDir != "" {
+		for _, f := range []struct{ source, scope, name string }{
+			{config.SourceProject, config.ScopeProject, config.SettingsFile},
+			{config.SourceLocal, config.ScopeLocal, config.LocalSettingsFile},
+		} {
+			path := config.PermissionScopePath(projectDir, f.scope)
+			if !use(f.source) || resolved(path) == resolved(userPath) {
+				continue // in the home folder it is the user's own file
+			}
+			s, err := config.ReadHookSettings(path)
+			offHere := set.flag(path, "disableAllHooks", s.DisableAllHooks)
+			src := Source{Scope: f.scope, Path: path, Project: mainCheckout(resolved(projectDir)), File: f.name}
+			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
+		}
+	}
+	set.add(Source{Scope: config.ScopeManaged, Path: managedPath}, managed, managedErr, off, store, places{})
+	return set
+}
+
+// add appends src, unless its file has no hooks.
+func (set *Set) add(src Source, s config.HookSettings, err error, off bool, store approvals, pl places) {
+	fail := func(err error) {
+		src.Status, src.Error, src.Handlers = StatusUnreadable, err.Error(), []Handler{}
+		set.Sources = append(set.Sources, src)
+	}
+	if err != nil {
+		fail(err)
+		return
+	}
+	enabled, ok := boolSetting(s.EnableHooks)
+	if src.Scope != config.ScopeManaged {
+		if enabled || !ok {
+			set.Problems = append(set.Problems, src.Path+": enableHooks counts in the managed settings only; these hooks need an approval")
+		}
+		if len(s.AllowManagedHooksOnly) > 0 {
+			set.Problems = append(set.Problems, src.Path+": allowManagedHooksOnly counts in the managed settings only")
+		}
+	}
+	if len(s.Hooks) == 0 || string(s.Hooks) == "null" {
+		return
+	}
+	canon, err := canonical(s.Hooks)
+	if err != nil { // cannot happen: the file parsed
+		fail(err)
+		return
+	}
+	if src.Handlers = parse(canon); len(src.Handlers) == 0 {
+		return
+	}
+	switch {
+	case src.Scope != config.ScopeManaged:
+		src.judge(canon, store, pl)
+	case enabled:
+		src.Status = StatusApproved
+	default:
+		src.Status = StatusNotEnabled
+	}
+	if off {
+		src.Status = StatusDisabled
+	}
+	set.Sources = append(set.Sources, src)
+}
+
+// judge pins the source's content and compares it with the last decision.
+func (s *Source) judge(canon []byte, store approvals, pl places) {
+	s.Hash, s.Files = contentHash(s.File, canon), map[string]string{}
+	for _, h := range s.Handlers {
+		files, err := h.pin(pl)
+		if err != nil {
+			s.Status, s.Error = StatusUnreadable, err.Error()
+			return
+		}
+		maps.Copy(s.Files, files)
+		if s.Scope == config.ScopeUser {
+			for _, w := range h.openEnded() {
+				if note := w + " is taken from whatever project is open, so it cannot be pinned"; !slices.Contains(s.Notes, note) {
+					s.Notes = append(s.Notes, note)
+				}
+			}
+		}
+	}
+	s.ApprovalHash = approvalHash(s.Hash, s.Files)
+	prev, known := store.find(s.Project, s.File)
+	changes := prev.changes(*s)
+	switch {
+	case !known:
+		s.Status = StatusUnapproved
+	case len(changes) > 0:
+		s.Status, s.Changes = StatusChanged, changes
+	case prev.Decision == Approved:
+		s.Status = StatusApproved
+	case prev.Decision == Denied:
+		s.Status = StatusDenied
+	default:
+		s.Status = StatusUnapproved
+	}
+}
+
+// flag reads a switch that turns hooks off. A value that is not true or
+// false is reported and counts as true: the safe reading.
+func (set *Set) flag(path, key string, raw []byte) bool {
+	on, ok := boolSetting(raw)
+	if !ok {
+		set.Problems = append(set.Problems, fmt.Sprintf("%s: %s must be true or false; taken as true", path, key))
+		return true
+	}
+	return on
+}
+
+// userPlaces resolves the user's own commands, which run in any project.
+func userPlaces() places {
+	home, _ := os.UserHomeDir()
+	return places{home: home, roots: []string{home, config.Home()}}
+}
+
+// projectPlaces resolves a project's commands for a run in cwd.
+func projectPlaces(dir, cwd string) places {
+	home, _ := os.UserHomeDir()
+	return places{project: dir, cwd: cwd, home: home, roots: []string{dir, cwd, mainCheckout(resolved(dir))}}
+}

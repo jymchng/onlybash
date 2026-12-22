@@ -16,7 +16,6 @@
 package skills
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -25,6 +24,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/frontmatter"
 )
 
 // FileName is the skill definition file inside a skill directory.
@@ -47,6 +48,8 @@ type Scope string
 const (
 	ScopeUser    Scope = "user"
 	ScopeProject Scope = "project"
+	// ScopePlugin is a skill or command from an enabled plugin.
+	ScopePlugin Scope = "plugin"
 )
 
 // Skill is one discovered skill.
@@ -71,6 +74,12 @@ type Skill struct {
 	// Mode is the user's override from /skills (skillOverrides): "" (on),
 	// ModeNameOnly, ModeUserOnly or ModeOff.
 	Mode string `json:"mode,omitempty"`
+	// Plugin names the plugin a skill came from; File is its Markdown file
+	// when that is not Dir/SKILL.md (a plugin's command). See plugin.go.
+	Plugin string `json:"plugin,omitempty"`
+	File   string `json:"file,omitempty"`
+
+	source pluginSource
 }
 
 // Root is one directory searched for skills.
@@ -150,7 +159,7 @@ func Load(dir string) (*Skill, error) {
 	if err != nil {
 		return nil, err
 	}
-	meta, _, err := split(string(data))
+	meta, _, err := frontmatter.Split(string(data))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -186,11 +195,14 @@ func Load(dir string) (*Skill, error) {
 
 // Body returns the skill's instructions: SKILL.md without its frontmatter.
 func (s Skill) Body() (string, error) {
+	if s.Plugin != "" {
+		return s.pluginBody()
+	}
 	data, err := os.ReadFile(filepath.Join(s.Dir, FileName))
 	if err != nil {
 		return "", err
 	}
-	_, body, err := split(string(data))
+	_, body, err := frontmatter.Split(string(data))
 	if err != nil {
 		return "", err
 	}
@@ -203,6 +215,9 @@ func (s Skill) Body() (string, error) {
 // Files lists the skill's supporting files (relative paths, SKILL.md
 // excluded), so the model knows what it can load next.
 func (s Skill) Files() []string {
+	if s.File != "" {
+		return nil // a plugin's command is one file; its neighbours are other commands
+	}
 	var out []string
 	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || len(out) >= maxFiles {
@@ -225,6 +240,9 @@ func (s Skill) Files() []string {
 
 // ReadFile reads a supporting file, confined to the skill directory.
 func (s Skill) ReadFile(rel string) (string, error) {
+	if s.File != "" {
+		return "", fmt.Errorf("%q has no supporting files", s.Name)
+	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%q is outside the skill directory", rel)
@@ -282,97 +300,6 @@ func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchStrin
 
 func isTrue(v string) bool  { return strings.EqualFold(strings.TrimSpace(v), "true") }
 func isFalse(v string) bool { return strings.EqualFold(strings.TrimSpace(v), "false") }
-
-// split separates YAML frontmatter from the body. It understands the subset
-// SKILL.md files use: "key: value" lines, quoted values, folded (>) and
-// literal (|) block scalars, and "- item" lists (joined with ", ").
-func split(doc string) (map[string]string, string, error) {
-	doc = strings.TrimPrefix(doc, "\ufeff")
-	doc = strings.ReplaceAll(doc, "\r\n", "\n")
-	if !strings.HasPrefix(doc, "---\n") {
-		return nil, "", errors.New("missing YAML frontmatter (the file must start with ---)")
-	}
-	rest := doc[4:]
-	end := strings.Index(rest, "\n---")
-	if end < 0 {
-		return nil, "", errors.New("unterminated YAML frontmatter")
-	}
-	front, body := rest[:end], rest[end+4:]
-	if i := strings.IndexByte(body, '\n'); i >= 0 {
-		body = body[i+1:]
-	} else {
-		body = ""
-	}
-	meta := map[string]string{}
-	var key, block string // block is ">" or "|" while reading a block scalar
-	var lines []string
-	flush := func() {
-		if key == "" {
-			return
-		}
-		switch block {
-		case "|":
-			meta[key] = strings.Join(lines, "\n")
-		case ">", "-":
-			sep := " "
-			if block == "-" {
-				sep = ", "
-			}
-			meta[key] = strings.Join(lines, sep)
-		}
-		key, block, lines = "", "", nil
-	}
-	sc := bufio.NewScanner(strings.NewReader(front))
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
-	for sc.Scan() {
-		line := sc.Text()
-		trimmed := strings.TrimSpace(line)
-		if block != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") || trimmed == "") {
-			if block == "-" {
-				if v, ok := strings.CutPrefix(trimmed, "- "); ok {
-					lines = append(lines, unquote(v))
-				}
-				continue
-			}
-			lines = append(lines, trimmed)
-			continue
-		}
-		flush()
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(line, " ") {
-			continue
-		}
-		k, v, ok := strings.Cut(line, ":")
-		if !ok {
-			continue
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		switch {
-		case v == "|" || v == "|-" || v == "|+":
-			key, block = k, "|"
-		case v == ">" || v == ">-" || v == ">+":
-			key, block = k, ">"
-		case v == "":
-			key, block = k, "-" // a list may follow
-		default:
-			meta[k] = unquote(v)
-		}
-	}
-	flush()
-	return meta, body, sc.Err()
-}
-
-func unquote(v string) string {
-	if len(v) >= 2 && (v[0] == '"' && v[len(v)-1] == '"' || v[0] == '\'' && v[len(v)-1] == '\'') {
-		inner := v[1 : len(v)-1]
-		if v[0] == '"' {
-			inner = strings.NewReplacer(`\"`, `"`, `\\`, `\`, `\n`, "\n").Replace(inner)
-		} else {
-			inner = strings.ReplaceAll(inner, "''", "'")
-		}
-		return inner
-	}
-	return v
-}
 
 // Find returns the skill named name.
 func Find(all []Skill, name string) (Skill, bool) {

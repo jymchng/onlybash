@@ -39,6 +39,24 @@ runtime and transport actually in use.
 Resume it: `POST /v1/tasks/{id}/resume`. The transcript and workspace are under
 `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
+**The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).
+The transcript is written after each batch of tool calls, so the calls of the
+last batch are missing from it, and a command may have outlived the daemon. The
+next turn of that conversation starts with a `<task-notification>` that lists
+them from the session's `events.jsonl`: each either finished (with its one-line
+summary) or of unknown outcome. Nothing is run again. At most 10 calls are
+listed per run, unknown outcomes first. A graceful stop needs no notice: it
+records the calls itself. Limits:
+
+- The log is not fsynced. It survives a killed process; a power loss can drop
+  its last lines, and with them a call.
+- On Postgres a task that has not ended may be running in another server, so a
+  crashed one is reported once it is cancelled (`POST /v1/tasks/{id}/cancel`)
+  or resumed.
+- A subagent's own calls are not listed; its parent's `task` call is.
+- If the log cannot be read, the daemon logs a warning and the turn runs
+  without a notice.
+
 **Task fails with `budget exceeded`.** Check `max_budget`, `max_tokens`,
 `max_runtime` and `max_turns` in the agent definition. Omitted or `0` limits
 are unlimited; only explicitly configured limits or `ONLYBASH_MAX_TURNS`
@@ -54,6 +72,20 @@ opened; fetch `/result` instead.
 **Docker executor errors at startup.** The server cannot reach the Docker
 daemon. Either mount the socket, grant the server user access, or switch to
 `ONLYBASH_EXECUTOR=local`.
+
+## Scheduled prompts
+
+`onlybash schedule` (PRD-063) runs inside the per-user daemon. An active
+schedule keeps the daemon from exiting when idle; `onlybash status` shows how
+many there are and when the next is due.
+
+- **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next
+  used.** What was missed then becomes one run, which says how late it is.
+- A run cut off by a crash or a stop is `interrupted` and is not started again;
+  the next slot runs as usual. `onlybash schedule show ID` lists the runs.
+- Times are the daemon machine's local time.
+- An older OnlyBash binary does not know schedules and drops them from
+  `state.json` when it next saves.
 
 ## Remote hosts over SSH
 
@@ -140,6 +172,10 @@ Everything durable lives in the store and `$ONLYBASH_DATA_DIR`:
   its history restore together.
 * `$ONLYBASH_DATA_DIR/sessions/<id>/{workspace,memory,artifact}` — transcripts and
   file artifacts.
+* `$ONLYBASH_DATA_DIR/snapshots/<id>.git` — file snapshots for `/rewind`
+  (PRD-059), one per project, mode 0700; `sessions/<id>/snapshots.json` lists a
+  session's. They hold copies of project files. Deleting the folder only takes
+  away the ability to restore files.
 
 Back up both together. A restore is consistent only if the database snapshot and
 the data directory come from the same point in time.

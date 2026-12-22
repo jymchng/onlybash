@@ -30,7 +30,6 @@ var WorkingVerbs = []string{
 // WorkingTips rotate under the spinner while a turn runs.
 var WorkingTips = []string{
 	`Tip: Say "fan out subagents" to run work in parallel`,
-	`Tip: /loop runs a prompt on repeat, like checking a deploy or a PR`,
 	"Tip: Press shift+tab to cycle autonomy modes",
 	"Tip: Press esc to interrupt the current turn",
 	"Tip: Ask for a plan first in guided mode to steer smaller models",
@@ -75,7 +74,7 @@ func (m model) spinnerGlyph() string {
 func randomVerb() string { return WorkingVerbs[rand.Intn(len(WorkingVerbs))] }
 
 func (m model) animationVisible() bool {
-	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.bg != nil {
+	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil {
 		return false
 	}
 	if e := m.viewedEntry(); e != nil {

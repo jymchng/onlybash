@@ -31,6 +31,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.goalCommand(args)
 	case "/goal-max":
 		return m.goalFlowCommand(args)
+	case "/schedule":
+		return m.scheduleCommand(args)
 	case "/restart-daemon":
 		return m.restartDaemonCommand()
 	case "/status":
@@ -49,11 +51,15 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		}
 		m.autocompactCommand(args)
 		return nil
+	case "/hooks":
+		return m.openHooksSheet()
 	case "/mcp":
 		return m.mcpCommand(args)
 	case "/memory":
 		m.openMemory()
 		return nil
+	case "/plugin", "/plugins":
+		return m.pluginCommand(args)
 	case "/skills":
 		return m.loadSkills(true)
 	case "/clear":

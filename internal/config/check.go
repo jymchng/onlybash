@@ -45,9 +45,22 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
+	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
+		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
+	}
+	if s.Sandbox != nil {
+		errs = append(errs, s.Sandbox.check()...)
+	}
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}
+	for _, n := range s.RepeatCallNotice {
+		if n < 2 {
+			bad("repeatCallNotice", fmt.Sprint(n), "counts of 2 or more, such as [3, 5, 8]")
+		}
+	}
+	errs = append(errs, checkPrices("modelPricing", s.ModelPricing)...)
 	if s.GoalFlow != nil {
 		_, gf := s.ResolveGoalFlow()
 		errs = append(errs, gf...)
@@ -67,6 +80,26 @@ func (s *Settings) Check() []error {
 				bad(key+".promptCache", p.PromptCache, "auto, cache_control, key or off")
 			}
 		}
+		if r := p.Reasoning; r != nil {
+			api := p.API
+			if api == "" {
+				// The file only overrides a built-in provider.
+				_, def, _ := BuiltinSettings().LookupProvider(n)
+				api = def.API
+			}
+			if style, err := model.ParseReplayStyle(r.Replay); err != nil {
+				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content or thinking")
+			} else if w := style.Wire(); w != "" && api != "" && api != string(w) {
+				errs = append(errs, fmt.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
+			}
+			for _, e := range r.Efforts {
+				if e == "" {
+					bad(key+".reasoning.efforts", e, "low, medium, high, xhigh, max")
+				}
+				oneOf(key+".reasoning.efforts", e, false, "low", "medium", "high", "xhigh", "max")
+			}
+		}
+		errs = append(errs, checkPrices(key+".modelPricing", p.ModelPricing)...)
 		if b := p.BaseURL; b != "" && !strings.HasPrefix(b, "http://") && !strings.HasPrefix(b, "https://") {
 			bad(key+".baseUrl", b, "an http:// or https:// URL")
 		}

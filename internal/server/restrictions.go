@@ -1,0 +1,32 @@
+package server
+
+import (
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+)
+
+// restrictionKeys are the per-task settings that only take something away:
+// the deny rules of --disallowedTools, the tool list of --tools, --bare, and
+// which settings files, MCP servers and skills a run may use. What a run was
+// granted (allowed_tools, add_dirs, …) is not among them.
+var restrictionKeys = []string{"disallowed_tools", "tools", "bare", "disable_skills",
+	"setting_sources", "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey}
+
+// inheritRestrictions copies a run's restrictions onto a task that acts for
+// it, so spawning a subagent or sending a message is not a way around them.
+func inheritRestrictions(meta map[string]string, from *core.Task) {
+	for _, k := range restrictionKeys {
+		if v := from.Metadata[k]; v != "" {
+			meta[k] = v
+		}
+	}
+}
+
+// inheritCeiling copies a phase's permission-mode ceiling onto a subagent's
+// task, unless the person chose a mode during the workflow, which lifts the
+// ceiling from the phase as well.
+func inheritCeiling(meta map[string]string, from *core.Task, modes *runtime.Modes) {
+	if c := from.Metadata[metaModeCeiling]; c != "" && !modes.OverridesCeiling(from.SessionID) {
+		meta[metaModeCeiling] = c
+	}
+}

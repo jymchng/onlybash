@@ -21,6 +21,8 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
@@ -45,9 +47,14 @@ type Server struct {
 	shells     *runtime.Shells
 	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
-	remote     *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
-	inbox      *inbox           // fabric inbox consumers (PRD-014)
-	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
+	remote     *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
+	inbox      *inbox            // fabric inbox consumers (PRD-014)
+	workflows  *workflow.Driver  // workflow runs (PRD-018); nil when off
+	turns      *turnGates        // per-session turn gate and wakes (PRD-065)
+	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
+	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+	// sandboxProber remembers which sandbox policies work here (PRD-060).
+	sandboxProber *sandbox.Prober
 }
 
 // Options control assembly, mainly for tests.
@@ -77,6 +84,12 @@ type Options struct {
 	// Remote overrides the remote-host registry (tests); default: the
 	// user's settings "remoteHosts".
 	Remote *remote.Registry
+	// clock overrides the time source of wakes and schedules (tests).
+	clock clock
+	// SandboxHelper starts this program as the sandbox helper (see
+	// sandbox.HelperCommand). Without it a run whose settings ask for the
+	// sandbox fails.
+	SandboxHelper []string
 }
 
 // New assembles a Server from configuration.
@@ -84,7 +97,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if cfg == nil {
 		return nil, errors.New("server: nil config")
 	}
-	s := &Server{Config: cfg}
+	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper)}
 	if opts.Logger != nil {
 		s.Logger = opts.Logger
 	} else {
@@ -174,6 +187,17 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetShells(s.shells)
 	s.modes = runtime.NewModes()
 	apiSrv.SetModes(s.modes)
+	s.turns = newTurnGates(s, opts.clock)
+	apiSrv.SetTurnGate(s.turns)
+	if s.schedules = newScheduler(s, opts.clock); s.schedules != nil {
+		apiSrv.SetSchedules(s.schedules) // Serve starts it
+	}
+	snaps, err := s.newSnapshots()
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.snapshots = snaps
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so
@@ -183,6 +207,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.SetSessionCompactor(exec.CompactSession)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
+	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.DefaultModel)
@@ -202,6 +227,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	}
 	s.startInbox(ctx)
 	s.startWorkflows(ctx)
+	s.shells.SetOnNotice(s.turns.poke)
 	return s, nil
 }
 
@@ -220,6 +246,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 // Serve runs the HTTP server on an existing listener.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.touch()
+	s.schedules.start()
 	h := s.Handler()
 	s.httpServer = &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -248,22 +275,30 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 func (s *Server) touch() { s.lastSeen.Store(time.Now().UnixNano()) }
 
-// Activity counts running tasks and running background shells (PRD-052).
+// Activity counts running tasks, with wakes about to start (PRD-065), and
+// running background shells (PRD-052).
 func (s *Server) Activity() (tasks, backgroundShells int) {
 	if s.executor != nil {
 		tasks = s.executor.Active()
 	}
+	tasks += s.turns.pending()
 	if s.shells != nil {
 		backgroundShells = s.shells.RunningBackground()
 	}
 	return tasks, backgroundShells
 }
 
-// IdleFor is how long the server has had no request and no running task.
-// A connected TUI polls, so an open client keeps it from going idle.
+// IdleFor is how long the server has had no request, no running task, no wake
+// about to start and no background command somebody watches (notify_on). An active schedule keeps it at 0. A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
 	if s.executor != nil && s.executor.Active() > 0 {
 		return 0
+	}
+	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
+		return 0
+	}
+	if n, _ := s.schedules.Active(context.Background()); n > 0 {
+		return 0 // a timer in a daemon that exits never fires
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
 }
@@ -287,6 +322,8 @@ func (s *Server) DataDir() (string, error) {
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
+	s.schedules.close() // no new turns from here on
+	s.turns.close()
 	// Workflow runs are paused (daemon_stopped) before their phase tasks
 	// are cancelled, so the next start resumes them (PRD-022).
 	if s.workflows != nil {

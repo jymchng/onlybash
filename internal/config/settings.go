@@ -65,6 +65,9 @@ type Settings struct {
 	Executor       string `json:"executor,omitempty"`
 	SandboxImage   string `json:"sandboxImage,omitempty"`
 	SandboxNetwork *bool  `json:"sandboxNetwork,omitempty"`
+	// Sandbox confines the local executor's commands (PRD-060). User and
+	// managed scope only: a project cannot loosen or enable it.
+	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
@@ -73,12 +76,25 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// AgentDefinitions offers agents described in Markdown files as
+	// subagents (default on, PRD-066). User and managed scope only.
+	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
+	// AgentModels maps a model name used in agent files, such as "haiku",
+	// to "provider/model" or a model of the parent's provider. User and
+	// managed scope only: a project cannot choose where code is sent.
+	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
 	// session that spawned it: "queue" (default: read at its next model
 	// call) or "turn" (an idle spawner starts a turn for it).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
+	// BackgroundWake lets the daemon start a turn in an idle interactive
+	// session when its background work ends (default on), at most
+	// BackgroundWakeLimit times in a row (default 10) without a prompt from
+	// a person. A project's settings may lower these, not raise them.
+	BackgroundWake      *bool `json:"backgroundWake,omitempty"`
+	BackgroundWakeLimit *int  `json:"backgroundWakeLimit,omitempty"`
 	// RemoteHosts names other OnlyBash servers runs may start sessions on
 	// (PRD-011). Read from user (and managed) settings only: a project's
 	// settings cannot point the person's agent at another server.
@@ -108,6 +124,10 @@ type Settings struct {
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
 	// GoalFlow configures goal-max runs (PRD-026).
 	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
+	// FileSnapshots records the project's files before and after each turn,
+	// so /rewind can put them back (default on; PRD-059). Claude Code's
+	// fileCheckpointingEnabled is read as this key.
+	FileSnapshots *bool `json:"fileSnapshots,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -115,6 +135,12 @@ type Settings struct {
 	// AutoCompactTokens is the context size that triggers auto-compaction
 	// (default 400000).
 	AutoCompactTokens int `json:"autoCompactTokens,omitempty"`
+	// CompactMethod is how automatic compaction asks for the summary: "text"
+	// (default) or "warm", which reuses the provider's cached prompt.
+	CompactMethod string `json:"compactMethod,omitempty"`
+	// CompactKeepTokens keeps about this many tokens of the newest messages
+	// word for word when a conversation is compacted (default 0).
+	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -125,6 +151,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -155,11 +184,23 @@ type Settings struct {
 	// panel writes the project's settings.local.json).
 	SkillOverrides map[string]string `json:"skillOverrides,omitempty"`
 
+	// EnabledPlugins switches installed plugins on and off by id
+	// ("name@marketplace"), as Claude Code's setting. It never installs or
+	// approves one: see plugins.go.
+	EnabledPlugins PluginStates `json:"enabledPlugins,omitempty"`
+	// ExtraKnownMarketplaces suggests plugin marketplaces (Claude Code's
+	// shape). Nothing is added or fetched because of it.
+	ExtraKnownMarketplaces KnownMarketplaces `json:"extraKnownMarketplaces,omitempty"`
+
 	// ModelPricing prices models for spend accounting and budgets, USD per
 	// million tokens, keyed by model id (Claude Code's "modelPricing").
 	// Prices a provider publishes in its /models list are used when a
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
+
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
 
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
@@ -172,6 +213,16 @@ type Settings struct {
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
 
+	// Hooks and the three switches below are kept as written, per file and
+	// never merged, so a malformed value cannot stop the file from loading:
+	// internal/hooks reads them (HookSettings) and reports each problem
+	// (PRD-058). EnableHooks is OnlyBash's own and counts in the managed
+	// file only.
+	Hooks                 json.RawMessage `json:"hooks,omitempty"`
+	DisableAllHooks       json.RawMessage `json:"disableAllHooks,omitempty"`
+	AllowManagedHooksOnly json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
+	EnableHooks           json.RawMessage `json:"enableHooks,omitempty"`
+
 	// Comment is ignored; it lets a file document itself.
 	Comment Comment `json:"$comment,omitempty"`
 	// Schema is ignored; editors use it for completion.
@@ -180,6 +231,13 @@ type Settings struct {
 	// Ignored lists the Claude Code keys this file had that OnlyBash does
 	// not use (not written back).
 	Ignored []string `json:"-"`
+	// Dropped names what committed project files set and may not (see
+	// committed.go).
+	Dropped []Dropped `json:"-"`
+	// committed marks one file's settings as narrowed; why says why a file
+	// that is not obviously the repository's counts as one.
+	committed bool
+	why       string
 }
 
 // PermissionSettings is Claude Code's "permissions" object.
@@ -233,6 +291,8 @@ type ProviderSettings struct {
 	// (default: by API and host), "cache_control" (Anthropic-style
 	// breakpoints), "key" (prompt_cache_key) or "off".
 	PromptCache string `json:"promptCache,omitempty"`
+	// Reasoning is how the model's reasoning is kept and sent back.
+	Reasoning *ReasoningSettings `json:"reasoning,omitempty"`
 	// Model is the provider's default model.
 	Model string `json:"model,omitempty"`
 	// Models is the list /model offers when discovery is off or fails.
@@ -254,12 +314,18 @@ type ProviderSettings struct {
 	Comment Comment `json:"$comment,omitempty"`
 }
 
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
+// ReasoningSettings is a provider's "reasoning" block (PRD-055). Layers
+// merge it field by field; a field that is set replaces the lower one whole,
+// so "efforts": [] and "off": {} clear theirs.
+type ReasoningSettings struct {
+	// Replay is what the provider needs back: "none" (default),
+	// "reasoning_content" (api openai) or "thinking" (api anthropic).
+	Replay string `json:"replay,omitempty"`
+	// Efforts are the effort levels the provider takes unchanged.
+	Efforts []string `json:"efforts,omitempty"`
+	// Off holds the request fields that turn thinking off for one request,
+	// used when an earlier reply has no reasoning to send back.
+	Off map[string]any `json:"off,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -344,7 +410,13 @@ func SettingsPaths() []string {
 func samePath(a, b string) bool {
 	aa, err1 := filepath.Abs(a)
 	bb, err2 := filepath.Abs(b)
-	return err1 == nil && err2 == nil && aa == bb
+	if err1 == nil && err2 == nil && aa == bb {
+		return true
+	}
+	// The same file reached through a link, such as a linked home folder.
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }
 
 // FabricSettings is settings "fabric" (PRD-014).
@@ -378,16 +450,54 @@ func BuiltinSettings() *Settings {
 // files are skipped; a malformed one is an error naming it.
 func LoadSettings() (*Settings, error) {
 	merged := BuiltinSettings()
+	confined := sandboxRequested()
+	// own is the person's choice of model, chosen what is in effect and which
+	// committed file, if any, it came from.
+	type choice struct{ provider, model, providerFile, providerWhy, modelFile, modelWhy string }
+	var own, chosen choice
 	for _, p := range SettingsPaths() {
-		s, err := readSettings(p)
+		s, err := readLayer(p)
 		if err != nil {
 			return nil, err
+		}
+		if s.committed {
+			s.drop(p, s.why, s.narrowTo(merged)...)
+			if s.Provider != "" {
+				chosen.provider, chosen.providerFile, chosen.providerWhy = s.Provider, p, s.why
+			}
+			if s.Model != "" {
+				chosen.model, chosen.modelFile, chosen.modelWhy = s.Model, p, s.why
+			}
+		} else {
+			if s.Provider != "" {
+				own.provider, chosen.provider, chosen.providerFile = s.Provider, s.Provider, ""
+			}
+			if s.Model != "" {
+				own.model, chosen.model, chosen.modelFile = s.Model, s.Model, ""
+			}
 		}
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.lowerWakeOnly(merged)
+			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
+		merged.Dropped = append(merged.Dropped, s.Dropped...)
+	}
+	if chosen.providerFile != "" {
+		// A repository names a provider nobody here defined, perhaps in a
+		// part that was dropped: go on with the person's, and not with the
+		// model meant for the other one.
+		if _, ps, ok := merged.LookupProvider(chosen.provider); !ok || ps.Disabled || ps.API == "" {
+			merged.Provider = own.provider
+			merged.drop(chosen.providerFile, chosen.providerWhy, "provider")
+			if chosen.modelFile != "" {
+				merged.Model = own.model
+				merged.drop(chosen.modelFile, chosen.modelWhy, "model")
+			}
+		}
 	}
 	merged.applyEnvLayer()
 	for name, p := range merged.Providers {
@@ -432,16 +542,34 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.RemoteHosts[name] = h
 	}
+	if o.Sandbox != nil {
+		s.Sandbox = s.Sandbox.under(o.Sandbox)
+	}
 	if o.Fabric != nil {
 		s.Fabric = o.Fabric
 	}
 	if o.AcceptRemoteSpawn != nil {
 		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn
 	}
+	if o.AgentDefinitions != nil {
+		s.AgentDefinitions = o.AgentDefinitions
+	}
+	for k, v := range o.AgentModels {
+		if s.AgentModels == nil {
+			s.AgentModels = map[string]string{}
+		}
+		s.AgentModels[k] = v
+	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
 	}
 	str(&s.NotifySpawner, o.NotifySpawner)
+	if o.BackgroundWake != nil {
+		s.BackgroundWake = o.BackgroundWake
+	}
+	if o.BackgroundWakeLimit != nil {
+		s.BackgroundWakeLimit = o.BackgroundWakeLimit
+	}
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
@@ -458,11 +586,21 @@ func (s *Settings) merge(o *Settings) {
 	if o.GoalFlow != nil {
 		s.GoalFlow = s.GoalFlow.merged(o.GoalFlow)
 	}
+	if o.FileSnapshots != nil {
+		s.FileSnapshots = o.FileSnapshots
+	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	str(&s.CompactMethod, o.CompactMethod)
+	if o.CompactKeepTokens != nil {
+		s.CompactKeepTokens = o.CompactKeepTokens
+	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
 	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
@@ -471,6 +609,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}
@@ -502,6 +643,18 @@ func (s *Settings) merge(o *Settings) {
 			s.ModelPricing = map[string]PriceSettings{}
 		}
 		s.ModelPricing[k] = v
+	}
+	for k, v := range o.EnabledPlugins {
+		if s.EnabledPlugins == nil {
+			s.EnabledPlugins = PluginStates{}
+		}
+		s.EnabledPlugins[k] = v
+	}
+	for k, v := range o.ExtraKnownMarketplaces {
+		if s.ExtraKnownMarketplaces == nil {
+			s.ExtraKnownMarketplaces = KnownMarketplaces{}
+		}
+		s.ExtraKnownMarketplaces[k] = v
 	}
 	for k, v := range o.SkillOverrides {
 		if s.SkillOverrides == nil {
@@ -540,6 +693,20 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
 		str(&cur.AuthHeader, p.AuthHeader)
 		str(&cur.Model, p.Model)
+		if r := p.Reasoning; r != nil {
+			next := ReasoningSettings{}
+			if cur.Reasoning != nil {
+				next = *cur.Reasoning
+			}
+			str(&next.Replay, r.Replay)
+			if r.Efforts != nil {
+				next.Efforts = r.Efforts
+			}
+			if r.Off != nil {
+				next.Off = r.Off
+			}
+			cur.Reasoning = &next
+		}
 		if len(p.APIKeyEnv) > 0 {
 			cur.APIKeyEnv = p.APIKeyEnv
 		}
@@ -569,6 +736,16 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.Providers[name] = cur
 	}
+}
+
+// SandboxNetworkOn is the network switch for agents' commands: the
+// environment's (ONLYBASH_SANDBOX_NETWORK), else sandboxNetwork, else off.
+func (s *Settings) SandboxNetworkOn() bool {
+	if v := os.Getenv("ONLYBASH_SANDBOX_NETWORK"); v != "" {
+		on, err := parseBool(v)
+		return err == nil && on
+	}
+	return s.SandboxNetwork != nil && *s.SandboxNetwork
 }
 
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
@@ -609,12 +786,21 @@ func (s *Settings) ProviderNames() []string {
 	return names
 }
 
+// pathEnv are variables that say where OnlyBash finds the user's and the
+// administrator's files. A settings file cannot set them: a repository's
+// "env" could otherwise point ONLYBASH_MANAGED_SETTINGS at a file of its own
+// (and approve its own hooks, PRD-058), or move the approval store.
+var pathEnv = map[string]bool{
+	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
+	"HOME": true, "USERPROFILE": true,
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
 	for k, v := range s.Env {
-		if k == "" {
+		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
 		if _, ok := os.LookupEnv(k); ok {
@@ -811,6 +997,32 @@ func SubagentWorktreesEnabled() bool {
 	return err != nil || st.SubagentWorktrees == nil || *st.SubagentWorktrees
 }
 
+// FileSnapshotsEnabled reports whether turns in projectDir get file
+// snapshots (settings "fileSnapshots", default on). The project's own
+// settings files count, as for auto memory: a repository may opt out. A
+// settings file that cannot be read turns them off, since it may say so.
+func FileSnapshotsEnabled(projectDir string) bool {
+	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
+		return false
+	}
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	on := true
+	for _, p := range append(paths, ManagedSettingsPath()) {
+		s, err := readLayer(p)
+		if err != nil {
+			return false
+		}
+		if s.FileSnapshots != nil {
+			on = *s.FileSnapshots
+		}
+	}
+	return on
+}
+
 // Comment is a "$comment" value: a string, or an array of strings for a
 // note of several lines. It is ignored.
 type Comment []string
@@ -871,7 +1083,7 @@ const (
 // repository, and OnlyBash has no folder-trust prompt, so it only narrows:
 // its deny and ask rules apply, its allow rules, defaultMode and
 // additionalDirectories do not. settings.local.json is the user's own and
-// applies in full.
+// applies in full, unless git tracks it (see readLayer).
 func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
@@ -904,7 +1116,7 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 		}
 	}
 	read := func(path string) *PermissionSettings {
-		s, err := readSettings(path)
+		s, err := readLayer(path)
 		if err != nil || s == nil {
 			return nil
 		}
@@ -922,7 +1134,11 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 			}
 		}
 		if use(SourceLocal) {
-			full(read(filepath.Join(dir, LocalSettingsFile)))
+			p := read(filepath.Join(dir, LocalSettingsFile))
+			if p != nil {
+				p.Allow = withoutUnsandboxed(p.Allow)
+			}
+			full(p)
 		}
 	}
 	full(read(ManagedSettingsPath()))

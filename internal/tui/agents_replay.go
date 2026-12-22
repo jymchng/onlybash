@@ -20,11 +20,12 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 )
 
-// Inputs of the turns the TUI starts on its own; like the main view, the
-// replay draws no prompt line for them.
+// Inputs of the turns the TUI starts on its own with a server that does not
+// wake sessions itself (PRD-065); like the main view, the replay draws no
+// prompt line for them.
 const (
-	wakeAgentInput = "(A background agent finished; see the task notification above.)"
-	wakeShellInput = "(A background command ended; see the task notification above.)"
+	wakeAgentInput = core.WakeAgentInput
+	wakeShellInput = core.WakeShellInput
 )
 
 // agentReplay is the replay model of one viewed session and how far each of
@@ -174,7 +175,7 @@ func (r *agentReplay) apply(tasks []replayTask) {
 
 // begin starts a turn the way the main view does when a prompt is sent.
 func (r *agentReplay) begin(t replayTask) {
-	if t.Input != wakeAgentInput && t.Input != wakeShellInput {
+	if !core.IsWakeInput(t.Input) {
 		r.m.addPrompt(t.Input)
 	}
 	r.m.startTurn()
@@ -228,7 +229,7 @@ func (m model) agentLiveStatus() string {
 	if m.viewKey == "" || m.view == nil || m.view.replay == nil {
 		return ""
 	}
-	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.bg != nil {
+	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil {
 		return ""
 	}
 	rm := m.view.replay.view(m)

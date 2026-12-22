@@ -4,6 +4,8 @@ OnlyBash supports Agent Skills and Model Context Protocol (MCP) servers the
 way Claude Code does, and reads Claude Code's own files, so a project set up
 for one works in the other.
 
+Plugins bundle both: see [plugins.md](plugins.md).
+
 Both follow one rule: they add capabilities and say what exists;
 nothing in the runtime tells the model when to use them.
 
@@ -93,6 +95,9 @@ Servers are configured in Claude Code's format:
 * `${VAR}` and `${VAR:-default}` are expanded when the server starts; an unset
   variable without a default is reported instead of being sent empty.
 * `"disabled": true` keeps an entry without starting it.
+* `"toolLoading": "on-demand"` sends only the tools' names until one is used
+  (see [On-demand tools](#on-demand-tools)); `eager`, the default, sends every
+  schema with each request.
 * `MCP_TIMEOUT` (milliseconds, default 30000) bounds a server's start-up.
 
 **Scopes** (as in Claude Code; a name in a higher scope hides the same name
@@ -114,7 +119,8 @@ setting names:
 * `enableAllProjectMcpServers: true` approves every project server.
 
 These are read from the user, local and managed settings only, never from a
-project's shared `settings.json`. `onlybash mcp approve NAME` (or `/mcp approve
+project's shared `settings.json` or a `settings.local.json` that git tracks.
+`onlybash mcp approve NAME` (or `/mcp approve
 NAME` in the TUI) writes the approval to the project's `settings.local.json`.
 
 **Tools.** Each tool of a connected server is offered to the model as
@@ -123,6 +129,46 @@ Claude Code's: `● github - create_issue (MCP)(title: "…")` with the first li
 of the result under it. A call is submitted for approval when the approval
 policy is `always`; under the default `sensitive` policy, configuring the
 server is the consent.
+
+### On-demand tools
+
+A server with many tools takes context in every request, used or not
+(`/context` shows how much under MCP tools). Mark it on-demand to keep it
+available for the price of its tool names:
+
+```sh
+onlybash mcp add --tool-loading on-demand github https://api.githubcopilot.com/mcp/
+```
+
+or set `"toolLoading": "on-demand"` in its entry, in any scope or in
+`--mcp-config`. The change applies from the next run.
+
+The model then gets one tool, `mcp`, for all on-demand servers:
+
+| Call | Result |
+| --- | --- |
+| `mcp {server}` | The server's tools with the first line of each description |
+| `mcp {server, tool}` | The tool's description and input schema; runs nothing |
+| `mcp {server, tool, arguments}` | Runs the tool (`{}` when it takes no arguments) |
+
+The trade-off: one or two extra round trips the first time a tool is used, and
+arguments that are less exact than with a native schema. They are checked
+against the schema first; a mismatch returns the schema and the server is not
+called.
+
+Everything else is as for a direct call. Permission rules, permission modes,
+"don't ask again", approvals and the display use the real name,
+`mcp__github__create_issue`; a rule for `mcp__github` covers both ways. A tool a
+deny rule covers is left out of the lists and reported as unknown. Denying
+`mcp` itself takes every on-demand tool away. `--tools` keeps `mcp`, as it keeps
+other MCP tools.
+
+Two tools of a server whose names differ only in characters OnlyBash replaces
+(`a.b` and `a_b`) share one name, and only the first is offered. On demand that
+name is an error that says so; use the server's own spelling (`a.b`).
+
+In a shared `.mcp.json` other clients see a key they do not know. Use the local
+scope if one of them objects.
 
 ### Signing in with OAuth
 

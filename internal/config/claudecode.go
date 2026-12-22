@@ -18,14 +18,14 @@ import (
 )
 
 // claudeCodeOnlyKeys are Claude Code settings OnlyBash accepts but does not
-// use: features it does not have (IDE, claude.ai, plugins, voice, OTel …)
+// use: features it does not have (IDE, claude.ai, voice, OTel …)
 // or terminal UI details of Claude Code's own.
 var claudeCodeOnlyKeys = map[string]bool{}
 
 func init() {
 	for _, k := range strings.Fields(`advisorModel agent agentPushNotifEnabled allowAllClaudeAiMcps
 	allowClaudeInChromeWithManagedMcp allowedAdminConsoleOrgUUIDs allowedChannelPlugins allowedHttpHookUrls
-	allowedMcpServers allowedProviders allowManagedHooksOnly allowManagedMcpServersOnly
+	allowedMcpServers allowedProviders allowManagedMcpServersOnly
 	allowManagedPermissionRulesOnly alwaysThinkingEnabled askUserQuestionTimeout appendPlugins attribution
 	attributionProject attributionProjectPolicy autoConnectIde autoContinueAtUsageLimit autoInstallIdeExtension
 	autoMode autoScrollEnabled autoUpdatesChannel availableModelsMatch
@@ -33,23 +33,23 @@ func init() {
 	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled claudeMd
 	claudeMdExcludes cleanupPeriodDays companyAnnouncements copyFullResponse copyOnSelect crossSessionInbound
 	customHeadersHelper defaultShell defaultToAgentsView deniedMcpServers deniedModels desktopMcpServersListScope
-	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableAllHooks disableArtifact
+	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
 	disableAutoMode disableBrowserExternalNavigation disableBundledSkills disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
-	emojiCompletionEnabled enableArtifact enabledPlugins enableWorkflows enforceAnthropicSignIn
-	enforceAvailableModels externalEditorContext extraKnownMarketplaces fallbackModel fastMode
-	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileCheckpointingEnabled fileSuggestion
+	emojiCompletionEnabled enableArtifact enableWorkflows enforceAnthropicSignIn
+	enforceAvailableModels externalEditorContext fallbackModel fastMode
+	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
 	footerLinksRegexes forceLoginGatewayUrl forceLoginMethod forceLoginOrgUUID forceRemoteSettingsRefresh
-	gatewayInternalNetworks gcpAuthRefresh hooks httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
+	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
 	modelOverrides modelPicker modelSettings otelHeadersHelper outputStyle parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled preferredNotifChannel prefersReducedMotion prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands sandbox
+	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands
 	showClearContextOnPlanAccept showThinkingSummaries showTurnDuration skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsEnabled spinnerTipsOverride spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands
@@ -68,6 +68,8 @@ var claudeCodeAliases = map[string]string{
 	"autoCompactEnabled": "autoCompact",
 	"autoCompactWindow":  "autoCompactTokens",
 	"promptCacheTtl":     "promptCacheTTL",
+
+	"fileCheckpointingEnabled": "fileSnapshots",
 }
 
 // decodeSettings reads one settings file: Claude Code aliases become their
@@ -76,6 +78,10 @@ var claudeCodeAliases = map[string]string{
 func decodeSettings(data []byte, s *Settings) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	hooks, err := takeHookSettings(raw)
+	if err != nil {
 		return err
 	}
 	var ignored []string
@@ -87,7 +93,7 @@ func decodeSettings(data []byte, s *Settings) error {
 			delete(raw, k)
 			continue
 		}
-		if claudeCodeOnlyKeys[k] {
+		if claudeCodeOnlyKeys[k] || (k == "sandbox" && !hasSandboxMode(v)) {
 			ignored = append(ignored, k)
 			delete(raw, k)
 		}
@@ -101,6 +107,8 @@ func decodeSettings(data []byte, s *Settings) error {
 	if err := dec.Decode(s); err != nil {
 		return err
 	}
+	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
+	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	sort.Strings(ignored)
 	s.Ignored = ignored
 	return nil

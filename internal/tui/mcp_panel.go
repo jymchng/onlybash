@@ -48,6 +48,7 @@ var mcpGroups = []struct {
 	{mcp.ScopeLocal, "Local MCPs (this project, only you)"},
 	{mcp.ScopeProject, "Project MCPs (.mcp.json)"},
 	{mcp.ScopeUser, "User MCPs"},
+	{mcp.ScopePlugin, "Plugin MCPs"},
 }
 
 // openMCPSheet opens the panel and fetches the live state.
@@ -198,6 +199,9 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 		label := plural(len(s.Tools), "tool", "tools")
 		if s.OAuth {
 			label += " · oauth"
+		}
+		if s.ToolLoading != "" {
+			label += " · " + s.ToolLoading
 		}
 		return st.green.Render("✔"), label
 	case mcp.StateNeedsApproval:

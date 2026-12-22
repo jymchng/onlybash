@@ -57,6 +57,12 @@ type Server struct {
 	consuming func(sessionID string) bool
 	// workflows serves the workflow-run routes (PRD-024). Optional.
 	workflows Workflows
+	// schedules serves the schedule routes (PRD-063). Optional.
+	schedules Schedules
+	// turns orders the turns of a session (PRD-065). Optional.
+	turns TurnGate
+	// rewinder serves the rewind routes (PRD-059). Optional.
+	rewinder Rewinder
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl
@@ -80,11 +86,15 @@ type DaemonControl struct {
 // handoverRetryMS is the retry_after_ms of a refusal while draining.
 const handoverRetryMS = 2000
 
+// Draining reports a handover in progress.
+func (s *Server) Draining() bool {
+	return s.daemon != nil && s.daemon.Draining != nil && s.daemon.Draining()
+}
+
 // refuseWhileDraining answers 503 daemon_handover when a handover drains
 // the daemon (PRD-052); the client waits and retries against the next one.
 func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) bool {
-	d := s.daemon
-	if d == nil || d.Draining == nil || !d.Draining() {
+	if !s.Draining() {
 		return false
 	}
 	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly", middleware.GetReqID(r.Context()))

@@ -73,6 +73,9 @@ func (e *EngineImpl) askTool(cfg *Config) tool {
 			if err := validateQuestions(args.Questions); err != nil {
 				return errorResult("%v", err)
 			}
+			for i := range args.Questions {
+				args.Questions[i].Action = "" // the runtime's own prompts set it
+			}
 			answers, err := cfg.Ask(ctx, args.Questions)
 			if errors.Is(err, ErrDeclined) {
 				return errorResult("The user declined to answer your questions. Do not ask them again unless the user asks you to; continue with what you know, or stop and wait for the user.")

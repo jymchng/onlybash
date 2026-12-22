@@ -37,16 +37,17 @@ func projectSettingsPaths(projectDir string) (shared, local string) {
 //	user     mcpServers in ~/.onlybash/settings.json and the managed file
 //	project  <project>/.mcp.json, plus mcpServers in <project>/.onlybash/settings.json
 //	local    mcpServers in <project>/.onlybash/settings.local.json
+//	         (project, when git tracks that file)
 //
 // Project servers start only when approved by the user, local or managed
 // settings (enableAllProjectMcpServers / enabledMcpjsonServers); the
 // project's shared settings.json cannot approve them.
 func MCPEntries(projectDir string) ([]mcp.Entry, error) {
-	user, err := readSettings(SettingsPath())
+	user, err := readLayer(SettingsPath())
 	if err != nil {
 		return nil, err
 	}
-	managed, err := readSettings(ManagedSettingsPath())
+	managed, err := readLayer(ManagedSettingsPath())
 	if err != nil {
 		return nil, err
 	}
@@ -57,17 +58,23 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	source := ""
 	if projectDir != "" {
 		sharedPath, localPath := projectSettingsPaths(projectDir)
-		shared, err := readSettings(sharedPath)
+		shared, err := readLayer(sharedPath)
 		if err != nil {
 			return nil, err
 		}
-		loc, err := readSettings(localPath)
+		loc, err := readLayer(localPath)
 		if err != nil {
 			return nil, err
 		}
 		trusted.merge(loc)
 		for k, v := range shared.MCPServers {
 			project[k] = v
+		}
+		if loc.committed { // it came with the repository
+			for k, v := range loc.MCPServers {
+				project[k] = v
+			}
+			loc.MCPServers = nil
 		}
 		file, err := mcp.ReadProjectFile(projectDir)
 		if err != nil {
@@ -81,8 +88,10 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 	}
 	trusted.merge(managed)
 	userServers := map[string]mcp.ServerConfig{}
-	for k, v := range user.MCPServers {
-		userServers[k] = v
+	if !user.committed { // else it is the project's file, read above
+		for k, v := range user.MCPServers {
+			userServers[k] = v
+		}
 	}
 	for k, v := range managed.MCPServers {
 		userServers[k] = v
@@ -92,7 +101,9 @@ func MCPEntries(projectDir string) ([]mcp.Entry, error) {
 		Enabled:   trusted.EnabledMcpjsonServers,
 		Disabled:  trusted.DisabledMcpjsonServers,
 	}
-	return mcp.Merge(local, project, userServers, approval, source), nil
+	// Servers of enabled plugins come last; "plugin:<plugin>:<server>"
+	// cannot collide with a configured name.
+	return append(mcp.Merge(local, project, userServers, approval, source), pluginServers(projectDir)...), nil
 }
 
 // MCPEntry returns the merged config for one server by name.

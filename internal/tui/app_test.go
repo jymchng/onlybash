@@ -381,3 +381,66 @@ func TestAttachedCtrlZDetachesFromRunningTask(t *testing.T) {
 		t.Fatal("detach should return to the shell")
 	}
 }
+
+// shellStub serves a print-mode run whose session has the given shells.
+func shellStub(t *testing.T, shells string) *client.Client {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/v1/agents/agt_1/tasks", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"task_id":"tsk_1","state":"CREATED"}`)
+	})
+	mux.HandleFunc("/v1/tasks/tsk_1/events/stream", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, `data: {"type":"task.completed","session_id":"ses_1","data":{"output":"done","elapsed_ms":5}}`+"\n\n")
+	})
+	mux.HandleFunc("/v1/tasks/tsk_1/result", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"task_id":"tsk_1","state":"COMPLETED","output":"done"}`)
+	})
+	mux.HandleFunc("/v1/sessions/ses_1/shells", func(w http.ResponseWriter, r *http.Request) {
+		if shells == "" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"shells":`+shells+`}`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return client.New(srv.URL)
+}
+
+// S62-11: print mode names the shells it leaves running, on stderr in text
+// mode and in the JSON result, and changes nothing without one.
+func TestPrintModeReportsRunningShells(t *testing.T) {
+	const running = `[{"id":"sh_1","command":"npm run\ndev \u001b[31m","background":true,"state":"running"},
+		{"id":"sh_2","command":"ls","background":true,"state":"completed"},
+		{"id":"sh_3","command":"ls","background":false,"state":"running"}]`
+	const jsonDone = `{"duration_ms":5,"is_error":false,"num_turns":0,"result":"done","session_id":"ses_1","stop_reason":"end_turn","subtype":"success","terminal_reason":"completed","total_cost_usd":0,"type":"result","usage":{"input_tokens":0,"output_tokens":0}}` + "\n"
+	jsonShells := `{"background_shells":[{"id":"sh_1","command":"npm run\ndev \u001b[31m"}],` + jsonDone[1:]
+	for _, tc := range []struct {
+		name, format, shells string
+		forget               bool
+		out, err             string
+	}{
+		{"text", "", running, false, "done\n", "1 background shell still running: sh_1 (npm run dev [31m)\n"},
+		{"text, none", "", "[]", false, "done\n", ""},
+		{"text, older daemon", "", "", false, "done\n", ""},
+		{"text, forgotten session", "", running, true, "done\n", ""},
+		{"json", "json", running, false, jsonShells, ""},
+		{"json, none", "json", "[]", false, jsonDone, ""},
+		{"json, older daemon", "json", "", false, jsonDone, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			o := plainOpts()
+			o.Client, o.Out, o.Err = shellStub(t, tc.shells), &out, &errOut
+			o.PrintResult, o.InitialPrompt, o.OutputFormat, o.NoPersistence = true, "go", tc.format, tc.forget
+			if err := Run(context.Background(), o); err != nil {
+				t.Fatal(err)
+			}
+			if out.String() != tc.out || errOut.String() != tc.err {
+				t.Fatalf("stdout %q\nwant   %q\nstderr %q\nwant   %q", out.String(), tc.out, errOut.String(), tc.err)
+			}
+		})
+	}
+}

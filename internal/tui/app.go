@@ -17,9 +17,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -146,6 +148,7 @@ type model struct {
 	mentionOpen    bool
 	mentionSel     int
 	knownAgents    []agentSummary
+	agentDefs      []agentdefs.Definition // agents defined in files
 	subagents      []subagentEntry
 	overlay        *overlayState // agent hub
 	hubPreferences hubPreferences
@@ -163,7 +166,9 @@ type model struct {
 	autocompact *autocompactSheet // the /autocompact slider, when open
 	question    *questionSheet    // the agent's ask_user_question dialog
 	memoryPanel *memorySheet
-	skillsPanel *skillsSheet // the /skills panel, when open
+	indexer     *memory.Indexer // for /memory; made on first use
+	skillsPanel *skillsSheet    // the /skills panel, when open
+	pluginPanel *pluginSheet    // the /plugin panel, when open
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
@@ -174,6 +179,7 @@ type model struct {
 	toast          string   // a passing notice above the prompt
 	toastUntil     time.Time
 	autoTurn       bool       // the running turn was started by a shell's end
+	serverWakes    bool       // the server starts those turns itself (PRD-065)
 	agentWake      bool       // a background agent finished: tell the main agent
 	goal           *goalState // /goal, while set
 	flow           *flowState // /goal-max: the session's run, while followed
@@ -190,8 +196,15 @@ type model struct {
 	viewNotes                         []string
 	info                              *infoSheet  // /status, /usage, /goal sheet
 	mcpPanel                          *mcpSheet   // the /mcp panel
+	hooksPanel                        *hooksSheet // the /hooks panel
 	permPanel                         *permSheet  // the /permissions dialog
 	permBlocks                        []permBlock // "Recently blocked" in /permissions
+	// /rewind (PRD-059): the open preview, the prompt it last went back to,
+	// and the session files were last restored in.
+	rewindPanel *rewindSheet
+	rewound     rewindTarget
+	restoredIn  string
+
 	// Session totals for /usage and /status.
 	launched   time.Time
 	sessCost   float64
@@ -284,6 +297,8 @@ type model struct {
 	earlier *earlierState
 	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
 	confirmRestart bool
+	// confirmSchedule is the schedule the next line saves or drops (PRD-063).
+	confirmSchedule *core.ScheduleRequest
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -400,8 +415,8 @@ func (m model) Init() tea.Cmd {
 			return r
 		}, stripANSI(m.opts.SessionTitle)))
 	}
-	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
-		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
+	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
+		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
 }
@@ -598,6 +613,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.memoryPanel != nil {
 			return m, m.handleMemoryKey(msg)
 		}
+		if m.pluginPanel != nil {
+			return m, m.handlePluginKey(msg)
+		}
 		if m.skillsPanel != nil {
 			return m, m.handleSkillsKey(msg)
 		}
@@ -610,8 +628,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.mcpPanel != nil {
 			return m, m.handleMCPKey(msg)
 		}
+		if m.hooksPanel != nil {
+			return m, m.handleHooksKey(msg)
+		}
 		if m.permPanel != nil {
 			return m, m.handlePermissionsKey(msg)
+		}
+		if m.rewindPanel != nil {
+			return m, m.handleRewindKey(msg)
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -946,6 +970,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.answerRestart(text)
 			}
+			if m.confirmSchedule != nil && !m.shellMode {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.answerSchedule(text)
+			}
 			if m.flow != nil && m.flow.confirmCancel && !m.shellMode {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
@@ -1042,12 +1071,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyRemoteGoal(msg)
 		return m, nil
 
+	case serverWakesMsg:
+		m.serverWakes = msg.on
+		return m, nil
+
 	case shellsTickMsg:
 		m.shellPollArmed = false
 		return m, m.pollShells()
 
 	case restartInfoMsg:
 		return m, m.applyRestartInfo(msg)
+	case scheduleMsg:
+		m.applySchedule(msg)
+		return m, nil
 	case daemonReboundMsg:
 		return m, m.applyRebound(msg)
 	case earlierLoadedMsg:
@@ -1463,6 +1499,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.errorLine("could not stop the turn on the server: "+msg.err.Error()))
 		return m, nil
 	case compactDoneMsg:
+		m.addSessionCost(msg.res.CostUSD)
 		m.compacting = false
 		m.ctxPercent = 0
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
@@ -1474,12 +1511,22 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applySkillsReloaded(msg)
 		return m, nil
 
+	case pluginStagedMsg:
+		return m, m.applyPluginStaged(msg)
+
+	case pluginDoneMsg:
+		return m, m.applyPluginDone(msg)
+
 	case skillsLoadedMsg:
 		m.applySkills(msg)
 		return m, nil
 
 	case mcpLoadedMsg:
 		m.applyMCP(msg)
+		return m, nil
+
+	case hooksLoadedMsg:
+		m.applyHooks(msg)
 		return m, nil
 
 	case mcpAuthMsg:
@@ -1516,12 +1563,31 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.statusText = msg.text
 		}
 		return m, nil
+	case rewindPreviewMsg:
+		if m.running {
+			m.sessionReply(msg.sheet.command, "Wait for the turn to finish before rewinding.", true)
+			return m, nil
+		}
+		m.rewindPanel, m.panelFocus = msg.sheet, false
+		return m, nil
+	case rewindFilesMsg:
+		m.rewindPanel = nil
+		if msg.session != "" {
+			m.restoredIn = msg.session
+		}
+		m.sessionReply(msg.command, msg.text, msg.failed)
+		return m, nil
 	case rewoundMsg:
+		m.rewindPanel = nil
 		switch {
 		case msg.err != nil:
 			m.sessionReply(msg.command, msg.err.Error(), true)
 		case msg.prompt == "":
-			m.sessionReply(msg.command, rewindListText(msg.list), false)
+			text := rewindListText(msg.list)
+			if msg.filesNo != "" && len(msg.list) > 0 {
+				text += "\nFiles cannot be restored: " + msg.filesNo + "."
+			}
+			m.sessionReply(msg.command, text, false)
 		default:
 			if msg.fresh {
 				m.sessionID = ""
@@ -1531,7 +1597,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
 			}
-			m.sessionReply(msg.command, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored.", false)
+			m.rewound = msg.target
+			if strings.HasSuffix(msg.command, " both") {
+				m.restoredIn = msg.target.session
+			}
+			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
 			m.input.SetValue(msg.prompt)
 			m.input.CursorEnd()
 		}
@@ -1633,8 +1703,8 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
-		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
-		m.mcpPanel != nil || m.permPanel != nil {
+		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
+		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
@@ -2010,6 +2080,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if summary != "" {
 			detail := append(anyStrings(ev.Data["preview"]), anyStrings(ev.Data["output"])...)
 			more, _ := ev.Data["more"].(float64)
+			if ev.Data["unsandboxed"] == true {
+				summary = outsideNote(true, "") + " · " + summary
+			}
 			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)
@@ -2029,6 +2102,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "hooks.withheld", "hook.finished":
+		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
 			m.answer += text
@@ -2063,6 +2138,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "model.reasoning_off", "budget.unpriced":
+		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
 		return m, m.fetchResult(ev)
@@ -2139,6 +2216,14 @@ func (m *model) readUsage(ev *core.Event) {
 	}
 	if c, ok := ev.Data["cost_usd"].(float64); ok {
 		m.cost = c
+	}
+}
+
+// addSessionCost adds a model call made outside a turn (/compact, a goal
+// check) to the session's cost; nil is a call without a known price.
+func (m *model) addSessionCost(usd *float64) {
+	if usd != nil {
+		m.sessCost += *usd
 	}
 }
 
@@ -2259,6 +2344,8 @@ func (m model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else if m.memoryPanel != nil {
 		bottom.WriteString(m.renderMemorySheet(width))
+	} else if m.pluginPanel != nil {
+		bottom.WriteString(m.renderPluginSheet(width))
 	} else if m.skillsPanel != nil {
 		// And the /skills panel.
 		bottom.WriteString(m.renderSkillsSheet(width))
@@ -2271,9 +2358,15 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.mcpPanel != nil {
 		// And the /mcp panel.
 		bottom.WriteString(m.renderMCPSheet(width))
+	} else if m.hooksPanel != nil {
+		// And the /hooks panel.
+		bottom.WriteString(m.renderHooksSheet(width))
 	} else if m.permPanel != nil {
 		// And the /permissions dialog.
 		bottom.WriteString(m.renderPermissionsSheet(width))
+	} else if m.rewindPanel != nil {
+		// And the /rewind preview.
+		bottom.WriteString(m.renderRewindSheet(width))
 	} else {
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string
@@ -2690,9 +2783,14 @@ func runPlain(ctx context.Context, opts Options) error {
 		return printJSON(ctx, opts, ref.TaskID, stream)
 	}
 
+	sessionID := opts.SessionID
+	if opts.PrintResult {
+		defer func() { reportShells(ctx, opts, sessionID) }()
+	}
 	start := time.Now()
 	var tools int
 	var names []string
+	var withheld withheldNote
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2703,6 +2801,10 @@ func runPlain(ctx context.Context, opts Options) error {
 				return fmt.Errorf("task stream closed before completion")
 			}
 			return nil
+		}
+		withheld.see(opts, ev)
+		if sessionID == "" {
+			sessionID = ev.SessionID
 		}
 		switch ev.Type {
 		case "tool.start":
@@ -2716,6 +2818,8 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
+		case "budget.unpriced":
+			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)

@@ -24,6 +24,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			}
 			return runCLI(run, stdout, stderr)
 		}
+		warnDropped(stderr)
 		return launchChat("root", args, stdout, stderr)
 	}
 	args = hoistGlobalFlags(args)
@@ -57,6 +58,9 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		if fn, ok := subcommands[cmd]; ok {
+			if cmd != "__complete" && cmd != "completion" {
+				warnDropped(stderr)
+			}
 			return fn(rest, stdout, stderr)
 		}
 		if s := suggest(cmd, topCommands()); s != "" {
@@ -91,12 +95,20 @@ func managementInvocation(args []string) bool {
 // hoistGlobalFlags lets `onlybash --server URL agent create ...` work by moving
 // global flags to just after the command words (at most two: command and
 // subcommand), where each subcommand's flag parser expects them. Flags already
-// in the right place are left untouched.
+// in the right place are left untouched, and so is everything after "--":
+// it belongs to someone else's command.
 func hoistGlobalFlags(args []string) []string {
+	if args[0] == "sandbox" {
+		return args // what follows is another program's command line
+	}
 	var globals []string
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if a == "--" {
+			positional = append(positional, args[i:]...)
+			break
+		}
 		switch {
 		case a == "--server" || a == "--token":
 			globals = append(globals, a)
@@ -155,8 +167,11 @@ Commands:
   task       Manage tasks (submit, get, list, watch, cancel, result)
   session    Manage sessions (create, list, get, close, transcript)
   auth       Sign in (ChatGPT OAuth) and manage API keys
+  sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
+  plugin     Install and manage plugins and marketplaces (as "claude plugin")
+  hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   status     Show the per-user daemon (pid, version, uptime)
   doctor     Check the installation: settings, daemon, provider and its API
@@ -168,6 +183,7 @@ Commands:
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+  schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
   version    Print build information
   help       Show this help

@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func init() {
@@ -58,6 +60,32 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		st = config.BuiltinSettings()
 	}
 
+	if st.AgentDefinitions == nil || *st.AgentDefinitions {
+		home, _ := os.UserHomeDir()
+		wd, _ := os.Getwd()
+		pluginsOn, _ := config.Plugins(wd)
+		set := agentdefs.Discover(append(agentdefs.Roots(config.Home(), home, wd), agentdefs.PluginRoots(pluginsOn)...))
+		if len(set.Definitions)+len(set.Problems) > 0 {
+			fmt.Fprintln(stdout, "\nAgent files")
+			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))
+		}
+		for _, d := range set.Definitions {
+			for _, w := range d.Warnings {
+				fmt.Fprintf(stdout, "- %s: %s\n", d.Path, w)
+			}
+		}
+		for _, p := range set.Problems {
+			issues = append(issues, p.String())
+		}
+	}
+	if p := hookProblems(); len(p) > 0 {
+		// Not issues: hooks waiting for a decision are as they should be.
+		fmt.Fprintln(stdout, "\nHooks that do not run (onlybash hooks list)")
+		for _, l := range p {
+			fmt.Fprintf(stdout, "- %s\n", l)
+		}
+	}
+
 	fmt.Fprintln(stdout, "\nDaemon")
 	ds := daemonManager().Status(context.Background())
 	switch {
@@ -70,6 +98,30 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- running: pid %d, %s, %s\n", ds.Lock.PID, ds.Lock.Version, ds.Lock.URL)
 		if ds.Lock.Version != version {
 			issues = append(issues, fmt.Sprintf("the daemon runs %s, this binary is %s: `onlybash restart` switches it", ds.Lock.Version, version))
+		}
+	}
+
+	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
+	confined, network := sandbox.Describe(strings.ToLower(executor), st.Sandbox.ModeName(), st.SandboxNetworkOn())
+	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
+	if confined == st.Sandbox.ModeName() && st.Sandbox.On() {
+		backend := firstNonEmptyStr(st.Sandbox.Backend, sandbox.BackendAuto)
+		abi := sandbox.LandlockABI()
+		fmt.Fprintf(stdout, "- Backend: %s · Landlock ABI %d\n", backend, abi)
+		if err := trySandbox(context.Background(), st); err != nil {
+			fmt.Fprintln(stdout, "- Test: failed, so no command can run")
+			issues = append(issues, err.Error())
+		} else {
+			fmt.Fprintln(stdout, "- Test: commands are confined")
+		}
+		if st.Sandbox.AutoAllowed() && backend == sandbox.BackendLandlock {
+			fmt.Fprintln(stdout, "- Limit: sandbox.autoAllow is ignored with the landlock backend, which does not protect .onlybash and .git/hooks")
+		}
+		if abi < 6 {
+			fmt.Fprintln(stdout, "- Limit: commands can signal your other processes (needs Landlock ABI 6, Linux 6.12)")
+		}
+		if st.SandboxNetworkOn() {
+			fmt.Fprintln(stdout, "- Limit: Unix sockets made after a command starts are not hidden from it")
 		}
 	}
 

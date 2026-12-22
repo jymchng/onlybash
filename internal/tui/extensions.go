@@ -21,6 +21,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -79,11 +80,17 @@ func taskMetadata(o Options) map[string]string {
 	if o.Bare {
 		md["bare"] = "true"
 	}
+	if o.RequireHooks {
+		md["require_hooks"] = "true"
+	}
 	if o.MCPConfig != "" {
 		md["mcp_config"] = o.MCPConfig
 	}
 	if o.StrictMCPConfig {
 		md["strict_mcp_config"] = "true"
+	}
+	if len(o.PluginDirs) > 0 {
+		md["plugin_dirs"] = strings.Join(o.PluginDirs, "\n")
 	}
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
@@ -120,9 +127,10 @@ func taskMetadata(o Options) map[string]string {
 
 // skillsLoadedMsg carries GET /v1/skills.
 type skillsLoadedMsg struct {
-	list *client.SkillList
-	err  error
-	show bool // render the list (/skills)
+	agents []agentdefs.Definition // GET /v1/agent-definitions, for "@"
+	list   *client.SkillList
+	err    error
+	show   bool // render the list (/skills)
 }
 
 // mcpLoadedMsg carries GET /v1/mcp.
@@ -143,7 +151,12 @@ func (m model) loadSkills(show bool) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		list, err := c.ListSkills(ctx, dir)
-		return skillsLoadedMsg{list: list, err: err, show: show}
+		msg := skillsLoadedMsg{list: list, err: err, show: show}
+		// An older daemon has no such route: no agents to offer then.
+		if defs, derr := c.ListAgentDefinitions(ctx, dir); derr == nil {
+			msg.agents = defs.Definitions
+		}
+		return msg
 	}
 }
 
@@ -182,8 +195,9 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 		}
 		return
 	}
+	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
-	m.skillCmds = skillCommands(msg.list.Skills)
+	m.skillCmds = skillCommands(append(m.pluginDirSkills(), msg.list.Skills...))
 	if msg.show {
 		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
 	}
@@ -265,6 +279,9 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 			label := plural(len(s.Tools), "tool", "tools")
 			if s.OAuth {
 				label += " · oauth"
+			}
+			if s.ToolLoading != "" {
+				label += " · " + s.ToolLoading
 			}
 			state = st.green.Render("✔ connected") + st.dim.Render(" · "+label)
 		case mcp.StateNeedsApproval:

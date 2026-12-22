@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +42,8 @@ func SetSettingAt(path, key, value string) error { return setSettingAt(path, key
 type SettingSource struct {
 	Path  string
 	Value any
+	// Unused is set for a key a committed project file may not set.
+	Unused bool
 }
 
 // GetSetting reads a dotted key from every settings file, lowest precedence
@@ -58,6 +61,7 @@ func GetSetting(key string) ([]SettingSource, error) {
 			out = append(out, SettingSource{Path: "built-in", Value: v})
 		}
 	}
+	dropped := DroppedSettings()
 	for _, p := range SettingsPaths() {
 		data, err := os.ReadFile(p)
 		if err != nil {
@@ -68,7 +72,8 @@ func GetSetting(key string) ([]SettingSource, error) {
 			return out, fmt.Errorf("settings %s: %w", p, err)
 		}
 		if v, ok := lookupPath(raw, parts); ok {
-			out = append(out, SettingSource{Path: p, Value: v})
+			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && d.covers(key) })
+			out = append(out, SettingSource{Path: p, Value: v, Unused: unused})
 		}
 	}
 	return out, nil

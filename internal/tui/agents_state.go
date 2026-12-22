@@ -568,6 +568,9 @@ func (m *model) wakeForAgents() tea.Cmd {
 		return nil
 	}
 	m.agentWake = false
+	if m.serverWakes {
+		return m.checkInbox() // the server's turn is shown like a message's
+	}
 	m.startTurn()
 	m.autoTurn = true
 	return m.submit(wakeAgentInput)

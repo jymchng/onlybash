@@ -124,6 +124,7 @@ type Store interface {
 	ApprovalStore
 	IdempotencyStore
 	WorkflowStore
+	ScheduleStore
 	Ping(ctx context.Context) error
 	Close() error
 }
@@ -200,6 +201,14 @@ type EventStore interface {
 	AppendEvent(ctx context.Context, e *core.Event) error
 	// ListEvents returns events with Seq > afterSeq, up to limit (0 = all).
 	ListEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error)
+}
+
+// SessionEventStore is implemented by stores that keep a log of events per
+// session. It has events of tasks whose record was lost in a crash.
+type SessionEventStore interface {
+	// SessionEvents returns the session's retained events in the order they
+	// were recorded. ok is false when the store keeps no such log.
+	SessionEvents(ctx context.Context, sessionID string) (events []*core.Event, ok bool, err error)
 }
 
 // EventBatchStore is implemented by stores that persist events in batches.

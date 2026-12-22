@@ -1,0 +1,92 @@
+package runtime
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// CompleteFunc performs one model call. Compact and CheckGoal take one, so
+// that whoever calls them decides how it is paid for.
+type CompleteFunc func(ctx context.Context, req model.Request) (*model.Response, error)
+
+// spending prices the replies of one run by the model that wrote them. It is
+// safe for concurrent use: read-only tools run side by side.
+type spending struct {
+	mu sync.Mutex
+	// prices are looked up once per run and model.
+	prices map[string]model.Pricing
+	// unpriced are the models that replied without a known price.
+	unpriced map[string]bool
+}
+
+// price is modelName's price in this run.
+func (s *spending) price(cfg *Config, modelName string) model.Pricing {
+	if cfg.PricingFor == nil {
+		return cfg.Pricing
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.prices[modelName]
+	if !ok {
+		if s.prices == nil {
+			s.prices = map[string]model.Pricing{}
+		}
+		p = cfg.PricingFor(modelName)
+		s.prices[modelName] = p
+	}
+	return p
+}
+
+// addUnpriced records a model without a price; true the first time.
+func (s *spending) addUnpriced(modelName string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unpriced[modelName] {
+		return false
+	}
+	if s.unpriced == nil {
+		s.unpriced = map[string]bool{}
+	}
+	s.unpriced[modelName] = true
+	return true
+}
+
+func (s *spending) anyUnpriced() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.unpriced) > 0
+}
+
+// charge adds a reply's usage to the run's meter at the price modelName had
+// when the request was sent, and returns the budget breach that causes, if
+// any. With a dollar budget and no price it says once that nothing is
+// counted.
+func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt time.Time, u model.Usage) error {
+	p := st.spending.price(cfg, modelName)
+	if limit := st.exec.MaxBudgetUSD; limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
+		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
+	}
+	return st.meter.Add(u, p.At(sentAt), e.now(cfg))
+}
+
+// meteredComplete makes a model call that is not a turn of the loop (a
+// compaction, a web_fetch answer) and charges it to the run. A budget it
+// exceeds is not an error here: the reply is paid for, and the loop ends the
+// run before its next request (budgetBreach).
+func (e *EngineImpl) meteredComplete(ctx context.Context, cfg *Config, st *runState, req model.Request) (*model.Response, error) {
+	sentAt := e.now(cfg)
+	resp, err := cfg.Provider.Complete(ctx, req)
+	if err == nil && resp != nil {
+		_ = e.charge(cfg, st, req.Model, sentAt, resp.Usage)
+	}
+	return resp, err
+}
+
+// spendUnmeasured reports whether a dollar budget cannot be measured: the
+// run's model has no price, or a model that already replied had none.
+func (st *runState) spendUnmeasured(cfg *Config) bool {
+	return st.exec.MaxBudgetUSD > 0 && (st.spending.anyUnpriced() || !st.spending.price(cfg, agentModel(cfg)).HasPrice())
+}

@@ -50,9 +50,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
-	var addDirs dirList
+	var addDirs, pluginDirs dirList
 	var toolsFlag optionalString
-	var partialMessages, replayUser, noPersistence, forkSession, noSlash, strictMCP, bare bool
+	var partialMessages, replayUser, noPersistence, forkSession, noSlash, strictMCP, bare, requireHooks bool
 	var mcpConfigs stringList
 	var worktree optionalValue
 	var settingsArg, debugFile, promptTool, settingSources string
@@ -91,9 +91,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
 		fs.BoolVar(&strictMCP, "strict-mcp-config", false, "use only the --mcp-config servers, ignoring every other MCP configuration")
 		fs.BoolVar(&bare, "bare", false, "minimal mode: no skills, project instruction files, auto-memory, configured MCP servers, settings permission rules, or web tools unless --tools names them")
+		fs.BoolVar(&requireHooks, "require-hooks", false, "fail before the first model call if a configured hook would not run (not approved, changed, denied or invalid)")
 		fs.BoolVar(&noSlash, "disable-slash-commands", false, "turn off slash commands and skills: text starting with / goes to the model")
 		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh or max")
 		fs.Var(&toolsFlag, "tools", `built-in tools to offer: "" for none, "default" for all, or names (e.g. "Bash,Edit,Read")`)
+		fs.Var(&pluginDirs, "plugin-dir", "load a plugin from this folder for this conversation, without installing it (repeatable; for plugin development)")
 		fs.Var(&addDirs, "add-dir", "another folder the file tools may use (repeatable)")
 		for _, n := range []string{"allowed-tools", "allowedTools"} {
 			fs.Var(&allowedTools, n, "permission rules allowed without asking, e.g. \"Bash(git *) Edit\"")
@@ -163,6 +165,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if gerr != nil {
 		return usageError(stderr, "%v", gerr)
 	}
+	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
 		out, ok := stdout.(*os.File)
 		printResult = printResult || !ok || !terminalFile(out)
@@ -255,7 +258,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				prompt += string(data)
 			}
 		}
-		if printResult && strings.TrimSpace(prompt) == "" {
+		if printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() { // a goal carries its own
 			return fail(stderr, fmt.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
 	}
@@ -342,6 +345,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			// other endpoint. The error is what a turn reports if the
 			// provider stays unusable.
 			warning = providerNotReadyWarning(cfg)
+		}
+	}
+	if !printResult {
+		// What runCLI printed is behind the TUI's screen.
+		for _, d := range config.DroppedSettings() {
+			if warning != "" {
+				warning += "\n\n⚠ "
+			}
+			warning += d.String()
 		}
 	}
 	c := newAPIClient(cf)
@@ -669,11 +681,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		AllowedTools:         allowedTools,
 		FallbackModel:        fallbackModel,
 		AddDirs:              addDirs,
+		PluginDirs:           pluginDirs,
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
 		DisableSlashCommands: noSlash,
 		MCPConfig:            mcpConfig,
 		Bare:                 bare,
+		RequireHooks:         requireHooks,
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
 		StatusLineCommand:    statusLine,

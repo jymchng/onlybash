@@ -20,10 +20,12 @@ type Notification struct {
 	Type      string `json:"type"` // task.changed, session.changed, agent.changed
 	TaskID    string `json:"task_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
-	AgentID   string `json:"agent_id,omitempty"`
-	State     string `json:"state,omitempty"`
-	Seq       int64  `json:"seq,omitempty"`
-	At        string `json:"at,omitempty"`
+	// ScheduleID names the schedule of schedule.changed (PRD-063).
+	ScheduleID string `json:"schedule_id,omitempty"`
+	AgentID    string `json:"agent_id,omitempty"`
+	State      string `json:"state,omitempty"`
+	Seq        int64  `json:"seq,omitempty"`
+	At         string `json:"at,omitempty"`
 }
 
 // notificationHub fans change notifications out to stream subscribers.
