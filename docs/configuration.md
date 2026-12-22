@@ -102,6 +102,8 @@ a provider and in `permissions`: it is ignored.
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
+  "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
+  "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "subagentWorktrees": true,          // each subagent gets its own git worktree
@@ -831,10 +833,11 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `$schema` | ignored, as in Claude Code |
 
 The rest belong to Claude Code features OnlyBash does not have (hooks,
-plugins, OpenTelemetry, cloud and claude.ai options…).
+OpenTelemetry, cloud and claude.ai options…).
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).

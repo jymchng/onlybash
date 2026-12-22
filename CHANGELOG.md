@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Added
 
+- **Plugins and marketplaces** (PRD-069): `onlybash plugin` and `/plugin` install Claude Code and Codex plugins from a folder, a git repository or a marketplace, and add their skills, commands and MCP servers as `plugin:name`. You see every command a plugin would run before it is installed, and what changed before it is updated; a repository can only suggest one. Plugin agents and hooks are shown but not used yet. See `docs/plugins.md`.
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
 
 ### Changed

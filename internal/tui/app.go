@@ -164,6 +164,7 @@ type model struct {
 	question    *questionSheet    // the agent's ask_user_question dialog
 	memoryPanel *memorySheet
 	skillsPanel *skillsSheet // the /skills panel, when open
+	pluginPanel *pluginSheet // the /plugin panel, when open
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
@@ -597,6 +598,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.memoryPanel != nil {
 			return m, m.handleMemoryKey(msg)
+		}
+		if m.pluginPanel != nil {
+			return m, m.handlePluginKey(msg)
 		}
 		if m.skillsPanel != nil {
 			return m, m.handleSkillsKey(msg)
@@ -1474,6 +1478,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applySkillsReloaded(msg)
 		return m, nil
 
+	case pluginStagedMsg:
+		return m, m.applyPluginStaged(msg)
+
+	case pluginDoneMsg:
+		return m, m.applyPluginDone(msg)
+
 	case skillsLoadedMsg:
 		m.applySkills(msg)
 		return m, nil
@@ -1633,7 +1643,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
-		m.memoryPanel != nil || m.skillsPanel != nil || m.bg != nil || m.info != nil ||
+		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
 		m.mcpPanel != nil || m.permPanel != nil {
 		return false
 	}
@@ -2261,6 +2271,8 @@ func (m model) layout() (string, []footerSpan) {
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else if m.memoryPanel != nil {
 		bottom.WriteString(m.renderMemorySheet(width))
+	} else if m.pluginPanel != nil {
+		bottom.WriteString(m.renderPluginSheet(width))
 	} else if m.skillsPanel != nil {
 		// And the /skills panel.
 		bottom.WriteString(m.renderSkillsSheet(width))

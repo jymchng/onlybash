@@ -52,6 +52,7 @@ type Options struct {
 	DisableSlashCommands          bool     // --disable-slash-commands: no commands or skills
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
+	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
 	Bare                          bool     // --bare: minimal mode
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local

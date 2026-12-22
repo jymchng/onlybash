@@ -143,7 +143,10 @@ without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind.
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
-servers only. See `docs/skills-and-mcp.md`.
+servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
+(`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
+plugin's name, and a single-file command `"file"`. The per-user daemon also reads
+the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
 ```json
 GET /v1/skills?project_dir=/home/me/app

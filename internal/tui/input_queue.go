@@ -34,7 +34,7 @@ func (m *model) queuePlaceholder() {
 var immediateCommands = map[string]bool{
 	"/help": true, "/model": true, "/status": true, "/config": true,
 	"/usage": true, "/cost": true, "/context": true, "/effort": true,
-	"/mcp": true, "/memory": true, "/skills": true, "/tasks": true,
+	"/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true,
 	"/doctor": true, "/keybindings": true, "/statusline": true,
 	"/theme": true, "/color": true, "/permissions": true,
 	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
@@ -142,7 +142,7 @@ func (m *model) takeSteerable() []postedMsg {
 }
 
 func (m model) canDrainQueue() bool {
-	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.info == nil && m.mcpPanel == nil && m.autocompact == nil && m.bg == nil
+	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.autocompact == nil && m.bg == nil
 }
 
 type advanceQueue struct{}

@@ -54,6 +54,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/memory":
 		m.openMemory()
 		return nil
+	case "/plugin", "/plugins":
+		return m.pluginCommand(args)
 	case "/skills":
 		return m.loadSkills(true)
 	case "/clear":

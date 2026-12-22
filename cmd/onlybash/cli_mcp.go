@@ -414,6 +414,8 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	found, problems := skills.Discover(roots)
+	on, bad := config.Plugins(wd)
+	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	for _, p := range problems {
 		fmt.Fprintln(stderr, "warning:", p)
 	}
