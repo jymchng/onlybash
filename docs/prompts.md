@@ -61,7 +61,7 @@ sentence that stands alone, because the prompt lists it.
 | `bash` | fresh shell per call, quoting, what not to use it for, `&&` vs `;`, output cap, `run_in_background`, non-interactive flags, git safety |
 | `read`, `write`, `edit` | not offered to the model (removed from its toolset; the code stays behind `runtime.Options.FileTools`, which tests use). The `bash` description and the "Using your tools" section tell it to read files with `cat -n`/`sed -n`/`head`/`tail`, create them with a quoted heredoc and change part of one with `sed -i` or a patch, then check the result |
 | `transcript` | view/append/replace/prune, what working memory is for |
-| `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees |
+| `task` | new or existing agents, self-contained input, parallel calls, wait by default and when to background, relay the answer, worktrees; the agents defined in files, when there are any |
 | `ask_user_question` | when to ask and when not to, no "Other" option, "(Recommended)" first |
 | `skill` | load a matching skill, `/name` means that skill, `file` for reference files |
 | `structured_output` | only with `--json-schema`: deliver the result in the required format; the system prompt says so too |

@@ -128,6 +128,13 @@ func read(dir, name string, limit int) (string, bool, error) {
 	return text, truncated, err
 }
 
+// ReadRegular reads at most limit bytes of a regular file as UTF-8; no link
+// leads out of root. truncated reports a longer file.
+func ReadRegular(root *os.Root, name string, limit int) (text string, truncated bool, err error) {
+	text, _, truncated, err = readIn(root, name, limit)
+	return text, truncated, err
+}
+
 // readIn reads the start of a regular file; no link leads out of root.
 func readIn(root *os.Root, name string, limit int) (string, fs.FileInfo, bool, error) {
 	info, err := root.Stat(name)

@@ -53,6 +53,9 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agentDefinitions
+  agentModels{}
+  agentModels{}.
   agentRetentionDays
   apiAddr
   apiKeyHelper

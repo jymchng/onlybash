@@ -73,6 +73,13 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// AgentDefinitions offers agents described in Markdown files as
+	// subagents (default on, PRD-066). User and managed scope only.
+	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
+	// AgentModels maps a model name used in agent files, such as "haiku",
+	// to "provider/model" or a model of the parent's provider. User and
+	// managed scope only: a project cannot choose where code is sent.
+	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
@@ -405,6 +412,7 @@ func LoadSettings() (*Settings, error) {
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.AgentDefinitions, s.AgentModels = nil, nil
 		}
 		merged.merge(s)
 	}
@@ -456,6 +464,15 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AcceptRemoteSpawn != nil {
 		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn
+	}
+	if o.AgentDefinitions != nil {
+		s.AgentDefinitions = o.AgentDefinitions
+	}
+	for k, v := range o.AgentModels {
+		if s.AgentModels == nil {
+			s.AgentModels = map[string]string{}
+		}
+		s.AgentModels[k] = v
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions

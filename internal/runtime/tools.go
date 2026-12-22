@@ -282,6 +282,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 	if t, ok := e.skillTool(cfg); ok {
 		r.register(t)
 	}
+	cfg.ExternalTools = agentExternalTools(cfg)
 	for _, x := range cfg.ExternalTools {
 		if !r.has(x.Schema.Name) { // built-ins keep their names
 			r.register(e.externalTool(cfg, x))
@@ -320,6 +321,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 			keepTools(r, spec)
 		}
 	}
+	keepAgentTools(r, cfg)
 	if len(cfg.TurnTools) > 0 {
 		registerTurnTools(r, cfg, builtinNames)
 	}

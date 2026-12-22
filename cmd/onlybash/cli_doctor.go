@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
 )
@@ -56,6 +57,24 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			issues = append(issues, "settings: "+err.Error())
 		}
 		st = config.BuiltinSettings()
+	}
+
+	if st.AgentDefinitions == nil || *st.AgentDefinitions {
+		home, _ := os.UserHomeDir()
+		wd, _ := os.Getwd()
+		set := agentdefs.Discover(agentdefs.Roots(config.Home(), home, wd))
+		if len(set.Definitions)+len(set.Problems) > 0 {
+			fmt.Fprintln(stdout, "\nAgent files")
+			fmt.Fprintf(stdout, "- %d usable, %d not\n", len(set.Definitions), len(set.Problems))
+		}
+		for _, d := range set.Definitions {
+			for _, w := range d.Warnings {
+				fmt.Fprintf(stdout, "- %s: %s\n", d.Path, w)
+			}
+		}
+		for _, p := range set.Problems {
+			issues = append(issues, p.String())
+		}
 	}
 
 	fmt.Fprintln(stdout, "\nDaemon")

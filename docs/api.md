@@ -139,6 +139,7 @@ without a price reports `cost_usd: 0`, and `max_budget_usd` does not bind.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/skills` | Skills a run would get (`?project_dir=`). |
+| `GET` | `/v1/agent-definitions` | Agents defined in files (`?project_dir=`): `{"definitions":[{"name","description","scope","path","tools","disallowed_tools","permission_mode","model","effort","isolation","warnings"}],"problems":["<path>: <reason>"]}`. Empty on a shared server. See `docs/agents.md`. |
 | `GET` | `/v1/mcp` | MCP servers a run would get and their live state (`?project_dir=`); connects each startable server. |
 
 `project_dir` is honoured only by the per-user daemon (`onlybash server
@@ -688,6 +689,9 @@ place. `subagent.progress` is recorded once per tool call the child makes
 (`tool_uses` counts them; `tokens` is the child's usage so far, when known);
 `subagent.finished` carries the final counts. A grandchild reports to its
 own parent only.
+
+`subagent.started` also carries the child's `model` and, for an agent defined
+in a file, `definition` (its name) and `warnings` (a list, absent when empty).
 
 In a git project each child works in its own worktree: `subagent.started`
 then carries `worktree` (its path) and `worktree_branch`, and the child

@@ -17,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -147,6 +148,7 @@ type model struct {
 	mentionOpen    bool
 	mentionSel     int
 	knownAgents    []agentSummary
+	agentDefs      []agentdefs.Definition // agents defined in files
 	subagents      []subagentEntry
 	overlay        *overlayState // agent hub
 	hubPreferences hubPreferences

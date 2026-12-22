@@ -105,6 +105,8 @@ a provider and in `permissions`: it is ignored.
   "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
+  "agentDefinitions": true,           // offer agents described in files; user and managed settings only (see docs/agents.md)
+  "agentModels": {"haiku": "openrouter/some-small-model"}, // model names in agent files; user and managed settings only
   "subagentWorktrees": true,          // each subagent gets its own git worktree
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "notifySpawner": "queue",           // queue | turn: how a spawned session's finished turn reaches its spawner

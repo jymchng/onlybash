@@ -4,6 +4,7 @@ DELETE /v1/remote/hosts/{host}/*
 DELETE /v1/sessions/{session_id}
 DELETE /v1/sessions/{session_id}/goal
 GET /healthz
+GET /v1/agent-definitions
 GET /v1/agents
 GET /v1/agents/{agent_id}
 GET /v1/approvals
