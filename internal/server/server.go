@@ -248,6 +248,17 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 
 func (s *Server) touch() { s.lastSeen.Store(time.Now().UnixNano()) }
 
+// Activity counts running tasks and running background shells (PRD-052).
+func (s *Server) Activity() (tasks, backgroundShells int) {
+	if s.executor != nil {
+		tasks = s.executor.Active()
+	}
+	if s.shells != nil {
+		backgroundShells = s.shells.RunningBackground()
+	}
+	return tasks, backgroundShells
+}
+
 // IdleFor is how long the server has had no request and no running task.
 // A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {

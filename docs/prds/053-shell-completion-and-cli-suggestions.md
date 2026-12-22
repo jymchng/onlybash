@@ -102,3 +102,19 @@ statsu` still sends it, and on a TTY `p` sends it as a prompt.
 
 One PR in `cmd/onlybash` (+ `install.sh` message). Document in
 `docs/reference.md` and `README.md` (install section).
+
+## Implementation notes (wave 4)
+
+- `cmd/onlybash/cli_complete.go`: `commandWords` table (checked against the
+  dispatchers by `TestCommandWordsDispatch`), hidden `__complete`,
+  `completion bash|zsh|fish|powershell`, optimal-string-alignment distance,
+  `did you mean` for unknown commands and subcommands, and the typo-prompt
+  guard.
+- The guard's threshold is one edit, or two for words of seven letters or
+  more: at two edits, "hello" would be taken for "help".
+- Tests: `TestCompleteWords`, `TestCompletionScripts`,
+  `TestCommandWordsDispatch`, `TestDidYouMean`, `TestTypoPrompt`; the CLI
+  and route inventory goldens gain `__complete`, `completion`,
+  `daemonAutoUpgrade` and `POST /v1/runtime/handover`.
+- Not done: `install.sh` does not offer to install the script; models,
+  MCP server and skill names are not completed yet.

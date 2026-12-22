@@ -33,7 +33,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, sessionUsage)
 		return exitOK
 	default:
-		fmt.Fprintf(stderr, "onlybash session: unknown subcommand %q\n\n%s", sub, sessionUsage)
+		fmt.Fprintf(stderr, "onlybash session: unknown subcommand %q%s\n\n%s", sub, didYouMean("session", sub), sessionUsage)
 		return exitUsage
 	}
 }

@@ -15,10 +15,12 @@ package daemon
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,6 +39,36 @@ type Lock struct {
 	Origin       string    `json:"origin"` // "transient": started on demand
 	SpawnedBy    Spawner   `json:"spawnedBy"`
 	LaunchTarget string    `json:"launchTarget"` // the binary that runs it
+	// BuildID identifies the binary itself (PRD-052): development builds
+	// all say "dev", so they are told apart by this.
+	BuildID string `json:"buildId,omitempty"`
+}
+
+// BuildID is a short hash of the binary at path ("" when unreadable).
+func BuildID(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// Stale reports whether a daemon described by lock runs a different build
+// from this one (version, and buildID for development builds). A lock that
+// records no build id is compared by version only.
+func Stale(lock *Lock, version, buildID string) bool {
+	if lock == nil {
+		return false
+	}
+	if lock.Version != version {
+		return true
+	}
+	return version == "dev" && lock.BuildID != "" && buildID != "" && lock.BuildID != buildID
 }
 
 // Spawner records which client started the daemon.

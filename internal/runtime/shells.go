@@ -9,12 +9,15 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -51,6 +54,16 @@ type ShellInfo struct {
 	// one shell; lists leave it out.
 	Output    string `json:"output,omitempty"`
 	Truncated bool   `json:"output_truncated,omitempty"`
+	// OutputPath is the file holding the complete output when it outgrew
+	// the tool result (PRD-046); "" when it did not.
+	OutputPath string `json:"output_path,omitempty"`
+	// OutputBytes is how many bytes the command has written so far.
+	OutputBytes int64 `json:"output_bytes,omitempty"`
+	// NextOffset and Gap answer a read from an offset (PRD-048): the
+	// offset to ask for next, and whether output before the returned bytes
+	// was dropped from the live log.
+	NextOffset *int64 `json:"next_offset,omitempty"`
+	Gap        bool   `json:"gap,omitempty"`
 }
 
 // Title is the description, else the command.
@@ -96,37 +109,183 @@ func NewShells() *Shells {
 	return &Shells{shells: map[string]*shell{}, keep: time.Hour}
 }
 
-// shellLog is a capped, concurrent log.
+// shellLog is a shell's live log: the newest shellLogLimit bytes in a ring,
+// so a write costs O(len(p)) however much the command prints (PRD-046; the
+// old slice copied the whole window on every write once full). total counts
+// every byte written, so readers can follow the log by offset (PRD-048).
+// When spill is set every byte also goes to a file on disk, so the complete
+// output stays readable after the caps.
 type shellLog struct {
-	mu        sync.Mutex
-	buf       []byte
-	truncated bool
+	mu    sync.Mutex
+	ring  []byte // allocated up to shellLogLimit as output arrives
+	start int    // index of the oldest byte once the ring is full
+	total int64  // bytes ever written
+	spill *spillFile
 }
 
 func (l *shellLog) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.buf = append(l.buf, p...)
-	if over := len(l.buf) - shellLogLimit; over > 0 {
-		// Keep the tail: the newest output matters most.
-		l.buf = append([]byte(nil), l.buf[over:]...)
-		l.truncated = true
+	n := len(p)
+	l.total += int64(n)
+	if l.spill != nil {
+		l.spill.write(p)
 	}
-	return len(p), nil
+	if len(p) >= shellLogLimit {
+		// Only the newest window of this write survives.
+		l.ring = append(l.ring[:0], p[len(p)-shellLogLimit:]...)
+		l.start = 0
+		return n, nil
+	}
+	if room := shellLogLimit - len(l.ring); room > 0 {
+		k := min(room, len(p))
+		if len(l.ring)+k > cap(l.ring) {
+			// Grow by doubling up to the limit: about 2x the final window
+			// allocated in all, instead of append's slower growth.
+			grown := make([]byte, len(l.ring), min(shellLogLimit, max(4096, 2*cap(l.ring), len(l.ring)+k)))
+			copy(grown, l.ring)
+			l.ring = grown
+		}
+		l.ring = append(l.ring, p[:k]...)
+		p = p[k:]
+	}
+	for len(p) > 0 {
+		k := copy(l.ring[l.start:], p)
+		p = p[k:]
+		l.start = (l.start + k) % shellLogLimit
+	}
+	return n, nil
 }
 
+// bytesLocked is the retained window, oldest first. l.mu is held.
+func (l *shellLog) bytesLocked() []byte {
+	if len(l.ring) < shellLogLimit || l.start == 0 {
+		return append([]byte(nil), l.ring...)
+	}
+	out := make([]byte, 0, shellLogLimit)
+	out = append(out, l.ring[l.start:]...)
+	return append(out, l.ring[:l.start]...)
+}
+
+// String is the retained window and whether older output was dropped.
 func (l *shellLog) String() (string, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return string(l.buf), l.truncated
+	return string(l.bytesLocked()), l.total > int64(len(l.ring))
+}
+
+// ReadFrom returns the bytes written since offset (at most max bytes when
+// max > 0, the oldest first), the offset to read from next, and whether
+// output between offset and the oldest retained byte was dropped.
+func (l *shellLog) ReadFrom(offset int64, max int) (data []byte, next int64, gap bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	oldest := l.total - int64(len(l.ring))
+	if offset < oldest {
+		offset, gap = oldest, true
+	}
+	if offset > l.total {
+		offset = l.total
+	}
+	win := l.bytesLocked()
+	data = win[offset-oldest:]
+	if max > 0 && len(data) > max {
+		data = data[:max]
+	}
+	return data, offset + int64(len(data)), gap
+}
+
+// Total is how many bytes the command has written.
+func (l *shellLog) Total() int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.total
+}
+
+// spillFile keeps a command's complete output on disk once it outgrows what
+// a tool result can carry (PRD-046). Output below threshold stays in memory
+// and no file is made; past it the buffered bytes and everything after go to
+// path, up to limit bytes.
+type spillFile struct {
+	path      string
+	threshold int
+	limit     int64
+	buf       []byte
+	f         *os.File
+	written   int64
+	failed    bool
+	cut       bool
+}
+
+// spillLimit caps one spill file (ONLYBASH_TOOL_OUTPUT_SPILL_MAX bytes).
+func spillLimit() int64 {
+	if n, ok := envvar.Int("ONLYBASH_TOOL_OUTPUT_SPILL_MAX"); ok && n > 0 {
+		return int64(n)
+	}
+	return 64 << 20
+}
+
+func (s *spillFile) write(p []byte) {
+	if s.failed || s.cut {
+		return
+	}
+	if s.f == nil {
+		if len(s.buf)+len(p) <= s.threshold {
+			s.buf = append(s.buf, p...)
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			s.failed = true
+			return
+		}
+		f, err := os.OpenFile(s.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			s.failed = true
+			return
+		}
+		s.f = f
+		p = append(s.buf, p...)
+		s.buf = nil
+	}
+	if room := s.limit - s.written; int64(len(p)) > room {
+		p = p[:max(0, room)]
+		s.cut = true
+	}
+	n, err := s.f.Write(p)
+	s.written += int64(n)
+	if err != nil {
+		s.failed = true
+	}
+	if s.cut {
+		_, _ = fmt.Fprintf(s.f, "\n... [output cut at %d bytes (ONLYBASH_TOOL_OUTPUT_SPILL_MAX)] ...\n", s.limit)
+	}
+}
+
+// close finishes the file; it returns the path when one was written.
+func (s *spillFile) close() string {
+	if s == nil || s.f == nil {
+		return ""
+	}
+	_ = s.f.Close()
+	s.f = nil
+	if s.failed {
+		return ""
+	}
+	return s.path
 }
 
 // start runs req on ex in a context of its own, so the shell outlives the
 // turn that started it. background says whether a turn waits on it.
-func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool) *shell {
+//
+// When spillDir is set, output beyond spillAt bytes is also kept whole in
+// spillDir/<shell id>.log (PRD-046).
+func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox.Executor, req sandbox.ExecRequest, background bool, spillDir string, spillAt int) *shell {
 	id := fmt.Sprintf("sh_%d_%d", time.Now().Unix()%100000, r.seq.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &shellLog{}
+	if spillDir != "" && spillAt > 0 {
+		log.spill = &spillFile{path: filepath.Join(spillDir, id+".log"), threshold: spillAt, limit: spillLimit()}
+	}
 	req.Output = log
 	if req.Timeout <= 0 || background {
 		req.Timeout = backgroundLimit
@@ -146,9 +305,13 @@ func (r *Shells) start(sessionID, taskID, callID, description string, ex sandbox
 	r.mu.Unlock()
 	go func() {
 		res, err := ex.Exec(ctx, req)
+		log.mu.Lock()
+		spilled := log.spill.close()
+		log.mu.Unlock()
 		now := time.Now().UTC()
 		r.mu.Lock()
 		sh.result, sh.err = res, err
+		sh.info.OutputPath = spilled
 		sh.info.EndedAt = &now
 		switch {
 		case sh.stopped:
@@ -186,6 +349,7 @@ func (r *Shells) prune() {
 
 func (r *Shells) snapshot(sh *shell, withOutput bool) ShellInfo {
 	info := sh.info
+	info.OutputBytes = sh.log.Total()
 	if withOutput {
 		info.Output, info.Truncated = sh.log.String()
 	}
@@ -215,6 +379,23 @@ func (r *Shells) Get(id string) (ShellInfo, bool) {
 		return ShellInfo{}, false
 	}
 	return r.snapshot(sh, true), true
+}
+
+// ReadOutput returns a shell with only the output written since offset (at
+// most max bytes when max > 0), for clients that follow a running shell
+// without downloading the whole log each time (PRD-048).
+func (r *Shells) ReadOutput(id string, offset int64, max int) (ShellInfo, bool) {
+	r.mu.Lock()
+	sh, ok := r.shells[id]
+	if !ok {
+		r.mu.Unlock()
+		return ShellInfo{}, false
+	}
+	info := r.snapshot(sh, false)
+	r.mu.Unlock()
+	data, next, gap := sh.log.ReadFrom(offset, max)
+	info.Output, info.NextOffset, info.Gap = string(data), &next, gap
+	return info, true
 }
 
 // Kill stops a running shell; it reports whether the shell was running.
@@ -388,6 +569,19 @@ func (r *Shells) Running(sessionID string) int {
 	n := 0
 	for _, sh := range r.shells {
 		if sh.info.SessionID == sessionID && sh.info.Background && sh.info.State == ShellRunning {
+			n++
+		}
+	}
+	return n
+}
+
+// RunningBackground counts running background shells in every session.
+func (r *Shells) RunningBackground() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, sh := range r.shells {
+		if sh.info.Background && sh.info.State == ShellRunning {
 			n++
 		}
 	}

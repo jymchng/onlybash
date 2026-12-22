@@ -60,7 +60,7 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, key)
 		return exitOK
 	}
-	return usageError(stderr, "unknown daemon command %q\n\n%s", args[0], daemonUsage)
+	return usageError(stderr, "unknown daemon command %q%s\n\n%s", args[0], didYouMean("daemon", args[0]), daemonUsage)
 }
 
 func isTerminal(f *os.File) bool {

@@ -30,3 +30,25 @@ func TestPostMessage(t *testing.T) {
 		t.Fatalf("inbox %v", got)
 	}
 }
+
+// PRD-048 S48-4: GET /v1/shells/{id}?offset= validates its parameters; an
+// unknown shell is 404 with or without one.
+func TestShellOffsetParams(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTestAPI(t)
+	shells := runtime.NewShells()
+	defer shells.Close()
+	srv.SetShells(shells)
+	h := srv.Handler()
+	for path, want := range map[string]int{
+		"/v1/shells/sh_x":                       http.StatusNotFound,
+		"/v1/shells/sh_x?offset=0":              http.StatusNotFound,
+		"/v1/shells/sh_x?offset=-1":             http.StatusBadRequest,
+		"/v1/shells/sh_x?offset=abc":            http.StatusBadRequest,
+		"/v1/shells/sh_x?offset=0&max_bytes=-2": http.StatusBadRequest,
+	} {
+		if rec := doReq(t, h, "GET", path, nil, nil); rec.Code != want {
+			t.Fatalf("%s: %d, want %d", path, rec.Code, want)
+		}
+	}
+}

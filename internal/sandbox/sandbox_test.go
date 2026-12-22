@@ -3,6 +3,7 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -279,8 +280,9 @@ func TestLocalOutputCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Stdout != "abcd" {
-		t.Fatalf("stdout = %q, want abcd", res.Stdout)
+	// PRD-046: the start and the end survive the cap, with the gap counted.
+	if res.Stdout != "ab\n... [6 bytes omitted] ...\nij" {
+		t.Fatalf("stdout = %q, want head and tail", res.Stdout)
 	}
 	if !res.Truncated {
 		t.Fatal("expected Truncated")
@@ -509,5 +511,34 @@ func TestLocalAllowsHostPathsInCommands(t *testing.T) {
 	}
 	if _, err := ex.Exec(context.Background(), ExecRequest{Command: "ls", Dir: "/etc"}); !errors.Is(err, ErrDenied) {
 		t.Fatalf("outside dir = %v, want ErrDenied", err)
+	}
+}
+
+// PRD-046 S46-3: head, tail and omitted count are exact for writes that
+// straddle the boundaries, compared with a naive reference.
+func TestCappedBufferHeadTail(t *testing.T) {
+	t.Parallel()
+	for _, limit := range []int64{1, 2, 7, 64} {
+		for _, chunk := range []int{1, 3, 10, 100} {
+			c := newCappedBuffer(limit)
+			var all []byte
+			for i := 0; i < 50; i++ {
+				p := make([]byte, chunk)
+				for j := range p {
+					p[j] = byte('a' + (i*chunk+j)%26)
+				}
+				all = append(all, p...)
+				_, _ = c.Write(p)
+			}
+			h := int(limit / 2)
+			tl := int(limit) - h
+			want := string(all)
+			if len(all) > int(limit) {
+				want = string(all[:h]) + fmt.Sprintf("\n... [%d bytes omitted] ...\n", len(all)-int(limit)) + string(all[len(all)-tl:])
+			}
+			if got := c.String(); got != want {
+				t.Fatalf("limit %d chunk %d:\n got %q\nwant %q", limit, chunk, got, want)
+			}
+		}
 	}
 }

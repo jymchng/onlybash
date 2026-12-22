@@ -1,0 +1,79 @@
+package tui
+
+// ctrl+g edits the prompt in $VISUAL or $EDITOR (PRD-051): the input is
+// written to a temporary .md file, the TUI steps aside while the editor
+// runs, and the saved text replaces the input. An editor that fails, or a
+// file left empty, keeps the input as it was.
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// externalEditorMsg carries the edited text back.
+type externalEditorMsg struct {
+	text string
+	err  error
+}
+
+// editorCommand is $VISUAL, else $EDITOR, else vi (notepad on Windows),
+// split into words so "code --wait" works.
+func editorCommand() []string {
+	for _, v := range []string{"VISUAL", "EDITOR"} {
+		if f := strings.Fields(os.Getenv(v)); len(f) > 0 {
+			return f
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return []string{"notepad"}
+	}
+	return []string{"vi"}
+}
+
+// openExternalEditor suspends the TUI and runs the editor on the input.
+func (m *model) openExternalEditor() tea.Cmd {
+	editor := editorCommand()
+	exe, err := exec.LookPath(editor[0])
+	if err != nil {
+		return func() tea.Msg { return externalEditorMsg{err: fmt.Errorf("open editor: %w", err)} }
+	}
+	f, err := os.CreateTemp("", "onlybash-prompt-*.md")
+	if err != nil {
+		return func() tea.Msg { return externalEditorMsg{err: err} }
+	}
+	path := f.Name()
+	_, werr := f.WriteString(strings.Join(m.inputLines(), "\n"))
+	if cerr := f.Close(); werr != nil || cerr != nil {
+		_ = os.Remove(path)
+		return func() tea.Msg { return externalEditorMsg{err: fmt.Errorf("write prompt file: %v %v", werr, cerr)} }
+	}
+	return tea.ExecProcess(exec.Command(exe, append(editor[1:], path)...), func(err error) tea.Msg {
+		defer os.Remove(path)
+		if err != nil {
+			return externalEditorMsg{err: fmt.Errorf("editor: %w", err)}
+		}
+		data, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return externalEditorMsg{err: rerr}
+		}
+		return externalEditorMsg{text: strings.TrimRight(string(data), "\r\n")}
+	})
+}
+
+// applyExternalEdit puts the edited text in the input.
+func (m *model) applyExternalEdit(msg externalEditorMsg) {
+	if msg.err != nil {
+		m.history = append(m.history, m.errorLine(msg.err.Error()))
+		return
+	}
+	if strings.TrimSpace(msg.text) == "" {
+		return
+	}
+	m.setComposed(msg.text)
+	m.input.CursorEnd()
+}

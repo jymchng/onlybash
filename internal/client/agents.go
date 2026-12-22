@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/url"
+	"strconv"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -120,6 +121,17 @@ type RuntimeInfo struct {
 	APIVersion   int      `json:"api_version"`
 	MachineID    string   `json:"machine_id"`
 	Capabilities []string `json:"capabilities"`
+	// BuildID, RunningTasks and BackgroundShells come from the per-user
+	// daemon (PRD-052); other servers omit them.
+	BuildID          string `json:"build_id,omitempty"`
+	RunningTasks     int    `json:"running_tasks,omitempty"`
+	BackgroundShells int    `json:"background_shells,omitempty"`
+}
+
+// Handover asks the per-user daemon to exit once nothing runs, so the next
+// connect starts the newer binary (POST /v1/runtime/handover, PRD-052).
+func (c *Client) Handover(ctx context.Context) error {
+	return c.do(ctx, "POST", "/v1/runtime/handover", map[string]any{}, nil)
 }
 
 // RuntimeInfo fetches server runtime information.
@@ -390,6 +402,28 @@ func (c *Client) Transcript(ctx context.Context, id string) (map[string]any, err
 		return nil, err
 	}
 	return out, nil
+}
+
+// TranscriptPage is some of a transcript's entries and where they sit:
+// Offset is the index of the first, Total how many there are (PRD-049).
+type TranscriptPage struct {
+	Entries []map[string]any `json:"entries"`
+	Total   int              `json:"total"`
+	Offset  int              `json:"offset"`
+}
+
+// TranscriptTail returns the last n entries. An older server, which does
+// not know tail, returns the whole transcript: then Total is the entry
+// count and Offset 0, so callers need not tell the two apart.
+func (c *Client) TranscriptTail(ctx context.Context, id string, n int) (*TranscriptPage, error) {
+	var out TranscriptPage
+	if err := c.do(ctx, "GET", "/v1/sessions/"+id+"/transcript?tail="+strconv.Itoa(n), nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Total < out.Offset+len(out.Entries) {
+		out.Total, out.Offset = len(out.Entries), 0
+	}
+	return &out, nil
 }
 
 // PutTranscript replaces the transcript.

@@ -187,17 +187,11 @@ func runLogs(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, err)
 		}
-		tr, err := c.Transcript(ctx, session.ID)
+		page, err := c.TranscriptTail(ctx, session.ID, 100) // only the last 100 are shown (PRD-049)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		raw, _ := tr["entries"].([]any)
-		var entries []map[string]any
-		for _, v := range raw {
-			if entry, ok := v.(map[string]any); ok {
-				entries = append(entries, entry)
-			}
-		}
+		entries := page.Entries
 		_, _ = io.WriteString(stdout, tailLines([]byte(tui.PlainTranscript(entries, 100))))
 		return exitOK
 	}

@@ -41,8 +41,11 @@ type shellsTickMsg struct{}
 
 // shellDetailMsg carries one shell with its output.
 type shellDetailMsg struct {
-	shell *client.Shell
-	err   error
+	// appended: the shell's Output is only what came after the page's
+	// offset (PRD-048).
+	appended bool
+	shell    *client.Shell
+	err      error
 }
 
 // bgSheet is the open Background dialog.
@@ -198,17 +201,52 @@ func (m *model) openBackground() tea.Cmd {
 	return m.scheduleShellPoll()
 }
 
+// loadShellDetail fetches the open shell page. Once the page holds output
+// read from an offset, later polls ask only for what came after it
+// (PRD-048), instead of the whole log every second.
 func (m model) loadShellDetail(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
 	}
+	var from *int64
+	if m.bg != nil && m.bg.output != nil && m.bg.output.ID == id && m.bg.output.NextOffset != nil {
+		off := *m.bg.output.NextOffset
+		from = &off
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		s, err := c.GetShell(ctx, id)
-		return shellDetailMsg{shell: s, err: err}
+		if from == nil {
+			s, err := c.GetShellFrom(ctx, id, 0)
+			return shellDetailMsg{shell: s, err: err}
+		}
+		s, err := c.GetShellFrom(ctx, id, *from)
+		return shellDetailMsg{shell: s, err: err, appended: true}
 	}
+}
+
+// shellPageLimit bounds the output a shell page keeps in memory.
+const shellPageLimit = 1 << 20
+
+// mergeShellOutput folds a read from an offset into the page's copy: new
+// bytes are appended (or, after a gap, replace it with a marker), keeping at
+// most shellPageLimit bytes.
+func mergeShellOutput(prev, next *client.Shell) *client.Shell {
+	if prev == nil || next.NextOffset == nil {
+		return next
+	}
+	merged := *next
+	switch {
+	case next.Gap:
+		merged.Output = "… earlier output dropped …\n" + next.Output
+	default:
+		merged.Output = prev.Output + next.Output
+	}
+	if over := len(merged.Output) - shellPageLimit; over > 0 {
+		merged.Output = merged.Output[over:]
+	}
+	return &merged
 }
 
 func (m model) killShell(id string) tea.Cmd {

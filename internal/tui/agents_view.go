@@ -32,6 +32,25 @@ type agentView struct {
 	// conversation with the same "Queued · ctrl+x ctrl+s to send now" block
 	// main shows, until the child's user.message event marks them read.
 	pending []postedMsg
+	// rendered caches the entries' render for the width it was drawn at
+	// (PRD-049): a redraw with the same entries and width reuses it.
+	rendered      string
+	renderedFor   []map[string]any
+	renderedWidth int
+	renders       int // how many times the entries were rendered (tests)
+}
+
+// transcriptBody renders the entries, reusing the last render when neither
+// the entries nor the width changed.
+func (v *agentView) transcriptBody(o Options, st *styles, width int) string {
+	same := len(v.renderedFor) == len(v.entries) && v.renderedWidth == width &&
+		(len(v.entries) == 0 || &v.renderedFor[0] == &v.entries[0])
+	if !same || v.renders == 0 {
+		v.rendered = renderTranscriptEntries(o, st, v.entries, width)
+		v.renderedFor, v.renderedWidth = v.entries, width
+		v.renders++
+	}
+	return v.rendered
 }
 
 // agentViewMsg carries a fetched transcript.
@@ -181,7 +200,7 @@ func (m model) agentViewBody(width int) string {
 		b.WriteString(st.red.Render("✗ "+v.err.Error()) + "\n")
 	}
 	if v != nil {
-		b.WriteString(renderTranscriptEntries(m.opts, st, v.entries, width))
+		b.WriteString(v.transcriptBody(m.opts, st, width))
 	}
 	if e.live() {
 		glyph := m.spinnerGlyph()

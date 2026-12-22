@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -83,7 +85,7 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 				Background: background,
 			}
 			if cfg.Shells != nil {
-				return e.runShell(ctx, cfg, req, args.Description, background, timeout)
+				return e.runShell(ctx, cfg, req, args.Description, background, timeout, toolOutputDir(ws))
 			}
 			res, err := cfg.Executor.Exec(ctx, req)
 			if err != nil {
@@ -104,8 +106,15 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 }
 
 func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
-	stdout, outOmitted := truncateOutput(res.Stdout, maxOut, "stdout")
-	stderr, errOmitted := truncateOutput(res.Stderr, maxOut, "stderr")
+	return bashResultAt(res, maxOut, "")
+}
+
+// bashResultAt is bashResult for a command whose complete output (stdout and
+// stderr interleaved) was kept at path ("" when it was not), PRD-046: the
+// truncation notes point there instead of suggesting a re-run.
+func bashResultAt(res *sandbox.ExecResult, maxOut int, path string) toolResult {
+	stdout, outOmitted := truncateOutputAt(res.Stdout, maxOut, "stdout", path)
+	stderr, errOmitted := truncateOutputAt(res.Stderr, maxOut, "stderr", path)
 	data := map[string]any{
 		"exit_code":        res.ExitCode,
 		"stdout":           stdout,
@@ -119,6 +128,9 @@ func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
 	}
 	if errOmitted > 0 {
 		data["stderr_bytes_omitted"] = errOmitted
+	}
+	if path != "" {
+		data["output_path"] = path
 	}
 	if res.PID > 0 {
 		data["pid"] = res.PID
@@ -156,7 +168,17 @@ func backgroundHelp(cfg *Config) string {
 // runShell runs a command through the shell registry. A background shell
 // returns at once; otherwise the turn waits until it ends, times out, is
 // interrupted, or the user moves it to the background (ctrl+b).
-func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, timeout time.Duration) toolResult {
+// toolOutputDir is where complete command output that outgrew its tool
+// result is kept (PRD-046): tool-output/ in the session's state folder,
+// beside memory/ and artifact/.
+func toolOutputDir(ws *Workspace) string {
+	if ws == nil || ws.Memory == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(ws.Memory), "tool-output")
+}
+
+func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.ExecRequest, desc string, background bool, timeout time.Duration, spillDir string) toolResult {
 	sessionID, taskID := "", ""
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
@@ -164,7 +186,7 @@ func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.Exec
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	sh := cfg.Shells.start(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background)
+	sh := cfg.Shells.start(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, spillDir, e.toolOutputBudget(cfg))
 	if background {
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
@@ -174,25 +196,46 @@ func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.Exec
 	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-	select {
-	case <-sh.done:
-	case <-sh.promoted:
-		return toolResult{Data: map[string]any{
-			"shell_id":   sh.info.ID,
-			"background": true,
-			"message":    fmt.Sprintf("Command was manually backgrounded by user with ID: %s. You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with shell_output.", sh.info.ID),
-		}}
-	case <-timer.C:
-		cfg.Shells.Kill(sh.info.ID)
-		res := sh.result
-		if res == nil {
-			res = &sandbox.ExecResult{}
+	// While the turn waits, the newest lines go to clients as tool.output
+	// at most every liveOutputEvery, and only when there is new output
+	// (PRD-048).
+	tick := time.NewTicker(liveOutputEvery)
+	defer tick.Stop()
+	var sent int64
+wait:
+	for {
+		select {
+		case <-sh.done:
+			break wait
+		case <-tick.C:
+			if total := sh.log.Total(); total != sent {
+				sent = total
+				data, _, _ := sh.log.ReadFrom(max(0, total-liveTailBytes), 0)
+				e.emit(cfg, "tool.output", map[string]any{
+					"tool_call_id": toolCallIDFrom(ctx),
+					"shell_id":     sh.info.ID,
+					"tail":         liveTail(string(data)),
+					"total_bytes":  total,
+				})
+			}
+		case <-sh.promoted:
+			return toolResult{Data: map[string]any{
+				"shell_id":   sh.info.ID,
+				"background": true,
+				"message":    fmt.Sprintf("Command was manually backgrounded by user with ID: %s. You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with shell_output.", sh.info.ID),
+			}}
+		case <-timer.C:
+			cfg.Shells.Kill(sh.info.ID)
+			res := sh.result
+			if res == nil {
+				res = &sandbox.ExecResult{}
+			}
+			res.TimedOut, res.ExitCode = true, -1
+			return bashResult(res, e.toolOutputBudget(cfg))
+		case <-ctx.Done():
+			cfg.Shells.Kill(sh.info.ID)
+			return errorResult("command interrupted: %v", ctx.Err())
 		}
-		res.TimedOut, res.ExitCode = true, -1
-		return bashResult(res, e.toolOutputBudget(cfg))
-	case <-ctx.Done():
-		cfg.Shells.Kill(sh.info.ID)
-		return errorResult("command interrupted: %v", ctx.Err())
 	}
 	if sh.err != nil {
 		if errors.Is(sh.err, sandbox.ErrDenied) {
@@ -204,7 +247,10 @@ func (e *EngineImpl) runShell(ctx context.Context, cfg *Config, req sandbox.Exec
 	if res == nil {
 		res = &sandbox.ExecResult{}
 	}
-	return bashResult(res, e.toolOutputBudget(cfg))
+	cfg.Shells.mu.Lock()
+	path := sh.info.OutputPath
+	cfg.Shells.mu.Unlock()
+	return bashResultAt(res, e.toolOutputBudget(cfg), path)
 }
 
 type shellArgs struct {
@@ -316,3 +362,40 @@ func shellCommand(cmd string) string {
 }
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+// Live output (PRD-048).
+const (
+	liveOutputEvery = 250 * time.Millisecond
+	liveTailBytes   = 2048
+	liveTailLines   = 8
+	liveLineRunes   = 240
+)
+
+var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-Z\\-_]`)
+
+// liveTail is the last few lines of output as a person would see them:
+// escape sequences removed, carriage-return progress lines collapsed to
+// their final state, at most liveTailLines lines of liveLineRunes runes.
+func liveTail(s string) string {
+	s = ansiEscape.ReplaceAllString(s, "")
+	s = strings.TrimRight(s, "\n")
+	lines := strings.Split(s, "\n")
+	if len(lines) > liveTailLines+1 {
+		lines = lines[len(lines)-liveTailLines-1:]
+	}
+	out := make([]string, 0, len(lines))
+	for i, l := range lines {
+		if i == 0 && len(lines) > liveTailLines {
+			continue // likely cut mid-line by the byte window
+		}
+		l = strings.TrimRight(l, "\r")
+		if j := strings.LastIndexByte(l, '\r'); j >= 0 {
+			l = l[j+1:]
+		}
+		if r := []rune(l); len(r) > liveLineRunes {
+			l = string(r[:liveLineRunes]) + "…"
+		}
+		out = append(out, l)
+	}
+	return strings.Join(out, "\n")
+}

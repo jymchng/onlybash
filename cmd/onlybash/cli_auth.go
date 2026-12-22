@@ -59,7 +59,7 @@ func runAuth(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "logged out of %s\n", name)
 		return exitOK
 	default:
-		return usageError(stderr, "auth: unknown subcommand %q\n\n%s", args[0], authUsage)
+		return usageError(stderr, "auth: unknown subcommand %q%s\n\n%s", args[0], didYouMean("auth", args[0]), authUsage)
 	}
 }
 

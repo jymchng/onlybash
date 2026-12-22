@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
@@ -381,15 +382,38 @@ func defaultTimeout(cfg *Config) time.Duration {
 // truncateOutput caps s at max bytes with a marker that states how many bytes
 // were omitted and suggests redirecting output to a file.
 func truncateOutput(s string, max int, stream string) (string, int) {
+	return truncateOutputAt(s, max, stream, "")
+}
+
+// truncateOutputAt keeps the beginning and, larger, the end of output that is
+// over max bytes (PRD-046): compilers and test runners print their summary
+// and decisive error last. Cuts fall on line boundaries when one is near and
+// never split a UTF-8 sequence. path, when set, holds the complete output.
+func truncateOutputAt(s string, max int, stream, path string) (string, int) {
 	if max <= 0 || len(s) <= max {
 		return s, 0
 	}
-	head := truncateBytes(s, max)
-	omitted := len(s) - len(head)
-	hint := fmt.Sprintf(
-		"\n... [%s truncated: %d of %d bytes omitted; write output to a file (e.g. command > out.txt) and read it with offset/limit to see the rest] ...\n",
-		stream, omitted, len(s))
-	return head + hint, omitted
+	headN := max * 2 / 5
+	tailN := max - headN
+	head := truncateBytes(s, headN)
+	if i := strings.LastIndexByte(head, '\n'); i >= 0 && len(head)-i <= 512 {
+		head = head[:i+1]
+	}
+	start := len(s) - tailN
+	for start < len(s) && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	if i := strings.IndexByte(s[start:], '\n'); i >= 0 && i < 512 && start+i+1 < len(s) {
+		start += i + 1
+	}
+	tail := s[start:]
+	omitted := len(s) - len(head) - len(tail)
+	where := "write output to a file (e.g. command > out.txt) and read it with offset/limit to see the rest"
+	if path != "" {
+		where = "the complete output is in " + path + "; read it with offset/limit or search it"
+	}
+	hint := fmt.Sprintf("\n... [%s truncated: %d of %d bytes omitted from the middle; %s] ...\n", stream, omitted, len(s), where)
+	return head + hint + tail, omitted
 }
 
 // requiresApproval decides whether an action needs human authorisation given

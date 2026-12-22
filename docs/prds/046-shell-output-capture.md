@@ -116,3 +116,24 @@ re-run). `GET /v1/shells/{id}` output is unchanged in shape.
 One PR (`internal/runtime`, `internal/sandbox`). Document the result fields
 in `docs/api.md` (tool results) and the spill directory and variable in
 `docs/OPERATIONS.md` and `docs/env-vars.md`.
+
+## Implementation notes (wave 2)
+
+- Ring log: `shellLog` keeps the newest 1 MiB in a ring that grows by
+  doubling; `BenchmarkShellLog10MiB4K` went from **9.1 s / 5.46 GB / 5,073
+  allocs** to **4.0 ms / 2.09 MB / 10 allocs** per op (≈2,270× faster);
+  `TestShellLogCostGate` holds allocation under 4 MiB and
+  `TestShellLogRingMatchesNaive` checks the window against a naive slice.
+- Executor capture: `cappedBuffer` keeps the first half and the newest half
+  of each stream with a `[N bytes omitted]` note
+  (`TestCappedBufferHeadTail`; `TestLocalOutputCap` updated to the new shape).
+- Result truncation keeps 40 % head and 60 % tail on line boundaries
+  (`TestTruncateOutputHeadAndTail`).
+- Spill: one file per shell, `tool-output/<shell id>.log` in the session's
+  state folder, stdout and stderr interleaved (simpler and more useful than
+  one file per stream), made only once output passes the tool output budget;
+  the result carries `output_path` (`TestBashSpillsCompleteOutput`). The
+  `read` tool may open that folder read-only (`TestReadToolOpensSpillFiles`).
+  It is removed with the session's state folder on purge.
+- Not done: the docker executor shares `newCappedBuffer`, so it gets head +
+  tail too; no separate docker test was added (no docker on the build host).

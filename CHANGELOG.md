@@ -11,6 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.139] - 2026-12-22
+
+### Changed
+
+- **Stale daemon handover** (PRD-052, P156): a client from another build replaces the per-user daemon when nothing runs in it, or asks it to exit once idle (`POST /v1/runtime/handover`) with a notice; the lock and `/v1/runtime/info` carry `build_id`, and info adds `running_tasks` and `background_shells`; settings `daemonAutoUpgrade`.
+- **Shell completion and suggestions** (PRD-053, P156): `onlybash completion bash|zsh|fish|powershell`, a hidden `__complete`, `did you mean` for mistyped commands and subcommands, and a check before sending a short prompt that looks like a mistyped command.
+- **Fast resume** (PRD-049, P156): `GET …/transcript` sends the stored file with an ETag and takes `?tail=` and `?offset=&limit=`; resuming draws the newest 200 entries first and loads the rest after the first frame; agent transcripts render once per width.
+- **File mention index** (PRD-050, P156): `@` offers every non-ignored file and folder of the workspace (git's list, or a `.gitignore`-aware walk; up to `ONLYBASH_MENTION_MAX_FILES`), ranked by fuzzy match.
+- **Prompt history search and editor** (PRD-051, P156): `ctrl+r` reverse-searches what you typed (tab: all projects); `ctrl+g` edits the prompt in `$EDITOR`; history loads from the end of the file (52 MB: 1.14 s → 55 ms) and is compacted past `ONLYBASH_HISTORY_MAX_BYTES`.
+- **Shell output capture** (PRD-046, P156): the live shell log is a ring buffer (10 MiB of output: 9.1 s and 5.46 GB → 4.0 ms and 2.09 MB); bash results keep the beginning and the end of long output, and output that outgrew the result is kept whole in `tool-output/<shell>.log`, named by `output_path` and readable with `read`.
+- **Parallel read-only tool calls** (PRD-047, P156): adjacent calls that only read and need no approval (`read`, `web_fetch`, `web_search`, read-only `bash`) run together, up to `ONLYBASH_TOOL_CONCURRENCY`; other calls are barriers and results stay in call order.
+- **Live command output** (PRD-048, P156): `tool.output` events carry a running command's newest lines, drawn under its row in the TUI; `GET /v1/shells/{id}?offset=` returns only new output and the Background page follows shells by offset.
+
 ## [0.8.138] - 2026-12-22
 
 ### Added
@@ -19,6 +32,7 @@ the GitHub release notes.
 - **Transcript search** (PRD-034, P154): `ctrl+f` finds text in the conversation incrementally, with a match counter, `n`/`N` jumps, `esc` restoring the old scroll and viewport-only highlighting; `/search <text>` and a remappable `search` action open the same.
 
 ### Changed
+
 
 - **Cache-stable system prompt** (PRD-044, P156): the permission mode, todo list and remaining budget moved out of the system prompt into a `<system-reminder>` turn context on the newest message, sent when it changes and repeated on the message that carried it, so every request's prefix is read back from the provider's prompt cache; `/usage` shows the share of prompt tokens read from cache.
 - **Rate-limit-aware retries** (PRD-045, P156): refused model requests (429, 408, 5xx, 529) and failed connections are retried up to 10 times with 1–32 s jittered backoff honouring `Retry-After` and rate-limit reset headers, bounded by `ONLYBASH_MAX_RETRY_WAIT_MS`; each wait emits `model.retry`, shown as a countdown in the TUI and on `onlybash run`'s stderr.

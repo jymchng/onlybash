@@ -173,7 +173,7 @@ loads skills (`{"name": …, "file": …, "args": …}`).
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
-| `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory. |
+| `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs. |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
@@ -356,7 +356,7 @@ Shells live in the server, per session, and stop when it does.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/v1/sessions/{session_id}/shells` | `{"shells":[{"id":"sh_…","session_id":…,"task_id":…,"tool_call_id":…,"command":…,"description":…,"state":"running\|completed\|failed\|killed","background":true,"exit_code":0,"started_at":…,"ended_at":…,"notified":false}]}` |
-| `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB). |
+| `GET` | `/v1/shells/{shell_id}` | One shell, with `output` (stdout and stderr interleaved, last 1 MiB), `output_bytes` (written so far) and `output_path` (complete output, when it outgrew the result). `?offset=N[&max_bytes=M]` returns only the output written since byte N, with `next_offset` and `gap` (output before it was dropped from the 1 MiB log). |
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
 
@@ -470,7 +470,8 @@ Subagents inherit the parent session's mode.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells"}`. The daemon keeps serving until then. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
@@ -481,7 +482,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `context.usage`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `context.usage`, `tool.output`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`.
 
@@ -523,6 +524,29 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
+the newest lines of a running foreground `bash` call: at most 8 lines of 240
+runes from the last 2 KiB of output, escape sequences removed and `\r`
+progress lines collapsed, sent at most every 250 ms and only when there is
+new output. Clients draw it under the running row; the result is unchanged.
+
+Tool calls of one turn that only read and need no approval — `read`,
+`web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
+permission modes use), `session_status` reads and non-blocking
+`shell_output` — run side by side when two or more are next to each other,
+at most `ONLYBASH_TOOL_CONCURRENCY` (default 8) at a time. Any other call is a
+barrier: it waits for the calls before it and runs alone. Results and
+transcript entries stay in call order; `tool.start`/`tool.end` of concurrent
+calls interleave.
+
+A `bash` result over the tool output cap keeps its beginning (40 %) and end
+(60 %), cut at line boundaries, with
+`... [stdout truncated: N of M bytes omitted from the middle; …] ...` between
+them. When the command's output outgrew the result, the complete output
+(stdout and stderr interleaved, up to `ONLYBASH_TOOL_OUTPUT_SPILL_MAX`) is kept
+in `tool-output/<shell id>.log` in the session's state folder and the result
+names it in `output_path`; the `read` tool may open that folder, read-only.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it

@@ -112,3 +112,17 @@ One PR in `internal/runtime` (plus the MCP `annotations` field in
 `internal/mcp`). Document concurrency and
 `ONLYBASH_TOOL_CONCURRENCY` in `docs/api.md` (tool execution) and
 `docs/env-vars.md`.
+
+## Implementation notes (wave 2)
+
+- `concurrentSafe` and `wouldAsk` (`internal/runtime/parallel_tools.go`)
+  classify each call; `startGroup` starts a run of two or more contiguous
+  safe calls, bounded by `ONLYBASH_TOOL_CONCURRENCY`, from the existing loop
+  before the call is reached, so any unsafe call stays a barrier.
+  Subagent calls keep their own concurrency.
+- Tests: `TestReadOnlyCallsRunTogether` (six 150 ms reads finish in < 600 ms,
+  results in call order), `TestWritesAreBarriers`, `TestToolConcurrencyOne`,
+  `TestGroupCancelGivesEachCallAResult`, all under `-race`.
+- Differences: MCP tools are never concurrent yet (annotations are not
+  parsed); `wouldAsk` errs towards "asks", so a call allowed by an earlier
+  "don't ask again" still runs alone.

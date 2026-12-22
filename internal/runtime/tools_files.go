@@ -65,6 +65,14 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			}
 			abs, err := resolveWorkspacePath(ws, cfg, args.Path)
 			if err != nil {
+				// Complete command output kept by the shell (PRD-046) is
+				// readable, though it lives outside the workspace; write and
+				// edit cannot reach it.
+				if p, ok := insideReadOnlyRoot(toolOutputDir(ws), args.Path); ok {
+					abs, err = p, nil
+				}
+			}
+			if err != nil {
 				return errorResult("cannot read %q: %v", args.Path, err)
 			}
 			if r := e.permitRead(ctx, cfg, abs); r != nil {
@@ -254,4 +262,18 @@ func countLines(s string) int {
 		n++
 	}
 	return n
+}
+
+// insideReadOnlyRoot resolves an absolute path inside root (no symlink
+// escapes), for folders the read tool may open but nothing may write.
+func insideReadOnlyRoot(root, path string) (string, bool) {
+	if root == "" || !filepath.IsAbs(path) {
+		return "", false
+	}
+	r, err := filepath.Rel(root, path)
+	if err != nil || r == ".." || strings.HasPrefix(r, "../") || r == "." {
+		return "", false
+	}
+	p, err := resolveInside(root, r)
+	return p, err == nil
 }

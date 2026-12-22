@@ -97,6 +97,11 @@ type Settings struct {
 	// DaemonIdleMinutes stops the per-user daemon after this many minutes
 	// with no client and no running task (0 = default 60, -1 = never).
 	DaemonIdleMinutes int `json:"daemonIdleMinutes,omitempty"`
+	// DaemonAutoUpgrade says what a client does on finding the daemon runs
+	// another build (PRD-052): "idle" (default) restarts it now when nothing
+	// runs, else asks it to switch once idle; "prompt" only says so; "off"
+	// says nothing beyond the notice.
+	DaemonAutoUpgrade string `json:"daemonAutoUpgrade,omitempty"`
 	// AgentRetentionDays is how long an unreferenced auto-created agent is
 	// kept before the reaper deletes it (default 7, -1 = never, 0 = as soon
 	// as it is unreferenced). Hand-made agents are never reaped.

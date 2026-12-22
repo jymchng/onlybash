@@ -1313,3 +1313,33 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go test` of `internal/runtime`, `internal/model`, `internal/tui`, `cmd/onlybash`, `internal/envvar`, `internal/server`, `internal/api` pass locally; the full race suite runs in CI.
 - Honest notes: date and auto-memory stay in the system prompt (rare change, large); no live Anthropic cache-share measurement (no key here). `TestBackgroundShells` failed once under load locally and passed on 5 reruns (pre-existing timing).
 - Open: PR, CI, release; waves 2–4.
+
+### 2026-12-22 — P156 wave 2: waiting on tools (PRDs 046, 047, 048)
+
+- 046: ring-buffer `shellLog` (`BenchmarkShellLog10MiB4K` 9.1 s/5.46 GB → 4.0 ms/2.09 MB), head+tail `cappedBuffer` in the sandbox, 40/60 head/tail result truncation, spill to `tool-output/<shell>.log` with `output_path`, read-only `read` access to that folder.
+- 047: `concurrentSafe`/`wouldAsk`/`startGroup` run adjacent read-only, no-approval calls together (bounded by `ONLYBASH_TOOL_CONCURRENCY`).
+- 048: offset reads (`ReadFrom`, `ReadOutput`, `?offset=`, `GetShellFrom`), `tool.output` events every ≤250 ms, TUI live tail and offset-following Background page.
+- Evidence: runtime, sandbox, api, client, tui tests pass locally, the new runtime tests also under `-race`.
+- Note: wave 1's CI failed on gofmt of `internal/model/model_test.go` only; fixed in a follow-up commit through a separate worktree, because `internal/model` is not writable for new files here, so git cannot switch branches over it in the main checkout.
+- Open: PR, CI, release; waves 3–4.
+
+### 2026-12-22 — P156 wave 3: waiting on the TUI (PRDs 049, 050, 051)
+
+- 049: raw transcript bytes + ETag/304, `?tail=`/`?offset=&limit=` windows, `client.TranscriptTail`, tail-first resume with a background full load, cached agent transcript render.
+- 050: gitignore-aware workspace index (git ls-files or walk), fuzzy ranked @ files and folders, cached per filter.
+- 051: ctrl+r reverse search (project/all), ctrl+g `$EDITOR`, backward history load (1.14 s → 55 ms on 52 MB), locked atomic compaction.
+- Evidence: tui, api, client, cmd/onlybash tests pass locally; benchmarks quoted in the PRD notes.
+- Open: PR, CI, release; wave 4.
+
+### 2026-12-22 — P156 wave 4: getting started and staying current (PRDs 052, 053)
+
+- 052: build ids in the daemon lock and runtime info, `daemon.Stale`, activity counts, `POST /v1/runtime/handover`, CLI `upgradeDaemon` (restart when idle, handover and notice when busy), `daemonAutoUpgrade` setting.
+- 053: `completion` scripts for four shells, `__complete`, did-you-mean, typo-prompt guard.
+- Evidence: cmd/onlybash, daemon, api, client, config, server tests pass locally (inventory goldens updated).
+- Open: PR, CI, release.
+
+### 2026-12-22 — P156 done: PRDs 044–053 released
+
+- Wave 1: #219 → v0.8.138 (#221, #222). Waves 2–4: #220, #223, #224 → v0.8.139.
+- CI was green on every PR. Wave 1 needed one gofmt fix commit; waves 3 and 4 were stacked PRs, retargeted to dev in turn.
+- Open (recorded in the PRD notes): no tmux captures yet for the live tail, ctrl+r or ctrl+g; `/restart-daemon` and draining with 503 (PRD-052); install.sh offer and model/MCP/skill completion (PRD-053); window-by-window scroll loading and a typed transcript decode (PRD-049).

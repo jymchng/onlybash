@@ -55,7 +55,25 @@ type Server struct {
 	consuming func(sessionID string) bool
 	// workflows serves the workflow-run routes (PRD-024). Optional.
 	workflows Workflows
+	// daemon reports the build and activity and accepts a handover
+	// (PRD-052). Optional: a plain server has none.
+	daemon *DaemonControl
 }
+
+// DaemonControl is what the per-user daemon tells clients about itself and
+// lets them ask of it (PRD-052).
+type DaemonControl struct {
+	BuildID string
+	// Activity counts running tasks and running background shells.
+	Activity func() (tasks, backgroundShells int)
+	// Handover asks the daemon to exit once nothing runs, so the next
+	// client starts the newer binary. It reports whether it was already
+	// asked.
+	Handover func() (already bool)
+}
+
+// SetDaemonControl installs the daemon's identity and handover.
+func (s *Server) SetDaemonControl(d *DaemonControl) { s.daemon = d }
 
 // SetFabricConsuming makes GET /v1/fabric/sessions report, per session,
 // whether this server consumes its inbox.
