@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -160,6 +161,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
+		case "budget.unpriced":
+			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

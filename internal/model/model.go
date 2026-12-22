@@ -172,19 +172,6 @@ var (
 	ErrTransient = errors.New("transient stream failure")
 )
 
-// Pricing lets the runtime account spend per provider/model. Values are USD
-// per 1M tokens.
-type Pricing struct {
-	InputPerMTok  float64
-	OutputPerMTok float64
-	// CacheReadPerMTok is the rate for prompt tokens served from cache. It is
-	// typically ~10% of the input rate. Zero means "same as input".
-	CacheReadPerMTok float64
-	// CacheWritePerMTok is the rate for prompt tokens written to the cache.
-	// Zero means 1.25x the input rate (Anthropic's 5-minute cache).
-	CacheWritePerMTok float64
-}
-
 // CacheWriteRate returns the effective cache-write rate.
 func (p Pricing) CacheWriteRate() float64 {
 	if p.CacheWritePerMTok > 0 {

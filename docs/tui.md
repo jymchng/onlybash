@@ -477,6 +477,9 @@ Measured in tmux with Claude Code 2.1.346:
 * When earlier replies have no reasoning to send back to a provider that needs
   it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:
   3 earlier replies have no reasoning to send back · /compact restores it`.
+* A dollar budget on a model without a price (`budget.unpriced`) gives one
+  yellow line per run: `⚠ the $5.00 budget cannot be enforced: no price for
+  MODEL (set modelPricing)`. `onlybash run` and `-p` print it on stderr.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

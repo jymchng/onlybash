@@ -15,6 +15,8 @@ the GitHub release notes.
 
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
 
+- **Honest cost** (PRD-056): a run's cost now includes compactions and `web_fetch` answers, a fallback model is charged at its own price, `/compact` and goal checks report `cost_usd`, `modelPricing` takes `peak` rates by hour, and a dollar budget on a model without a price says so (`budget.unpriced`). Dollar and token budgets may therefore trip earlier. Opt-in `repeatCallNotice` marks identical tool calls in a row (`tool.repeated`).
+
 ### Changed
 
 - `/effort max` reaches DeepSeek as `max` (it was sent as `high`), and costs accordingly (PRD-055).
@@ -23,6 +25,7 @@ the GitHub release notes.
 
 ### Fixed
 
+- A tool call cut off by the output limit no longer runs with empty arguments (Anthropic format) and names the limit; malformed arguments in the history are sent as `{}` so they cannot make a provider refuse every later request (PRD-056).
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
 ### Security
 

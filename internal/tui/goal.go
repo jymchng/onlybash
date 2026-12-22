@@ -172,6 +172,9 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	if msg.goal != nil && msg.goal == m.viewDrive {
 		return m.applyViewGoalCheck(msg)
 	}
+	if msg.res != nil {
+		m.addSessionCost(msg.res.CostUSD) // spent even if the goal is gone
+	}
 	g := m.goal
 	if g == nil || g.paused || msg.goal != nil && (msg.goal != g || msg.turn != m.turn) {
 		return nil // cleared, paused, replaced, or another turn started
