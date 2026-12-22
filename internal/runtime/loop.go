@@ -239,12 +239,13 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
-	if len(cfg.MemoryFiles) > 0 {
+	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
+		index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), ws.Workspace)
 		if cfg.AutoMemory != nil {
 			limit -= min(limit/4, memory.MaxNotesBytes+256)
 		}
-		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit)
+		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit-len(index)) + index
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})

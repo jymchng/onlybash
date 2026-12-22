@@ -1,6 +1,7 @@
 package config
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,14 +25,7 @@ func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
 		return files, nil, nil
 	}
 
-	paths := []string{SettingsPath()}
-	shared, local := projectSettingsPaths(project)
-	paths = append(paths, shared, local)
-	if dir := dirs[len(dirs)-1]; dir != project {
-		shared, local := projectSettingsPaths(dir)
-		paths = append(paths, shared, local)
-	}
-	paths = append(paths, ManagedSettingsPath())
+	paths := memorySettingsPaths(project, dirs)
 	enabled, base := true, filepath.Join(home, "projects")
 	for i, path := range paths {
 		s, err := readSettings(path)
@@ -57,6 +51,43 @@ func ProjectMemory(projectDir string) ([]memory.File, *memory.Notes, error) {
 		return files, nil, nil
 	}
 	return files, &memory.Notes{Dir: filepath.Join(base, memory.Version(project), "memory")}, nil
+}
+
+// memorySettingsPaths lists the settings files of a project run, lowest
+// precedence first: user, repository root, start directory, managed.
+func memorySettingsPaths(project string, dirs []string) []string {
+	paths := []string{SettingsPath()}
+	shared, local := projectSettingsPaths(project)
+	paths = append(paths, shared, local)
+	if dir := dirs[len(dirs)-1]; dir != project {
+		shared, local := projectSettingsPaths(dir)
+		paths = append(paths, shared, local)
+	}
+	return append(paths, ManagedSettingsPath())
+}
+
+// InstructionIndex lists the project's scoped instruction files that
+// ProjectMemory does not load (PRD-067), for the daemon, local runs and
+// /memory. It is empty without a project or with instructionIndex: false.
+func InstructionIndex(ctx context.Context, projectDir string, indexer *memory.Indexer) (memory.Index, error) {
+	project, dirs := memory.Project(projectDir)
+	if project == "" || indexer == nil {
+		return memory.Index{}, nil
+	}
+	enabled := true
+	for _, path := range memorySettingsPaths(project, dirs) {
+		s, err := readSettings(path)
+		if err != nil {
+			return memory.Index{}, err // it may hold the switch
+		}
+		if s.InstructionIndex != nil {
+			enabled = *s.InstructionIndex
+		}
+	}
+	if !enabled {
+		return memory.Index{}, nil
+	}
+	return indexer.Index(ctx, dirs), nil
 }
 
 // SetProjectAutoMemory records the operator's toggle in project-local settings.

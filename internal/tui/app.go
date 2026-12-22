@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -163,7 +164,8 @@ type model struct {
 	autocompact *autocompactSheet // the /autocompact slider, when open
 	question    *questionSheet    // the agent's ask_user_question dialog
 	memoryPanel *memorySheet
-	skillsPanel *skillsSheet // the /skills panel, when open
+	indexer     *memory.Indexer // for /memory; made on first use
+	skillsPanel *skillsSheet    // the /skills panel, when open
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced

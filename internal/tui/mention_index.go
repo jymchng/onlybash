@@ -8,18 +8,15 @@ package tui
 // internal/tui/app.go among thousands of paths.
 
 import (
-	"bytes"
 	"context"
-	"os"
-	"os/exec"
 	"path"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/filelist"
 )
 
 // mentionFileLimit bounds the index (ONLYBASH_MENTION_MAX_FILES, default
@@ -38,9 +35,11 @@ func workspaceFiles(root string, limit int) []string {
 	if root == "" || limit <= 0 {
 		return nil
 	}
-	files, ok := gitFiles(root)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	files, ok := filelist.Git(ctx, root)
 	if !ok {
-		files = walkFiles(root, limit*2)
+		files = filelist.Walk(context.Background(), root, limit*2, 0)
 	}
 	if len(files) > limit {
 		sort.SliceStable(files, func(i, j int) bool {
@@ -61,161 +60,6 @@ func workspaceFiles(root string, limit int) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// gitFiles asks git for the work tree's tracked and untracked, not ignored
-// files. ok is false outside a git work tree or without git.
-func gitFiles(root string) ([]string, bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z")
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, false
-	}
-	var files []string
-	for _, p := range bytes.Split(out, []byte{0}) {
-		if len(p) > 0 {
-			files = append(files, string(p))
-		}
-	}
-	return files, true
-}
-
-// walkFiles lists files under root outside git, skipping dot directories,
-// node_modules, vendor and what .gitignore files exclude.
-func walkFiles(root string, limit int) []string {
-	var files []string
-	ignores := map[string]*gitignore{}
-	ignored := func(rel string, dir bool) bool {
-		// Rules of every .gitignore from the root down to the path's parent.
-		parts := strings.Split(rel, "/")
-		for i := 0; i < len(parts); i++ {
-			base := strings.Join(parts[:i], "/")
-			if g := ignores[base]; g != nil && g.match(strings.Join(parts[i:], "/"), dir) {
-				return true
-			}
-		}
-		return false
-	}
-	load := func(dirRel, abs string) {
-		if data, err := os.ReadFile(filepath.Join(abs, ".gitignore")); err == nil {
-			ignores[dirRel] = parseGitignore(string(data))
-		}
-	}
-	load("", root)
-	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil || p == root {
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, p)
-		if rerr != nil {
-			return nil
-		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			name := d.Name()
-			if strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || ignored(rel, true) {
-				return filepath.SkipDir
-			}
-			load(rel, p)
-			return nil
-		}
-		if ignored(rel, false) {
-			return nil
-		}
-		files = append(files, rel)
-		if len(files) >= limit {
-			return filepath.SkipAll
-		}
-		return nil
-	})
-	return files
-}
-
-// gitignore is the common subset of .gitignore: globs, "**", a leading "/"
-// anchoring to the file's folder, a trailing "/" for directories only, and
-// "!" re-including. The last matching rule wins.
-type gitignore struct{ rules []ignoreRule }
-
-type ignoreRule struct {
-	pattern  string
-	negate   bool
-	dirOnly  bool
-	anchored bool
-}
-
-func parseGitignore(text string) *gitignore {
-	g := &gitignore{}
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimRight(line, "\r")
-		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		r := ignoreRule{}
-		if strings.HasPrefix(line, "!") {
-			r.negate, line = true, line[1:]
-		}
-		line = strings.TrimRight(line, " ")
-		if strings.HasSuffix(line, "/") {
-			r.dirOnly, line = true, strings.TrimSuffix(line, "/")
-		}
-		if strings.HasPrefix(line, "/") {
-			r.anchored, line = true, line[1:]
-		} else if strings.Contains(line, "/") {
-			r.anchored = true
-		}
-		r.pattern = line
-		g.rules = append(g.rules, r)
-	}
-	return g
-}
-
-// match reports whether rel (relative to the .gitignore's folder) is
-// ignored.
-func (g *gitignore) match(rel string, dir bool) bool {
-	out := false
-	for _, r := range g.rules {
-		if r.dirOnly && !dir {
-			continue
-		}
-		var hit bool
-		if r.anchored {
-			hit = globMatch(r.pattern, rel)
-		} else {
-			hit = globMatch(r.pattern, path.Base(rel))
-		}
-		if hit {
-			out = !r.negate
-		}
-	}
-	return out
-}
-
-// globMatch is path.Match with "**" matching any number of folders.
-func globMatch(pattern, name string) bool {
-	if !strings.Contains(pattern, "**") {
-		ok, _ := path.Match(pattern, name)
-		return ok
-	}
-	parts := strings.SplitN(pattern, "**", 2)
-	prefix, suffix := strings.TrimSuffix(parts[0], "/"), strings.TrimPrefix(parts[1], "/")
-	segs := strings.Split(name, "/")
-	for i := 0; i <= len(segs); i++ {
-		head := strings.Join(segs[:i], "/")
-		if prefix != "" {
-			if ok, _ := path.Match(prefix, head); !ok {
-				continue
-			}
-		}
-		for j := i; j <= len(segs); j++ {
-			tail := strings.Join(segs[j:], "/")
-			if suffix == "" || globMatch(suffix, tail) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // fuzzyScore scores candidate against query: every query character must
