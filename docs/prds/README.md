@@ -312,7 +312,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | Wave | PRDs | State | Released in | Notes |
 | --- | --- | --- | --- | --- |
 | 1 — Waiting on the model | 044, 045 | 🔍 | — | byte-identical system prompt across turns and runs; ten jittered retries honouring Retry-After |
-| 2 — Waiting on tools | 046, 047, 048 | ⏳ | — | |
+| 2 — Waiting on tools | 046, 047, 048 | 🔍 | — | shell log 9.1 s → 4.0 ms for 10 MiB; head+tail results with a spill file; parallel read-only calls; live tail |
 | 3 — Waiting on the TUI | 049, 050, 051 | ⏳ | — | |
 | 4 — Getting started and staying current | 052, 053 | ⏳ | — | |
 
@@ -322,9 +322,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 044 cache-stable system prompt | 1 | 🔍 | `feat/wave1-model-wait` | `prompt_cache_test.go` (runtime), `TestAnthropicReminderBlock`, `TestOpenAIAndCodexReminder`, `TestPromptCacheText` | — | ✅ `prompts.md`, `api.md`, `tui.md` | — |
 | 045 rate-limit-aware retries | 1 | 🔍 | `feat/wave1-model-wait` | `model_test.go` S45-1…6, `TestModelRetryEvent`, `TestRetryCountdownLine` | — | ✅ `protocol.md`, `api.md`, `env-vars.md`, `tui.md` | — |
-| 046 shell output capture | 2 | ⏳ | — | — | — | ⏳ `api.md`, `OPERATIONS.md`, `env-vars.md` | — |
-| 047 parallel read-only tool calls | 2 | ⏳ | — | — | — | ⏳ `api.md`, `env-vars.md` | — |
-| 048 live command output | 2 | ⏳ | — | — | — | ⏳ `protocol.md`, `api.md`, `tui.md` | — |
+| 046 shell output capture | 2 | 🔍 | `feat/wave2-tool-wait` | `shell_capture_internal_test.go`, `TestCappedBufferHeadTail` | `BenchmarkShellLog10MiB4K` 4.0 ms / 2.09 MB (from 9.1 s / 5.46 GB) | ✅ `api.md`, `env-vars.md` | — |
+| 047 parallel read-only tool calls | 2 | 🔍 | `feat/wave2-tool-wait` | `parallel_tools_test.go` | six 150 ms reads < 600 ms | ✅ `api.md`, `env-vars.md` | — |
+| 048 live command output | 2 | 🔍 | `feat/wave2-tool-wait` | `TestLiveOutputEvents`, `TestShellsReadOutput`, `TestShellOffsetParams`, `live_output_test.go` | — | ✅ `protocol.md`, `api.md`, `tui.md` | — |
 | 049 fast resume and transcript views | 3 | ⏳ | — | — | — | ⏳ `api.md`, `tui.md` | — |
 | 050 file mention index | 3 | ⏳ | — | — | — | ⏳ `tui.md`, `env-vars.md` | — |
 | 051 prompt history search and editor | 3 | ⏳ | — | — | — | ⏳ `tui.md`, `tui-reference.md`, `env-vars.md` | — |

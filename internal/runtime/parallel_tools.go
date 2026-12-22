@@ -1,0 +1,130 @@
+package runtime
+
+// Parallel read-only tool calls (PRD-047). Several calls in one model turn
+// that cannot change anything and need nobody's approval — reading files,
+// fetching pages, searching, read-only shell commands — run side by side;
+// everything else keeps strict call order. A call that is not safe is a
+// barrier: it waits for every earlier call and runs alone, so a read after
+// an edit sees the edit. Results are recorded in call order either way.
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// toolConcurrency bounds how many safe calls run at once
+// (ONLYBASH_TOOL_CONCURRENCY, default 8; 1 runs every call in order).
+func toolConcurrency() int {
+	if n, ok := envvar.Int("ONLYBASH_TOOL_CONCURRENCY"); ok && n > 0 {
+		return n
+	}
+	return 8
+}
+
+// concurrentSafe reports whether a call may run beside its neighbours: it
+// only reads, and its permission check decides without asking anyone.
+func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolCall) bool {
+	var args map[string]any
+	if call.Arguments != "" && json.Unmarshal([]byte(call.Arguments), &args) != nil {
+		return false
+	}
+	str := func(k string) string { s, _ := args[k].(string); return s }
+	switch call.Name {
+	case "read":
+		path := str("path")
+		if path == "" || ws == nil {
+			return false
+		}
+		abs, err := resolveWorkspacePath(ws, cfg, path)
+		if err != nil {
+			return false
+		}
+		d, _ := cfg.Rules.decide("read", abs, cfg.Workspace)
+		return d != ruleAsk
+	case "web_fetch":
+		return !e.wouldAsk(cfg, permWeb, "web_fetch", str("url"), false)
+	case "web_search":
+		return !e.wouldAsk(cfg, permWeb, "web_search", str("query"), false)
+	case "bash":
+		cmd := str("command")
+		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd) {
+			return false
+		}
+		networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
+		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cmd, networkAllowed, ws.Workspace))
+	case "session_status":
+		switch str("action") {
+		case "", "status", "output", "list", "hosts":
+			return true
+		}
+	case "shell_output":
+		return args["block"] != true
+	}
+	return false
+}
+
+// wouldAsk mirrors permit's decision without acting on it: true when the
+// call would go to a person (or an approval gate) before running. It errs
+// towards true, which only costs concurrency.
+func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string, sensitive bool) bool {
+	mode := effectiveMode(cfg)
+	decision, _ := cfg.Rules.decide(tool, detail, cfg.Workspace)
+	switch {
+	case decision == ruleDeny, mode == core.PermBypass:
+		return false
+	case decision == ruleAsk:
+		return true
+	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
+		return false
+	}
+	switch mode {
+	case core.PermPlan:
+		return !(class == permWeb || (class == permExec && readOnlyCommand(detail)))
+	case core.PermAcceptEdits:
+		return !(class == permEdit || (class == permExec && (readOnlyCommand(detail) || simpleFileCommand(detail))))
+	case core.PermManual, core.PermDontAsk:
+		return !(class == permExec && readOnlyCommand(detail))
+	}
+	policy := e.approvalPolicy(cfg)
+	return policy == core.ApprovalAlways || (sensitive && permissionPrompt(cfg) == nil && cfg.Approvals != nil && policy != core.ApprovalNever)
+}
+
+// startGroup starts the run of safe calls beginning at calls[i] when there
+// are at least two of them, at most toolConcurrency at a time, and adds them
+// to pending. Calls already pending (subagents) end the run.
+func (e *EngineImpl) startGroup(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall, i int, pending map[string]*pendingCall) {
+	limit := toolConcurrency()
+	if limit < 2 {
+		return
+	}
+	j := i
+	for j < len(calls) && pending[calls[j].ID] == nil && e.concurrentSafe(cfg, st.ws, calls[j]) {
+		j++
+	}
+	if j-i < 2 {
+		return
+	}
+	sem := make(chan struct{}, limit)
+	for _, c := range calls[i:j] {
+		p := &pendingCall{done: make(chan struct{})}
+		pending[c.ID] = p
+		go func(c model.ToolCall) {
+			defer close(p.done)
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+			}
+			defer func() {
+				select {
+				case <-sem:
+				default:
+				}
+			}()
+			p.out, p.payload = e.runToolCall(ctx, cfg, st, c)
+		}(c)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/jymchng/onlybash/internal/core"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -24,6 +25,11 @@ type Shell struct {
 	Notified    bool       `json:"notified"`
 	Output      string     `json:"output,omitempty"`
 	Truncated   bool       `json:"output_truncated,omitempty"`
+	OutputPath  string     `json:"output_path,omitempty"`
+	OutputBytes int64      `json:"output_bytes,omitempty"`
+	// NextOffset and Gap answer GetShellFrom (PRD-048).
+	NextOffset *int64 `json:"next_offset,omitempty"`
+	Gap        bool   `json:"gap,omitempty"`
 }
 
 // Title is the description, else the command.
@@ -49,6 +55,18 @@ func (c *Client) ListShells(ctx context.Context, sessionID string) ([]Shell, err
 func (c *Client) GetShell(ctx context.Context, id string) (*Shell, error) {
 	var out Shell
 	if err := c.do(ctx, "GET", "/v1/shells/"+url.PathEscape(id), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// GetShellFrom returns a shell with only the output written since offset;
+// Output holds those bytes and NextOffset where to read from next (PRD-048).
+// An older server ignores offset and returns the whole log with no
+// NextOffset.
+func (c *Client) GetShellFrom(ctx context.Context, id string, offset int64) (*Shell, error) {
+	var out Shell
+	if err := c.do(ctx, "GET", "/v1/shells/"+url.PathEscape(id)+"?offset="+strconv.FormatInt(offset, 10), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

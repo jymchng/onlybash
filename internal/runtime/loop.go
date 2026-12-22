@@ -507,10 +507,21 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// runs parallel Agent calls; everything else runs in order. Results
 		// are recorded in call order either way.
 		parallel := e.startParallel(runCtx, &cfg, st, resp.Message.ToolCalls)
+		if parallel == nil {
+			parallel = map[string]*pendingCall{}
+		}
 		endedAt := -1
 		for i, call := range resp.Message.ToolCalls {
 			var out toolResult
 			var payload string
+			if parallel[call.ID] == nil {
+				// Read-only calls next to each other run together (PRD-047).
+				if berr := e.interruption(runCtx, st); berr != nil {
+					stopErr = berr
+					break
+				}
+				e.startGroup(runCtx, &cfg, st, resp.Message.ToolCalls, i, parallel)
+			}
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
 				out, payload = p.out, p.payload

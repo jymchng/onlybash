@@ -317,6 +317,7 @@ func (m model) hasTail() bool {
 // conversationBody always has.
 func (m model) appendTail(body string) string {
 	if m.running && m.fgShell != "" {
+		body += m.liveTailBlock()
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
 	if m.shellRunning {

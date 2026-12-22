@@ -1313,3 +1313,12 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: `go test` of `internal/runtime`, `internal/model`, `internal/tui`, `cmd/onlybash`, `internal/envvar`, `internal/server`, `internal/api` pass locally; the full race suite runs in CI.
 - Honest notes: date and auto-memory stay in the system prompt (rare change, large); no live Anthropic cache-share measurement (no key here). `TestBackgroundShells` failed once under load locally and passed on 5 reruns (pre-existing timing).
 - Open: PR, CI, release; waves 2–4.
+
+### 2026-12-22 — P156 wave 2: waiting on tools (PRDs 046, 047, 048)
+
+- 046: ring-buffer `shellLog` (`BenchmarkShellLog10MiB4K` 9.1 s/5.46 GB → 4.0 ms/2.09 MB), head+tail `cappedBuffer` in the sandbox, 40/60 head/tail result truncation, spill to `tool-output/<shell>.log` with `output_path`, read-only `read` access to that folder.
+- 047: `concurrentSafe`/`wouldAsk`/`startGroup` run adjacent read-only, no-approval calls together (bounded by `ONLYBASH_TOOL_CONCURRENCY`).
+- 048: offset reads (`ReadFrom`, `ReadOutput`, `?offset=`, `GetShellFrom`), `tool.output` events every ≤250 ms, TUI live tail and offset-following Background page.
+- Evidence: runtime, sandbox, api, client, tui tests pass locally, the new runtime tests also under `-race`.
+- Note: wave 1's CI failed on gofmt of `internal/model/model_test.go` only; fixed in a follow-up commit through a separate worktree, because `internal/model` is not writable for new files here, so git cannot switch branches over it in the main checkout.
+- Open: PR, CI, release; waves 3–4.

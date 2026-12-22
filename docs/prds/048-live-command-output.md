@@ -101,3 +101,17 @@ After 046. One PR across `internal/runtime`, `internal/api`,
 `internal/client`, `internal/tui`, `cmd/onlybash`. Document `tool.output` in
 `docs/protocol.md`, `?offset=` in `docs/api.md`, the live tail in
 `docs/tui.md`.
+
+## Implementation notes (wave 2)
+
+- `shellLog.ReadFrom` and `Shells.ReadOutput` give offset reads;
+  `GET /v1/shells/{id}?offset=&max_bytes=` returns `next_offset` and `gap`
+  (`TestShellsReadOutput`, `TestShellOffsetParams`); `client.GetShellFrom`.
+- `tool.output` is emitted from the foreground wait at most every 250 ms when
+  output grew (`TestLiveOutputEvents`, `TestLiveTail` for escape and `\r`
+  handling).
+- TUI: up to 5 newest lines under the running Bash row, removed at
+  `tool.end` (`TestLiveTailUnderRunningRow`); the Background page polls by
+  offset and merges (`TestMergeShellOutput`).
+- Not done: `onlybash run --verbose` does not print the tail (stream-json
+  consumers receive the event); no tmux capture yet.

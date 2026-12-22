@@ -273,6 +273,9 @@ type model struct {
 	// retry is the model request waiting to be sent again (PRD-045); nil
 	// when none is.
 	retry *retryWait
+	// liveTails are the newest output lines of running commands by tool
+	// call id (tool.output, PRD-048); dropped when the call ends.
+	liveTails map[string]string
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -996,7 +999,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case shellDetailMsg:
 		if msg.err == nil && m.bg != nil && msg.shell != nil && msg.shell.ID == m.bg.detail {
-			m.bg.output = msg.shell
+			if msg.appended {
+				m.bg.output = mergeShellOutput(m.bg.output, msg.shell)
+			} else {
+				m.bg.output = msg.shell
+			}
 		}
 		return m, nil
 
@@ -1910,6 +1917,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if callID == m.fgShell {
 			m.fgShell = ""
 		}
+		delete(m.liveTails, callID)
 		summary, _ := ev.Data["summary"].(string)
 		if strings.HasPrefix(summary, "Running in the background") {
 			cmds = append(cmds, m.pollShells())
@@ -1975,6 +1983,15 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyTodo(ev)
 	case "model.retry":
 		m.readRetry(ev, time.Now())
+	case "tool.output":
+		// The newest lines of the running command (PRD-048).
+		if id, _ := ev.Data["tool_call_id"].(string); id != "" {
+			tail, _ := ev.Data["tail"].(string)
+			if m.liveTails == nil {
+				m.liveTails = map[string]string{}
+			}
+			m.liveTails[id] = tail
+		}
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -2388,6 +2405,7 @@ func (m model) conversationBody() string {
 	// cache (PRD-001); marker blocks are expanded per render.
 	body, _ := m.cachedHistoryBody()
 	if m.running && m.fgShell != "" {
+		body += m.liveTailBlock()
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
 	}
 	if m.shellRunning {

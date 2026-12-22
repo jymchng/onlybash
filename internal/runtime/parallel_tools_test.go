@@ -1,0 +1,131 @@
+package runtime_test
+
+import (
+	"context"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
+)
+
+// slowExecutor takes delay per command, echoes it, and records how many ran
+// at once and in which order they started and ended.
+type slowExecutor struct {
+	delay   time.Duration
+	mu      sync.Mutex
+	running int
+	most    int
+	log     []string
+}
+
+func (s *slowExecutor) Name() string { return "slow" }
+
+func (s *slowExecutor) Exec(ctx context.Context, req sandbox.ExecRequest) (*sandbox.ExecResult, error) {
+	s.mu.Lock()
+	s.running++
+	s.most = max(s.most, s.running)
+	s.log = append(s.log, "start "+req.Command)
+	s.mu.Unlock()
+	select {
+	case <-time.After(s.delay):
+	case <-ctx.Done():
+	}
+	s.mu.Lock()
+	s.running--
+	s.log = append(s.log, "end "+req.Command)
+	s.mu.Unlock()
+	return &sandbox.ExecResult{Stdout: req.Command}, nil
+}
+
+func (s *slowExecutor) WriteFile(context.Context, string, []byte) error  { return nil }
+func (s *slowExecutor) Close() error                                     { return nil }
+func (s *slowExecutor) ReadFile(context.Context, string) ([]byte, error) { return nil, nil }
+
+func bashCall(id, cmd string) model.ToolCall {
+	return call(id, "bash", map[string]any{"command": cmd})
+}
+
+// S47-1: six read-only commands in one turn run together; results keep call
+// order.
+func TestReadOnlyCallsRunTogether(t *testing.T) {
+	t.Parallel()
+	var calls []model.ToolCall
+	for _, f := range []string{"a", "b", "c", "d", "e", "f"} {
+		calls = append(calls, bashCall("c"+f, "cat "+f+".txt"))
+	}
+	run := newTestRun(t, toolTurn(calls...), textTurn("done", model.Usage{}))
+	ex := &slowExecutor{delay: 150 * time.Millisecond}
+	run.cfg.Executor = ex
+	start := time.Now()
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 600*time.Millisecond {
+		t.Fatalf("six 150 ms reads took %s", took)
+	}
+	if ex.most < 2 {
+		t.Fatalf("at most %d ran at once", ex.most)
+	}
+	res := toolResults(run.script.requests[1])
+	for i, f := range []string{"a", "b", "c", "d", "e", "f"} {
+		if !strings.Contains(res[i], "cat "+f+".txt") {
+			t.Fatalf("result %d out of order: %s", i, res[i])
+		}
+	}
+}
+
+// S47-2/S47-3: a command that may change something is a barrier.
+func TestWritesAreBarriers(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t,
+		toolTurn(bashCall("1", "cat a"), bashCall("2", "touch b"), bashCall("3", "cat c"), bashCall("4", "cat d")),
+		textTurn("done", model.Usage{}),
+	)
+	ex := &slowExecutor{delay: 60 * time.Millisecond}
+	run.cfg.Executor = ex
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(ex.log, ",")
+	if !strings.HasPrefix(got, "start cat a,end cat a,start touch b,end touch b,start cat") {
+		t.Fatalf("order: %s", got)
+	}
+	if ex.most != 2 {
+		t.Fatalf("the trailing reads did not overlap: most %d (%s)", ex.most, got)
+	}
+}
+
+// S47-6: ONLYBASH_TOOL_CONCURRENCY=1 runs everything in order.
+func TestToolConcurrencyOne(t *testing.T) {
+	t.Setenv("ONLYBASH_TOOL_CONCURRENCY", "1")
+	run := newTestRun(t, toolTurn(bashCall("1", "cat a"), bashCall("2", "cat b")), textTurn("done", model.Usage{}))
+	ex := &slowExecutor{delay: 20 * time.Millisecond}
+	run.cfg.Executor = ex
+	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+		t.Fatal(err)
+	}
+	if ex.most != 1 {
+		t.Fatalf("ran %d at once", ex.most)
+	}
+}
+
+// S47-5: cancelling during a group still gives every call one result.
+func TestGroupCancelGivesEachCallAResult(t *testing.T) {
+	t.Parallel()
+	run := newTestRun(t, toolTurn(bashCall("1", "cat a"), bashCall("2", "cat b"), bashCall("3", "cat c")), textTurn("done", model.Usage{}))
+	run.cfg.Executor = &slowExecutor{delay: 5 * time.Second}
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	_, _ = run.engine.Run(ctx, run.cfg)
+	data, err := os.ReadFile(run.cfg.TranscriptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), `"role": "tool"`); n != 3 {
+		t.Fatalf("%d tool results for 3 calls", n)
+	}
+}
