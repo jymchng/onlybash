@@ -13,6 +13,7 @@ the GitHub release notes.
 
 ### Added
 
+- **The model is told about tool calls a crash interrupted** (PRD-062): after the daemon was killed, the next turn of a conversation lists the calls that had started and are missing from it, as finished or of unknown outcome. `-p` names the background shells it leaves running (stderr, or `background_shells` in the JSON result), and `--no-session-persistence` now stops them.
 - **The model's reasoning is kept and sent back** (PRD-055): a provider's new `reasoning` setting (`replay`, `efforts`, `off`) stores what the model thought with each reply in `transcript.json` and returns it unchanged, as `reasoning_content` (OpenAI format) or as thinking blocks (Anthropic format), across tool calls, turns and restarts. On for the built-in `deepseek` provider, whose API documents a 400 without it; every other provider's requests are unchanged. A conversation with older replies that have no reasoning runs with thinking off and says so (`model.reasoning_off`).
 
 ### Changed
