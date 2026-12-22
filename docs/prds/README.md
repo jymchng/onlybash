@@ -380,7 +380,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 062 interrupted tool call notice | 2 | 🔍 | `feat/harness-wave1` | — | — | — |
 | 064 executable goal checks | 2 | 🔍 | `feat/prd-064-checks` | — | — | — |
 | 057 warm prefix compaction | 3 | 🔍 | `feat/prd-057-warm` | — | — | — |
-| 063 scheduled prompts | 3 | ⏳ | — | — | — | — |
+| 063 scheduled prompts | 3 | 🔍 | `feat/prd-065-wake` | — | — | — |
 | 065 background output notices and server wake | 3 | 🔍 | `feat/prd-065-wake` | — | — | — |
 | 066 agent definition files | 3 | 🔍 | `feat/prd-059-snapshots` | — | — | — |
 | 067 scoped instruction index | 4 | 🔍 | `feat/prd-067-index` | — | — | — |
