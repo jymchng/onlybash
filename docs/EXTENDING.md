@@ -85,6 +85,14 @@ error at construction, or list the field in `sandbox.Unenforced`, as the plain
 local executor does for the network switch and the resource limits (a limit
 set on an agent then emits a `sandbox.unenforced` event).
 
+`sandbox.NewConfined` is the local executor with every command confined by the
+kernel (PRD-060). It starts the running program again as a helper, so a binary
+that embeds the server must call `sandbox.RunHelper(os.Args[2:])` first thing
+in `main` when `os.Args[1]` is `sandbox.HelperArg`, and pass
+`sandbox.HelperCommand()` as `server.Options.SandboxHelper`. Without that option
+a run whose settings ask for the sandbox fails. An executor whose policy should
+also bind the `read`, `write` and `edit` tools implements `sandbox.FileGuard`.
+
 ## Where the philosophy lives
 
 If you are tempted to add any of the following, you are probably fighting the

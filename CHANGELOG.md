@@ -11,6 +11,10 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **Command sandbox for the local executor** (PRD-060, Linux): with `"sandbox": {"mode": "workspace-write"}` or `"read-only"` in your settings the kernel limits what each command can write and reach. Writes stay in the workspace, added folders and `/tmp`; Git hooks and config, `.onlybash` and OnlyBash's keys are protected; the network is off unless `sandboxNetwork` allows it. It applies in bypass mode too, and if it cannot be enforced the run fails and nothing runs. Off by default; only user and managed settings can set it. `onlybash sandbox -- CMD` tries one command, and `onlybash doctor` says whether it works. See "Command sandbox" in `docs/configuration.md`.
+
 ### Changed
 
 - `PROGRESS.md`, `REQUIREMENTS.md` and `ANSWERS.md` are no longer tracked in git. They are internal working records that stay in the main checkout; `AGENTS.md` ("Internal files") says what each is for (P158).

@@ -500,6 +500,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`.
 
+With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
+before any command runs when the sandbox cannot be enforced, or when its agent
+sets `cpu_limit`, `memory_limit` or `pids_limit`; `error` says why.
+
 `sandbox.unenforced` is recorded once per task when the agent itself sets
 `cpu_limit`, `memory_limit` or `pids_limit` and runs on the local executor,
 which does not enforce them:
