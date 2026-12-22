@@ -15,18 +15,20 @@ import (
 
 // keyActions name the TUI's keys by what they do, for keybindings.json.
 var keyActions = map[string]string{
-	"submit":       "enter",
-	"interrupt":    "esc",
-	"cycle-mode":   "shift+tab",
-	"help":         "?",
-	"exit":         "ctrl+d",
-	"expand":       "ctrl+o",
-	"clear-input":  "ctrl+u",
-	"history-prev": "up",
-	"history-next": "down",
-	"complete":     "tab",
-	"clear-screen": "ctrl+l",
-	"search":       "ctrl+f",
+	"submit":          "enter",
+	"interrupt":       "esc",
+	"cycle-mode":      "shift+tab",
+	"help":            "?",
+	"exit":            "ctrl+d",
+	"expand":          "ctrl+o",
+	"clear-input":     "ctrl+u",
+	"history-prev":    "up",
+	"history-next":    "down",
+	"complete":        "tab",
+	"clear-screen":    "ctrl+l",
+	"search":          "ctrl+f",
+	"history-search":  "ctrl+r",
+	"external-editor": "ctrl+g",
 }
 
 // keybindingsPath is ~/.onlybash/keybindings.json.

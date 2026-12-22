@@ -405,6 +405,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var sessionID, activeTask, attachedName, attachedHost string
 	resumedBackground := false
 	var entries []map[string]any
+	earlier := 0 // entries before the fetched ones (PRD-049)
 	if latest || resume {
 		var selected *core.Session
 		var selector []string
@@ -439,7 +440,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if resumeID != "" {
 			selector = []string{resumeID}
 		}
-		selected, entries, err = selectConversation(ctx, c, ws, latest, selector, stdout)
+		selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, selector, stdout)
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -531,6 +532,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, err)
 		}
+		if earlier > 0 {
+			if entries, err = fullTranscript(ctx, c, sessionID); err != nil {
+				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+			}
+			earlier = 0
+		}
 		if len(entries) > 0 {
 			if err := c.PutTranscript(ctx, created.ID, map[string]any{"entries": entries}); err != nil {
 				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
@@ -547,6 +554,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return fail(stderr, createErr)
 			}
 			sessionID = created.ID
+			if copyActive && earlier > 0 {
+				full, err := fullTranscript(ctx, c, originalID)
+				if err != nil {
+					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
+				}
+				entries, earlier = full, 0
+			}
 			if copyActive && len(entries) > 0 {
 				if err := c.PutTranscript(ctx, sessionID, map[string]any{"entries": entries}); err != nil {
 					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
@@ -641,6 +655,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		AgentID:              agentID,
 		SessionID:            sessionID,
 		History:              entries,
+		HistoryEarlier:       earlier,
 		Model:                effectiveModel,
 		Provider:             effectiveProvider,
 		Mode:                 autonomy,

@@ -100,3 +100,20 @@ unbound in the main input.
 
 One PR in `internal/tui`. Document the keys in `docs/tui.md` and
 `docs/tui-reference.md`, the variable in `docs/env-vars.md`.
+
+## Implementation notes (wave 3)
+
+- ctrl+r search (`history_search.go`), ctrl+g editor (`external_editor.go`),
+  both remappable (`history-search`, `external-editor`) and listed in `?`.
+- Loading reads the file backwards in 256 KiB blocks and finds the project's
+  lines with `bytes.Index`: 52 MB / 400,000 entries over 200 projects,
+  **1.14 s / 64 MB / 1.2 M allocs → 55 ms / 18 MB / 1,514 allocs**
+  (`BenchmarkHistoryLoad50MB` vs `BenchmarkHistoryLoad50MBLegacy`). It stays
+  on the start-up path, since compaction keeps the file near 4 MiB, where
+  the load takes a few milliseconds.
+- Compaction (`compactHistory`) runs after an append once the file passes
+  `ONLYBASH_HISTORY_MAX_BYTES`, under an exclusive lock file, writing a temp
+  file and renaming it, and carries over lines appended meanwhile
+  (`TestCompactHistory`).
+- Tests: `TestHistorySearch`, `TestHistoryLoadBackward`, `TestApplyExternalEdit`,
+  `TestEditorCommand`. No tmux capture yet.

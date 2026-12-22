@@ -110,3 +110,17 @@ machine — keeps today's behaviour (no local index for a remote path).
 One PR in `internal/tui` (new `mention_index.go`, `fuzzy.go`). Document
 ranking, directories and `ONLYBASH_MENTION_MAX_FILES` in `docs/tui.md` and
 `docs/env-vars.md`.
+
+## Implementation notes (wave 3)
+
+- `workspaceFiles` (`internal/tui/mention_index.go`) lists `git ls-files -co
+  --exclude-standard -z`, or walks honouring `.gitignore` (globs, `**`,
+  anchors, `dir/`, `!`), adds the folders, and keeps up to
+  `ONLYBASH_MENTION_MAX_FILES` (100,000), shallow first. The old cap was 200
+  files from a plain walk.
+- `fuzzyScore` ranks base-name, word-start and run matches; an
+  allocation-free subsequence check rejects most paths; the last filter's
+  rows are cached. `BenchmarkMentionTargets50k`: 30 ms → 18 ms uncached, ≈4 ms
+  for a repeated filter.
+- Tests: `TestWorkspaceFilesGit`, `TestWorkspaceFilesWalkIgnores`,
+  `TestFuzzyMentionRanking`.

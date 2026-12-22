@@ -1322,3 +1322,11 @@ R12: merged feature commit `e5ef3fd` into dev at `0b2cbd5`. This merge brings de
 - Evidence: runtime, sandbox, api, client, tui tests pass locally, the new runtime tests also under `-race`.
 - Note: wave 1's CI failed on gofmt of `internal/model/model_test.go` only; fixed in a follow-up commit through a separate worktree, because `internal/model` is not writable for new files here, so git cannot switch branches over it in the main checkout.
 - Open: PR, CI, release; waves 3–4.
+
+### 2026-12-22 — P156 wave 3: waiting on the TUI (PRDs 049, 050, 051)
+
+- 049: raw transcript bytes + ETag/304, `?tail=`/`?offset=&limit=` windows, `client.TranscriptTail`, tail-first resume with a background full load, cached agent transcript render.
+- 050: gitignore-aware workspace index (git ls-files or walk), fuzzy ranked @ files and folders, cached per filter.
+- 051: ctrl+r reverse search (project/all), ctrl+g `$EDITOR`, backward history load (1.14 s → 55 ms on 52 MB), locked atomic compaction.
+- Evidence: tui, api, client, cmd/onlybash tests pass locally; benchmarks quoted in the PRD notes.
+- Open: PR, CI, release; wave 4.

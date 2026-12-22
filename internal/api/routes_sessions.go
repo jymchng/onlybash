@@ -1,12 +1,17 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -375,7 +380,7 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := filepath.Join(dir, "transcript.json")
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			respondError(w, r, errNotFound("transcript"))
@@ -384,10 +389,132 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	var out map[string]any
-	if err := json.Unmarshal(data, &out); err != nil {
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	q := r.URL.Query()
+	if q.Has("tail") || q.Has("offset") || q.Has("limit") {
+		s.transcriptWindow(w, r, f, q)
+		return
+	}
+	// The file is already the document (PRD-049): check it and send its
+	// bytes, with an ETag so an unchanged transcript costs a 304.
+	etag := fmt.Sprintf(`"%x-%x"`, fi.Size(), fi.ModTime().UnixNano())
+	if match := r.Header.Get("If-None-Match"); match != "" && match == etag {
+		w.Header().Set("ETag", etag)
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	if !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
 		respondError(w, r, errBadRequest("transcript is not valid JSON"))
 		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", etag)
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// TranscriptWindow is GET …/transcript?tail=N or ?offset=O&limit=L: some of
+// the entries, with where they sit among all of them (PRD-049).
+type TranscriptWindow struct {
+	Version int               `json:"version,omitempty"`
+	Entries []json.RawMessage `json:"entries"`
+	Total   int               `json:"total"`
+	Offset  int               `json:"offset"`
+}
+
+// transcriptWindow streams the entries array, keeping only the requested
+// ones, so memory follows the window, not the file.
+func (s *Server) transcriptWindow(w http.ResponseWriter, r *http.Request, f io.Reader, q url.Values) {
+	num := func(k string) (int, bool) {
+		v := q.Get(k)
+		if v == "" {
+			return 0, true
+		}
+		n, err := strconv.Atoi(v)
+		return n, err == nil && n >= 0
+	}
+	tail, ok1 := num("tail")
+	offset, ok2 := num("offset")
+	limit, ok3 := num("limit")
+	if !ok1 || !ok2 || !ok3 {
+		respondError(w, r, errBadRequest("tail, offset and limit must be non-negative integers"))
+		return
+	}
+	out := TranscriptWindow{Entries: []json.RawMessage{}}
+	dec := json.NewDecoder(f)
+	bad := func() { respondError(w, r, errBadRequest("transcript is not valid JSON")) }
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		bad()
+		return
+	}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			bad()
+			return
+		}
+		switch t {
+		case "version":
+			if err := dec.Decode(&out.Version); err != nil {
+				bad()
+				return
+			}
+		case "entries":
+			if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+				bad()
+				return
+			}
+			var ring []json.RawMessage // the last tail entries, circular
+			next := 0
+			for i := 0; dec.More(); i++ {
+				var raw json.RawMessage
+				if err := dec.Decode(&raw); err != nil {
+					bad()
+					return
+				}
+				switch {
+				case q.Has("tail"):
+					if tail == 0 {
+						continue
+					}
+					if len(ring) < tail {
+						ring = append(ring, raw)
+					} else {
+						ring[next] = raw
+						next = (next + 1) % tail
+					}
+				case i >= offset && (limit == 0 || i < offset+limit):
+					out.Entries = append(out.Entries, raw)
+				}
+				out.Total = i + 1
+			}
+			if _, err := dec.Token(); err != nil {
+				bad()
+				return
+			}
+			if q.Has("tail") {
+				out.Entries = append(append(out.Entries, ring[next:]...), ring[:next]...)
+				out.Offset = out.Total - len(ring)
+			} else {
+				out.Offset = min(offset, out.Total)
+			}
+		default:
+			var skip json.RawMessage
+			if err := dec.Decode(&skip); err != nil {
+				bad()
+				return
+			}
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

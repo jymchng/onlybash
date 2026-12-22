@@ -276,6 +276,13 @@ type model struct {
 	// liveTails are the newest output lines of running commands by tool
 	// call id (tool.output, PRD-048); dropped when the call ends.
 	liveTails map[string]string
+	// earlierAt is the history index of the "earlier messages" row of a
+	// tail-first resume, 0 when there is none (PRD-049).
+	earlierAt int
+	// histSearch is the open ctrl+r search (PRD-051).
+	histSearch *historySearch
+	// mentionCache holds the last @ filter's file rows (PRD-050).
+	mentionCache *mentionFileCache
 
 	// Animation state: the glyph advances on a timer while the display verb
 	// persists for a few seconds, matching the captured reference.
@@ -300,6 +307,7 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
+		mentionCache: &mentionFileCache{n: -1},
 		metrics:      &viewMetrics{},
 		rc:           &renderCache{},
 		launched:     time.Now(),
@@ -330,6 +338,10 @@ func newModel(o Options) model {
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
+	if o.HistoryEarlier > 0 {
+		m.earlierAt = len(m.history)
+		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))
+	}
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
 	}
@@ -379,7 +391,7 @@ func (m model) Init() tea.Cmd {
 			return r
 		}, stripANSI(m.opts.SessionTitle)))
 	}
-	return tea.Batch(title, resume, frame, m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(title, resume, frame, m.loadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -590,6 +602,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if key == "ctrl+f" {
 			return m, m.openSearch("")
+		}
+		// Input history search and the external editor (PRD-051).
+		if m.histSearch != nil {
+			return m, m.handleHistorySearchKey(msg)
+		}
+		if key == "ctrl+r" && !m.menuOpen && !m.mentionOpen {
+			m.openHistorySearch()
+			return m, nil
+		}
+		if key == "ctrl+g" && !m.menuOpen && !m.mentionOpen {
+			return m, m.openExternalEditor()
 		}
 		if m.bgFocus {
 			switch msg.String() {
@@ -996,6 +1019,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case shellsTickMsg:
 		m.shellPollArmed = false
 		return m, m.pollShells()
+
+	case earlierLoadedMsg:
+		m.applyEarlier(msg)
+		return m, nil
+
+	case externalEditorMsg:
+		m.applyExternalEdit(msg)
+		return m, nil
 
 	case shellDetailMsg:
 		if msg.err == nil && m.bg != nil && msg.shell != nil && msg.shell.ID == m.bg.detail {
@@ -1491,11 +1522,16 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sessionID, m.opts.SessionTitle = msg.id, msg.title
 		m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 		m.history, m.scroll = []string{headerMarker}, 0
+		m.earlierAt = 0
+		if msg.earlier > 0 && len(msg.entries) > 0 {
+			m.earlierAt = len(m.history)
+			m.history = append(m.history, earlierRow(m.styles, msg.earlier))
+		}
 		if len(msg.entries) > 0 {
 			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
 		}
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
-		return m, nil
+		return m, m.loadEarlier()
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
@@ -2167,6 +2203,9 @@ func (m model) layout() (string, []footerSpan) {
 		return m.renderAgentHub(width, m.height-1), nil
 	}
 	var bottom strings.Builder
+	if m.histSearch != nil {
+		bottom.WriteString(m.historySearchLine(width))
+	}
 	if m.mentionOpen {
 		if menu := mentionMenu(m.mentionTargets(activeToken(m.input.Value())), m.mentionSel, width, m.styles); menu != "" {
 			bottom.WriteString(menu)
