@@ -193,6 +193,10 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 // gateway that answers with one JSON body, or refuses the stream request
 // with 400, is read the whole-body way, so streaming is never required.
 func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+}
+
+func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	body := o.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(o.cfg.Name)

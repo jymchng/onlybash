@@ -41,6 +41,8 @@ func TestTaskCompletedRecordedAfterStateSaved(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	waitTask(t, srv, task.ID)
+	// The state is saved first, then the event.
+	eventually(t, "the completion event", func() bool { return len(taskEvents(t, srv, task.ID, "task.completed")) > 0 })
 
 	events, err := srv.Store.ListEvents(context.Background(), task.ID, 0, 0)
 	if err != nil {

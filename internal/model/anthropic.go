@@ -117,6 +117,10 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 // CompleteStream performs one Messages API turn, passing each text_delta to
 // h.Text as it arrives.
 func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+}
+
+func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	body := a.buildRequest(req)
 	if body.Model == "" {
 		return nil, errNoModel(a.cfg.Name)
