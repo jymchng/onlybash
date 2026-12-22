@@ -344,6 +344,14 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// outsideNote marks a command that ran outside the sandbox (PRD-061).
+func outsideNote(outside bool, before string) string {
+	if !outside {
+		return ""
+	}
+	return before + "outside sandbox"
+}
+
 func (m model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
 	var out strings.Builder
@@ -363,7 +371,7 @@ func (m model) renderBackgroundSheet(width int) string {
 			return out.String()
 		}
 		out.WriteString("  " + st.bold.Render(s.Title()) + "\n")
-		out.WriteString("  " + st.dim.Render("shell") + "\n\n")
+		out.WriteString("  " + st.dim.Render("shell"+outsideNote(s.Unsandboxed, " · ")) + "\n\n")
 		end := time.Now()
 		if s.EndedAt != nil {
 			end = *s.EndedAt
@@ -412,7 +420,7 @@ func (m model) renderBackgroundSheet(width int) string {
 			prefix = "  " + st.cyan.Render("❯") + " "
 			name = st.cyan.Render(name)
 		}
-		out.WriteString(prefix + st.dim.Render("●") + " " + name + pad + "   " + st.dim.Render("running") + "\n")
+		out.WriteString(prefix + st.dim.Render("●") + " " + name + pad + "   " + st.dim.Render("running"+outsideNote(s.Unsandboxed, " · ")) + "\n")
 	}
 	earlier := fmt.Sprintf("Earlier in this session (%d)", len(m.earlierShells()))
 	if b.cursor == len(rows) {

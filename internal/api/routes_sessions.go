@@ -44,6 +44,8 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
 	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
+	r.Get("/sessions/{session_id}/rewind", s.getRewind)
+	r.Post("/sessions/{session_id}/rewind", s.postRewind)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
 	r.Put("/sessions/{session_id}/goal", s.putGoal)
 	r.Patch("/sessions/{session_id}/goal", s.patchGoal)
@@ -316,6 +318,9 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, sid := range removed {
 		pruneFromRegistry(s.deps.Fabric, r, sid)
+		if s.rewinder != nil {
+			s.rewinder.ForgetSession(ctx, sid)
+		}
 		if dir, err := s.transcriptDir(sid); err == nil && sid != "" {
 			_ = os.RemoveAll(filepath.Dir(dir))
 		}
@@ -561,7 +566,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	}
 	path := filepath.Join(dir, "transcript.json")
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		respondError(w, r, err)
 		return
 	}

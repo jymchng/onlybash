@@ -51,6 +51,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		}
 		m.autocompactCommand(args)
 		return nil
+	case "/hooks":
+		return m.openHooksSheet()
 	case "/mcp":
 		return m.mcpCommand(args)
 	case "/memory":

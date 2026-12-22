@@ -19,6 +19,7 @@ type Shell struct {
 	Description string     `json:"description,omitempty"`
 	State       string     `json:"state"` // running | completed | failed | killed
 	Background  bool       `json:"background"`
+	Unsandboxed bool       `json:"unsandboxed,omitempty"` // approved to run outside the sandbox
 	ExitCode    *int       `json:"exit_code,omitempty"`
 	StartedAt   time.Time  `json:"started_at"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
@@ -98,6 +99,8 @@ type GoalCheck struct {
 	Met    bool   `json:"met"`
 	Reason string `json:"reason"`
 	Tokens int64  `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // CheckGoal asks whether the session's conversation has met goal.

@@ -30,6 +30,7 @@ type Local struct {
 	policy Policy
 	root   string
 	env    map[string]bool
+	box    *box // set by NewConfined only: confines every command
 
 	mu     sync.Mutex
 	closed bool
@@ -39,7 +40,8 @@ type Local struct {
 // Compile-time assertion that Local satisfies Executor.
 var _ Executor = (*Local)(nil)
 
-// NewLocal returns a local-process executor governed by p.
+// NewLocal returns a local-process executor governed by p. Its commands are
+// not confined; see NewConfined.
 func NewLocal(p Policy) *Local {
 	root := p.Workspace
 	if root != "" {
@@ -112,10 +114,35 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	}
 	cmd.WaitDelay = 2 * time.Second
 
+	var g *guard
+	if req.ReadOnly && (l.box == nil || req.Unsandboxed) {
+		return nil, fmt.Errorf("a read-only command needs the sandbox: %w", ErrUnavailable)
+	}
+	if l.box != nil && !req.Unsandboxed {
+		plan, err := l.box.plan(ctx, req.ReadOnly)
+		if err != nil {
+			return nil, err
+		}
+		if g, err = attach(cmd, l.box.prober.helper, plan); err != nil {
+			return nil, err
+		}
+		defer g.close()
+	}
+
 	started := time.Now()
 	if req.Background {
 		if err := cmd.Start(); err != nil {
+			if g != nil {
+				err = g.startFailed(err)
+			}
 			return nil, fmt.Errorf("start background command: %w", err)
+		}
+		if g != nil {
+			if err := g.started(); err != nil {
+				_ = killProcessGroup(cmd.Process.Pid)
+				_ = cmd.Wait()
+				return nil, err
+			}
 		}
 		pid := cmd.Process.Pid
 		l.track(pid)
@@ -123,7 +150,19 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		return &ExecResult{PID: pid, Duration: time.Since(started)}, nil
 	}
 
-	err = cmd.Run()
+	var confineErr error
+	if err = cmd.Start(); err == nil {
+		if g != nil {
+			// Whether the sandbox was set up is told apart from the
+			// command's own exit code.
+			if confineErr = g.started(); confineErr != nil {
+				_ = killProcessGroup(cmd.Process.Pid)
+			}
+		}
+		err = cmd.Wait()
+	} else if g != nil {
+		confineErr = g.startFailed(err)
+	}
 	duration := time.Since(started)
 	result := &ExecResult{
 		Stdout:    stdout.String(),
@@ -138,6 +177,9 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	}
 	if ctx.Err() != nil {
 		return result, ctx.Err()
+	}
+	if confineErr != nil {
+		return nil, confineErr
 	}
 	if err != nil {
 		var exitErr *exec.ExitError

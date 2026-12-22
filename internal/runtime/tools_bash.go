@@ -49,8 +49,12 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			},
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
-			var args bashArgs
-			if err := decodeArgs(raw, &args); err != nil {
+			var args unsandboxedArgs
+			dst := any(&args)
+			if cfg.Sandbox == nil {
+				dst = &args.bashArgs // the other arguments do not exist
+			}
+			if err := decodeArgs(raw, dst); err != nil {
 				return errorResult("%v", err)
 			}
 			if args.Command == "" {
@@ -73,9 +77,22 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if err != nil {
 				return errorResult("%v", err)
 			}
-			networkAllowed := cfg.Agent == nil || cfg.Agent.Sandbox.Network
-			if r := e.permit(ctx, cfg, permExec, "bash", args.Command, commandSensitive(args.Command, networkAllowed, ws.Workspace)); r != nil {
-				return *r
+			var readOnly bool
+			var refused *toolResult
+			if args.Unsandboxed {
+				why := cleanJustification(args.Justification)
+				if why == "" {
+					return errorResult("justification is required with unsandboxed: say in one sentence why the command needs to run outside the sandbox")
+				}
+				if n := len([]rune(why)); n > maxJustification {
+					return errorResult("justification must be at most %d characters, got %d", maxJustification, n)
+				}
+				refused = e.permitUnsandboxed(ctx, cfg, args.Command, why)
+			} else {
+				readOnly, refused = e.permitCommand(ctx, cfg, args.Command, networkAllowed(cfg), ws)
+			}
+			if refused != nil {
+				return *refused
 			}
 			background := (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
 			maxOut := int64(e.toolOutputBudget(cfg) * 4)
@@ -83,17 +100,20 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 				maxOut = int64(n)
 			}
 			req := sandbox.ExecRequest{
-				Command:    shellCommand(args.Command),
-				Dir:        ws.Workspace,
-				Timeout:    timeout,
-				MaxOutput:  maxOut,
-				Background: background,
+				Command:     shellCommand(args.Command),
+				Dir:         ws.Workspace,
+				Timeout:     timeout,
+				MaxOutput:   maxOut,
+				Background:  background,
+				Unsandboxed: args.Unsandboxed, // approved above
+				ReadOnly:    readOnly,
 			}
 			if cfg.Shells != nil {
 				res := e.runWatchedShell(ctx, cfg, req, args.Description, background, notify, timeout, toolOutputDir(ws))
 				if res.Data != nil && notify != nil && !background {
 					res.Data["note"] = "notify_on was ignored: background commands are turned off here (ONLYBASH_DISABLE_BACKGROUND_TASKS)."
 				}
+				noteSandbox(cfg, &res, req.Unsandboxed, req.ReadOnly)
 				return res
 			}
 			res, err := cfg.Executor.Exec(ctx, req)
@@ -109,12 +129,15 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if res == nil {
 				res = &sandbox.ExecResult{}
 			}
-			return bashResult(res, e.toolOutputBudget(cfg))
+			r := bashResult(res, e.toolOutputBudget(cfg))
+			noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+			return r
 		},
 	}
 	if cfg.Shells != nil {
 		t.schema.Parameters["properties"].(map[string]any)["notify_on"] = stringSchema("With run_in_background: a regular expression; you are told when a line of output matches. The end of the command is always reported.")
 	}
+	addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
 	return t
 }
 
@@ -334,7 +357,9 @@ func shellOutputTool(cfg *Config) tool {
 			if omitted > 0 || info.Truncated {
 				data["output_truncated"] = true
 			}
-			return toolResult{Data: data}
+			r := toolResult{Data: data}
+			noteSandbox(cfg, &r, info.Unsandboxed, info.ReadOnly)
+			return r
 		},
 	}
 }

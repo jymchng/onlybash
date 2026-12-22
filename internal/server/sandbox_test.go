@@ -1,0 +1,232 @@
+package server
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
+)
+
+// sandboxRun runs one task in a new git project under the user settings
+// given and returns it with the project folder and each tool's outcome.
+func sandboxRun(t *testing.T, settings string, helper []string, change func(*core.Agent, *core.Task), calls ...model.ToolCall) (*core.Task, string, []string) {
+	t.Helper()
+	srv, task, project := sandboxTask(t, settings, helper, change, calls...)
+	done := waitTask(t, srv, task.ID)
+	srv.executor.flushEvents(task.ID)
+	var results []string
+	for _, ev := range taskEvents(t, srv, task.ID, "tool.end") {
+		results = append(results, toJSON(ev.Data))
+	}
+	return done, project, results
+}
+
+// sandboxTask starts sandboxRun's task and does not wait for it.
+func sandboxTask(t *testing.T, settings string, helper []string, change func(*core.Agent, *core.Task), calls ...model.ToolCall) (*Server, *core.Task, string) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_SANDBOX_NETWORK", "")
+	t.Setenv("ONLYBASH_SOCKET_DIR", filepath.Join(home, "socks"))
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	project := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", project).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(project, "secret"), []byte("hush"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var script []model.FakeTurn
+	for i, c := range calls {
+		c.ID = string(rune('a' + i))
+		c.Arguments = strings.ReplaceAll(c.Arguments, "PROJECT", project)
+		script = append(script, model.FakeTurn{ToolCalls: []model.ToolCall{c}})
+	}
+	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "m", DataDir: filepath.Join(home, "data"), Transport: "memory",
+		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1",
+		SandboxNet: strings.Contains(settings, `"sandboxNetwork":true`)}
+	srv, err := New(context.Background(), cfg, Options{Version: "test", SandboxHelper: helper, Provider: model.NewFake(append(script, model.FakeTurn{Text: "done"}))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	srv.executor.engineOpts.FileTools = true
+	agent, task := seedAgentAndTask(t, srv, "hi")
+	task.Execution.PermissionMode = core.PermBypass // no prompts; the sandbox stays
+	task.Metadata = map[string]string{ProjectDirKey: project, NoApprovalQueueKey: "true"}
+	if change != nil {
+		change(agent, task)
+	}
+	ctx := context.Background()
+	if err := srv.Store.UpdateAgent(ctx, agent, agent.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.Store.UpdateTask(ctx, task, task.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.executor.Run(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	return srv, task, project
+}
+
+func bash(command string) model.ToolCall {
+	return model.ToolCall{Name: "bash", Arguments: toJSON(map[string]string{"command": command})}
+}
+
+func needSandbox(t *testing.T, task *core.Task) {
+	t.Helper()
+	if task.State == core.TaskFailed && (strings.Contains(task.Error, "nothing was run") || strings.Contains(task.Error, "not supported")) {
+		if os.Getenv("ONLYBASH_TEST_REQUIRE_SANDBOX") == "1" {
+			t.Fatal(task.Error)
+		}
+		t.Skip(task.Error)
+	}
+}
+
+const sandboxOn = `{"sandbox":{"mode":"workspace-write"}}`
+
+// A whole run under the sandbox, in bypass mode and with --bare: neither
+// turns it off. S60-9: write, edit and read follow the policy too.
+func TestSandboxedRun(t *testing.T) {
+	outside := t.TempDir()
+	settings := `{"sandbox":{"mode":"workspace-write","filesystem":{"denyWrite":["` + outside + `"]}}}`
+	task, project, results := sandboxRun(t, settings, sandbox.HelperCommand(),
+		func(_ *core.Agent, task *core.Task) { task.Metadata["bare"] = "true" },
+		bash("echo x > made && git add made && git -c user.name=t -c user.email=t@e commit -qm one"),
+		bash("echo x > '"+outside+"/new'"),
+		bash("echo x > .git/hooks/pre-commit"),
+		model.ToolCall{Name: "write", Arguments: `{"path":".git/hooks/pre-commit","content":"evil"}`},
+		model.ToolCall{Name: "edit", Arguments: `{"path":".git/config","old_string":"bare","new_string":"evil"}`},
+		model.ToolCall{Name: "write", Arguments: `{"path":"new/file","content":"fine"}`},
+		model.ToolCall{Name: "edit", Arguments: `{"path":"new/file","old_string":"fine","new_string":"better"}`},
+	)
+	needSandbox(t, task)
+	if task.State != core.TaskCompleted {
+		t.Fatalf("%s: %s", task.State, task.Error)
+	}
+	if out, err := exec.Command("git", "-C", project, "log", "--format=%s").CombinedOutput(); err != nil || string(out) != "one\n" {
+		t.Errorf("the commit failed: %s %v\n%v", out, err, results)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".git/hooks/pre-commit")); err == nil {
+		t.Error("a hook was written")
+	}
+	if data, _ := os.ReadFile(filepath.Join(project, ".git/config")); strings.Contains(string(data), "evil") {
+		t.Error(".git/config was edited")
+	}
+	if files, _ := os.ReadDir(outside); len(files) != 0 {
+		t.Error("a file was written outside")
+	}
+	if data, _ := os.ReadFile(filepath.Join(project, "new/file")); string(data) != "better" {
+		t.Errorf("write and edit in the workspace: %q\n%v", data, results)
+	}
+}
+
+// Hidden files are hidden from the read tool as from commands.
+func TestSandboxedRead(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "key"), []byte("hush"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings := `{"sandbox":{"mode":"read-only","filesystem":{"denyRead":["~/key"]}}}`
+	task, _, results := sandboxRun(t, settings, sandbox.HelperCommand(),
+		func(_ *core.Agent, task *core.Task) { task.Metadata["add_dirs"] = home },
+		bash("cat ~/key '"+home+"/key'"),
+		model.ToolCall{Name: "read", Arguments: `{"path":"` + home + `/key"}`},
+		model.ToolCall{Name: "read", Arguments: `{"path":"secret"}`},
+		model.ToolCall{Name: "write", Arguments: `{"path":"secret","content":"x"}`},
+	)
+	needSandbox(t, task)
+	if len(results) != 4 {
+		t.Fatalf("%d results, %s", len(results), task.Error)
+	}
+	for i, want := range []bool{false, false, true, false} {
+		if got := strings.Contains(results[i], "hush") || strings.Contains(results[i], "Read 1 line"); got != want {
+			t.Errorf("call %d: read = %t: %s", i, got, results[i])
+		}
+	}
+	if !strings.Contains(results[3], "read-only") {
+		t.Errorf("write in read-only mode: %s", results[3])
+	}
+}
+
+// When the sandbox cannot be enforced as asked, the task fails with the
+// reason and no command runs.
+func TestSandboxFailsClosed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		settings string
+		helper   []string
+		change   func(*core.Agent, *core.Task)
+		want     string
+	}{
+		"no helper":        {sandboxOn, nil, nil, "helper"},
+		"broken helper":    {sandboxOn, []string{"/bin/false"}, nil, "nothing was run"},
+		"invalid setting":  {`{"sandbox":{"mode":"on"}}`, sandbox.HelperCommand(), nil, "sandbox.mode"},
+		"claude code keys": {`{"sandbox":{"mode":"read-only","enabled":true}}`, sandbox.HelperCommand(), nil, "enabled"},
+		"agent limit": {sandboxOn, sandbox.HelperCommand(), func(a *core.Agent, _ *core.Task) {
+			a.Sandbox.MemoryLimit = "512m"
+		}, "memory_limit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			task, project, results := sandboxRun(t, tc.settings, tc.helper, tc.change, bash("touch ran"))
+			if task.State != core.TaskFailed || len(results) != 0 {
+				t.Fatalf("state %s, tools %v", task.State, results)
+			}
+			if !strings.Contains(task.Error, tc.want) && !strings.Contains(task.Error, "not supported") {
+				t.Errorf("error %q does not name %q", task.Error, tc.want)
+			}
+			if _, err := os.Stat(filepath.Join(project, "ran")); err == nil {
+				t.Error("the command ran")
+			}
+		})
+	}
+}
+
+// With the setting absent, or Claude Code's object in its place, nothing is
+// confined, created or refused.
+func TestSandboxAbsentChangesNothing(t *testing.T) {
+	for _, settings := range []string{`{}`, `{"sandbox":{"enabled":true}}`, `{"sandbox":{"mode":"off"}}`} {
+		outside := t.TempDir()
+		task, project, results := sandboxRun(t, settings, nil, nil, bash("echo x > '"+outside+"/new' && echo x > .git/hooks/h"))
+		if task.State != core.TaskCompleted {
+			t.Fatalf("%s: %s %s", settings, task.State, task.Error)
+		}
+		if _, err := os.Stat(filepath.Join(outside, "new")); err != nil {
+			t.Errorf("%s: %v %v", settings, err, results)
+		}
+		if _, err := os.Stat(filepath.Join(project, ".onlybash")); err == nil {
+			t.Errorf("%s: .onlybash was created", settings)
+		}
+	}
+}
+
+// The network value in force is the sandbox's: off by default, on with
+// sandboxNetwork, and it reaches auto mode's check either way.
+func TestSandboxedNetwork(t *testing.T) {
+	for settings, on := range map[string]bool{
+		sandboxOn: false,
+		`{"sandbox":{"mode":"workspace-write"},"sandboxNetwork":true}`: true,
+	} {
+		if on && sandbox.LandlockABI() < 6 {
+			continue
+		}
+		task, _, results := sandboxRun(t, settings, sandbox.HelperCommand(), nil,
+			bash("test \"$(wc -l < /proc/net/dev)\" -gt 3 && echo has-network || echo no-network"))
+		needSandbox(t, task)
+		if len(results) != 1 || strings.Contains(results[0], "has-network") != on {
+			t.Errorf("%s: %v %s", settings, results, task.Error)
+		}
+	}
+}

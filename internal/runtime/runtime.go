@@ -53,8 +53,21 @@ type Config struct {
 	Executor sandbox.Executor
 	// Pricing is used by the meter to compute spend.
 	Pricing model.Pricing
+	// PricingFor prices each reply by the model that wrote it, so a fallback
+	// model costs what it costs. It is asked once per run and model. Nil:
+	// Pricing applies to every model.
+	PricingFor func(model string) model.Pricing
+	// RepeatNotice lists the counts of identical tool calls in a row at which
+	// the result says so (settings repeatCallNotice). Empty: never.
+	RepeatNotice []int
+	// complete makes a metered model call for this run (set by Run).
+	complete CompleteFunc
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
+
+	// TaskAgents lists the agents defined in files for the task tool's
+	// description, one per line; empty without any (PRD-066).
+	TaskAgents string
 
 	Workspace      string // absolute workspace root
 	TranscriptPath string // editable working-memory file (transcript.json)
@@ -73,6 +86,8 @@ type Config struct {
 	Skills []skills.Skill
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
+	// MemoryIndex lists scoped instruction files that are not loaded.
+	MemoryIndex memory.Index
 	// AutoMemory is the project notes document. Nil disables learned memory.
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').
@@ -122,6 +137,8 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// Hooks are the person's approved command hooks (PRD-058); nil: none.
+	Hooks HookRunner
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode
@@ -131,6 +148,11 @@ type Config struct {
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
+	// Network is whether the settings (sandboxNetwork) allow the run's
+	// commands to use the network, whatever the agent's own flag says.
+	Network bool
+	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
+	Sandbox *SandboxInfo
 
 	Execution core.ExecutionConfig
 

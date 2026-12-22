@@ -26,13 +26,77 @@ type WorkflowInfo struct {
 
 // StartWorkflowRequest starts a run.
 type StartWorkflowRequest struct {
-	Workflow    string   `json:"workflow,omitempty"`
-	Intent      string   `json:"intent"`
-	Goals       []string `json:"goals,omitempty"`
-	SkipClarify bool     `json:"skip_clarify,omitempty"`
+	Workflow string   `json:"workflow,omitempty"`
+	Intent   string   `json:"intent"`
+	Goals    []string `json:"goals,omitempty"`
+	// Checks are checks of those goals, by index (PRD-064); such a goal is
+	// sent as {text, check}.
+	Checks      map[int]WorkflowCheck `json:"-"`
+	SkipClarify bool                  `json:"skip_clarify,omitempty"`
 	// Settings: per-task settings (project_dir, tools, …) for phase tasks
 	// when the session has no task yet.
 	Settings map[string]string `json:"settings,omitempty"`
+}
+
+// MarshalJSON sends each goal as a string, or with its check.
+func (r StartWorkflowRequest) MarshalJSON() ([]byte, error) {
+	type plain StartWorkflowRequest
+	if len(r.Checks) == 0 {
+		return json.Marshal(plain(r))
+	}
+	goals := make([]any, len(r.Goals))
+	for i, g := range r.Goals {
+		goals[i] = g
+		if c, ok := r.Checks[i]; ok {
+			goals[i] = map[string]any{"text": g, "check": c.body()}
+		}
+	}
+	return json.Marshal(struct {
+		plain
+		Goals []any `json:"goals"`
+	}{plain(r), goals})
+}
+
+// WorkflowCheck is a goal's check: a shell command that must exit 0 before
+// the goal is verified. Source (person or model) is set by the server.
+type WorkflowCheck struct {
+	Command        string `json:"command"`
+	TimeoutSeconds *int   `json:"timeout_seconds,omitempty"`
+	Source         string `json:"source,omitempty"`
+}
+
+func (c WorkflowCheck) body() map[string]any {
+	b := map[string]any{"command": c.Command}
+	if c.TimeoutSeconds != nil {
+		b["timeout_seconds"] = *c.TimeoutSeconds
+	}
+	return b
+}
+
+// WorkflowCheckResult is the last result of a goal's check.
+type WorkflowCheckResult struct {
+	Outcome    string `json:"outcome"`
+	ExitCode   int    `json:"exit_code"`
+	OutputTail string `json:"output_tail,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	Failed     int    `json:"failed"`
+	NotRun     int    `json:"not_run"`
+}
+
+// CheckOutcome is the goal's check in words: "passed", "failed (exit 1)",
+// "not run" or, before the first run, "not run yet". "" without a check.
+func (g *WorkflowGoal) CheckOutcome() string {
+	switch {
+	case g.Check == nil:
+		return ""
+	case g.CheckResult == nil:
+		return "not run yet"
+	case g.CheckResult.Outcome == "failed":
+		return fmt.Sprintf("failed (exit %d)", g.CheckResult.ExitCode)
+	case g.CheckResult.Outcome == "not_run":
+		return "not run"
+	}
+	return g.CheckResult.Outcome
 }
 
 // WorkflowGoal is one goal of a run's list.
@@ -52,6 +116,8 @@ type WorkflowGoal struct {
 		Reason    string `json:"reason"`
 		Source    string `json:"source"`
 	} `json:"control_request,omitempty"`
+	Check       *WorkflowCheck       `json:"check,omitempty"`
+	CheckResult *WorkflowCheckResult `json:"check_result,omitempty"`
 }
 
 // GoalReceipt records one change to the list.
@@ -65,6 +131,7 @@ type GoalReceipt struct {
 	PreviousStatus string `json:"previous_status,omitempty"`
 	NewStatus      string `json:"new_status,omitempty"`
 	Reason         string `json:"reason,omitempty"`
+	HadPersonCheck bool   `json:"had_person_check,omitempty"`
 }
 
 // GoalList is GET /v1/workflow-runs/{id}/goals, and the answer to a goal
@@ -277,4 +344,14 @@ func (c *Client) MoveGoal(ctx context.Context, runID string, revision int64, goa
 // ControlGoal runs postpone, skip, delete or bring_forward on a goal.
 func (c *Client) ControlGoal(ctx context.Context, runID string, revision int64, goalID, op, reason string) (*GoalList, error) {
 	return c.goalWrite(ctx, "POST", "/v1/workflow-runs/"+url.PathEscape(runID)+"/goals/"+url.PathEscape(goalID)+"/"+op, revision, map[string]any{"reason": reason})
+}
+
+// SetGoalCheck sets or replaces an unfinished goal's check.
+func (c *Client) SetGoalCheck(ctx context.Context, runID string, revision int64, goalID string, check WorkflowCheck) (*GoalList, error) {
+	return c.goalWrite(ctx, "PUT", "/v1/workflow-runs/"+url.PathEscape(runID)+"/goals/"+url.PathEscape(goalID)+"/check", revision, check.body())
+}
+
+// ClearGoalCheck removes a goal's check.
+func (c *Client) ClearGoalCheck(ctx context.Context, runID string, revision int64, goalID string) (*GoalList, error) {
+	return c.goalWrite(ctx, "DELETE", "/v1/workflow-runs/"+url.PathEscape(runID)+"/goals/"+url.PathEscape(goalID)+"/check", revision, nil)
 }

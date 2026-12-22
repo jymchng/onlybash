@@ -614,3 +614,27 @@ func TestAgentListAutoFilter(t *testing.T) {
 		t.Fatalf("auto=false agents = %s, want agt_user", got)
 	}
 }
+
+// S60-10: creating an agent with limits the local executor cannot enforce
+// says so; the agent itself is still created.
+func TestAgentUnenforcedLimitWarnings(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTestAPI(t)
+	h := srv.Handler()
+	create := func(name string, sb map[string]any) (int, map[string]any) {
+		rec := doReq(t, h, "POST", "/v1/agents", map[string]any{"name": name, "model": "fake-1", "sandbox": sb}, nil)
+		var out map[string]any
+		decodeBody(t, rec, &out)
+		return rec.Code, out
+	}
+	code, out := create("limited", map[string]any{"memory_limit": "512m"})
+	warnings, _ := out["warnings"].([]any)
+	if code != http.StatusCreated || out["id"] == "" || len(warnings) != 1 || !strings.Contains(warnings[0].(string), "memory_limit") {
+		t.Fatalf("%d %v", code, out)
+	}
+	for name, sb := range map[string]map[string]any{"plain": {}, "docker": {"executor": "docker", "memory_limit": "512m"}} {
+		if code, out := create(name, sb); code != http.StatusCreated || out["warnings"] != nil {
+			t.Errorf("%s: %d %v", name, code, out)
+		}
+	}
+}

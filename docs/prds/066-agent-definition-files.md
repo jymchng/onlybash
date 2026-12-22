@@ -1,6 +1,6 @@
 # PRD-066: Agent definition files
 
-Status: proposed · Wave: 3 · Depends on: 058 (`settings_dir`) · Enables: —
+Status: implemented · Wave: 3 · Depends on: 058 (`settings_dir`) · Enables: —
 
 Research: [Claude Code](../../research/claude-code-features/README.md), section 3.4; the other
 five studies do not cover it.
@@ -217,3 +217,36 @@ Definitions load only where `LocalProjects` is on, and not with `--bare`.
 
 **Later:** `skills` to preload, `omitClaudeMd`, `--agents` JSON, `--agent` with a definition,
 per-agent memory.
+
+## Implementation notes
+
+Shipped: `internal/agentdefs` (reading, `List`), `internal/server/agentdefs.go` (narrowing, model),
+`internal/runtime/agent_tools.go` (the `agent_tools` filter), the API route, `@`, `doctor`,
+`docs/agents.md`. Inherited `--tools`, `--disallowedTools`, `--bare` and ceilings were already in
+`internal/server/restrictions.go`; `agent_tools` joined that list.
+
+Differences from the design:
+
+- An invalid file keeps its name: starting that agent fails with the reason, and a later folder's
+  file of the same name is not used. Otherwise the name would become an improvised agent with all
+  of the parent's tools, or a repository could take over a name whose user file has a mistake.
+- Misspelled, indented, repeated or partly unreadable `tools`, `disallowedTools` and
+  `permissionMode` make the file invalid. A rule in parentheses for a tool that has none (such as
+  `Task(x)`) does too.
+- `core.NarrowPermissionMode` ranks `dontAsk` above `auto`, so a file's `auto` would have widened a
+  `dontAsk` parent. Definitions use their own order, with `dontAsk` just above `plan`. Under
+  approval policy `always`, `acceptEdits` counts as `manual`, because it would skip approvals.
+- An agent from a file, and its subagents, are not offered `spawn_session`: a spawned session has
+  its own permissions.
+- The file is read when the agent starts, not once per run; the list the model sees is fixed.
+- `--setting-sources` applies to agent files.
+- An improvised agent is reused by the same parent only while the parent's model, sandbox and
+  policy are unchanged.
+- MCP tools are filtered from `Config.ExternalTools` itself, so PRD-068's on-demand tools are
+  covered; the filter keeps a tool named `mcp`.
+- `extensions.agentDefs` takes extra folders with a name prefix, for PRD-069. They are not trusted
+  to choose a provider.
+
+Cut: the TUI does not show a definition's warnings (they are in `subagent.started`, the daemon's
+log and `doctor`). A turn a person types in a finished agent's session runs with that turn's
+settings, not the file's limits, as for the other inherited restrictions.

@@ -1,0 +1,571 @@
+// Package agentdefs reads agent definition files: Markdown with a YAML
+// header that describes a subagent (PRD-066), in Claude Code's format.
+//
+// A project's file is untrusted input. A definition is only a description:
+// the server narrows the parent's tools and permission mode by it and never
+// widens them.
+package agentdefs
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/frontmatter"
+	"github.com/jymchng/onlybash/internal/memory"
+)
+
+const (
+	maxFiles       = 200      // definitions per root
+	maxEntries     = 5000     // files and folders looked at per root
+	maxDepth       = 3        // folders below a root
+	maxFileBytes   = 64 << 10 // one file
+	maxPromptBytes = 32 << 10 // its instructions
+	maxListBytes   = 8 << 10  // List
+	maxDescription = 300      // characters of one description in List
+)
+
+// Scope says who wrote a definition.
+type Scope string
+
+const (
+	ScopeUser    Scope = "user"
+	ScopeProject Scope = "project"
+	ScopePlugin  Scope = "plugin"
+)
+
+// Root is one folder searched for definitions.
+type Root struct {
+	// Base, when set, is a folder no link may lead out of; Dir is then
+	// relative to it. Without it Dir is the limit.
+	Base string
+	Dir  string
+	// Scope is recorded in each definition. Only ScopeUser is trusted to
+	// choose a provider.
+	Scope Scope
+	// Prefix is put before each name ("plugin:" gives "plugin:reviewer").
+	Prefix string
+}
+
+func (r Root) path() string { return filepath.Join(r.Base, r.Dir) }
+
+// Roots are the folders searched, first match wins: the person's before the
+// project's, so a repository cannot replace a person's own agent.
+func Roots(onlybashHome, userHome, projectDir string) []Root {
+	var roots []Root
+	add := func(r Root) {
+		for _, have := range roots {
+			if have.path() == r.path() {
+				return
+			}
+		}
+		roots = append(roots, r)
+	}
+	if onlybashHome != "" {
+		add(Root{Dir: filepath.Join(onlybashHome, "agents"), Scope: ScopeUser})
+	}
+	if userHome != "" {
+		add(Root{Dir: filepath.Join(userHome, ".claude", "agents"), Scope: ScopeUser})
+	}
+	if projectDir != "" {
+		for _, d := range []string{".onlybash", ".claude"} {
+			add(Root{Base: projectDir, Dir: filepath.Join(d, "agents"), Scope: ScopeProject})
+		}
+	}
+	return roots
+}
+
+// Definition is one agent file.
+type Definition struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Scope       Scope  `json:"scope"`
+	Path        string `json:"path"`
+	// Tools are the tools it may use, by OnlyBash's names where one
+	// exists; nil allows what the parent has.
+	Tools []string `json:"tools,omitempty"`
+	// DisallowedTools are deny rules, e.g. "bash" or "Bash(git push *)".
+	DisallowedTools []string `json:"disallowed_tools,omitempty"`
+	// PermissionMode is a ceiling, not a grant.
+	PermissionMode core.PermissionMode `json:"permission_mode,omitempty"`
+	Model          string              `json:"model,omitempty"`
+	Effort         string              `json:"effort,omitempty"`
+	Isolation      string              `json:"isolation,omitempty"`
+	// Warnings are fields without effect.
+	Warnings []string `json:"warnings,omitempty"`
+	// Prompt is the file's body.
+	Prompt string `json:"-"`
+}
+
+// Problem is a file that could not be used.
+type Problem struct {
+	// Name is the agent it would have defined.
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+func (p Problem) String() string { return p.Path + ": " + p.Error }
+
+// Set is what Discover found.
+type Set struct {
+	Definitions []Definition
+	Problems    []Problem
+}
+
+// Find returns the definition of a name (case ignored). A name whose file
+// is invalid is an error: running it without the restrictions the file asks
+// for would be worse than not running it.
+func (s Set) Find(name string) (*Definition, error) {
+	for i := range s.Definitions {
+		if strings.EqualFold(s.Definitions[i].Name, name) {
+			return &s.Definitions[i], nil
+		}
+	}
+	for _, p := range s.Problems {
+		if p.Name != "" && strings.EqualFold(p.Name, name) {
+			return nil, fmt.Errorf("the agent file %s cannot be used: %s", p.Path, p.Error)
+		}
+	}
+	return nil, nil
+}
+
+// Discover reads the definitions under roots, sorted by name. The first
+// file of a name wins, also when it is invalid.
+func Discover(roots []Root) Set {
+	var set Set
+	seen := map[string]bool{}
+	for _, r := range roots {
+		r.read(&set, seen)
+	}
+	sort.SliceStable(set.Definitions, func(i, j int) bool { return set.Definitions[i].Name < set.Definitions[j].Name })
+	return set
+}
+
+func (r Root) open() (*os.Root, error) {
+	if r.Base == "" {
+		return os.OpenRoot(r.Dir)
+	}
+	base, err := os.OpenRoot(r.Base)
+	if err != nil {
+		return nil, err
+	}
+	defer base.Close()
+	return base.OpenRoot(r.Dir)
+}
+
+func (r Root) read(set *Set, seen map[string]bool) {
+	root, err := r.open()
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		set.Problems = append(set.Problems, Problem{Path: r.path(), Error: err.Error()})
+		return
+	}
+	defer root.Close()
+	files, entries := 0, 0
+	_ = fs.WalkDir(root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+		if entries++; entries > maxEntries {
+			set.Problems = append(set.Problems, Problem{Path: r.path(), Error: fmt.Sprintf("more than %d files and folders; the rest is not read", maxEntries)})
+			return fs.SkipAll
+		}
+		if err != nil {
+			set.Problems = append(set.Problems, Problem{Path: filepath.Join(r.path(), filepath.FromSlash(p)), Error: err.Error()})
+			return nil
+		}
+		if d.IsDir() {
+			if p != "." && strings.Count(p, "/") >= maxDepth {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".md") {
+			return nil
+		}
+		if files++; files > maxFiles {
+			set.Problems = append(set.Problems, Problem{Path: r.path(), Error: fmt.Sprintf("more than %d agent files; the rest is not read", maxFiles)})
+			return fs.SkipAll
+		}
+		full := filepath.Join(r.path(), filepath.FromSlash(p))
+		def, err := load(root, filepath.FromSlash(p))
+		if def.Name == "" {
+			def.Name = strings.TrimSuffix(path.Base(p), ".md")
+		}
+		name := r.Prefix + def.Name
+		key := strings.ToLower(name)
+		if seen[key] {
+			return nil
+		}
+		seen[key] = true
+		if err != nil {
+			set.Problems = append(set.Problems, Problem{Name: name, Path: full, Error: err.Error()})
+			return nil
+		}
+		def.Name, def.Path, def.Scope = name, full, r.Scope
+		set.Definitions = append(set.Definitions, def)
+		return nil
+	})
+}
+
+func load(root *os.Root, name string) (Definition, error) {
+	text, truncated, err := memory.ReadRegular(root, name, maxFileBytes)
+	if err != nil {
+		return Definition{}, err
+	}
+	def, err := Parse(text)
+	if truncated {
+		return def, fmt.Errorf("larger than %d KiB", maxFileBytes>>10)
+	}
+	return def, err
+}
+
+var nameRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// Parse reads one file. With an error, the result has at most the name.
+func Parse(text string) (Definition, error) {
+	meta, body, err := frontmatter.Split(text)
+	if err != nil {
+		return Definition{}, err
+	}
+	def := Definition{Name: meta["name"]}
+	if !nameRE.MatchString(def.Name) {
+		def.Name = ""
+		return def, errors.New("name is required: letters, digits, - and _, at most 64")
+	}
+	bad := func(err error) (Definition, error) { return Definition{Name: def.Name}, err }
+	if err := checkRestrictions(text); err != nil {
+		return bad(err)
+	}
+	if def.Description = oneLine(meta["description"]); def.Description == "" {
+		return bad(errors.New("description is required"))
+	}
+	if raw, ok := meta["tools"]; ok {
+		if def.Tools, err = parseTools(raw); err != nil {
+			return bad(err)
+		}
+	}
+	if raw, ok := meta["disallowedTools"]; ok {
+		if def.DisallowedTools, err = parseDisallowed(raw); err != nil {
+			return bad(err)
+		}
+	}
+	if raw, ok := meta["permissionMode"]; ok {
+		mode, valid := core.ParsePermissionMode(plain(raw))
+		if !valid || mode == "" {
+			return bad(fmt.Errorf("permissionMode %q: use default, manual, acceptEdits, plan, auto, dontAsk or bypassPermissions", plain(raw)))
+		}
+		def.PermissionMode = mode
+	}
+	warn := func(format string, args ...any) { def.Warnings = append(def.Warnings, fmt.Sprintf(format, args...)) }
+	def.Model = plain(meta["model"])
+	switch e := strings.ToLower(plain(meta["effort"])); e {
+	case "":
+	case "low", "medium", "high", "xhigh", "max":
+		def.Effort = e
+	default:
+		warn("effort %q is not low, medium, high, xhigh or max; ignored", e)
+	}
+	switch i := strings.ToLower(plain(meta["isolation"])); i {
+	case "", "worktree", "none":
+		def.Isolation = i
+	default:
+		warn("isolation %q is not worktree or none; ignored", i)
+	}
+	var unknown []string
+	for k := range meta {
+		switch k {
+		case "name", "description", "tools", "disallowedTools", "permissionMode", "model", "effort", "isolation", "background", "color":
+		default:
+			unknown = append(unknown, k)
+		}
+	}
+	sort.Strings(unknown)
+	for _, k := range unknown {
+		warn("the field %q has no effect", k)
+	}
+	def.Prompt = strings.TrimSpace(body)
+	if len(def.Prompt) > maxPromptBytes {
+		def.Prompt = cut(def.Prompt, maxPromptBytes) + "\n… (truncated)"
+		warn("the instructions are longer than %d KiB; the rest is left out", maxPromptBytes>>10)
+	}
+	return def, nil
+}
+
+// restricting are the fields that take something away. A mistake in one
+// makes the file invalid instead of silently giving the agent more.
+var restricting = map[string]string{
+	"tools": "tools", "allowedtools": "tools", "disallowedtools": "disallowedTools", "permissionmode": "permissionMode",
+}
+
+func restrictingField(line string) (field, exact string) {
+	k, _, ok := strings.Cut(line, ":")
+	if !ok {
+		return "", ""
+	}
+	field = strings.Trim(strings.TrimSpace(k), `"'`)
+	return field, restricting[strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(field))]
+}
+
+// checkRestrictions finds what frontmatter.Split passes over in a
+// restricting field: another spelling, wrong indentation, a second value,
+// or lines that are not part of its list.
+func checkRestrictions(text string) error {
+	text = strings.ReplaceAll(strings.TrimPrefix(text, "\ufeff"), "\r\n", "\n")
+	head, _, _ := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---")
+	current, block := "", "" // the restricting field being read; its or another field's value form
+	count := map[string]int{}
+	for _, line := range strings.Split(head, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indented := line[0] == ' ' || line[0] == '\t'
+		item := strings.HasPrefix(trimmed, "- ")
+		if indented || (item && block == "list") {
+			switch {
+			case current != "" && (block == "" || block == "list" && !item):
+				return fmt.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
+			case current == "" && block == "":
+				if _, want := restrictingField(trimmed); want != "" {
+					return fmt.Errorf("%s must not be indented", want)
+				}
+			}
+			continue
+		}
+		field, want := restrictingField(line)
+		if field == "" {
+			if current != "" {
+				return fmt.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
+			}
+			continue
+		}
+		if want != "" {
+			if strings.TrimSpace(line[:strings.IndexByte(line, ':')]) != want {
+				return fmt.Errorf("unknown field %q: did you mean %s?", field, want)
+			}
+			if count[want]++; count[want] > 1 {
+				return fmt.Errorf("%s is given twice", want)
+			}
+		}
+		current = want
+		_, v, _ := strings.Cut(line, ":")
+		switch v = strings.TrimSpace(v); {
+		case v == "":
+			block = "list"
+		case strings.Trim(v, "|>+-") == "":
+			block = "text"
+		default:
+			block = ""
+		}
+	}
+	return nil
+}
+
+// plain drops a trailing YAML comment.
+func plain(v string) string {
+	if i := strings.Index(v, " #"); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimSpace(v)
+}
+
+// items splits a comma or space separated value, an inline list or a joined
+// "- item" list. Separators in parentheses are part of a rule.
+func items(field, raw string) ([]string, error) {
+	raw = strings.TrimSpace(raw)
+	inline := strings.HasPrefix(raw, "[")
+	if inline != strings.HasSuffix(raw, "]") {
+		return nil, fmt.Errorf("%s: the list is not closed", field)
+	}
+	if inline {
+		raw = strings.TrimSpace(raw[1 : len(raw)-1])
+	}
+	if strings.HasSuffix(raw, ",") {
+		return nil, fmt.Errorf("%s ends with a comma", field)
+	}
+	var out []string
+	depth, start := 0, 0
+	add := func(s string) {
+		if s = strings.TrimSpace(s); inline {
+			s = strings.Trim(s, `"'`)
+		}
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	for i, c := range raw {
+		switch {
+		case c == '(':
+			depth++
+		case c == ')':
+			depth--
+		case depth == 0 && (c == ',' || unicode.IsSpace(c)):
+			add(raw[start:i])
+			start = i + utf8.RuneLen(c)
+		}
+	}
+	add(raw[start:])
+	if depth != 0 {
+		return nil, fmt.Errorf("%s: unbalanced parentheses", field)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s is empty: name tools, or leave the field out", field)
+	}
+	return out, nil
+}
+
+var (
+	toolRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+\*?$`)
+	ruleRE = regexp.MustCompile(`^([A-Za-z0-9_.-]+\*?)(\([^\n]+\))?$`)
+)
+
+// aliases are Claude Code's tool names that differ from OnlyBash's by more
+// than case.
+var aliases = map[string][]string{
+	"edit":            {"edit", "write"}, // Edit covers every file change
+	"multiedit":       {"edit", "write"},
+	"webfetch":        {"web_fetch"},
+	"websearch":       {"web_search"},
+	"todowrite":       {"todo_write"},
+	"agent":           {"task"},
+	"askuserquestion": {"ask_user_question"},
+	"exitplanmode":    {"exit_plan_mode"},
+	"bashoutput":      {"shell_output"},
+	"taskoutput":      {"shell_output"},
+	"killshell":       {"kill_shell"},
+	"killbash":        {"kill_shell"},
+	"taskstop":        {"kill_shell"},
+}
+
+// canonical is a tool's OnlyBash name or names. MCP names keep their case.
+func canonical(name string) []string {
+	if strings.HasPrefix(name, "mcp__") {
+		return []string{name}
+	}
+	name = strings.ToLower(name)
+	if to := aliases[name]; to != nil {
+		return to
+	}
+	return []string{name}
+}
+
+func appendNew(list []string, more ...string) []string {
+	for _, m := range more {
+		if !slices.Contains(list, m) {
+			list = append(list, m)
+		}
+	}
+	return list
+}
+
+func parseTools(raw string) ([]string, error) {
+	names, err := items("tools", raw)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	all := false
+	for _, n := range names {
+		switch {
+		case n == "*":
+			all = true // everything the parent has
+		case strings.Contains(n, "("):
+			return nil, fmt.Errorf("tools: %q: name whole tools here; put a rule such as Bash(git push *) in disallowedTools", cut(n, 80))
+		case !toolRE.MatchString(n) || strings.HasSuffix(n, "*") && !strings.HasPrefix(n, "mcp__"):
+			return nil, fmt.Errorf("tools: %q is not a tool name", cut(n, 80))
+		default:
+			out = appendNew(out, canonical(n)...)
+		}
+	}
+	if all {
+		return nil, nil
+	}
+	return out, nil
+}
+
+func parseDisallowed(raw string) ([]string, error) {
+	rules, err := items("disallowedTools", raw)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rules {
+		m := ruleRE.FindStringSubmatch(r)
+		if m == nil || strings.HasSuffix(m[1], "*") && !strings.HasPrefix(m[1], "mcp__") {
+			return nil, fmt.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
+		}
+		names := canonical(m[1])
+		if m[2] == "" {
+			out = appendNew(out, names...)
+			continue
+		}
+		for _, n := range names {
+			switch n {
+			case "bash", "read", "edit", "write", "web_fetch", "web_search":
+				out = appendNew(out, n+m[2])
+			default:
+				return nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
+			}
+		}
+	}
+	return out, nil
+}
+
+// List describes the definitions to the model, one line each, within fixed
+// limits; "" without any.
+func List(defs []Definition) string {
+	if len(defs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for i, d := range defs {
+		desc := []rune(d.Description)
+		if len(desc) > maxDescription {
+			desc = append(desc[:maxDescription-1], '…')
+		}
+		line := "- " + d.Name + ": " + string(desc) + "\n"
+		if b.Len()+len(line) > maxListBytes {
+			fmt.Fprintf(&b, "(%d more not shown)\n", len(defs)-i)
+			break
+		}
+		b.WriteString(line)
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// oneLine puts file text on one line without control or invisible
+// characters.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r) || unicode.IsControl(r):
+			return ' '
+		case !unicode.IsPrint(r):
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// cut is at most n bytes of s, whole characters only.
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}

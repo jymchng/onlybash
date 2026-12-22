@@ -1,6 +1,6 @@
 # PRD-068: On-demand MCP tools
 
-Status: proposed · Wave: 4 · Depends on: — · Enables: —
+Status: implemented · Wave: 4 · Depends on: — · Enables: —
 
 Research: [DeepSeek harness study](../../research/deepseek-harness/README.md)
 (sections 3.5 and 5.4); [Qoder study](../../research/qoder/README.md) (C5).
@@ -170,6 +170,35 @@ directly.
 - S68-4 passes for every pair: no rule is weaker through `mcp`.
 - A run against an in-process server lists, reads a schema and calls a tool,
   and the TUI shows the call as it shows an eager one.
+
+## Implementation notes
+
+Shipped as designed, in `internal/runtime/tools_mcp.go`. `resolveMCP` is a
+method of the tool registry. `runToolCall` calls it on its first line and
+replaces `call`, so everything after it (events, PRD-058's hooks, dispatch,
+`permit`) reads the resolved name and inner arguments from `call.Name` and
+`call.Arguments`. The schema check and `permit` run inside dispatch, on the
+arguments as they are then, so they judge what a hook rewrote. The `mcp` tool
+itself can never run a tool.
+
+Deviations and details:
+
+- **Hidden means covered by any deny rule**, `mcp__server` and `mcp__server__*`
+  included. An eager tool under those two rules stays listed and each call is
+  refused; on demand it is not listed. The decision is the same.
+- **Denying `mcp`** takes all on-demand tools away, direct calls included.
+- **Ambiguous names.** The manager still offers only the first of two tools with
+  one safe name, as before, and now marks it. On demand only its raw name works,
+  and only if that differs from the safe one.
+- **The schema check comes before `permit`**, so nobody is asked about a call
+  that would not be sent. It also applies to direct calls to on-demand tools.
+- If even the counts exceed 4 KiB, the last servers are summed up in one line.
+- Inventory goldens: `mcp` is a new built-in name, and `mcpServers{}..toolLoading` a new setting.
+- **`agent_tools` (PRD-066)** was not in the tree. Its filter must be added to
+  `mcpOffered`, the one place that decides which on-demand tools exist for a run.
+
+Later, besides the list below: showing the resolved name when a subagent's
+stored transcript is drawn again (it shows the call to `mcp`).
 
 ## Rollout
 

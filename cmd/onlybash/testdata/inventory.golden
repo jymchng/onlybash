@@ -1,5 +1,6 @@
 commands:
   __complete
+  __sandbox-exec
   agent
   agents
   attach
@@ -11,6 +12,7 @@ commands:
   doctor
   goal-flow
   goal-max
+  hooks
   kill
   logs
   mcp
@@ -19,6 +21,7 @@ commands:
   restart
   rm
   run
+  sandbox
   schedule
   session
   skills
@@ -54,7 +57,11 @@ settings:
   $comment[].
   $schema
   acceptRemoteSpawn
+  agentDefinitions
+  agentModels{}
+  agentModels{}.
   agentRetentionDays
+  allowManagedHooksOnly
   apiAddr
   apiKeyHelper
   apiToken
@@ -70,15 +77,18 @@ settings:
   daemonIdleMinutes
   dataDir
   dbUrl
+  disableAllHooks
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
   enableAllProjectMcpServers
+  enableHooks
   enabledMcpjsonServers[]
   enabledMcpjsonServers[].
   env{}
   env{}.
   executor
   fabric.acceptSpawn
+  fileSnapshots
   goalFlow.limits.maxGoalTextChars
   goalFlow.limits.maxGoals
   goalFlow.limits.maxReasonChars
@@ -87,6 +97,8 @@ settings:
   goalFlow.models{}
   goalFlow.models{}.
   goalFlow.skipClarify
+  hooks
+  instructionIndex
   logFormat
   logLevel
   maxOutputTokens
@@ -106,6 +118,7 @@ settings:
   mcpServers{}..oauth.Scopes[]
   mcpServers{}..oauth.Scopes[].
   mcpServers{}..oauth.TokenURL
+  mcpServers{}..toolLoading
   mcpServers{}..type
   mcpServers{}..url
   mode
@@ -115,6 +128,17 @@ settings:
   modelPricing{}..cacheWrite
   modelPricing{}..input
   modelPricing{}..output
+  modelPricing{}..peak.cacheRead
+  modelPricing{}..peak.cacheWrite
+  modelPricing{}..peak.holidays[]
+  modelPricing{}..peak.holidays[].
+  modelPricing{}..peak.input
+  modelPricing{}..peak.output
+  modelPricing{}..peak.tz
+  modelPricing{}..peak.windows[]
+  modelPricing{}..peak.windows[]..days
+  modelPricing{}..peak.windows[]..from
+  modelPricing{}..peak.windows[]..to
   natsUrl
   notifySpawner
   permissions.$comment[]
@@ -159,6 +183,17 @@ settings:
   providers{}..modelPricing{}..cacheWrite
   providers{}..modelPricing{}..input
   providers{}..modelPricing{}..output
+  providers{}..modelPricing{}..peak.cacheRead
+  providers{}..modelPricing{}..peak.cacheWrite
+  providers{}..modelPricing{}..peak.holidays[]
+  providers{}..modelPricing{}..peak.holidays[].
+  providers{}..modelPricing{}..peak.input
+  providers{}..modelPricing{}..peak.output
+  providers{}..modelPricing{}..peak.tz
+  providers{}..modelPricing{}..peak.windows[]
+  providers{}..modelPricing{}..peak.windows[]..days
+  providers{}..modelPricing{}..peak.windows[]..from
+  providers{}..modelPricing{}..peak.windows[]..to
   providers{}..models[]
   providers{}..models[].
   providers{}..promptCache
@@ -183,6 +218,21 @@ settings:
   remoteHosts{}..tokenEnv
   remoteHosts{}..tokenHelper
   remoteHosts{}..url
+  repeatCallNotice[]
+  repeatCallNotice[].
+  sandbox.$comment[]
+  sandbox.$comment[].
+  sandbox.allowUnsandboxed
+  sandbox.autoAllow
+  sandbox.backend
+  sandbox.filesystem.allowWrite[]
+  sandbox.filesystem.allowWrite[].
+  sandbox.filesystem.denyRead[]
+  sandbox.filesystem.denyRead[].
+  sandbox.filesystem.denyWrite[]
+  sandbox.filesystem.denyWrite[].
+  sandbox.mode
+  sandbox.protectGit
   sandboxImage
   sandboxNetwork
   server
@@ -217,8 +267,10 @@ usage:
     task       Manage tasks (submit, get, list, watch, cancel, result)
     session    Manage sessions (create, list, get, close, transcript)
     auth       Sign in (ChatGPT OAuth) and manage API keys
+    sandbox    Run one command as agents' commands run under a sandbox mode
     config     Show or change settings (~/.onlybash/settings.json) and list providers
     mcp        Add, list and approve MCP servers (as "claude mcp")
+    hooks      List, approve and deny command hooks (settings "hooks")
     skills     List the skills agents can use (SKILL.md, shared with Claude Code)
     status     Show the per-user daemon (pid, version, uptime)
     doctor     Check the installation: settings, daemon, provider and its API

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -289,5 +290,53 @@ func TestShiftTabCyclesPermissionWithQuestionOpen(t *testing.T) {
 	}
 	if m.question == nil {
 		t.Fatal("question dialog closed on shift+tab")
+	}
+}
+
+// S61-9: the prompt for leaving the sandbox shows the whole command, also one
+// long word the terminal would cut, and says so when it does not fit.
+func TestUnsandboxedPromptHidesNothing(t *testing.T) {
+	t.Parallel()
+	show := func(command string) string {
+		m := newModel(plainOpts())
+		m.width, m.height = 60, 30
+		pq := q(command+"\n\nThe agent says: Publish it.\n\nDo you want to proceed?", "Run outside the sandbox", false, "Yes, this once", "No, and tell OnlyBash what to do differently (esc)")
+		pq["kind"], pq["action"] = core.QuestionPermission, "bash_unsandboxed"
+		mm, _ := m.handleEvent(questionEvent(pq))
+		return mm.(model).View()
+	}
+	v := show("git${IFS}push;" + strings.Repeat("é", 100) + "rm${IFS}-rf")
+	for _, w := range []string{"Run outside the sandbox", "git${IFS}push;", "rm${IFS}-rf", "The agent says: Publish it.", "1. Yes, this once", "2. No"} {
+		if !strings.Contains(v, w) {
+			t.Errorf("missing %q in:\n%s", w, v)
+		}
+	}
+	for _, l := range strings.Split(v, "\n") {
+		if strings.Contains(l, "é") && lipgloss.Width(l) > 60 {
+			t.Errorf("line too wide: %s", l)
+		}
+	}
+	if v = show("first\n" + strings.Repeat("x\n", 80) + "last"); !strings.Contains(v, "first") || !strings.Contains(v, "last") || !strings.Contains(v, "NOT SHOWN") || strings.Count(v, "\n") > 30 {
+		t.Errorf("%d lines:\n%s", strings.Count(v, "\n"), v)
+	}
+}
+
+// A command that ran outside the sandbox is marked, live and in a replay.
+func TestOutsideSandboxIsMarked(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	for _, ev := range []*core.Event{
+		{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "command": "git push"}},
+		{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "ok", "unsandboxed": true}},
+	} {
+		mm, _ := m.handleEvent(ev)
+		m = mm.(model)
+	}
+	if v := m.View() + strings.Join(m.history, ""); !strings.Contains(v, "outside sandbox · ok") {
+		t.Errorf("live:\n%s", v)
+	}
+	if s, _, _, _, _ := transcriptToolResult("bash", `{"exit_code":0,"stdout":"ok","unsandboxed":true}`); s != "outside sandbox · ok" {
+		t.Errorf("replay: %q", s)
 	}
 }

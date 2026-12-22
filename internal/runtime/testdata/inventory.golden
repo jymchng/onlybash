@@ -12,6 +12,7 @@ built-in names:
   exit_plan_mode
   finish
   kill_shell
+  mcp
   read
   send_message
   session_status

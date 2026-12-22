@@ -1,6 +1,6 @@
 # PRD-060: OS sandbox for the local executor
 
-Status: proposed · Wave: 1 · Depends on: — · Enables: 061 (escalation)
+Status: implemented · Wave: 1 · Depends on: — · Enables: 061 (escalation)
 
 Research: [Codex study](../../research/codex/README.md) (sections 3.1, 5, C1a), [Claude Code
 study](../../research/claude-code-features/README.md) (section 3.3). Codex source read at `rust-v0.179.0`. "Measured" below
@@ -218,3 +218,43 @@ refused with a message.
 
 Two PRs: (1) reporting and the two defect fixes (section 6), which stands alone; (2) the sandbox. Update `SECURITY.md`,
 `docs/DECISIONS.md` (ADR-006), `docs/EXTENDING.md`, `docs/configuration.md`, `docs/api.md`.
+
+## Implementation notes
+
+Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and the CI step. Captures: `evidence/08-sandbox-live-run.txt`.
+
+**Measured** on Linux 6.18 amd64, 2 CPUs shared with other work, with the release-style binary as helper, 200 commands: 11.7 and
+19.7 ms per confined command in two runs, against 1.6 and 1.1 ms unconfined. The first command of a policy also pays for the probe.
+
+**Different from the design**
+
+- *Narrower.* Only `/dev/null`, `zero`, `full`, `random`, `urandom`, `tty`, `ptmx`, `pts` and `shm` are writable, not all of `/dev`.
+  Seccomp also refuses new namespaces through `clone`, `clone3` (`ENOSYS`, so libc falls back), terminal injection (`TIOCSTI`,
+  `TIOCLINUX`), `pidfd_getfd` and, with network off, Unix datagram sockets.
+- *Wider.* `sendto` without an address is allowed, because `send()` is that call; the socket it needs cannot be connected.
+- *Refused rather than guessed.* Symbolic links inside writable folders used as rule paths, missing `denyWrite`/`denyRead` paths in
+  writable folders, and a writable folder inside a hidden one.
+- Folders between a writable root and a protected path are bound onto themselves too, so none can be renamed away.
+- A worktree's `.git` file, `commondir` and `gitdir` are read-only. Missing `.git/hooks` and `.git/config` are created empty.
+- The policy is worked out again for every command, so a repository made by one command is protected from the next. The probe's
+  success is cached per resolved policy.
+- File tools open paths with `openat2` and no symbolic links instead of `os.Root`: their rules cover more than one root.
+- `landlock` also refuses a policy where OnlyBash's own folder lies in a writable root, since it could not protect it.
+- While the sandbox is on, project settings also cannot set `sandboxNetwork: true` or the `env` variables that choose the network,
+  OnlyBash's folders, the managed settings file or `TMPDIR`. A settings file that cannot be parsed but mentions `"sandbox"` stops runs.
+- The seccomp filters are data in one file, `seccomp.go`, built everywhere so that S60-6 runs on every platform. S60-8 is in
+  `internal/config/sandbox_test.go`, S60-9 and the sandboxed runs in `internal/server/sandbox_test.go`.
+
+**Not done**
+
+- `run --local` uses the sandbox in its code, but no command reaches that code: the CLI has no `--local` flag for `run`, before or
+  after this change.
+
+**Known gaps**, besides those under Security
+
+- `git init` leaves its hooks unprotected until that command ends.
+- With network on, a socket bound by a relative path is not hidden.
+- A workspace that is a subfolder of a repository cannot commit.
+- A command cannot signal processes an earlier command left in the background.
+- A project `env` value loaded while the sandbox was off stays in the daemon's environment: restart the daemon after turning it on.
+- Tried only on the kernel above. The CI step has not run yet; the network-on tests need Landlock ABI 6 there.

@@ -327,6 +327,9 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 	if json.Unmarshal([]byte(content), &obj) != nil {
 		return previewOneLine(strings.TrimSpace(content)), nil, nil, 0, false
 	}
+	if obj["unsandboxed"] == true {
+		defer func() { summary = outsideNote(true, "") + " · " + summary }()
+	}
 	if msg, _ := obj["error"].(string); msg != "" {
 		return "Error: " + previewOneLine(msg), nil, nil, 0, true
 	}

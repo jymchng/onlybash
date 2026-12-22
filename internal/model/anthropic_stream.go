@@ -168,9 +168,11 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			blocks[i].Text = texts[i].String()
 		}
 		if blocks[i].Type == "tool_use" {
-			if s := inputs[i].String(); s != "" && json.Valid([]byte(s)) {
+			if s := inputs[i].String(); s != "" {
+				// Kept even when it is not whole JSON: the runtime refuses
+				// the call, where {} would run it without its arguments.
 				blocks[i].Input = json.RawMessage(s)
-			} else if len(blocks[i].Input) == 0 || string(blocks[i].Input) == "{}" {
+			} else if len(blocks[i].Input) == 0 {
 				blocks[i].Input = json.RawMessage(`{}`)
 			}
 		}

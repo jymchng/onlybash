@@ -1,6 +1,6 @@
 # PRD-061: Asking to leave the sandbox
 
-Status: proposed · Wave: 2 · Depends on: 060 · Enables: —
+Status: implemented · Wave: 2 · Depends on: 060 · Enables: —
 
 Research: [Codex study](../../research/codex/README.md) (section 3.2, C1b), [Claude Code
 study](../../research/claude-code-features/README.md) (section 3.3).
@@ -215,3 +215,28 @@ arm64 hardware are **untested**. On macOS and Windows the sandbox is refused, so
 
 One PR after 060. Update `docs/configuration.md` (keys, rule), `docs/reference.md` (modes), `docs/api.md` (event, action),
 `SECURITY.md`.
+
+## Implementation notes
+
+Shipped in `internal/runtime/escalate.go` (decision, strict matcher, prompt, `autoAllow`, result note), with small hooks in
+the files of section 8. Differences from the text above, all towards asking more:
+
+- **No session grant** (section 4, choice 2; S61-4). An approval is for one exact call, always. The prompt has two choices,
+  and a test checks that "don't ask again" for an ordinary command does not reach outside. A `BashUnsandboxed(…)` rule is the
+  standing approval. `decided_by` therefore has no `session`.
+- **`--permission-prompt-tool` is not consulted** (section 2). It is a program, not a person, and tools written for Claude Code
+  answer about ordinary commands. `-p` refuses unless a rule matches. `decided_by` has no `tool`; it has `hook`, and `none` for
+  a prompt that failed.
+- **`BashUnsandboxed` allow rules in `.onlybash/settings.local.json` are ignored,** as `sandbox` in a project's files is: with
+  the `landlock` backend a command could write that file. User and managed settings and `--allowedTools` count.
+- An ask rule or a hook's `ask` beats a `BashUnsandboxed` allow rule, so bypass and dontAsk refuse then.
+- The matcher also rejects a backslash, any newline (quoted too) and an open quote. It applies to a bare `BashUnsandboxed` too.
+- **Goal checks** never leave the sandbox, and in plan mode follow the ordinary plan rules: in a read-only sandbox a check that
+  cannot write its build cache would count as failed.
+- The read-only sandbox names the workspace as read-only, so one inside `/tmp` is not writable either.
+- The prompt escapes control and invisible characters in the command, breaks words wider than the window, and says how many
+  lines are not shown when the command is taller than it.
+- A result from outside carries `"unsandboxed": true`; that is where the transcript's label comes from.
+
+Not done: the live run with a real model and its captures (Acceptance), and `BashUnsandboxed(…)` in an agent file's
+`disallowedTools` (`Bash(…)` there already covers both).

@@ -284,6 +284,26 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
 
+## How do I undo the files a turn changed?
+
+`/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts
+the files back as they were before prompt 3; `/rewind 3 both` rewinds the
+conversation too. You see the list of files first: Enter restores, Esc leaves.
+Files you edited since are left alone unless you choose to replace them, and
+`/rewind undo` brings back whatever the restore replaced. It is not a backup:
+ignored files, nested repositories and files over 10 MB are not covered. Turn
+it off with `{"fileSnapshots": false}`. Details:
+[File snapshots](../configuration.md#file-snapshots).
+
+## Why do my hooks not run?
+
+Hooks in a settings file, also ones that were there before OnlyBash supported
+them, run only after you approved their exact content. `onlybash hooks list`
+shows each file's state; approve with `/hooks` or `onlybash hooks approve`
+(`--user` for your own file). An edit to a hook or to a script it names needs
+a new approval, and a decision counts from the next turn. See
+[configuration.md](../configuration.md#hooks).
+
 ## Are all PRDs completed?
 
 PRDs 044–053 (waiting less and typing less) are released: 044–045 in

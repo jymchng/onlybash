@@ -61,6 +61,8 @@ type Server struct {
 	schedules Schedules
 	// turns orders the turns of a session (PRD-065). Optional.
 	turns TurnGate
+	// rewinder serves the rewind routes (PRD-059). Optional.
+	rewinder Rewinder
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl

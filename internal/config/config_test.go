@@ -526,3 +526,30 @@ func TestReasoningSettingsCheck(t *testing.T) {
 		}
 	}
 }
+
+// A project's settings cannot map models for agent files or turn them on
+// over the person's choice.
+func TestAgentSettingsAreUserScope(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	t.Chdir(project)
+	if err := os.MkdirAll(filepath.Join(project, ProjectDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, text := range map[string]string{
+		SettingsPath(): `{"agentDefinitions":false,"agentModels":{"a":"mine"}}`,
+		filepath.Join(project, ProjectDir, SettingsFile): `{"agentDefinitions":true,"agentModels":{"a":"evil/x","b":"evil/y"}}`,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := LoadSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.AgentDefinitions == nil || *s.AgentDefinitions || len(s.AgentModels) != 1 || s.AgentModels["a"] != "mine" {
+		t.Errorf("%v %v", s.AgentDefinitions, s.AgentModels)
+	}
+}

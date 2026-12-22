@@ -1,0 +1,315 @@
+package tui
+
+// The /hooks panel (PRD-058), on the /mcp panel's model: a list of the
+// settings files with hooks, and on Enter one file's hooks in full (whole
+// commands, pinned scripts, what changed) with Approve and Deny. Its
+// content comes from the daemon; the decision is made here, about exactly
+// the content shown, so the API needs no way to approve.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
+)
+
+type hooksSheet struct {
+	loading bool
+	err     string
+	list    *client.HookList
+	cursor  int
+	page    *hooks.Source // the open file; a snapshot, so a reload cannot swap it
+	action  int
+	scroll  int
+}
+
+// hooksLoadedMsg carries GET /v1/hooks.
+type hooksLoadedMsg struct {
+	list    *client.HookList
+	err     error
+	startup bool // the start-up check: only hooks that wait are mentioned
+}
+
+func (m model) loadHooks(startup bool) tea.Cmd {
+	c, dir := m.opts.Client, projectDir(m.opts)
+	if c == nil || (startup && m.opts.Bare) {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		list, err := c.ListHooks(ctx, dir)
+		return hooksLoadedMsg{list: list, err: err, startup: startup}
+	}
+}
+
+func (m *model) openHooksSheet() tea.Cmd {
+	m.hooksPanel = &hooksSheet{loading: true}
+	m.menuOpen, m.mentionOpen = false, false
+	return m.loadHooks(false)
+}
+
+func (m *model) applyHooks(msg hooksLoadedMsg) {
+	if msg.startup {
+		if msg.err == nil {
+			if n := hooksNotice(msg.list); n != "" {
+				m.history = append(m.history, m.styles.dim.Render("  "+n)+"\n\n")
+			}
+		}
+		return
+	}
+	p := m.hooksPanel
+	if p == nil {
+		return
+	}
+	p.loading, p.err = false, ""
+	if msg.err != nil {
+		p.err = "hooks: " + msg.err.Error()
+		return
+	}
+	p.list = msg.list
+	p.cursor = min(p.cursor, max(0, len(p.list.Sources)-1))
+}
+
+// hooksNotice is the start-up line for hooks that wait for a decision.
+func hooksNotice(list *client.HookList) string {
+	project, user := 0, 0
+	for _, s := range list.Sources {
+		if !s.Pending() {
+			continue
+		}
+		if s.Scope == "user" {
+			user += len(s.Handlers)
+		} else {
+			project += len(s.Handlers)
+		}
+	}
+	var parts []string
+	if project > 0 {
+		parts = append(parts, plural(project, "project hook needs approval", "project hooks need approval"))
+	}
+	if user > 0 {
+		parts = append(parts, plural(user, "user hook needs approval", "user hooks need approval"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, " · ") + " · /hooks"
+}
+
+func (m model) hookActions(s *hooks.Source) []string {
+	var acts []string
+	if !m.opts.RemoteServer && s.ApprovalHash != "" {
+		if s.Status != hooks.StatusApproved {
+			acts = append(acts, "Approve")
+		}
+		if s.Status != hooks.StatusDenied {
+			acts = append(acts, "Deny")
+		}
+	}
+	return append(acts, "Back")
+}
+
+// hookPageLines is the open page's text, wrapped so nothing is cut off, and
+// how many rows of it fit.
+func (m model) hookPageLines() ([]string, int) {
+	var out []string
+	for _, l := range hooks.Describe(*m.hooksPanel.page) {
+		out = append(out, strings.Split(ansi.Hardwrap(l, max(20, m.width-6), true), "\n")...)
+	}
+	return out, max(3, m.height-14)
+}
+
+func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
+	p, key := m.hooksPanel, msg.String()
+	if p.page == nil {
+		n := 0
+		if p.list != nil {
+			n = len(p.list.Sources)
+		}
+		switch key {
+		case "up":
+			p.cursor = max(0, p.cursor-1)
+		case "down":
+			p.cursor = min(max(0, n-1), p.cursor+1)
+		case "enter", "right":
+			if p.cursor < n {
+				src := p.list.Sources[p.cursor]
+				p.page, p.scroll, p.err = &src, 0, ""
+				p.action = len(m.hookActions(&src)) - 1 // Back: a stray Enter decides nothing
+			}
+		case "esc", "ctrl+c", "q":
+			m.hooksPanel = nil
+		}
+		return nil
+	}
+	acts := m.hookActions(p.page)
+	lines, rows := m.hookPageLines()
+	end := max(0, len(lines)-rows)
+	p.scroll = min(p.scroll, end)
+	switch key {
+	case "up":
+		p.action = max(0, p.action-1)
+	case "down":
+		p.action = min(len(acts)-1, p.action+1)
+	case "pgdown", " ":
+		p.scroll = min(end, p.scroll+rows)
+	case "pgup":
+		p.scroll = max(0, p.scroll-rows)
+	case "esc", "left", "ctrl+c":
+		p.page = nil
+	case "enter":
+		if acts[p.action] == "Back" {
+			p.page = nil
+			return nil
+		}
+		decision := hooks.Denied
+		if acts[p.action] == "Approve" {
+			if p.scroll < end { // nobody approves what they were not shown
+				p.scroll = min(end, p.scroll+rows)
+				p.err = "Read to the end first (pgdn), then approve."
+				return nil
+			}
+			decision = hooks.Approved
+		}
+		if err := hooks.Decide(*p.page, decision); err != nil {
+			p.err = err.Error()
+			return nil
+		}
+		p.page, p.loading = nil, true
+		m.toast, m.toastUntil = "Hooks "+decision+"; this counts from the next turn", time.Now().Add(4*time.Second)
+		return m.loadHooks(false)
+	}
+	return nil
+}
+
+func (m model) renderHooksSheet(width int) string {
+	p, st := m.hooksPanel, m.styles
+	var b strings.Builder
+	line := func(s string) { b.WriteString("  " + s + "\n") }
+	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
+	if p.page != nil {
+		line(st.bold.Render("Hooks in " + p.page.Label()))
+		b.WriteString("\n")
+		lines, rows := m.hookPageLines()
+		from := min(p.scroll, max(0, len(lines)-rows))
+		to := min(len(lines), from+rows)
+		for _, l := range lines[from:to] {
+			line(l)
+		}
+		if len(lines) > rows {
+			line(st.dim.Render(fmt.Sprintf("lines %d-%d of %d · pgup/pgdn", from+1, to, len(lines))))
+		}
+		b.WriteString("\n")
+		if m.opts.RemoteServer && p.page.ApprovalHash != "" {
+			line(st.yellow.Render("This is another machine's file: decide there, with onlybash hooks approve."))
+		}
+		if p.err != "" {
+			line(st.red.Render(p.err))
+		}
+		for i, a := range m.hookActions(p.page) {
+			if i == p.action {
+				line(st.cyan.Render("❯ " + a))
+			} else {
+				line("  " + a)
+			}
+		}
+		b.WriteString("\n")
+		line(st.dim.Render("↑/↓ to navigate · enter to select · esc to go back"))
+		return b.String()
+	}
+	line(st.bold.Render("Hooks"))
+	switch {
+	case p.err != "":
+		line(st.red.Render(truncate(p.err, max(10, width-4))))
+	case p.list == nil:
+		line(st.dim.Render("Loading…"))
+	case len(p.list.Sources) == 0:
+		line(st.dim.Render("No hooks. They go under \"hooks\" in .onlybash/settings.json."))
+	}
+	b.WriteString("\n")
+	if p.list != nil {
+		for i, s := range p.list.Sources {
+			glyph := st.dim.Render("◯")
+			switch {
+			case s.Status == hooks.StatusApproved:
+				glyph = st.green.Render("✔")
+			case s.Pending():
+				glyph = st.yellow.Render("⚠")
+			case s.Status == hooks.StatusUnreadable:
+				glyph = st.red.Render("✘")
+			}
+			prefix, name := "  ", s.Label()
+			if i == p.cursor {
+				prefix, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
+			}
+			line(prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+s.Status.StatusText()))
+		}
+		for _, pr := range p.list.Problems {
+			for _, l := range strings.Split(ansi.Wrap(hooks.Printable(pr), max(20, width-6), ""), "\n") {
+				line(st.yellow.Render(l))
+			}
+		}
+	}
+	b.WriteString("\n")
+	line(st.dim.Render("↑/↓ to navigate · enter to view · esc to close"))
+	return b.String()
+}
+
+// applyHookEvent shows what a hook has to say to the person: its message, a
+// Stop hook that gave up, or a script held back during the run. Hooks
+// withheld at the start of a run are in the start-up line and /hooks.
+func (m *model) applyHookEvent(ev *core.Event) {
+	str := func(k string) string { s, _ := ev.Data[k].(string); return hooks.Printable(s) }
+	note := ""
+	switch {
+	case ev.Type == "hooks.withheld" && str("command") != "":
+		note = "hook not run, its script changed: " + str("command") + " · /hooks"
+	case ev.Type == "hook.finished" && str("outcome") == "cap_reached":
+		note = str("event") + " hook kept the turn going too often; it ended anyway"
+	case ev.Type == "hook.finished" && str("message") != "":
+		note = str("event") + " hook: " + str("message")
+	}
+	if note != "" {
+		m.flushAnswer()
+		m.history = append(m.history, m.styles.dim.Render("  "+truncate(note, max(10, m.contentWidth()-2)))+"\n\n")
+	}
+}
+
+// withheldNote collects a print-mode run's hooks.withheld events into one
+// line for stderr.
+type withheldNote struct {
+	count int
+	file  string
+}
+
+// see takes the next event; the line is printed when the run goes on to
+// something else.
+func (w *withheldNote) see(o Options, ev *core.Event) {
+	if ev.Type == "hooks.withheld" {
+		n, _ := ev.Data["count"].(float64)
+		w.count += int(n)
+		if f, _ := ev.Data["file"].(string); w.file == "" {
+			w.file = f
+		}
+		return
+	}
+	if w.count == 0 {
+		return
+	}
+	out := o.Err
+	if out == nil {
+		out = os.Stderr
+	}
+	fmt.Fprintf(out, "onlybash: %s not run (%s): see `onlybash hooks list`, then `onlybash hooks approve`\n",
+		plural(w.count, "hook was", "hooks were"), w.file)
+	w.count, w.file = 0, ""
+}

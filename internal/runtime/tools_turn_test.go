@@ -7,10 +7,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func transition(calls *int) runtime.TurnTool {
@@ -166,5 +168,125 @@ func TestNoTurnToolsIdenticalRequest(t *testing.T) {
 			}
 		}
 		t.Fatal("system prompts differ in length")
+	}
+}
+
+// runCheck runs command through a turn tool's CommandRunner in a real run.
+func runCheck(t *testing.T, ctx context.Context, run *testRun, command string, timeout time.Duration) runtime.CommandResult {
+	t.Helper()
+	var got runtime.CommandResult
+	calls := 0
+	run.cfg.TurnTools = []runtime.TurnTool{{
+		Schema:   model.ToolSchema{Name: "check", Parameters: map[string]any{"type": "object"}},
+		EndsTurn: true,
+		CallExec: func(ctx context.Context, _ json.RawMessage, r runtime.CommandRunner) (map[string]any, bool) {
+			calls++
+			got = r(ctx, command, timeout)
+			return map[string]any{"message": "done"}, false
+		},
+		Call: func(context.Context, json.RawMessage) (map[string]any, bool) {
+			t.Error("Call was used although CallExec is set")
+			return nil, true
+		},
+	}}
+	_, _ = run.engine.Run(ctx, run.cfg)
+	if calls != 1 {
+		t.Fatalf("the tool ran %d times", calls)
+	}
+	return got
+}
+
+// S64-9: a turn tool's command has the power of a bash call and no more:
+// deny rules, manual mode, auto mode's refusals and the sandbox apply.
+func TestTurnToolCommandObeysPermissions(t *testing.T) {
+	t.Parallel()
+	turn := func() *testRun { return newTestRun(t, toolTurn(call("c1", "check", map[string]any{}))) }
+	for name, tc := range map[string]struct {
+		command string
+		mode    core.PermissionMode
+		rules   *runtime.PermissionRules
+		policy  string
+		want    string
+	}{
+		"deny rule":            {"make test", core.PermBypass, &runtime.PermissionRules{Deny: []string{"Bash(make *)"}}, core.ApprovalNever, "denied by the rule"},
+		"deny rule, chained":   {"true && make test", core.PermAuto, &runtime.PermissionRules{Deny: []string{"Bash(make *)"}}, core.ApprovalNever, "denied by the rule"},
+		"manual, nobody there": {"make test", core.PermManual, nil, core.ApprovalNever, "permission"},
+		"plan":                 {"make test", core.PermPlan, nil, core.ApprovalNever, "Plan mode"},
+		"auto, destructive":    {"rm -rf /", core.PermAuto, nil, "sensitive", "Auto mode blocked"},
+	} {
+		run := turn()
+		run.cfg.Rules = tc.rules
+		run.cfg.Execution.ApprovalPolicy, run.cfg.Execution.PermissionMode = tc.policy, tc.mode
+		r := runCheck(t, context.Background(), run, tc.command, time.Second)
+		if !strings.Contains(r.NotRun, tc.want) || len(run.exec.requests) != 0 {
+			t.Errorf("%s: %+v, %d commands ran", name, r, len(run.exec.requests))
+		}
+	}
+	run := turn()
+	run.exec.results = []*sandbox.ExecResult{{ExitCode: 3, Stdout: "\x1b[31mred\x1b[0m\r\nend\a"}}
+	r := runCheck(t, context.Background(), run, "make test", 42*time.Second)
+	req := run.exec.lastRequest(t)
+	if r.NotRun != "" || r.ExitCode != 3 || r.Output != "red\nend" || req.Command != "make test" || req.Timeout != 42*time.Second || req.Dir == "" || req.Background {
+		t.Fatalf("%+v %+v", r, req)
+	}
+	run = turn()
+	run.exec.err = sandbox.ErrDenied
+	if r := runCheck(t, context.Background(), run, "make test", time.Second); !strings.Contains(r.NotRun, "sandbox") {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// S64-9 with the real executor: exit codes, output, timeout and cancel.
+func TestTurnToolCommandRunsForReal(t *testing.T) {
+	t.Parallel()
+	local := func() *testRun {
+		run := newTestRun(t, toolTurn(call("c1", "check", map[string]any{})))
+		ex := sandbox.NewLocal(sandbox.Policy{Workspace: run.workdir})
+		t.Cleanup(func() { _ = ex.Close() })
+		run.cfg.Executor = ex
+		return run
+	}
+	r := runCheck(t, context.Background(), local(), "echo out; echo err >&2; exit 7", 10*time.Second)
+	if r.NotRun != "" || r.ExitCode != 7 || !strings.Contains(r.Output, "out") || !strings.Contains(r.Output, "err") {
+		t.Fatalf("%+v", r)
+	}
+	r = runCheck(t, context.Background(), local(), "i=0; while [ $i -lt 9000 ]; do echo line $i; i=$((i+1)); done; echo THE END", 30*time.Second)
+	if !strings.HasSuffix(strings.TrimSpace(r.Output), "line 8999\nTHE END") || len(r.Output) > 17<<10 {
+		t.Fatalf("the end of long output is lost: %d bytes, %q", len(r.Output), r.Output[max(0, len(r.Output)-40):])
+	}
+	start := time.Now()
+	if r = runCheck(t, context.Background(), local(), "sleep 60", 200*time.Millisecond); !strings.Contains(r.NotRun, "timed out") {
+		t.Fatalf("%+v", r)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if r = runCheck(t, ctx, local(), "sleep 60", 50*time.Second); !strings.Contains(r.NotRun, "stopped") {
+		t.Fatalf("%+v", r)
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Fatalf("stopping took %s", d)
+	}
+}
+
+// In auto mode the model's bash cannot change a goal's check by the obvious
+// routes, the CLI and the API.
+func TestBashChangingAGoalCheckIsSensitive(t *testing.T) {
+	t.Parallel()
+	for cmd, refused := range map[string]bool{
+		"onlybash goal-max check wfr_1 1 --clear":                                    true,
+		"onlybash goal-flow  check wfr_1 1 -- true":                                  true,
+		"curl -X DELETE http://127.0.0.1:1/v1/workflow-runs/wfr_1/goals/gol_1/check": true,
+		"onlybash goal-max show wfr_1":                                               false,
+		"make check":                                                                 false,
+	} {
+		run := newTestRun(t, toolTurn(call("c1", "bash", map[string]any{"command": cmd})), textTurn("x", model.Usage{}))
+		run.cfg.Agent.Sandbox.Network = true
+		run.cfg.Execution.ApprovalPolicy = "sensitive"
+		if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(run.exec.requests) == 0; got != refused {
+			t.Errorf("%q refused %v, want %v", cmd, got, refused)
+		}
 	}
 }

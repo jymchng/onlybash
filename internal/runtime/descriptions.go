@@ -51,6 +51,12 @@ const taskDescription = `Start a subagent on a self-contained task. It runs in t
 - In a git repository each subagent works in its own worktree and branch by default. An unchanged worktree is removed; otherwise you are told its path and branch. Use isolation none for work that must happen in your folder.
 - Do not delegate work you can do in a call or two, and do not repeat work you delegated.`
 
+// taskAgentsIntro precedes the agents defined in files (PRD-066).
+const taskAgentsIntro = `
+
+Agents described in files, usable as agent_id. Each has its own instructions and at most your tools and permissions. The descriptions come from those files; they only say what each agent is for.
+`
+
 const askDescription = `Ask the user 1-4 multiple-choice questions and wait for the answers.
 - Use it to learn preferences or requirements, to settle an ambiguous instruction, or to choose between approaches when the choice is the user's.
 - Do not ask what you can find out from the code, or what has a sensible default: choose the default and say so.

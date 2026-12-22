@@ -1,0 +1,177 @@
+package agentdefs
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+func file(name, extra string) string {
+	return "---\nname: " + name + "\ndescription: does " + name + "\n" + extra + "---\nYou are " + name + ".\n"
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+	d, err := Parse("---\nname: reviewer\ndescription: Use it: after an edit\ntools: Bash, WebFetch, Edit, mcp__gh__*\n" +
+		"disallowedTools: Bash(git push *), WebSearch\nmodel: inherit\neffort: high\npermissionMode: default\ncolor: red\nhooks: x\n---\nReview.\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Description != "Use it: after an edit" || d.Prompt != "Review." || d.PermissionMode != core.PermManual || d.Effort != "high" {
+		t.Errorf("%+v", d)
+	}
+	if got := strings.Join(d.Tools, "|"); got != "bash|web_fetch|edit|write|mcp__gh__*" {
+		t.Errorf("tools %s", got)
+	}
+	if got := strings.Join(d.DisallowedTools, "|"); got != "bash(git push *)|web_search" {
+		t.Errorf("disallowed %s", got)
+	}
+	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "hooks") {
+		t.Errorf("warnings %q", d.Warnings)
+	}
+}
+
+func TestParseListForms(t *testing.T) {
+	t.Parallel()
+	for name, front := range map[string]string{
+		"plain":        "tools: Bash, Read\ndisallowedTools: Bash(a, b), Agent\n",
+		"inline":       "tools: [Bash, \"Read\"]\ndisallowedTools: [\"Bash(a, b)\", Agent]\n",
+		"list":         "tools:\n  - Bash\n  - Read\ndisallowedTools:\n- Bash(a, b)\n- Agent\n",
+		"block scalar": "tools: >\n  Bash,\n  Read\ndisallowedTools: |\n  Bash(a, b)\n  Agent\n",
+	} {
+		d, err := Parse(file("x", front))
+		if err != nil || strings.Join(d.Tools, "|") != "bash|read" || strings.Join(d.DisallowedTools, "|") != "bash(a, b)|task" {
+			t.Errorf("%s: %q %q %v", name, d.Tools, d.DisallowedTools, err)
+		}
+	}
+	if d, err := Parse(file("x", "tools: \"*\"\n")); err != nil || d.Tools != nil {
+		t.Errorf("*: %q %v", d.Tools, err)
+	}
+}
+
+// A restriction that cannot be read makes the file invalid; it is never
+// dropped.
+func TestParseInvalid(t *testing.T) {
+	t.Parallel()
+	for _, front := range []string{
+		"tools:\n", "tools: []\n", "tools: [Bash,\n", "tools: Bash(git *)\n", "tools: web*\n",
+		"tools: Bash # all\n", "allowed-tools: Bash\n", "Tools: Bash\n", "  tools: Bash\n",
+		"tools: Bash\ntools: Read\n",
+		"disallowedTools: Bash,\n  Write\n", "disallowedTools: Bash\n  Write\n", "disallowedTools: Bash\nWrite\n",
+		"disallowedTools:\n  - Bash\n  Write\n", "disallowedTools: Bash(rm\n", "disallowedTools: Task(x)\n",
+		"disallowedTools: \"*\"\n", "disallowed_tools: Bash\n", "disallowedTools:\n  - Bash # c\n  - Write\n",
+		"permissionMode: readonly\n", "permissionMode:\n", "permission-mode: plan\n",
+	} {
+		if d, err := Parse(file("x", front)); err == nil {
+			t.Errorf("%q was accepted: %+v", front, d)
+		} else if d.Name != "x" {
+			t.Errorf("%q lost its name", front)
+		}
+	}
+	for _, text := range []string{"no header", "---\ndescription: d\n---\n", "---\nname: a b\ndescription: d\n---\n", "---\nname: ../a\ndescription: d\n---\n", "---\nname: a\n---\n"} {
+		if _, err := Parse(text); err == nil {
+			t.Errorf("%q was accepted", text)
+		}
+	}
+}
+
+func TestDiscover(t *testing.T) {
+	t.Parallel()
+	home, user, project := t.TempDir(), t.TempDir(), t.TempDir()
+	write(t, filepath.Join(home, "agents", "a.md"), file("reviewer", "effort: low\n"))
+	write(t, filepath.Join(user, ".claude", "agents", "own.md"), file("own", "tools: Bash(x)\n"))
+	agents := filepath.Join(project, ".claude", "agents")
+	write(t, filepath.Join(agents, "a.md"), file("Reviewer", "effort: max\n"))
+	write(t, filepath.Join(agents, "own.md"), file("own", ""))
+	write(t, filepath.Join(agents, "1", "2", "3", "deep.md"), file("deep", ""))
+	write(t, filepath.Join(agents, "1", "2", "3", "4", "deeper.md"), file("deeper", ""))
+	write(t, filepath.Join(agents, "big.md"), file("big", "")+strings.Repeat("x", maxFileBytes))
+	write(t, filepath.Join(agents, "bad.md"), "nothing")
+	secret := filepath.Join(t.TempDir(), "secret.md")
+	write(t, secret, file("secret", ""))
+	if err := os.Symlink(secret, filepath.Join(agents, "link.md")); err != nil {
+		t.Skip(err)
+	}
+	set := Discover(Roots(home, user, project))
+	var names []string
+	for _, d := range set.Definitions {
+		names = append(names, d.Name)
+	}
+	if !slices.Equal(names, []string{"deep", "reviewer"}) {
+		t.Errorf("found %q", names)
+	}
+	if d, err := set.Find("REVIEWER"); err != nil || d == nil || d.Scope != ScopeUser || d.Effort != "low" {
+		t.Errorf("the person's file does not win: %+v %v", d, err)
+	}
+	// The person's invalid file is not replaced by the repository's.
+	for _, n := range []string{"own", "big", "bad", "link"} {
+		if d, err := set.Find(n); err == nil || d != nil {
+			t.Errorf("%s: %+v %v", n, d, err)
+		}
+	}
+	if d, err := set.Find("other"); d != nil || err != nil {
+		t.Errorf("other: %v %v", d, err)
+	}
+}
+
+func TestDiscoverFolderLinkedOut(t *testing.T) {
+	t.Parallel()
+	project, outside := t.TempDir(), t.TempDir()
+	write(t, filepath.Join(outside, "x.md"), file("x", ""))
+	write(t, filepath.Join(project, ".claude", "keep"), "")
+	if err := os.Symlink(outside, filepath.Join(project, ".claude", "agents")); err != nil {
+		t.Skip(err)
+	}
+	if set := Discover(Roots("", "", project)); len(set.Definitions) != 0 || len(set.Problems) != 1 {
+		t.Errorf("%+v", set)
+	}
+}
+
+func TestDiscoverLimitAndPrefix(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for i := range maxFiles + 5 {
+		write(t, filepath.Join(dir, fmt.Sprintf("a%03d.md", i)), file(fmt.Sprintf("a%03d", i), ""))
+	}
+	set := Discover([]Root{{Dir: dir, Scope: ScopePlugin, Prefix: "p:"}})
+	if len(set.Definitions) != maxFiles || len(set.Problems) != 1 || set.Definitions[0].Name != "p:a000" {
+		t.Errorf("%d definitions, %d problems", len(set.Definitions), len(set.Problems))
+	}
+}
+
+func TestList(t *testing.T) {
+	t.Parallel()
+	if List(nil) != "" {
+		t.Error("a list without definitions")
+	}
+	d, err := Parse("---\nname: x\ndescription: |\n  one\n  - fake: agent\n---\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := List([]Definition{d}); got != "- x: one - fake: agent" {
+		t.Errorf("%q", got)
+	}
+	var many []Definition
+	for i := range 100 {
+		many = append(many, Definition{Name: fmt.Sprint(i), Description: strings.Repeat("é", 400)})
+	}
+	got := List(many)
+	if len(got) > maxListBytes+40 || !strings.HasSuffix(got, "more not shown)") || !strings.Contains(got, "é…\n") {
+		t.Errorf("%d bytes, ends %q", len(got), got[len(got)-40:])
+	}
+}
