@@ -1,0 +1,531 @@
+package snapshot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Manager takes and restores the snapshots of one data directory.
+type Manager struct {
+	dir    string // the data directory
+	git    string
+	noGit  error
+	limits Limits
+	log    *slog.Logger
+	onGit  func(args []string) // tests: every git command started
+
+	mu        sync.Mutex
+	stores    map[string]*store
+	active    map[*Turn]struct{}
+	restoring map[string]bool        // store keys being restored
+	changed   chan struct{}          // closed when active or restoring shrinks
+	sessions  map[string]*sync.Mutex // guards one session's records
+}
+
+// New builds a manager over the data directory dir. Nothing is created and
+// no process starts until the first snapshot.
+func New(dir string, limits Limits, log *slog.Logger) *Manager {
+	if log == nil {
+		log = slog.Default()
+	}
+	m := &Manager{
+		dir: dir, limits: limits, log: log,
+		stores: map[string]*store{}, active: map[*Turn]struct{}{}, restoring: map[string]bool{},
+		changed: make(chan struct{}), sessions: map[string]*sync.Mutex{},
+	}
+	if m.git, m.noGit = exec.LookPath("git"); m.noGit != nil {
+		m.noGit = errors.New("git is not installed")
+	}
+	return m
+}
+
+// Record kinds.
+const (
+	KindTurn    = "" // a turn of the conversation
+	KindRestore = "restore"
+)
+
+// Record is what snapshots.json keeps about one turn, or one restore.
+type Record struct {
+	ID         string    `json:"task_id"`
+	Kind       string    `json:"kind,omitempty"`
+	Project    string    `json:"project,omitempty"`
+	Root       string    `json:"root,omitempty"`
+	Store      string    `json:"store,omitempty"`
+	Before     string    `json:"before,omitempty"`
+	After      string    `json:"after,omitempty"`
+	Excludes   string    `json:"excludes,omitempty"`
+	At         time.Time `json:"at"`
+	Files      int       `json:"files"`
+	Insertions int       `json:"insertions"`
+	Deletions  int       `json:"deletions"`
+	Skipped    []Skipped `json:"skipped,omitempty"`
+	Nested     []string  `json:"nested,omitempty"`
+	SharedWith []string  `json:"shared_with,omitempty"`
+	// Error is why Before or After is missing.
+	Error string `json:"error,omitempty"`
+}
+
+type recordFile struct {
+	Version int       `json:"version"`
+	Records []*Record `json:"records"`
+	// Undo is the restore /rewind undo takes back.
+	Undo string `json:"undo,omitempty"`
+}
+
+func (f *recordFile) find(id string) int {
+	return slices.IndexFunc(f.Records, func(r *Record) bool { return r.ID == id })
+}
+
+func (m *Manager) recordsPath(session string) string {
+	return filepath.Join(m.dir, "sessions", session, "snapshots.json")
+}
+
+func (m *Manager) sessionLock(session string) *sync.Mutex {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	l := m.sessions[session]
+	if l == nil {
+		l = &sync.Mutex{}
+		m.sessions[session] = l
+	}
+	return l
+}
+
+func (m *Manager) load(session string) (*recordFile, error) {
+	f := &recordFile{Version: 1}
+	b, err := os.ReadFile(m.recordsPath(session))
+	if errors.Is(err, fs.ErrNotExist) {
+		return f, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read snapshot records: %w", err)
+	}
+	if err := json.Unmarshal(b, f); err != nil {
+		return nil, fmt.Errorf("read snapshot records: %w", err)
+	}
+	f.Records = slices.DeleteFunc(f.Records, func(r *Record) bool { return r == nil })
+	return f, nil
+}
+
+func (m *Manager) save(session string, f *recordFile) error {
+	b, err := json.MarshalIndent(f, "", " ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(m.recordsPath(session), append(b, '\n')); err != nil {
+		return fmt.Errorf("write snapshot records: %w", err)
+	}
+	return nil
+}
+
+// Unsupported says why no snapshots are taken of a folder, or "".
+func (m *Manager) Unsupported(dir string) string {
+	if m.noGit != nil {
+		return m.noGit.Error()
+	}
+	if dir == "" {
+		return "the conversation has no project folder"
+	}
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "the project folder cannot be read"
+	}
+	real = filepath.Clean(real)
+	if filepath.Dir(real) == real {
+		return "the project folder is the root of the filesystem"
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		if h, err := filepath.EvalSymlinks(home); err == nil && filepath.Clean(h) == real {
+			return "the project folder is your home folder"
+		}
+	}
+	data := m.dir
+	if d, err := filepath.EvalSymlinks(data); err == nil {
+		data = d
+	}
+	if rel, err := filepath.Rel(real, data); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "the project folder contains OnlyBash's data directory"
+	}
+	return ""
+}
+
+// Turn is a run that may change a project's files.
+type Turn struct {
+	session string
+	id      string
+	dir     string
+	top     bool // a person's turn, which gets snapshots
+	ctx     context.Context
+	project *project // nil when the folder could not be resolved
+	key     string   // the project's store, "" until resolved
+
+	shared   map[string]bool
+	recorded bool
+	ended    bool
+}
+
+func (m *Manager) broadcastLocked() {
+	close(m.changed)
+	m.changed = make(chan struct{})
+}
+
+// dyingWait bounds the wait for a stopped turn to let go of the files.
+const dyingWait = 5 * time.Second
+
+// Begin registers a run in dir and, for a top-level turn, records the files
+// as they are now. It never fails the turn: what went wrong is kept in the
+// record. It waits while the project's files are being restored. ctx is the
+// run's: once it is cancelled the run is on its way out. End must follow.
+func (m *Manager) Begin(ctx context.Context, session, id, dir string, top bool) *Turn {
+	t := &Turn{session: session, id: id, dir: dir, top: top, ctx: ctx, shared: map[string]bool{}}
+	if m.Unsupported(dir) != "" {
+		return nil
+	}
+	m.mu.Lock()
+	m.active[t] = struct{}{} // unresolved: every restore sees it as busy
+	m.mu.Unlock()
+	p, err := m.resolve(ctx, dir)
+	m.enter(ctx, t, p)
+	if !top {
+		return t
+	}
+	id = m.recordID(session, id)
+	t.id = id
+	rec := &Record{ID: id, At: time.Now().UTC(), Project: dir}
+	if err == nil {
+		rec.Project, rec.Root, rec.Store = p.Dir, p.Root, p.Key
+		var st *state
+		if st, err = m.snap(ctx, p, m.limits.Time, false, func(s *store, st *state) error {
+			return s.keep(context.WithoutCancel(ctx), session, id, "before", st)
+		}); err == nil {
+			rec.Before, rec.Excludes, rec.Skipped, rec.Nested = st.Tree, st.Excludes, st.Skipped, st.Nested
+		}
+	}
+	if err != nil {
+		rec.Error = err.Error()
+		m.log.Warn("snapshot before turn", "task_id", id, "err", err)
+	}
+	if err := m.append(context.WithoutCancel(ctx), session, rec, false); err != nil {
+		m.log.Warn("snapshot before turn", "task_id", id, "err", err)
+		if rec.Before != "" {
+			m.dropRefs(context.WithoutCancel(ctx), rec.Store, session+"/"+id)
+		}
+		return t
+	}
+	t.recorded = true
+	return t
+}
+
+// recordID is the task's id, or for a task that ran before and is resumed
+// "<task>-2", "-3", …: each run keeps its own before and after.
+func (m *Manager) recordID(session, task string) string {
+	l := m.sessionLock(session)
+	l.Lock()
+	defer l.Unlock()
+	f, err := m.load(session)
+	if err != nil {
+		return task
+	}
+	id := task
+	for n := 2; f.find(id) >= 0; n++ {
+		id = fmt.Sprintf("%s-%d", task, n)
+	}
+	return id
+}
+
+// ofTask reports whether r belongs to a task (see recordID).
+func (r *Record) ofTask(task string) bool {
+	return r.Kind == KindTurn && (r.ID == task || strings.HasPrefix(r.ID, task+"-"))
+}
+
+// enter gives a run its project once no restore is writing there and no
+// stopped turn of its conversation is still on its way out, and marks the
+// turns that overlap.
+func (m *Manager) enter(ctx context.Context, t *Turn, p *project) {
+	deadline := time.NewTimer(dyingWait)
+	defer deadline.Stop()
+	late := false
+	for {
+		m.mu.Lock()
+		wait := p != nil && m.restoring[p.Key]
+		if !wait && !late {
+			for o := range m.active {
+				if o != t && o.session == t.session && o.top && t.top && o.ctx.Err() != nil {
+					wait = true
+				}
+			}
+		}
+		if !wait {
+			break
+		}
+		ch := m.changed
+		m.mu.Unlock()
+		select {
+		case <-ch:
+		case <-deadline.C:
+			late = true
+		case <-ctx.Done():
+			// The run ends before it touches a file.
+			return
+		}
+	}
+	defer m.mu.Unlock()
+	t.project = p
+	if p == nil {
+		t.key = "-"
+		return
+	}
+	t.key = p.Key
+	if !t.top {
+		return
+	}
+	for o := range m.active {
+		if o != t && o.top && o.key == t.key {
+			o.shared[t.session], t.shared[o.session] = true, true
+		}
+	}
+}
+
+// End records the files as the turn left them. It must be called before
+// the turn is reported as finished.
+func (m *Manager) End(ctx context.Context, t *Turn) {
+	if t == nil || t.ended {
+		return
+	}
+	t.ended = true
+	ctx = context.WithoutCancel(ctx) // a stopped turn has an "after" too
+	defer func() {
+		m.mu.Lock()
+		delete(m.active, t)
+		m.broadcastLocked()
+		m.mu.Unlock()
+	}()
+	if !t.recorded || t.project == nil {
+		return
+	}
+	l := m.sessionLock(t.session)
+	l.Lock()
+	defer l.Unlock()
+	f, err := m.load(t.session)
+	i := -1
+	if err == nil {
+		i = f.find(t.id)
+	}
+	if i < 0 {
+		// The session was deleted while the turn was stopping.
+		return
+	}
+	rec := f.Records[i]
+	if rec.Before != "" {
+		p := t.project
+		var files map[string]change
+		st, err := m.snap(ctx, p, m.limits.Time, false, func(s *store, st *state) error {
+			if err := s.keep(ctx, t.session, t.id, "after", st); err != nil {
+				return err
+			}
+			var err error
+			if files, err = s.diff(ctx, p, rec.Before, st.Tree); err != nil {
+				return err
+			}
+			if len(files) > 0 {
+				cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+				defer cancel()
+				rec.Insertions, rec.Deletions = s.lineCounts(cctx, p, rec.Before, st.Tree)
+			}
+			return nil
+		})
+		if err != nil {
+			rec.Error = err.Error()
+			m.log.Warn("snapshot after turn", "task_id", t.id, "err", err)
+		} else {
+			rec.After, rec.Files = st.Tree, len(files)
+			rec.Skipped, rec.Nested = mergeSkipped(rec.Skipped, st.Skipped), mergeNames(rec.Nested, st.Nested)
+		}
+	}
+	m.mu.Lock()
+	for s := range t.shared {
+		rec.SharedWith = append(rec.SharedWith, s)
+	}
+	m.mu.Unlock()
+	slices.Sort(rec.SharedWith)
+	if _, err := os.Stat(filepath.Dir(m.recordsPath(t.session))); err != nil {
+		return // deleted meanwhile; Forget drops the refs
+	}
+	if err := m.save(t.session, f); err != nil {
+		m.log.Warn("snapshot after turn", "task_id", t.id, "err", err)
+	}
+}
+
+func mergeSkipped(a, b []Skipped) []Skipped {
+	for _, s := range b {
+		if !slices.Contains(a, s) {
+			a = append(a, s)
+		}
+	}
+	return a
+}
+
+func mergeNames(a, b []string) []string {
+	for _, s := range b {
+		if !slices.Contains(a, s) {
+			a = append(a, s)
+		}
+	}
+	return a
+}
+
+// snap takes a snapshot and, still holding the store, hands it to use.
+func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, safety bool, use func(*store, *state) error) (*state, error) {
+	s := m.store(p.Key)
+	s.mu.Lock()
+	off := s.off
+	s.mu.Unlock()
+	if off != "" && !safety {
+		return nil, errors.New(off)
+	}
+	if err := s.lock(ctx); err != nil {
+		return nil, err
+	}
+	defer s.unlock()
+	st, err := s.snapshot(ctx, p, budget, safety)
+	if errors.Is(err, errTooSlow) && !safety {
+		s.mu.Lock()
+		s.off = "snapshots of this project are off until the daemon restarts: " + err.Error()
+		s.mu.Unlock()
+	}
+	if err != nil {
+		return nil, err
+	}
+	if use != nil {
+		if err := use(s, st); err != nil {
+			return nil, err
+		}
+	}
+	return st, nil
+}
+
+// append adds a record, dropping the oldest past the limit. undo makes it
+// the restore /rewind undo takes back.
+func (m *Manager) append(ctx context.Context, session string, rec *Record, undo bool) error {
+	l := m.sessionLock(session)
+	l.Lock()
+	defer l.Unlock()
+	f, err := m.load(session)
+	if err != nil {
+		return err
+	}
+	f.Records = append(f.Records, rec)
+	if undo {
+		f.Undo = rec.ID
+	}
+	var old []*Record
+	if n := len(f.Records) - m.limits.Turns; n > 0 {
+		old = f.Records[:n]
+		f.Records = slices.Clone(f.Records[n:])
+	}
+	if err := m.save(session, f); err != nil {
+		return err
+	}
+	for _, r := range old {
+		m.dropRefs(ctx, r.Store, session+"/"+r.ID)
+	}
+	return nil
+}
+
+// dropRefs forgets snapshots of one store, and the store with its last one.
+func (m *Manager) dropRefs(ctx context.Context, key, sub string) {
+	if !storeKeyRE.MatchString(key) || m.noGit != nil {
+		return
+	}
+	s := m.store(key)
+	if !s.exists() {
+		return
+	}
+	if err := s.lock(ctx); err != nil {
+		m.log.Warn("drop snapshots", "store", key, "err", err)
+		return
+	}
+	defer s.unlock()
+	left, err := s.drop(ctx, sub)
+	switch {
+	case err != nil:
+		m.log.Warn("drop snapshots", "store", key, "err", err)
+	case left == 0:
+		if err := os.RemoveAll(s.path); err != nil {
+			m.log.Warn("remove snapshot store", "store", key, "err", err)
+		}
+	default:
+		_ = os.WriteFile(s.garbagePath(), nil, 0o600)
+	}
+}
+
+// Forget drops everything kept for a session. Call it before the session's
+// folder is removed.
+func (m *Manager) Forget(ctx context.Context, session string) {
+	if !refPartRE.MatchString(session) {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	l := m.sessionLock(session)
+	l.Lock()
+	defer l.Unlock()
+	f, err := m.load(session)
+	if err != nil {
+		m.log.Warn("drop snapshots", "session_id", session, "err", err)
+		f = &recordFile{}
+	}
+	keys := map[string]bool{}
+	for _, r := range f.Records {
+		keys[r.Store] = true
+	}
+	if err != nil { // unreadable records: look everywhere
+		for _, k := range m.storeKeys() {
+			keys[k] = true
+		}
+	}
+	for k := range keys {
+		m.dropRefs(ctx, k, session)
+	}
+	_ = os.Remove(m.recordsPath(session))
+}
+
+// storeKeys lists the stores on disk.
+func (m *Manager) storeKeys() []string {
+	entries, _ := os.ReadDir(filepath.Join(m.dir, "snapshots"))
+	var keys []string
+	for _, e := range entries {
+		if k, ok := strings.CutSuffix(e.Name(), ".git"); ok && storeKeyRE.MatchString(k) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// Records returns a session's records, oldest first, and the id of the
+// restore that can be undone.
+func (m *Manager) Records(session string) ([]*Record, string, error) {
+	l := m.sessionLock(session)
+	l.Lock()
+	defer l.Unlock()
+	f, err := m.load(session)
+	if err != nil {
+		return nil, "", err
+	}
+	undo := f.Undo
+	if i := f.find(undo); i < 0 || f.Records[i].Before == "" {
+		undo = ""
+	}
+	return f.Records, undo, nil
+}

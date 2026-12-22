@@ -1,0 +1,866 @@
+package snapshot
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Limits bound what one snapshot may cost (PRD-059 §6).
+type Limits struct {
+	Files     int           // files in the project
+	FileBytes int64         // one changed or new file
+	NewFiles  int           // changed or new files in one snapshot
+	NewBytes  int64         // their total size
+	Time      time.Duration // git time for one snapshot
+	Turns     int           // records kept per session
+	StoreSize int64         // one project's store
+}
+
+// DefaultLimits are the PRD's bounds.
+func DefaultLimits() Limits {
+	return Limits{
+		Files: 100_000, FileBytes: 10 << 20, NewFiles: 10_000, NewBytes: 100 << 20,
+		Time: 5 * time.Second, Turns: 100, StoreSize: 1 << 30,
+	}
+}
+
+// restoreTime bounds the safety snapshot of a restore. A person is waiting
+// for it, and without it nothing can be restored, so it gets longer than a
+// turn's snapshot does.
+const restoreTime = 30 * time.Second
+
+// lockWait bounds the wait for another snapshot of the same project.
+const lockWait = 15 * time.Second
+
+// staleLock is the age past which an index.lock was left by a daemon that
+// died: no git command of ours lives this long while it holds one.
+const staleLock = 2 * restoreTime
+
+// Skip reasons.
+const (
+	ReasonTooLarge   = "too_large"
+	ReasonUnreadable = "unreadable"
+	ReasonNotRegular = "not_regular"
+	ReasonNested     = "nested_repository"
+)
+
+// Skipped is a path a snapshot could not cover. A path that ends in "/"
+// stands for everything below it.
+type Skipped struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// state is one snapshot.
+type state struct {
+	Tree     string
+	Excludes string // blob of the ignore rules from outside the project
+	Skipped  []Skipped
+	Nested   []string
+}
+
+// store is one project's private repository.
+type store struct {
+	m    *Manager
+	key  string
+	path string
+	sem  chan struct{} // held by whoever uses the index
+
+	mu       sync.Mutex
+	off      string             // why the project is off until the daemon restarts
+	bigHead  string             // the HEAD tree known to be over Limits.Files
+	stopGC   context.CancelFunc // set while gc holds sem
+	alternes string             // the object store it borrows from
+}
+
+// storeMeta remembers what a store belongs to.
+type storeMeta struct {
+	Root    string `json:"root"`
+	Objects string `json:"objects,omitempty"`
+}
+
+func storeKey(root string) string {
+	sum := sha256.Sum256([]byte(root))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+var storeKeyRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
+
+func (m *Manager) store(key string) *store {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := m.stores[key]
+	if s == nil {
+		s = &store{m: m, key: key, path: filepath.Join(m.dir, "snapshots", key+".git"), sem: make(chan struct{}, 1)}
+		m.stores[key] = s
+	}
+	return s
+}
+
+// lock takes the store. Garbage collection gives way to it.
+func (s *store) lock(ctx context.Context) error {
+	deadline := time.NewTimer(lockWait)
+	defer deadline.Stop()
+	again := time.NewTicker(50 * time.Millisecond)
+	defer again.Stop()
+	for {
+		select {
+		case s.sem <- struct{}{}:
+			return nil
+		default:
+		}
+		s.mu.Lock()
+		if s.stopGC != nil {
+			s.stopGC()
+		}
+		s.mu.Unlock()
+		select {
+		case s.sem <- struct{}{}:
+			return nil
+		case <-again.C:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			return errors.New("another snapshot of this project is still running")
+		}
+	}
+}
+
+func (s *store) unlock() { <-s.sem }
+
+func (s *store) exists() bool {
+	_, err := os.Stat(filepath.Join(s.path, "HEAD"))
+	return err == nil
+}
+
+// call runs git on the store. borrow also shows it the project's objects;
+// commands that write objects never borrow, because git would refresh the
+// times of the project's own object files when it finds a match there.
+func (s *store) call(ctx context.Context, worktree string, borrow bool, stdin []string, env []string, args ...string) (string, string, error) {
+	full := []string{"--git-dir=" + s.path}
+	dir := s.path
+	if worktree != "" {
+		full = append(full, "--work-tree="+worktree)
+		dir = worktree
+	}
+	c := gitCall{dir: dir, args: append(full, args...), env: env}
+	s.mu.Lock()
+	alt := s.alternes
+	s.mu.Unlock()
+	if borrow && alt != "" {
+		c.env = append(append([]string{}, env...), "GIT_ALTERNATE_OBJECT_DIRECTORIES="+quoteAlternate(alt))
+	}
+	if stdin != nil {
+		c.stdin = joinZ(stdin)
+	}
+	return s.m.run(ctx, c)
+}
+
+// excludesPath holds the ignore rules git cannot see from the store.
+func (s *store) excludesPath() string { return filepath.Join(s.path, "excludes") }
+
+func (s *store) excludesArg() string { return "core.excludesFile=" + s.excludesPath() }
+
+// open creates the store when it is missing and points it at p.
+func (s *store) open(ctx context.Context, p *project) error {
+	if !s.exists() {
+		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		tmp := s.path + ".new"
+		if err := os.RemoveAll(tmp); err != nil {
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		if err := os.Mkdir(tmp, 0o700); err != nil {
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		args := []string{"init", "-q", "--bare", "--template=", "--object-format=" + p.format, tmp}
+		if _, _, err := s.m.run(ctx, gitCall{dir: tmp, args: args}); err != nil {
+			_ = os.RemoveAll(tmp)
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		if err := s.configure(tmp); err != nil {
+			_ = os.RemoveAll(tmp)
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		if err := os.RemoveAll(s.path); err != nil {
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+		if err := os.Rename(tmp, s.path); err != nil {
+			return fmt.Errorf("create snapshot store: %w", err)
+		}
+	}
+	// A daemon that died left its lock; nobody else holds the store now.
+	for _, name := range []string{"index.lock", "index.seed.lock"} {
+		lock := filepath.Join(s.path, name)
+		if fi, err := os.Stat(lock); err == nil && time.Since(fi.ModTime()) > staleLock {
+			_ = os.Remove(lock)
+		}
+	}
+	alt := ""
+	if p.objects != "" && s.format() == p.format {
+		alt = p.objects
+	}
+	meta, _ := json.Marshal(storeMeta{Root: p.Root, Objects: alt})
+	if err := writeIfChanged(filepath.Join(s.path, "onlybash.json"), meta); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.alternes = alt
+	s.mu.Unlock()
+	return writeIfChanged(s.excludesPath(), p.excludes)
+}
+
+// configure writes the store's config. The file is appended to what git
+// init probed about the filesystem (file modes, symlinks, case).
+func (s *store) configure(dir string) error {
+	f, err := os.OpenFile(filepath.Join(dir, "config"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	cfg := "[gc]\n\tauto = 0\n[core]\n\thooksPath = " + os.DevNull +
+		"\n\tautocrlf = false\n\tuntrackedCache = true\n\tlooseCompression = 1\n\tlongpaths = true\n"
+	if runtime.GOOS != "windows" {
+		// Names such as "git~1" are ordinary here.
+		cfg += "\tprotectNTFS = false\n"
+	}
+	_, err = f.WriteString(cfg)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	info := filepath.Join(dir, "info")
+	if err := os.MkdirAll(info, 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(info, "attributes"), []byte("* -filter -text -ident -working-tree-encoding\n"), 0o600)
+}
+
+func (s *store) format() string {
+	b, _ := os.ReadFile(filepath.Join(s.path, "config"))
+	if bytes.Contains(bytes.ToLower(b), []byte("objectformat = sha256")) {
+		return "sha256"
+	}
+	return "sha1"
+}
+
+func writeIfChanged(path string, data []byte) error {
+	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, data) {
+		return nil
+	}
+	return writeFile(path, data)
+}
+
+// writeFile replaces path atomically, private to the user.
+func writeFile(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+	}
+	return err
+}
+
+// snapshot records the project's files as a tree. The caller holds the
+// lock. durable makes git flush the new objects to disk, for the snapshot
+// that stands between a restore and lost work.
+func (s *store) snapshot(ctx context.Context, p *project, budget time.Duration, durable bool) (*state, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	tctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	st, err := s.take(tctx, p, durable)
+	if err != nil && tctx.Err() != nil {
+		// git was killed: the lock it may have held is ours to remove.
+		for _, name := range []string{"index.lock", "index.seed.lock", "index.seed"} {
+			_ = os.Remove(filepath.Join(s.path, name))
+		}
+		if ctx.Err() == nil {
+			return nil, fmt.Errorf("%w (%s)", errTooSlow, budget)
+		}
+		return nil, ctx.Err()
+	}
+	return st, err
+}
+
+var errTooSlow = errors.New("the snapshot took too long")
+
+func (s *store) take(ctx context.Context, p *project, durable bool) (*state, error) {
+	lim := s.m.limits
+	s.mu.Lock()
+	big := s.bigHead
+	s.mu.Unlock()
+	tooMany := fmt.Errorf("the project has more than %d files", lim.Files)
+	if big != "" && big == p.head {
+		return nil, tooMany
+	}
+	if err := s.open(ctx, p); err != nil {
+		return nil, err
+	}
+	index := filepath.Join(s.path, "index")
+	if _, err := os.Stat(index); errors.Is(err, fs.ErrNotExist) {
+		if err := s.seed(ctx, p); err != nil {
+			return nil, err
+		}
+	}
+	indexed, err := indexEntries(index)
+	if err != nil {
+		return nil, err
+	}
+	if indexed > lim.Files {
+		s.mu.Lock()
+		s.bigHead = p.head
+		s.mu.Unlock()
+		_ = os.Remove(index) // so a smaller HEAD is looked at afresh
+		return nil, tooMany
+	}
+	if indexed > 0 {
+		// Exit 1 only says that some files differ, which is found below.
+		if _, _, err := s.call(ctx, p.Root, false, nil, nil, "update-index", "-q", "--refresh"); err != nil && exitCode(err) != 1 {
+			return nil, err
+		}
+	}
+	stale, err := s.dropMissing(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+
+	var st *state
+	for attempt := 0; ; attempt++ {
+		st, err = s.update(ctx, p, stale, durable, tooMany)
+		// A file that changed under git's hands fails the whole command;
+		// look again once.
+		var ge *gitError
+		if err == nil || attempt > 0 || ctx.Err() != nil || !errors.As(err, &ge) {
+			break
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Trees go to the store itself, whole: --missing-ok because the blobs of
+	// unchanged files are borrowed.
+	out, _, err := s.call(ctx, p.Root, false, nil, durableEnv(durable), "write-tree", "--missing-ok")
+	if err != nil {
+		return nil, err
+	}
+	st.Tree = strings.TrimSpace(out)
+	if len(p.excludes) > 0 {
+		out, _, err := s.call(ctx, "", false, nil, nil, "hash-object", "-w", "--no-filters", s.excludesPath())
+		if err != nil {
+			return nil, err
+		}
+		st.Excludes = strings.TrimSpace(out)
+	}
+	return st, nil
+}
+
+func durableEnv(on bool) []string {
+	if !on {
+		return nil
+	}
+	return []string{"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=core.fsync", "GIT_CONFIG_VALUE_0=objects,index",
+		"GIT_CONFIG_KEY_1=core.fsyncMethod", "GIT_CONFIG_VALUE_1=batch"}
+}
+
+// seed fills a new index from the project's HEAD, so files it already has
+// need not be stored again. Submodules are left out.
+func (s *store) seed(ctx context.Context, p *project) error {
+	tmp := filepath.Join(s.path, "index.seed")
+	_ = os.Remove(tmp)
+	env := []string{"GIT_INDEX_FILE=" + tmp}
+	s.mu.Lock()
+	borrowing := s.alternes != ""
+	s.mu.Unlock()
+	args := []string{"read-tree", "--empty"}
+	if p.head != "" && borrowing {
+		args = []string{"read-tree", p.head}
+	}
+	if _, _, err := s.call(ctx, p.Root, true, nil, env, args...); err != nil {
+		return err
+	}
+	if p.head != "" && borrowing {
+		out, _, err := s.call(ctx, p.Root, true, nil, env, "ls-files", "-s", "-z")
+		if err != nil {
+			return err
+		}
+		var links []string
+		for _, e := range splitZ(out) {
+			if meta, name, ok := strings.Cut(e, "\t"); ok && strings.HasPrefix(meta, "160000 ") {
+				links = append(links, name)
+			}
+		}
+		if len(links) > 0 {
+			if _, _, err := s.call(ctx, p.Root, false, links, env, "update-index", "-z", "--force-remove", "--stdin"); err != nil {
+				return err
+			}
+		}
+		s.saveBorrowed(lookBorrowed(p.objects, borrowed{}))
+	}
+	return os.Rename(tmp, filepath.Join(s.path, "index"))
+}
+
+// indexEntries reads the entry count from an index's header.
+func indexEntries(path string) (int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	var h [12]byte
+	if _, err := f.Read(h[:]); err != nil || string(h[:4]) != "DIRC" {
+		return 0, errors.New("the snapshot index is damaged")
+	}
+	return int(binary.BigEndian.Uint32(h[8:])), nil
+}
+
+func (s *store) borrowedPath() string { return filepath.Join(s.path, "borrowed") }
+
+// borrowed describes the project's object store: its packs, and for each
+// folder of loose objects its time and how many it holds.
+type borrowed struct {
+	Objects string              `json:"objects"`
+	Packs   []string            `json:"packs"`
+	Loose   map[string][2]int64 `json:"loose"` // name: mtime, entries
+}
+
+// lookBorrowed looks at the project's object store, reading only folders
+// that changed since old.
+func lookBorrowed(objects string, old borrowed) borrowed {
+	now := borrowed{Objects: objects, Loose: map[string][2]int64{}}
+	if objects == "" {
+		return now
+	}
+	packs, _ := os.ReadDir(filepath.Join(objects, "pack"))
+	for _, e := range packs {
+		if strings.HasSuffix(e.Name(), ".pack") {
+			now.Packs = append(now.Packs, e.Name())
+		}
+	}
+	entries, _ := os.ReadDir(objects)
+	for _, e := range entries {
+		if len(e.Name()) != 2 {
+			continue
+		}
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		mtime := fi.ModTime().UnixNano()
+		if was, ok := old.Loose[e.Name()]; ok && was[0] == mtime {
+			now.Loose[e.Name()] = was
+			continue
+		}
+		files, _ := os.ReadDir(filepath.Join(objects, e.Name()))
+		now.Loose[e.Name()] = [2]int64{mtime, int64(len(files))}
+	}
+	return now
+}
+
+// lost reports whether objects may have gone from the project since old.
+// Commits only add some, so they do not count.
+func (now borrowed) lost(old borrowed) bool {
+	if now.Objects != old.Objects {
+		return true
+	}
+	for _, p := range old.Packs {
+		if !slices.Contains(now.Packs, p) {
+			return true
+		}
+	}
+	for name, was := range old.Loose {
+		if now.Loose[name][1] < was[1] {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *store) saveBorrowed(b borrowed) {
+	if data, err := json.Marshal(b); err == nil {
+		_ = os.WriteFile(s.borrowedPath(), data, 0o600)
+	}
+}
+
+// dropMissing removes index entries whose borrowed blob is gone (the
+// project was garbage-collected), and returns them so their files are
+// stored again. It looks only after the project's object store lost some.
+func (s *store) dropMissing(ctx context.Context, p *project) ([]string, error) {
+	var old borrowed
+	b, err := os.ReadFile(s.borrowedPath())
+	known := err == nil && json.Unmarshal(b, &old) == nil
+	now := lookBorrowed(p.objects, old)
+	if known && !now.lost(old) {
+		s.saveBorrowed(now)
+		return nil, nil
+	}
+	out, _, err := s.call(ctx, p.Root, true, nil, nil, "ls-files", "-s", "-z")
+	if err != nil {
+		return nil, err
+	}
+	byOID := map[string][]string{}
+	for _, e := range splitZ(out) {
+		meta, name, ok := strings.Cut(e, "\t")
+		f := strings.Fields(meta)
+		if ok && len(f) == 3 {
+			byOID[f[1]] = append(byOID[f[1]], name)
+		}
+	}
+	oids := make([]string, 0, len(byOID))
+	for o := range byOID {
+		oids = append(oids, o)
+	}
+	missing, err := s.missing(ctx, oids)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for o := range missing {
+		paths = append(paths, byOID[o]...)
+	}
+	sort.Strings(paths)
+	if len(paths) > 0 {
+		if _, _, err := s.call(ctx, p.Root, false, paths, nil, "update-index", "-z", "--force-remove", "--stdin"); err != nil {
+			return nil, err
+		}
+	}
+	s.saveBorrowed(now)
+	return paths, nil
+}
+
+// missing reports which objects neither the store nor the project has.
+func (s *store) missing(ctx context.Context, oids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(oids) == 0 {
+		return out, nil
+	}
+	c := gitCall{dir: s.path, args: []string{"--git-dir=" + s.path, "cat-file", "--batch-check=%(objectname) %(objecttype)"},
+		stdin: strings.NewReader(strings.Join(oids, "\n") + "\n")}
+	s.mu.Lock()
+	if s.alternes != "" {
+		c.env = []string{"GIT_ALTERNATE_OBJECT_DIRECTORIES=" + quoteAlternate(s.alternes)}
+	}
+	s.mu.Unlock()
+	res, _, err := s.m.run(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range strings.Split(res, "\n") {
+		if oid, ok := strings.CutSuffix(l, " missing"); ok {
+			out[oid] = true
+		}
+	}
+	return out, nil
+}
+
+var (
+	noDirRE  = regexp.MustCompile(`could not open directory '(.*?)/?': `)
+	noStatRE = regexp.MustCompile(`(?m)^(?:error: |warning: )?(.*?): Permission denied$`)
+)
+
+// update brings the index up to date with the files on disk.
+func (s *store) update(ctx context.Context, p *project, stale []string, durable bool, tooMany error) (*state, error) {
+	st := &state{}
+	specs := p.pathspecs()
+	changed, warn1, err := s.call(ctx, p.Root, false, nil, nil, append([]string{"diff-files", "-z", "--name-only", "--"}, specs...)...)
+	if err != nil {
+		return nil, err
+	}
+	others, warn2, err := s.call(ctx, p.Root, false, nil, nil,
+		append([]string{"-c", s.excludesArg(), "ls-files", "-z", "-o", "--exclude-standard", "--"}, specs...)...)
+	if err != nil {
+		return nil, err
+	}
+	// What git could not look into may hold anything: say so, or files that
+	// become readable later would seem new.
+	for _, m := range noDirRE.FindAllStringSubmatch(warn2, -1) {
+		st.Skipped = append(st.Skipped, Skipped{Path: m[1] + "/", Reason: ReasonUnreadable})
+	}
+	for _, m := range noStatRE.FindAllStringSubmatch(warn1, -1) {
+		st.Skipped = append(st.Skipped, Skipped{Path: m[1], Reason: ReasonUnreadable})
+	}
+	otherPaths := splitZ(others)
+	indexed, err := indexEntries(filepath.Join(s.path, "index"))
+	if err != nil {
+		return nil, err
+	}
+	lim := s.m.limits
+	if indexed+len(otherPaths) > lim.Files {
+		return nil, tooMany
+	}
+	add, remove, err := s.sort(p, st, append(append(stale, splitZ(changed)...), otherPaths...))
+	if err != nil {
+		return nil, err
+	}
+	if len(remove) > 0 {
+		if _, _, err := s.call(ctx, p.Root, false, remove, nil, "update-index", "-z", "--force-remove", "--stdin"); err != nil {
+			return nil, err
+		}
+	}
+	if len(add) > 0 {
+		if _, _, err := s.call(ctx, p.Root, false, add, durableEnv(durable), "update-index", "-z", "--add", "--remove", "--replace", "--stdin"); err != nil {
+			return nil, err
+		}
+	}
+	return st, nil
+}
+
+// pathspecs limit a snapshot to the project folder, plus the .gitignore
+// files above it: what they ignore decides what the folder's snapshot sees.
+func (p *project) pathspecs() []string {
+	if p.Prefix == "" {
+		return nil
+	}
+	specs := []string{p.Prefix, ".gitignore"}
+	for d := path.Dir(p.Prefix); d != "."; d = path.Dir(d) {
+		specs = append(specs, d+"/.gitignore")
+	}
+	return specs
+}
+
+// contains reports whether a path from the store lies in the project folder.
+func (p *project) contains(name string) bool {
+	return p.Prefix == "" || strings.HasPrefix(name, p.Prefix+"/")
+}
+
+// sort splits changed paths into those to store and those that are gone,
+// and records the ones a snapshot leaves out.
+func (s *store) sort(p *project, st *state, paths []string) (add, remove []string, err error) {
+	lim := s.m.limits
+	var total int64
+	seen := map[string]bool{}
+	nested := map[string]bool{}
+	dirs := map[string]dirKind{}
+	for _, name := range paths {
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		if dir, ok := strings.CutSuffix(name, "/"); ok {
+			nested[dir] = true
+			continue
+		}
+		kind, at := classify(p.Root, path.Dir(name), dirs)
+		if kind == dirNested {
+			nested[at] = true
+			continue
+		}
+		if kind == dirGone {
+			remove = append(remove, name)
+			continue
+		}
+		full := filepath.Join(p.Root, filepath.FromSlash(name))
+		fi, lerr := os.Lstat(full)
+		switch {
+		case errors.Is(lerr, fs.ErrNotExist):
+			remove = append(remove, name)
+			continue
+		case lerr != nil:
+			st.Skipped = append(st.Skipped, Skipped{Path: name, Reason: ReasonUnreadable})
+			continue
+		case fi.IsDir():
+			remove = append(remove, name)
+			continue
+		case fi.Mode()&fs.ModeSymlink != 0:
+		case !fi.Mode().IsRegular():
+			st.Skipped = append(st.Skipped, Skipped{Path: name, Reason: ReasonNotRegular})
+			continue
+		case fi.Size() > lim.FileBytes:
+			st.Skipped = append(st.Skipped, Skipped{Path: name, Reason: ReasonTooLarge})
+			continue
+		default:
+			f, oerr := os.Open(full)
+			if oerr != nil {
+				st.Skipped = append(st.Skipped, Skipped{Path: name, Reason: ReasonUnreadable})
+				continue
+			}
+			_ = f.Close()
+		}
+		total += fi.Size()
+		add = append(add, name)
+		if len(add) > lim.NewFiles {
+			return nil, nil, fmt.Errorf("more than %d new or changed files", lim.NewFiles)
+		}
+		if total > lim.NewBytes {
+			return nil, nil, fmt.Errorf("more than %d MB of new or changed files", lim.NewBytes>>20)
+		}
+	}
+	for d := range nested {
+		st.Nested = append(st.Nested, d)
+	}
+	sort.Strings(st.Nested)
+	return add, remove, nil
+}
+
+type dirKind int
+
+const (
+	dirPlain  dirKind = iota
+	dirNested         // it, or a folder above it, is a repository of its own
+	dirGone           // it, or a folder above it, is missing or not a folder
+)
+
+// classify says what the folder dir of root is, walking down from the top.
+func classify(root, dir string, memo map[string]dirKind) (dirKind, string) {
+	if dir == "." || dir == "" {
+		return dirPlain, ""
+	}
+	if k, at := classify(root, path.Dir(dir), memo); k != dirPlain {
+		return k, at
+	}
+	if k, ok := memo[dir]; ok {
+		return k, dir
+	}
+	full := filepath.Join(root, filepath.FromSlash(dir))
+	k := dirPlain
+	if fi, err := os.Lstat(full); err == nil && !fi.IsDir() || errors.Is(err, fs.ErrNotExist) {
+		k = dirGone
+	} else if _, err := os.Lstat(filepath.Join(full, ".git")); err == nil {
+		k = dirNested
+	}
+	memo[dir] = k
+	return k, dir
+}
+
+// entry is one side of a difference; the zero value is an absent file.
+type entry struct{ Mode, OID string }
+
+func (e entry) absent() bool { return e.Mode == "" }
+
+type change struct{ Old, New entry }
+
+// diff lists the paths of the project folder that differ between two trees.
+func (s *store) diff(ctx context.Context, p *project, a, b string) (map[string]change, error) {
+	out := map[string]change{}
+	if a == b {
+		return out, nil
+	}
+	args := []string{"diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b}
+	if p.Prefix != "" {
+		args = append(args, "--", p.Prefix)
+	}
+	res, _, err := s.call(ctx, "", true, nil, nil, args...)
+	if err != nil {
+		return nil, err
+	}
+	f := splitZ(res)
+	for i := 0; i+1 < len(f); i += 2 {
+		h := strings.Fields(strings.TrimPrefix(f[i], ":"))
+		if len(h) < 5 {
+			return nil, errors.New("git diff-tree: unexpected output")
+		}
+		mk := func(mode, oid string) entry {
+			if mode == "000000" {
+				return entry{}
+			}
+			return entry{mode, oid}
+		}
+		out[f[i+1]] = change{Old: mk(h[0], h[2]), New: mk(h[1], h[3])}
+	}
+	return out, nil
+}
+
+// lineCounts sums the inserted and deleted lines between two trees.
+func (s *store) lineCounts(ctx context.Context, p *project, a, b string) (ins, del int) {
+	args := []string{"diff-tree", "-r", "-z", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", a, b}
+	if p.Prefix != "" {
+		args = append(args, "--", p.Prefix)
+	}
+	out, _, err := s.call(ctx, "", true, nil, nil, args...)
+	if err != nil {
+		return 0, 0
+	}
+	for _, l := range splitZ(out) {
+		f := strings.SplitN(l, "\t", 3)
+		if len(f) == 3 {
+			i, _ := strconv.Atoi(f[0]) // "-" for a binary file
+			d, _ := strconv.Atoi(f[1])
+			ins, del = ins+i, del+d
+		}
+	}
+	return ins, del
+}
+
+const refRoot = "refs/onlybash/"
+
+var refPartRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
+
+func refName(session, id, what string) (string, error) {
+	if !refPartRE.MatchString(session) || !refPartRE.MatchString(id) {
+		return "", fmt.Errorf("session %q or turn %q cannot name a snapshot", session, id)
+	}
+	return refRoot + session + "/" + id + "/" + what, nil
+}
+
+// keep points refs at a snapshot's objects so gc leaves them alone.
+func (s *store) keep(ctx context.Context, session, id, what string, st *state) error {
+	refs := map[string]string{what: st.Tree}
+	if st.Excludes != "" && what == "before" {
+		refs["excludes"] = st.Excludes
+	}
+	for name, oid := range refs {
+		ref, err := refName(session, id, name)
+		if err != nil {
+			return err
+		}
+		if _, _, err := s.call(ctx, "", false, nil, nil, "update-ref", ref, oid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// drop removes the refs below refs/onlybash/<sub>. The caller holds the
+// lock. It reports how many refs the store still has.
+func (s *store) drop(ctx context.Context, sub string) (left int, err error) {
+	out, _, err := s.call(ctx, "", false, nil, nil, "for-each-ref", "--format=%(refname)", refRoot)
+	if err != nil {
+		return 0, err
+	}
+	var del strings.Builder
+	for _, ref := range strings.Fields(out) {
+		if strings.HasPrefix(ref, refRoot+sub+"/") {
+			del.WriteString("delete " + ref + "\n")
+		} else {
+			left++
+		}
+	}
+	if del.Len() == 0 {
+		return left, nil
+	}
+	_, _, err = s.m.run(ctx, gitCall{dir: s.path, args: []string{"--git-dir=" + s.path, "update-ref", "--stdin"}, stdin: strings.NewReader(del.String())})
+	return left, err
+}
