@@ -43,6 +43,10 @@ func projectDir(o Options) string {
 }
 
 // taskMetadata is the metadata every submitted task carries.
+// TaskMetadata is the per-task settings this client sends with its tasks,
+// for the CLI's goal-max print mode (PRD-026).
+func TaskMetadata(o Options) map[string]string { return taskMetadata(o) }
+
 func taskMetadata(o Options) map[string]string {
 	// Nothing in this client decides queued approvals: what needs
 	// permission is asked here (the TUI) or refused with the reason (print

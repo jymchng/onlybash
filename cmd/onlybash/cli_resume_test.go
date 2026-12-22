@@ -40,6 +40,10 @@ func TestAgentsJSON(t *testing.T) {
 			fmt.Fprint(w, `{"sessions":[]}`)
 			return
 		}
+		if r.URL.Path == "/v1/workflow-runs" { // the GOAL-MAX column (PRD-026)
+			fmt.Fprint(w, `{"workflow_runs":[{"workflow_run_id":"wfr_1","session_id":"ses_1","state":"paused"}]}`)
+			return
+		}
 		if r.URL.Path != "/v1/tasks" {
 			t.Errorf("unexpected request %s", r.URL.Path)
 		}
@@ -61,6 +65,11 @@ func TestAgentsJSON(t *testing.T) {
 		var rows []agentSessionRow
 		if err := json.Unmarshal(out.Bytes(), &rows); err != nil || len(rows) != tc.want {
 			t.Fatalf("agents returned %s (%v)", out.String(), err)
+		}
+		for _, r := range rows {
+			if (r.SessionID == "ses_1") != (r.GoalMax == "paused") {
+				t.Fatalf("goal-max column: %+v", r)
+			}
 		}
 	}
 }
@@ -156,6 +165,8 @@ func TestAgentsJSONListsNamedSessionsWithoutTasks(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/tasks":
 			fmt.Fprint(w, `{"tasks":[]}`)
+		case "/v1/workflow-runs":
+			fmt.Fprint(w, `{"workflow_runs":[]}`)
 		case "/v1/sessions":
 			fmt.Fprint(w, `{"sessions":[
 				{"session_id":"ses_named","title":"Named Empty","workspace":"/a"},

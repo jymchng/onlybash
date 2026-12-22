@@ -308,3 +308,15 @@ Measured live RSS with `ps -eo pid,comm,rss,args`: daemon PID 3779217 uses 45,22
 **Asked:** "Permissions modes should be changeable during goal flow."
 
 **Answer:** Shift+Tab now cycles the permission mode while the goal-flow Goals sheet or a phase's question dialog is open, and a mode changed during an active goal-flow overrides that run's phase mode ceilings (including the read-only clarify, goal-decision and summary phases) at the running phase's next tool call, persisting across later phase turns. A mode selected before the flow starts still respects those phase ceilings for that run, managed settings restrictions still apply, and starting a new run clears the previous override. Requirement P140; guide: `docs/guides/questions-answered.md` ("How do I change permission mode while `/goal-flow` is running?").
+
+## 2026-12-22 — Are all PRDs completed?
+
+**Asked:** "So all PRDs have been completed?"
+
+**Answer:** The PRDs of this goal (044–053) are implemented and released (044–045 in v0.8.138, 046–053 in v0.8.139); 043 is the study that planned them and has nothing to build. Each shipped its core, but some items were cut back and are listed in the PRD's "Implementation notes": no tmux captures yet for the live output tail, ctrl+r and ctrl+g; 049 loads earlier messages in one background fetch, not by scroll; 052 has no `/restart-daemon` and does not refuse new tasks while draining; 053 has no `install.sh` offer and no model/MCP/skill completion. Across all PRDs, two older ones remain open: 026 (CLI, background, settings for goal flow) not started, and 027 (goal-flow verification) in progress (wave 4 open).
+
+## 2026-12-22 — What must we do next?
+
+**Asked:** "What must we do next"
+
+**Answer:** In order: (1) live-check the v0.8.139 features in a real terminal and save tmux captures to `evidence/` (live tail, ctrl+r/ctrl+g, tail-first resume, daemon upgrade notice, shell completion), since only unit tests cover them; (2) fix the intermittent `TestDelegationRequestSpawnsSessionAndResponds` failure, which has failed release CI twice; (3) build PRD-026 (goal flow in `-p`, `--bg`, settings), which closes goal-flow wave 4 and PRD-027's last scenarios (S12, S15); (4) finish the cut-back items from 049, 052 and 053 if wanted. P152's row was stale and is now ✅.

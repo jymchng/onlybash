@@ -27,6 +27,8 @@ type notifyDebounceMsg struct{}
 // handleNote records a change notice and schedules a debounced refresh.
 func (m *model) handleNote(n client.Notification) tea.Cmd {
 	switch n.Type {
+	case "daemon.handover": // PRD-052
+		return m.handleHandoverNote(n)
 	case "task.changed", "session.changed":
 		if m.noteDirtyTasks {
 			m.noteDirtyTasks = false

@@ -165,6 +165,23 @@ onlybash config set permissions.allow '["Bash(go test:*)","Read"]'
 Or in a conversation: `/permissions allow 'Bash(go test:*)'`. The modes and
 rules are in [configuration.md#permissions](configuration.md#permissions).
 
+## Goal-max settings
+
+```jsonc
+"goalFlow": {
+  "models": {"implement_goal": "big-model", "verify_goal": "small-model"},
+  "maxPhaseAttempts": 5,
+  "skipClarify": false,
+  "limits": {"maxGoals": 1000}
+}
+```
+
+`models` picks a model per phase on the session's provider; the others
+bound the run. `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS` and
+`ONLYBASH_GOAL_FLOW_MAX_GOALS` override them for one daemon, and
+`ONLYBASH_DISABLE_GOAL_FLOW=1` turns goal-max off. Values out of range are
+clamped and reported by `onlybash config check`.
+
 ## Checking and applying changes
 
 ```sh

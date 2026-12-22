@@ -130,6 +130,27 @@ func (c *Client) StartWorkflow(ctx context.Context, sessionID string, req StartW
 	return &run, nil
 }
 
+// ListWorkflowRuns lists every session's runs (sessionID "": all), newest
+// first, optionally by comma-separated states (PRD-026).
+func (c *Client) ListWorkflowRuns(ctx context.Context, sessionID, states string) ([]*core.WorkflowRun, error) {
+	q := url.Values{}
+	if sessionID != "" {
+		q.Set("session_id", sessionID)
+	}
+	if states != "" {
+		q.Set("state", states)
+	}
+	var out struct {
+		Runs []*core.WorkflowRun `json:"workflow_runs"`
+	}
+	path := "/v1/workflow-runs"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	err := c.do(ctx, "GET", path, nil, &out)
+	return out.Runs, err
+}
+
 // ListSessionWorkflows lists the session's runs, newest first; states
 // filters ("running,paused").
 func (c *Client) ListSessionWorkflows(ctx context.Context, sessionID, states string) ([]*core.WorkflowRun, error) {
@@ -209,7 +230,7 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL()+path, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}

@@ -314,6 +314,7 @@ prompt or workflow event.
 | `GET /v1/workflows` | Registered workflows: `name`, `description`, `phases` |
 | `POST /v1/sessions/{id}/workflows` | Start a run: `{"workflow":"goal_flow","intent":"…","goals":["…"],"skip_clarify":false,"settings":{…}}`; `Idempotency-Key` honoured; `409 workflow_run_active` when the session already has an active run |
 | `GET /v1/sessions/{id}/workflows?state=running,paused` | The session's runs, newest first |
+| `GET /v1/workflow-runs?session_id=&state=` | Every session's runs, newest first (PRD-026; `onlybash goal-max list`) |
 | `GET /v1/workflow-runs/{run_id}` | The run record (above) |
 | `GET /v1/workflow-runs/{run_id}/events?after_seq=<n>&limit=<n>&wait=<s>` | The run's `workflow.*` and `goal.*` events, long-polled |
 | `POST /v1/workflow-runs/{run_id}/pause` · `/resume` · `/cancel` | Pause lets the running phase task finish; resume runs the same phase again; cancel keeps the goal list |
@@ -321,6 +322,15 @@ prompt or workflow event.
 | `POST /v1/workflow-runs/{run_id}/goals` | Add a goal (`text`, optional 0-based `index`); `If-Match: <revision>` required (`428 if_match_required` without it) |
 | `PATCH /v1/workflow-runs/{run_id}/goals/{goal_id}` | Edit a goal's text; `If-Match` required |
 | `POST /v1/workflow-runs/{run_id}/goals/{goal_id}/{op}` | `move` (`index`), `postpone`, `skip`, `delete`, `bring_forward` (`reason`); `If-Match` required |
+
+With `ONLYBASH_DISABLE_GOAL_FLOW` set, the start route answers
+`403 goal_flow_disabled`; reads, steering and goal operations of existing
+runs still work (PRD-026). Settings `goalFlow` (see `docs/configuration.md`)
+set the run's attempt budget, per-phase models, goal-list limits and
+whether clarify is skipped; a start's own `skip_clarify` still turns it on.
+A start whose `settings` carry `"goal_flow_headless":"true"` (what
+`onlybash -p --goal-max` sends) offers its phases no `ask_user_question`
+and never parks an approval.
 
 A stale `If-Match` answers `409 revision_conflict`; a run another daemon drives answers `409 goal_owner_conflict`, a finished one `409 workflow_run_finished`. Every goal
 operation answers the new revision and a mutation receipt. A person's change
@@ -471,7 +481,7 @@ Subagents inherit the parent session's mode.
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
 | `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`. |
-| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells"}`. The daemon keeps serving until then. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
@@ -761,6 +771,10 @@ data: {"type":"task.changed","task_id":"tsk_...","session_id":"ses_...","agent_i
 
 data: {"type":"session.changed","session_id":"ses_...","agent_id":"agt_...","at":"..."}
 ```
+
+The per-user daemon also sends `{"type":"daemon.handover","state":"exiting"}`
+just before a handover exits (reconnect: the next connect starts the newer
+daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
 
 Notices are hints: clients still fetch the task/session/subagent state they
 need. Slow consumers may miss a notice and should keep a slow

@@ -1,0 +1,146 @@
+package tui
+
+// Daemon switching from the TUI (PRD-052): /restart-daemon restarts the
+// per-user daemon now, after a confirmation naming what it stops, and a
+// daemon.handover notice rebinds the client to the next daemon once the
+// old one exits. The client pointer is shared, so every stream and poll
+// follows the rebind.
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/client"
+)
+
+// restartInfoMsg is what the daemon runs, read before asking to confirm.
+type restartInfoMsg struct {
+	tasks, shells int
+	err           error
+}
+
+// daemonReboundMsg reports a restart or handover's end.
+type daemonReboundMsg struct {
+	restarted bool
+	url       string
+	err       error
+}
+
+// restartDaemonCommand is /restart-daemon.
+func (m *model) restartDaemonCommand() tea.Cmd {
+	c := m.opts.Client
+	if m.opts.RestartDaemon == nil || c == nil {
+		m.sessionReply("/restart-daemon", "This session does not use the per-user daemon (--server); restart that server yourself", true)
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		info, err := c.RuntimeInfo(ctx)
+		if err != nil {
+			return restartInfoMsg{err: err}
+		}
+		return restartInfoMsg{tasks: info.RunningTasks, shells: info.BackgroundShells}
+	}
+}
+
+// applyRestartInfo asks to confirm when work would stop, else restarts.
+func (m *model) applyRestartInfo(msg restartInfoMsg) tea.Cmd {
+	if msg.err == nil && msg.tasks+msg.shells > 0 {
+		m.confirmRestart = true
+		m.sessionReply("/restart-daemon", fmt.Sprintf("Restarting stops %s and %s. Restart the daemon? (y/n)",
+			plural(msg.tasks, "running task", "running tasks"), plural(msg.shells, "background shell", "background shells")), false)
+		return nil
+	}
+	m.sessionReply("/restart-daemon", "Restarting the daemon…", false)
+	return m.restartDaemon()
+}
+
+// answerRestart answers "Restart the daemon? (y/n)".
+func (m *model) answerRestart(text string) tea.Cmd {
+	m.confirmRestart = false
+	m.addPrompt(text)
+	if a := strings.ToLower(strings.TrimSpace(text)); a == "y" || a == "yes" {
+		m.history = append(m.history, m.styles.dim.Render("  Restarting the daemon…")+"\n\n")
+		return m.restartDaemon()
+	}
+	m.history = append(m.history, m.styles.dim.Render("  Kept the daemon running")+"\n\n")
+	return nil
+}
+
+func (m model) restartDaemon() tea.Cmd {
+	c, restart := m.opts.Client, m.opts.RestartDaemon
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if err := restart(ctx); err != nil {
+			return daemonReboundMsg{restarted: true, err: err}
+		}
+		err := c.Reconnect(ctx)
+		return daemonReboundMsg{restarted: true, url: c.BaseURL(), err: err}
+	}
+}
+
+// rebindAfterHandover waits for the old daemon to exit and connects to the
+// next one (Reconnect starts it).
+func rebindAfterHandover(c *client.Client) tea.Cmd {
+	if c == nil {
+		return nil
+	}
+	old := c.BaseURL()
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		var err error
+		for ctx.Err() == nil {
+			select {
+			case <-ctx.Done():
+			case <-time.After(500 * time.Millisecond):
+			}
+			if err = c.Reconnect(ctx); err == nil && c.BaseURL() != old {
+				return daemonReboundMsg{url: c.BaseURL()}
+			}
+		}
+		if err == nil {
+			err = fmt.Errorf("the daemon at %s did not hand over", old)
+		}
+		return daemonReboundMsg{err: err}
+	}
+}
+
+// handleHandoverNote reacts to a daemon.handover notice.
+func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
+	switch n.State {
+	case "abandoned":
+		m.history = append(m.history, m.styles.yellow.Render("⚠ the daemon kept running: tasks were still busy when the handover limit passed · /restart-daemon switches now")+"\n\n")
+		return nil
+	default:
+		m.history = append(m.history, m.styles.dim.Render("  ↻ the daemon is switching to the newer build…")+"\n\n")
+		return rebindAfterHandover(m.opts.Client)
+	}
+}
+
+// applyRebound reports the switch and re-opens the notification stream on
+// the next daemon.
+func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
+	if msg.err != nil {
+		m.history = append(m.history, m.styles.red.Render("  ⎿  daemon: "+msg.err.Error())+"\n\n")
+		return nil
+	}
+	verb := "switched to the newer build"
+	if msg.restarted {
+		verb = "restarted"
+	}
+	m.history = append(m.history, m.styles.dim.Render("  ↻ daemon "+verb+" · "+msg.url)+"\n\n")
+	if m.notes != nil {
+		if m.notes.Cancel != nil {
+			m.notes.Cancel()
+		}
+		m.notes = nil
+	}
+	return m.openNotes()
+}

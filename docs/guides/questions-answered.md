@@ -284,3 +284,25 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
+
+## Are all PRDs completed?
+
+PRDs 044–053 (waiting less and typing less) are released: 044–045 in
+v0.8.138 and 046–053 in v0.8.139; 043 is the study behind them. Items cut
+back are listed under "Implementation notes" in each PRD (for example
+`/restart-daemon` from 052 and `install.sh` completion setup from 053).
+Two older PRDs are still open in `docs/prds/README.md`: 026 (goal flow in
+the CLI, background sessions and settings) is not started, and 027 (goal
+flow verification) is in progress.
+
+## What is next after v0.8.139?
+
+1. Live-check the v0.8.139 features in a real terminal (tmux captures in
+   `evidence/`): the live command tail, ctrl+r and ctrl+g, tail-first
+   resume, the daemon upgrade notice and shell completion.
+2. Fix the intermittent `TestDelegationRequestSpawnsSessionAndResponds`
+   failure in `internal/server`.
+3. PRD-026: goal flow from `-p`, `--bg` and settings, which also completes
+   PRD-027 (scenarios S12 and S15).
+4. Optional: the items 049, 052 and 053 cut back (see their
+   "Implementation notes").

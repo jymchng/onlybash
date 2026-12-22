@@ -15,6 +15,13 @@ import (
 // workflow driver to the executor (PRD-018).
 const metaModeCeiling = "workflow_mode_ceiling"
 
+// metaPhaseModel carries a phase's model (PhaseSpec.Model) to the executor.
+const metaPhaseModel = "workflow_phase_model"
+
+// metaHeadless in a run's settings marks a run nobody attends (onlybash -p
+// --goal-max): its phases are not offered ask_user_question (PRD-026).
+const metaHeadless = "goal_flow_headless"
+
 // startWorkflows creates the workflow driver
 // and takes over the runs no live daemon owns (022 §3).
 func (s *Server) startWorkflows(ctx context.Context) {
@@ -57,7 +64,8 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	last := newestTopLevelTask(ctx, s.Store, sessionID)
 	exec := ag.Execution
 	md := map[string]string{}
-	if run, err := s.workflows.Get(meta[core.MetaWorkflowRunID]); err == nil && last == nil {
+	run, runErr := s.workflows.Get(meta[core.MetaWorkflowRunID])
+	if err := runErr; err == nil && last == nil {
 		// A session whose first turn is the run: the starting client's
 		// settings stand in for a typed prompt's.
 		for _, k := range carriedKeys {
@@ -81,8 +89,17 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	}
 	md["append_system_prompt"] = spec.SystemPrompt
 	// Phases may ask the person (ask_user_question); with nobody attached
-	// the question waits in the hub, as any background question does.
-	md[InteractiveKey] = "true"
+	// the question waits in the hub, as any background question does. A
+	// print-mode run has nobody at all: its phases record assumptions.
+	if runErr == nil && run.Settings[metaHeadless] == "true" {
+		delete(md, InteractiveKey)
+		md["no_approval_queue"] = "true" // refuse with the reason, never park
+	} else {
+		md[InteractiveKey] = "true"
+	}
+	if spec.Model != "" {
+		md[metaPhaseModel] = spec.Model
+	}
 	if spec.ModeCeiling != "" {
 		md[metaModeCeiling] = string(spec.ModeCeiling)
 	}

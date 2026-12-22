@@ -84,3 +84,15 @@ updated, and (for 025/026) the live captures exist.
 ## Public surface
 
 None beyond test tooling (the `Script` fake provider) and benchmark budgets.
+
+## Implementation notes (P157)
+
+- S12: `TestGoalFlowPrintJSONAndSubcommands` runs `-p --goal-max` print mode
+  against an in-process daemon with `model.Script` and checks the JSON
+  result object and exit 0; `TestGoalFlowPrintGiveUpExitsOne` checks the
+  give-up path (answered "Stop") and exit 1.
+- S15: `TestGoalFlowDisabled` (start route 403, reads and the catalog still
+  answer) and `TestFlowLaunchAndDisabled` (the TUI refuses `/goal-max
+  <intent>`); the CLI refuses `--goal-max` at flag validation.
+- Every scenario S1–S15 now has a test. The live run beside agenthicc for
+  wave 4 is still open.
