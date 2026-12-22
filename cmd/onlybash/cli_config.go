@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func init() { subcommands["config"] = runConfig }
@@ -145,7 +146,9 @@ func configShow(stdout, stderr io.Writer) int {
 	row("mode", r.Mode)
 	row("dataDir", r.DataDir)
 	row("executor", r.Executor)
-	row("sandboxNetwork", fmt.Sprint(r.SandboxNet))
+	confined, network := sandbox.Describe(r.Executor, r.SandboxNet)
+	row("sandbox", confined)
+	row("sandboxNetwork", fmt.Sprintf("%t · network: %s", r.SandboxNet, network))
 	row("transport", r.Transport)
 	row("log", r.LogLevel+" / "+r.LogFormat)
 	if len(cfg.EnvApplied) > 0 {

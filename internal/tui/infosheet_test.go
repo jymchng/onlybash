@@ -1,0 +1,46 @@
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// S60-11: the settings sheet says what really confines commands. It used to
+// show the network as on when unset, though the default is off and the local
+// executor ignores it.
+func TestSettingsSheetSandboxRows(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_SANDBOX_NETWORK", "")
+	t.Chdir(t.TempDir())
+	for settings, want := range map[string][2]string{
+		`{}`:                        {"off", "not restricted (local executor)"},
+		`{"sandboxNetwork": false}`: {"off", "not restricted (local executor)"},
+		`{"executor":"docker"}`:     {"docker container", "off"},
+		`{"executor":"docker","sandboxNetwork":true}`: {"docker container", "on"},
+	} {
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		assertSheetRows(t, settings, want)
+	}
+}
+
+func assertSheetRows(t *testing.T, settings string, want [2]string) {
+	t.Helper()
+	got := [2]string{}
+	for _, l := range newModel(plainOpts()).configTab() {
+		l = strings.TrimSpace(stripANSI(l))
+		if v, ok := strings.CutPrefix(l, "Sandbox:"); ok {
+			got[0] = strings.TrimSpace(v)
+		}
+		if v, ok := strings.CutPrefix(l, "Network:"); ok {
+			got[1] = strings.TrimSpace(v)
+		}
+	}
+	if got != want {
+		t.Errorf("%s: sheet says %q, want %q", settings, got, want)
+	}
+}

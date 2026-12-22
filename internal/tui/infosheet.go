@@ -22,6 +22,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 var settingsTabs = []string{"Status", "Config", "Usage", "Stats"}
@@ -304,6 +305,7 @@ func (m model) configTab() []string {
 		}
 		return fmt.Sprint(n)
 	}
+	confined, network := sandbox.Describe(s.Executor, s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
@@ -314,7 +316,8 @@ func (m model) configTab() []string {
 		{"Prompt caching", onOff(s.PromptCaching, true)},
 		{"Prompt cache TTL", orDefault(s.PromptCacheTTL, "5m")},
 		{"Executor", orDefault(s.Executor, "local")},
-		{"Sandbox network", onOff(s.SandboxNetwork, true)},
+		{"Sandbox", confined},
+		{"Network", network},
 		{"Transport", orDefault(s.Transport, "memory")},
 		{"Daemon idle minutes", num(s.DaemonIdleMinutes, "30")},
 		{"Log level", orDefault(s.LogLevel, "info")},

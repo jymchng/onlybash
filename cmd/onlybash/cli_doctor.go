@@ -12,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 func init() {
@@ -72,6 +73,10 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 			issues = append(issues, fmt.Sprintf("the daemon runs %s, this binary is %s: `onlybash restart` switches it", ds.Lock.Version, version))
 		}
 	}
+
+	executor := firstNonEmptyStr(os.Getenv("ONLYBASH_EXECUTOR"), st.Executor)
+	confined, network := sandbox.Describe(strings.ToLower(executor), st.SandboxNetworkOn())
+	fmt.Fprintf(stdout, "\nCommands\n- Sandbox: %s\n- Network: %s\n", confined, network)
 
 	fmt.Fprintln(stdout, "\nProvider")
 	name := firstNonEmptyStr(os.Getenv("ONLYBASH_PROVIDER"), st.Provider)

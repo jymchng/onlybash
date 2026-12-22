@@ -96,7 +96,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_MODE` | (OnlyBash's own) | initial autonomy mode (guided\|adaptive\|autonomous) |
 | `ONLYBASH_EXECUTOR` | (OnlyBash's own) | local or docker |
 | `ONLYBASH_SANDBOX_IMAGE` | (OnlyBash's own) | docker executor image |
-| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | docker executor network access |
+| `ONLYBASH_SANDBOX_NETWORK` | (OnlyBash's own) | network access for commands (docker executor or sandbox; also relaxes auto mode's network check) |
 | `ONLYBASH_SANDBOX_CPUS` | (OnlyBash's own) | docker executor CPUs |
 | `ONLYBASH_SANDBOX_MEMORY` | (OnlyBash's own) | docker executor memory |
 | `ONLYBASH_TRANSPORT` | (OnlyBash's own) | memory or nats |

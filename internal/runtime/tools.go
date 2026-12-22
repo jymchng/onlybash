@@ -459,6 +459,13 @@ func capToolPayload(payload string, max int) string {
 	return string(encoded)
 }
 
+// networkAllowed is the network value in effect for a run's commands: the
+// agent's flag or the server's setting. A run without an agent is the
+// caller's own and is not restricted.
+func networkAllowed(cfg *Config) bool {
+	return cfg.Agent == nil || cfg.Agent.Sandbox.Network || cfg.Network
+}
+
 // commandSensitive reports whether a shell command matches the sensitive
 // policy: destructive commands, writes to absolute paths outside the
 // workspace, or network use when network is disabled.

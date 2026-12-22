@@ -18,6 +18,8 @@ the GitHub release notes.
 
 ### Fixed
 
+- **Limits the local executor ignores are now visible** (PRD-060): an agent with `cpu_limit`, `memory_limit` or `pids_limit` on the local executor gets `warnings` in the API's answer and one `sandbox.unenforced` event per task; `onlybash config`, `onlybash doctor` and the settings sheet say `Sandbox: off` and `Network: not restricted (local executor)`. The sheet used to show the network as `on` when unset.
+- `sandboxNetwork: true` now also lifts auto mode's check for network commands such as `curl`, which read only the agent's own flag (PRD-060).
 - The spinner no longer suggests `/loop`, a command OnlyBash does not have, and `docs/configuration.md` no longer says the status line and themes are missing.
 ### Security
 

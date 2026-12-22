@@ -571,6 +571,16 @@ func (s *Settings) merge(o *Settings) {
 	}
 }
 
+// SandboxNetworkOn is the network switch for agents' commands: the
+// environment's (ONLYBASH_SANDBOX_NETWORK), else sandboxNetwork, else off.
+func (s *Settings) SandboxNetworkOn() bool {
+	if v := os.Getenv("ONLYBASH_SANDBOX_NETWORK"); v != "" {
+		on, err := parseBool(v)
+		return err == nil && on
+	}
+	return s.SandboxNetwork != nil && *s.SandboxNetwork
+}
+
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
 // disables the reaper, 0 deletes an auto agent as soon as it is unreferenced.
 func (s *Settings) AgentRetention() int {

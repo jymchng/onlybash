@@ -228,6 +228,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 	defer func() { _ = executor.Close() }()
+	e.reportUnenforced(ctx, task, session, agent)
 
 	var runSkills []skills.Skill
 	var runTools []runtime.ExternalTool
@@ -282,6 +283,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Approvals:         e.approvalGate(task),
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
+		Network:           s.Config.SandboxNet,
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
 	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
@@ -668,6 +670,19 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 		}
 	}
 	return dir, nil
+}
+
+// reportUnenforced records one sandbox.unenforced event when the agent itself
+// sets limits its executor does not enforce. It never fails a run.
+func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent) {
+	name := firstNonEmpty(agent.Sandbox.Executor, e.srv.Config.Executor)
+	limits := sandbox.UnenforcedForAgent(name, agent.Sandbox)
+	if len(limits) == 0 {
+		return
+	}
+	e.recordEvent(ctx, task, session, core.Event{Type: "sandbox.unenforced", Data: map[string]any{
+		"executor": firstNonEmpty(name, "local"), "limits": limits,
+	}})
 }
 
 // executorFor builds the sandbox for a run rooted at workdir.
