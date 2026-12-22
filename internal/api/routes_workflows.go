@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"strconv"
@@ -44,24 +46,52 @@ type WorkflowInfo struct {
 
 // StartWorkflowRequest is POST /v1/sessions/{id}/workflows.
 type StartWorkflowRequest struct {
-	Workflow    string   `json:"workflow"`
-	Intent      string   `json:"intent"`
-	Goals       []string `json:"goals,omitempty"`
-	SkipClarify bool     `json:"skip_clarify,omitempty"`
+	Workflow    string      `json:"workflow"`
+	Intent      string      `json:"intent"`
+	Goals       []GoalInput `json:"goals,omitempty"`
+	SkipClarify bool        `json:"skip_clarify,omitempty"`
 	// Settings are per-task settings (project_dir, tools, …) phase tasks
 	// use when the session has no task to copy them from.
 	Settings map[string]string `json:"settings,omitempty"`
 }
 
+// GoalCheck is a goal's check as a client gives it (PRD-064). It has no
+// source: a check that comes through the API is the person's.
+type GoalCheck struct {
+	Command        string `json:"command"`
+	TimeoutSeconds *int   `json:"timeout_seconds,omitempty"`
+}
+
+// GoalInput is one goal of a start: a string, or {text, check}.
+type GoalInput struct {
+	Text  string     `json:"text"`
+	Check *GoalCheck `json:"check,omitempty"`
+}
+
+// UnmarshalJSON accepts both forms and refuses unknown fields.
+func (g *GoalInput) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '{' {
+		type plain GoalInput
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		return dec.Decode((*plain)(g))
+	}
+	g.Check = nil
+	return json.Unmarshal(b, &g.Text)
+}
+
 // GoalOp is one person-side goal operation (020 §3, 021 §5).
 type GoalOp struct {
-	// Op is add, edit, move, postpone, skip, delete or bring_forward.
+	// Op is add, edit, move, postpone, skip, delete, bring_forward,
+	// check_set or check_cleared.
 	Op      string
 	GoalID  string
 	Text    string
 	Index   *int // 0-based
 	Reason  string
 	IfMatch int64
+	Check   *GoalCheck // add, check_set
 }
 
 // SetWorkflows installs the workflow-run routes' backend.
@@ -81,6 +111,8 @@ func (s *Server) mountWorkflowRoutes(r chi.Router) {
 	r.Post("/workflow-runs/{run_id}/goals", s.addGoal)
 	r.Patch("/workflow-runs/{run_id}/goals/{goal_id}", s.editGoal)
 	r.Post("/workflow-runs/{run_id}/goals/{goal_id}/{op}", s.goalAction)
+	r.Put("/workflow-runs/{run_id}/goals/{goal_id}/check", s.putGoalCheck)
+	r.Delete("/workflow-runs/{run_id}/goals/{goal_id}/check", s.deleteGoalCheck)
 }
 
 func (s *Server) wf(w http.ResponseWriter, r *http.Request) Workflows {
@@ -335,14 +367,15 @@ func (s *Server) goalWrite(w http.ResponseWriter, r *http.Request, op GoalOp, st
 
 func (s *Server) addGoal(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Text  string `json:"text"`
-		Index *int   `json:"index,omitempty"`
+		Text  string     `json:"text"`
+		Index *int       `json:"index,omitempty"`
+		Check *GoalCheck `json:"check,omitempty"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	s.goalWrite(w, r, GoalOp{Op: "add", Text: body.Text, Index: body.Index}, http.StatusCreated)
+	s.goalWrite(w, r, GoalOp{Op: "add", Text: body.Text, Index: body.Index, Check: body.Check}, http.StatusCreated)
 }
 
 func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
@@ -354,6 +387,20 @@ func (s *Server) editGoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.goalWrite(w, r, GoalOp{Op: "edit", GoalID: pathID(r, "goal_id"), Text: body.Text}, http.StatusOK)
+}
+
+// putGoalCheck sets or replaces a goal's check; deleteGoalCheck removes it.
+func (s *Server) putGoalCheck(w http.ResponseWriter, r *http.Request) {
+	var body GoalCheck
+	if err := decodeJSON(w, r, &body); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	s.goalWrite(w, r, GoalOp{Op: "check_set", GoalID: pathID(r, "goal_id"), Check: &body}, http.StatusOK)
+}
+
+func (s *Server) deleteGoalCheck(w http.ResponseWriter, r *http.Request) {
+	s.goalWrite(w, r, GoalOp{Op: "check_cleared", GoalID: pathID(r, "goal_id")}, http.StatusOK)
 }
 
 func (s *Server) goalAction(w http.ResponseWriter, r *http.Request) {

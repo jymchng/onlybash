@@ -7,6 +7,7 @@
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
+| [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the layer model, invariants or the task state machine. |

@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
 )
 
@@ -48,12 +49,13 @@ func runServer(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	srv, err := server.New(ctx, cfg, server.Options{Version: version})
+	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand()})
 	if err != nil {
 		return err
 	}
 	defer srv.Close()
 	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
+	srv.StartSnapshotMaintenance(ctx, server.SnapshotMaintenanceInterval)
 
 	slog.Info("onlybash server listening",
 		"addr", cfg.APIAddr,
@@ -108,12 +110,13 @@ func runDaemon() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv, err := server.New(ctx, cfg, server.Options{Version: version, LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
+	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
 	if err != nil {
 		return err
 	}
 	defer srv.Close()
 	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
+	srv.StartSnapshotMaintenance(ctx, server.SnapshotMaintenanceInterval)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

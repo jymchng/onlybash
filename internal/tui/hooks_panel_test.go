@@ -1,0 +1,168 @@
+package tui
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
+)
+
+// hookList is a project with n hooks, as the daemon reports it.
+func hookList(t *testing.T, n int) (func() *client.HookList, func() hooks.Status) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	dir := t.TempDir()
+	var cmds []string
+	for i := range n {
+		cmds = append(cmds, fmt.Sprintf(`{"type":"command","command":"echo hook-%d"}`, i+1))
+	}
+	path := filepath.Join(dir, ".onlybash", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[`+strings.Join(cmds, ",")+`]}]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	load := func() *client.HookList {
+		set := hooks.Load(dir, nil)
+		return &client.HookList{Set: *set, Pending: set.PendingCount()}
+	}
+	return load, func() hooks.Status { return load().Sources[0].Status }
+}
+
+func TestHooksPanel(t *testing.T) {
+	load, status := hookList(t, 2)
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.applyHooks(hooksLoadedMsg{startup: true, list: load()})
+	if v := m.View(); !strings.Contains(v, "2 project hooks need approval · /hooks") || m.hooksPanel != nil {
+		t.Fatalf("start-up line:\n%s", v)
+	}
+	m.openHooksSheet()
+	m.applyHooks(hooksLoadedMsg{list: load()})
+	if v := m.View(); !strings.Contains(v, ".onlybash/settings.json   2 hooks · needs approval") {
+		t.Fatalf("list:\n%s", v)
+	}
+	m = pressKeys(t, m, kEnter)
+	for _, w := range []string{"PreToolUse on Bash", "runs: echo hook-1", "runs: echo hook-2", "sha256:", "❯ Back"} {
+		if v := m.View(); !strings.Contains(v, w) {
+			t.Fatalf("page missing %q:\n%s", w, v)
+		}
+	}
+	m = pressKeys(t, m, kEnter) // Back
+	if status() != hooks.StatusUnapproved {
+		t.Fatal("a stray Enter decided")
+	}
+	m = pressKeys(t, m, kEnter, kUp, kEnter)
+	if status() != hooks.StatusDenied {
+		t.Fatalf("after Deny: %s", status())
+	}
+	m.applyHooks(hooksLoadedMsg{list: load()})
+	m = pressKeys(t, m, kEnter, kUp, kUp, kEnter)
+	if status() != hooks.StatusApproved {
+		t.Fatalf("after Approve: %s", status())
+	}
+	m = pressKeys(t, m, kEsc)
+	if m.hooksPanel != nil {
+		t.Fatal("still open")
+	}
+}
+
+// Approve does nothing until every line was on screen.
+func TestHooksPanelShowsEverythingFirst(t *testing.T) {
+	load, status := hookList(t, 30)
+	m := newModel(plainOpts())
+	m.width, m.height = 80, 30
+	m.openHooksSheet()
+	m.applyHooks(hooksLoadedMsg{list: load()})
+	m = pressKeys(t, m, kEnter, kUp, kUp, kEnter)
+	if status() != hooks.StatusUnapproved || !strings.Contains(m.View(), "Read to the end first") {
+		t.Fatalf("approved unseen: %s\n%s", status(), m.View())
+	}
+	seen := m.View()
+	for range 20 {
+		if status() == hooks.StatusApproved {
+			break
+		}
+		m = pressKeys(t, m, kEnter)
+		seen += m.View()
+	}
+	if status() != hooks.StatusApproved || !strings.Contains(seen, "echo hook-30") {
+		t.Fatalf("not approved after reading: %s", status())
+	}
+}
+
+func TestHooksPanelRemote(t *testing.T) {
+	load, _ := hookList(t, 1)
+	o := plainOpts()
+	o.RemoteServer = true
+	m := newModel(o)
+	m.width, m.height = 100, 40
+	m.openHooksSheet()
+	m.applyHooks(hooksLoadedMsg{list: load()})
+	m = pressKeys(t, m, kEnter)
+	if v := m.View(); strings.Contains(v, "Approve") || !strings.Contains(v, "decide there") {
+		t.Fatalf("remote page:\n%s", v)
+	}
+}
+
+func TestHooksStartupErrorsStayQuiet(t *testing.T) {
+	m := newModel(plainOpts())
+	n := len(m.history)
+	m.applyHooks(hooksLoadedMsg{startup: true, err: errors.New("404")}) // an older daemon
+	m.applyHooks(hooksLoadedMsg{startup: true, list: &client.HookList{}})
+	if len(m.history) != n || m.hooksPanel != nil {
+		t.Fatal("the start-up check said something")
+	}
+}
+
+func TestHookEventsInTheConversation(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 40
+	m.posted = []postedMsg{{id: "m1", text: "my password"}}
+	m.applyUserMessage(&core.Event{Type: "user.message", Data: map[string]any{"ids": []any{"m1"}, "texts": []any{"my password"}, "blocked": true, "reason": "secret found"}})
+	m.applyHookEvent(&core.Event{Type: "hook.finished", Data: map[string]any{"event": "Stop", "outcome": "ok", "message": "all good"}})
+	m.applyHookEvent(&core.Event{Type: "hook.finished", Data: map[string]any{"event": "Stop", "outcome": "ok"}})
+	v := m.View()
+	if !strings.Contains(v, "a hook blocked this message: secret found") || strings.Count(v, "Stop hook") != 1 || !strings.Contains(v, "all good") || len(m.posted) != 0 {
+		t.Fatalf("history:\n%s", v)
+	}
+}
+
+// -p: one line on stderr with the count and the command.
+func TestPrintModeNamesWithheldHooks(t *testing.T) {
+	var errOut bytes.Buffer
+	o := plainOpts()
+	o.Err = &errOut
+	var w withheldNote
+	for _, ev := range []core.Event{
+		{Type: "task.started"},
+		{Type: "hooks.withheld", Data: map[string]any{"count": float64(2), "file": ".onlybash/settings.json"}},
+		{Type: "hooks.withheld", Data: map[string]any{"count": float64(1), "file": "~/.onlybash/settings.json"}},
+		{Type: "turn.start"}, {Type: "task.completed"},
+	} {
+		w.see(o, &ev)
+	}
+	if got := errOut.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "3 hooks were not run") || !strings.Contains(got, "onlybash hooks approve") {
+		t.Fatalf("stderr %q", got)
+	}
+}
+
+func TestRequireHooksReachesTheTask(t *testing.T) {
+	o := plainOpts()
+	if _, ok := taskMetadata(o)["require_hooks"]; ok {
+		t.Fatal("set without the flag")
+	}
+	if o.RequireHooks = true; taskMetadata(o)["require_hooks"] != "true" {
+		t.Fatal("not sent")
+	}
+}

@@ -71,6 +71,15 @@ func (e *workflowEvents) onChange(run *core.WorkflowRun, event string) {
 	if len(evs) == 0 {
 		return
 	}
+	e.publish(run, evs)
+}
+
+// onEvent appends an event of the workflow's own (goal.check_started).
+func (e *workflowEvents) onEvent(run *core.WorkflowRun, event string, data map[string]any) {
+	e.publish(run, []goalflow.Event{{Type: event, Data: data}})
+}
+
+func (e *workflowEvents) publish(run *core.WorkflowRun, evs []goalflow.Event) {
 	ctx := context.Background()
 	for _, ev := range evs {
 		ev.Data["workflow_run_id"], ev.Data["workflow"], ev.Data["state"] = run.ID, run.Workflow, string(run.State)
@@ -178,7 +187,16 @@ func (w workflowService) Start(ctx context.Context, sessionID string, req api.St
 	if !active {
 		w.s.modes.ClearCeilingOverride(sessionID)
 	}
-	opts := workflow.StartOptions{SkipClarify: req.SkipClarify, Goals: req.Goals, Settings: req.Settings}
+	opts := workflow.StartOptions{SkipClarify: req.SkipClarify, Settings: req.Settings}
+	for i, g := range req.Goals {
+		opts.Goals = append(opts.Goals, g.Text)
+		if g.Check != nil {
+			if opts.Checks == nil {
+				opts.Checks = map[int]workflow.Check{}
+			}
+			opts.Checks[i] = *goalCheck(g.Check)
+		}
+	}
 	if cfg := w.s.Config; cfg != nil {
 		// Settings goalFlow (PRD-026).
 		gf := cfg.GoalFlow
@@ -192,6 +210,13 @@ func (w workflowService) Start(ctx context.Context, sessionID string, req api.St
 		return nil, api.NewError(http.StatusBadRequest, merr.Code, merr.Msg)
 	}
 	return run, workflowErr(err)
+}
+
+func goalCheck(c *api.GoalCheck) *workflow.Check {
+	if c == nil {
+		return nil
+	}
+	return &workflow.Check{Command: c.Command, TimeoutSeconds: c.TimeoutSeconds}
 }
 
 func (w workflowService) List(ctx context.Context, sessionID string, states []core.WorkflowRunState) ([]*core.WorkflowRun, error) {
@@ -297,9 +322,13 @@ func (w workflowService) GoalOp(ctx context.Context, runID string, op api.GoalOp
 		)
 		switch op.Op {
 		case "add":
-			rcpt, err = f.AddGoal(op.Text, op.Index, &ifMatch)
+			rcpt, err = f.AddGoalWithCheck(op.Text, op.Index, goalCheck(op.Check), &ifMatch)
 		case "edit":
 			rcpt, err = f.EditGoal(op.GoalID, op.Text, &ifMatch)
+		case "check_set":
+			rcpt, err = f.SetCheck(op.GoalID, op.Check.Command, op.Check.TimeoutSeconds, &ifMatch)
+		case "check_cleared":
+			rcpt, err = f.ClearCheck(op.GoalID, &ifMatch)
 		case "move":
 			rcpt, err = f.MoveGoal(op.GoalID, *op.Index, &ifMatch)
 		default:

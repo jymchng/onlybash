@@ -45,9 +45,18 @@ func (s *Settings) Check() []error {
 	oneOf("logLevel", s.LogLevel, false, "debug", "info", "warn", "error")
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
+	if s.Sandbox != nil {
+		errs = append(errs, s.Sandbox.check()...)
+	}
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}
+	for _, n := range s.RepeatCallNotice {
+		if n < 2 {
+			bad("repeatCallNotice", fmt.Sprint(n), "counts of 2 or more, such as [3, 5, 8]")
+		}
+	}
+	errs = append(errs, checkPrices("modelPricing", s.ModelPricing)...)
 	if s.GoalFlow != nil {
 		_, gf := s.ResolveGoalFlow()
 		errs = append(errs, gf...)
@@ -86,6 +95,7 @@ func (s *Settings) Check() []error {
 				oneOf(key+".reasoning.efforts", e, false, "low", "medium", "high", "xhigh", "max")
 			}
 		}
+		errs = append(errs, checkPrices(key+".modelPricing", p.ModelPricing)...)
 		if b := p.BaseURL; b != "" && !strings.HasPrefix(b, "http://") && !strings.HasPrefix(b, "https://") {
 			bad(key+".baseUrl", b, "an http:// or https:// URL")
 		}

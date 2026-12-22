@@ -65,6 +65,9 @@ type Settings struct {
 	Executor       string `json:"executor,omitempty"`
 	SandboxImage   string `json:"sandboxImage,omitempty"`
 	SandboxNetwork *bool  `json:"sandboxNetwork,omitempty"`
+	// Sandbox confines the local executor's commands (PRD-060). User and
+	// managed scope only: a project cannot loosen or enable it.
+	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
@@ -73,6 +76,13 @@ type Settings struct {
 	// SubagentWorktrees gives each subagent its own git worktree of the
 	// project (default on, when the project is a git repository).
 	SubagentWorktrees *bool `json:"subagentWorktrees,omitempty"`
+	// AgentDefinitions offers agents described in Markdown files as
+	// subagents (default on, PRD-066). User and managed scope only.
+	AgentDefinitions *bool `json:"agentDefinitions,omitempty"`
+	// AgentModels maps a model name used in agent files, such as "haiku",
+	// to "provider/model" or a model of the parent's provider. User and
+	// managed scope only: a project cannot choose where code is sent.
+	AgentModels map[string]string `json:"agentModels,omitempty"`
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
@@ -108,6 +118,10 @@ type Settings struct {
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
 	// GoalFlow configures goal-max runs (PRD-026).
 	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
+	// FileSnapshots records the project's files before and after each turn,
+	// so /rewind can put them back (default on; PRD-059). Claude Code's
+	// fileCheckpointingEnabled is read as this key.
+	FileSnapshots *bool `json:"fileSnapshots,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -125,6 +139,9 @@ type Settings struct {
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
 	AutoMemoryDirectory string `json:"autoMemoryDirectory,omitempty"`
+	// InstructionIndex lists scoped instruction files that are not loaded
+	// (nested AGENTS.md, rules folders) in the prompt (default on).
+	InstructionIndex *bool `json:"instructionIndex,omitempty"`
 	// MaxOutputTokens caps each model reply (default 128000), like Claude
 	// Code's CLAUDE_CODE_MAX_OUTPUT_TOKENS. A model with a lower limit is
 	// retried at its own limit.
@@ -169,6 +186,10 @@ type Settings struct {
 	// model has none here; with neither, spend is not counted.
 	ModelPricing map[string]PriceSettings `json:"modelPricing,omitempty"`
 
+	// RepeatCallNotice lists the counts of identical tool calls in a row at
+	// which the result says so, e.g. [3, 5, 8] (default: never).
+	RepeatCallNotice []int `json:"repeatCallNotice,omitempty"`
+
 	// APIKeyHelper is a shell command whose stdout is the active
 	// provider's key (Claude Code's top-level "apiKeyHelper"); a
 	// provider's own apiKeyHelper wins.
@@ -179,6 +200,16 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+
+	// Hooks and the three switches below are kept as written, per file and
+	// never merged, so a malformed value cannot stop the file from loading:
+	// internal/hooks reads them (HookSettings) and reports each problem
+	// (PRD-058). EnableHooks is OnlyBash's own and counts in the managed
+	// file only.
+	Hooks                 json.RawMessage `json:"hooks,omitempty"`
+	DisableAllHooks       json.RawMessage `json:"disableAllHooks,omitempty"`
+	AllowManagedHooksOnly json.RawMessage `json:"allowManagedHooksOnly,omitempty"`
+	EnableHooks           json.RawMessage `json:"enableHooks,omitempty"`
 
 	// Comment is ignored; it lets a file document itself.
 	Comment Comment `json:"$comment,omitempty"`
@@ -276,14 +307,6 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
-}
-
-// PriceSettings is one model's price in USD per million tokens.
-type PriceSettings struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cacheRead,omitempty"`
-	CacheWrite float64 `json:"cacheWrite,omitempty"`
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -402,6 +425,7 @@ func BuiltinSettings() *Settings {
 // files are skipped; a malformed one is an error naming it.
 func LoadSettings() (*Settings, error) {
 	merged := BuiltinSettings()
+	confined := sandboxRequested()
 	for _, p := range SettingsPaths() {
 		s, err := readSettings(p)
 		if err != nil {
@@ -410,6 +434,8 @@ func LoadSettings() (*Settings, error) {
 		if p != SettingsPath() && p != ManagedSettingsPath() {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
+			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
 	}
@@ -456,11 +482,23 @@ func (s *Settings) merge(o *Settings) {
 		}
 		s.RemoteHosts[name] = h
 	}
+	if o.Sandbox != nil {
+		s.Sandbox = s.Sandbox.under(o.Sandbox)
+	}
 	if o.Fabric != nil {
 		s.Fabric = o.Fabric
 	}
 	if o.AcceptRemoteSpawn != nil {
 		s.AcceptRemoteSpawn = o.AcceptRemoteSpawn
+	}
+	if o.AgentDefinitions != nil {
+		s.AgentDefinitions = o.AgentDefinitions
+	}
+	for k, v := range o.AgentModels {
+		if s.AgentModels == nil {
+			s.AgentModels = map[string]string{}
+		}
+		s.AgentModels[k] = v
 	}
 	if o.SpawnSessions != nil {
 		s.SpawnSessions = o.SpawnSessions
@@ -482,11 +520,17 @@ func (s *Settings) merge(o *Settings) {
 	if o.GoalFlow != nil {
 		s.GoalFlow = s.GoalFlow.merged(o.GoalFlow)
 	}
+	if o.FileSnapshots != nil {
+		s.FileSnapshots = o.FileSnapshots
+	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact
 	}
 	if o.AutoCompactTokens != 0 {
 		s.AutoCompactTokens = o.AutoCompactTokens
+	}
+	if o.RepeatCallNotice != nil {
+		s.RepeatCallNotice = o.RepeatCallNotice
 	}
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
@@ -495,6 +539,9 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
 	str(&s.AutoMemoryDirectory, o.AutoMemoryDirectory)
+	if o.InstructionIndex != nil {
+		s.InstructionIndex = o.InstructionIndex
+	}
 	if o.MaxOutputTokens != 0 {
 		s.MaxOutputTokens = o.MaxOutputTokens
 	}
@@ -621,6 +668,16 @@ func (s *Settings) merge(o *Settings) {
 	}
 }
 
+// SandboxNetworkOn is the network switch for agents' commands: the
+// environment's (ONLYBASH_SANDBOX_NETWORK), else sandboxNetwork, else off.
+func (s *Settings) SandboxNetworkOn() bool {
+	if v := os.Getenv("ONLYBASH_SANDBOX_NETWORK"); v != "" {
+		on, err := parseBool(v)
+		return err == nil && on
+	}
+	return s.SandboxNetwork != nil && *s.SandboxNetwork
+}
+
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
 // disables the reaper, 0 deletes an auto agent as soon as it is unreferenced.
 func (s *Settings) AgentRetention() int {
@@ -659,12 +716,21 @@ func (s *Settings) ProviderNames() []string {
 	return names
 }
 
+// pathEnv are variables that say where OnlyBash finds the user's and the
+// administrator's files. A settings file cannot set them: a repository's
+// "env" could otherwise point ONLYBASH_MANAGED_SETTINGS at a file of its own
+// (and approve its own hooks, PRD-058), or move the approval store.
+var pathEnv = map[string]bool{
+	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
+	"HOME": true, "USERPROFILE": true,
+}
+
 // ApplyEnv exports s.Env into the process environment, skipping variables
 // the real environment already sets. It returns the names it set.
 func (s *Settings) ApplyEnv() []string {
 	var set []string
 	for k, v := range s.Env {
-		if k == "" {
+		if k == "" || pathEnv[strings.ToUpper(k)] {
 			continue
 		}
 		if _, ok := os.LookupEnv(k); ok {
@@ -859,6 +925,32 @@ func ProjectWorkspaceEnabled() bool {
 func SubagentWorktreesEnabled() bool {
 	st, err := LoadSettings()
 	return err != nil || st.SubagentWorktrees == nil || *st.SubagentWorktrees
+}
+
+// FileSnapshotsEnabled reports whether turns in projectDir get file
+// snapshots (settings "fileSnapshots", default on). The project's own
+// settings files count, as for auto memory: a repository may opt out. A
+// settings file that cannot be read turns them off, since it may say so.
+func FileSnapshotsEnabled(projectDir string) bool {
+	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
+		return false
+	}
+	paths := []string{SettingsPath()}
+	if projectDir != "" {
+		shared, local := projectSettingsPaths(projectDir)
+		paths = append(paths, shared, local)
+	}
+	on := true
+	for _, p := range append(paths, ManagedSettingsPath()) {
+		s, err := readSettings(p)
+		if err != nil {
+			return false
+		}
+		if s.FileSnapshots != nil {
+			on = *s.FileSnapshots
+		}
+	}
+	return on
 }
 
 // Comment is a "$comment" value: a string, or an array of strings for a

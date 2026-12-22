@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/frontmatter"
 )
 
 // Skills and commands from plugins. They are named "plugin:name", their
@@ -33,7 +35,7 @@ type PluginSkill struct {
 
 // FromPlugin builds the skill for a plugin's SKILL.md or command file.
 func FromPlugin(p PluginSkill) Skill {
-	meta, body, err := split(p.Doc)
+	meta, body, err := frontmatter.Split(p.Doc)
 	if err != nil { // no frontmatter: the whole file is the prompt
 		meta, body = map[string]string{}, p.Doc
 	}
@@ -91,7 +93,7 @@ func (s Skill) pluginBody() (string, error) {
 			return "", err
 		}
 		body = string(data)
-		if _, b, err := split(body); err == nil {
+		if _, b, err := frontmatter.Split(body); err == nil {
 			body = b
 		}
 	}

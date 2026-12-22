@@ -1,0 +1,273 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+)
+
+// agentDefinitionKey is the task metadata naming the agent definition a run,
+// or the subagent it descends from, was started with (PRD-066).
+const agentDefinitionKey = "agent_definition"
+
+// agentDefs reads the agent definition files that apply to a task: those of
+// its settings folder, limited to its setting_sources; none with --bare.
+func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
+	x := e.srv.ext
+	if x == nil || task == nil || task.Metadata["bare"] == "true" {
+		return agentdefs.Set{}
+	}
+	return x.agentDefs(settingsDir(task), task.Metadata["setting_sources"])
+}
+
+// agentDefs discovers the definitions for a project folder. extra adds
+// folders after the person's and the project's, each with its own name
+// prefix (for plugins, PRD-069).
+func (x *extensions) agentDefs(dir, sources string, extra ...agentdefs.Root) agentdefs.Set {
+	if !x.localProjects {
+		return agentdefs.Set{}
+	}
+	st, err := config.LoadSettings()
+	if err != nil {
+		// The switch cannot be read: stay on the safe side of it.
+		slog.Warn("agent definitions are off: settings cannot be read", "err", err)
+		return agentdefs.Set{}
+	}
+	if st.AgentDefinitions != nil && !*st.AgentDefinitions {
+		return agentdefs.Set{}
+	}
+	home, _ := os.UserHomeDir()
+	var roots []agentdefs.Root
+	for _, r := range append(agentdefs.Roots(config.Home(), home, x.projectDir(dir)), extra...) {
+		if sources == "" || r.Scope == agentdefs.ScopePlugin || slices.ContainsFunc(strings.Split(sources, ","),
+			func(s string) bool { return strings.TrimSpace(s) == string(r.Scope) }) {
+			roots = append(roots, r)
+		}
+	}
+	return agentdefs.Discover(roots)
+}
+
+// AgentDefinitions implements api.Extensions.
+func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.AgentDefinitionList {
+	set := x.agentDefs(rawDir, "")
+	out := api.AgentDefinitionList{Definitions: set.Definitions}
+	if out.Definitions == nil {
+		out.Definitions = []agentdefs.Definition{}
+	}
+	for _, p := range set.Problems {
+		out.Problems = append(out.Problems, p.String())
+	}
+	return out
+}
+
+// childDefinition is what a definition does to one child, beyond its agent
+// record. Every part of it only takes something away.
+type childDefinition struct {
+	name       string
+	tools      string // a line for agent_tools; "" adds none
+	disallowed []string
+	ceiling    core.PermissionMode // "" adds none
+	effort     string
+	isolation  string
+	warnings   []string
+}
+
+// define applies a definition to a new child's record and works out its
+// restrictions.
+func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parentModel string) (*childDefinition, error) {
+	def := &childDefinition{
+		name: file.Name, disallowed: file.DisallowedTools, effort: file.Effort,
+		isolation: file.Isolation, warnings: slices.Clone(file.Warnings),
+	}
+	tools, readOnly, warnings, err := agentTools(file, d.exec.engineOpts.FileTools)
+	if err != nil {
+		return nil, fmt.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
+	}
+	def.tools = strings.Join(tools, ",")
+	def.warnings = append(def.warnings, warnings...)
+	want := file.PermissionMode
+	if readOnly {
+		want = core.PermPlan
+	}
+	if want != "" {
+		def.ceiling = narrowMode(d.parentMode(), want, d.parent.Execution.ApprovalPolicy)
+	}
+
+	var warning string
+	child.Model, child.Provider, warning = d.definitionModel(file, parentModel, child.Provider)
+	if warning != "" {
+		def.warnings = append(def.warnings, warning)
+	}
+	child.Name = file.Name
+	child.Description = file.Description
+	child.SystemPrompt = file.Prompt
+	child.Labels["definition"] = file.Name
+	child.Labels["definition_source"] = file.Path
+	for _, w := range def.warnings {
+		slog.Warn("agent definition", "name", file.Name, "path", file.Path, "warning", w)
+	}
+	return def, nil
+}
+
+// restrict adds the definition's restrictions to those the child inherited.
+func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionConfig) {
+	addLine := func(key, line string) {
+		if have := meta[key]; have != "" {
+			line = have + "\n" + line
+		}
+		meta[key] = line
+	}
+	meta[agentDefinitionKey] = c.name
+	if c.tools != "" {
+		addLine(runtime.AgentToolsKey, c.tools)
+	}
+	for _, r := range c.disallowed {
+		addLine("disallowed_tools", r)
+	}
+	if c.ceiling != "" {
+		meta[metaModeCeiling] = string(c.ceiling)
+		exec.PermissionMode = c.ceiling
+	}
+	if c.effort != "" {
+		meta["effort"] = c.effort
+	}
+}
+
+// parentMode is the permission mode in force for the parent now, its ceiling
+// included.
+func (d *delegator) parentMode() core.PermissionMode {
+	return runPermissionMode(d.exec, d.parent, &core.Session{ID: d.parent.SessionID})
+}
+
+// narrowMode is the parent's mode or the one an agent file asks for,
+// whichever allows less.
+func narrowMode(parent, want core.PermissionMode, policy string) core.PermissionMode {
+	switch {
+	case parent == core.PermPlan || want == core.PermPlan:
+		return core.PermPlan
+	case parent == core.PermDontAsk || want == core.PermDontAsk:
+		// dontAsk refuses what every mode but plan would ask about or run;
+		// core's order, made for phases, places it above auto.
+		return core.PermDontAsk
+	case policy == core.ApprovalAlways && want == core.PermAcceptEdits:
+		want = core.PermManual // acceptEdits would skip the approval of edits
+	}
+	return core.NarrowPermissionMode(parent, want)
+}
+
+// agentTools turns a definition's tool list into the tools to offer. Without
+// file tools, which OnlyBash leaves out by default, an agent that may only
+// read gets bash limited to read-only commands (readOnly).
+func agentTools(def *agentdefs.Definition, fileTools bool) (tools []string, readOnly bool, warnings []string, err error) {
+	if !fileTools && !readOnlyDefinition(def) {
+		var edits []string
+		for _, r := range def.DisallowedTools {
+			if name, _, _ := strings.Cut(r, "("); name == "edit" || name == "write" || name == "read" {
+				edits = append(edits, r)
+			}
+		}
+		if len(edits) > 0 {
+			warnings = append(warnings, fmt.Sprintf("disallowedTools %s does not limit bash commands; use permissionMode: plan for a read-only agent", strings.Join(edits, ", ")))
+		}
+	}
+	if len(def.Tools) == 0 {
+		return nil, false, warnings, nil
+	}
+	has := func(names ...string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return slices.Contains(def.Tools, n) })
+	}
+	var unknown []string
+	known := false
+	for _, n := range def.Tools {
+		switch {
+		case n == "grep" || n == "glob" || n == "ls":
+			known = true // done with bash
+			continue
+		case runtime.IsBuiltinTool(n) || strings.HasPrefix(n, "mcp__"):
+			known = true
+		default:
+			unknown = append(unknown, n)
+		}
+		tools = append(tools, n)
+	}
+	switch {
+	case !known:
+		return nil, false, nil, fmt.Errorf("none of its tools exist here: %s", strings.Join(unknown, ", "))
+	case has("bash"):
+	case has("edit", "write") && !fileTools:
+		return nil, false, nil, errors.New("its tools include Edit or Write but not Bash, and files are edited with bash here: add Bash to tools")
+	case !has("edit", "write") && (has("grep", "glob", "ls") || has("read") && !fileTools):
+		tools, readOnly = append(tools, "bash"), true
+	}
+	if len(unknown) > 0 {
+		warnings = append(warnings, "unknown tools: "+strings.Join(unknown, ", "))
+	}
+	return tools, readOnly, warnings, nil
+}
+
+// readOnlyDefinition reports whether the definition cannot run commands that
+// change something anyway.
+func readOnlyDefinition(def *agentdefs.Definition) bool {
+	if def.PermissionMode == core.PermPlan {
+		return true
+	}
+	return len(def.Tools) > 0 && !slices.Contains(def.Tools, "bash")
+}
+
+// definitionModel is the model a defined child runs on: the file's, else
+// ONLYBASH_SUBAGENT_MODEL, else the parent's. Only a person's own file or
+// their agentModels setting may choose another provider: a repository must
+// not decide where code is sent.
+func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
+	next := subagentModel(parentModel)
+	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser
+	if want == "" || strings.EqualFold(want, "inherit") {
+		return next, provider, ""
+	}
+	skip := func(why string) (string, string, string) {
+		return next, provider, fmt.Sprintf("model %q %s; using %s", def.Model, why, firstNonEmpty(next, "the default model"))
+	}
+	cfg := d.exec.srv.Config
+	if cfg == nil {
+		return skip("cannot be looked up")
+	}
+	st, err := config.LoadSettings()
+	if err != nil {
+		return skip("cannot be looked up: " + err.Error())
+	}
+	mapped := false
+	if to := strings.TrimSpace(st.AgentModels[want]); to != "" {
+		want, trusted, mapped = to, true, true
+	}
+	name, rest, _ := strings.Cut(want, "/")
+	key, _, isProvider := cfg.LookupProvider(name)
+	isProvider = isProvider && rest != ""
+	parentKey, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
+	model, prov = want, provider
+	switch {
+	case isProvider && key == parentKey:
+		model = rest
+	case isProvider && !trusted:
+		return skip("names a provider other than the parent's, which only your own agent files may do")
+	case isProvider && !cfg.Configured(key):
+		return skip("names a provider that is not configured")
+	case isProvider:
+		model, prov = rest, key
+	case !mapped:
+		return skip("is not provider/model and has no entry in the setting agentModels")
+	}
+	if len(allowedModels(st.AvailableModels, []string{model})) == 0 {
+		return skip("is not in availableModels")
+	}
+	return model, prov, ""
+}

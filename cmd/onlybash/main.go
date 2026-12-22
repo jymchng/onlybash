@@ -6,6 +6,8 @@ package main
 import (
 	"fmt"
 	"os"
+
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // Build metadata, injected via -ldflags.
@@ -16,6 +18,10 @@ var (
 )
 
 func main() {
+	// Before anything else: this process is about to confine itself.
+	if len(os.Args) > 1 && os.Args[1] == sandbox.HelperArg {
+		os.Exit(sandbox.RunHelper(os.Args[2:]))
+	}
 	os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
 }
 

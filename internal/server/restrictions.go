@@ -10,7 +10,7 @@ import (
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them.
 var restrictionKeys = []string{"disallowed_tools", "tools", "bare", "disable_skills",
-	"setting_sources", "mcp_config", "strict_mcp_config"}
+	"setting_sources", "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey}
 
 // inheritRestrictions copies a run's restrictions onto a task that acts for
 // it, so spawning a subagent or sending a message is not a way around them.

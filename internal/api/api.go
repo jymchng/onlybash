@@ -57,6 +57,8 @@ type Server struct {
 	consuming func(sessionID string) bool
 	// workflows serves the workflow-run routes (PRD-024). Optional.
 	workflows Workflows
+	// rewinder serves the rewind routes (PRD-059). Optional.
+	rewinder Rewinder
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl

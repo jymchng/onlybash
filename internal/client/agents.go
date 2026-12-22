@@ -5,7 +5,9 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -511,6 +513,9 @@ type CompactResult struct {
 	TokensAfter  int    `json:"tokens_after"`
 	Entries      int    `json:"entries_before"`
 	Summary      string `json:"summary"`
+	Tokens       int64  `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
 // CompactSession summarises a session's transcript in place, so the next
@@ -530,6 +535,12 @@ type SkillList struct {
 	Problems []string       `json:"problems,omitempty"`
 }
 
+// HookList is the GET /v1/hooks response.
+type HookList struct {
+	hooks.Set
+	Pending int `json:"pending"`
+}
+
 // MCPList is the GET /v1/mcp response.
 type MCPList struct {
 	Servers []mcp.Status `json:"servers"`
@@ -541,6 +552,32 @@ type MCPList struct {
 func (c *Client) ListSkills(ctx context.Context, projectDir string) (*SkillList, error) {
 	var out SkillList
 	if err := c.do(ctx, "GET", "/v1/skills?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AgentDefinitionList is the GET /v1/agent-definitions response.
+type AgentDefinitionList struct {
+	Definitions []agentdefs.Definition `json:"definitions"`
+	Problems    []string               `json:"problems,omitempty"`
+}
+
+// ListAgentDefinitions returns the agents defined in files for projectDir.
+func (c *Client) ListAgentDefinitions(ctx context.Context, projectDir string) (*AgentDefinitionList, error) {
+	var out AgentDefinitionList
+	if err := c.do(ctx, "GET", "/v1/agent-definitions?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListHooks returns the command hooks configured for projectDir and what was
+// decided about each. It changes nothing: approving is done on the daemon's
+// machine.
+func (c *Client) ListHooks(ctx context.Context, projectDir string) (*HookList, error) {
+	var out HookList
+	if err := c.do(ctx, "GET", "/v1/hooks?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

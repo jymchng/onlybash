@@ -1,6 +1,6 @@
 # PRD-062: Tell the model about tool calls a crash interrupted
 
-Status: proposed · Wave: 2 · Depends on: — · Enables: 063
+Status: implemented · Wave: 2 · Depends on: — · Enables: 063
 
 Research: [Agnes Code](../../research/agnes-code/README.md) (§3.3, candidates 2
 and 5), [DeepSeek harness](../../research/deepseek-harness/README.md)
@@ -205,3 +205,33 @@ One PR. Document the notice in `docs/OPERATIONS.md` and the print-mode field in
 `docs/reference.md`; add both to `CHANGELOG.md`.
 
 **Later:** a subagent's inner calls; shells lost with a restart (with 065).
+
+## Implementation notes
+
+Shipped as designed: `internal/server/interrupted.go`, the optional
+`store.SessionEventStore`, the shell report (`internal/tui/print_shells.go`)
+and the `forgetSession` fix. Differences and additions:
+
+- **What ends the walk.** A terminal event alone is not proof that a run
+  stopped by itself. A cancel request for a dead task records a
+  `task.cancelled` without data, and a turn that fails before it begins (no
+  provider) records `task.failed`; neither stops the search. A crashed run
+  that had compacted does: it was told about earlier crashes, and the summary
+  replaced those notices.
+- **Which calls are lost.** Some providers use a call id again, so an id counts
+  as known only if the transcript recorded it after its previous use began.
+  Calls before the last known one are not lost: they were pruned.
+- **`/compact`** runs the same check first, while the transcript still has its
+  calls. The notice waits in memory for the next turn.
+- The limit of 10 calls is per crashed run; each run has its own notice,
+  because its task id marks it as told.
+- On Postgres, tasks that have not ended are skipped unless they are the one
+  being run, as another server may be running them. `POST
+  /v1/tasks/{id}/resume` of a `RUNNING` task is refused by the state machine
+  (`RUNNING` to `RUNNING`) and fails the task; the notice then appears in the
+  next turn. That behaviour is older than this PRD and unchanged.
+- With `--no-session-persistence` print mode reports no shells, since the
+  daemon is stopping them.
+
+Not done: the shell report for `-p --goal-max`, and the hand check with a real
+model.

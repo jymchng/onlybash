@@ -1,0 +1,245 @@
+package server
+
+// File snapshots around top-level turns, and rewinding to one (PRD-059).
+// internal/snapshot does the work; this file decides when, and joins it to
+// the session's transcript.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/snapshot"
+	"github.com/jymchng/onlybash/internal/store"
+)
+
+// SnapshotMaintenanceInterval is how often an idle server tidies its
+// snapshot stores.
+const SnapshotMaintenanceInterval = 10 * time.Minute
+
+const snapshotsOff = `file snapshots are turned off (settings "fileSnapshots")`
+
+// newSnapshots builds the manager over the data directory.
+func (s *Server) newSnapshots() (*snapshot.Manager, error) {
+	dir := s.Config.DataDir
+	if dir == "" {
+		dir = ".onlybash"
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, fmt.Errorf("snapshots: %w", err)
+	}
+	return snapshot.New(abs, snapshot.DefaultLimits(), s.Logger), nil
+}
+
+// StartSnapshotMaintenance tidies the snapshot stores every interval while
+// nothing runs, until ctx ends.
+func (s *Server) StartSnapshotMaintenance(ctx context.Context, interval time.Duration) {
+	idle := func() bool { return s.executor.Active() == 0 && config.FileSnapshotsEnabled("") }
+	go func() {
+		t := time.NewTicker(interval)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if idle() {
+					s.snapshots.Maintain(ctx, idle)
+				}
+			}
+		}
+	}()
+}
+
+// beginSnapshot records the project's files before a top-level turn, and
+// for any other run only that it is working there. Nil when there is
+// nothing to end.
+func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *core.Session, depth int) *snapshot.Turn {
+	dir := projectWorkdir(task)
+	if dir == "" || !config.FileSnapshotsEnabled(dir) {
+		return nil
+	}
+	// A session that is forgotten at its end has nothing to rewind.
+	top := depth == 0 && task.Metadata["no_session_persistence"] != "true"
+	return e.srv.snapshots.Begin(ctx, session.ID, task.ID, dir, top)
+}
+
+// rewinder serves GET and POST /v1/sessions/{id}/rewind.
+type rewinder struct{ srv *Server }
+
+func (r *rewinder) ForgetSession(ctx context.Context, sessionID string) {
+	r.srv.snapshots.Forget(ctx, sessionID)
+}
+
+func (r *rewinder) transcript(sessionID string) (*runtime.Transcript, error) {
+	root, err := r.srv.DataDir()
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(root, "sessions", sessionID, "memory", "transcript.json")
+	tr := runtime.NewTranscript(path)
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return tr, nil
+	}
+	return tr, tr.Load()
+}
+
+func isPrompt(e runtime.TranscriptEntry) bool {
+	return e.Role == model.RoleUser && strings.TrimSpace(e.Content) != ""
+}
+
+// filesOff says why files are not snapshotted for a session, or "".
+func (r *rewinder) filesOff(ctx context.Context, session *core.Session, turns *snapshot.Turns) string {
+	if session.Remote != nil {
+		return "the session runs on another machine"
+	}
+	dir := turns.Project()
+	if dir == "" {
+		tasks, err := r.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Descending: true, Limit: 1})
+		if err == nil && len(tasks) > 0 {
+			dir = projectWorkdir(tasks[0])
+		}
+	}
+	if !config.FileSnapshotsEnabled(dir) {
+		return snapshotsOff
+	}
+	return r.srv.snapshots.Unsupported(dir)
+}
+
+func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.RewindInfo, error) {
+	session, err := r.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	turns, err := r.srv.snapshots.Turns(sessionID)
+	if err != nil {
+		return nil, err
+	}
+	tr, err := r.transcript(sessionID)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.RewindInfo{Prompts: []api.RewindPrompt{}, FilesOff: r.filesOff(ctx, session, turns)}
+	out.CanUndo = turns.CanUndo && out.FilesOff == ""
+	for _, e := range tr.Entries() {
+		if !isPrompt(e) {
+			continue
+		}
+		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(e.Content, 200)}
+		if e.TaskID == "" {
+			p.Reason = "the prompt was sent during a turn, or before file snapshots, /branch or /compact"
+		} else {
+			var cerr error
+			p.Files, p.Insertions, p.Deletions, cerr = turns.Changes(e.TaskID)
+			if cerr != nil {
+				p.Reason = cerr.Error()
+			}
+		}
+		if out.FilesOff != "" {
+			p.Reason = out.FilesOff
+		}
+		p.CanRestoreFiles = p.Reason == ""
+		out.Prompts = append(out.Prompts, p)
+	}
+	return out, nil
+}
+
+func clipRunes(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
+}
+
+func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindRequest) (*api.RewindResult, error) {
+	session, err := r.srv.Store.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := r.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tasks {
+		if !t.State.Terminal() {
+			return nil, snapshot.ErrSessionBusy
+		}
+	}
+	out := &api.RewindResult{Scope: req.Scope, Conversation: api.ConversationUnchanged}
+	// cut drops the prompt and everything after it from the conversation.
+	cut := func() error {
+		tr, err := r.transcript(sessionID)
+		if err != nil {
+			return err
+		}
+		entries := tr.Entries()
+		at := -1
+		for i, e := range entries {
+			if isPrompt(e) && e.TaskID == req.TaskID {
+				at = i
+				break
+			}
+		}
+		switch {
+		case at < 0:
+			return fmt.Errorf("prompt of task %s: %w", req.TaskID, store.ErrNotFound)
+		case at == 0:
+			out.Conversation = api.ConversationNewSession
+			return nil
+		}
+		out.Conversation = api.ConversationCut
+		if req.DryRun {
+			return nil
+		}
+		return tr.Replace(entries[:at])
+	}
+	if req.Scope == api.RewindConversation {
+		return out, cut()
+	}
+
+	turns, err := r.srv.snapshots.Turns(sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if off := r.filesOff(ctx, session, turns); off != "" {
+		return nil, &snapshot.UnavailableError{Reason: off}
+	}
+	if req.Scope == api.RewindBoth {
+		// Know that the conversation can follow before a file is touched.
+		dry := req.DryRun
+		req.DryRun = true
+		err := cut()
+		req.DryRun = dry
+		if err != nil {
+			return nil, err
+		}
+	}
+	sreq := snapshot.Request{Session: sessionID, TaskID: req.TaskID, Undo: req.Undo, DryRun: req.DryRun,
+		OnConflict: req.OnConflict, ExpectedTree: req.ExpectedTree}
+	if req.Scope == api.RewindBoth && !req.DryRun {
+		out.Conversation = api.ConversationUnchanged
+		sreq.Then = func(res *snapshot.Result) error {
+			if len(res.Failed) > 0 {
+				return nil // keep the conversation, so the rest can be tried again
+			}
+			if err := cut(); err != nil {
+				out.Conversation, out.ConversationError = api.ConversationUnchanged, err.Error()
+			}
+			return nil
+		}
+	}
+	out.Files, err = r.srv.snapshots.Restore(ctx, sreq)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}

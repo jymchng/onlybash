@@ -75,6 +75,9 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			if err != nil {
 				return errorResult("cannot read %q: %v", args.Path, err)
 			}
+			if err := checkHostFile(cfg, abs, false); err != nil {
+				return errorResult("cannot read %q: %v", args.Path, err)
+			}
 			if r := e.permitRead(ctx, cfg, abs); r != nil {
 				return *r
 			}
@@ -88,7 +91,7 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			if info.IsDir() {
 				return errorResult("%q is a directory; list it with bash", args.Path)
 			}
-			data, err := os.ReadFile(abs)
+			data, err := readHostFile(cfg, abs)
 			if err != nil {
 				return errorResult("cannot read %q: %v", args.Path, err)
 			}
@@ -164,13 +167,13 @@ func (e *EngineImpl) writeTool(cfg *Config, ws *Workspace) tool {
 			if err != nil {
 				return errorResult("cannot write %q: %v", args.Path, err)
 			}
+			if err := checkHostFile(cfg, abs, true); err != nil {
+				return errorResult("cannot write %q: %v", args.Path, err)
+			}
 			if r := e.permit(ctx, cfg, permEdit, "write", args.Path, false); r != nil {
 				return *r
 			}
-			if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-				return errorResult("cannot create parent directories for %q: %v", args.Path, err)
-			}
-			if err := os.WriteFile(abs, []byte(args.Content), 0o644); err != nil {
+			if err := writeHostFile(cfg, abs, []byte(args.Content)); err != nil {
 				return errorResult("cannot write %q: %v", args.Path, err)
 			}
 			return toolResult{Data: map[string]any{
@@ -216,10 +219,13 @@ func (e *EngineImpl) editTool(cfg *Config, ws *Workspace) tool {
 			if err != nil {
 				return errorResult("cannot edit %q: %v", args.Path, err)
 			}
+			if err := checkHostFile(cfg, abs, true); err != nil {
+				return errorResult("cannot edit %q: %v", args.Path, err)
+			}
 			if r := e.permit(ctx, cfg, permEdit, "edit", args.Path, false); r != nil {
 				return *r
 			}
-			data, err := os.ReadFile(abs)
+			data, err := readHostFile(cfg, abs)
 			if err != nil {
 				if errors.Is(err, os.ErrNotExist) {
 					return errorResult("file %q does not exist", args.Path)
@@ -241,7 +247,7 @@ func (e *EngineImpl) editTool(cfg *Config, ws *Workspace) tool {
 				text = strings.Replace(text, args.OldString, args.NewString, 1)
 				replaced = 1
 			}
-			if err := os.WriteFile(abs, []byte(text), 0o644); err != nil {
+			if err := writeHostFile(cfg, abs, []byte(text)); err != nil {
 				return errorResult("cannot write %q: %v", args.Path, err)
 			}
 			return toolResult{Data: map[string]any{

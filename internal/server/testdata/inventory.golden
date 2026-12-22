@@ -3,13 +3,16 @@ DELETE /v1/agents/{agent_id}
 DELETE /v1/remote/hosts/{host}/*
 DELETE /v1/sessions/{session_id}
 DELETE /v1/sessions/{session_id}/goal
+DELETE /v1/workflow-runs/{run_id}/goals/{goal_id}/check
 GET /healthz
+GET /v1/agent-definitions
 GET /v1/agents
 GET /v1/agents/{agent_id}
 GET /v1/approvals
 GET /v1/artifacts/{artifact_id}
 GET /v1/events/stream
 GET /v1/fabric/sessions
+GET /v1/hooks
 GET /v1/mcp
 GET /v1/models
 GET /v1/remote/hosts
@@ -18,6 +21,7 @@ GET /v1/runtime/info
 GET /v1/sessions
 GET /v1/sessions/{session_id}
 GET /v1/sessions/{session_id}/checkpoints
+GET /v1/sessions/{session_id}/rewind
 GET /v1/sessions/{session_id}/shells
 GET /v1/sessions/{session_id}/transcript
 GET /v1/sessions/{session_id}/workflows
@@ -59,6 +63,7 @@ POST /v1/sessions/{session_id}/goal/check
 POST /v1/sessions/{session_id}/heartbeat
 POST /v1/sessions/{session_id}/messages
 POST /v1/sessions/{session_id}/pause
+POST /v1/sessions/{session_id}/rewind
 POST /v1/sessions/{session_id}/workflows
 POST /v1/shells/{shell_id}/kill
 POST /v1/tasks/{task_id}/background
@@ -72,5 +77,6 @@ POST /v1/workflow-runs/{run_id}/resume
 PUT /v1/remote/hosts/{host}/*
 PUT /v1/sessions/{session_id}/goal
 PUT /v1/sessions/{session_id}/transcript
+PUT /v1/workflow-runs/{run_id}/goals/{goal_id}/check
 QUERY /v1/remote/hosts/{host}/*
 TRACE /v1/remote/hosts/{host}/*

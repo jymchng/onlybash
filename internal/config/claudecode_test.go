@@ -44,7 +44,7 @@ func TestClaudeCodeSettingsFileLoads(t *testing.T) {
 		t.Fatalf("theme %q statusLine %+v", st.Theme, st.StatusLine)
 	}
 	ign := IgnoredKeys()[filepath.Join(home, "settings.json")]
-	if strings.Join(ign, ",") != "cleanupPeriodDays,hooks,includeCoAuthoredBy" {
+	if strings.Join(ign, ",") != "cleanupPeriodDays,includeCoAuthoredBy" {
 		t.Fatalf("ignored = %v", ign)
 	}
 	// A typo is still an error.

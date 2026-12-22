@@ -376,7 +376,7 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			call.ID = tc.ID
 			call.Type = "function"
 			call.Function.Name = tc.Name
-			call.Function.Arguments = tc.Arguments
+			call.Function.Arguments = objectArguments(tc.Arguments)
 			msg.ToolCalls = append(msg.ToolCalls, call)
 		}
 		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
@@ -409,7 +409,10 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		})
 	}
 	stop := choice.FinishReason
-	if len(msg.ToolCalls) > 0 {
+	switch {
+	case stop == "length", stop == StopMaxTokens:
+		stop = StopMaxTokens
+	case len(msg.ToolCalls) > 0:
 		stop = "tool_use"
 	}
 	return &Response{

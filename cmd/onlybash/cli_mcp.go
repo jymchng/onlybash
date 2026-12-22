@@ -40,6 +40,7 @@ Flags for add (before NAME; everything after NAME belongs to the server):
   -t, --transport stdio|http|sse   default stdio, or http when the target is a URL; sse for a legacy HTTP+SSE server
   -e, --env KEY=VALUE              environment for a stdio server (repeatable)
   -H, --header "Name: value"       header for an http server (repeatable)
+      --tool-loading eager|on-demand   on-demand sends only the tools' names until one is used (default eager)
 
 Values may use ${VAR} and ${VAR:-default}; they are expanded when the server starts.
 Project servers start only after "onlybash mcp approve NAME" (or enableAllProjectMcpServers).
@@ -157,6 +158,9 @@ func describeState(s mcp.Status) string {
 		if s.OAuth {
 			label += " · oauth"
 		}
+		if s.ToolLoading != "" {
+			label += " · " + s.ToolLoading
+		}
 		return label
 	case mcp.StateNeedsApproval:
 		return "needs approval (onlybash mcp approve " + s.Name + ")"
@@ -202,6 +206,7 @@ type mcpFlags struct {
 	transport string
 	env       map[string]string
 	headers   map[string]string
+	loading   string
 }
 
 func parseMCPFlags(args []string) (mcpFlags, []string, error) {
@@ -239,6 +244,8 @@ func parseMCPFlags(args []string) (mcpFlags, []string, error) {
 			f.scope = mcp.Scope(v)
 		case "-t", "--transport":
 			f.transport = v
+		case "--tool-loading":
+			f.loading = v
 		case "-e", "--env":
 			k, val, ok := strings.Cut(v, "=")
 			if !ok {
@@ -308,6 +315,9 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 				}
 				f.headers[k] = v
 			}
+			if after.loading != "" {
+				f.loading = after.loading
+			}
 			if flagGiven(rest[2:], "-s", "--scope") {
 				f.scope = after.scope
 			}
@@ -319,6 +329,9 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 			fmt.Fprintf(stderr, "onlybash mcp: unknown transport %q\n", f.transport)
 			return exitUsage
 		}
+	}
+	if f.loading != "" {
+		cfg.ToolLoading = f.loading
 	}
 	if err := config.SetMCPServer(f.scope, wd, name, &cfg); err != nil {
 		fmt.Fprintln(stderr, "onlybash mcp:", err)

@@ -1,12 +1,14 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -122,7 +124,22 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, agent)
+	writeJSON(w, http.StatusCreated, agentWithWarnings(agent))
+}
+
+// agentSaved is the answer to creating or changing an agent: the agent, and
+// what it asks for that its executor will not do.
+type agentSaved struct {
+	*core.Agent
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+func agentWithWarnings(a *core.Agent) agentSaved {
+	out := agentSaved{Agent: a}
+	for _, l := range sandbox.UnenforcedForAgent(a.Sandbox.Executor, a.Sandbox) {
+		out.Warnings = append(out.Warnings, fmt.Sprintf("sandbox.%s is not enforced by the local executor; the docker executor enforces it", l))
+	}
+	return out
 }
 
 func (s *Server) listAgents(w http.ResponseWriter, r *http.Request) {
@@ -252,7 +269,7 @@ func (s *Server) updateAgent(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, agent)
+	writeJSON(w, http.StatusOK, agentWithWarnings(agent))
 }
 
 func (s *Server) deleteAgent(w http.ResponseWriter, r *http.Request) {

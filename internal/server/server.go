@@ -21,6 +21,8 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
@@ -45,9 +47,12 @@ type Server struct {
 	shells     *runtime.Shells
 	ctl        *controlSockets // per-session control sockets (Options.ControlSockets)
 	modes      *runtime.Modes
-	remote     *remoteHub       // remote hosts and mirrors (PRDs 011, 012)
-	inbox      *inbox           // fabric inbox consumers (PRD-014)
-	workflows  *workflow.Driver // workflow runs (PRD-018); nil when off
+	remote     *remoteHub        // remote hosts and mirrors (PRDs 011, 012)
+	inbox      *inbox            // fabric inbox consumers (PRD-014)
+	workflows  *workflow.Driver  // workflow runs (PRD-018); nil when off
+	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+	// sandboxProber remembers which sandbox policies work here (PRD-060).
+	sandboxProber *sandbox.Prober
 }
 
 // Options control assembly, mainly for tests.
@@ -77,6 +82,10 @@ type Options struct {
 	// Remote overrides the remote-host registry (tests); default: the
 	// user's settings "remoteHosts".
 	Remote *remote.Registry
+	// SandboxHelper starts this program as the sandbox helper (see
+	// sandbox.HelperCommand). Without it a run whose settings ask for the
+	// sandbox fails.
+	SandboxHelper []string
 }
 
 // New assembles a Server from configuration.
@@ -84,7 +93,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	if cfg == nil {
 		return nil, errors.New("server: nil config")
 	}
-	s := &Server{Config: cfg}
+	s := &Server{Config: cfg, sandboxProber: sandbox.NewProber(opts.SandboxHelper)}
 	if opts.Logger != nil {
 		s.Logger = opts.Logger
 	} else {
@@ -174,6 +183,12 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetShells(s.shells)
 	s.modes = runtime.NewModes()
 	apiSrv.SetModes(s.modes)
+	snaps, err := s.newSnapshots()
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.snapshots = snaps
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so
@@ -183,6 +198,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.SetSessionCompactor(exec.CompactSession)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
+	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.DefaultModel)
