@@ -57,6 +57,9 @@ func (s *Server) NewExecutor() *Executor {
 // Run launches a task. It returns as soon as the task is accepted; execution
 // continues in the background. It is wired to api.TaskExecutor.
 func (e *Executor) Run(ctx context.Context, taskID string) error {
+	if e.Tracked(taskID) {
+		return fmt.Errorf("task %s is running: %w", taskID, core.ErrInvalidTransition)
+	}
 	e.srv.Logger.Info("launching task", "task_id", taskID)
 
 	task, err := e.srv.Store.GetTask(ctx, taskID)
@@ -191,7 +194,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
 	}
-	if err := e.transition(ctx, task, core.TaskRunning); err != nil {
+	if task.State == core.TaskRunning {
+		// Resumed after the process that ran it died; Run refuses a task that
+		// runs in this one.
+		if err := e.transition(context.WithoutCancel(ctx), task, core.TaskRecovering); err != nil {
+			e.fail(ctx, task, err)
+			e.report(out, "", err)
+			return
+		}
+	}
+	// A run cancelled by now ends as cancelled below, not as failed here.
+	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskRunning); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
@@ -645,6 +658,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	prevVersion := task.Version
 	task.Version = prevVersion + 1
 	if err := e.srv.Store.UpdateTask(ctx, task, prevVersion); err != nil {
+		task.Version = prevVersion // not saved: a cancelled task still has to be
 		return nil, fmt.Errorf("attach session: %w", err)
 	}
 	return sess, nil

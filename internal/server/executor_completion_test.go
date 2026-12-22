@@ -68,3 +68,81 @@ func TestTaskCompletedRecordedAfterStateSaved(t *testing.T) {
 		}
 	}
 }
+
+// A task left RUNNING by a daemon that died is resumed (docs/OPERATIONS.md):
+// it runs to its end, and its session goes on with what it had.
+func TestResumeTaskLeftRunning(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "first"}, {Text: "second"}})
+	ctx := context.Background()
+	_, task := seedAgentAndTask(t, srv, "go")
+	task.State = core.TaskRunning
+	if err := srv.Store.UpdateTask(ctx, task, task.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Run(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitTask(t, srv, task.ID); got.State != core.TaskCompleted || got.Result != "first" {
+		t.Fatalf("%s %q %q", got.State, got.Result, got.Error)
+	}
+}
+
+// Resuming a task that runs here neither starts it twice nor fails it.
+func TestResumeRunningTaskIsRefused(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{
+		{ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: `{"command":"sleep 1"}`}}}, {Text: "done"}, {Text: "a second run"}})
+	ctx := context.Background()
+	_, task := seedAgentAndTask(t, srv, "go")
+	if err := exec.Run(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Run(ctx, task.ID); err == nil {
+		t.Error("a running task was started again")
+	}
+	if got := waitTask(t, srv, task.ID); got.State != core.TaskCompleted || got.Result != "done" {
+		t.Fatalf("%s %q %q", got.State, got.Result, got.Error)
+	}
+}
+
+// cancelStore cancels a run at one step of its start, as a person might.
+type cancelStore struct {
+	store.Store
+	cancel func()
+	at     string
+}
+
+func (c *cancelStore) UpdateTask(ctx context.Context, task *core.Task, version int64) error {
+	if c.at == "attach" {
+		c.cancel()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return c.Store.UpdateTask(ctx, task, version)
+}
+
+func (c *cancelStore) CompareAndSwapTask(ctx context.Context, task *core.Task, state core.TaskState, version int64) error {
+	if c.at == "running" && task.State == core.TaskRunning {
+		c.cancel()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return c.Store.CompareAndSwapTask(ctx, task, state, version)
+}
+
+// A task cancelled while it starts ends as cancelled: it neither stays
+// ACCEPTED nor counts as failed.
+func TestCancelWhileStarting(t *testing.T) {
+	for _, at := range []string{"attach", "running"} {
+		srv, exec := executorHarness(t, []model.FakeTurn{{Text: "too late"}})
+		_, task := seedAgentAndTask(t, srv, "go")
+		srv.Store = &cancelStore{Store: srv.Store, at: at, cancel: func() { exec.Cancel(task.ID) }}
+		if err := exec.Run(context.Background(), task.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := waitTask(t, srv, task.ID); got.State != core.TaskCancelled {
+			t.Errorf("cancelled at %s: %s %q", at, got.State, got.Error)
+		}
+	}
+}
