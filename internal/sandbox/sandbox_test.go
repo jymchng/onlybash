@@ -173,7 +173,7 @@ func TestLocalWorkingDirectory(t *testing.T) {
 	// AllowHostFS lifts the confinement for the working directory.
 	open := NewLocal(Policy{Workspace: ws, AllowHostFS: true})
 	t.Cleanup(func() { _ = open.Close() })
-	if _, err := open.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: "/tmp"}); err != nil {
+	if _, err := open.Exec(context.Background(), ExecRequest{Command: "pwd", Dir: t.TempDir()}); err != nil {
 		t.Fatalf("AllowHostFS dir: %v", err)
 	}
 }
