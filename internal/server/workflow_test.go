@@ -37,7 +37,7 @@ func newFlowServer(t *testing.T, p model.Provider, on bool) *flowServer {
 
 // newFlowServerAt builds the server in home; statePath, when set, keeps
 // the memory store in that file (the per-user daemon's store).
-func newFlowServerAt(t *testing.T, p model.Provider, on bool, home, statePath string) *flowServer {
+func newFlowServerAt(t *testing.T, p model.Provider, on bool, home, statePath string, mut ...func(*config.Config)) *flowServer {
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
@@ -49,6 +49,9 @@ func newFlowServerAt(t *testing.T, p model.Provider, on bool, home, statePath st
 	}
 	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "m1", DataDir: filepath.Join(home, "data"), Transport: "memory",
 		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}
+	for _, m := range mut {
+		m(cfg)
+	}
 	s, err := New(context.Background(), cfg, opts)
 	if err != nil {
 		t.Fatal(err)

@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -109,5 +111,40 @@ func TestTypoPrompt(t *testing.T) {
 	}
 	if _, _, handled := confirmTypo([]string{"statsu"}, strings.NewReader("p\n"), true, io.Discard); handled {
 		t.Fatal("p should send the prompt")
+	}
+}
+
+// S53-1 (models, MCP names): --model offers the settings' models and
+// providers' lists; mcp get offers the configured servers; nothing starts.
+func TestCompleteModelsAndMCPNames(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	t.Chdir(home)
+	settings := `{"availableModels":["team-big"],"model":"team-small",
+		"providers":{"mine":{"api":"openai","baseUrl":"http://localhost:1/v1","model":"mine-1","models":["mine-1","mine-2"]}},
+		"mcpServers":{"files":{"command":"echo"},"web":{"command":"echo"}}}`
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, d := completeWords([]string{"--model"}, "")
+	joined := strings.Join(got, ",")
+	for _, want := range []string{"team-big", "team-small", "mine-1", "mine-2"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("models %v missing %s", got, want)
+		}
+	}
+	if d != completeNoFiles || strings.Count(joined, "mine-1") != 1 {
+		t.Fatalf("models %v %d", got, d)
+	}
+	if got, _ := completeWords([]string{"--provider"}, "min"); len(got) != 1 || got[0] != "mine" {
+		t.Fatalf("providers %v", got)
+	}
+	if got, _ := completeWords([]string{"mcp", "get"}, ""); strings.Join(got, ",") != "files,web" {
+		t.Fatalf("mcp names %v", got)
+	}
+	if got, _ := completeWords([]string{"goal-max", "show"}, ""); len(got) != 0 {
+		t.Fatalf("no daemon, yet runs %v", got)
 	}
 }

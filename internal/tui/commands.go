@@ -31,6 +31,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.goalCommand(args)
 	case "/goal-max":
 		return m.goalFlowCommand(args)
+	case "/restart-daemon":
+		return m.restartDaemonCommand()
 	case "/status":
 		m.openInfo("Status")
 		return m.fetchControlSocket()

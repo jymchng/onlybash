@@ -48,6 +48,10 @@ func (s *Settings) Check() []error {
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
 	}
+	if s.GoalFlow != nil {
+		_, gf := s.ResolveGoalFlow()
+		errs = append(errs, gf...)
+	}
 	names := make([]string, 0, len(s.Providers))
 	for n := range s.Providers {
 		names = append(names, n)

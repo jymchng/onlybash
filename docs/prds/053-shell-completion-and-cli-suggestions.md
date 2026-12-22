@@ -118,3 +118,18 @@ One PR in `cmd/onlybash` (+ `install.sh` message). Document in
   `daemonAutoUpgrade` and `POST /v1/runtime/handover`.
 - Not done: `install.sh` does not offer to install the script; models,
   MCP server and skill names are not completed yet.
+
+## Implementation notes (P157)
+
+- `--model` completes the models the settings name (`availableModels`,
+  `model`, each provider's `model` and `models`; no network discovery, so
+  completion answers at once); `--provider` the configured providers
+  (built-in table plus the user's); `mcp get|remove|approve|deny|login|logout`
+  the configured MCP servers (`config.MCPEntries`, nothing started);
+  `goal-max <cmd>` the run ids of a running daemon
+  (`TestCompleteModelsAndMCPNames`).
+- `install.sh` prints the line that turns completion on for `$SHELL`
+  (bash, zsh, fish); it never edits a shell rc file.
+- Not done: shell ids and skill names. No CLI command takes either (there
+  is no `session … shells` subcommand, and `skills` has only `list` and
+  `path`), so there is nothing to complete.

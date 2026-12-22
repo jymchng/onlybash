@@ -117,3 +117,36 @@ Flags, subcommands, settings and env vars above; `docs/reference.md`,
 * Settings: defaults, clamping, invalid values reported, per-phase model
   validation, env var precedence, `ONLYBASH_DISABLE_GOAL_FLOW`.
 * `goal-flow list/show/skip` against an in-process daemon.
+
+## Implementation notes (P157)
+
+- Flags `--goal-max`/`--goal-flow` (the user-facing name is goal-max since
+  PRD-024's rename; both spellings work everywhere), `--goal-max-goals FILE`,
+  `--skip-clarify` (`cmd/onlybash/cli_goalflow.go`). TUI: `Options.GoalFlow`
+  starts the run at launch. `-p`: `runGoalFlowPrint` follows the run's
+  event long-poll, answers give-up questions "Stop", and marks the run
+  `goal_flow_headless` so phases get no `ask_user_question` and approvals
+  refuse rather than park. `--bg`: `StartWorkflow` on the background session.
+- `onlybash goal-max list|show|goals|pause|resume|cancel|add|skip|postpone|delete|first|logs`;
+  goals are numbered as `goals` shows them. A new `GET /v1/workflow-runs`
+  lists every session's runs (the PRD's `list` needed it); `agents --json`
+  gains `goal_max`.
+- Settings `goalFlow` (`internal/config/goalflow.go`): `models`,
+  `maxPhaseAttempts`, `skipClarify`, `limits`; env
+  `ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS`, `ONLYBASH_GOAL_FLOW_MAX_GOALS`,
+  `ONLYBASH_DISABLE_GOAL_FLOW` (403 `goal_flow_disabled` on start; the TUI
+  refuses `/goal-max <intent>`). A per-phase model reaches the task through
+  `workflow_phase_model`; `PhaseSpec.Model` had been ignored by the server.
+- Tests: `TestResolveGoalFlow`, `TestGoalFlowAndAutoUpgradeMerge`,
+  `TestStartOptionsFromSettings`, `TestGoalFlowSettingsApplied`,
+  `TestGoalFlowDisabled` (S15), `TestListAllWorkflowRuns`,
+  `TestGoalFlowPrintJSONAndSubcommands` (S12), `TestGoalFlowPrintGiveUpExitsOne`,
+  `TestGoalFlowFlagValidation`, `TestFlowLaunchAndDisabled`, `TestAgentsJSON`.
+- Inventory goldens: the CLI gains `goal-flow`, `goal-max` and the
+  `goalFlow.*` settings keys; routes gain `GET /v1/workflow-runs`.
+- Differences: settings `maxTurns` and `budget` are not added. Per-phase
+  `maxTurns` is superseded by `maxPhaseAttempts` (this PRD says so), and a
+  run-wide token/cost/duration budget is left for a later PRD: the
+  per-task `--max-budget-usd` still applies to print mode. The guide lives
+  in `docs/reference.md` ("Goal-max without the TUI") and `docs/tui.md`
+  rather than a separate `docs/guides/goal-flow.md`.

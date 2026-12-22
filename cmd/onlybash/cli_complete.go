@@ -10,10 +10,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/daemon"
 )
@@ -21,15 +23,17 @@ import (
 // commandWords are the subcommands of each command that has them, kept in
 // step with the dispatchers by TestCommandWordsDispatch.
 var commandWords = map[string][]string{
-	"agent":   {"create", "list", "get", "delete"},
-	"session": {"create", "list", "get", "close", "transcript"},
-	"task":    {"submit", "get", "list", "watch", "cancel", "result"},
-	"auth":    {"status", "login", "logout"},
-	"config":  {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
-	"mcp":     {"list", "get", "add", "add-json", "remove", "approve", "deny", "login", "logout"},
-	"skills":  {"list", "path"},
-	"remote":  {"list", "test", "login", "add"},
-	"daemon":  {"ensure", "key"},
+	"agent":     {"create", "list", "get", "delete"},
+	"session":   {"create", "list", "get", "close", "transcript"},
+	"task":      {"submit", "get", "list", "watch", "cancel", "result"},
+	"auth":      {"status", "login", "logout"},
+	"config":    {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
+	"mcp":       {"list", "get", "add", "add-json", "remove", "approve", "deny", "login", "logout"},
+	"skills":    {"list", "path"},
+	"remote":    {"list", "test", "login", "add"},
+	"daemon":    {"ensure", "key"},
+	"goal-max":  {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "logs"},
+	"goal-flow": {"list", "show", "goals", "pause", "resume", "cancel", "add", "skip", "postpone", "delete", "first", "logs"},
 }
 
 // sessionArgCommands take a session id or name as their first argument.
@@ -37,7 +41,7 @@ var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": t
 
 // commandFlags are the flags offered after a dash.
 var commandFlags = map[string][]string{
-	"": {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version"},
+	"": {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format"},
 }
 
 const (
@@ -112,6 +116,8 @@ func completeWords(prev []string, cur string) ([]string, int) {
 			return filter(sessionCandidates()), completeNoFiles
 		case "--provider":
 			return filter(providerNames()), completeNoFiles
+		case "--model", "-m":
+			return filter(modelCandidates()), completeNoFiles
 		case "--permission-mode":
 			return filter([]string{"auto", "manual", "acceptEdits", "plan", "bypass", "dontAsk"}), completeNoFiles
 		case "--add-dir":
@@ -141,26 +147,125 @@ func completeWords(prev []string, cur string) ([]string, int) {
 		if words[0] == "auth" && (words[1] == "login" || words[1] == "logout") {
 			return filter(providerNames()), completeNoFiles
 		}
+		if words[0] == "mcp" && mcpNameCommands[words[1]] {
+			return filter(mcpServerNames()), completeNoFiles
+		}
+		if words[0] == "goal-max" || words[0] == "goal-flow" {
+			if words[1] != "list" && words[1] != "ls" {
+				return filter(goalRunCandidates()), completeNoFiles
+			}
+		}
 	}
 	return nil, completeDefault
 }
 
-// providerNames are the built-in providers.
+// mcpNameCommands take an MCP server name.
+var mcpNameCommands = map[string]bool{"get": true, "remove": true, "approve": true, "deny": true, "login": true, "logout": true}
+
+// providerNames are the providers in the settings (the built-in table plus
+// the user's own), or the built-in names when settings cannot be read.
 func providerNames() []string {
-	return []string{"anthropic", "codex", "openai", "openrouter", "ollama"}
+	st, err := config.LoadSettings()
+	if err != nil || len(st.Providers) == 0 {
+		return []string{"anthropic", "codex", "openai", "openrouter", "ollama"}
+	}
+	out := make([]string, 0, len(st.Providers))
+	for name := range st.Providers {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// modelCandidates are the models the settings name: availableModels, the
+// default model, and each provider's model and model list. Discovery over
+// the network is not used: completion must answer at once.
+func modelCandidates() []string {
+	st, err := config.LoadSettings()
+	if err != nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	add := func(ms ...string) {
+		for _, m := range ms {
+			if m = strings.TrimSpace(m); m != "" && !seen[m] {
+				seen[m] = true
+				out = append(out, m)
+			}
+		}
+	}
+	add(st.AvailableModels...)
+	add(st.Model)
+	names := make([]string, 0, len(st.Providers))
+	for name := range st.Providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		p := st.Providers[name]
+		add(p.Model)
+		add(p.Models...)
+	}
+	return out
+}
+
+// mcpServerNames are the MCP servers configured for this directory, read
+// from the settings files (no server is started).
+func mcpServerNames() []string {
+	wd, _ := os.Getwd()
+	entries, err := config.MCPEntries(wd)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		out = append(out, e.Name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// goalRunCandidates lists goal-max runs ("id<TAB>intent") from a daemon
+// that is already running, as sessionCandidates does sessions.
+func goalRunCandidates() []string {
+	c, ctx, cancel := runningDaemon()
+	defer cancel()
+	if c == nil {
+		return nil
+	}
+	runs, err := c.ListWorkflowRuns(ctx, "", "")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, r := range runs {
+		out = append(out, r.ID+"\t"+clip(r.Intent, 60))
+	}
+	return out
+}
+
+// runningDaemon connects to the per-user daemon only when one runs; it
+// never starts one and gives up after 300 ms.
+func runningDaemon() (*client.Client, context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	mgr := daemon.Manager{Home: config.Home(), Version: version}
+	if st := mgr.Status(ctx); !st.Running {
+		return nil, ctx, cancel
+	}
+	c, _, err := mgr.Connect(ctx, "complete")
+	if err != nil {
+		return nil, ctx, cancel
+	}
+	return c, ctx, cancel
 }
 
 // sessionCandidates lists sessions ("id<TAB>title") from a daemon that is
 // already running; it never starts one and gives up after 300 ms.
 func sessionCandidates() []string {
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	c, ctx, cancel := runningDaemon()
 	defer cancel()
-	mgr := daemon.Manager{Home: config.Home(), Version: version}
-	if st := mgr.Status(ctx); !st.Running {
-		return nil
-	}
-	c, _, err := mgr.Connect(ctx, "complete")
-	if err != nil {
+	if c == nil {
 		return nil
 	}
 	sessions, err := c.ListSessions(ctx, nil)

@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,6 +25,12 @@ type Plain bool
 type Options struct {
 	Execution     core.ExecutionConfig
 	InitialPrompt string
+	// GoalFlow starts a goal-max run once the TUI is up (onlybash
+	// --goal-max, PRD-026).
+	GoalFlow *GoalFlowStart
+	// RestartDaemon restarts the per-user daemon (/restart-daemon,
+	// PRD-052); nil when the session talks to a named server.
+	RestartDaemon func(ctx context.Context) error
 	PrintResult   bool
 	OutputFormat  string // with PrintResult: "text" (default), "json" or "stream-json"
 	InputFormat   string // with PrintResult: "stream-json" reads user messages from stdin

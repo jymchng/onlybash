@@ -481,3 +481,36 @@ func TestConcurrentMutations(t *testing.T) {
 		}
 	}
 }
+
+// PRD-026: settings reach the run: the attempt budget, per-phase models,
+// and goal-list limits that a restart keeps.
+func TestStartOptionsFromSettings(t *testing.T) {
+	lim := LimitsFrom(workflow.GoalLimits{MaxGoals: 2, MaxGoalText: 10})
+	f, err := New("ship it", workflow.StartOptions{MaxPhaseAttempts: 2, Models: map[string]string{"clarify": "small", "summarize": ""}, Goals: []string{"one", "two"}}, lim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := f.Context()
+	if c.Attempts.IdleLimit != 2 || c.Limits == nil || c.Limits.MaxGoals != 2 || len(c.Models) != 1 {
+		t.Fatalf("context %+v limits %+v models %v", c.Attempts, c.Limits, c.Models)
+	}
+	if _, err := New("x", workflow.StartOptions{Goals: []string{"a", "b", "c"}}, lim); err == nil {
+		t.Fatal("three goals accepted under a limit of two")
+	}
+	g, _ := New("clarify first", workflow.StartOptions{Models: map[string]string{"clarify": "small"}}, DefaultLimits)
+	spec, err := g.Spec()
+	if err != nil || spec.Model != "small" {
+		t.Fatalf("spec model %q %v", spec.Model, err)
+	}
+	if g.Context().Limits != nil {
+		t.Fatal("default limits stored")
+	}
+	raw, _ := f.Snapshot()
+	r, err := Restore(raw, DefaultLimits)
+	if err != nil || r.lim.MaxGoals != 2 || r.Context().Attempts.IdleLimit != 2 {
+		t.Fatalf("restore: %v %+v", err, r.lim)
+	}
+	if info := PhaseInfo(&c); info["attempt_limit"] != 2 {
+		t.Fatalf("phase info %v", info)
+	}
+}

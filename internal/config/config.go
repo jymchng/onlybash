@@ -45,6 +45,8 @@ type Config struct {
 	// DaemonAutoUpgrade is settings daemonAutoUpgrade: idle (default),
 	// prompt or off (PRD-052).
 	DaemonAutoUpgrade string
+	// GoalFlow is the effective goal-max configuration (PRD-026).
+	GoalFlow GoalFlowConfig
 	// AgentRetentionDays is settings agentRetentionDays: the reaper deletes
 	// unreferenced auto-created agents older than this (default 7, -1
 	// disables it, 0 deletes as soon as unreferenced).
@@ -138,6 +140,7 @@ func Load() (*Config, error) {
 		c.DaemonIdle = time.Duration(idle) * time.Minute
 	}
 	c.AgentRetentionDays = st.AgentRetention()
+	c.GoalFlow, _ = st.ResolveGoalFlow()
 	switch c.DaemonAutoUpgrade = strings.ToLower(strings.TrimSpace(st.DaemonAutoUpgrade)); c.DaemonAutoUpgrade {
 	case "idle", "prompt", "off":
 	default:

@@ -101,7 +101,7 @@ func (s *Server) handleHandover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	already := d.Handover()
-	out := map[string]any{"status": "draining", "already_requested": already}
+	out := map[string]any{"status": "draining", "already_requested": already, "retry_after_ms": handoverRetryMS}
 	if d.Activity != nil {
 		out["running_tasks"], out["background_shells"] = d.Activity()
 	}

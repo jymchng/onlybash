@@ -279,6 +279,11 @@ type model struct {
 	// earlierAt is the history index of the "earlier messages" row of a
 	// tail-first resume, 0 when there is none (PRD-049).
 	earlierAt int
+	// earlier holds what a tail-first resume drew and how many entries
+	// came before it (nil when all are drawn).
+	earlier *earlierState
+	// confirmRestart: the next line answers "Restart the daemon? (y/n)".
+	confirmRestart bool
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
 	// mentionCache holds the last @ filter's file rows (PRD-050).
@@ -345,6 +350,7 @@ func newModel(o Options) model {
 	if len(o.History) > 0 {
 		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
 	}
+	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
 		m.history = append(m.history, m.styles.yellow.Render("⚠ "+o.Warning)+"\n\n")
 	}
@@ -378,6 +384,9 @@ func (m model) Init() tea.Cmd {
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submit(m.opts.InitialPrompt)
 	}
+	if m.opts.GoalFlow != nil && resume == nil {
+		resume = func() tea.Msg { return startFlowAtLaunch{} }
+	}
 	var frame tea.Cmd
 	if m.animScheduled {
 		frame = m.animTick()
@@ -391,7 +400,7 @@ func (m model) Init() tea.Cmd {
 			return r
 		}, stripANSI(m.opts.SessionTitle)))
 	}
-	return tea.Batch(title, resume, frame, m.loadEarlier(), m.loadHub(true), m.loadMentionSources(),
+	return tea.Batch(title, resume, frame, m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), scheduleInbox(), m.refreshStatusLine(),
 		m.fetchGoal(m.sessionID), m.openNotes(), // a resumed or attached session's goal
 		m.findFlow(nil, true)) // and its goal-max
@@ -528,7 +537,12 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.MouseMsg:
-		return m.handleMouse(msg)
+		next, cmd := m.handleMouse(msg)
+		if nm, ok := next.(model); ok && msg.Button == tea.MouseButtonWheelUp {
+			// Near the top, the wheel loads earlier messages (PRD-049).
+			return nm, tea.Batch(cmd, nm.maybeLoadEarlier())
+		}
+		return next, cmd
 
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -536,6 +550,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.input.Width = msg.Width - 4
 		} else {
 			m.input.Width = msg.Width
+		}
+		if cmd := m.maybeLoadEarlier(); cmd != nil {
+			// A short tail that leaves the screen half empty loads more.
+			return m, cmd
 		}
 
 	case memoryEditorMsg:
@@ -838,9 +856,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.scrollBy(1)
+			if cmd := m.maybeLoadEarlier(); cmd != nil {
+				return m, cmd
+			}
 		case "pgup":
 			m.scrollBy(m.page())
-			return m, nil
+			return m, m.maybeLoadEarlier()
 		case "pgdown":
 			m.scrollBy(-m.page())
 			return m, nil
@@ -919,6 +940,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.recordInput("!" + raw)
 			} else {
 				m.recordInput(raw)
+			}
+			if m.confirmRestart && !m.shellMode {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.answerRestart(text)
 			}
 			if m.flow != nil && m.flow.confirmCancel && !m.shellMode {
 				m.input.Reset()
@@ -1020,9 +1046,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.shellPollArmed = false
 		return m, m.pollShells()
 
+	case restartInfoMsg:
+		return m, m.applyRestartInfo(msg)
+	case daemonReboundMsg:
+		return m, m.applyRebound(msg)
 	case earlierLoadedMsg:
-		m.applyEarlier(msg)
-		return m, nil
+		return m, m.applyEarlier(msg)
 
 	case externalEditorMsg:
 		m.applyExternalEdit(msg)
@@ -1115,7 +1144,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
 
-	case flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg, flowWaitMsg:
+	case startFlowAtLaunch, flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg, flowWaitMsg:
 		return m.updateFlow(msg)
 
 	case viewPermissionMsg:
@@ -1530,8 +1559,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if len(msg.entries) > 0 {
 			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
 		}
+		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
-		return m, m.loadEarlier()
+		return m, m.maybeLoadEarlier()
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)

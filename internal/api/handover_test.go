@@ -37,3 +37,33 @@ func TestRuntimeInfoAndHandover(t *testing.T) {
 		t.Fatalf("second handover: %v", out)
 	}
 }
+
+// While a handover drains the daemon, new tasks, runs and resumes are
+// refused with 503 daemon_handover and a retry hint; reads still work.
+func TestDrainingRefusesNewWork(t *testing.T) {
+	t.Parallel()
+	srv, _ := newTestAPI(t)
+	h := srv.Handler()
+	draining := true
+	srv.SetDaemonControl(&DaemonControl{Draining: func() bool { return draining }})
+	for _, path := range []string{"/v1/agents/agt_x/tasks", "/v1/tasks/tsk_x/resume", "/v1/sessions/ses_x/workflows", "/v1/workflow-runs/wfr_x/resume"} {
+		rec := doReq(t, h, "POST", path, map[string]any{"input": "hi"}, nil)
+		var out struct {
+			Error struct {
+				Code         string `json:"code"`
+				RetryAfterMS int    `json:"retry_after_ms"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		if rec.Code != http.StatusServiceUnavailable || out.Error.Code != "daemon_handover" || out.Error.RetryAfterMS != handoverRetryMS || rec.Header().Get("Retry-After") == "" {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := doReq(t, h, "GET", "/v1/runtime/info", nil, nil); rec.Code != http.StatusOK {
+		t.Fatalf("reads refused: %d", rec.Code)
+	}
+	draining = false
+	if rec := doReq(t, h, "POST", "/v1/agents/agt_x/tasks", map[string]any{"input": "hi"}, nil); rec.Code == http.StatusServiceUnavailable {
+		t.Fatal("refused after the drain ended")
+	}
+}

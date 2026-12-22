@@ -198,6 +198,13 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 		agent = &a
 	}
+	if m := task.Metadata[metaPhaseModel]; m != "" {
+		// A goal-max phase's model (settings goalFlow.models, PRD-026),
+		// on the session's provider.
+		a := *agent
+		a.Model = m
+		agent = &a
+	}
 	if agent.Model == "" && s.providers != nil {
 		a := *agent
 		a.Model = s.providers.DefaultModel(ctx, agent.Provider)

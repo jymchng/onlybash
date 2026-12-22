@@ -106,6 +106,8 @@ type Settings struct {
 	// kept before the reaper deletes it (default 7, -1 = never, 0 = as soon
 	// as it is unreferenced). Hand-made agents are never reaped.
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
+	// GoalFlow configures goal-max runs (PRD-026).
+	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
 	// AutoCompact summarises a conversation when its context reaches
 	// AutoCompactTokens, as Claude Code does (default on). /autocompact
 	// toggles it.
@@ -451,6 +453,10 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AgentRetentionDays != nil {
 		s.AgentRetentionDays = o.AgentRetentionDays
+	}
+	str(&s.DaemonAutoUpgrade, o.DaemonAutoUpgrade)
+	if o.GoalFlow != nil {
+		s.GoalFlow = s.GoalFlow.merged(o.GoalFlow)
 	}
 	if o.AutoCompact != nil {
 		s.AutoCompact = o.AutoCompact

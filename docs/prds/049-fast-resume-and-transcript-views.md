@@ -133,3 +133,21 @@ query parameters and `ETag` in `docs/api.md`; the loading row in
   window by window on scroll, and the renderer still takes `map[string]any`
   (no typed decode); both keep the change small, and the first frame no
   longer waits for the whole transcript.
+
+## Implementation notes (P157)
+
+- Window by window: the row reads `… N earlier messages (scroll up to
+  load)`; PgUp, ↑ and the wheel within a page of the top fetch the 200
+  entries before those drawn (`client.TranscriptWindow`, `?offset=&limit=`)
+  and re-render the loaded entries in place, so the scroll (counted from
+  the bottom) keeps the same lines in view. A short tail that leaves the
+  screen half empty loads more after the first resize. `ctrl+f` (and
+  `/search`) load all the rest in one request first, then search
+  (`TestTailFirstResume`: 800 earlier entries in 4 requests, body equal to
+  a full render; `TestSearchLoadsEarlierFirst`; `TestEarlierFromOlderServer`).
+- An older server answers a window with the whole transcript; that
+  replaces the tail at once.
+- Not done: the typed transcript decode. With windows the client decodes
+  at most 200 entries per step, so the map decode no longer sits on the
+  first frame or on a long single fetch; changing `Options.History` to a
+  typed slice would touch the CLI, the TUI and many tests for little gain.
