@@ -192,7 +192,7 @@ What limits it:
 
 ## Can I use a machine I can only reach by SSH?
 
-Yes. Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-option Port=2222` if it needs one. Your `~/.ssh/config`, keys, agent and jump hosts apply. Check it with `onlybash remote test gpu`, which prints each step. OnlyBash starts your daemon on that machine, reads its control key over SSH (kept in memory only), and tunnels its API to a socket under `~/.onlybash/ssh`. No port is opened there, and no token is needed. onlybash must already be installed there; add `--install` to let OnlyBash install this version itself. The tunnel closes after 15 idle minutes once no session there is followed (`ONLYBASH_REMOTE_IDLE_MS`). See `docs/configuration.md` ("Hosts you reach only over SSH").
+Yes, from Linux and macOS (Windows' `ssh` lacks what it needs: use a host with a `url` there). Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-option Port=2222` if it needs one. Your `~/.ssh/config`, keys, agent and jump hosts apply. Check it with `onlybash remote test gpu`, which prints each step. OnlyBash starts your daemon on that machine, reads its control key over SSH (kept in memory only), and tunnels its API to a socket under `~/.onlybash/ssh`. No port is opened there, and no token is needed. onlybash must already be installed there; add `--install` to let OnlyBash install this version itself. The tunnel closes after 15 idle minutes once no session there is followed (`ONLYBASH_REMOTE_IDLE_MS`). See `docs/configuration.md` ("Hosts you reach only over SSH").
 
 ## Where do I see my session's socket address?
 

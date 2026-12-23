@@ -27,6 +27,9 @@ type APIError struct {
 	RequestID string `json:"request_id,omitempty"`
 	// RetryAfterMS is a refusal's suggested wait (daemon_handover).
 	RetryAfterMS int `json:"retry_after_ms,omitempty"`
+	// Usage is what a failed compaction had already used; nil when nothing,
+	// or when the server is too old to say.
+	Usage *CompactUsage `json:"usage,omitempty"`
 }
 
 // IsDaemonHandover reports a refusal from a daemon that is switching to a
@@ -209,6 +212,8 @@ func decodeError(resp *http.Response) error {
 			Message      string `json:"message"`
 			RequestID    string `json:"request_id"`
 			RetryAfterMS int    `json:"retry_after_ms"`
+
+			Usage *CompactUsage `json:"usage"`
 		} `json:"error"`
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -219,6 +224,7 @@ func decodeError(resp *http.Response) error {
 		e.Message = envelope.Error.Message
 		e.RequestID = envelope.Error.RequestID
 		e.RetryAfterMS = envelope.Error.RetryAfterMS
+		e.Usage = envelope.Error.Usage
 	} else {
 		e.Code = http.StatusText(resp.StatusCode)
 		e.Message = strings.TrimSpace(string(body))
