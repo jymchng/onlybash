@@ -23,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -170,7 +171,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
-		out, ok := stdout.(*os.File)
+		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
 	switch outputFormat {
@@ -380,7 +381,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
-		if out, ok := stdout.(*os.File); background || !printResult && !cf.json && ok && terminalFile(out) {
+		if background || !printResult && !cf.json && onTerminal(stdout) {
 			ok, done := askAbout(ws, background, stdout, stderr)
 			defer done()
 			if !ok {
@@ -481,7 +482,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if session.Workspace != "" {
 				ws = session.Workspace
 			}
-			out, ok := stdout.(*os.File)
+			out, ok := termtext.File(stdout)
 			if cf.json {
 				return usageError(stderr, "attach has no JSON output")
 			}
@@ -799,7 +800,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
-	if f, ok := stdout.(*os.File); ok {
+	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
 	if cf.server == "" {
@@ -920,6 +921,12 @@ func conversationArgs(fs *flag.FlagSet, args []string) (opts []string, prompt, s
 
 func terminalFile(file *os.File) bool {
 	return term.IsTerminal(file.Fd())
+}
+
+// onTerminal reports whether w is a terminal, wrapped (termtext) or not.
+func onTerminal(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && terminalFile(f)
 }
 
 // toolRuleList collects --allowedTools / --disallowedTools values. As in
