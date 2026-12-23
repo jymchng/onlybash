@@ -10,9 +10,11 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -31,6 +33,11 @@ const (
 	// controlReconcileEvery is how often the socket set is matched to the
 	// store (sessions created or deleted through any path).
 	controlReconcileEvery = 3 * time.Second
+	// maxAskedSockets is how many more stay open because somebody asked for
+	// the session, the latest first; until the others are closed there can be
+	// up to controlSocketLimit.
+	maxAskedSockets    = 512
+	controlSocketLimit = 2048
 	// controlWaitDefault and controlWaitMax bound a send with wait.
 	controlWaitDefault = 10 * time.Minute
 	controlWaitMax     = time.Hour
@@ -40,6 +47,7 @@ type controlSockets struct {
 	srv    *Server
 	mu     sync.Mutex
 	open   map[string]*ctlsock.Listener
+	asked  map[string]time.Time // when an open socket was last asked for
 	warned map[string]bool
 	stop   chan struct{}
 	done   chan struct{}
@@ -55,7 +63,7 @@ func controlSocketsEnabled() bool {
 }
 
 func (s *Server) startControlSockets() {
-	cs := &controlSockets{srv: s, open: map[string]*ctlsock.Listener{}, warned: map[string]bool{},
+	cs := &controlSockets{srv: s, open: map[string]*ctlsock.Listener{}, asked: map[string]time.Time{}, warned: map[string]bool{},
 		stop: make(chan struct{}), done: make(chan struct{})}
 	s.ctl = cs
 	cs.reconcile(context.Background())
@@ -98,7 +106,8 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 			local = append(local, sess)
 		}
 	}
-	sessions = local
+	all := local
+	sessions = slices.Clone(local)
 	sort.Slice(sessions, func(i, j int) bool { return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt) })
 	if len(sessions) > maxControlSockets {
 		sessions = sessions[:maxControlSockets]
@@ -106,14 +115,27 @@ func (cs *controlSockets) reconcile(ctx context.Context) {
 	keep := map[string]bool{}
 	for _, sess := range sessions {
 		keep[sess.ID] = true
-		cs.ensure(sess.ID)
+		_, _ = cs.openSocket(sess.ID, false)
 	}
+	var asked []string
 	cs.mu.Lock()
+	for _, sess := range all {
+		if _, ok := cs.asked[sess.ID]; ok && !keep[sess.ID] {
+			asked = append(asked, sess.ID)
+		}
+	}
+	slices.SortFunc(asked, func(a, b string) int { return cs.asked[b].Compare(cs.asked[a]) })
+	for _, id := range asked[:min(len(asked), maxAskedSockets)] {
+		keep[id] = true
+	}
 	var gone []*ctlsock.Listener
 	for id, l := range cs.open {
 		if !keep[id] {
+			// Here, so that whoever opens it again finds its path free.
+			_ = l.Stop()
 			gone = append(gone, l)
 			delete(cs.open, id)
+			delete(cs.asked, id)
 		}
 	}
 	cs.mu.Unlock()
@@ -131,13 +153,27 @@ func (cs *controlSockets) ensure(sessionID string) string {
 
 // open1 is ensure with the reason a socket could not be opened.
 func (cs *controlSockets) open1(sessionID string) (string, error) {
+	return cs.openSocket(sessionID, true)
+}
+
+func (cs *controlSockets) openSocket(sessionID string, asked bool) (string, error) {
 	if cs == nil || sessionID == "" {
 		return "", nil
 	}
 	cs.mu.Lock()
 	defer cs.mu.Unlock()
+	if asked {
+		defer func() {
+			if cs.open[sessionID] != nil {
+				cs.asked[sessionID] = time.Now()
+			}
+		}()
+	}
 	if l := cs.open[sessionID]; l != nil {
 		return l.Path, nil
+	}
+	if len(cs.open) >= controlSocketLimit {
+		return "", errors.New("too many sessions have a control socket")
 	}
 	select {
 	case <-cs.stop:
