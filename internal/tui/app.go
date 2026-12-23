@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -2668,31 +2667,7 @@ func (m model) notesLine(width int) string {
 func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
 
 func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
-	if width := m.contentWidth(); textWidth(bottomText) > width {
-		// Panels and notes wrap too; the clickable spans move with them.
-		// Where the window is too short for that, their lines are cut.
-		lay := layoutText
-		if rowsOf(bottomText, width) >= m.height {
-			lay = clipTo
-		}
-		var b strings.Builder
-		rows := []int{0}
-		for _, line := range strings.SplitAfter(bottomText, "\n") {
-			text, nl := strings.CutSuffix(line, "\n")
-			line = lay(text, width)
-			if nl {
-				line += "\n"
-			}
-			b.WriteString(line)
-			rows = append(rows, rows[len(rows)-1]+strings.Count(line, "\n"))
-		}
-		bottomText, spans = b.String(), slices.Clone(spans)
-		for i := range spans {
-			if l := spans[i].Line; l >= 0 && l < len(rows) {
-				spans[i].Line = rows[l]
-			}
-		}
-	}
+	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
 	if m.metrics != nil {

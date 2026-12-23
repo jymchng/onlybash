@@ -7,6 +7,7 @@ package tui
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -461,4 +462,33 @@ func cutWord(word string, width int) int {
 		n, used = n+size, used+w
 	}
 	return n
+}
+
+// wrapBottom lays out what stands below the conversation: panels and notes
+// wrap too, and the clickable spans move with them. Where the window is too
+// short for that, their lines are cut.
+func (m model) wrapBottom(text string, spans []footerSpan) (string, []footerSpan) {
+	width := m.contentWidth()
+	if textWidth(text) <= width {
+		return text, spans
+	}
+	lay := layoutText
+	if rowsOf(text, width) >= m.height {
+		lay = clipTo
+	}
+	lines := strings.Split(text, "\n")
+	starts := make([]int, len(lines)) // the row each line starts at now
+	row := 0
+	for i, line := range lines {
+		starts[i] = row
+		lines[i] = lay(line, width)
+		row += 1 + strings.Count(lines[i], "\n")
+	}
+	spans = slices.Clone(spans)
+	for i := range spans {
+		if l := spans[i].Line; l >= 0 && l < len(starts) {
+			spans[i].Line = starts[l]
+		}
+	}
+	return strings.Join(lines, "\n"), spans
 }
