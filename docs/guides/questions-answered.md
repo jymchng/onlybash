@@ -10,6 +10,7 @@ says what to do with the version it names. For every setting see
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
 * [Why are my folder's settings not used?](#folder-trust)
+* [What did I spend this week, and on which project?](#spending)
 * [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
@@ -350,6 +351,14 @@ allow rules and the like in it. Run the command the warning ends with,
 `onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
 are asked again only when those settings change or the folder moves. See
 [configuration.md](../configuration.md#trusting-a-folder).
+
+<a id="spending"></a>
+## What did I spend this week, and on which project?
+
+Run `onlybash usage`, or `onlybash usage --days 30`; in the terminal client,
+`/usage`. It adds up all conversations per day, project and model, deleted ones
+included. `unknown` means that the model has no price: set `modelPricing`. See
+[configuration.md](../configuration.md#what-was-spent).
 
 <a id="repository-trust"></a>
 ## Why does OnlyBash ask whether I trust a repository I already use?

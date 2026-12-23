@@ -47,6 +47,7 @@ var commandFlags = map[string][]string{
 	"":      {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
 	"hooks": {"--json", "--file", "--user", "--hash"},
 	"trust": {"--hash", "--revoke"},
+	"usage": {"--days", "--json"},
 }
 
 const (

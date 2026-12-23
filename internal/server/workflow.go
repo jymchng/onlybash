@@ -92,6 +92,9 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 			}
 		}
 	}
+	if runErr == nil && run.Settings[NoSpendingKey] == "true" {
+		md[NoSpendingKey] = "true" // also when the run works on a copied conversation
+	}
 	for k, v := range meta {
 		md[k] = v
 	}

@@ -44,6 +44,8 @@ type Memory struct {
 
 	closed bool
 
+	spending spendingBook // has its own lock and file (spending.go)
+
 	// path, when set, is the file the store is saved to and restored from
 	// (memory_persist.go); saved is the fingerprint of the last save.
 	path  string

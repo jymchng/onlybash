@@ -83,6 +83,14 @@ const interruptedError = "the daemon stopped while this task ran (restart, updat
 // cannot continue in a new process) and their sessions stopped, so they can
 // be resumed. A damaged file is moved aside and an empty store returned.
 func OpenMemoryFile(path string) (*Memory, error) {
+	m, err := openMemoryFile(path)
+	if m != nil {
+		err = errors.Join(err, m.openSpending())
+	}
+	return m, err
+}
+
+func openMemoryFile(path string) (*Memory, error) {
 	m := NewMemory()
 	m.path = path
 	m.saved = m.fingerprintLocked() // nothing to save until something changes
@@ -112,7 +120,7 @@ func OpenMemoryFile(path string) (*Memory, error) {
 // record events are kept. Events already in the snapshot are migrated into
 // the logs once, de-duplicated by event id.
 func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*Memory, error) {
-	m, openErr := OpenMemoryFile(path)
+	m, openErr := openMemoryFile(path)
 	if m == nil {
 		m = NewMemory()
 		m.path = path
@@ -121,7 +129,7 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 	if err := m.hydrateSessionLogs(); err != nil {
 		return m, err
 	}
-	return m, openErr
+	return m, errors.Join(openErr, m.openSpending())
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs

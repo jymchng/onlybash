@@ -208,11 +208,12 @@ type model struct {
 	mainRemote, viewRemote            *core.SessionGoal
 	viewDrive                         *goalState
 	viewNotes                         []string
-	info                              *infoSheet  // /status, /usage, /goal sheet
-	mcpPanel                          *mcpSheet   // the /mcp panel
-	hooksPanel                        *hooksSheet // the /hooks panel
-	permPanel                         *permSheet  // the /permissions dialog
-	permBlocks                        []permBlock // "Recently blocked" in /permissions
+	spending                          *spendingView // in /usage
+	info                              *infoSheet    // /status, /usage, /goal sheet
+	mcpPanel                          *mcpSheet     // the /mcp panel
+	hooksPanel                        *hooksSheet   // the /hooks panel
+	permPanel                         *permSheet    // the /permissions dialog
+	permBlocks                        []permBlock   // "Recently blocked" in /permissions
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
@@ -1570,6 +1571,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m.handleEvent(msg.ev)
 
+	case spendingMsg:
+		m.showSpending(msg)
+		return m, nil
 	case sessionSocketMsg:
 		if m.sockets == nil {
 			m.sockets = map[string]string{}

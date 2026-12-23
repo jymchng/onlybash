@@ -483,6 +483,17 @@ Shells live in the server, per session, and stop when it does.
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
 
+## Spending
+
+`GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
+3660, today included, by the server's calendar), deleted ones included (PRD-078):
+`days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+and `by_model` (most expensive first). Each entry has `name`, `tokens`,
+`input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
+`cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
+model had no known price, which `cost_usd` leaves out. It is `null` when none had
+one.
+
 ## Schedules
 
 Prompts the per-user daemon starts by itself (PRD-063); 404
@@ -823,6 +834,10 @@ its shells. The task record, its events and subagents' sessions stay until
 `DELETE /v1/sessions/{id}`, which print mode calls once it has the result. A
 session that already had a task without this key is kept: it was there before
 the run.
+
+Task metadata `no_spending: "true"` keeps what the task, its subagents, and
+`/compact` and goal checks of its session cost out of `GET /v1/spending`. The
+CLI sends it with `--no-session-persistence`.
 
 Task metadata `mcp_config` (a JSON object of name → server config) adds MCP
 servers for the task, scope `dynamic`, replacing same-named ones;

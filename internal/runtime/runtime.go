@@ -57,6 +57,9 @@ type Config struct {
 	// model costs what it costs. It is asked once per run and model. Nil:
 	// Pricing applies to every model.
 	PricingFor func(model string) model.Pricing
+	// Spent, when set, is told what each reply used and cost. priced is
+	// false when its model has no known price.
+	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
 	// RepeatNotice lists the counts of identical tool calls in a row at which
 	// the result says so (settings repeatCallNotice). Empty: never.
 	RepeatNotice []int

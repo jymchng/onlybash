@@ -189,7 +189,12 @@ func OpenPostgres(ctx context.Context, dsn string) (*Postgres, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Postgres{db: db}, nil
+	p := &Postgres{db: db}
+	if err := p.migrateSpending(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("store: create spending: %w", err)
+	}
+	return p, nil
 }
 
 // migrateEventSequences de-duplicates (task_id, seq) rows and makes the pair

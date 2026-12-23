@@ -43,7 +43,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/usage", "/cost":
 		m.openInfo("Usage")
-		return m.fetchControlSocket()
+		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
 	case "/autocompact":
 		if strings.TrimSpace(args) == "" {
 			m.openAutocompactSheet()

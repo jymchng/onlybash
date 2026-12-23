@@ -477,6 +477,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Executor:       executor,
 		Shells:         s.shells,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
+		Spent:          s.spentBy(ctx, task),
 		RepeatNotice:   config.RepeatCallNotice(),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
@@ -1078,7 +1079,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
 		Instructions:      instructions,
@@ -1124,7 +1125,7 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err := tr.Load(); err != nil {
 		return nil, err
 	}
-	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
 	res, err := runtime.CheckGoal(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, goal)
 	if err != nil {
 		return nil, err

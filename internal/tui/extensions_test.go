@@ -86,6 +86,10 @@ func TestToolDisplayNamesAndMetadata(t *testing.T) {
 	if md := taskMetadata(o); len(md) != 1 || md["no_approval_queue"] != "true" {
 		t.Fatalf("metadata without a workspace: %v", md)
 	}
+	o.NoPersistence = true
+	if md := taskMetadata(o); md["no_session_persistence"] != "true" || md["no_spending"] != "true" {
+		t.Fatalf("--no-session-persistence: %v", md)
+	}
 }
 
 func TestSlashLineWithArgumentsSubmitsOnFirstEnter(t *testing.T) {

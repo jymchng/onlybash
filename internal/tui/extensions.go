@@ -106,6 +106,7 @@ func taskMetadata(o Options) map[string]string {
 	}
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
+		md["no_spending"] = "true" // apart: stream-json input takes the other out
 	}
 	if o.Tools != "" {
 		md["tools"] = o.Tools
