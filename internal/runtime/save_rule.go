@@ -148,13 +148,26 @@ var runsAnything = map[string]map[string]bool{
 	"uv":      set("run tool pip add sync python"),
 }
 
+// grammarWords start a part of a line without being its command.
+var grammarWords = set("if then elif else fi while until for do done case esac select in function coproc time ! { } [[")
+
+// sessionPrefix is commandPrefix, or "" for a word of the shell's grammar:
+// an answer for "do" would cover whatever follows it.
+func sessionPrefix(cmd string) string {
+	p := commandPrefix(cmd)
+	if grammarWords[p] || strings.HasPrefix(p, "(") {
+		return ""
+	}
+	return p
+}
+
 // sessionPrefixes are the kinds of command "don't ask again this session"
 // covers for a line: one for each part that needs an answer. The prompt
 // shows them all; nil when it cannot.
 func sessionPrefixes(cmd, root string) []string {
 	parts, ok := splitQuoted(cmd)
 	first := func() []string {
-		if p := commandPrefix(firstSegment(cmd)); p != "" {
+		if p := sessionPrefix(firstSegment(cmd)); p != "" {
 			return []string{p}
 		}
 		return nil
@@ -167,7 +180,7 @@ func sessionPrefixes(cmd, root string) []string {
 		if readOnlyCommand(p.text) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
-		c := commandPrefix(p.text)
+		c := sessionPrefix(p.text)
 		if c == "" {
 			return nil
 		}

@@ -52,7 +52,7 @@ func asking(t *testing.T, answer string) (*Config, *fakeStore, *[]core.Question)
 	return cfg, store, asked
 }
 
-func offered(q core.Question) string {
+func offeredRule(q core.Question) string {
 	for _, o := range q.Options {
 		if o.Label == alwaysInProject {
 			return strings.TrimSuffix(strings.TrimPrefix(o.Description, "saves "), " in .onlybash/settings.local.json")
@@ -104,7 +104,7 @@ func TestSavedRule(t *testing.T) {
 			t.Errorf("%s: refused, or asked %d times", c.detail, len(*asked))
 			continue
 		}
-		if got := offered((*asked)[0]); got != c.want || !slices.Equal(store.saved, []string{c.want}) {
+		if got := offeredRule((*asked)[0]); got != c.want || !slices.Equal(store.saved, []string{c.want}) {
 			t.Errorf("%s: shows %q, saves %q, want %q", c.detail, got, store.saved, c.want)
 		}
 		rules := &PermissionRules{Allow: []string{c.want}}
@@ -172,7 +172,7 @@ func TestRuleNotOffered(t *testing.T) {
 			t.Errorf("%s: approved, or asked %d times", name, len(*asked))
 			continue
 		}
-		if got := offered((*asked)[0]); got != "" || len(store.saved) != 0 {
+		if got := offeredRule((*asked)[0]); got != "" || len(store.saved) != 0 {
 			t.Errorf("%s: offers %q, saved %v", name, got, store.saved)
 		}
 	}
@@ -180,14 +180,14 @@ func TestRuleNotOffered(t *testing.T) {
 	cfg, _, asked := asking(t, "No")
 	ctx := context.WithValue(context.Background(), hookedCallKey{}, hookedCall{decision: hooks.Ask})
 	NewEngine(Options{}).permit(ctx, cfg, permExec, "bash", "make", false)
-	if len(*asked) != 1 || offered((*asked)[0]) != "" {
+	if len(*asked) != 1 || offeredRule((*asked)[0]) != "" {
 		t.Errorf("hook: %+v", *asked)
 	}
 	// Leaving the sandbox is asked each time (PRD-061).
 	cfg, store, asked := asking(t, approveOnce)
 	cfg.Sandbox = &SandboxInfo{AllowUnsandboxed: true}
 	NewEngine(Options{}).permitUnsandboxed(context.Background(), cfg, "make", "why")
-	if len(*asked) != 1 || offered((*asked)[0]) != "" || len(store.saved) != 0 {
+	if len(*asked) != 1 || offeredRule((*asked)[0]) != "" || len(store.saved) != 0 {
 		t.Errorf("unsandboxed: %+v", *asked)
 	}
 }
@@ -249,11 +249,14 @@ func TestSessionAnswerCoversEachPart(t *testing.T) {
 			}
 		}
 	}
-	// Too many kinds to show: only once.
-	cfg, _, asked := asking(t, "No")
-	permitTool(cfg, permExec, "bash", "a1; a2; a3; a4; a5; a6")
-	if o := (*asked)[0].Options; strings.Contains(o[1].Label, "this session") {
-		t.Errorf("options %+v", o)
+	// Too many kinds to show, or a word of the shell's grammar, which would
+	// stand for whatever follows it: only once.
+	for _, cmd := range []string{"a1; a2; a3; a4; a5; a6", "for f in a b; do make $f; done", "if make; then touch x; fi", "! make", "{ make; }", "(make)"} {
+		cfg, _, asked := asking(t, "No")
+		permitTool(cfg, permExec, "bash", cmd)
+		if o := (*asked)[0].Options; strings.Contains(o[1].Label, "this session") {
+			t.Errorf("%s: options %+v", cmd, o)
+		}
 	}
 }
 
@@ -277,7 +280,7 @@ func TestAutoBlockQuestionSavesNoRule(t *testing.T) {
 		t.Fatal("never asked")
 	}
 	for _, q := range asked {
-		if q.Action != ActionAutoBlock || offered(q) != "" {
+		if q.Action != ActionAutoBlock || offeredRule(q) != "" {
 			t.Errorf("question %+v", q)
 		}
 	}
