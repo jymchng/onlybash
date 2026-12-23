@@ -27,7 +27,7 @@ loopback. Keys were fake. "Before" is v0.8.154 with card #163 merged.
 | Unknown model (404) | `status 404: model: m1: invalid request` | `NAME does not have the model "m1" …`: `/model` or `--model ID` |
 | Wrong address (404), a page instead of JSON | `404 page not found`; `invalid character '<' …`; raw HTML | `There is no openai API at URL …` with the `config set` command; a page's title only |
 | No network, server down, proxy down or wants a login | `Post "https://…": dial tcp: lookup …` | one sentence each: address not found, nothing answers, no connection, the proxy |
-| Untrusted certificate | sent again for minutes, then the `x509` chain | at once: whose certificate, `SSL_CERT_FILE`, `onlybash restart` |
+| Untrusted certificate | sent again for minutes, then the `x509` chain | at once: whose certificate, `NODE_EXTRA_CA_CERTS`, `onlybash restart` |
 | No model and none listed | "model is required" | `NAME lists no models. Name one: onlybash --model ID …` |
 | Settings: JSON mistake, wrong type, unknown key | the file and Go's error | the file, the line or the key and what is wanted; `config check` names `config init` for an example |
 | No git | works; `-w` says a repository is needed | unchanged |
@@ -48,7 +48,7 @@ Read on 2026-12-23: `quickstart.md`, `setup.md`, `troubleshooting.md`,
 | Not signed in | asks inside the session; `Not logged in · Please run /login` | names the shell command and exits. There are many providers, so there is no single login to open |
 | Wrong key | `Invalid API key · Fix external API key` | the same, plus where the key comes from |
 | No credit | `Credit balance too low · Add funds: <url>`, not sent again | the same, without a URL of its own; the provider's message often has one |
-| Certificate not trusted | not sent again; `NODE_EXTRA_CA_CERTS` | not sent again; `SSL_CERT_FILE` on Linux, the system's store elsewhere |
+| Certificate not trusted | not sent again; `NODE_EXTRA_CA_CERTS` | not sent again; `NODE_EXTRA_CA_CERTS` |
 | Proxy, DNS, refused | one sentence each, with the code | one sentence each, with the reason |
 | Model not available | `There's an issue with the selected model`, `/model` | the same, with the model's name |
 | An HTML error page | status and page title | the same |

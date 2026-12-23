@@ -53,6 +53,7 @@ Examples:
 
 // runMCP implements `onlybash mcp`.
 func runMCP(args []string, stdout, stderr io.Writer) int {
+	_ = loadedConfig() // the settings' "env" may name the proxy
 	if len(args) == 0 {
 		args = []string{"list"}
 	}

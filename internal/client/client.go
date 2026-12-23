@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // APIError is a non-2xx response from the OnlyBash API.
@@ -115,12 +117,31 @@ type baseLoc struct {
 func New(baseURL string, opts ...Option) *Client {
 	c := &Client{
 		loc:  &baseLoc{url: strings.TrimRight(baseURL, "/")},
-		http: &http.Client{Timeout: 60 * time.Second},
+		http: &http.Client{Transport: transportFor(baseURL), Timeout: 60 * time.Second},
 	}
 	for _, o := range opts {
 		o(c)
 	}
 	return c
+}
+
+// local reaches this computer itself: no proxy and no client certificate,
+// whatever the environment says.
+var local = sync.OnceValue(func() http.RoundTripper {
+	std, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return http.DefaultTransport // a test's
+	}
+	tr := std.Clone()
+	tr.Proxy = nil
+	return tr
+})
+
+func transportFor(baseURL string) http.RoundTripper {
+	if u, err := url.Parse(baseURL); err == nil && netenv.Loopback(u.Hostname()) {
+		return local()
+	}
+	return netenv.Default()
 }
 
 // BaseURL returns the base URL requests go to.

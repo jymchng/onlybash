@@ -188,6 +188,7 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 		return nil, err
 	}
 	c = upgradeDaemon(ctx, mgr, c, lock, os.Stderr)
+	warnNetwork(ctx, os.Stderr)
 	key, err := mgr.ControlKey()
 	if err != nil {
 		return c, nil
