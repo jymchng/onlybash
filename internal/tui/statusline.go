@@ -26,7 +26,7 @@ func (m model) refreshStatusLine() tea.Cmd {
 		return nil
 	}
 	cwd, _ := os.Getwd()
-	input, _ := json.Marshal(map[string]any{
+	session := map[string]any{
 		"session_id": m.sessionID,
 		"cwd":        cwd,
 		"model":      map[string]any{"id": m.opts.Model, "display_name": m.opts.Model},
@@ -37,7 +37,11 @@ func (m model) refreshStatusLine() tea.Cmd {
 			"used_tokens": m.ctxUsed, "autocompact_tokens": m.ctxLimit, "used_percentage": m.ctxPercent,
 		},
 		"permission_mode": string(m.opts.Permission),
-	})
+	}
+	if m.vim != nil {
+		session["vim"] = map[string]any{"mode": m.vim.mode.String()}
+	}
+	input, _ := json.Marshal(session)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -88,7 +92,11 @@ var saveStatusLine = func(command string) error {
 	if command == "" {
 		return config.SetSetting("statusLine", "")
 	}
-	b, _ := json.Marshal(config.StatusLine{Type: "command", Command: command})
+	line := config.StatusLine{Type: "command", Command: command}
+	if st, err := config.LoadSettings(); err == nil && st.StatusLine != nil {
+		line.HideVimModeIndicator = st.StatusLine.HideVimModeIndicator
+	}
+	b, _ := json.Marshal(line)
 	return config.SetSetting("statusLine", string(b))
 }
 

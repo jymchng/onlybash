@@ -49,6 +49,7 @@ type questionSheet struct {
 	cursor    []int
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
+	vim       *vimOther      // vim mode on the free-text row, nil elsewhere
 	reviewSel int
 	deadline  time.Time // the answer is due by then; zero: no limit
 	ready     bool      // it takes keys (question_wait.go)
@@ -166,6 +167,9 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
 		return m.cyclePermission()
+	}
+	if m.vimOtherKey(msg) {
+		return nil
 	}
 	if key == "esc" || key == "ctrl+c" {
 		if q := s.questions[0]; s.single() && q.Kind == core.QuestionPermission && len(q.Options) > 0 {
@@ -508,8 +512,11 @@ func (m model) renderQuestionSheet(width int) string {
 	}
 	otherRow := s.otherRow(s.tab)
 	otherText := s.other[s.tab]
+	esc := "esc to cancel"
 	if otherRow < 0 {
 		// No free-text row (permission prompt).
+	} else if cur == otherRow && s.vim != nil && otherText != "" {
+		otherText, esc = s.vimOtherText()
 	} else if otherText == "" {
 		otherText = "Type something else"
 		if cur == otherRow {
@@ -541,7 +548,7 @@ func (m model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	b.WriteString("\n" + m.questionHint(hint+"esc to cancel"))
+	b.WriteString("\n" + m.questionHint(hint+esc))
 	return b.String()
 }
 

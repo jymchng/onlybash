@@ -222,6 +222,14 @@ func TestQuestionCountdown(t *testing.T) {
 		t.Fatalf("not held: %v", got)
 	}
 
+	// Someone who is writing is there too: the question waits for the draft.
+	busy := m
+	busy.question = nil
+	busy = ask(typing(t, busy, "wait"))
+	if v := stripANSI(busy.View()); busy.question.counting() || strings.Contains(v, "automatically block") || !strings.Contains(v, "rm -rf  a") {
+		t.Fatalf("the clock runs while a draft is written:\n%s", v)
+	}
+
 	// Without an answer the daemon closes it.
 	m = ask(m)
 	m = update(t, m, eventMsg{ev: &core.Event{Type: "question.answered", Data: map[string]any{"approval_id": "apr_1", "expired": true}}})

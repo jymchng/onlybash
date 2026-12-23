@@ -89,6 +89,17 @@ var longSteps = []longStep{
 		}
 		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}}
 	}},
+	{"key in vim's INSERT mode", func(m *model) { m.setEditorMode("vim") }, func(i int) tea.Msg {
+		if i%2 == 1 {
+			return tea.KeyMsg{Type: tea.KeyBackspace}
+		}
+		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}}
+	}},
+	{"key in vim's NORMAL mode", func(m *model) {
+		m.setEditorMode("vim")
+		m.setComposed("some words to move over")
+		m.vim.mode = vimNormal
+	}, func(i int) tea.Msg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("bw"[i%2 : i%2+1])} }},
 	{"key while streaming", streaming, func(i int) tea.Msg {
 		if i%2 == 1 {
 			return tea.KeyMsg{Type: tea.KeyBackspace}

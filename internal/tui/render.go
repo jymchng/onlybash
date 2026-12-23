@@ -64,6 +64,9 @@ type Options struct {
 	SkipCriticalRm, SkipMountedRm bool
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
+	VimRemaps                     map[string]string
+	HideVimIndicator              bool   // statusLine.hideVimModeIndicator
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
@@ -712,6 +715,8 @@ type footerState struct {
 	Status string
 	// BgFocus: ↓ focused that count ("enter to view tasks").
 	BgFocus bool
+	// Vim is vim mode's "-- INSERT --", before the rest.
+	Vim string
 }
 
 // agentsLabel renders the peer count with the right plural.
@@ -779,6 +784,9 @@ const cycleHint = " (shift+tab to cycle)"
 // agents" affordance stay whole; only then is the line ellipsised.
 func footerLine(fs footerState, width int) string {
 	line := footerStatusText(fs)
+	if fs.Vim != "" {
+		line = "  " + fs.Vim + line
+	}
 	if width <= 0 {
 		return line
 	}
@@ -847,11 +855,15 @@ func renderFooter(o Options, fs footerState, width int) string {
 	if o.Plain {
 		return line + "\n"
 	}
+	vim := ""
+	if rest, ok := strings.CutPrefix(line, "  "+fs.Vim+"  "); fs.Vim != "" && ok {
+		vim, line = "  "+st.dim.Render(fs.Vim), "  "+rest
+	}
 	// The mode is in its colour, the rest dim, as the reference.
 	if label, _ := permLabel(fs.Perm); fs.Hint == "" && strings.HasPrefix(line, "  "+label) {
-		return "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
+		return vim + "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
 	}
-	return st.dim.Render(line) + "\n"
+	return vim + st.dim.Render(line) + "\n"
 }
 
 // footerShellFocus highlights the focused shell count: the cursor leaves

@@ -77,6 +77,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		return m.loadSpending(days)
 	}
 	switch msg.String() {
+	case "enter":
+		if s.tabs[s.tab] == "Config" {
+			return m.toggleEditorMode()
+		}
 	case "q":
 		if !s.help {
 			m.info = nil
@@ -167,6 +171,9 @@ func (m model) renderInfoSheet(width int) string {
 		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more", more)) + "\n")
 	}
 	hint := "←/→ to switch · esc to close"
+	if s.tabs[s.tab] == "Config" {
+		hint = "enter to change Editor mode · " + hint
+	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
@@ -346,6 +353,7 @@ func (m model) configTab() []string {
 	}
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
+		{"Editor mode", m.editorMode()},
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
 		{"Default permission mode", orDefault(perm, "auto")},

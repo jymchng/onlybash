@@ -37,17 +37,22 @@ func (m model) questionReady() bool {
 }
 
 // settleQuestion starts the pause when the question starts to take keys: it
-// opened, the draft before it is gone, or what covered it was closed.
-func (m *model) settleQuestion() {
+// opened, the draft before it is gone, or what covered it was closed. A
+// question with a time limit waits for a person who is writing.
+func (m *model) settleQuestion() (hold tea.Cmd) {
 	s := m.question
 	if s == nil {
-		return
+		return nil
+	}
+	if s.counting() && m.questionWaits() {
+		hold = m.holdQuestion()
 	}
 	ready := m.questionReady()
 	if ready && !s.ready {
 		s.pauseEnds = time.Now().Add(questionPause)
 	}
 	s.ready = ready
+	return hold
 }
 
 // questionKey gives a key to the question, unless it was meant for the
@@ -93,6 +98,10 @@ func (m *model) clearDraft() {
 	m.input.Reset()
 	m.pasteHead, m.pasteTail = nil, nil
 	m.menuOpen, m.mentionOpen = false, false
+	if m.vim != nil { // as after sending
+		m.vim.forget()
+		m.vim.seen = ""
+	}
 }
 
 // dropQuestion closes the prompt of a task that was stopped from the prompt

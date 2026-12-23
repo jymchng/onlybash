@@ -22,6 +22,7 @@ type historySearch struct {
 	entries []string // newest first, without repeats
 	pos     int      // index in entries of the shown match, -1 for none
 	draft   string
+	vim     bool // opened by / in vim's NORMAL mode
 }
 
 // openHistorySearch starts a search, keeping the draft to restore.
@@ -137,5 +138,8 @@ func (m model) historySearchLine(width int) string {
 		match = match[:i] + m.styles.accent.Render(match[i:i+len(hs.query)]) + match[i+len(hs.query):]
 	}
 	hint := m.styles.dim.Render("  ctrl+r older · enter edit · tab scope · esc cancel")
+	if hs.vim && hs.query == "" {
+		hint = m.styles.dim.Render("  for commands: esc, then i, then /")
+	}
 	return m.styles.dim.Render(head) + match + "\n" + hint + "\n"
 }
