@@ -1005,10 +1005,10 @@ func NotifySpawnerMode() string {
 	return "queue"
 }
 
-// ProjectWorkspaceEnabled reports whether runs work in the client's folder
-// (settings "projectWorkspace", default on).
+// ProjectWorkspaceEnabled is ProjectWorkspace, off when it cannot be told.
 func ProjectWorkspaceEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.ProjectWorkspace })
+	on, _ := ProjectWorkspace()
+	return on
 }
 
 // SubagentWorktreesEnabled reports whether subagents get their own git

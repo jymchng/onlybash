@@ -43,6 +43,18 @@ func switchOn(get func(*Settings) *bool) bool {
 	return v == nil || *v
 }
 
+// ProjectWorkspace reports whether runs work in the client's folder (settings
+// "projectWorkspace", default on). An error means that it cannot be told: a
+// run for a folder then does not start, since working anywhere else would
+// surprise the person.
+func ProjectWorkspace() (bool, error) {
+	st, err := switchSettings()
+	if err != nil {
+		return false, err
+	}
+	return st.ProjectWorkspace == nil || *st.ProjectWorkspace, nil
+}
+
 // SwitchProblem says for a person why the switches are off although no file
 // that can be read says so, or "".
 func SwitchProblem() string {
@@ -50,6 +62,6 @@ func SwitchProblem() string {
 	if err == nil {
 		return ""
 	}
-	return "webTools, spawnSessions, acceptRemoteSpawn, projectWorkspace and subagentWorktrees count as off, because a settings file that may say so cannot be read: " +
+	return "webTools, spawnSessions, acceptRemoteSpawn and subagentWorktrees count as off, because a settings file that may say so cannot be read: " +
 		err.Error() + ". Correct the file; `onlybash config check` shows what is wrong"
 }

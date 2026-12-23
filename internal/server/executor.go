@@ -215,6 +215,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	perms, err := taskPermissionSettings(task)
+	workdir := ""
+	if err == nil {
+		workdir, err = findProjectWorkdir(task)
+	}
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.notifySpawner(ctx, task, session, "failed", err.Error())
@@ -263,7 +267,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 { // a subagent's are its parent's
 		e.reportSwitches(ctx, task, session)
 	}
-	workdir := projectWorkdir(task)
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
 	}

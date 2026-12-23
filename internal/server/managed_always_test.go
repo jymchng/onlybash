@@ -164,6 +164,30 @@ func TestManagedSandboxAndSwitchesAlwaysApply(t *testing.T) {
 	}
 }
 
+// A run for a project does not start when it cannot be told whether it may
+// work there: in another folder it would surprise the person.
+func TestUnknownProjectWorkspaceStopsTheRun(t *testing.T) {
+	for name, meta := range noFiles {
+		t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "managed.json"))
+		task, project, results := sandboxRun(t, `{"projectWorkspace":true,"model":3}`, nil, func(_ *core.Agent, task *core.Task) {
+			for k, v := range meta {
+				task.Metadata[k] = v
+			}
+		}, bash("touch ran"))
+		if task.State != core.TaskFailed || len(results) != 0 {
+			t.Errorf("%s: %s %v", name, task.State, results)
+		}
+		for _, want := range []string{config.SettingsPath(), "projectWorkspace", "onlybash config check"} {
+			if !strings.Contains(task.Error, want) {
+				t.Errorf("%s: the message does not name %s: %s", name, want, task.Error)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(project, "ran")); err == nil {
+			t.Errorf("%s: the command ran", name)
+		}
+	}
+}
+
 // A run that goes on although a settings file is broken has the switches
 // off, and its session is told once.
 func TestSwitchesOffAreReportedOnce(t *testing.T) {
@@ -189,7 +213,7 @@ func TestSwitchesOffAreReportedOnce(t *testing.T) {
 		}
 		return len(evs)
 	}
-	meta := map[string]string{"bare": "true", "tools": "Bash,WebFetch,WebSearch", ProjectDirKey: t.TempDir()}
+	meta := map[string]string{"bare": "true", "tools": "Bash,WebFetch,WebSearch"}
 	first := w.mustSubmit("", "one", meta)
 	task := waitTask(t, w.srv, first)
 	w.quiet(task.SessionID)

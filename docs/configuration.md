@@ -100,10 +100,11 @@ onlybash config check     # in the project's folder: every file, and what is wro
   `--setting-sources` leaves out the files it does not name.
 * A file that is left out does not stop a turn (unless it may ask for the
   [command sandbox](#command-sandbox)), but the user's own may have turned a
-  switch off. So `webTools`, `spawnSessions`, `acceptRemoteSpawn`,
-  `projectWorkspace` and `subagentWorktrees` count as off while a file they are
-  read from is broken, and the session says so once. With `projectWorkspace` off
-  the agent works in the session's own folder, not in your project.
+  switch off. So while a file they are read from is broken, `webTools`,
+  `spawnSessions`, `acceptRemoteSpawn` and `subagentWorktrees` count as off, and
+  the session says so once. When it cannot be told whether `projectWorkspace` is
+  off, a run for a project stops and names the file, since it might otherwise
+  work in a folder you do not expect.
 
 [SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
 other setting does then.

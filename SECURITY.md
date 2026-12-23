@@ -51,7 +51,8 @@ file; this is about a daemon that is already running.
 | `permissions` | No turn, subagent or schedule starts. |
 | `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
 | `sandboxNetwork` (with the sandbox on) | No network. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `subagentWorktrees` | Off, with a message once in a session. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `projectWorkspace` | A run for a project folder does not start. |
 | `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |
 | `hooks` | Those of the file do not run, and the run says so. A broken managed file turns all hooks off. `--require-hooks` stops the run. |
