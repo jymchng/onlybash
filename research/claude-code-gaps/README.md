@@ -21,31 +21,32 @@ In order of worth. The first twelve are written as cards.
 | # | Claude Code, as documented | OnlyBash today | Often | Size |
 | --- | --- | --- | --- | --- |
 | 1 | An unknown `/name` answers "Unknown command: /hepl. Did you mean /help?" (errors) | **Different, costs money.** Sent to the model as a prompt. So are `/undo`, `/checkpoint`, `/cost`, `/allowed-tools`, `/continue`, `/fork` and `/bg`, which `docs/reference.md` promises (T) | weekly | S |
-| 2 | "CLAUDE.md files can import additional files using `@path/to/import`" (memory) | **Missing, silent.** The line is sent, the file is not (T) | daily, where used | M |
-| 3 | CLAUDE.md loads whole, with a warning from 40,000 characters; "Rules without `paths` frontmatter are loaded at launch" (memory) | **Different, silent.** Cut at 16 KiB a file, 48 KiB in all; rules are only listed, `~/.claude/rules` not at all (T) | daily, where used | M |
-| 4 | `/effort` saves the level as the default for the model (model-config) | **Different, costs money.** Gone at the next start; `effortLevel` is ignored (T) | weekly | S |
-| 5 | `/model` and `/effort` ask first "while the cache is still warm" (prompt-caching) | **Missing, costs money.** Changed at once (effort T, model C) | weekly | S |
-| 6 | "Claude Code removes those characters when you press Enter": tags, bidirectional controls, zero-width (interactive-mode) | **Missing, security.** Sent to the model, not visible (T) | seldom | S |
-| 7 | `.claude/commands/` "files keep working"; skills load from every folder up to the repository root (skills) | **Missing.** Commands only from plugins; skills only from the start folder (T) | daily, where used | S |
-| 8 | "The `` !`<command>` `` syntax runs shell commands before the skill content is sent" (skills) | **Missing.** The model gets the line itself (T) | weekly | M |
-| 9 | Tab adds a comment to Yes or No; after No with one "Claude continues working" (permissions) | **Different.** No text is taken and the turn ends (T) | daily in manual mode | S |
-| 10 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Missing, privacy.** Accepted, ignored; all is kept (C) | seldom | M |
-| 11 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |
-| 12 | `@file` "includes the content of the file in the conversation" (common-workflows) | **Different.** Only the name is sent (T) | daily | M |
-| 13 | Esc twice opens a menu of prompts; choose one, then restore code, conversation or both, or summarize from there (checkpointing) | **Different.** Esc twice does nothing; `/rewind` prints a list and wants a number; no summary of a part (T) | weekly | M |
-| 14 | Esc twice clears a draft and keeps it for ↑ (interactive-mode) | **Missing.** The draft stays; Ctrl+C does it (T) | weekly | S |
-| 15 | Ctrl+_ undoes an edit, Ctrl+Y brings deleted text back (interactive-mode) | **Missing** (T) | weekly | S |
-| 16 | `/fork` copies the conversation into a background session "and keep working here" (commands) | **Different.** Documented as `/branch`, which switches to the copy (C) | seldom | M |
-| 17 | `/subtask`: a subagent that knows the whole conversation (commands) | **Missing** (C, T) | seldom | M |
-| 18 | `/loop 5m prompt` (scheduled-tasks) | **Different.** `/schedule add` does it; the name is unknown (T) | weekly | S |
-| 19 | `/cd` moves the session to another folder (permissions) | **Missing** (T) | weekly | M |
-| 20 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | **Missing, costs money.** Ignored (T) | seldom | S |
-| 21 | `language`, `fallbackModel`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored, though `--fallback-model` exists (`language` T, others C) | seldom | S |
-| 22 | `--append-system-prompt-file`, `--system-prompt-file` (cli-reference) | **Missing** (C) | seldom, scripts | S |
-| 23 | Status line input: `cost.total_duration_ms`, `context_window.context_window_size`, `current_usage`, `effort.level`, `transcript_path` and others (statusline) | **Different.** Eight groups of fields; scripts that read the others show blanks (C) | daily, where used | S |
-| 24 | "Idle compaction": a conversation over 200,000 tokens is summarized before its one-hour cache expires (settings-reference) | **Missing, costs money**, but only with a one-hour cache, which is not the default with an API key (C) | seldom | M |
-| 25 | An AGENTS.md is read only when there is no CLAUDE.md (memory) | **Different.** Both are read (C) | seldom | S |
-| 26 | Output styles, `/output-style` (output-styles) | **Missing**, rejected in the [earlier study](../claude-code-features/README.md), issue #39 (T) | seldom | M |
+| 2 | Permission prompts and questions "wait while you have an unsent message" (changelog, 2.1.339) | **Missing, safety.** The prompt takes the next key: Enter in a half-typed message says Yes, a digit picks a row, also "don't ask again" (C) | weekly in manual mode | S |
+| 3 | "CLAUDE.md files can import additional files using `@path/to/import`" (memory) | **Missing, silent.** The line is sent, the file is not (T) | daily, where used | M |
+| 4 | CLAUDE.md loads whole, with a warning from 40,000 characters; "Rules without `paths` frontmatter are loaded at launch" (memory) | **Different, silent.** Cut at 16 KiB a file, 48 KiB in all; rules are only listed, `~/.claude/rules` not at all (T) | daily, where used | M |
+| 5 | `/effort` saves the level as the default for the model (model-config) | **Different, costs money.** Gone at the next start; `effortLevel` is ignored (T) | weekly | S |
+| 6 | `/model` and `/effort` ask first "while the cache is still warm" (prompt-caching) | **Missing, costs money.** Changed at once (effort T, model C) | weekly | S |
+| 7 | "Claude Code removes those characters when you press Enter": tags, bidirectional controls, zero-width (interactive-mode) | **Missing, security.** Sent to the model, not visible (T) | seldom | S |
+| 8 | `.claude/commands/` "files keep working"; skills load from every folder up to the repository root (skills) | **Missing.** Commands only from plugins; skills only from the start folder (T) | daily, where used | S |
+| 9 | "The `` !`<command>` `` syntax runs shell commands before the skill content is sent" (skills) | **Missing.** The model gets the line itself (T) | weekly | M |
+| 10 | Tab adds a comment to Yes or No; after No with one "Claude continues working" (permissions) | **Different.** No text is taken and the turn ends (T) | daily in manual mode | S |
+| 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Missing, privacy.** Accepted, ignored; all is kept (C) | seldom | M |
+| 12 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |
+| 13 | `@file` "includes the content of the file in the conversation" (common-workflows) | **Different.** Only the name is sent (T) | daily | M |
+| 14 | Esc twice opens a menu of prompts; choose one, then restore code, conversation or both, or summarize from there (checkpointing) | **Different.** Esc twice does nothing; `/rewind` prints a list and wants a number; no summary of a part (T) | weekly | M |
+| 15 | Esc twice clears a draft and keeps it for ↑ (interactive-mode) | **Missing.** The draft stays; Ctrl+C does it (T) | weekly | S |
+| 16 | Ctrl+_ undoes an edit, Ctrl+Y brings deleted text back (interactive-mode) | **Missing** (T) | weekly | S |
+| 17 | `/fork` copies the conversation into a background session "and keep working here" (commands) | **Different.** Documented as `/branch`, which switches to the copy (C) | seldom | M |
+| 18 | `/subtask`: a subagent that knows the whole conversation (commands) | **Missing** (C, T) | seldom | M |
+| 19 | `/loop 5m prompt` (scheduled-tasks) | **Different.** `/schedule add` does it; the name is unknown (T) | weekly | S |
+| 20 | `/cd` moves the session to another folder (permissions) | **Missing** (T) | weekly | M |
+| 21 | `respondToBashCommands: false` keeps a `!` command from starting an answer (settings-reference) | **Missing, costs money.** Ignored (T) | seldom | S |
+| 22 | `language`, `fallbackModel`, `claudeMdExcludes` (settings-reference) | **Missing.** Ignored, though `--fallback-model` exists (`language` T, others C) | seldom | S |
+| 23 | `--append-system-prompt-file`, `--system-prompt-file` (cli-reference) | **Missing** (C) | seldom, scripts | S |
+| 24 | Status line input: `cost.total_duration_ms`, `context_window.context_window_size`, `current_usage`, `effort.level`, `transcript_path` and others (statusline) | **Different.** Eight groups of fields; scripts that read the others show blanks (C) | daily, where used | S |
+| 25 | "Idle compaction": a conversation over 200,000 tokens is summarized before its one-hour cache expires (settings-reference) | **Missing, costs money**, but only with a one-hour cache, which is not the default with an API key (C) | seldom | M |
+| 26 | An AGENTS.md is read only when there is no CLAUDE.md (memory) | **Different.** Both are read (C) | seldom | S |
+| 27 | Output styles, `/output-style` (output-styles) | **Missing**, rejected in the [earlier study](../claude-code-features/README.md), issue #39 (T) | seldom | M |
 
 ## The same
 
