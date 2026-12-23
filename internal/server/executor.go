@@ -38,7 +38,10 @@ type Executor struct {
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
 	// leased stops each run that holds a task lease, subagents' too.
-	leased     map[string]func()
+	leased map[string]func()
+	// children are the subagents' runs, apart from inflight, which counts
+	// the turns that keep the daemon up.
+	children   map[string]context.CancelFunc
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
@@ -51,6 +54,7 @@ func (s *Server) NewExecutor() *Executor {
 		srv:        s,
 		inflight:   make(map[string]context.CancelFunc),
 		leased:     make(map[string]func()),
+		children:   make(map[string]context.CancelFunc),
 		engineOpts: runtime.Options{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
@@ -245,6 +249,9 @@ func (e *Executor) Close() {
 func (e *Executor) Cancel(taskID string) {
 	e.mu.Lock()
 	cancel, ok := e.inflight[taskID]
+	if !ok {
+		cancel, ok = e.children[taskID]
+	}
 	e.mu.Unlock()
 	if ok {
 		cancel()
@@ -257,6 +264,29 @@ func (e *Executor) Tracked(taskID string) bool {
 	defer e.mu.Unlock()
 	_, ok := e.inflight[taskID]
 	return ok
+}
+
+// active is Tracked for subagents' tasks too.
+func (e *Executor) active(taskID string) bool {
+	e.mu.Lock()
+	_, child := e.children[taskID]
+	e.mu.Unlock()
+	return child || e.Tracked(taskID)
+}
+
+// trackChild lets Cancel reach a subagent's run until the returned function
+// is called.
+func (e *Executor) trackChild(ctx context.Context, taskID string) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	e.mu.Lock()
+	e.children[taskID] = cancel
+	e.mu.Unlock()
+	return ctx, func() {
+		cancel()
+		e.mu.Lock()
+		delete(e.children, taskID)
+		e.mu.Unlock()
+	}
 }
 
 func (e *Executor) execute(ctx context.Context, task *core.Task, agent *core.Agent) {
@@ -310,7 +340,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
 	}
-	if depth == 0 && task.Metadata["no_session_persistence"] == "true" {
+	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
 	}
@@ -824,6 +854,23 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 	}
 }
 
+// onlyTask reports whether the session has had no task but this and others
+// of runs that keep nothing: one that has is a conversation from before this
+// run, never the run's to delete.
+func (e *Executor) onlyTask(ctx context.Context, sessionID, taskID string) bool {
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		slog.Warn("no session persistence: session kept", "session_id", sessionID, "err", err)
+		return false
+	}
+	for _, t := range tasks {
+		if t.ID != taskID && t.Metadata["no_session_persistence"] != "true" {
+			return false
+		}
+	}
+	return true
+}
+
 // forgetSession deletes a session record and its folder (transcript,
 // scratch workspace, memory), so it can't be listed or resumed. Its running
 // shells are stopped first: nothing could address them afterwards.
@@ -836,7 +883,7 @@ func (e *Executor) forgetSession(ctx context.Context, sess *core.Session) {
 			}
 		}
 	}
-	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil {
+	if err := e.srv.Store.DeleteSession(ctx, sess.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
 		slog.Warn("forget session", "session_id", sess.ID, "err", err)
 	}
 	e.srv.snapshots.Forget(ctx, sess.ID)
