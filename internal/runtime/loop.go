@@ -253,19 +253,22 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
+		instructions = loadInstructions(runCtx, &cfg)
 		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
 		index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), ws.Workspace)
 		if cfg.AutoMemory != nil {
 			limit -= min(limit/4, memory.MaxNotesBytes+256)
 		}
-		st.instructions = memoryInstructions(runCtx, cfg.MemoryFiles, limit-len(index)) + index
+		st.instructions = memoryInstructions(instructions, limit-len(index)) + index
 	}
 	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
 	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
+	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
 	if cfg.Hooks != nil && !isSubagent(&cfg) {

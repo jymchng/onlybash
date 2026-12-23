@@ -254,6 +254,17 @@ func (m *model) contextCommand() {
 			b.WriteString("   " + side[r])
 		}
 	}
+	if len(m.imports) > 0 {
+		b.WriteString("\n\nImported by instruction files")
+		for _, r := range m.imports {
+			what := humanTokens(int64(r.tokens)) + " tokens"
+			if r.why != "" {
+				what = "not loaded: " + r.why
+			}
+			b.WriteString("\n@" + r.named + " in " + filepath.Base(r.from) + " · " + what)
+		}
+		b.WriteString("\n")
+	}
 	b.WriteString("\nAuto-compact at " + windowLabel(limit) + " tokens · /autocompact to change")
 	m.sessionReply("/context", b.String(), false)
 }

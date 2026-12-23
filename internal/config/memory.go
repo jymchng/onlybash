@@ -99,3 +99,59 @@ func SetProjectAutoMemory(projectDir string, enabled bool) error {
 	_, local := projectSettingsPaths(dirs[len(dirs)-1])
 	return setSettingAt(local, "autoMemoryEnabled", fmt.Sprint(enabled))
 }
+
+// InstructionImports says what the instruction files of a run in projectDir
+// may import with @path.
+func InstructionImports(projectDir string) memory.Imports {
+	im := memory.Imports{Refuse: refuseOwnFile}
+	if _, dirs := memory.Project(projectDir); len(dirs) > 0 {
+		im.Dir = dirs[len(dirs)-1]
+		if store, _, err := readFolderTrusts(); err == nil {
+			if f := store.find(importsFolder(im.Dir)); f != nil && f.OutsideImports != nil {
+				im.Outside, im.Declined = *f.OutsideImports, !*f.OutsideImports
+			}
+		}
+	}
+	return im
+}
+
+// AnswerOutsideImports records whether instruction files of the project may
+// import files from outside the folder a run starts in.
+func AnswerOutsideImports(projectDir string, yes bool) error {
+	_, dirs := memory.Project(projectDir)
+	if len(dirs) == 0 {
+		return fmt.Errorf("%s is not a folder", projectDir)
+	}
+	return changeFolderTrust(importsFolder(dirs[len(dirs)-1]), func(f *folderTrust) { f.OutsideImports = &yes })
+}
+
+// importsFolder is what the answer about imports is kept under: the
+// repository, as for trust in it, else the folder.
+func importsFolder(dir string) string {
+	if r := repositoryOf(dir); r.folder != "" {
+		return r.folder
+	}
+	return dir
+}
+
+// refuseOwnFile keeps OnlyBash's keys, settings and sessions out of prompts:
+// only notes may be imported from its folder, whatever link leads there.
+func refuseOwnFile(path string) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".md", ".txt":
+		return ""
+	}
+	home, err := os.Stat(Home())
+	if err != nil {
+		return ""
+	}
+	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		// Compared as files: a name can be spelled in several ways.
+		if info, err := os.Stat(dir); err == nil && os.SameFile(info, home) {
+			return "one of OnlyBash's own files"
+		}
+		if filepath.Dir(dir) == dir {
+			return ""
+		}
+	}
+}

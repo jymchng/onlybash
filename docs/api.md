@@ -645,7 +645,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
@@ -700,6 +700,10 @@ changed during the run. A denied or disabled file is not reported.
 `settings.switches_off` (`message`) says that switches such as `webTools` are off
 because a settings file cannot be read. It comes once in a session for each
 problem.
+
+`instructions.imports` comes once at the start of a run whose instruction files
+import files with `@path`: `files`, each with `path`, `named` (as written), `from`
+(the importing file) and either `tokens` (estimated) or `not_loaded`, the reason.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and

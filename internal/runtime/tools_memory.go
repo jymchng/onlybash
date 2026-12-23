@@ -4,45 +4,149 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
-// memoryInstructions reads the most specific files first so they survive the
-// size cap, then presents selected files in user-to-project order.
-func memoryInstructions(ctx context.Context, files []memory.File, limit int) string {
-	var sections []string
-	for i := len(files) - 1; i >= 0 && limit > 0 && ctx.Err() == nil; i-- {
-		f := files[i]
-		content, truncated, err := f.Read()
-		if err != nil || strings.TrimSpace(content) == "" {
+// memoryNoRoom is why an import that was read is not in the prompt.
+const memoryNoRoom = "no room left for instructions"
+
+// loadInstructions reads the run's instruction files and what they import.
+// An import is a read like any other: the rules for it and the sandbox hold.
+func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
+	im := cfg.MemoryImports
+	own := im.Refuse
+	bypass := effectiveMode(cfg) == core.PermBypass
+	im.Refuse = func(path string) string {
+		if own != nil {
+			if why := own(path); why != "" {
+				return why
+			}
+		}
+		if checkHostFile(cfg, path, false) != nil {
+			return "hidden by the sandbox"
+		}
+		return cfg.Rules.refusesRead(path, cfg.Workspace, bypass)
+	}
+	return memory.Load(ctx, cfg.MemoryFiles, im)
+}
+
+// ProjectInstructions is what a run in dir would load, for /memory and the
+// question about imports. sources are the settings files whose rules count.
+func ProjectInstructions(ctx context.Context, dir string, sources []string) ([]memory.Loaded, error) {
+	files, _, err := config.ProjectMemory(dir)
+	if len(files) == 0 {
+		return nil, err
+	}
+	p, err := config.ReadTaskPermissions(dir, sources)
+	if err != nil {
+		return nil, err // a rule could be missing
+	}
+	return loadInstructions(ctx, &Config{
+		MemoryFiles: files, MemoryImports: config.InstructionImports(dir), Workspace: dir,
+		Rules: &PermissionRules{Ask: p.Ask, Deny: p.Deny},
+	}), nil
+}
+
+// refusesRead says why the rules keep path out of a prompt, or "". Nobody
+// can be asked there, so an ask rule refuses too.
+func (r *PermissionRules) refusesRead(path, root string, bypass bool) string {
+	// path may have its links resolved where a rule's folder has not: a
+	// project or home folder behind a link is tried under both names.
+	paths := []string{path}
+	if home, err := os.UserHomeDir(); err == nil {
+		if real, err := filepath.EvalSymlinks(home); err == nil && real != home && memory.Within(real, path) {
+			rel, _ := filepath.Rel(real, path)
+			paths = append(paths, filepath.Join(home, rel))
+		}
+	}
+	roots := []string{root}
+	if real, err := filepath.EvalSymlinks(root); err == nil && real != root {
+		roots = append(roots, real)
+	}
+	why := ""
+	for _, p := range paths {
+		for _, dir := range roots {
+			switch d, rule := r.decide("read", p, dir); {
+			case d == ruleDeny:
+				return fmt.Sprintf("denied by the rule %q", rule)
+			case d == ruleAsk && !bypass:
+				why = fmt.Sprintf("the rule %q asks before it is read", rule)
+			}
+		}
+	}
+	return why
+}
+
+// memoryInstructions fits the most specific files first so they survive the
+// size cap, each with its imports, then presents them in user-to-project
+// order. An import without room is marked in files.
+func memoryInstructions(files []memory.Loaded, limit int) string {
+	sections := make([]string, len(files))
+	full := false
+	for end := len(files); end > 0; {
+		start := end - 1
+		for start > 0 && files[start].From != "" {
+			start--
+		}
+		for i := start; i < end; i++ {
+			f := &files[i]
+			if f.Why != "" || strings.TrimSpace(f.Text) == "" {
+				continue
+			}
+			by := ""
+			if f.From != "" {
+				by = fmt.Sprintf(", imported by %q", f.From)
+			}
+			header := fmt.Sprintf("\n### %s instructions (%q%s)\n\n", f.File.Scope, f.File.Path(), by)
+			const marker = "\n[Memory file truncated]\n"
+			room := limit - len(header) - len(marker) - 1
+			if full = full || room <= 0; full {
+				f.Why = memoryNoRoom
+				continue
+			}
+			content, truncated := f.Text, f.Truncated
+			if len(content) > room {
+				content = truncateBytes(content, room)
+				truncated = true
+			}
+			section := header + content + "\n"
+			if truncated {
+				section += marker
+			}
+			limit -= len(section)
+			sections[i] = section
+		}
+		end = start
+	}
+	return strings.Join(sections, "")
+}
+
+// reportImports tells clients which files the instructions imported, and
+// which they named without effect.
+func (e *EngineImpl) reportImports(cfg *Config, files []memory.Loaded) {
+	var list []map[string]any
+	for _, f := range files {
+		if f.From == "" {
 			continue
 		}
-		header := fmt.Sprintf("\n### %s instructions (%q)\n\n", f.Scope, f.Path())
-		const marker = "\n[Memory file truncated]\n"
-		room := limit - len(header) - len(marker) - 1
-		if room <= 0 {
-			break
+		row := map[string]any{"path": f.File.Path(), "named": f.Named, "from": f.From}
+		if f.Why != "" {
+			row["not_loaded"] = f.Why
+		} else {
+			row["tokens"] = EstimateTokens(len(f.Text))
 		}
-		if len(content) > room {
-			content = truncateBytes(content, room)
-			truncated = true
-		}
-		section := header + content + "\n"
-		if truncated {
-			section += marker
-		}
-		limit -= len(section)
-		sections = append(sections, section)
+		list = append(list, row)
 	}
-	var out strings.Builder
-	for i := len(sections) - 1; i >= 0; i-- {
-		out.WriteString(sections[i])
+	if len(list) > 0 {
+		e.emit(cfg, "instructions.imports", map[string]any{"files": list})
 	}
-	return out.String()
 }
 
 func autoMemoryPrompt(notes *memory.Notes, limit int) string {

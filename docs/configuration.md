@@ -181,6 +181,8 @@ onlybash trust --revoke             # forget the answer
 * The answer is kept in `~/.onlybash/folder-trust.json`: for a repository by its
   path, outside git for exactly these settings in this folder, so that changing one
   of them by hand asks again. Moving or copying the folder asks again too.
+* The same file keeps your answer about
+  [imports from outside the folder](#importing-files).
 * What OnlyBash writes for you (a saved permission rule, `config set --local`,
   `mcp add`) needs no question, unless the file already has settings you have
   not trusted: then nothing is written and you are told what to run.
@@ -808,6 +810,49 @@ directory, or just the starting directory outside Git. OnlyBash looks for
 More specific instruction files have priority when space is limited. Each
 instruction file contributes up to 16 KiB, and all memory together
 contributes up to 48 KiB, subject to the runtime's input budget.
+
+A file that is there twice, as a link or a hard link, is loaded once. HTML
+comments that start a line (`<!-- for maintainers -->`) are left out, unless they
+are in a code block.
+
+### Importing files
+
+As in Claude Code, `@path` in an instruction file loads that file with it:
+
+```markdown
+See @README.md for an overview.
+- Git workflow: @docs/git.md
+- @Design\ Docs/api.md
+- @~/.claude/my-preferences.md
+```
+
+* The `@` stands at the start of a line or after a space. A relative path counts
+  from the file that has the import; `~/` and absolute paths work. Put a backslash
+  before a space. On Windows write forward slashes.
+* Imported files can import others, four deep. A file that is loaded already is not
+  loaded again, so a `CLAUDE.md` with `@AGENTS.md` costs nothing extra.
+* Code spans and fenced code blocks are left alone: write `` `@README.md` `` to
+  mention a file without loading it.
+* Each imported file counts as an instruction file for the size limits above and
+  has room after the file that imports it.
+* What cannot be loaded changes nothing in the prompt. `/memory` lists it with the
+  reason, such as `missing`; `/context` lists what the last task imported.
+
+**Files from outside the folder.** Someone who can change a project's `CLAUDE.md`
+could name any file you can read. So when a project's file imports one from outside
+the folder you start in, also through a link, you are asked once for that project,
+before the terminal client or `--bg` starts. The question lists the files. Starting in
+a subfolder, the rest of the repository is outside too. A yes also covers imports the
+project adds later. Without an answer, and after a no, they are left out; `-p` and
+the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
+again after a no, `onlybash trust --revoke` forgets the answer. Your own files
+(`~/.claude`, `~/.onlybash`, `~/.codex`) import from anywhere without a question,
+except that a file of the project they import has the project's limits.
+
+Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
+covers, by the path or by the file a link leads to; those an ask rule covers, unless in
+bypass mode; those the command sandbox hides; and in OnlyBash's own folder everything
+but `.md` and `.txt`.
 
 ### Scoped instructions
 

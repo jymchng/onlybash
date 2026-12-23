@@ -287,6 +287,7 @@ type model struct {
 	ctxUsed       int                // context tokens of the last model call, for /context
 	ctxLimit      int                // the autocompact threshold it is measured against
 	ctxParts      map[string]int     // estimated tokens by category, for /context
+	imports       []importRow        // what the last run's instruction files imported, for /context
 	statusText    string             // the statusLine command's last output
 	outChars      int                // model output this turn, for the working line's ↓ tokens
 	keymap        map[string]string  // keybindings.json: key → key it stands for, or "none"
@@ -2247,6 +2248,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			}
 			m.liveTails[id] = tail
 		}
+	case "instructions.imports":
+		m.imports = importRows(ev.Data)
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -2934,6 +2937,8 @@ func runPlain(ctx context.Context, opts Options) error {
 			sessionID = ev.SessionID
 		}
 		switch ev.Type {
+		case "instructions.imports":
+			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "tool.start":
 			if opts.PrintResult {
 				continue

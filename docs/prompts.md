@@ -40,7 +40,7 @@ Its fixed sections are in `internal/runtime/prompt_text.go`.
 | Turn context (newest message) | permission mode, todo list, remaining tokens/cost/time |
 
 After it come the user and project instructions (`ONLYBASH.md`, `CLAUDE.md`,
-`AGENTS.md`) and the learned project notes (see [memory](configuration.md)).
+`AGENTS.md`, each followed by the files it imports with `@path`) and the learned project notes (see [memory](configuration.md)).
 An agent's own `system_prompt` is put before the whole prompt. On the
 command line, `--system-prompt` replaces the built prompt and
 `--append-system-prompt` adds to its end (Claude Code's flags; they reach the

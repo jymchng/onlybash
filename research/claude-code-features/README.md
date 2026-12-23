@@ -393,3 +393,18 @@ Output lines are untrusted text.
 | `prompt` and `agent` hooks | Hidden model spending; `/goal` covers the main use. Reconsider after hooks ship |
 | LSP tool | The agent can run compilers and linters in the shell |
 | Agent teams, cloud schedules, artifacts | Overlap with existing messaging, or depend on vendor services |
+
+## Addendum (2026-12-23): imports in CLAUDE.md (card #278)
+
+Sources: DOC/memory ("Import additional files", "HTML comments") and the changelog. No product was run.
+
+- [V] `@path` anywhere in a CLAUDE.md loads the file with it. Relative to the importing file, `~/` and absolute paths,
+  four hops, `\ ` for a space, not in code spans or fenced blocks, not when the path is in quotes.
+- [V] From a project's file, a path that resolves outside the working directory needs an approval, asked for once in an
+  interactive session with a list of the files. After a no they stay off and the dialog does not come back. Otherwise they
+  load only if already approved. Files of user scope need none. Links are followed first (changelog).
+- [V] Block-level HTML comments are taken out, except in code blocks. A comma or period after the path is not part of it.
+  Binary files are not loaded (changelog).
+- [P] OnlyBash adds: `Read` deny and ask rules, the sandbox's hidden files and OnlyBash's own files hold for imports; an
+  import made by a project's file is the project's, also when the person's own file imported that one; imports appear as
+  sections of their own after the importing file; left-out ones are named by `/memory` and on stderr with `-p`.
