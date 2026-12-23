@@ -21,6 +21,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -40,8 +41,15 @@ type skillsSheet struct {
 	problems  []string
 }
 
+// ownSkills leaves out the bundled ones, as Claude Code's /skills does: the
+// panel and the counts show whether the person's own were found.
+func ownSkills(list []skills.Skill) []skills.Skill {
+	return slices.DeleteFunc(slices.Clone(list), func(k skills.Skill) bool { return k.Scope == skills.ScopeBundled })
+}
+
 func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
-	s := &skillsSheet{all: append([]skills.Skill(nil), list...), start: map[string]string{}, problems: problems}
+	own := ownSkills(list)
+	s := &skillsSheet{all: own, start: map[string]string{}, problems: problems}
 	for _, k := range s.all {
 		s.start[k.Name] = k.Mode
 	}

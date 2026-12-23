@@ -2200,6 +2200,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "review.scope":
+		m.history = append(m.history, m.reviewNotice(ev.Data))
 	case "model.reasoning_off", "budget.unpriced":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
@@ -2897,6 +2899,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 		case "budget.unpriced":
 			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
+		case "review.scope":
+			if cut := ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintln(os.Stderr, "⚠ "+cut)
+			}
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)

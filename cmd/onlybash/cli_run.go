@@ -89,6 +89,10 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			attempt, _ := ev.Data["attempt"].(float64)
 			most, _ := ev.Data["max_attempts"].(float64)
 			fmt.Fprintf(stderr, "↻ %s · retrying in %s (%d/%d)\n", truncateRunes(reason, 100), (time.Duration(delay) * time.Millisecond).Round(time.Second), int(attempt)+1, int(most))
+		case "review.scope":
+			if cut := tui.ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintf(stderr, "⚠ %s\n", cut)
+			}
 		case "budget.unpriced":
 			name, _ := ev.Data["model"].(string)
 			limit, _ := ev.Data["max_cost"].(float64)

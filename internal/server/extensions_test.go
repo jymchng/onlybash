@@ -50,7 +50,8 @@ func TestExtensionsEndpoints(t *testing.T) {
 
 	var sk api.SkillList
 	get(t, true, "/v1/skills", &sk)
-	if len(sk.Skills) != 1 || sk.Skills[0].Name != "review" || sk.Skills[0].Scope != "project" {
+	// The project's own "review" takes the bundled one's place.
+	if len(sk.Skills) != 3 || sk.Skills[0].Name != "review" || sk.Skills[0].Scope != "project" || sk.Skills[1].Scope != "bundled" {
 		t.Fatalf("skills %+v", sk)
 	}
 	var servers api.MCPList
@@ -62,7 +63,7 @@ func TestExtensionsEndpoints(t *testing.T) {
 	// A shared server ignores the caller's project directory.
 	sk = api.SkillList{}
 	get(t, false, "/v1/skills", &sk)
-	if len(sk.Skills) != 0 {
+	if len(sk.Skills) != 3 || sk.Skills[0].Scope != "bundled" {
 		t.Fatalf("shared server read the project: %+v", sk)
 	}
 	servers = api.MCPList{}

@@ -64,6 +64,47 @@ choices are read too (OnlyBash's own files win).
 { "skillOverrides": { "pdf": "off", "release-notes": "name-only" } }
 ```
 
+### Bundled: /code-review and /security-review
+
+Two skills come with OnlyBash. They review a change and report what they find:
+file and line, what goes wrong and when, the most severe first. They work in
+the TUI and with `-p` (`onlybash -p "/code-review"`). `/review` is another name
+for `/code-review`.
+
+```text
+/code-review [low|medium|high|xhigh|max] [--fix] [branch|commit|range|path]
+/security-review [branch|commit|range|path]
+```
+
+| Target | What is reviewed |
+| --- | --- |
+| none | what this branch has and `origin`'s default branch does not (without a remote: the local `main` or `master`), plus everything uncommitted, new files included |
+| `HEAD` | only what is not committed |
+| `main...topic`, `HEAD~3..HEAD` | these commits |
+| `topic` | what that branch has and the default branch does not |
+| `abc1234`, `v1.2`, `HEAD~1` | this one commit |
+| `internal/server` | the default, only this file or folder; `-- PATH` for one that is deleted |
+| `main...topic internal/server` | the commits, only this file or folder |
+| other text | the default, with the text as a wish: `/code-review look at the locking` |
+
+- A level sets the reasoning effort for this one turn.
+- Without `--fix` the model is told to report only. With it, it then fixes its
+  findings in the working tree and does not commit. The permission mode decides
+  about every edit and command either way; plan mode allows no edit at all.
+- With no changes the command says so and no model is asked. A target that names
+  nothing, or an unknown option, fails with a message; also without the model.
+- The diff goes into the prompt up to 120,000 bytes (less with a smaller
+  auto-compact threshold). Beyond that whole files are left out. You see which,
+  and the model gets their names, their size and the command that shows them, and
+  is asked to name those it did not read.
+- Git runs where the agent's commands run, in the same sandbox. Nothing is
+  fetched, so a pull request number is no target: check its branch out.
+- Only you can start them; they are not listed to the model and cost no context.
+  A skill of your own named `code-review` or `security-review` replaces the
+  bundled one (`/review` still runs the bundled one, unless you have a `review`
+  too). `"skillOverrides": { "code-review": "off" }` switches it off with
+  `/review`. `/skills` shows only your own.
+
 Note that the agent's shell runs in its sandboxed session workspace. A skill's
 scripts are readable through the `skill` tool, and the model may copy one into
 the workspace to run it.
