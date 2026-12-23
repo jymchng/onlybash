@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // fakeProvider replays scripted turns in order.
@@ -503,28 +504,26 @@ func TestRunContextCancellation(t *testing.T) {
 
 func TestRunRuntimeBudgetDeadline(t *testing.T) {
 	t.Parallel()
-	run := newTestRun(t, textTurn("unreachable", model.Usage{}))
-	// The model call blocks past the wall-clock budget; the run must stop with
-	// a budget error rather than hanging.
-	run.cfg.Execution.MaxRuntimeSec = 1
-	run.cfg.Provider = providerFunc(func(ctx context.Context, req model.Request) (*model.Response, error) {
-		<-ctx.Done()
-		return nil, ctx.Err()
+	steadytest.Within(t, "a run with a budget of 1 s", 3*time.Second, func() {
+		run := newTestRun(t, textTurn("unreachable", model.Usage{}))
+		// The model call blocks past the wall-clock budget; the run must stop with
+		// a budget error rather than hanging.
+		run.cfg.Execution.MaxRuntimeSec = 1
+		run.cfg.Provider = providerFunc(func(ctx context.Context, req model.Request) (*model.Response, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		})
+		_, err := run.engine.Run(context.Background(), run.cfg)
+		if !errors.Is(err, runtime.ErrBudgetExceeded) {
+			t.Fatalf("err = %v, want budget exceeded", err)
+		}
+		if errors.Is(err, runtime.ErrCancelled) {
+			t.Fatalf("deadline reported as cancellation: %v", err)
+		}
+		if run.cfg.Task.State != core.TaskFailed {
+			t.Fatalf("task state = %s", run.cfg.Task.State)
+		}
 	})
-	start := time.Now()
-	_, err := run.engine.Run(context.Background(), run.cfg)
-	if !errors.Is(err, runtime.ErrBudgetExceeded) {
-		t.Fatalf("err = %v, want budget exceeded", err)
-	}
-	if errors.Is(err, runtime.ErrCancelled) {
-		t.Fatalf("deadline reported as cancellation: %v", err)
-	}
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Fatalf("run overran its deadline: %s", elapsed)
-	}
-	if run.cfg.Task.State != core.TaskFailed {
-		t.Fatalf("task state = %s", run.cfg.Task.State)
-	}
 }
 
 func TestRunPauseResume(t *testing.T) {
