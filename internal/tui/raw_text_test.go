@@ -63,12 +63,16 @@ func TestOutsideTextOnTheScreen(t *testing.T) {
 		"live output": func(m *model) {
 			m.running, m.fgShell, m.liveTails = true, "c1", map[string]string{"c1": hostile}
 		},
-		"file in a tool call": event("tool.start", map[string]any{"tool": "write", "tool_call_id": "c1", "arguments": `{"path":"zqx` + "\u009d\u202e" + `\u001b]0;x\u0007"}`}),
-		"MCP tool":            event("tool.start", map[string]any{"tool": "mcp__" + hostile, "tool_call_id": "c1", "arguments": "{}"}),
-		"todo":                func(m *model) { m.running, m.todos = true, []todoItem{{Content: hostile, Status: "pending"}} },
-		"status line":         func(m *model) { m.statusText = hostile },
-		"toast":               func(m *model) { m.toast, m.toastUntil = hostile, time.Now().Add(time.Minute) },
-		"question":            func(m *model) { askHostile(m, hostile) },
+		"command in a tool call": event("tool.start", map[string]any{"tool": "bash", "tool_call_id": "c1", "command": hostile}),
+		"command output": func(m *model) {
+			event("tool.start", map[string]any{"tool": "bash", "tool_call_id": "c1", "command": "ls"})(m)
+			event("tool.end", map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": hostile, "output": []any{hostile}, "stderr": []any{hostile}})(m)
+		},
+		"MCP tool":    event("tool.start", map[string]any{"tool": "mcp__" + hostile, "tool_call_id": "c1", "arguments": "{}"}),
+		"todo":        func(m *model) { m.running, m.todos = true, []todoItem{{Content: hostile, Status: "pending"}} },
+		"status line": func(m *model) { m.statusText = hostile },
+		"toast":       func(m *model) { m.toast, m.toastUntil = hostile, time.Now().Add(time.Minute) },
+		"question":    func(m *model) { askHostile(m, hostile) },
 		"agents hub": func(m *model) {
 			*m = agentModel()
 			next, _ := m.Update(agentHubLoadedMsg{sessions: []hubSession{{SessionID: "ses_1", Title: hostile, Name: hostile, Directory: hostile, Brief: hostile}}})
