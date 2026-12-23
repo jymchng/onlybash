@@ -149,7 +149,7 @@ func (m *model) forgetGoal(view bool) {
 }
 
 // fetchGoal reads the stored goal of session sid.
-func (m model) fetchGoal(sid string) tea.Cmd {
+func (m *model) fetchGoal(sid string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || sid == "" {
 		return nil
@@ -179,7 +179,7 @@ func (m *model) applyRemoteGoal(msg goalRemoteMsg) {
 }
 
 // viewedSessionID is the session of the agent on screen, if any.
-func (m model) viewedSessionID() string {
+func (m *model) viewedSessionID() string {
 	if e := m.viewedEntry(); e != nil {
 		return e.SessionID
 	}
@@ -188,7 +188,7 @@ func (m model) viewedSessionID() string {
 
 // shownGoal is the goal of the conversation on screen: one this terminal
 // drives (local), or one stored by another terminal (remote).
-func (m model) shownGoal() (*goalState, *core.SessionGoal) {
+func (m *model) shownGoal() (*goalState, *core.SessionGoal) {
 	if m.viewKey != "" {
 		if g := m.viewDrive; g != nil && g.session != "" && g.session == m.viewedSessionID() {
 			return g, nil
@@ -221,7 +221,7 @@ func (m *model) goalViewNote(line string) {
 }
 
 // viewNoteText is those lines as drawn, errors written out.
-func (m model) viewNoteText() string {
+func (m *model) viewNoteText() string {
 	s, _ := m.expandErrors(strings.Join(m.viewNotes, ""))
 	return s
 }

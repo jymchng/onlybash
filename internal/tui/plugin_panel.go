@@ -264,7 +264,7 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) pluginRows() int { return max(5, m.height-10) }
+func (m *model) pluginRows() int { return max(5, m.height-10) }
 
 func (s *pluginSheet) review(width int) []string {
 	var out []string
@@ -295,7 +295,7 @@ func hardWrap(s string, width int) []string {
 	return append(out, line)
 }
 
-func (m model) renderPluginSheet(width int) string {
+func (m *model) renderPluginSheet(width int) string {
 	s, st := m.pluginPanel, m.styles
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")

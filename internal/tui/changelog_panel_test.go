@@ -9,7 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	onlybash "github.com/jymchng/onlybash"
 	"github.com/jymchng/onlybash/internal/changelog"
 )
 
@@ -90,7 +89,7 @@ func TestChangelogPanel(t *testing.T) {
 }
 
 func TestUpdateNotice(t *testing.T) {
-	rels := changelog.Parse(onlybash.Changelog)
+	rels := changelog.Releases()
 	if rels[0].Version == "Unreleased" { // left out while it is empty
 		rels = rels[1:]
 	}

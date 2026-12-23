@@ -106,7 +106,7 @@ func (m *model) unfinished() string {
 func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 	c, o, note := m.opts.Client, m.exportOptions(all), m.unfinished()
 	o.Markdown = export.IsMarkdown(path)
-	say := m.errText
+	say := m.errTextLater()
 	return func() tea.Msg {
 		size, err := export.Save(path, replace, func(w io.Writer) error {
 			return export.Conversation(context.Background(), c, w, o)
@@ -135,7 +135,7 @@ func (b *limitedText) Write(p []byte) (int, error) {
 
 func (m *model) exportToClipboard(command string, all bool) tea.Cmd {
 	c, o, note := m.opts.Client, m.exportOptions(all), m.unfinished()
-	say := m.errText
+	say := m.errTextLater()
 	return func() tea.Msg {
 		var b limitedText
 		if err := export.Conversation(context.Background(), c, &b, o); err != nil {
@@ -241,7 +241,7 @@ func cleanLine(s string) string {
 	}, stripANSI(s))
 }
 
-func (m model) exportTab(width int) []string {
+func (m *model) exportTab(width int) []string {
 	v, st := m.info.export, m.styles
 	wrap := func(s string) []string { return wrapText(s, max(20, width-4)) }
 	switch {

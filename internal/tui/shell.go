@@ -264,7 +264,7 @@ func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
 // shellLine reports whether an entered line is a shell-mode command and
 // returns the command: the whole line in shell mode, or the rest of a line
 // that begins with "!" (pasted in one piece).
-func (m model) shellLine(text string) (string, bool) {
+func (m *model) shellLine(text string) (string, bool) {
 	if m.shellMode {
 		return strings.TrimSpace(text), true
 	}

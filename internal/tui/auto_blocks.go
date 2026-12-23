@@ -54,7 +54,7 @@ func commandLines(command string, width int) []string {
 	return strings.Split(ansi.Hardwrap(strings.ReplaceAll(command, "\t", "    "), max(10, width), true), "\n")
 }
 
-func (m model) loadAutoBlocks(offer bool) tea.Cmd {
+func (m *model) loadAutoBlocks(offer bool) tea.Cmd {
 	c, session := m.opts.Client, m.sessionID
 	if c == nil || session == "" {
 		return nil
@@ -87,7 +87,7 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 	}
 }
 
-func (m model) approveBlocks(blocks, retry []core.AutoBlock, always bool) tea.Cmd {
+func (m *model) approveBlocks(blocks, retry []core.AutoBlock, always bool) tea.Cmd {
 	c, session := m.opts.Client, m.sessionID
 	if c == nil {
 		return nil
@@ -154,7 +154,7 @@ func (m *model) stoppedKey(key string) (tea.Cmd, bool) {
 }
 
 // stoppedLines is that note as it stands above the prompt.
-func (m model) stoppedLines(width int) string {
+func (m *model) stoppedLines(width int) string {
 	note := m.stoppedNote(width)
 	if len(note) == 0 {
 		return ""
@@ -162,7 +162,7 @@ func (m model) stoppedLines(width int) string {
 	return strings.Join(note, "\n") + "\n"
 }
 
-func (m model) stoppedNote(width int) []string {
+func (m *model) stoppedNote(width int) []string {
 	if m.stopped == nil || m.running {
 		return nil
 	}
@@ -223,7 +223,7 @@ type blockRow struct {
 	auto          *core.AutoBlock
 }
 
-func (m model) blockRows() []blockRow {
+func (m *model) blockRows() []blockRow {
 	var rows []blockRow
 	for i := range m.permPanel.blocks {
 		b := &m.permPanel.blocks[i]
@@ -237,11 +237,11 @@ func (m model) blockRows() []blockRow {
 }
 
 // blockListRows is how many rows of the tab show at once.
-func (m model) blockListRows() int { return max(3, min(10, m.height/3)) }
+func (m *model) blockListRows() int { return max(3, min(10, m.height/3)) }
 
 // blockText is the selected row's whole text, and whether it can be approved:
 // not when the daemon says so, nor when it does not fit the window.
-func (m model) blockText(r blockRow) (lines []string, ok bool) {
+func (m *model) blockText(r blockRow) (lines []string, ok bool) {
 	width := m.contentWidth() - 6
 	if r.auto == nil {
 		return commandLines(r.label, width), false
@@ -295,7 +295,7 @@ func (m *model) sendApprovals(s *permSheet) tea.Cmd {
 	return m.approveBlocks(all, retry, false)
 }
 
-func (m model) renderBlockedTab(width int, line func(string), pointer func(bool, string) string) {
+func (m *model) renderBlockedTab(width int, line func(string), pointer func(bool, string) string) {
 	s, st := m.permPanel, m.styles
 	if s.failed != "" {
 		line(st.red.Render(fitWidth(s.failed, max(10, width-4))))

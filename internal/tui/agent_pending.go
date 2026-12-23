@@ -10,7 +10,7 @@ import "strings"
 
 // hasAgentPending reports whether the viewed agent has prompts its turn has
 // not read yet.
-func (m model) hasAgentPending() bool {
+func (m *model) hasAgentPending() bool {
 	return m.view != nil && len(m.view.pending) > 0
 }
 
@@ -42,7 +42,7 @@ func (m *model) clearAgentPending(ids []string) {
 
 // renderAgentPending draws the pending prompts under the agent's conversation,
 // in main's "Queued" style, when the child is live and something is waiting.
-func (m model) renderAgentPending() string {
+func (m *model) renderAgentPending() string {
 	if m.view == nil || len(m.view.pending) == 0 {
 		return ""
 	}

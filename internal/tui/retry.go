@@ -37,7 +37,7 @@ func (m *model) readRetry(ev *core.Event, now time.Time) {
 // retryLine is the working line's text during a retry wait, or "" when no
 // wait is in progress. Once the wait has passed it reads "retrying now" until
 // the next model event clears it.
-func (m model) retryLine(now time.Time) string {
+func (m *model) retryLine(now time.Time) string {
 	r := m.retry
 	if r == nil {
 		return ""

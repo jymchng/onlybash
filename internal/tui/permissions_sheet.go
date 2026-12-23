@@ -128,7 +128,7 @@ func permList(tab int) string {
 
 // ruleSources are the settings files whose rules apply here besides the
 // managed ones, as the server's ruleSources.
-func (m model) ruleSources() []string {
+func (m *model) ruleSources() []string {
 	if m.opts.Bare {
 		return []string{"none"}
 	}
@@ -143,7 +143,7 @@ func (m model) ruleSources() []string {
 
 // permRules lists the rules of one list that apply here: the settings
 // files', then this conversation's flags.
-func (m model) permRules(list string) []config.PermissionRule {
+func (m *model) permRules(list string) []config.PermissionRule {
 	dir, _ := os.Getwd()
 	sources := m.ruleSources()
 	var out []config.PermissionRule
@@ -171,7 +171,7 @@ func (m model) permRules(list string) []config.PermissionRule {
 // permRows is the current tab's list: for a rules tab the rules (filtered
 // by the search), after "Add a new rule…" when not searching; for Workspace
 // "Add directory…" and the directories added this session.
-func (m model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd bool) {
+func (m *model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd bool) {
 	s := m.permPanel
 	switch s.tab {
 	case permTabWorkspace:
@@ -192,7 +192,7 @@ func (m model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd 
 	return rules, nil, false
 }
 
-func (m model) permRowCount() int {
+func (m *model) permRowCount() int {
 	if m.permPanel.tab == permTabBlocked {
 		return len(m.blockRows())
 	}
@@ -524,7 +524,7 @@ func scopeOption(scope string) (name, where string) {
 }
 
 // renderPermissionsSheet draws the dialog.
-func (m model) renderPermissionsSheet(width int) string {
+func (m *model) renderPermissionsSheet(width int) string {
 	s, st := m.permPanel, m.styles
 	var b strings.Builder
 	line := func(text string) { b.WriteString("  " + text + "\n") }

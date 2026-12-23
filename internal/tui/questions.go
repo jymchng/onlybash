@@ -385,7 +385,7 @@ func shownText(s string) string {
 }
 
 // renderQuestionSheet draws the dialog in the prompt box's place.
-func (m model) renderQuestionSheet(width int) string {
+func (m *model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
 	waits := m.questionWaits()
 	var b strings.Builder
@@ -558,7 +558,7 @@ func (m model) renderQuestionSheet(width int) string {
 
 // questionHint is the sheet's last line: its keys, or how to get to them
 // while the person is writing something else.
-func (m model) questionHint(keys string) string {
+func (m *model) questionHint(keys string) string {
 	switch {
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"
@@ -689,7 +689,7 @@ func (m *model) openAgentQuestion() {
 }
 
 // askingAgent names the subagent whose task asks, or "" for main.
-func (m model) askingAgent(taskID string) string {
+func (m *model) askingAgent(taskID string) string {
 	if taskID == "" || taskID == m.taskID {
 		return ""
 	}

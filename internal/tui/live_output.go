@@ -9,7 +9,7 @@ const liveTailRows = 5
 // under its row, dimmed and hung on a ⎿ connector like a result, replaced in
 // place as tool.output events arrive (PRD-048). It is empty until the
 // command prints something; the finished row replaces it.
-func (m model) liveTailBlock() string {
+func (m *model) liveTailBlock() string {
 	tail := m.liveTails[m.fgShell]
 	if strings.TrimSpace(tail) == "" {
 		return ""

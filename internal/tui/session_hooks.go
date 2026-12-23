@@ -73,7 +73,7 @@ func (m *model) endConversation(reason string) tea.Cmd {
 }
 
 // taskOf is a turn of the conversation, to find a session not known yet.
-func (m model) taskOf() string {
+func (m *model) taskOf() string {
 	if n := len(m.rootTasks); n > 0 {
 		return m.rootTasks[n-1]
 	}
@@ -211,7 +211,7 @@ type hookNoticeMsg struct {
 
 // hookNotice plans the Notification hooks for what an update changed. They
 // run whatever preferredNotifChannel says, as in Claude Code.
-func (m *model) hookNotice(before model) tea.Cmd {
+func (m *model) hookNotice(before *model) tea.Cmd {
 	if m.opts.Client == nil {
 		return nil
 	}

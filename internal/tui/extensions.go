@@ -150,7 +150,7 @@ type mcpLoadedMsg struct {
 }
 
 // loadSkills fetches the skills for this project.
-func (m model) loadSkills(show bool) tea.Cmd {
+func (m *model) loadSkills(show bool) tea.Cmd {
 	c, dir := m.opts.Client, projectDir(m.opts)
 	if c == nil {
 		return nil
@@ -169,7 +169,7 @@ func (m model) loadSkills(show bool) tea.Cmd {
 }
 
 // loadMCP fetches the MCP servers' state; the daemon connects each server.
-func (m model) loadMCP(show, startup bool) tea.Cmd {
+func (m *model) loadMCP(show, startup bool) tea.Cmd {
 	c, dir, panel := m.opts.Client, projectDir(m.opts), m.mcpPanel != nil
 	if c == nil {
 		return nil

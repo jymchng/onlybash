@@ -161,7 +161,7 @@ func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 	case m.running:
 		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
 	default:
-		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errText), false
+		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errTextLater()), false
 		return m.resumePanel.SetQuery(safeLine(msg.query))
 	}
 	return nil

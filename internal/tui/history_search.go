@@ -122,7 +122,7 @@ func (m *model) handleHistorySearchKey(msg tea.KeyMsg) tea.Cmd {
 
 // historySearchLine draws the search above the prompt, the matched text in
 // the accent colour.
-func (m model) historySearchLine(width int) string {
+func (m *model) historySearchLine(width int) string {
 	hs := m.histSearch
 	label := "(reverse-i-search)"
 	if hs.all {

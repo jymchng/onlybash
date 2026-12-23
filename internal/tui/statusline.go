@@ -20,7 +20,7 @@ type statusLineMsg struct{ text string }
 // refreshStatusLine runs the statusLine command, as Claude Code does: the
 // session as JSON on stdin, the first line of stdout (colours kept) shown
 // under the footer. It is given two seconds.
-func (m model) refreshStatusLine() tea.Cmd {
+func (m *model) refreshStatusLine() tea.Cmd {
 	command := m.opts.StatusLineCommand
 	if command == "" {
 		return nil

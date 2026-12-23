@@ -20,7 +20,7 @@ const questionPause = 700 * time.Millisecond
 // questionWaits reports an open question that takes no key, because
 // something else does: it is answered once that is closed. It holds for every
 // panel, since openPanel is what gives a panel its keys and its place.
-func (m model) questionWaits() bool {
+func (m *model) questionWaits() bool {
 	if m.question == nil {
 		return false
 	}
@@ -28,28 +28,28 @@ func (m model) questionWaits() bool {
 	return panel || m.overlay != nil || m.hasDraft() || m.searching() || m.listFocused() || m.confirming()
 }
 
-func (m model) hasDraft() bool {
+func (m *model) hasDraft() bool {
 	return m.input.Value() != "" || len(m.pasteHead) > 0 || len(m.pasteTail) > 0 || m.shellMode
 }
 
 // searching reports an open search, of the history or the conversation.
-func (m model) searching() bool { return m.histSearch != nil || m.find != nil }
+func (m *model) searching() bool { return m.histSearch != nil || m.find != nil }
 
 // listFocused reports that the keys move in a list around the prompt line.
-func (m model) listFocused() bool {
+func (m *model) listFocused() bool {
 	return m.menuOpen || m.mentionOpen || m.panelFocus || m.bgFocus
 }
 
 // confirming reports that the next line answers a (y/n) of a command.
-func (m model) confirming() bool {
+func (m *model) confirming() bool {
 	return m.confirmRestart || m.confirmSchedule != nil || m.flow != nil && m.flow.confirmCancel
 }
 
 // questionReady reports a question that is in view and takes the keys.
-func (m model) questionReady() bool { return m.question != nil && !m.questionWaits() }
+func (m *model) questionReady() bool { return m.question != nil && !m.questionWaits() }
 
 // questionBehind says that a question waits behind the panel or the hub.
-func (m model) questionBehind() string {
+func (m *model) questionBehind() string {
 	if m.question == nil {
 		return ""
 	}

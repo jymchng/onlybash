@@ -152,7 +152,7 @@ func (m *model) takeSteerable() []postedMsg {
 	return posts
 }
 
-func (m model) canDrainQueue() bool {
+func (m *model) canDrainQueue() bool {
 	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil && m.resumePanel == nil
 }
 
@@ -302,7 +302,7 @@ func (m *model) reclaimPosted() {
 // mergeQueued lists posted prompts and local queued prompts in the order the
 // operator entered them: posted prompts carry the count of local items that
 // preceded them.
-func (m model) mergeQueued() []string {
+func (m *model) mergeQueued() []string {
 	posted := append([]postedMsg(nil), m.posted...)
 	sort.SliceStable(posted, func(i, j int) bool { return posted[i].before < posted[j].before })
 	out := make([]string, 0, len(posted)+len(m.queued))
@@ -323,4 +323,4 @@ func (m model) mergeQueued() []string {
 }
 
 // queuedTexts is what the queue block shows, in entry order.
-func (m model) queuedTexts() []string { return m.mergeQueued() }
+func (m *model) queuedTexts() []string { return m.mergeQueued() }

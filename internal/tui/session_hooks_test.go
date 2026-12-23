@@ -168,19 +168,19 @@ func TestHookNoticesArePlanned(t *testing.T) {
 	idle := m
 	m.running = true
 	busy := m
-	if idle.hookNotice(busy) == nil {
+	if idle.hookNotice(&busy) == nil {
 		t.Error("the end of a turn planned nothing")
 	}
-	if busy.hookNotice(idle) != nil || idle.hookNotice(idle) != nil {
+	if busy.hookNotice(&idle) != nil || idle.hookNotice(&idle) != nil {
 		t.Error("planned without a reason")
 	}
 	idle.notify.turnEnd = turnStopped
-	if idle.hookNotice(busy) != nil {
+	if idle.hookNotice(&busy) != nil {
 		t.Error("an interrupted turn planned one")
 	}
 	asked := busy
 	asked.question = &questionSheet{approvalID: "apr_1"}
-	if asked.hookNotice(busy) == nil {
+	if asked.hookNotice(&busy) == nil {
 		t.Error("a question planned nothing")
 	}
 }

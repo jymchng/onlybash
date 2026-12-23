@@ -90,7 +90,7 @@ func (m *model) startEarlier(entries []map[string]any, earlier int) {
 
 // loadEarlier fetches the window before the drawn entries; all of them
 // when all is set (ctrl+f searches the whole conversation).
-func (m model) loadEarlier(all bool) tea.Cmd {
+func (m *model) loadEarlier(all bool) tea.Cmd {
 	c, id, e := m.opts.Client, m.sessionID, m.earlier
 	if m.earlierAt == 0 || e == nil || e.busy || e.left == 0 || c == nil || id == "" {
 		return nil
@@ -113,12 +113,12 @@ func (m model) loadEarlier(all bool) tea.Cmd {
 }
 
 // nearTop reports a view within a page of the conversation's top.
-func (m model) nearTop() bool {
+func (m *model) nearTop() bool {
 	return m.height > 0 && m.scroll >= m.maxScroll()-m.page()
 }
 
 // maybeLoadEarlier loads the next window when the view nears the top.
-func (m model) maybeLoadEarlier() tea.Cmd {
+func (m *model) maybeLoadEarlier() tea.Cmd {
 	if m.earlier == nil || !m.nearTop() {
 		return nil
 	}

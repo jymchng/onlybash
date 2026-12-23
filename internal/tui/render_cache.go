@@ -149,7 +149,7 @@ func (m *model) prepareCache() *renderCache {
 // expansionKey is the key of an entry that is one marker and nothing else.
 // ok is false for what is drawn afresh on every frame: the header, and an
 // agent row that still counts its time.
-func (m model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
+func (m *model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
 	kind, id, found := strings.Cut(strings.TrimPrefix(raw, "\x00"), ":")
 	id, closed := strings.CutSuffix(id, "\x00")
 	if !found || !closed || raw[0] != 0 || strings.IndexByte(id, 0) >= 0 {
@@ -183,7 +183,7 @@ func (m model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
 // expandEntry applies view-time marker replacement to one dynamic entry.
 // headerDone enforces the legacy first-header replacement over the joined
 // body.
-func (m model) expandEntry(raw string, headerDone *bool) string {
+func (m *model) expandEntry(raw string, headerDone *bool) string {
 	out := raw
 	if !*headerDone && strings.Contains(out, headerMarker) {
 		out = strings.Replace(out, headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
@@ -208,7 +208,7 @@ func fnv1a(h uint64, s string) uint64 {
 
 // flatEnvKey hashes the global inputs every dynamic expansion depends on,
 // but for the width.
-func flatEnvKey(m model) uint64 {
+func flatEnvKey(m *model) uint64 {
 	h := uint64(14695981039346656037)
 	if m.plain {
 		h = fnv1a(h, "p")
@@ -227,7 +227,7 @@ func flatEnvKey(m model) uint64 {
 // from the first changed entry.
 func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	rc := m.prepareCache()
-	env := flatEnvKey(m)
+	env := flatEnvKey(&m)
 	headerDone := false
 	dirty := rc.dirty
 	for i := range rc.entries {
@@ -324,10 +324,10 @@ func legacyHistoryBody(m model) string {
 // cachedHistoryBody is the history part of conversationBody (everything up to
 // the live shell/answer/queue tail). ok is false when the legacy joined body
 // is needed.
-func (m model) cachedHistoryBody() (string, bool) {
+func (m *model) cachedHistoryBody() (string, bool) {
 	flat, endsNL, ok := m.historyFlatLines()
 	if !ok {
-		return legacyHistoryBody(m), false
+		return legacyHistoryBody(*m), false
 	}
 	rc := m.rc
 	if rc != nil && rc.bodyValid {
@@ -375,13 +375,13 @@ func trimTrailingBlank(lines []string) []string {
 }
 
 // hasTail reports whether conversationBody appends anything after history.
-func (m model) hasTail() bool {
+func (m *model) hasTail() bool {
 	return (m.running && m.fgShell != "") || m.shellRunning || (m.running && m.answer != "") || len(m.queued) > 0 || len(m.posted) > 0
 }
 
 // appendTail appends the post-history blocks to body exactly as
 // conversationBody always has.
-func (m model) appendTail(body string) string {
+func (m *model) appendTail(body string) string {
 	body = m.appendLive(body)
 	if m.running && m.answer != "" {
 		body += m.streamedAnswer()
@@ -390,13 +390,13 @@ func (m model) appendTail(body string) string {
 }
 
 // streamedAnswer is the answer so far, laid out for the window.
-func (m model) streamedAnswer() string {
+func (m *model) streamedAnswer() string {
 	return layoutText(RenderAssistant(m.opts, m.answer, flowWidth), m.contentWidth())
 }
 
 // appendLive appends what stands before a streamed answer: the running
 // command.
-func (m model) appendLive(body string) string {
+func (m *model) appendLive(body string) string {
 	if m.running && m.fgShell != "" {
 		body += m.liveTailBlock()
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
@@ -408,7 +408,7 @@ func (m model) appendLive(body string) string {
 }
 
 // appendQueue appends what stands after it: the prompts not yet read.
-func (m model) appendQueue(body string) string {
+func (m *model) appendQueue(body string) string {
 	if len(m.queued) > 0 || len(m.posted) > 0 {
 		// The queue is one block after the transcript, set off by a blank
 		// line like every other block; its prompts share one hint.
@@ -425,7 +425,7 @@ func (m model) appendQueue(body string) string {
 
 // conversationBodyCached returns the full conversation body from the cache
 // when the tail is empty.
-func (m model) conversationBodyCached() (string, bool) {
+func (m *model) conversationBodyCached() (string, bool) {
 	if m.hasTail() {
 		return "", false
 	}
@@ -437,7 +437,7 @@ func (m model) conversationBodyCached() (string, bool) {
 // string path (an unterminated block followed by more content); callers then
 // use conversationBody + TrimRight + Split. The returned slice may alias the
 // cache and must not be mutated.
-func (m model) conversationLines() (lines []string, ok bool) {
+func (m *model) conversationLines() (lines []string, ok bool) {
 	flat, endsNL, ok := m.historyFlatLines()
 	if !ok {
 		return nil, false
@@ -453,7 +453,7 @@ func (m model) conversationLines() (lines []string, ok bool) {
 // Nothing looks further back than the last two lines, so a frame does not
 // read the history. The result may use flat's spare capacity: it holds until
 // the next call.
-func (m model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
+func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
 	rc := m.rc
 	if rc == nil {
 		rc = &renderCache{}
@@ -513,7 +513,7 @@ func extendLines(lines []string, endsNL bool, join func(end string) string) ([]s
 
 // displayLines returns the body area's lines: the viewed agent's
 // conversation or the main one. They must not be changed or kept.
-func (m model) displayLines() []string {
+func (m *model) displayLines() []string {
 	var body string
 	if m.viewKey != "" {
 		if lines, ok := m.agentViewLines(); ok {

@@ -32,13 +32,13 @@ func (m *model) loadViewPermission(sessionID string) tea.Cmd {
 
 // permissionSession is the session whose mode the footer shows and shift+tab
 // changes.
-func (m model) permissionSession() string {
+func (m *model) permissionSession() string {
 	return firstNonEmptyStr(m.viewedSessionID(), m.sessionID)
 }
 
 // refreshPermission reads the mode the session on screen runs with: another
 // terminal, or a turn it did not start, may have changed it.
-func (m model) refreshPermission() tea.Cmd {
+func (m *model) refreshPermission() tea.Cmd {
 	c, id, gen := m.opts.Client, m.permissionSession(), m.permGen
 	if c == nil || id == "" {
 		return nil
@@ -103,7 +103,7 @@ func (m *model) pushPermission() tea.Cmd {
 	return m.sendPermission()
 }
 
-func (m model) sendPermission() tea.Cmd {
+func (m *model) sendPermission() tea.Cmd {
 	c, p := m.opts.Client, m.permOut[0]
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

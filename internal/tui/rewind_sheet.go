@@ -243,7 +243,7 @@ func (m *model) handleRewindKey(msg tea.KeyMsg) tea.Cmd {
 const rewindRows = 8
 
 // renderRewindSheet draws the preview in place of the prompt box.
-func (m model) renderRewindSheet(width int) string {
+func (m *model) renderRewindSheet(width int) string {
 	st, s := m.styles, m.rewindPanel
 	if width <= 0 {
 		width = 80

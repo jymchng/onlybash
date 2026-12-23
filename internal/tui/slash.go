@@ -289,7 +289,7 @@ func acceptSlashToken(value string, start, end int, name string, addSpace bool) 
 
 // menuFilter is the filter the slash menu renders for the token under the
 // caret (with its leading slash, which filterSlash strips).
-func (m model) menuFilter() string {
+func (m *model) menuFilter() string {
 	if q, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok {
 		return "/" + q
 	}
@@ -300,7 +300,7 @@ func (m model) menuFilter() string {
 // is exactly one completed command name followed by a space: its syntax,
 // from a skill's argument-hint frontmatter or a builtin's table. It describes
 // what comes next, so it disappears as soon as an argument is typed.
-func (m model) commandArgumentHint() string {
+func (m *model) commandArgumentHint() string {
 	if m.opts.DisableSlashCommands || m.shellMode || m.menuOpen || m.mentionOpen || len(m.pasteHead) > 0 || len(m.pasteTail) > 0 {
 		return ""
 	}

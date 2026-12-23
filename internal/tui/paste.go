@@ -26,7 +26,7 @@ func splitLines(s string) []string {
 
 // composedInput returns the full prompt: the completed pasted lines followed by
 // the text currently in the input field.
-func (m model) composedInput() string {
+func (m *model) composedInput() string {
 	var parts []string
 	for _, line := range m.pasteHead {
 		if strings.TrimSpace(line) != "" {
@@ -46,7 +46,7 @@ func (m model) composedInput() string {
 
 // inputLines returns the visible input rows for the frame: the stacked paste
 // lines plus the live input line.
-func (m model) inputLines() []string {
+func (m *model) inputLines() []string {
 	lines := append([]string{}, m.pasteHead...)
 	lines = append(lines, m.input.Value())
 	return append(lines, m.pasteTail...)
@@ -184,10 +184,10 @@ func (m *model) expandPaste(text string) bool {
 }
 
 // hasPasteToken reports whether the prompt holds a paste token.
-func (m model) hasPasteToken() bool { return len(m.pasteIDs()) > 0 }
+func (m *model) hasPasteToken() bool { return len(m.pasteIDs()) > 0 }
 
 // pasteIDs are the pastes whose tokens are in the prompt.
-func (m model) pasteIDs() map[int]bool {
+func (m *model) pasteIDs() map[int]bool {
 	var ids map[int]bool
 	for _, row := range m.inputLines() {
 		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
@@ -204,7 +204,7 @@ func (m model) pasteIDs() map[int]bool {
 
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
-func (m model) expandPastes(s string) string {
+func (m *model) expandPastes(s string) string {
 	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
 		sub := pasteTokenRE.FindStringSubmatch(tok)
 		id, _ := strconv.Atoi(sub[1])

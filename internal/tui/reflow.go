@@ -321,7 +321,7 @@ func appendBand(dst, lines []string, style string, width int) []string {
 }
 
 // userTurn is a prompt laid out for the window, for what is not history.
-func (m model) userTurn(text string) string {
+func (m *model) userTurn(text string) string {
 	return layoutText(RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)), m.contentWidth())
 }
 
@@ -338,7 +338,7 @@ const (
 // of the viewed agent.
 func (m *model) shown() model {
 	if m.viewKey != "" && m.view != nil && m.view.replay != nil {
-		return m.view.replay.view(*m)
+		return m.view.replay.view(m)
 	}
 	return *m
 }
@@ -529,7 +529,7 @@ func cutWord(word string, width int) int {
 // wrapBottom lays out what stands below the conversation: panels and notes
 // wrap too, and the clickable spans move with them. Where the window is too
 // short for that, their lines are cut.
-func (m model) wrapBottom(text string, spans []footerSpan) (string, []footerSpan) {
+func (m *model) wrapBottom(text string, spans []footerSpan) (string, []footerSpan) {
 	width := m.contentWidth()
 	if textWidth(text) <= width {
 		return text, spans

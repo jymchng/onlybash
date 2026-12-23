@@ -97,7 +97,7 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 
 // remapKey applies the keybindings to a key event: the bound action's key,
 // or ok false when the key is disabled.
-func (m model) remapKey(msg tea.KeyMsg) (tea.KeyMsg, bool) {
+func (m *model) remapKey(msg tea.KeyMsg) (tea.KeyMsg, bool) {
 	to, bound := m.keymap[msg.String()]
 	if !bound {
 		return msg, true

@@ -216,7 +216,7 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 }
 
 // view returns the replay model ready to draw with main's animation state.
-func (r *agentReplay) view(main model) model {
+func (r *agentReplay) view(main *model) model {
 	rm := r.m
 	rm.width, rm.height = main.width, main.height
 	rm.animFrame, rm.tip, rm.tipStart = main.animFrame, main.tip, main.tipStart
@@ -225,7 +225,7 @@ func (r *agentReplay) view(main model) model {
 
 // agentLiveStatus is the viewed agent's spinner and tip, drawn by liveView
 // above the composer where the main conversation draws its own.
-func (m model) agentLiveStatus() string {
+func (m *model) agentLiveStatus() string {
 	if m.viewKey == "" || m.view == nil || m.view.replay == nil {
 		return ""
 	}
