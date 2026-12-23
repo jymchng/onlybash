@@ -41,6 +41,9 @@ func (m *model) cleanDraft() bool {
 		m.pastes[id] = clean(m.pastes[id])
 	}
 	if removed == 0 {
+		if strings.HasSuffix(m.toast, reviewHint) {
+			m.toast = "" // it has been looked at
+		}
 		return false
 	}
 	text := m.expandPastes(m.composedInput())
@@ -55,10 +58,14 @@ func runsSomething(text string) bool {
 	return strings.HasPrefix(text, "/") || strings.HasPrefix(text, "!")
 }
 
+// reviewHint is shorter than Claude Code's "review your prompt", to fit in 60
+// columns.
+const reviewHint = " · review · enter to send"
+
 func removedNotice(n int, again bool) string {
 	what := fmt.Sprintf("Removed %d invisible %s", n, plural1(n, "character", "characters"))
 	if again {
-		return what + " · review · enter to send"
+		return what + reviewHint
 	}
 	return what + " from your prompt"
 }

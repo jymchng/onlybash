@@ -61,7 +61,7 @@ func TestCleanedCommandWaitsForASecondEnter(t *testing.T) {
 		if v := m.View(); !strings.Contains(v, lookNotice) {
 			t.Fatalf("%q: no notice at 60 columns:\n%s", line, v)
 		}
-		if m = pressKeys(t, m, kEnter); m.input.Value() != "" || len(m.inputHistory) != 1 {
+		if m = pressKeys(t, m, kEnter); m.input.Value() != "" || len(m.inputHistory) != 1 || m.toast != "" {
 			t.Fatalf("%q: the second Enter did not run it", line)
 		}
 		if m.shellCancel != nil {

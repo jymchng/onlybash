@@ -8,7 +8,7 @@ Typed: `after 3s run: touch made.txt`, Enter, and at once, word by word, `I thin
 
 | File | Shows |
 | --- | --- |
-| 01 | Before: the prompt has arrived; the words typed since then are lost |
+| 01 | Before: the prompt has arrived; what is typed from now on does not reach the prompt line |
 | 02, 03 | Before: the `2` of the sentence chose "Yes, and don't ask again"; `made.txt` was made and part of the sentence is gone |
 | 04, 05 | After: the prompt waits above the whole sentence, and its last line says how to answer; no file was made |
 | 06 | After: Enter pressed twice: the sentence is queued, the prompt is still open, no file |
