@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // readAll reads from r until it has n bytes or the deadline passes.
@@ -72,19 +74,17 @@ func TestEscapeReaderDeliversLoneEsc(t *testing.T) {
 	defer r.Close()
 	defer w.Close()
 	er := newEscapeReader(r)
-	go w.Write([]byte{0x1b})
-	buf := make([]byte, 8)
-	start := time.Now()
-	n, err := er.Read(buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 || buf[0] != 0x1b {
-		t.Fatalf("read %q, want lone ESC", buf[:n])
-	}
-	if d := time.Since(start); d > time.Second {
-		t.Fatalf("lone ESC took %v", d)
-	}
+	steadytest.Within(t, "a lone ESC", time.Second, func() {
+		go w.Write([]byte{0x1b})
+		buf := make([]byte, 8)
+		n, err := er.Read(buf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n != 1 || buf[0] != 0x1b {
+			t.Fatalf("read %q, want lone ESC", buf[:n])
+		}
+	})
 }
 
 // A read is never cut in the middle of an escape sequence at the caller's

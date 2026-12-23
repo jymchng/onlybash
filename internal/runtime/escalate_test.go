@@ -347,6 +347,47 @@ func TestEscalationSchema(t *testing.T) {
 }
 
 // S61-6, S61-7: the sandbox stands in for prompts only when asked to.
+func TestEscalationSchemaUnderBlanketDeny(t *testing.T) {
+	for rule, offered := range map[string]bool{
+		"BashUnsandboxed": false, "BashUnsandboxed(*)": false, "BashUnsandboxed()": false,
+		"BashUnsandboxed(git push *)": true, "Bash(git push *)": true, "bashunsandboxed": true, "WebSearch": true,
+	} {
+		tr, _ := escalateRun(t, "", func(c *runtime.Config) { c.Rules = &runtime.PermissionRules{Deny: []string{rule}} }, bashCall("c1", "ls"))
+		if got := strings.Contains(bashSchema(t, tr.script.requests[0]), `"unsandboxed"`); got != offered {
+			t.Errorf("deny %s: offered %v", rule, got)
+		}
+	}
+	// As an allow or ask rule it takes nothing away.
+	tr, _ := escalateRun(t, "", func(c *runtime.Config) {
+		c.Rules = &runtime.PermissionRules{Allow: []string{"BashUnsandboxed"}, Ask: []string{"BashUnsandboxed"}}
+	}, bashCall("c1", "ls"))
+	if !strings.Contains(bashSchema(t, tr.script.requests[0]), `"unsandboxed"`) {
+		t.Error("not offered under an allow rule")
+	}
+}
+
+// A refusal says where its rule is.
+func TestRefusalNamesTheSource(t *testing.T) {
+	rules := &runtime.PermissionRules{Deny: []string{"BashUnsandboxed", "Bash(rm *)", "Bash(mv *)"},
+		Source: map[string]string{"BashUnsandboxed": "the agent file /p/x.md", "Bash(rm *)": "/h/settings.json"}}
+	tr, _ := escalateRun(t, "", func(c *runtime.Config) { c.Rules = rules },
+		outside("c1", pushCmd), outside("c2", "rm x"), bashCall("c3", "rm x"), bashCall("c4", "mv x y"))
+	last := tr.script.requests[len(tr.script.requests)-1]
+	var all strings.Builder
+	for _, m := range last.Messages {
+		all.WriteString(m.Content + "\n")
+	}
+	got := strings.ReplaceAll(all.String(), `\"`, `"`)
+	for _, want := range []string{
+		`the rule "BashUnsandboxed" in the agent file /p/x.md denies it`, `the rule "Bash(rm *)" in /h/settings.json denies it`,
+		`denied by the rule "Bash(rm *)" in /h/settings.json.`, `denied by the rule "Bash(mv *)" in the settings.`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+}
+
 func TestSandboxAutoAllow(t *testing.T) {
 	for _, c := range []struct {
 		name     string

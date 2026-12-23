@@ -31,6 +31,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -234,22 +235,31 @@ type remoteSpawnBody struct {
 	} `json:"origin"`
 }
 
-// spawnRefused is the answer while acceptRemoteSpawn is off. The other host
+// acceptsSpawn is the error for a session from another host when
+// acceptRemoteSpawn is off, here or in the project folder dir. The other host
 // is not told about files here; the log is.
-func spawnRefused() error {
+func acceptsSpawn(dir string) error {
+	on, err := config.ReadSwitches(dir, nil)
+	if on.AcceptRemoteSpawn {
+		return nil
+	}
 	why := "settings acceptRemoteSpawn is false"
-	if problem := config.SwitchProblem(); problem != "" {
-		slog.Warn("a session from another host was refused", "reason", problem)
+	if err != nil {
+		slog.Warn("a session from another host was refused", "reason", err)
 		why = "a settings file here cannot be read; its log says which"
 	}
-	return api.NewError(http.StatusForbidden, "spawn_refused", "this host does not accept sessions from other hosts ("+why+")")
+	who := "this host"
+	if dir != "" {
+		who = "this project"
+	}
+	return api.NewError(http.StatusForbidden, "spawn_refused", who+" does not accept sessions from other hosts ("+why+")")
 }
 
 // AcceptSpawn implements api.RemoteHosts: start a session here, as
 // spawn_session does locally, for a run on another host.
 func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (any, error) {
-	if !config.AcceptRemoteSpawnEnabled() {
-		return nil, spawnRefused()
+	if err := acceptsSpawn(""); err != nil {
+		return nil, err
 	}
 	if h.srv.executor == nil || h.srv.Provider == nil {
 		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider configured")
@@ -282,6 +292,12 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 	if err != nil {
 		return nil, api.NewError(http.StatusBadRequest, "workspace", err.Error())
 	}
+	if err := acceptsSpawn(dir); err != nil {
+		if ws := body.Workspace; ws != nil && ws.Git != nil && (ws.Git.URL != "" || ws.Git.BundleID != "") {
+			_ = os.RemoveAll(dir) // the clone made for it
+		}
+		return nil, err
+	}
 	req := runtime.SpawnRequest{
 		Prompt: strings.TrimSpace(body.Prompt), Name: body.Name, Model: body.Model, Effort: body.Effort,
 		PermissionMode: body.PermissionMode, Isolation: body.Isolation, ToolCallID: body.Origin.ToolCallID,
@@ -312,7 +328,7 @@ func (h *remoteHub) findAccepted(ctx context.Context, o core.SpawnOrigin) *runti
 	return nil
 }
 
-var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+var unsafeName = lazyregexp.New(`[^A-Za-z0-9._-]+`)
 
 // prepareWorkspace is the folder a session for another host works in: an
 // existing folder, a fresh clone of a URL, or a clone of a bundle the
@@ -371,8 +387,8 @@ func (h *remoteHub) prepareWorkspace(ctx context.Context, body remoteSpawnBody) 
 // AcceptBundle implements api.RemoteHosts: keep a git bundle another host
 // sent for a from_local workspace.
 func (h *remoteHub) AcceptBundle(ctx context.Context, body io.Reader) (string, error) {
-	if !config.AcceptRemoteSpawnEnabled() {
-		return "", spawnRefused()
+	if err := acceptsSpawn(""); err != nil {
+		return "", err
 	}
 	root, err := h.srv.DataDir()
 	if err != nil {

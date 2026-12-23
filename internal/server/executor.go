@@ -6,9 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -34,6 +35,10 @@ type Executor struct {
 	srv      *Server
 	// events batches event persistence (PRD-030); one writer per server.
 	events *eventWriter
+
+	// stateMu guards the State of the tasks that run: only the run changes
+	// it, but what works beside it reports events with it.
+	stateMu sync.Mutex
 
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
@@ -101,9 +106,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		defer func() {
 			e.mu.Lock()
 			delete(e.inflight, taskID)
+			// In the same step: whoever sees that the run is over can rely on
+			// the scheduler looking at it.
+			e.srv.schedules.taskEnded(task)
 			e.mu.Unlock()
 			cancel()
-			e.srv.schedules.taskEnded(task)
 		}()
 		// A turn the daemon started runs to its end first (PRD-065).
 		e.srv.turns.wait(runCtx, after)
@@ -331,13 +338,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// Memory lives in the session folder, outside it, so shell commands
 	// cannot rewrite the transcript; only the transcript tool can.
 	hold := &completionHold{}
+	// The runtime ends the task it is given when the run ends, before the
+	// executor has saved that. It gets its own, so that nobody sees it early.
+	runTask := *task
 	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
 		slog.Warn(d.String(), "task_id", task.ID)
 	}
+	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
-		Task:           task,
+		Task:           &runTask,
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
@@ -351,7 +362,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
 		CompactKeepTokens: config.CompactKeepTokens(),
-		NoWeb:             !config.WebToolsEnabled(),
+		NoWeb:             !on.WebTools,
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		PromptCache:       promptCachePolicy(),
 		Prompt:            task.Input,
@@ -361,7 +372,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
-		Spawner:           e.spawnerFor(task, session),
+		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
@@ -409,17 +420,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	engine := runtime.NewEngine(e.engineOpts)
 	// Give this run the ability to create subagents. Depth bounds recursion;
 	// the delegator spawns scoped child agents and runs them in child sessions.
-	engine.SetDelegator(&delegator{exec: e, parent: task, depth: depth})
+	engine.SetDelegator(e.delegatorFor(task, depth))
 
 	// The runtime owns strategy but not persistence: it annotates the task
 	// cursor, and the executor alone decides the terminal transition. Reset to
 	// the persisted RUNNING state in case an earlier failure in this attempt
 	// left a local terminal state behind.
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	if stored, serr := s.Store.GetTask(ctx, task.ID); serr == nil {
 		task.Version = stored.Version
 		if stored.State != core.TaskRunning {
-			task.State = stored.State
+			e.setState(task, stored.State)
 		}
 	}
 	// The run's model requests carry the main conversation's id: a
@@ -433,10 +444,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// cannot start in between (PRD-059).
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
-	s.shells.OpenInbox(session.ID)
+	s.shells.OpenInbox(session.ID, task.ID)
 	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
-	s.shells.DropInbox(session.ID) // when the run ended before it took over
+	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	s.snapshots.End(ctx, snap)
 	switch {
 	case err == nil:
@@ -445,8 +456,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
-		task.Error = "cancelled"
-		task.State = core.TaskRunning
+		now := core.Now()
+		task.Error, task.FinishedAt = "cancelled", &now
+		e.setState(task, core.TaskRunning)
 		e.flushEvents(task.ID)
 		_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 		e.recordEvent(ctx, task, session, core.Event{
@@ -465,8 +477,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 // spawnerFor gives a run spawn_session and session_status when the daemon
 // allows them (nil otherwise, so neither tool is offered).
-func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
-	if !e.srv.spawnEnabled() || task.Metadata[agentDefinitionKey] != "" {
+func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.Switches) runtime.SessionSpawner {
+	if !e.srv.spawnEnabled(on) || task.Metadata[agentDefinitionKey] != "" {
 		// A spawned session runs with its own permissions, so it would be a
 		// way around an agent file's restrictions.
 		return nil
@@ -487,7 +499,7 @@ func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 
 func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Session, res *runtime.Result, started time.Time, runtimeData map[string]any) {
 	now := core.Now()
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	task.Result = res.Output
 	task.FinishedAt = &now
 	e.flushEvents(task.ID)
@@ -523,14 +535,14 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	task.FinishedAt = &now
 	// A task that never reached RUNNING (e.g. session creation failed) is
 	// still ACCEPTED; both edges are legal.
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	if stored, serr := e.srv.Store.GetTask(context.WithoutCancel(ctx), task.ID); serr == nil {
 		task.Version = stored.Version
 		if stored.State.Terminal() {
 			return
 		}
 		if stored.State == core.TaskAccepted || stored.State == core.TaskCreated {
-			task.State = stored.State
+			e.setState(task, stored.State)
 		}
 	}
 	e.flushEvents(task.ID)
@@ -542,13 +554,19 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	})
 }
 
+func (e *Executor) setState(task *core.Task, state core.TaskState) {
+	e.stateMu.Lock()
+	defer e.stateMu.Unlock()
+	task.State = state
+}
+
 func (e *Executor) transition(ctx context.Context, task *core.Task, next core.TaskState) error {
 	if _, err := task.State.TransitionTo(next); err != nil {
 		return err
 	}
 	prevVersion := task.Version
 	prevState := task.State
-	task.State = next
+	e.setState(task, next)
 	if next == core.TaskRunning && task.StartedAt == nil {
 		now := core.Now()
 		task.StartedAt = &now
@@ -576,7 +594,9 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	// The notification is published after the write, from the writer's
 	// goroutine, with the sequence the store assigned (PRD-030). Capture what
 	// it reports now: the task may have moved on by the time it is stored.
+	e.stateMu.Lock()
 	agentID, state := task.AgentID, string(task.State)
+	e.stateMu.Unlock()
 	onChange := e.onChange
 	notify := func(stored *core.Event) {
 		if onChange == nil {
@@ -1150,6 +1170,23 @@ func waitForAnswers(ctx context.Context, st store.Store, id string) (map[string]
 	}
 }
 
+// permissionRules are the settings' rules p, each deny rule with its file.
+func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
+	if len(p.Allow)+len(p.Ask)+len(p.Deny) == 0 {
+		return nil
+	}
+	rules := &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
+	if len(p.Deny) > 0 {
+		rules.Source = map[string]string{}
+		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task)) {
+			if r.List == "deny" && rules.Source[r.Rule] == "" {
+				rules.Source[r.Rule] = r.Path
+			}
+		}
+	}
+	return rules
+}
+
 // taskPermissionSettings reads the permission settings for the task's own
 // settings folder (see settingsDir; not the daemon's working directory), limited to the
 // sources in metadata setting_sources (--setting-sources). A run reads them
@@ -1175,6 +1212,12 @@ func ruleSources(task *core.Task) []string {
 		return []string{"none"}
 	}
 	return settingSources(task)
+}
+
+// taskSwitches reads the switches for a task, from the settings files its
+// permission rules come from (see config.ReadSwitches).
+func taskSwitches(task *core.Task) (config.Switches, error) {
+	return config.ReadSwitches(settingsDir(task), ruleSources(task))
 }
 
 // reportSwitches says once in a session that the switches are off because a
@@ -1225,10 +1268,7 @@ func settingsWatch(task *core.Task) func() string {
 // and --disallowedTools, sent as the metadata allowed_tools and
 // disallowed_tools, one rule per line) to the settings' rules p.
 func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
-	var rules *runtime.PermissionRules
-	if len(p.Allow)+len(p.Ask)+len(p.Deny) > 0 {
-		rules = &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
-	}
+	rules := permissionRules(task, p)
 	lines := func(key string) []string {
 		var out []string
 		for _, l := range strings.Split(task.Metadata[key], "\n") {
@@ -1250,6 +1290,23 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 	}
 	merged.Allow = append(merged.Allow, allow...)
 	merged.Deny = append(merged.Deny, deny...)
+	merged.Source = map[string]string{}
+	if rules != nil {
+		maps.Copy(merged.Source, rules.Source)
+	}
+	source := func(rule, where string) {
+		if merged.Source[rule] == "" {
+			merged.Source[rule] = where
+		}
+	}
+	for _, l := range lines(disallowedFromKey) {
+		if path, rule, ok := strings.Cut(l, "\t"); ok {
+			source(rule, "the agent file "+path)
+		}
+	}
+	for _, rule := range deny {
+		source(rule, "this conversation's own rules (--disallowedTools or --settings)")
+	}
 	return merged
 }
 
@@ -1270,7 +1327,7 @@ func validSessionID(id string) bool {
 	return uuidRE.MatchString(id)
 }
 
-var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var uuidRE = lazyregexp.New(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // namesWebTool reports whether a --tools list names a web tool.
 func namesWebTool(spec string) bool {

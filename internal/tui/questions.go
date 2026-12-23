@@ -50,6 +50,8 @@ type questionSheet struct {
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
 	reviewSel int
+	ready     bool      // it takes keys (question_wait.go)
+	pauseEnds time.Time // until then only esc counts
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -76,7 +78,9 @@ func (m *model) openQuestions(ev *core.Event) {
 		m.lastPlan = strings.TrimSuffix(plan, "\n\nWould you like to proceed?")
 	}
 	m.question = s
-	m.menuOpen, m.mentionOpen = false, false
+	if !m.questionWaits() {
+		m.menuOpen, m.mentionOpen = false, false
+	}
 }
 
 func (s *questionSheet) single() bool { return len(s.questions) == 1 }
@@ -362,6 +366,7 @@ func shownText(s string) string {
 // renderQuestionSheet draws the dialog in the prompt box's place.
 func (m model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
+	waits := m.questionWaits()
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
@@ -394,7 +399,7 @@ func (m model) renderQuestionSheet(width int) string {
 		return text
 	}
 	cursor := func(on bool) string {
-		if on {
+		if on && !waits {
 			return "  " + st.cyan.Render("❯") + " "
 		}
 		return "    "
@@ -416,7 +421,7 @@ func (m model) renderQuestionSheet(width int) string {
 		for i, l := range []string{"Submit answers", "Cancel"} {
 			b.WriteString(cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
 		}
-		b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel") + "\n")
+		b.WriteString("\n" + m.questionHint("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))
 		return b.String()
 	}
 	q := s.questions[s.tab]
@@ -431,7 +436,11 @@ func (m model) renderQuestionSheet(width int) string {
 			text = append(text, "  "+line)
 		}
 	}
-	if room := max(12, m.height-12); q.Action != "" && m.height > 0 && len(text) > room {
+	room := max(12, m.height-12)
+	if waits {
+		room = max(12, room-4) // the prompt line is drawn too
+	}
+	if q.Action != "" && m.height > 0 && len(text) > room {
 		// What does not fit would scroll away unseen: say so (PRD-061).
 		cut := len(text) - room + 1
 		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))
@@ -458,7 +467,11 @@ func (m model) renderQuestionSheet(width int) string {
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
-		b.WriteString(cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i) + selected(on, label) + "\n")
+		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
+		for _, line := range wrapText(label, max(10, width-lipgloss.Width(head))) {
+			b.WriteString(head + selected(on, line) + "\n")
+			head = strings.Repeat(" ", lipgloss.Width(head))
+		}
 		if o.Description != "" {
 			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
 		}
@@ -495,8 +508,20 @@ func (m model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	b.WriteString("\n  " + st.dim.Render(hint+"esc to cancel") + "\n")
+	b.WriteString("\n" + m.questionHint(hint+"esc to cancel"))
 	return b.String()
+}
+
+// questionHint is the sheet's last line: its keys, or how to get to them
+// while the person is writing something else.
+func (m model) questionHint(keys string) string {
+	switch {
+	case !m.questionWaits():
+		return "  " + m.styles.dim.Render(keys) + "\n"
+	case m.searchTyping():
+		return "  " + m.styles.yellow.Render("Close the search to answer") + "\n"
+	}
+	return "  " + m.styles.yellow.Render("Send, clear or stash your draft (ctrl+s) to answer") + "\n"
 }
 
 func tabLabel(st *styles, label string, active bool) string {

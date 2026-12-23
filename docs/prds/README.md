@@ -397,4 +397,5 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
 | 073 images the model can see | — | ⏳ | — | — | — | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |
+| [075](075-critical-removals.md) dangerous removals are always asked | — | 🔍 | #290 | named in the PRD | ✅ | — |
 | 077 find a conversation by what was said | — | 🔍 | card #165 | named in the PRD | ✅ | — |

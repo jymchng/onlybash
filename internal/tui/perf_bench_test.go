@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: committed benchmarks and budgets for the TUI render path, on the
@@ -69,9 +70,9 @@ func BenchmarkKeyRune(b *testing.B) {
 }
 
 // TestPerformanceBudgetView guards PRD-001: a full View of a 1,000-block
-// conversation must stay cheap. Bounds leave ~4x headroom over the
-// measured cost so CI noise never trips them; reverting the render cache
-// (≈120k allocs, ≈200 ms) fails it by orders of magnitude.
+// conversation must stay cheap: the allocations of a short one and about its
+// time. Reverting the render cache (≈120k allocs, ≈200 ms) fails it by orders
+// of magnitude.
 func TestPerformanceBudgetView(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
@@ -79,19 +80,13 @@ func TestPerformanceBudgetView(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		o    Options
-	}{{"plain", plainOpts()}, {"styled", styledOpts()}} {
-		m := historyModel(c.o, 1000)
+		most float64 // allocations: 55 and 113 measured
+	}{{"plain", plainOpts(), 150}, {"styled", styledOpts(), 300}} {
+		m, short := historyModel(c.o, 1000), historyModel(c.o, 50)
 		allocs := testing.AllocsPerRun(20, func() { _ = m.View() })
-		if allocs > 2000 {
-			t.Errorf("%s View at 1,000 blocks: %.0f allocs/op, budget 2,000", c.name, allocs)
+		if allocs > c.most {
+			t.Errorf("%s View at 1,000 blocks: %.0f allocs/op, budget %.0f", c.name, allocs, c.most)
 		}
-		const runs = 20
-		start := time.Now()
-		for i := 0; i < runs; i++ {
-			_ = m.View()
-		}
-		if per := time.Since(start) / runs; per > 8*time.Millisecond*raceSlowdown {
-			t.Errorf("%s View at 1,000 blocks: %v/op, budget %v", c.name, per, 8*time.Millisecond*raceSlowdown)
-		}
+		steadytest.Ratio(t, c.name+" View, 1,000 blocks against 50", 5, func() { _ = m.View() }, func() { _ = short.View() })
 	}
 }
