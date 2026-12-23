@@ -121,6 +121,10 @@ After 046. One PR across `internal/runtime`, `internal/api`,
   most every 5 s, and in its last state. `json` and `stream-json` output are
   unchanged: `-p` stream-json does not carry `tool.output`.
 - Limits: what a command prints in its last 250 ms sends no event, so it is
-  not shown live (a faster command shows nothing); `-p --goal-max` does not
-  show the tail.
+  not shown live (a faster command shows nothing).
+- `-p --goal-max --verbose` (card #175) follows each phase's task and its
+  subagents (`tui.LiveTasks`, `TestLiveTasks…`, `TestGoalFlowPrintLive`):
+  every line starts with its owner, and while several commands print, each
+  has one turn every 2 s. Goal checks send no `tool.output`, so they are not
+  shown.
 - Not done: no tmux capture yet.
