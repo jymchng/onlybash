@@ -781,6 +781,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		switch msg.String() {
+		case "ctrl+v":
+			return m, pasteClipboard
 		case "ctrl+c":
 			if m.shellRunning {
 				m.interruptShell()
@@ -1813,6 +1815,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.reconnectOrFinish(msg.err)
 		}
 		return m, nil
+
+	case clipboardTextMsg:
+		m.notePaste(normalizePaste(string(msg)))
+		return m, m.typeText([]rune(msg))
 
 	case turnErrMsg:
 		m.running = false
