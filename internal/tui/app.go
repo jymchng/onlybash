@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -1504,6 +1505,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case compactDoneMsg:
 		m.addSessionCost(msg.res.CostUSD)
+		m.sessTokens += msg.res.Tokens
 		m.compacting = false
 		m.ctxPercent = 0
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
@@ -1654,6 +1656,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case commandResultMsg:
 		if msg.label == "compact" {
 			m.compacting = false
+			var failed *client.APIError
+			if errors.As(msg.err, &failed) && failed.Usage != nil {
+				m.addSessionCost(failed.Usage.CostUSD) // spent all the same
+				m.sessTokens += failed.Usage.Tokens
+			}
 		}
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine(msg.err.Error()))
@@ -2796,12 +2803,16 @@ func runPlain(ctx context.Context, opts Options) error {
 
 	sessionID := opts.SessionID
 	if opts.PrintResult {
-		defer func() { reportShells(ctx, opts, sessionID) }()
+		defer func() { ReportShells(ctx, opts, sessionID) }()
 	}
 	start := time.Now()
 	var tools int
 	var names []string
 	var withheld withheldNote
+	var live *LiveOutput
+	if opts.PrintResult && opts.Verbose {
+		live = NewLiveOutput(opts.Err)
+	}
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2814,6 +2825,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			return nil
 		}
 		withheld.see(opts, ev)
+		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
 		}
