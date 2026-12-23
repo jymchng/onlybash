@@ -184,15 +184,22 @@ func (m *model) expandPaste(text string) bool {
 }
 
 // hasPasteToken reports whether the prompt holds a paste token.
-func (m model) hasPasteToken() bool {
+func (m model) hasPasteToken() bool { return len(m.pasteIDs()) > 0 }
+
+// pasteIDs are the pastes whose tokens are in the prompt.
+func (m model) pasteIDs() map[int]bool {
+	var ids map[int]bool
 	for _, row := range m.inputLines() {
 		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
 			if id, _ := strconv.Atoi(row[loc[2]:loc[3]]); m.pastes[id] != "" {
-				return true
+				if ids == nil {
+					ids = map[int]bool{}
+				}
+				ids[id] = true
 			}
 		}
 	}
-	return false
+	return ids
 }
 
 // expandPastes swaps each paste token for its text: what is sent. A token

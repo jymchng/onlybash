@@ -170,6 +170,8 @@ Older daemons wrote the runtime's `task.completed` event before saving the task 
 
 The same as in Claude Code: nothing is sent until you press Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor. Longer text shows as `[Pasted text #1 +12 lines]`, and the footer says `paste again to expand`; paste the same text again to see it in full. Backspace right after the token removes the whole paste, and `←`/`→` step over it. Enter sends the full text. `↑` brings the prompt back with the token.
 
+Characters that your terminal does not draw (zero-width spaces, tag characters, text-direction controls) are removed when you press Enter, and a line says how many. If the text is a command or a `!` line, it stays in the prompt so you can read it, and a second Enter runs it.
+
 ## What does Ctrl+C do with text in the prompt?
 
 When no turn is running, it clears the prompt, as Claude Code does; `↑` brings the text back. The footer then says `ctrl+c again to exit`, and a second Ctrl+C within two seconds quits. While a turn runs, Ctrl+C stops the turn and leaves your draft in the prompt.

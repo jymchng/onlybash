@@ -522,7 +522,7 @@ func TestFileErrText(t *testing.T) {
 func TestAgentViewErrorInLines(t *testing.T) {
 	m, down := stateModel(t)
 	m.viewAgent(subagentEntry{TaskID: "tsk_1", SessionID: "ses_2", AgentID: "agt_2", State: core.TaskCompleted})
-	m = update(t, m, agentViewMsg{key: "tsk_1", width: m.width, tasks: []replayTask{{ID: "tsk_1", Input: "go", State: core.TaskCompleted}}})
+	m = update(t, m, agentViewMsg{key: "tsk_1", tasks: []replayTask{{ID: "tsk_1", Input: "go", State: core.TaskCompleted}}})
 	lines := func() string {
 		t.Helper()
 		if _, ok := m.agentViewLines(); !ok {

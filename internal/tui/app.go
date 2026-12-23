@@ -452,6 +452,8 @@ func newModel(o Options) model {
 		m.taskID = o.ResumeTask
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
+	m.cleanInitialPrompt()
+	o.InitialPrompt = m.opts.InitialPrompt
 	if o.InitialPrompt != "" {
 		m.recordInput(o.InitialPrompt)
 		m.notePaste("argument: " + o.InitialPrompt) // a script may have written it
@@ -1126,6 +1128,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.menuOpen = false // nothing matches: Enter submits the text
+			}
+			// Nothing is sent that the person could not see.
+			if m.cleanDraft() {
+				return m, nil
 			}
 			// History keeps the paste tokens, as Claude Code's does; what
 			// is sent has them swapped for the pasted text.
