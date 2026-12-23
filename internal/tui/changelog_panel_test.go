@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -65,7 +66,20 @@ func TestChangelogPanel(t *testing.T) {
 	n := len(m.info.log.all)
 	m.opts.UpdatedFrom = m.info.log.all[2].Version
 	for _, h := range []int{12, 15, 30} {
-		m.height, m.info.log.sel = h, 0
+		// Long rows wrap at the narrow width: every release is shown or
+		// counted, and the cursor stays in view.
+		m.width, m.height = 50, h
+		for sel := range 25 {
+			m.info.log.sel = sel
+			view("❯ " + m.info.log.all[sel].Version)
+			raw := stripANSI(m.renderInfoSheet(m.width))
+			shown := len(regexp.MustCompile(`(?m)^ +(❯ )?\d+\.\d+\.\d+ `).FindAllString(raw, -1))
+			if sel > 0 && !strings.Contains(raw, m.info.log.all[0].Version) {
+				shown = sel + 1 // scrolled: the cursor's row is the last one
+			}
+			view(fmt.Sprintf("↓ %d more ↑/↓ to select", n-shown))
+		}
+		m.width, m.info.log.sel = 100, 0
 		view(fmt.Sprintf("↓ %d more ↑/↓ to select", n-max(1, h-14)))
 		m = pressKeys(t, m, tea.KeyMsg{Type: tea.KeyDown}, tea.KeyMsg{Type: tea.KeyDown})
 		view("❯ " + m.opts.UpdatedFrom)

@@ -135,26 +135,39 @@ func (m model) changelogTab(width int) []string {
 		return append(out, st.dim.Render(fmt.Sprintf("No release mentions %q.", v.query)))
 	}
 	// The sheet shows max(5, height-10) lines: search, blank, "updated from"
-	// and "more" are four of them.
-	fit := max(1, m.height-14)
-	first := max(0, min(v.sel, len(rows)-1)-fit+1)
+	// and "more" are four of them. A long row takes several.
+	line := func(i int) string {
+		l := fmt.Sprintf("%-9s", rows[i].Version)
+		if i == v.sel {
+			l = st.accent.Render("❯ " + l)
+		} else {
+			l = "  " + l
+		}
+		return l + " " + st.dim.Render(changelog.Summary(rows[i]))
+	}
+	height := func(i int) int { return 1 + rowsOf(line(i), max(10, width-4)) }
+	// The cursor's row is the last one of a list that is scrolled down.
+	sel := max(0, min(v.sel, len(rows)-1))
+	room := max(1, m.height-14)
+	first, end, used := 0, 0, 0
+	for ; end < len(rows) && (end <= sel || used+height(end) <= room); end++ {
+		used += height(end)
+		for used > room && first < min(end, sel) {
+			used -= height(first)
+			first++
+		}
+	}
 	marked := v.query != "" || m.opts.UpdatedFrom == ""
-	for i := first; i < min(len(rows), first+fit); i++ {
+	for i := first; i < end; i++ {
 		if !marked && !updater.Newer(rows[i].Version, m.opts.UpdatedFrom) {
 			marked = true
 			if i > 0 {
 				out = append(out, st.dim.Render("  ── You updated from "+m.opts.UpdatedFrom+" ──"))
 			}
 		}
-		line := fmt.Sprintf("%-9s", rows[i].Version)
-		if i == v.sel {
-			line = st.accent.Render("❯ " + line)
-		} else {
-			line = "  " + line
-		}
-		out = append(out, line+" "+st.dim.Render(changelog.Summary(rows[i])))
+		out = append(out, line(i))
 	}
-	if n := len(rows) - first - fit; n > 0 {
+	if n := len(rows) - end; n > 0 {
 		out = append(out, st.dim.Render(fmt.Sprintf("  ↓ %d more", n)))
 	}
 	return out
