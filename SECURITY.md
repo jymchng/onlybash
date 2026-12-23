@@ -29,7 +29,8 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   files that sandboxed commands wrote.
 * A settings file that cannot be read never counts as one without rules: no turn
   starts until it is corrected, in bypass mode too. A project's committed file can
-  therefore stop turns in that project, but not loosen them. See "A settings file
+  therefore stop turns in that project, but not loosen them. An unknown key is only
+  reported, and the rest of the file applies. See "A settings file
   that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.

@@ -308,6 +308,9 @@ func (m *model) permissionsCommand(args string) {
 	if unread != nil {
 		text += "\nRules are missing here, and no turn runs until this is corrected (onlybash config check): " + unread.Error()
 	}
+	for _, d := range config.UnknownSettings(dir) {
+		text += "\n" + d.String()
+	}
 	if len(m.opts.AddDirs) > 0 {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")
 	}

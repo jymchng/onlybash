@@ -85,10 +85,10 @@ func readTaskPermissions(projectDir string, sources []string, tries int) (*Permi
 		var out *PermissionSettings
 		err := readSettled(path, tries, func(data []byte) error {
 			var now Settings
-			if err := decodeSettings(data, &now); err != nil {
+			if err := decodeKnown(data, &now); err != nil {
 				return err
 			}
-			s, err := readLayer(path) // reads it again, to say whose it is
+			s, err := readKnownLayer(path) // reads it again, to say whose it is
 			if err != nil {
 				return err
 			}

@@ -25,6 +25,8 @@ func putBroken(t *testing.T, path, how string) {
 		data += "}"
 	case "type":
 		data = `{"permissions":{"deny":"Bash(touch *)"}}`
+	case "newer": // keys of another version, and a typo beside the rule
+		data = `{"futureKey":{"a":1},"permissions":{"deny":["Bash(touch *)"],"dney":["Bash(ls)"]}}`
 	case "access":
 		if os.Geteuid() <= 0 {
 			t.Skip("needs a user whom file modes bind")
@@ -40,10 +42,11 @@ func putBroken(t *testing.T, path, how string) {
 }
 
 // A settings file that cannot be read stops the turn before its first tool
-// call, also in bypass mode: its deny rules would silently not apply.
+// call, also in bypass mode: its deny rules would silently not apply. One
+// with keys this version does not know can be read, and its rules hold.
 func TestBrokenSettingsStopTheTurn(t *testing.T) {
 	for _, scope := range []string{"user", "project", "local", "managed"} {
-		for _, how := range []string{"", "syntax", "type", "access"} {
+		for _, how := range []string{"", "newer", "syntax", "type", "access"} {
 			t.Run(scope+" "+how, func(t *testing.T) {
 				managed := filepath.Join(t.TempDir(), "managed.json")
 				t.Setenv("ONLYBASH_MANAGED_SETTINGS", managed)
@@ -59,7 +62,7 @@ func TestBrokenSettingsStopTheTurn(t *testing.T) {
 				if _, err := os.Stat(filepath.Join(project, "ran")); err == nil {
 					t.Error("the denied command ran")
 				}
-				if how == "" { // the rule itself works
+				if how == "" || how == "newer" { // the turn runs, and the rule holds
 					if task.State != core.TaskCompleted || len(results) != 1 {
 						t.Fatalf("%s: %s %v", task.State, task.Error, results)
 					}
@@ -82,17 +85,18 @@ func TestBrokenSettingsStopTheTurn(t *testing.T) {
 // goes on under the rules it started with; a subagent does not start.
 func TestAgentThatBreaksSettingsIsTold(t *testing.T) {
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "managed.json"))
-	task, project, results := sandboxRun(t, `{}`, nil, func(_ *core.Agent, task *core.Task) {
+	srv, task, project := sandboxTask(t, `{}`, nil, func(_ *core.Agent, task *core.Task) {
 		putBroken(t, filepath.Join(task.Metadata[ProjectDirKey], ".onlybash", "settings.json"), "")
 	},
 		bash("echo '{' > .onlybash/settings.json"),
 		bash("echo still here"),
 		bash("touch ran"),
 		model.ToolCall{Name: "task", Arguments: `{"agent_id":"agt_test","description":"d","input":"p"}`},
-		bash("echo '{}' > .onlybash/settings.json"),
 	)
-	if task.State != core.TaskCompleted || len(results) != 5 {
-		t.Fatalf("%s: %s %v", task.State, task.Error, results)
+	task = waitTask(t, srv, task.ID)
+	srv.executor.flushEvents(task.ID)
+	if results := taskEvents(t, srv, task.ID, "tool.end"); task.State != core.TaskCompleted || len(results) != 4 {
+		t.Fatalf("%s: %s %s", task.State, task.Error, toJSON(results))
 	}
 	if _, err := os.Stat(filepath.Join(project, "ran")); err == nil {
 		t.Error("the rules of the running turn were lost")
@@ -106,8 +110,16 @@ func TestAgentThatBreaksSettingsIsTold(t *testing.T) {
 	if n := strings.Count(told, "settings_notice"); n != 1 {
 		t.Errorf("told %d times, want once:\n%s", n, told)
 	}
-	if !strings.Contains(results[3], `"is_error":true`) || !strings.Contains(results[3], "settings.json") {
-		t.Errorf("a subagent started without the rules: %s", results[3])
+	// The subagent works in the background, so its end says what happened.
+	var ended []core.Event
+	for deadline := time.Now().Add(20 * time.Second); len(ended) == 0 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		srv.executor.flushEvents(task.ID)
+		for _, ev := range taskEvents(t, srv, task.ID, "subagent.finished") {
+			ended = append(ended, *ev)
+		}
+	}
+	if len(ended) != 1 || ended[0].Data["state"] != string(core.TaskFailed) || !strings.Contains(toJSON(ended[0].Data), "onlybash config check") {
+		t.Errorf("the subagent was not refused: %s", toJSON(ended))
 	}
 }
 

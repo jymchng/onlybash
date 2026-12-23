@@ -237,6 +237,7 @@ the files of section 8. Differences from the text above, all towards asking more
 - The prompt escapes control and invisible characters in the command, breaks words wider than the window, and says how many
   lines are not shown when the command is taller than it.
 - A result from outside carries `"unsandboxed": true`; that is where the transcript's label comes from.
+- An agent file's `disallowedTools` takes `BashUnsandboxed` and `BashUnsandboxed(…)`: they deny only what would leave the
+  sandbox, while `Bash(…)` there covers both (added later, card #112).
 
-Not done: the live run with a real model and its captures (Acceptance), and `BashUnsandboxed(…)` in an agent file's
-`disallowedTools` (`Bash(…)` there already covers both).
+Not done: the live run with a real model and its captures (Acceptance).

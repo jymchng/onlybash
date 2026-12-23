@@ -46,10 +46,10 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
 3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
-   when git tracks this file it counts as a committed one).
+   when git tracks this file it counts as a committed one, and outside git
+   OnlyBash [asks once](#trusting-a-folder) before it uses the file in full).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
-   OnlyBash does not ask whether you trust a folder, so a committed project
-   file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
+   A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
 5. `~/.onlybash/settings.json`: user settings.
 6. **Built-in provider definitions**:
@@ -60,16 +60,19 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
 ### A settings file that cannot be read
 
-A file with a syntax error, a value of the wrong type, an unknown key, no read
-permission, or a link that leads nowhere may hold `deny` rules nobody can see.
-So **no turn starts** while one of the files that apply to it is in that state,
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
 in any permission mode, bypass included, and nobody is asked. The error names
 the file and the reason. Correct the file, then send the message again:
 
@@ -84,6 +87,11 @@ onlybash config check     # in the project's folder: every file, and what is wro
   correct it. Subagents do not start meanwhile.
 * A schedule's run is recorded as failed with the reason. A goal-max run pauses
   (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
 * A missing file is fine. So is one that is just being saved: OnlyBash looks
   again for a quarter of a second first.
 * `--bare` reads no permission rules from any settings file, so only a file that
@@ -108,12 +116,46 @@ your user settings instead.
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
 
-`settings.local.json` is yours, and applies in full, when the folder is not
-under version control or git lists the file as untracked. When git tracks it,
-is missing or fails, or the folder is under another version control system,
-the file is treated as committed. `git rm --cached .onlybash/settings.local.json`
-makes a tracked one yours. A folder unpacked from an archive has no such
-record: look at its `.onlybash` before you start OnlyBash there.
+`settings.local.json` is yours, and applies in full, in a git checkout that
+lists the file as untracked. When git tracks it, is missing or fails, or the
+folder is under another version control system, the file is treated as
+committed. `git rm --cached .onlybash/settings.local.json` makes a tracked one
+yours.
+
+### Trusting a folder
+
+Outside git nothing says who wrote a folder's `.onlybash/settings.local.json`:
+it may have come out of an archive. The same goes for a folder of which the
+repository around it tracks no file, such as one inside a home folder kept in
+git. So OnlyBash asks once per folder.
+
+* **In the terminal client** you see what the file sets and answer
+  `Do you trust this folder?` before the client opens. Yes uses the file in
+  full. No ignores what a committed file could not set either, and also its
+  `mcpServers`. Enter alone decides nothing, and you are asked next time.
+* **With nobody to ask** (`-p`, `--bg`, the daemon, scripts) those keys are
+  ignored, the rest applies, and a warning names them and the command to run.
+
+```sh
+onlybash trust                      # this folder: shows the settings, then asks
+onlybash trust ~/work/app           # another folder
+onlybash trust --hash sha256:…      # scripts: only if the settings still have this hash
+onlybash trust --revoke             # forget the answer
+```
+
+* The answer is kept in `~/.onlybash/folder-trust.json` for exactly these
+  settings in this folder. Changing one of them by hand asks again; so does
+  moving or copying the folder.
+* What OnlyBash writes for you (a saved permission rule, `config set --local`,
+  `mcp add`) needs no question, unless the file already has settings you have
+  not trusted: then nothing is written and you are told what to run.
+* A file with nothing risky in it is never asked about. Hooks and plugins keep
+  their own approval.
+* A running daemon takes environment variables and provider settings over with
+  `onlybash restart`.
+* The answer covers the settings, not the scripts they name.
+* **An archive can contain a `.git` folder.** It then looks like a checkout of
+  yours, and OnlyBash does not ask. Look at `.onlybash` in such a folder first.
 
 ```jsonc
 {
@@ -1101,7 +1143,8 @@ command asks again, and subagents and goal checks do not inherit it.
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
   "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
-  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  or `BashUnsandboxed` always refuses it, from an
+  [agent file](agents.md#fields)'s `disallowedTools` too. Avoid patterns for shells,
   interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
 * **What you approve** runs with all your rights, and may run files that a
   sandboxed command wrote before: `make install` runs the workspace's Makefile.
