@@ -32,6 +32,9 @@ func permEnv(t *testing.T, user, local string) (home, proj string) {
 		if err := os.WriteFile(filepath.Join(proj, ".onlybash", "settings.local.json"), []byte(local), 0o600); err != nil {
 			t.Fatal(err)
 		}
+		if q, err := config.AskAboutFolder(proj); err != nil || q != nil && q.Answer(true) != nil {
+			t.Fatalf("trust: %+v %v", q, err)
+		}
 	}
 	t.Chdir(proj)
 	return home, proj

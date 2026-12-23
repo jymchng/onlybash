@@ -9,6 +9,7 @@ says what to do with the version it names. For every setting see
 * [How do I manage configuration without editing JSON by hand?](#config-management)
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
+* [Why are my folder's settings not used?](#folder-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
 <a id="localhost-4000"></a>
@@ -191,7 +192,7 @@ What limits it:
 
 ## Can I use a machine I can only reach by SSH?
 
-Yes. Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-option Port=2222` if it needs one. Your `~/.ssh/config`, keys, agent and jump hosts apply. Check it with `onlybash remote test gpu`, which prints each step. OnlyBash starts your daemon on that machine, reads its control key over SSH (kept in memory only), and tunnels its API to a socket under `~/.onlybash/ssh`. No port is opened there, and no token is needed. onlybash must already be installed there; add `--install` to let OnlyBash install this version itself. The tunnel closes after 15 idle minutes once no session there is followed (`ONLYBASH_REMOTE_IDLE_MS`). See `docs/configuration.md` ("Hosts you reach only over SSH").
+Yes, from Linux and macOS (Windows' `ssh` lacks what it needs: use a host with a `url` there). Run `onlybash remote add gpu --ssh me@gpu-01 --allow-spawn`, and `--ssh-option Port=2222` if it needs one. Your `~/.ssh/config`, keys, agent and jump hosts apply. Check it with `onlybash remote test gpu`, which prints each step. OnlyBash starts your daemon on that machine, reads its control key over SSH (kept in memory only), and tunnels its API to a socket under `~/.onlybash/ssh`. No port is opened there, and no token is needed. onlybash must already be installed there; add `--install` to let OnlyBash install this version itself. The tunnel closes after 15 idle minutes once no session there is followed (`ONLYBASH_REMOTE_IDLE_MS`). See `docs/configuration.md` ("Hosts you reach only over SSH").
 
 ## Where do I see my session's socket address?
 
@@ -303,6 +304,17 @@ shows each file's state; approve with `/hooks` or `onlybash hooks approve`
 (`--user` for your own file). An edit to a hook or to a script it names needs
 a new approval, and a decision counts from the next turn. See
 [configuration.md](../configuration.md#hooks).
+
+<a id="folder-trust"></a>
+## Why are my folder's settings not used?
+
+The warning `you have not trusted this folder` means that the folder is not a
+git checkout, so its `.onlybash/settings.local.json` may have come with an
+archive. OnlyBash then ignores commands, MCP servers, environment variables,
+allow rules and the like in it. Run the command the warning ends with,
+`onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
+are asked again only when those settings change or the folder moves. See
+[configuration.md](../configuration.md#trusting-a-folder).
 
 ## Are all PRDs completed?
 

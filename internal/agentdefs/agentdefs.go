@@ -490,6 +490,10 @@ var aliases = map[string][]string{
 	"killshell":       {"kill_shell"},
 	"killbash":        {"kill_shell"},
 	"taskstop":        {"kill_shell"},
+	// Not a tool: bash outside the sandbox, for disallowedTools (PRD-061).
+	// The permission rules know this spelling only.
+	"bashunsandboxed":  {"BashUnsandboxed"},
+	"bash_unsandboxed": {"BashUnsandboxed"},
 }
 
 // canonical is a tool's OnlyBash name or names. MCP names keep their case.
@@ -556,10 +560,10 @@ func parseDisallowed(raw string) ([]string, error) {
 		}
 		for _, n := range names {
 			switch n {
-			case "bash", "read", "edit", "write", "web_fetch", "web_search":
+			case "bash", "BashUnsandboxed", "read", "edit", "write", "web_fetch", "web_search":
 				out = appendNew(out, n+m[2])
 			default:
-				return nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
+				return nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
 			}
 		}
 	}

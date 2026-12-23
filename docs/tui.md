@@ -515,6 +515,9 @@ Measured in tmux with Claude Code 2.1.346:
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page
   follows a running shell by offset instead of re-reading its whole log.
+  `onlybash run --verbose` and `-p --verbose` (text output) append the new
+  lines to stderr as `  ⎿ line`: at most 8 per update, `…` where lines went
+  by in between. A progress bar is printed again every 5 s and at its end.
 * `/usage` shows `Prompt cache`: the share of this session's prompt tokens
   read from the provider's cache, with tokens read and written.
 * The footer gains `· esc to interrupt` while a turn runs.
