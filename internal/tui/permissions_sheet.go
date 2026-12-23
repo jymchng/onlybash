@@ -62,6 +62,7 @@ type permSheet struct {
 	// unread names the settings files whose rules are missing from the
 	// lists, and why.
 	unread []string
+	dead   []DeadRule // rules that can never match
 }
 
 // permForm adds a rule (then asks where to save it) or a directory.
@@ -83,7 +84,7 @@ type permConfirm struct {
 
 // openPermissions opens the dialog on the Allow tab.
 func (m *model) openPermissions() {
-	m.permPanel = &permSheet{tab: permTabAllow, unread: unreadSettings()}
+	m.permPanel = &permSheet{tab: permTabAllow, unread: unreadSettings(), dead: m.deadRules("")}
 	m.menuOpen, m.mentionOpen = false, false
 }
 
@@ -374,6 +375,7 @@ func (m *model) permSave() {
 	}
 	if changed {
 		s.changes = append(s.changes, fmt.Sprintf("Added %s rule %s", f.list, f.rule))
+		s.dead = m.deadRules("")
 	}
 	s.form = nil
 }
@@ -407,6 +409,7 @@ func (m *model) permConfirmKey(key string) {
 				s.failed = "Could not delete " + c.rule.Rule + ": " + err.Error()
 			} else if changed {
 				s.failed = ""
+				s.dead = m.deadRules("")
 				s.changes = append(s.changes, fmt.Sprintf("Deleted %s rule %s", c.rule.List, c.rule.Rule))
 			}
 		}
@@ -615,6 +618,15 @@ func (m model) renderPermissionsSheet(width int) string {
 	}
 	if s.failed != "" {
 		b.WriteString(errorRows(st, s.failed, width))
+	}
+	var dead []DeadRule
+	for _, d := range s.dead {
+		if d.List == permList(s.tab) {
+			dead = append(dead, d)
+		}
+	}
+	for _, l := range DeadRuleLines(dead) {
+		b.WriteString(warningRows(st, l, width))
 	}
 	if s.search == "" {
 		line(st.dim.Render("⌕ type to search"))

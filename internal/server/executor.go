@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1085,7 +1086,16 @@ func permissionRules(task *core.Task) *runtime.PermissionRules {
 	if len(p.Allow)+len(p.Ask)+len(p.Deny) == 0 {
 		return nil
 	}
-	return &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
+	rules := &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
+	if len(p.Deny) > 0 {
+		rules.Source = map[string]string{}
+		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task)) {
+			if r.List == "deny" && rules.Source[r.Rule] == "" {
+				rules.Source[r.Rule] = r.Path
+			}
+		}
+	}
+	return rules
 }
 
 // taskPermissionSettings reads the permission settings for the task's own
@@ -1130,6 +1140,23 @@ func taskPermissionRules(task *core.Task) *runtime.PermissionRules {
 	}
 	merged.Allow = append(merged.Allow, allow...)
 	merged.Deny = append(merged.Deny, deny...)
+	merged.Source = map[string]string{}
+	if rules != nil {
+		maps.Copy(merged.Source, rules.Source)
+	}
+	source := func(rule, where string) {
+		if merged.Source[rule] == "" {
+			merged.Source[rule] = where
+		}
+	}
+	for _, l := range lines(disallowedFromKey) {
+		if path, rule, ok := strings.Cut(l, "\t"); ok {
+			source(rule, "the agent file "+path)
+		}
+	}
+	for _, rule := range deny {
+		source(rule, "this conversation's own rules (--disallowedTools or --settings)")
+	}
 	return merged
 }
 
