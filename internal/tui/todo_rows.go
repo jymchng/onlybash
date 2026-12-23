@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
-
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -60,7 +58,7 @@ func RenderTodoBlock(o Options, todos []todoItem) string {
 	}
 	st := stylesFor(o)
 	var b strings.Builder
-	writeLine := func(style lipgloss.Style, line string) {
+	writeLine := func(style style, line string) {
 		if o.Plain {
 			b.WriteString(line + "\n")
 		} else {
@@ -112,7 +110,7 @@ func todoGlyph(t todoItem) (glyph, label string) {
 
 // todoStyle colours a row by status: done dim, in progress accent, pending
 // dim.
-func todoStyle(st *styles, t todoItem) lipgloss.Style {
+func todoStyle(st *styles, t todoItem) style {
 	switch t.Status {
 	case "in_progress":
 		return st.accent

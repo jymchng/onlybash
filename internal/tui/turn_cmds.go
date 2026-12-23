@@ -3,7 +3,6 @@ package tui
 import (
 	"encoding/base64"
 	"fmt"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"os"
@@ -196,7 +195,7 @@ func (m *model) contextCommand() {
 		}
 		return fmt.Sprintf("%.1f%%", p)
 	}
-	styleOf := []lipgloss.Style{m.styles.dim, m.styles.cyan, m.styles.green, m.styles.accent}
+	styleOf := []style{m.styles.dim, m.styles.cyan, m.styles.green, m.styles.accent}
 	// Each category gets cells in proportion, at least one if it is used.
 	var glyphs []string
 	side := []string{

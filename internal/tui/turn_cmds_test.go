@@ -181,8 +181,8 @@ func TestThemeCommand(t *testing.T) {
 	if themeName() != "light-ansi" {
 		t.Fatal("unknown theme applied")
 	}
-	if p := themedStyles(); p.red.GetForeground() != lipgloss.Color("1") {
-		t.Fatalf("ansi red %v", p.red.GetForeground())
+	if p := themedStyles(); p.red.lipgloss().GetForeground() != lipgloss.Color("1") {
+		t.Fatalf("ansi red %v", p.red.lipgloss().GetForeground())
 	}
 }
 

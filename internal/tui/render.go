@@ -122,24 +122,41 @@ func plainForced(out io.Writer) bool {
 	return os.Getenv("NO_COLOR") != "" || !isTTY(out)
 }
 
+// style is a lipgloss.Style behind a pointer. The struct has some 700 bytes,
+// and Render takes it by value: hundreds of calls would each copy it, which
+// takes time and room in the binary (PRD-036).
+type style struct{ of *lipgloss.Style }
+
+func styleOf(s lipgloss.Style) style { return style{&s} }
+
+func (s style) lipgloss() lipgloss.Style {
+	if s.of == nil {
+		return lipgloss.Style{}
+	}
+	return *s.of
+}
+
+//go:noinline
+func (s style) Render(text ...string) string { return s.lipgloss().Render(text...) }
+
 // styles holds the colour palette from docs/tui.md.
 type styles struct {
 	plain  bool
-	goal   lipgloss.Style
-	accent lipgloss.Style
-	dim    lipgloss.Style
-	body   lipgloss.Style
-	cyan   lipgloss.Style
-	green  lipgloss.Style
-	yellow lipgloss.Style
-	red    lipgloss.Style
-	bold   lipgloss.Style
+	goal   style
+	accent style
+	dim    style
+	body   style
+	cyan   style
+	green  style
+	yellow style
+	red    style
+	bold   style
 	// user is the background band behind the person's messages; userFg
 	// the ❯ glyph on it.
-	user, userFg lipgloss.Style
+	user, userFg style
 	// find marks search matches in the transcript: the current match with
 	// the accent background, the others subtly.
-	find, findOther lipgloss.Style
+	find, findOther style
 }
 
 // newStyles returns the shared, immutable style set for plain output or for
@@ -158,7 +175,7 @@ func stylesFor(o Options) *styles { return newStyles(o.Plain) }
 
 // plainStyles is the no-op style set used for plain output.
 var plainStyles = func() *styles {
-	noop := lipgloss.NewStyle()
+	noop := styleOf(lipgloss.NewStyle())
 	return &styles{plain: true, accent: noop, dim: noop, body: noop, cyan: noop,
 		green: noop, yellow: noop, red: noop, bold: noop}
 }()

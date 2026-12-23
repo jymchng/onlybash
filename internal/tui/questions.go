@@ -494,7 +494,7 @@ func (m model) renderQuestionSheet(width int) string {
 
 func tabLabel(st *styles, label string, active bool) string {
 	if active {
-		return st.bold.Reverse(true).Render(" " + label + " ")
+		return st.bold.lipgloss().Reverse(true).Render(" " + label + " ")
 	}
 	return " " + label + " "
 }
