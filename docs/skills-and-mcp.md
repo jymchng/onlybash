@@ -99,6 +99,9 @@ for `/code-review`.
   is asked to name those it did not read.
 - Git runs where the agent's commands run, in the same sandbox. Nothing is
   fetched, so a pull request number is no target: check its branch out.
+- The findings are only as good as the model: a review can miss a bug, or call a
+  wrong change correct. Some models and gateways decline security reviews; the
+  answer then says so, and it does not mean that no hole was found.
 - Only you can start them; they are not listed to the model and cost no context.
   A skill of your own named `code-review` or `security-review` replaces the
   bundled one (`/review` still runs the bundled one, unless you have a `review`
