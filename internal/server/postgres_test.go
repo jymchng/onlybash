@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -239,5 +241,138 @@ func TestResumeSubagentTaskOfLiveServerPostgres(t *testing.T) {
 	a.quiet(got.SessionID)
 	if got.State != core.TaskCompleted || len(entered) != 0 {
 		t.Fatalf("%s %q, the subagent ran %d more times", got.State, got.Error, len(entered))
+	}
+}
+
+// unsavedEnds is a database that, while on, fails to save how a task ended,
+// which leaves the task to be resumed.
+type unsavedEnds struct {
+	*store.Postgres
+	on atomic.Bool
+}
+
+func (u *unsavedEnds) CompareAndSwapTask(ctx context.Context, t *core.Task, state core.TaskState, version int64) error {
+	if u.on.Load() && t.State.Terminal() {
+		return errors.New("the end is not saved")
+	}
+	return u.Postgres.CompareAndSwapTask(ctx, t, state, version)
+}
+
+// A run that is over holds nothing: with a lease that would last an hour, its
+// task resumes at once, wherever and however the run ended.
+func TestResumeAtOnceAfterRunEndsPostgres(t *testing.T) {
+	const interrupt, stop, finish = "interrupt", "stop the server", "finish"
+	for _, c := range []struct {
+		name, end   string
+		sub, onSame bool
+	}{
+		{"interrupted, same server", interrupt, false, true},
+		{"interrupted, other server", interrupt, false, false},
+		{"finished, other server", finish, false, false},
+		{"server stopped", stop, false, false},
+		{"subagent finished, same server", finish, true, true},
+		{"subagent finished, other server", finish, true, false},
+		{"subagent, server stopped", stop, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := &unsavedEnds{Postgres: openPostgres(t)}
+			entered, release := make(chan struct{}, 8), make(chan struct{})
+			provider := func(ctx context.Context, req model.Request) (*model.Response, error) {
+				switch last := lastMessage(req); {
+				case strings.Contains(last, "delegate this"):
+					return toolCall("c1", "task", map[string]any{"agent_id": "agt_test", "input": "the work"}), nil
+				case strings.Contains(last, "the work"):
+					entered <- struct{}{}
+					select {
+					case <-release:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
+				return say("ok")
+			}
+			a, b := newHarnessWith(t, provider, Options{Store: st}), newHarnessWith(t, provider, Options{Store: st})
+			a.srv.Config.LeaseTTL = time.Hour
+			input := "the work"
+			if c.sub {
+				input = "delegate this"
+			}
+			root := a.mustSubmit("", input, map[string]string{"await_background_agents": "true"})
+			select {
+			case <-entered:
+			case <-time.After(20 * time.Second):
+				t.Fatal("no run started")
+			}
+			id := root
+			if c.sub {
+				kids, err := st.ListTasks(context.Background(), store.TaskFilter{ParentTaskID: root})
+				if err != nil || len(kids) != 1 {
+					t.Fatalf("%d subagent tasks, %v", len(kids), err)
+				}
+				id = kids[0].ID
+			}
+			if code := b.resume(id); code != http.StatusConflict {
+				t.Fatalf("resume while it runs: %d, want 409", code)
+			}
+			st.on.Store(true)
+			switch c.end {
+			case interrupt:
+				a.srv.executor.Cancel(id)
+			case finish:
+				close(release)
+			case stop:
+				if err := a.srv.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			eventually(t, "the run is over", func() bool { return !a.srv.executor.Tracked(root) })
+			st.on.Store(false)
+			if c.end != finish {
+				close(release)
+			}
+			w := b
+			if c.onSame {
+				w = a
+			}
+			if code := w.resume(id); code != http.StatusAccepted {
+				t.Fatalf("resume after the run: %d, want 202", code)
+			}
+			if got := waitTask(t, w.srv, id); got.State != core.TaskCompleted {
+				t.Fatalf("%s %q", got.State, got.Error)
+			}
+			eventually(t, "the second run is over", func() bool { return !w.srv.executor.Tracked(id) })
+		})
+	}
+}
+
+// noLeases is a store whose lease claims fail, as when the database is lost
+// between creating a task and starting it.
+type noLeases struct{ store.Store }
+
+func (noLeases) ClaimTask(context.Context, string, string, time.Duration) error {
+	return errors.New("claims fail")
+}
+func (noLeases) RenewTask(context.Context, string, string, time.Duration) error { return nil }
+func (noLeases) ReleaseTask(context.Context, string, string) error              { return nil }
+
+// A task that could not be started says so; it does not stay accepted.
+func TestTaskThatCannotStartFails(t *testing.T) {
+	w := newHarnessWith(t, okProvider, Options{Store: noLeases{store.NewMemory()}})
+	ctx := context.Background()
+	id := w.mustSubmit("", "hello", nil)
+	if got := waitTask(t, w.srv, id); got.State != core.TaskFailed || !strings.Contains(got.Error, "claims fail") {
+		t.Errorf("submitted: %s %q", got.State, got.Error)
+	}
+	now := core.Now()
+	if err := w.srv.Store.CreateSession(ctx, &core.Session{ID: "ses_m", AgentID: w.agent.ID, Status: core.SessionRunning, Version: 1, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	r := &recipient{Recipient: runtime.Recipient{Name: "m", SessionID: "ses_m"}, agentID: w.agent.ID}
+	if _, err := w.srv.executor.startMessageTurn(ctx, r, "a message", "ses_x"); err == nil {
+		t.Error("the sender was not told")
+	}
+	ts, err := w.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: "ses_m"})
+	if err != nil || len(ts) != 1 || ts[0].State != core.TaskFailed || !strings.Contains(ts[0].Error, "claims fail") {
+		t.Errorf("message turn: %+v %v", ts, err)
 	}
 }

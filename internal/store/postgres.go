@@ -746,6 +746,15 @@ func (p *Postgres) RenewTask(ctx context.Context, id, owner string, ttl time.Dur
 	return p.leaseTask(ctx, id, owner, ttl, `lease_owner = $2`)
 }
 
+// ReleaseTask implements TaskLeaseStore.
+func (p *Postgres) ReleaseTask(ctx context.Context, id, owner string) error {
+	if _, err := p.db.ExecContext(ctx,
+		`UPDATE tasks SET lease_owner=NULL, lease_expiry=NULL WHERE id=$1 AND lease_owner=$2`, id, owner); err != nil {
+		return fmt.Errorf("release task: %w", err)
+	}
+	return nil
+}
+
 func (p *Postgres) leaseTask(ctx context.Context, id, owner string, ttl time.Duration, where string) error {
 	tag, err := p.db.ExecContext(ctx,
 		`UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval '1 microsecond'

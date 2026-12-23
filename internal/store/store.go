@@ -194,9 +194,12 @@ type TaskLeaseStore interface {
 	// the owner's own included, it returns ErrConflict: of callers at the
 	// same moment one wins.
 	ClaimTask(ctx context.Context, id, owner string, ttl time.Duration) error
-	// RenewTask extends owner's lease, or returns ErrConflict when another
-	// owner has claimed the task since.
+	// RenewTask extends owner's lease, or returns ErrConflict when it was
+	// released or another owner has claimed the task since.
 	RenewTask(ctx context.Context, id, owner string, ttl time.Duration) error
+	// ReleaseTask ends owner's lease, so the task can be claimed at once. It
+	// does nothing when owner no longer has it.
+	ReleaseTask(ctx context.Context, id, owner string) error
 }
 
 // EventNotifier is implemented by stores that can wake a waiter when a new

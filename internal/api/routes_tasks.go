@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"net/http"
 	"regexp"
@@ -171,17 +172,41 @@ func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
 
 	if s.Exec != nil {
 		// Launch asynchronously; the executor records its own state changes.
-		go func(id string) {
+		go func(t core.Task) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
-			if err := s.Exec(ctx, id); err != nil {
-				// The executor records the failure; nothing to do here.
-				_ = err
+			if err := s.Exec(ctx, t.ID); err != nil {
+				s.taskNotStarted(ctx, &t, err)
 			}
-		}(task.ID)
+		}(*task)
 	}
 
 	writeJSON(w, http.StatusAccepted, taskRef{TaskID: task.ID, State: task.State, SessionID: task.SessionID})
+}
+
+// taskNotStarted records why a task just submitted could not be started, so its
+// client does not wait for ever. One that runs already, resumed on another
+// server meanwhile, is left alone.
+func (s *Server) taskNotStarted(ctx context.Context, t *core.Task, cause error) {
+	slog.Warn("start the submitted task", "task_id", t.ID, "err", cause)
+	if errors.Is(cause, store.ErrConflict) || errors.Is(cause, core.ErrInvalidTransition) {
+		return
+	}
+	prev, now := t.State, core.Now()
+	next, err := prev.TransitionTo(core.TaskFailed)
+	if err != nil {
+		return
+	}
+	t.State, t.Error, t.FinishedAt = next, cause.Error(), &now
+	if err := s.deps.Store.CompareAndSwapTask(ctx, t, prev, t.Version); err != nil {
+		slog.Warn("record that the task did not start", "task_id", t.ID, "err", err)
+		return
+	}
+	_ = s.deps.Store.AppendEvent(ctx, &core.Event{
+		ID: core.NewID(core.PrefixEvent), TaskID: t.ID, SessionID: t.SessionID, Type: "task.failed", At: now,
+		Data: map[string]any{"error": t.Error},
+	})
+	s.PublishNotification(Notification{Type: "task.changed", TaskID: t.ID, SessionID: t.SessionID, AgentID: t.AgentID, State: string(t.State)})
 }
 
 func (s *Server) findTaskByKey(ctx context.Context, key string) (*core.Task, error) {

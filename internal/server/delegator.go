@@ -182,7 +182,13 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// parent cancels the child too, and record the result against the child
 	// task with the same state machine the executor uses for parents.
 	done := make(chan runOutcome, 1)
-	go d.exec.executeTracked(ctx, childTask, child, d.depth+1, done)
+	go func() {
+		// Passed on once the run has let go of its task, so whoever hears of
+		// the end can resume it.
+		out := make(chan runOutcome, 1)
+		d.exec.executeTracked(ctx, childTask, child, d.depth+1, out)
+		done <- <-out
+	}()
 	select {
 	case <-ctx.Done():
 		if wt != nil {

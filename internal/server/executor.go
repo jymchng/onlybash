@@ -32,12 +32,13 @@ type Executor struct {
 	// notifications to API stream subscribers (PRD-002).
 	onChange func(api.Notification)
 	srv      *Server
-	id       string // this server, the owner of the task leases it holds
 	// events batches event persistence (PRD-030); one writer per server.
 	events *eventWriter
 
-	mu         sync.Mutex
-	inflight   map[string]context.CancelFunc
+	mu       sync.Mutex
+	inflight map[string]context.CancelFunc
+	// leased stops each run that holds a task lease, subagents' too.
+	leased     map[string]func()
 	engineOpts runtime.Options
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
@@ -48,8 +49,8 @@ type Executor struct {
 func (s *Server) NewExecutor() *Executor {
 	e := &Executor{
 		srv:        s,
-		id:         core.NewID("exe_"),
 		inflight:   make(map[string]context.CancelFunc),
+		leased:     make(map[string]func()),
 		engineOpts: runtime.Options{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
@@ -86,14 +87,14 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		}
 	}()
 	// Before the task is read, so what is read is what the last owner left.
-	stopRenewing, err := e.lease(ctx, taskID)
+	release, err := e.lease(ctx, taskID, cancel)
 	if err != nil {
 		e.srv.turns.abandon(taskID)
 		return err
 	}
 	defer func() {
 		if !launched {
-			stopRenewing()
+			release()
 		}
 	}()
 	e.srv.Logger.Info("launching task", "task_id", taskID)
@@ -119,7 +120,7 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	launched = true
 	go func() {
 		defer func() {
-			stopRenewing()
+			release()
 			letGo()
 			e.srv.schedules.taskEnded(task)
 		}()
@@ -133,11 +134,28 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	return nil
 }
 
-// lease claims a task for this server and renews the claim until stop is
+// start runs a task the caller has just created. One that cannot be started is
+// marked failed with the reason, so it does not stay accepted for ever, unless
+// it was refused because another server runs it.
+func (e *Executor) start(ctx context.Context, task *core.Task) error {
+	err := e.Run(ctx, task.ID)
+	if err != nil && !alreadyRuns(err) {
+		e.fail(ctx, task, err)
+	}
+	return err
+}
+
+// alreadyRuns reports whether Run refused a task because it runs already.
+func alreadyRuns(err error) bool {
+	return errors.Is(err, store.ErrConflict) || errors.Is(err, core.ErrInvalidTransition)
+}
+
+// lease claims a task for one run and renews the claim until release is
 // called, so no other server on the same database starts it meanwhile. It
-// fails with store.ErrConflict while another run has it. The lease of a server
-// that died lapses by itself. A store only one server uses needs none.
-func (e *Executor) lease(ctx context.Context, taskID string) (stop func(), err error) {
+// fails with store.ErrConflict while another run has it. Only a server that
+// crashed leaves a lease behind, which lapses by itself. Close calls cancel to
+// stop the run. A store only one server uses needs no lease.
+func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (release func(), err error) {
 	st, ok := e.srv.Store.(store.TaskLeaseStore)
 	if !ok {
 		return func() {}, nil
@@ -146,14 +164,20 @@ func (e *Executor) lease(ctx context.Context, taskID string) (stop func(), err e
 	if e.srv.Config != nil && e.srv.Config.LeaseTTL > 0 {
 		ttl = e.srv.Config.LeaseTTL
 	}
-	if err := st.ClaimTask(ctx, taskID, e.id, ttl); err != nil {
+	owner := core.NewID("run_") // of this run alone: it never releases a later one's
+	if err := st.ClaimTask(ctx, taskID, owner, ttl); err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			return nil, fmt.Errorf("task %s is running, or the server that ran it stopped less than %s ago: %w", taskID, ttl, err)
+			return nil, fmt.Errorf("task %s is running, or the server that ran it crashed less than %s ago: %w", taskID, ttl, err)
 		}
 		return nil, fmt.Errorf("claim task %s: %w", taskID, err)
 	}
-	ctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	e.mu.Lock()
+	e.leased[owner] = cancel
+	e.mu.Unlock()
+	ctx, stop := context.WithCancel(context.WithoutCancel(ctx))
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		t := time.NewTicker(max(ttl/3, time.Millisecond))
 		defer t.Stop()
 		for {
@@ -164,7 +188,7 @@ func (e *Executor) lease(ctx context.Context, taskID string) (stop func(), err e
 			}
 			// Bounded, so a hung connection does not use up the lease.
 			rctx, done := context.WithTimeout(ctx, ttl/3)
-			err := st.RenewTask(rctx, taskID, e.id, ttl)
+			err := st.RenewTask(rctx, taskID, owner, ttl)
 			done()
 			if err != nil && ctx.Err() == nil {
 				slog.Warn("renew the task's lease", "task_id", taskID, "err", err)
@@ -174,26 +198,38 @@ func (e *Executor) lease(ctx context.Context, taskID string) (stop func(), err e
 			}
 		}
 	}()
-	return cancel, nil
+	return func() {
+		stop()
+		<-stopped
+		e.flushEvents(taskID) // the run's last writes
+		// Its own context: the run's may have been cancelled.
+		rctx, done := context.WithTimeout(context.Background(), 5*time.Second)
+		defer done()
+		if err := st.ReleaseTask(rctx, taskID, owner); err != nil {
+			slog.Warn("release the task's lease", "task_id", taskID, "err", err)
+		}
+		e.mu.Lock()
+		delete(e.leased, owner)
+		e.mu.Unlock()
+	}, nil
 }
 
 // Close cancels every in-flight task and waits briefly for the goroutines to
-// stop, so shutdown does not race with task output. It then drains and stops
-// the event writer.
+// stop, so shutdown does not race with task output. Subagents that hold a lease
+// are stopped too: another server may resume what this one no longer runs. It
+// then drains and stops the event writer.
 func (e *Executor) Close() {
-	e.mu.Lock()
-	cancels := make([]context.CancelFunc, 0, len(e.inflight))
-	for _, c := range e.inflight {
-		cancels = append(cancels, c)
-	}
-	e.mu.Unlock()
-	for _, c := range cancels {
-		c()
-	}
 	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	for first := true; first || time.Now().Before(deadline); first = false {
+		// Each time: a run may have started a subagent just before it stopped.
 		e.mu.Lock()
-		n := len(e.inflight)
+		n := len(e.inflight) + len(e.leased)
+		for _, c := range e.inflight {
+			c()
+		}
+		for _, c := range e.leased {
+			c()
+		}
 		e.mu.Unlock()
 		if n == 0 {
 			break
@@ -235,13 +271,18 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	s := e.srv
 	started := core.Now()
 	if depth > 0 { // Run holds the lease of a top-level task
-		stop, err := e.lease(context.WithoutCancel(ctx), task.ID)
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		release, err := e.lease(context.WithoutCancel(ctx), task.ID, cancel)
 		if err != nil {
-			e.fail(ctx, task, err)
+			if !alreadyRuns(err) {
+				e.fail(ctx, task, err)
+			}
 			e.report(out, "", err)
 			return
 		}
-		defer stop()
+		defer release()
 	}
 	e.inheritSettingsDir(ctx, task)
 	if depth == 0 && s.workflows != nil {
