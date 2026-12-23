@@ -191,3 +191,61 @@ func TestOldLogWithOutputEvents(t *testing.T) {
 		t.Fatalf("%s (%v), want %s", got, err, want)
 	}
 }
+
+// The log is trimmed while calls run: later output is written at its new
+// place, over nothing else, and what the trim could drop is gone.
+func TestTrimWhileCallRuns(t *testing.T) {
+	t.Parallel()
+	l := NewSessionLogs(t.TempDir(), 2048)
+	seq := int64(0)
+	next := func(ev *core.Event) *core.Event {
+		seq++
+		ev.ID, ev.Seq = fmt.Sprintf("evt_%d", seq), seq
+		return ev
+	}
+	add := func(events ...*core.Event) {
+		t.Helper()
+		if err := l.AppendAll("ses_o", events); err != nil {
+			t.Fatal(err)
+		}
+	}
+	delta := func() *core.Event {
+		return &core.Event{TaskID: "tsk_1", Type: "model.delta", Data: map[string]any{"text": strings.Repeat("d", 200)}}
+	}
+	add(next(taskEvent("tsk_2", "task.started", "")), next(taskEvent("tsk_1", "tool.start", "a")))
+	add(next(outputEvent("tsk_1", "a", "a1")), next(outputEvent("tsk_1", "b", "b1")))
+	// The end of b leaves a1 inside the log, where a2 cannot replace it.
+	add(next(taskEvent("tsk_1", "tool.end", "b")), next(outputEvent("tsk_1", "a", "a2")))
+	var batch []*core.Event
+	for i := 0; i < 12; i++ {
+		batch = append(batch, next(delta()))
+	}
+	add(append(batch, next(outputEvent("tsk_1", "a", "a3")))...) // trims
+	for i := 4; i < 8; i++ {
+		add(next(outputEvent("tsk_1", "a", fmt.Sprintf("a%d", i))))
+	}
+	add(next(taskEvent("tsk_1", "note", "")), next(outputEvent("tsk_1", "a", "a8")))
+	path, _ := l.Path("ses_o")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []*core.Event
+	deltas := 0
+	for _, line := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		var ev core.Event
+		if err := json.Unmarshal([]byte(line), &ev); err != nil {
+			t.Fatalf("damaged line %q", line)
+		}
+		if ev.Type == "model.delta" {
+			deltas++
+			continue
+		}
+		got = append(got, &ev)
+	}
+	// The trim dropped a1 and b1. It also forgot where a3 is, so a4 came after
+	// a3 instead of over it; the next trim drops a3 as this one did a1.
+	if want := "1:task.started 2:start:a 5:end:b 19:output:a:a3 23:output:a:a7 24:note 25:output:a:a8"; describe(got) != want || deltas == 0 || deltas == 12 {
+		t.Fatalf("%d deltas, %s, want %s", deltas, describe(got), want)
+	}
+}

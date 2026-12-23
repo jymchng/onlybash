@@ -11,6 +11,7 @@ package store
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -239,56 +240,86 @@ func (f *sessionLog) loadLocked() error {
 
 // compactLocked drops the oldest stream frames of task until half the bound
 // remains, then rewrites the file atomically. Keeping half means a compaction
-// is amortised over many appends. Hold f.mu.
+// is amortised over many appends. Only the task's own lines are decoded: the
+// rest of a long session's log is copied as it is. Hold f.mu.
 func (f *sessionLog) compactLocked(task string) error {
-	events, err := readEventFile(f.path)
+	data, err := os.ReadFile(f.path)
 	if err != nil {
 		return err
+	}
+	if n := len(data); n > 0 && data[n-1] != '\n' {
+		data = append(data, '\n') // cut off by a crash; readers skip it
 	}
 	bound := f.deltaBytes / 2
 	if bound < 1 {
 		bound = 1
 	}
-	// Newest first: decide which frames to keep.
-	keep := make([]bool, len(events))
-	kept := 0
-	done := map[string]bool{} // calls with a newer output event, or an end
-	for i := len(events) - 1; i >= 0; i-- {
-		ev := events[i]
-		if ev.TaskID == task && core.EventIsStreamFrame(ev) {
-			n := eventLineLen(ev)
-			if kept > 0 && kept+n > bound {
-				continue
-			}
-			kept += n
-		}
-		if isOutputEvent(ev) || ev.Type == "tool.end" {
-			call := eventCall(ev)
-			if isOutputEvent(ev) && done[call] {
-				continue
-			}
-			done[call] = true
-		}
-		keep[i] = true
+	type taskLine struct {
+		start, end int
+		seq        int64
+		frame      bool
+		output     bool
+		call       string // of a tool.output or tool.end
 	}
-	var buf []byte
-	var first int64
-	for i, ev := range events {
-		if !keep[i] {
+	id, err := json.Marshal(task)
+	if err != nil {
+		return err
+	}
+	mark := append([]byte(`"task_id":`), id...)
+	var lines []taskLine
+	for at := 0; at < len(data); {
+		i := bytes.Index(data[at:], mark)
+		if i < 0 {
+			break
+		}
+		start := at + bytes.LastIndexByte(data[at:at+i], '\n') + 1
+		end := at + i + bytes.IndexByte(data[at+i:], '\n') + 1
+		at = end
+		var ev core.Event
+		if json.Unmarshal(data[start:end], &ev) != nil || ev.TaskID != task {
 			continue
 		}
-		if ev.TaskID == task && (first == 0 || ev.Seq < first) {
-			first = ev.Seq
+		l := taskLine{start: start, end: end, seq: ev.Seq, frame: core.EventIsStreamFrame(&ev), output: isOutputEvent(&ev)}
+		if l.output || ev.Type == "tool.end" {
+			l.call = eventCall(&ev)
 		}
-		line, err := json.Marshal(ev)
-		if err != nil {
-			return err
-		}
-		buf = append(buf, line...)
-		buf = append(buf, '\n')
+		lines = append(lines, l)
 	}
+	// Newest first: decide which frames to keep, and drop live output that a
+	// newer event or the call's end replaced.
+	drop := make([]bool, len(lines))
+	kept := 0
+	done := map[string]bool{}
+	for i := len(lines) - 1; i >= 0; i-- {
+		if call := lines[i].call; call != "" {
+			drop[i] = lines[i].output && done[call]
+			done[call] = true
+		}
+		if !lines[i].frame {
+			continue
+		}
+		n := lines[i].end - lines[i].start
+		if kept > 0 && kept+n > bound {
+			drop[i] = true
+			continue
+		}
+		kept += n
+	}
+	var first int64
+	out, from := data[:0], 0 // the kept bytes move down in place
+	for i, l := range lines {
+		if drop[i] {
+			out = append(out, data[from:l.start]...)
+			from = l.end
+			continue
+		}
+		if first == 0 || l.seq < first {
+			first = l.seq
+		}
+	}
+	out = append(out, data[from:]...)
 	f.outputs = nil // the lines move
-	if err := writeFileAtomic(f.path, buf); err != nil {
+	if err := writeFileAtomic(f.path, out); err != nil {
 		return err
 	}
 	if first == 0 {
