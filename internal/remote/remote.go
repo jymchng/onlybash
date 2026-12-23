@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -81,6 +82,10 @@ type Registry struct {
 	// install it (PRD-013).
 	Version string
 
+	// GOOS is the system OnlyBash runs on (runtime.GOOS); SSH hosts do not
+	// work from every one (SSHSupported).
+	GOOS string
+
 	mu      sync.Mutex
 	clients map[string]cachedClient
 	checks  map[string]Check
@@ -96,7 +101,7 @@ type cachedClient struct {
 // New is a registry reading hosts with load (settings "remoteHosts") and
 // tokens saved by `onlybash remote login` from authDir/auth.json.
 func New(load func() (map[string]config.RemoteHost, error), authDir string) *Registry {
-	return &Registry{load: load, authDir: authDir, now: time.Now,
+	return &Registry{load: load, authDir: authDir, now: time.Now, GOOS: runtime.GOOS,
 		clients: map[string]cachedClient{}, checks: map[string]Check{}}
 }
 
