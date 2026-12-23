@@ -259,7 +259,7 @@ halfway.
 | Hub | the three sections explained | `Loading sessions…` | the error, without the empty sections |
 | Background | `Nothing is running. ctrl+b moves a running command here.`; a page: `No output yet`, `No output` once it ended | `Loading…` | the error on the list or page; polling goes on, and a stop that failed is an error row |
 | `/model` | `No provider or model matches` | `Loading models from every provider…` | the error; a switch that failed keeps the list, so `enter` tries again |
-| `/skills` | `No skills. Add a SKILL.md …` | `Loading…` | the error |
+| `/skills` | `No skills. Add .claude/commands/<name>.md …` | `Loading…` | the error |
 | `/memory` | the two ONLYBASH.md files that can be made | read at once | the file or setting that cannot be read, with what could be; a missing editor is named |
 | `/resume` | `No other conversations in this project.` | `Reading the conversations…`, also for the one chosen; in the picker `Searching messages… n of N` | the error under the command; in the picker `The search failed. …`, `ctrl+r` searches again |
 | Agent view | the origin line alone | `Loading transcript…` | `Could not read this conversation. …`; it is read again by itself, `esc` leaves. A message or stop that failed is said in the view, and in the hub at its top |

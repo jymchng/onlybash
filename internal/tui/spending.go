@@ -72,7 +72,7 @@ func (m model) spendingTab() []string {
 	switch {
 	case v.err != nil:
 		out := []string{st.bold.Render("All conversations")}
-		for _, l := range strings.Split(wrap("Could not read the spending: "+spendingName(v.err.Error()), 76), "\n") {
+		for _, l := range strings.Split(wrap("Could not read the spending. "+spendingName(m.errText(v.err, "/usage")), 76), "\n") {
 			out = append(out, st.red.Render(l))
 		}
 		return append(out, hint)

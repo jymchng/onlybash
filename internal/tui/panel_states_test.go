@@ -374,7 +374,7 @@ func TestPanelsTryAgain(t *testing.T) {
 		failed, ok           tea.Msg
 	}{
 		{"/model", "Loading models", "No provider or model matches", modelCatalogMsg{}, modelCatalogMsg{catalog: &client.ModelCatalog{}}},
-		{"/skills", "Loading…", "No skills. Add a SKILL.md", skillsLoadedMsg{show: true}, skillsLoadedMsg{show: true, list: &client.SkillList{}}},
+		{"/skills", "Loading…", "No skills. Add .claude/commands", skillsLoadedMsg{show: true}, skillsLoadedMsg{show: true, list: &client.SkillList{}}},
 		{"/mcp", "Checking servers…", "No MCP servers. Add one", mcpLoadedMsg{show: true, panel: true}, mcpLoadedMsg{show: true, panel: true, list: &client.MCPList{}}},
 		{"/hooks", "Loading…", "No hooks.", hooksLoadedMsg{}, hooksLoadedMsg{list: &client.HookList{}}},
 	} {

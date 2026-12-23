@@ -465,7 +465,11 @@ func TestUnsandboxedBackgroundShell(t *testing.T) {
 	tr, _ := escalateRun(t, "Yes, this once", func(cfg *runtime.Config) { cfg.Shells = shells }, c,
 		call("c2", "bash", map[string]any{"command": "ls", "run_in_background": true}))
 	list := shells.List("")
-	if len(list) != 2 || !list[0].Unsandboxed || list[1].Unsandboxed {
+	outside := map[string]bool{} // by command: the order is not what is tested
+	for _, sh := range list {
+		outside[sh.Command] = sh.Unsandboxed
+	}
+	if len(list) != 2 || !outside[pushCmd] || outside["ls"] {
 		t.Fatalf("%+v", list)
 	}
 	if res := toolResults(tr.script.requests[1])[0]; !strings.Contains(res, `"unsandboxed":true`) {
