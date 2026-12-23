@@ -285,6 +285,15 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
 
+## Auto mode blocked a command I want. How do I allow it?
+
+Press `ctrl+x o` when the note above the prompt offers it, or open
+`/permissions`, go to **Recently blocked**, select the command, press `r` and
+then Esc. It runs once, exactly as shown. After three blocks in a row auto mode
+asks you. For a command you always want, add an allow rule on the Allow tab. A
+deny rule is never offered: change the rule. See
+[What auto mode blocks](../configuration.md#what-auto-mode-blocks).
+
 ## How do I undo the files a turn changed?
 
 `/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts

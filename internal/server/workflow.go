@@ -198,7 +198,7 @@ func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.
 			h.s.API.PublishNotification(api.Notification{Type: "session.changed", SessionID: sessionID, TaskID: runID})
 		}
 	}
-	answers, err := waitForAnswers(ctx, st, apr.ID)
+	answers, err := waitForAnswers(ctx, st, nil, apr.ID, 0)
 	if err != nil {
 		if ctx.Err() != nil {
 			// Unanswered: expire it so no client keeps showing it.

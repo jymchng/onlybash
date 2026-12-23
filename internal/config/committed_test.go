@@ -563,3 +563,32 @@ func TestCommittedDefaultMode(t *testing.T) {
 		t.Errorf("%+v %v", st.Permissions, err)
 	}
 }
+
+// permissions.denyInsteadOfPrompting is the person's or the administrator's
+// to set: a project's files, the local one too, have no say.
+func TestDenyInsteadOfPromptingScope(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	write := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(`{"permissions":{"denyInsteadOfPrompting":true}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(project, ProjectDir, SettingsFile))
+	write(filepath.Join(project, ProjectDir, LocalSettingsFile))
+	if TaskPermissions(project, nil).DenyInsteadOfPrompting {
+		t.Fatal("a project's file set it")
+	}
+	for _, path := range []string{SettingsPath(), ManagedSettingsPath()} {
+		write(path)
+		if !TaskPermissions(project, nil).DenyInsteadOfPrompting {
+			t.Fatalf("%s did not set it", path)
+		}
+		os.Remove(path)
+	}
+}

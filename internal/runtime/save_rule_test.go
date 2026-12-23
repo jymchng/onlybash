@@ -256,3 +256,51 @@ func TestSessionAnswerCoversEachPart(t *testing.T) {
 		t.Errorf("options %+v", o)
 	}
 }
+
+// The question about repeated auto mode blocks is not a permission prompt
+// for a rule: it never offers one, and its text as an answer saves nothing.
+func TestAutoBlockQuestionSavesNoRule(t *testing.T) {
+	cfg, store, _ := asking(t, "")
+	cfg.Execution.PermissionMode = core.PermAuto
+	var asked []core.Question
+	cfg.Ask = func(_ context.Context, qs []core.Question) (map[string]string, error) {
+		asked = append(asked, qs[0])
+		return map[string]string{qs[0].Question: alwaysInProject}, nil
+	}
+	e := NewEngine(Options{})
+	for range autoBlocksInARow + 1 {
+		if e.permit(context.Background(), cfg, permExec, "bash", "git push --force origin main", true) == nil {
+			t.Error("allowed")
+		}
+	}
+	if len(asked) == 0 {
+		t.Fatal("never asked")
+	}
+	for _, q := range asked {
+		if q.Action != ActionAutoBlock || offered(q) != "" {
+			t.Errorf("question %+v", q)
+		}
+	}
+	if len(store.saved) != 0 || len(cfg.Rules.saved) != 0 {
+		t.Errorf("saved %v %v", store.saved, cfg.Rules.saved)
+	}
+}
+
+// With denyInsteadOfPrompting nobody is asked, so nothing is saved, also when
+// the approval queue refuses or a prompt tool is named.
+func TestNoPromptsSavesNoRule(t *testing.T) {
+	for _, mode := range []core.PermissionMode{core.PermManual, core.PermAcceptEdits, core.PermDontAsk, core.PermPlan} {
+		for _, queue := range []bool{false, true} {
+			cfg, store, asked := asking(t, alwaysInProject)
+			cfg.Execution.PermissionMode = mode
+			cfg.NoPrompts, cfg.Ask, cfg.PermissionAsk = true, nil, nil
+			cfg.Task.Metadata = map[string]string{"permission_prompt_tool": "mcp__host__ask"}
+			if queue {
+				cfg.Approvals = func(context.Context, *core.Task, string, string) error { return errors.New("refused by the settings") }
+			}
+			if permitTool(cfg, permExec, "bash", "make") || len(*asked) != 0 || len(store.saved) != 0 || len(cfg.Rules.saved) != 0 {
+				t.Errorf("%s, queue %v: allowed, asked %d or saved %v", mode, queue, len(*asked), store.saved)
+			}
+		}
+	}
+}

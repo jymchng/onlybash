@@ -495,6 +495,9 @@ A run's task has the metadata `schedule_id`.
 | --- | --- | --- |
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
+| `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`. |
+| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session; `409` when not `approvable`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
@@ -509,6 +512,8 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
+* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
+  subagents: auto mode then never asks about repeated blocks.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can
@@ -545,6 +550,11 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 (esc)`; answering `No…` or declining stops the turn) and `"plan"` (from
 `exit_plan_mode`). Questions the agent asks have no `kind`.
 
+A question may have a `timeout_seconds`: the one auto mode asks after three
+blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
+approval is `expired`, `question.answered` carries `{"expired":true}` and the
+action stays blocked.
+
 ### Permission modes
 
 `execution.permission_mode` on a task (or a session's mode set with
@@ -556,7 +566,7 @@ or Claude Code's name (`default` is `manual`). Empty is the settings'
 
 | Mode | File edits | Commands | Web / MCP |
 | --- | --- | --- | --- |
-| `auto` | run | risky ones refused with a reason (the approval policy still applies) | run |
+| `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |

@@ -24,6 +24,9 @@ type AskFunc func(ctx context.Context, questions []core.Question) (map[string]st
 // ErrDeclined reports that the user dismissed the questions.
 var ErrDeclined = errors.New("the user declined to answer the questions")
 
+// ErrNoAnswer reports that a question's time limit ran out.
+var ErrNoAnswer = errors.New("nobody answered in time")
+
 // Limits, as in Claude Code's schema.
 const (
 	maxQuestions    = 4
