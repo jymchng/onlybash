@@ -146,6 +146,34 @@ func (b *spendingBook) rewriteLocked() error {
 	return nil
 }
 
+// appendLine adds a line to a file, or leaves the file as it was. A line that
+// a crash cut short is ended first, so that it does not spoil this one.
+func appendLine(path string, line []byte) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	size := fi.Size()
+	data := append(line, '\n')
+	if last := []byte{'\n'}; size > 0 {
+		if _, err := f.ReadAt(last, size-1); err != nil {
+			return err
+		}
+		if last[0] != '\n' {
+			data = append([]byte{'\n'}, data...)
+		}
+	}
+	if _, err := f.Write(data); err != nil {
+		return errors.Join(err, os.Truncate(path, size))
+	}
+	return nil
+}
+
 // AddSpending implements SpendingStore.
 func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
 	if err := ctx.Err(); err != nil {
@@ -163,7 +191,7 @@ func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
 	}
 	line, err := json.Marshal(s)
 	if err == nil {
-		err = appendFile(b.path, append(line, '\n'))
+		err = appendLine(b.path, line)
 	}
 	if err != nil {
 		return fmt.Errorf("spending: %w", err)

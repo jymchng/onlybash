@@ -62,7 +62,11 @@ func TestMemorySpending(t *testing.T) {
 	want, _ := m.ListSpending(context.Background(), "")
 	// A crash: nothing was saved, and the last line was cut short.
 	file := filepath.Join(filepath.Dir(path), SpendingFile)
-	if err := appendFile(file, []byte(`{"day":"2026-12-2`)); err != nil {
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, append(data, `{"day":"2026-12-2`...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -85,6 +89,25 @@ func TestMemorySpending(t *testing.T) {
 	}
 	if _, err := m.ListSpending(context.Background(), ""); err == nil {
 		t.Error("no error")
+	}
+}
+
+func TestAppendLine(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "f")
+	for _, l := range []string{"one", "two"} {
+		if err := appendLine(path, []byte(l)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Truncate(path, 6); err != nil { // "one\ntw"
+		t.Fatal(err)
+	}
+	if err := appendLine(path, []byte("three")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "one\ntw\nthree\n" {
+		t.Errorf("%q %v", b, err)
 	}
 }
 
