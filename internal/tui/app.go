@@ -2255,6 +2255,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "model.effort_off":
+		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "budget.unpriced":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
@@ -2936,7 +2938,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced":
+		case "budget.unpriced", "model.effort_off":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
@@ -3045,6 +3047,17 @@ func (m *model) errorLine(text string) string {
 	return errMarker(m.errNext)
 }
 
+// noticeLine is errorLine for a warning: it is wrapped at the window's
+// current width too, because its end says what to do.
+func (m *model) noticeLine(text string) string {
+	m.errNext++
+	m.errTexts[m.errNext] = noticeMark + strings.TrimSpace(text)
+	return errMarker(m.errNext)
+}
+
+// noticeMark starts the text of a notice among the error texts.
+const noticeMark = "⚠ "
+
 // errMarker stands in the transcript for an error row drawn at view time.
 func errMarker(id int) string { return "\x00err:" + strconv.Itoa(id) + "\x00" }
 
@@ -3071,6 +3084,10 @@ func (m model) renderError(id int, text string) string {
 	if w <= 0 {
 		w = 80
 	}
+	mark, style := "✗ ", m.styles.red
+	if notice, ok := strings.CutPrefix(text, noticeMark); ok {
+		mark, style, text = noticeMark, m.styles.yellow, notice
+	}
 	lines := strings.Split(wrapPrompt(text, w), "\n")
 	expanded := m.expandedErrs[id]
 	shown := lines
@@ -3078,12 +3095,12 @@ func (m model) renderError(id int, text string) string {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
 	var b strings.Builder
-	b.WriteString(m.styles.red.Render("✗ "))
+	b.WriteString(style.Render(mark))
 	for i, l := range shown {
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		b.WriteString(m.styles.red.Render(l))
+		b.WriteString(style.Render(l))
 	}
 	if len(lines) > errorFoldLines && !expanded {
 		b.WriteString("\n" + m.styles.dim.Render("  (ctrl+o to expand)"))

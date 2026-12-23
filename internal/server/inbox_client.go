@@ -316,12 +316,20 @@ func (in *inbox) finished(ctx context.Context, m *core.Message) {
 	if m.Type == core.MsgTaskFailed {
 		text = payloadString(p, "error", "reason")
 	}
+	// One answer for each session that asked: the turn's own and those whose
+	// messages joined it.
+	asker := payloadString(p, "reply_to_session")
+	key := tid
+	if asker != "" {
+		key += "@" + asker
+	}
 	claimed := false
 	mirror, ok := in.updateFabricMirror(ctx, id, func(r *core.RemoteRef) {
-		if contains(r.Notified, tid) {
+		claimed = false // a conflict runs this again
+		if contains(r.Notified, key) || contains(r.Notified, tid) {
 			return
 		}
-		r.Notified = append(r.Notified, tid)
+		r.Notified = append(r.Notified, key)
 		if n := len(r.Notified); n > maxNotified {
 			r.Notified = r.Notified[n-maxNotified:]
 		}
@@ -341,7 +349,10 @@ func (in *inbox) finished(ctx context.Context, m *core.Message) {
 	if !ok || !claimed {
 		return
 	}
-	in.srv.executor.notifySpawner(ctx, &core.Task{ID: host + ":" + tid, SessionID: mirror.ID}, mirror, outcome, text)
+	if by := mirror.SpawnedBy; by != nil && by.SessionID == asker && !by.Notify && !contains(mirror.Remote.Askers, asker) {
+		return // the turn it was started with, and it wanted no notice
+	}
+	in.srv.executor.tellTurn(ctx, mirror, host+":"+tid, asker, nil, outcome, text)
 }
 
 // sendFabric forwards send_message to a session on another machine as
@@ -349,11 +360,14 @@ func (in *inbox) finished(ctx context.Context, m *core.Message) {
 func (m *messenger) sendFabric(ctx context.Context, r *recipient, message string) (*runtime.Delivery, error) {
 	srv := m.exec.srv
 	mirror := r.mirror
-	if srv.inbox == nil {
+	if srv.inbox == nil || srv.remote == nil {
 		return nil, errors.New("this server does not consume the cluster fabric")
 	}
-	text := fmt.Sprintf("Message from %s (session %s on machine %s). The answer you give in this turn goes back to the sender when the turn ends; there is no need to reply with send_message.\n\n%s",
-		m.senderName(ctx), m.session.ID, srv.Fabric.MachineID(), message)
+	machine := srv.Fabric.MachineID()
+	text := remoteText(m.senderName(ctx), m.session.ID+" on machine "+machine, machine+":"+m.session.ID, message)
+	if err := srv.remote.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
+		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+	}
 	corr := core.NewID(core.PrefixMessage)
 	msg := &core.Message{
 		ProtocolVersion: core.ProtocolVersion,

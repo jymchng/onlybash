@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -18,13 +20,15 @@ import (
 const modelCatalogTTL = 10 * time.Minute
 
 // providerSet builds and caches one model.Provider per provider name, so an
-// agent may run on any configured provider, not only the server default.
+// agent may run on any configured provider, not only the server default. It
+// follows the settings files (config.Live): a turn that has its provider
+// keeps it, the next one gets what the files say then.
 type providerSet struct {
-	srv *Server
+	srv  *Server
+	live *config.Live
 
 	mu        sync.Mutex
-	providers map[string]model.Provider
-	keys      map[string]string // the key each was built with
+	providers map[string]builtProvider
 	lists     map[string]cachedList
 	asking    map[string]chan struct{} // see alone
 }
@@ -49,7 +53,13 @@ func (p *providerSet) alone(ctx context.Context, what string) (end func()) {
 	}
 }
 
+type builtProvider struct {
+	model.Provider
+	from model.ProviderConfig
+}
+
 type cachedList struct {
+	from   model.ProviderConfig
 	models []string
 	infos  []model.ModelInfo
 	err    error
@@ -57,13 +67,43 @@ type cachedList struct {
 }
 
 func newProviderSet(s *Server) *providerSet {
-	return &providerSet{srv: s, providers: map[string]model.Provider{}, keys: map[string]string{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
+	return &providerSet{srv: s, live: config.NewLive(s.Config), providers: map[string]builtProvider{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
+}
+
+// config is the configuration with the providers the settings files define
+// now; nil on a server without one.
+func (p *providerSet) config() *config.Config {
+	cfg, _ := p.live.Config()
+	return cfg
+}
+
+// sameProvider reports whether a client built from a serves b.
+func sameProvider(a, b model.ProviderConfig) bool {
+	a.KeySource, b.KeySource = "", ""
+	a.TokenSource, b.TokenSource = nil, nil // it reads the credential store on each use
+	return reflect.DeepEqual(a, b)
+}
+
+// startedWith is what the server's own provider was built from.
+func (s *Server) startedWith() model.ProviderConfig {
+	pc := s.Config.ProviderConfig()
+	pc.APIKey = s.Config.APIKey
+	return pc
+}
+
+// settings is the server's configuration with the providers as the settings
+// files define them now.
+func (s *Server) settings() *config.Config {
+	if s.providers == nil {
+		return s.Config
+	}
+	return s.providers.config()
 }
 
 // forAgent returns the provider an agent runs on: its own Provider when it
 // names one other than the server default, else the server default.
 func (p *providerSet) forAgent(name string) (model.Provider, error) {
-	cfg := p.srv.Config
+	cfg, unread := p.live.Config()
 	if cfg == nil {
 		if p.srv.Provider == nil {
 			return nil, p.srv.noProvider()
@@ -71,45 +111,41 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 		return p.srv.Provider, nil
 	}
 	name = firstNonEmpty(name, cfg.Provider)
-	pc, err := cfg.ProviderConfigFor(name, "")
-	if name == cfg.Provider && pc.APIKey == cfg.APIKey {
-		if p.srv.Provider == nil {
-			return nil, p.srv.noProvider()
-		}
-		return p.srv.Provider, nil
+	key, _, ok := cfg.LookupProvider(name)
+	if !ok && unread != nil {
+		return nil, fmt.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
 	}
+	if !ok {
+		return nil, errors.New(config.NotDefined(name))
+	}
+	pc, err := cfg.ProviderConfigFor(key, "")
 	if err != nil {
-		return nil, fmt.Errorf("%w%s", err, otherProviderHint(name))
+		return nil, err
+	}
+	if key == p.srv.Config.Provider && p.srv.Provider != nil && sameProvider(p.srv.startedWith(), pc) {
+		return p.srv.Provider, nil
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	// A key stored after the daemon started, or since the last turn, counts.
-	if prov, ok := p.providers[name]; ok && p.keys[name] == pc.APIKey {
-		return prov, nil
+	if b, ok := p.providers[key]; ok && sameProvider(b.from, pc) {
+		return b.Provider, nil
 	}
 	prov, err := model.NewFromConfig(pc)
 	if err != nil {
-		return nil, fmt.Errorf("provider %s: %w%s", name, err, otherProviderHint(name))
+		if problem := cfg.ProviderProblem(key); problem != "" {
+			return nil, errors.New(problem + ifSetSince(cfg, key))
+		}
+		return nil, fmt.Errorf("provider %s: %w (to check the settings: onlybash config check)", key, err)
 	}
-	p.providers[name], p.keys[name] = prov, pc.APIKey
+	p.providers[key] = builtProvider{prov, pc}
 	return prov, nil
-}
-
-// otherProviderHint explains why an agent's provider, which is not the
-// daemon's active one, cannot be built: the conversation was usually started
-// while environment variables (ANTHROPIC_BASE_URL, ONLYBASH_API_KEY…)
-// configured it, and the daemon now runs without them.
-func otherProviderHint(name string) string {
-	return fmt.Sprintf(" (this conversation runs on provider %q, which the daemon cannot use without the settings it was started with; "+
-		"save them so every conversation can use it: onlybash config add-provider %s --api ... --base-url ..., "+
-		"or check it with onlybash config check)", name, name)
 }
 
 // Catalog lists every provider with its models: the live list when the
 // provider answers, else the registry's curated ids. Unconfigured hosted
 // providers are listed without a fetch so the picker can say what to set.
 func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
-	cfg := p.srv.Config
+	cfg := p.config()
 	out := api.ModelCatalog{}
 	if cfg == nil {
 		return out
@@ -122,7 +158,7 @@ func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
 		wg.Add(1)
 		go func(i int, name string) {
 			defer wg.Done()
-			entries[i] = p.entry(ctx, name)
+			entries[i] = p.entry(ctx, cfg, name)
 		}(i, name)
 	}
 	wg.Wait()
@@ -130,8 +166,7 @@ func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
 	return out
 }
 
-func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels {
-	cfg := p.srv.Config
+func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string) api.ProviderModels {
 	key, ps, _ := cfg.LookupProvider(name)
 	e := api.ProviderModels{
 		Name: key, Title: firstNonEmpty(ps.Title, key), Active: key == cfg.Provider,
@@ -142,9 +177,12 @@ func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels
 		e.DefaultModel = cfg.Model
 	}
 	if e.Configured && ps.Discover() {
-		models, err := p.list(ctx, key)
-		if err == nil && len(models) > 0 {
-			e.Models, e.Source = models, "live"
+		pc, err := cfg.ProviderConfigFor(key, "")
+		if err == nil {
+			var models []string
+			if models, err = p.list(ctx, key, pc); err == nil && len(models) > 0 {
+				e.Models, e.Source = models, "live"
+			}
 		}
 		if err != nil {
 			e.Error = err.Error()
@@ -169,7 +207,7 @@ func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels
 
 // list is what the provider says it offers, asked at most once in
 // modelCatalogTTL.
-func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
+func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderConfig) ([]string, error) {
 	kept := func() (cachedList, bool) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -178,7 +216,7 @@ func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
 		if c.err != nil {
 			ttl = 2 * time.Second // the person may have just corrected it
 		}
-		return c, ok && time.Since(c.at) < ttl
+		return c, ok && time.Since(c.at) < ttl && sameProvider(c.from, pc)
 	}
 	if c, ok := kept(); ok {
 		return c.models, c.err
@@ -186,10 +224,6 @@ func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
 	defer p.alone(ctx, "list "+name)()
 	if c, ok := kept(); ok {
 		return c.models, c.err
-	}
-	pc, err := p.srv.Config.ProviderConfigFor(name, "")
-	if err != nil {
-		return nil, err
 	}
 	timeout := 4 * time.Second
 	if d, ok := envvar.Millis("ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS"); ok && d > 0 {
@@ -206,7 +240,7 @@ func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
 		return models, err // the caller gave up: that says nothing about the provider
 	}
 	p.mu.Lock()
-	p.lists[name] = cachedList{models: models, infos: infos, err: err, at: time.Now()}
+	p.lists[name] = cachedList{from: pc, models: models, infos: infos, err: err, at: time.Now()}
 	p.mu.Unlock()
 	return models, err
 }
@@ -215,7 +249,7 @@ func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
 // provider's /models list publishes. Unknown prices are zero and not Known:
 // spend is not counted and the TUI shows none.
 func (p *providerSet) pricing(ctx context.Context, provider, modelID string) model.Pricing {
-	cfg := p.srv.Config
+	cfg := p.config()
 	if cfg == nil {
 		return model.Pricing{}
 	}
@@ -226,7 +260,11 @@ func (p *providerSet) pricing(ctx context.Context, provider, modelID string) mod
 	if !ok || !ps.Discover() || !cfg.Configured(key) {
 		return model.Pricing{}
 	}
-	if _, err := p.list(ctx, key); err != nil {
+	pc, err := cfg.ProviderConfigFor(key, "")
+	if err != nil {
+		return model.Pricing{}
+	}
+	if _, err := p.list(ctx, key, pc); err != nil {
 		return model.Pricing{}
 	}
 	p.mu.Lock()
@@ -248,22 +286,39 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// ifJustDone follows what a provider lacks: the daemon reads keys from the
-// environment and settings only when it starts.
-const ifJustDone = " · if that is done already: onlybash restart"
+// ifSetSince follows what a provider lacks: a running server has the
+// variables it started with. Settings and stored keys it reads for each turn.
+func ifSetSince(cfg *config.Config, name string) string {
+	if _, ps, ok := cfg.LookupProvider(name); !ok || len(ps.APIKeyEnv) == 0 {
+		return ""
+	}
+	return " · if the variable is set already: onlybash restart"
+}
 
 // noProvider is the error for a task when the configured provider could not
 // be built: it names the cause, e.g. a missing key, and how to check.
 func (s *Server) noProvider() error {
 	if s.providerErr != nil && s.Config != nil {
 		if p := s.Config.ProviderProblem(s.Config.Provider); p != "" {
-			return errors.New(p + ifJustDone)
+			return errors.New(p + ifSetSince(s.Config, s.Config.Provider))
 		}
 	}
 	if s.providerErr != nil {
 		return fmt.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
 	}
 	return fmt.Errorf("no model provider configured")
+}
+
+// cannotRun says why this server cannot run a turn on its default provider,
+// or "".
+func (s *Server) cannotRun() string {
+	if s.executor == nil {
+		return "it runs no turns"
+	}
+	if _, err := s.providerFor(""); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // providerFor returns the provider for an agent's provider name.
@@ -288,11 +343,12 @@ func (p *providerSet) DefaultModel(ctx context.Context, provider string) string 
 
 // defaultModel is DefaultModel; the error says why there is none.
 func (p *providerSet) defaultModel(ctx context.Context, provider string) (string, error) {
-	cfg := p.srv.Config
+	cfg := p.config()
 	if cfg == nil {
 		return "", nil
 	}
-	key, ps, ok := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
+	provider = firstNonEmpty(provider, cfg.Provider)
+	key, ps, ok := cfg.LookupProvider(provider)
 	if !ok {
 		return "", errors.New(cfg.ProviderProblem(provider))
 	}
@@ -305,9 +361,13 @@ func (p *providerSet) defaultModel(ctx context.Context, provider string) (string
 	allow := cfg.Settings().AvailableModels
 	problem := cfg.ProviderProblem(key)
 	if problem != "" {
-		problem += ifJustDone
+		problem += ifSetSince(cfg, key)
 	} else if ps.Discover() {
-		ids, err := p.list(ctx, key)
+		pc, err := cfg.ProviderConfigFor(key, "")
+		var ids []string
+		if err == nil {
+			ids, err = p.list(ctx, key, pc)
+		}
 		if err != nil {
 			problem = err.Error()
 		} else if ids = allowedModels(allow, ids); len(ids) > 0 {
@@ -318,7 +378,7 @@ func (p *providerSet) defaultModel(ctx context.Context, provider string) (string
 		return ids[0], nil
 	}
 	if problem == "" {
-		problem = key + " lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID, then onlybash restart"
+		problem = key + " lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID"
 	}
 	return "", errors.New(problem)
 }

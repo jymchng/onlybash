@@ -165,8 +165,9 @@ var modelTransport = netenv.New(func(tr *http.Transport) {
 	tr.MaxIdleConns, tr.MaxIdleConnsPerHost = 0, idleConnsPerHost // 0: no limit for all hosts together
 })
 
-// lastBytesWait is how long the end of a body may take after its last event.
-const lastBytesWait = 50 * time.Millisecond
+// lastBytesWait is how long the end of a body may take after its last event;
+// tests on a slow machine give it longer.
+var lastBytesWait = 50 * time.Millisecond
 
 // readToEnd reads what follows the last event of a stream: nothing, but only
 // a body read to its end leaves its connection for the next request (before

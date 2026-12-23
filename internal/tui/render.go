@@ -955,6 +955,8 @@ func RenderEvent(o Options, ev *core.Event) string {
 			replies = fmt.Sprintf("%d earlier replies have", int(n))
 		}
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+	case "model.effort_off":
+		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
@@ -965,6 +967,15 @@ func RenderEvent(o Options, ev *core.Event) string {
 	default:
 		return ""
 	}
+}
+
+// EffortOff words the model.effort_off event: the provider refused the
+// request because of the effort, and gets none from now on.
+func EffortOff(data map[string]any) string {
+	name, _ := data["provider"].(string)
+	id, _ := data["model"].(string)
+	effort, _ := data["effort"].(string)
+	return fmt.Sprintf("%s takes no effort level for %s, so effort %s is left out from now on. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
@@ -1150,6 +1161,9 @@ func sessionNoticeRow(o Options, data map[string]any) string {
 	}
 	outcome, _ := data["outcome"].(string)
 	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
+	if data["kind"] == "message" {
+		head = fmt.Sprintf("Message from session %q", name)
+	}
 	row := "● " + head + "\n"
 	if !o.Plain {
 		row = st.accent.Render("● ") + head + "\n"

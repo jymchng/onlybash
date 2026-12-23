@@ -238,13 +238,10 @@ tool that panics returns an error to the model; a request that panics answers
 `500` with the code `internal_error`. Each message names the crash log. Stored `model.delta` events of finished tasks are not kept.
 
 A task runs on its agent's `provider` and `model`, not the daemon's active
-provider. When that provider cannot be built (for example it was configured
-only by environment variables the daemon no longer has), the task fails with
-`provider NAME: … (this conversation runs on provider "NAME", which the
-daemon cannot use without the settings it was started with; save them …)`.
-When the daemon has no usable provider at all, tasks fail with what it lacks
-and the command that adds it (`anthropic has no API key. Store one: …`), or
-with `no model provider configured: <cause> (…)`.
+provider, as the settings files define it when the turn starts. When that
+provider cannot be used, the task fails with what it lacks and the command that
+adds it (`anthropic has no API key. Store one: …`), or with `provider "NAME" is
+not defined in FILE. Define it there: …`.
 
 A provider's refusal and a failed connection are the task's `error` as
 sentences: what is wrong (with the HTTP status), what to do, and
@@ -675,7 +672,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
@@ -762,6 +759,10 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
+refused the request because of its effort level and was asked again without
+one; once per provider and model while the daemon runs.
 
 `model.reasoning_off` (`turn`, `missing`) says the provider needs its earlier
 reasoning back and `missing` assistant messages have none (they were written
@@ -1115,8 +1116,19 @@ A session on a **remote host** (a mirror, `kind: "remote"`, named
 API: a message to a busy session is posted to it (`queued`); an idle one gets
 a new task there with metadata `message_from=<machine>:<session>`
 (`started`, `task_id` is `<host>:<task id>`). The framed text says the
-answer comes back by itself, and it does: the follower turns the finished
-turn into the usual notice. The sender's API token and keys never go to the
+answer comes back by itself, and it does: the follower gives the finished
+turn to the session that sent the message, not to the one that started the
+remote session. The answer of a turn a message **joined** goes to the session
+whose turn it was and to the one that wrote. A host's data never chooses the
+reader: only sessions this daemon recorded as having written (the mirror's
+`remote.askers`) or as the spawner can be one. A `<host>` with the capability
+`messages.back` is also told the sender's address `<machine>:<session>`: its
+session can write there with `send_message` at any time, as it can to its
+spawner. The message is kept as the event `session.message` (`to`,
+`message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
+origin fetches it, also after a dropped connection. It arrives as a notice
+that says it comes from an agent elsewhere, not from the user, and that it
+gives no permission. The sender's API token and keys never go to the
 host; only the host's own token does.
 
 ## Spawned sessions (`spawn_session`, `session_status`)
@@ -1172,7 +1184,8 @@ before the spawner's next model call, or prepended to its next turn when
 it is idle; `"turn"` starts a turn in an idle spawner instead. The
 spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
-`delivery`: `queued|turn`, `summary`). Queued notices live in the daemon's
+`delivery`: `queued|turn`, `summary`; `kind: "message"` and no `outcome` for a
+message from a session on another machine). Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.
 
 `session_status {session_id?, action?: status|output|stop|list|hosts, limit?}`
@@ -1199,7 +1212,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,
@@ -1235,9 +1248,10 @@ unreachable, last_task_id, last_task_state, last_brief, project_dir,
 reason?, notified[], updated_at}`. One follower per host keeps them current
 from the host's change stream (with a 30 s reconcile, and backoff to 30 s
 while the host is down, when the mirrors read `unreachable`). Each finished
-top-level turn on the host becomes the spawner's notice exactly once: its
-task id is added to `notified` before the notice is sent, so a reconnect
-that catches up never repeats one. `GET /v1/sessions` lists mirrors with the
+top-level turn on the host becomes one notice for the session that asked (the
+spawner, or who sent the message that started the turn): its answer is read
+first, then its task id is added to `notified`, then the notice is sent, so a
+dropped connection neither loses nor repeats one. `GET /v1/sessions` lists mirrors with the
 rest; `DELETE /v1/sessions/<host>:<id>` forgets the mirror (the session
 keeps running on the host) and `?on_host=true` deletes it there first.
 

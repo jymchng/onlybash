@@ -210,7 +210,9 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 // with 400, is read the whole-body way, so streaming is never required.
 func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+		})
 	})
 }
 
@@ -300,7 +302,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	if err != nil {
 		return nil, fmt.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {

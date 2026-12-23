@@ -198,7 +198,7 @@ func keyRefused(cfg ProviderConfig, who, h string) (what, do string) {
 	case strings.HasPrefix(src, "$"), src == "ONLYBASH_API_KEY":
 		return what, "Correct the variable " + strings.TrimPrefix(src, "$") + thenRestart
 	case strings.HasPrefix(src, "settings "):
-		return what, "Correct " + strings.TrimPrefix(src, "settings ") + " in the settings file" + thenRestart
+		return what, "Correct " + strings.TrimPrefix(src, "settings ") + " in the settings file."
 	case src == "apiKeyHelper":
 		return what, "Check the command in apiKeyHelper" + thenRestart
 	}
@@ -206,7 +206,7 @@ func keyRefused(cfg ProviderConfig, who, h string) (what, do string) {
 }
 
 func checkBaseURL(who string) string {
-	return "Correct the address with onlybash config set providers." + who + ".baseUrl URL" + thenRestart
+	return "Correct the address with: onlybash config set providers." + who + ".baseUrl URL"
 }
 
 // plainURL is a URL without what may be secret in it.

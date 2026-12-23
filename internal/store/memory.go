@@ -1534,6 +1534,8 @@ func cloneSession(s *core.Session) *core.Session {
 	if s.Remote != nil {
 		r := *s.Remote
 		r.Notified = cloneStrings(s.Remote.Notified)
+		r.Askers = cloneStrings(s.Remote.Askers)
+		r.Joined = slices.Clone(s.Remote.Joined)
 		c.Remote = &r
 	}
 	return &c

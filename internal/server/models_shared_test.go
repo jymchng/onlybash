@@ -45,17 +45,24 @@ func TestModelListsAskedOnce(t *testing.T) {
 	}
 	srv.Config = cfg
 	p := newProviderSet(srv)
+	list := func(ctx context.Context, name string) ([]string, error) {
+		pc, err := p.config().ProviderConfigFor(name, "")
+		if err != nil {
+			return nil, err
+		}
+		return p.list(ctx, name, pc)
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	held := make(chan error, 1)
-	go func() { _, err := p.list(ctx, "stuck"); held <- err }()
+	go func() { _, err := list(ctx, "stuck"); held <- err }()
 	<-reached
 
 	var wg sync.WaitGroup
 	for range 100 {
 		wg.Go(func() {
-			if ids, err := p.list(context.Background(), "fast"); err != nil || len(ids) != 1 {
+			if ids, err := list(context.Background(), "fast"); err != nil || len(ids) != 1 {
 				t.Errorf("list = %v, %v", ids, err)
 			}
 		})

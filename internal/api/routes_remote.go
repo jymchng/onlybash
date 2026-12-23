@@ -13,7 +13,7 @@ import (
 const APIVersion = 1
 
 // Capabilities are what GET /v1/runtime/info says this server offers.
-var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles"}
+var Capabilities = []string{"sessions", "spawn", "events.stream", "messages", "notices", "bundles", "messages.back"}
 
 // maxBundleBytes caps POST /v1/remote/bundles (PRD-012).
 const maxBundleBytes = 200 << 20

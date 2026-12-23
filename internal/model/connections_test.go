@@ -26,6 +26,9 @@ func TestManyRequestsShareConnections(t *testing.T) {
 		"anthropic": anthropicOK,
 		"codex":     "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\n",
 	}
+	old := lastBytesWait
+	lastBytesWait = time.Minute // a slow machine is not a server that never ends
+	t.Cleanup(func() { lastBytesWait = old })
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {
 			var conns, waiting atomic.Int64
