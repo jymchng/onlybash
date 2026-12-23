@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -154,7 +155,13 @@ func imageResult(ws *Workspace, path string, data []byte) toolResult {
 // imageDir is images/ in the session's state folder.
 func imageDir(ws *Workspace) string { return filepath.Join(filepath.Dir(ws.Memory), "images") }
 
+// storing keeps two calls for one image apart: Windows refuses to replace a
+// file that another call has open.
+var storing sync.Mutex
+
 func storeImage(dir string, ref ImageRef, data []byte) error {
+	storing.Lock()
+	defer storing.Unlock()
 	if _, _, ok := loadImage(dir, ref); ok {
 		return nil // read before
 	}
