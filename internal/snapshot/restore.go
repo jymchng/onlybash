@@ -122,7 +122,7 @@ func (m *Manager) dropped(req Request) ([]*Record, error) {
 	} else {
 		i = slices.IndexFunc(recs, func(r *Record) bool { return r.ofTask(req.TaskID) })
 		if i < 0 {
-			return nil, unavailable("no snapshot was taken for this prompt")
+			return nil, noRecord(len(recs) >= m.limits.Turns, len(recs))
 		}
 		recs = recs[i:]
 	}
@@ -132,6 +132,9 @@ func (m *Manager) dropped(req Request) ([]*Record, error) {
 // usable says why records cannot be gone back over, or nil.
 func usable(recs []*Record) error {
 	first := recs[0]
+	if first.Gone {
+		return unavailable("the snapshot from before this prompt is gone: %s", first.Error)
+	}
 	if first.Before == "" {
 		if first.Error != "" {
 			return unavailable("no snapshot was taken before this prompt: %s", first.Error)

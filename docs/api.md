@@ -18,10 +18,11 @@ The list routes share one query grammar. Unknown parameters are ignored
 - `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
   larger value is refused rather than silently truncated.
 - `after_seq` and `wait` are non-negative integers.
-- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
-  `on_host` are `true` or `false` only.
+- `alive`, `named`, `slim`, `count`, `roots`, `resumable`, `exact_dir`,
+  `latest_per_session`, `auto` and `on_host` are `true` or `false` only.
 - `order` is `asc` (the default) or `desc`.
-- `project_dir` matches the folder itself or anything below it.
+- `project_dir` matches the folder itself or anything below it; for tasks,
+  `exact_dir=true` keeps the folder itself only.
 - `label=k=v` may be repeated; a later value for the same key wins.
 
 Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
@@ -200,7 +201,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -235,7 +236,7 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&exact_dir=&roots=&resumable=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `exact_dir=true` leaves out the folders below; `roots=true` keeps top-level tasks only; `resumable=true` keeps what `onlybash --resume` lists: top-level tasks that belong to a session and were not run with `no_session_persistence`; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
@@ -620,6 +621,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
+`snapshot.waiting`, `snapshot.failed`,
 `hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -706,6 +708,12 @@ setting). It is sent once per run. Reasoning itself is never in an event.
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
+for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
+project's files could not be saved, so `/rewind` cannot put this turn's files
+back; the turn goes on. It is sent once per project and reason while the
+server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
 (tool and arguments) `count` times in a row. It is only sent at the counts in

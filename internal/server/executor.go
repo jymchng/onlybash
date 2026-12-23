@@ -389,7 +389,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID) // when the run ended before it took over
-	s.snapshots.End(ctx, snap)
+	e.endSnapshot(ctx, task, session, snap)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
