@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -24,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // modeOrder is the shift+tab cycle order.
@@ -421,12 +421,7 @@ func (m model) Init() tea.Cmd {
 	}
 	var title tea.Cmd
 	if m.opts.SessionTitle != "" {
-		title = tea.SetWindowTitle(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, stripANSI(m.opts.SessionTitle)))
+		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
@@ -2379,7 +2374,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return out
+	return termtext.Filter(out)
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2604,6 +2599,7 @@ func (m model) layout() (string, []footerSpan) {
 		if viewed != nil {
 			title = viewed.Brief
 		}
+		title = termtext.Printable(title)
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
@@ -2822,7 +2818,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		}
 		return runStreamInput(ctx, opts, in)
 	}
-	out := opts.Out
+	out := termtext.Terminal(opts.Out)
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
 		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
@@ -2907,7 +2903,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				fmt.Fprint(out, line)
 			}
 		case "budget.unpriced":
-			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)

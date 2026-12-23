@@ -219,11 +219,7 @@ func startOf(args []string) startKind {
 // false when nothing may start; done is to be called when the session ends.
 func askBeforeStart(args []string, stdout, stderr io.Writer) (ok bool, done func()) {
 	kind := startOf(args)
-	isTerm := func(w io.Writer) bool {
-		f, ok := w.(*os.File)
-		return ok && terminalFile(f)
-	}
-	if kind == startsNothing || kind == startsClient && !isTerm(stdout) {
+	if kind == startsNothing || kind == startsClient && !onTerminal(stdout) {
 		return true, func() {}
 	}
 	return askAbout(".", kind == startsBackground, stdout, stderr)
@@ -232,11 +228,11 @@ func askBeforeStart(args []string, stdout, stderr io.Writer) (ok bool, done func
 // askAbout is askBeforeStart for dir, on the terminal if there is one.
 func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, done func()) {
 	w := stderr
-	if f, isFile := stderr.(*os.File); !isFile || !terminalFile(f) {
+	if !onTerminal(stderr) {
 		w = stdout // 2>file: the question is still to be seen
 	}
 	in := io.Reader(nil)
-	if f, isFile := w.(*os.File); isFile && terminalFile(f) && terminalFile(os.Stdin) {
+	if onTerminal(w) && terminalFile(os.Stdin) {
 		in = os.Stdin
 	} else {
 		w = stderr
