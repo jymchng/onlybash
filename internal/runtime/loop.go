@@ -297,7 +297,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt = noticeMessage(notices) + "\n\n" + prompt
 		}
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Timestamp: now()}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now()}
 	if cfg.Task != nil {
 		entry.TaskID = cfg.Task.ID
 	}

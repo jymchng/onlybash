@@ -378,6 +378,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
 	}
+	images, lost := s.ext.pastedImages(task, ws)
+	cfg.Images = images
+	for range lost {
+		cfg.Prompt += "\n" + runtime.ImageGoneText
+	}
 	// Generated phases inherit a fallback mode, not a new user choice.
 	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
 	if depth == 0 && s.workflows != nil {

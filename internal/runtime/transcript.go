@@ -26,7 +26,8 @@ type TranscriptEntry struct {
 	// Reasoning is kept for providers that need it back (PRD-055). It is
 	// shared, never changed in place.
 	Reasoning *model.Reasoning `json:"reasoning,omitempty"`
-	// Images are what a tool result shows; the data is not here (PRD-073).
+	// Images are what a tool result shows or the person pasted; the data is
+	// not here (PRD-073).
 	Images    []ImageRef `json:"images,omitempty"`
 	Timestamp time.Time  `json:"timestamp"`
 	// TaskID ties a prompt to the turn it started, and so to that turn's

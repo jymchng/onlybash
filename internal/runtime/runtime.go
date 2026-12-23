@@ -160,6 +160,9 @@ type Config struct {
 	// NamedFiles are absolute paths the person wrote in this run's prompt.
 	// view_image may open these outside the workspace (PRD-073, section 2).
 	NamedFiles []string
+	// Images are the pictures pasted into the prompt, kept in StateDir
+	// (KeepImage).
+	Images []ImageRef
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool

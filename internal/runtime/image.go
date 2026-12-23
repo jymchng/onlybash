@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	// maxImageBytes is 5 MB in base64, the lowest limit Anthropic documents.
-	maxImageBytes = 3_750_000
+	// MaxImageBytes is 5 MB in base64, the lowest limit Anthropic documents.
+	MaxImageBytes = 3_750_000
 	maxImageSide  = 8000
 	// maxSentImages and maxSentBytes bound the images of one request. The
 	// second is 20 MB in base64: requests as a whole are limited too.
@@ -36,9 +36,10 @@ const (
 	keptImages = 11
 )
 
+// ImageGoneText stands for an image whose copy is missing.
 const (
 	imageDroppedText = "[image not sent again: open it again if you need it]"
-	imageGoneText    = "[image no longer available]"
+	ImageGoneText    = "[image no longer available]"
 )
 
 // ImageRef is an image in the transcript: what it is, and the name of its
@@ -132,14 +133,36 @@ func describeImage(data []byte) (ImageRef, error) {
 	switch {
 	case r.Width <= 0 || r.Height <= 0:
 		return r, fmt.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
-	case r.Bytes > maxImageBytes:
-		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, maxImageBytes, smaller)
+	case r.Bytes > MaxImageBytes:
+		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smaller)
 	case r.Width > maxImageSide || r.Height > maxImageSide:
 		return r, fmt.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
 	}
 	sum := sha256.Sum256(data)
 	r.SHA256 = hex.EncodeToString(sum[:])
 	return r, nil
+}
+
+// CheckImage says what an image is, or why it cannot be sent.
+func CheckImage(data []byte) (ImageRef, error) {
+	if imageKind(data) == "" {
+		return ImageRef{}, errors.New("it is not a PNG, JPEG, GIF or WebP image")
+	}
+	ref, err := describeImage(data)
+	if err != nil {
+		why, _, _ := strings.Cut(err.Error(), ";") // the rest is advice for the model
+		return ref, errors.New(why)
+	}
+	return ref, nil
+}
+
+// KeepImage stores an image in state, a session's state folder, for a prompt.
+func KeepImage(state string, data []byte) (ImageRef, error) {
+	ref, err := CheckImage(data)
+	if err != nil {
+		return ref, err
+	}
+	return ref, storeImage(filepath.Join(state, "images"), ref, data)
 }
 
 // imageResult is the answer to a call that opens an image.
@@ -193,7 +216,7 @@ func loadImage(dir string, ref ImageRef) (data []byte, kind string, ok bool) {
 	}
 	path := filepath.Join(dir, ref.SHA256)
 	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > maxImageBytes {
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > MaxImageBytes {
 		return nil, "", false
 	}
 	if data, err = os.ReadFile(path); err != nil {
@@ -235,7 +258,7 @@ func CopyImages(from, to string, entries []map[string]any) error {
 
 // entryImages are the images of an entry that go to the model.
 func entryImages(e TranscriptEntry) []ImageRef {
-	if e.Role != model.RoleTool {
+	if e.Role != model.RoleTool && e.Role != model.RoleUser {
 		return nil
 	}
 	return e.Images
@@ -314,7 +337,7 @@ func (st *runState) attachImages(msgs []model.Message) {
 			}
 		}
 		if !ok {
-			m.Content = model.JoinLine(m.Content, imageGoneText)
+			m.Content = model.JoinLine(m.Content, ImageGoneText)
 			continue
 		}
 		sent[p.ref.SHA256] = img
@@ -383,7 +406,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
 			}
-			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, maxImageBytes)
+			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, MaxImageBytes)
 			if refused != nil {
 				return *refused
 			}

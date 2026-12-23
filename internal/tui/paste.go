@@ -207,7 +207,7 @@ func (m model) expandPastes(s string) string {
 	})
 }
 
-// pasteTokenKey makes a paste token act as one character, as in Claude
+// pasteTokenKey makes a paste or image token act as one character, as in Claude
 // Code: backspace just after it deletes it whole, and ← / → step over it.
 func (m *model) pasteTokenKey(key string) bool {
 	if key != "backspace" && key != "left" && key != "right" {
@@ -217,9 +217,15 @@ func (m *model) pasteTokenKey(key string) bool {
 	rs := []rune(v)
 	cur := min(m.input.Position(), len(rs))
 	before, after := string(rs[:cur]), string(rs[cur:])
-	for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(v, -1) {
+	locs := imageTokenRE.FindAllStringSubmatchIndex(v, -1)
+	images := len(locs)
+	for i, loc := range append(locs, pasteTokenRE.FindAllStringSubmatchIndex(v, -1)...) {
 		id, _ := strconv.Atoi(v[loc[2]:loc[3]])
-		if _, ok := m.pastes[id]; !ok {
+		_, ok := m.pastes[id]
+		if i < images {
+			_, ok = m.pictures[id]
+		}
+		if !ok {
 			continue
 		}
 		tok := v[loc[0]:loc[1]]

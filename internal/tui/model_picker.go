@@ -117,16 +117,7 @@ func (m *model) openModelPicker() tea.Cmd {
 		defer cancel()
 		cat, err := c.ListModels(ctx)
 		msg := modelCatalogMsg{catalog: cat, err: err}
-		if targetSession != "" {
-			if s, serr := c.GetSession(ctx, targetSession); serr == nil {
-				msg.currentProvider, msg.currentModel = s.Provider, s.Model
-			}
-		}
-		if msg.currentModel == "" && targetAgent != "" {
-			if ag, aerr := c.GetAgent(ctx, targetAgent); aerr == nil {
-				msg.currentProvider, msg.currentModel = ag.Provider, ag.Model
-			}
-		}
+		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
 		return msg
 	}
 }

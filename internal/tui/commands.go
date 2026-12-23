@@ -19,6 +19,10 @@ func (m *model) execCommand(name string) tea.Cmd { return m.execCommandArgs(name
 
 // execCommandArgs runs a slash command with the text typed after its name.
 func (m *model) execCommandArgs(name, args string) tea.Cmd {
+	if err := m.takesPictures(name, args); err != nil {
+		m.history = append(m.history, m.errorLine(err.Error()))
+		return nil
+	}
 	switch name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}

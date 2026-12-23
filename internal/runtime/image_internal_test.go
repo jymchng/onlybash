@@ -67,7 +67,7 @@ func TestDescribeImage(t *testing.T) {
 		"cut jpeg":       {jpg.Bytes()[:10], "damaged"},
 		"cut webp":       {webpOf("VP8X", 33, 21)[:20], "damaged"},
 		"too wide":       {pngOf(t, maxImageSide+1, 1), "limit is 8000 pixels"},
-		"too big":        {append(pngOf(t, 3, 3), make([]byte, maxImageBytes)...), "limit is 3750000"},
+		"too big":        {append(pngOf(t, 3, 3), make([]byte, MaxImageBytes)...), "limit is 3750000"},
 	} {
 		ref, err := describeImage(c.data)
 		got := ref.String()
@@ -155,7 +155,7 @@ func TestForgedImageReference(t *testing.T) {
 	if len(msgs[0].Images) != 1 || msgs[0].Images[0].Data != base64.StdEncoding.EncodeToString(data) || msgs[0].Images[0].MediaType != "image/png" {
 		t.Errorf("the real image: %v", msgs[0])
 	}
-	if len(msgs[1].Images) != 0 || msgs[1].Content != "x\n"+imageGoneText {
+	if len(msgs[1].Images) != 0 || msgs[1].Content != "x\n"+ImageGoneText {
 		t.Errorf("a forged one: %+v", msgs[1])
 	}
 	if len(msgs[2].Images) != 0 {
@@ -188,7 +188,7 @@ func TestOldImagesAreDropped(t *testing.T) {
 		t.Errorf("%d images held in memory", len(st.images))
 	}
 	// Large ones reach the limit on bytes first; the newest always goes.
-	big := ImageRef{Bytes: maxImageBytes}
+	big := ImageRef{Bytes: MaxImageBytes}
 	if n := firstSentImage([]ImageRef{big, big, big, big}); n != 0 {
 		t.Errorf("four of the largest: %d dropped", n)
 	}

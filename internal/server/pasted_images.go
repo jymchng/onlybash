@@ -1,0 +1,56 @@
+package server
+
+import (
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+)
+
+// pastedName is a name the TUI gives; nothing else is looked for, so no
+// other file can be read or deleted.
+var pastedName = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// pastedImages moves the pictures of a prompt to the session's folder state.
+// lost counts those that are not there, as when the turn runs a second time
+// after a crash.
+func (x *extensions) pastedImages(task *core.Task, state string) (refs []runtime.ImageRef, lost int) {
+	if task.Metadata[core.MetaPastedImages] == "" || !x.typedHere(task) {
+		return nil, 0
+	}
+	for _, name := range strings.Split(task.Metadata[core.MetaPastedImages], "\n") {
+		if !pastedName.MatchString(name) {
+			lost++
+			continue
+		}
+		ref, err := takeImage(filepath.Join(config.PastedImagesDir(), name), state)
+		if err != nil {
+			slog.Warn("a pasted picture is not sent", "task_id", task.ID, "err", err)
+			lost++
+			continue
+		}
+		refs = append(refs, ref)
+	}
+	return refs, lost
+}
+
+func takeImage(path, state string) (runtime.ImageRef, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return runtime.ImageRef{}, err
+	}
+	defer func() { _ = os.Remove(path) }()
+	if !fi.Mode().IsRegular() || fi.Size() > runtime.MaxImageBytes {
+		return runtime.ImageRef{}, os.ErrInvalid
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return runtime.ImageRef{}, err
+	}
+	return runtime.KeepImage(state, data)
+}

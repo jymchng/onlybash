@@ -33,6 +33,9 @@ type ProviderModels struct {
 	// provider's "models" list).
 	Source string `json:"source,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// NoVision are the models known to take no images: the provider's list
+	// says so, or one refused an image since the daemon started.
+	NoVision []string `json:"no_vision,omitempty"`
 }
 
 // SetDefaultModel installs the resolver for agents created without a model.

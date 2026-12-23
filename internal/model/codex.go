@@ -68,7 +68,7 @@ func (c *Codex) headers(ctx context.Context, r *http.Request) error {
 type codexItem struct {
 	Type      string           `json:"type"`
 	Role      string           `json:"role,omitempty"`
-	Content   []codexContent   `json:"content,omitempty"`
+	Content   any              `json:"content,omitempty"` // []codexContent, or []codexPart with images
 	Name      string           `json:"name,omitempty"`
 	Arguments string           `json:"arguments,omitempty"`
 	CallID    string           `json:"call_id,omitempty"`
@@ -81,15 +81,15 @@ type codexContent struct {
 	Text string `json:"text"`
 }
 
-// codexPart is one part of a tool result that has images.
+// codexPart is one part of a tool result or prompt that has images.
 type codexPart struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
 }
 
-// codexOutput is a tool result's text, in a list with its images when it
-// has any.
+// codexOutput is a tool result's or prompt's text, in a list with its images
+// when it has any.
 func codexOutput(m Message) any {
 	text := withReminder(m.Content, m.Reminder)
 	if len(m.Images) == 0 {
@@ -211,8 +211,11 @@ func codexInput(msgs []Message) []codexItem {
 				in = append(in, codexItem{Type: "function_call", Name: tc.Name, Arguments: objectArguments(tc.Arguments), CallID: tc.ID})
 			}
 		default:
-			in = append(in, codexItem{Type: "message", Role: "user",
-				Content: []codexContent{{Type: "input_text", Text: withReminder(m.Content, m.Reminder)}}})
+			item := codexItem{Type: "message", Role: "user", Content: codexOutput(m)}
+			if text, ok := item.Content.(string); ok {
+				item.Content = []codexContent{{Type: "input_text", Text: text}}
+			}
+			in = append(in, item)
 		}
 	}
 	return in
