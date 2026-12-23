@@ -181,6 +181,7 @@ func (m *Memory) hydrateSessionLogs() error {
 			m.streamBytes[e.TaskID] += eventLineLen(e)
 		}
 	}
+	m.unloadFinishedLocked()
 	m.saved = "" // the snapshot no longer carries events: write it back
 	return nil
 }
@@ -474,20 +475,7 @@ func (m *Memory) Save() error {
 	}
 	m.mu.Lock()
 	m.saved = print
-	if m.logs != nil && len(m.pruned) > 0 {
-		kept := m.events[:0]
-		for _, e := range m.events {
-			if !m.pruned[e.ID] {
-				kept = append(kept, e)
-			}
-		}
-		for i := len(kept); i < len(m.events); i++ {
-			m.events[i] = nil
-		}
-		m.events = kept
-		m.pruned = make(map[string]bool)
-		m.saved = m.fingerprintLocked()
-	}
+	m.unloadFinishedLocked()
 	m.mu.Unlock()
 	return nil
 }
