@@ -9,7 +9,10 @@ package config
 // the last layer over the files (see internal/envvar for the naming rule).
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"strings"
@@ -87,6 +90,10 @@ func decodeSettings(data []byte, s *Settings) error {
 func decodeKnown(data []byte, s *Settings) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
+		var syntax *json.SyntaxError
+		if errors.As(err, &syntax) {
+			return fmt.Errorf("%w (line %d)", err, 1+bytes.Count(data[:min(int(syntax.Offset), len(data))], []byte("\n")))
+		}
 		return err
 	}
 	unknown := takeMisspelledHooks(raw)
@@ -113,6 +120,10 @@ func decodeKnown(data []byte, s *Settings) error {
 		return err
 	}
 	if err := json.Unmarshal(clean, s); err != nil {
+		var wrong *json.UnmarshalTypeError
+		if errors.As(err, &wrong) && wrong.Field != "" {
+			return fmt.Errorf("%s: want %s, not %s", wrong.Field, kindName(wrong.Type), wrong.Value)
+		}
 		return err
 	}
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
@@ -183,4 +194,19 @@ func IgnoredKeys() map[string][]string {
 		}
 	}
 	return out
+}
+
+// kindName is what a settings file must hold for a Go type.
+func kindName(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.String:
+		return "a text in quotes"
+	case reflect.Bool:
+		return "true or false"
+	case reflect.Slice, reflect.Array:
+		return "a list in [ ]"
+	case reflect.Struct, reflect.Map:
+		return "an object in { }"
+	}
+	return "a number"
 }

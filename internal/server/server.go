@@ -212,7 +212,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
-	apiSrv.SetDefaultModel(s.providers.DefaultModel)
+	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()

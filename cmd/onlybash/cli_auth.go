@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
+
+	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/config"
@@ -25,7 +28,9 @@ const authUsage = `Usage:
                                          browser, or prints a device code on a headless machine
       --device-auth                      always use the device code
       chatgpt                            accepted as a compatibility alias
-  onlybash auth login PROVIDER           Store an API key (prompted, or --key KEY, or stdin)
+  onlybash auth login PROVIDER           Store an API key: asks for it, or reads it from stdin
+      --key KEY                          the key itself; other users and your shell's history
+                                         can see it, so prefer the question or stdin
   onlybash auth logout PROVIDER          Remove a stored credential
 
 Credentials are kept in ~/.onlybash/auth.json (mode 0600). An API key in the
@@ -101,11 +106,21 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "auth login PROVIDER  (e.g. codex, anthropic, openai, openrouter)")
 	}
 	name = canonicalProvider(name)
+	cfg := loadedConfig()
+	if cfg != nil {
+		if _, _, ok := cfg.LookupProvider(name); !ok {
+			hint := ""
+			if s := suggest(name, cfg.ProviderNames()); s != "" {
+				hint = fmt.Sprintf(" · Did you mean: onlybash auth login %s", s)
+			}
+			return fail(stderr, errors.New(cfg.ProviderProblem(name)+hint))
+		}
+	}
 	store := auth.NewStore(config.Home())
-	ctx, cancel := signalContext()
-	defer cancel()
 
 	if name == auth.ChatGPTProvider {
+		ctx, cancel := signalContext()
+		defer cancel()
 		cred, err := chatgptLogin(ctx, *device, stdout)
 		if err != nil {
 			return fail(stderr, err)
@@ -121,7 +136,8 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		if cred.Plan != "" {
 			plan = " (" + cred.Plan + " plan)"
 		}
-		fmt.Fprintf(stdout, "✓ Signed in as %s%s. Use it with: onlybash config set provider chatgpt\n", who, plan)
+		fmt.Fprintf(stdout, "✓ Signed in as %s%s.\n", who, plan)
+		loginNext(name, stdout)
 		return exitOK
 	}
 
@@ -134,13 +150,41 @@ func authLogin(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if secret == "" {
-		return usageError(stderr, "no key given")
+		return usageError(stderr, "no key given. Run it again and paste the key: onlybash auth login %s", name)
 	}
 	if err := store.Put(name, auth.Credential{Type: "api_key", Key: secret}); err != nil {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "✓ Stored key %s for %s in %s\n", auth.Mask(secret), name, store.Path())
+	loginNext(name, stdout)
 	return exitOK
+}
+
+// loginNext says how to use the provider just signed in to: with nothing
+// chosen in the settings it is used already.
+func loginNext(name string, w io.Writer) {
+	cfg, err := config.Load()
+	switch {
+	case err != nil:
+		fmt.Fprintln(w, "The settings files have a mistake. To see it: onlybash config check")
+	case cfg.Provider != name || !cfg.Configured(name):
+		p := ""
+		if cfg.Provider == name {
+			p = cfg.ProviderProblem(name)
+		}
+		if p == "" {
+			p = fmt.Sprintf("OnlyBash uses %s now. To use %s: onlybash config set provider %s", cfg.Provider, name, name)
+			if cfg.NothingSetUp() {
+				p = cfg.ProviderProblem(cfg.Provider)
+			}
+		}
+		fmt.Fprintln(w, p)
+	default:
+		if _, ps, _ := cfg.LookupProvider(name); cfg.KeySource != "" && !strings.HasPrefix(cfg.KeySource, "auth.json") && ps.KeyRequired() {
+			fmt.Fprintf(w, "! The key from %s comes first. Remove it there to use the stored one.\n", cfg.KeySource)
+		}
+		fmt.Fprintln(w, "Start with: onlybash")
+	}
 }
 
 // chatgptLogin picks the flow: a browser where one can open, else (or with
@@ -201,29 +245,51 @@ func openBrowser(u string) error {
 	return cmd.Start()
 }
 
-// readSecret prompts on a terminal without echo, or reads one line from
-// piped stdin.
+// readSecret asks on a terminal without showing what is typed, or reads one
+// line from piped stdin.
 func readSecret(prompt string, stdout io.Writer) (string, error) {
-	fi, err := os.Stdin.Stat()
-	tty := err == nil && fi.Mode()&os.ModeCharDevice != 0
-	if tty {
-		fmt.Fprint(stdout, prompt)
-		if runtime.GOOS != "windows" {
-			if exec.Command("stty", "-F", "/dev/tty", "-echo").Run() == nil ||
-				exec.Command("stty", "-f", "/dev/tty", "-echo").Run() == nil {
-				defer func() {
-					_ = exec.Command("stty", "-F", "/dev/tty", "echo").Run()
-					_ = exec.Command("stty", "-f", "/dev/tty", "echo").Run()
-					fmt.Fprintln(stdout)
-				}()
-			}
+	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
+		// Raw before the prompt: a key pasted at once is not shown either.
+		old, err := term.MakeRaw(fd)
+		if err != nil {
+			return "", err // rather than show the key
 		}
+		fmt.Fprint(stdout, prompt)
+		secret, err := readHidden(os.Stdin)
+		_ = term.Restore(fd, old)
+		fmt.Fprintln(stdout)
+		return secret, err
 	}
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && err != io.EOF {
 		return "", err
 	}
 	return strings.TrimSpace(line), nil
+}
+
+// readHidden reads one line from a terminal in raw mode, where the keys that
+// edit or cancel arrive as characters.
+func readHidden(r io.Reader) (string, error) {
+	in := bufio.NewReader(r)
+	var line []rune
+	for {
+		c, _, err := in.ReadRune()
+		if err != nil && err != io.EOF {
+			return "", err
+		}
+		switch {
+		case err == io.EOF, c == '\r', c == '\n', c == 4: // ctrl+d
+			return strings.TrimSpace(string(line)), nil
+		case c == 3: // ctrl+c
+			return "", errors.New("cancelled, nothing was stored")
+		case c == 8, c == 127:
+			line = line[:max(0, len(line)-1)]
+		case c == 21: // ctrl+u
+			line = nil
+		case c >= ' ':
+			line = append(line, c)
+		}
+	}
 }
 
 func authStatus(stdout, stderr io.Writer) int {

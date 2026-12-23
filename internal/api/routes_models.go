@@ -36,7 +36,8 @@ type ProviderModels struct {
 }
 
 // SetDefaultModel installs the resolver for agents created without a model.
-func (s *Server) SetDefaultModel(fn func(ctx context.Context, provider string) string) {
+// Its error says why there is none, for the person.
+func (s *Server) SetDefaultModel(fn func(ctx context.Context, provider string) (string, error)) {
 	s.defaultModel = fn
 }
 
