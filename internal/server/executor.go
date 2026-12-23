@@ -51,6 +51,9 @@ type Executor struct {
 	checked map[string]bool
 	// toldSwitches is what reportSwitches last said, by session.
 	toldSwitches map[string]string
+	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
+	// end, and ended the last task they ran after, both by session.
+	endDue, ended map[string]string
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -62,6 +65,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
+		endDue:       map[string]string{},
+		ended:        map[string]string{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -206,6 +211,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	s := e.srv
 	started := core.Now()
 	e.inheritSettingsDir(ctx, task)
+	if depth == 0 { // after the workflow has started its next phase
+		defer func() { e.turnOver(ctx, task.SessionID) }()
+	}
 	if depth == 0 && s.workflows != nil {
 		// A workflow phase (or a person's prompt that carried its tools)
 		// ends here, whatever the outcome (PRD-018).
@@ -230,11 +238,18 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		if task.Metadata[SessionStartKey] != "" {
+			e.sessionContinues(session.ID)
+		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
-		defer e.forgetSession(ctx, session)
+		defer func() {
+			_, _ = e.endSession(context.WithoutCancel(ctx), session.ID, "other") // it cannot come later
+			e.forgetSession(ctx, session)
+		}()
 	}
+	recovered := task.State == core.TaskRunning
 	if task.State == core.TaskRunning {
 		// Resumed after the process that ran it died; Run refuses a task that
 		// runs in this one.
@@ -411,6 +426,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
+	}
+	if cfg.Hooks != nil && depth == 0 && !recovered {
+		cfg.SessionStart = e.sessionStart(ctx, task, session)
+		cfg.SetTitle = func(title string) { e.setTitle(ctx, task, session, title) }
 	}
 
 	// Each run gets its own engine so a delegated child can execute while the
@@ -954,11 +973,17 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
+	run, req, err := e.sessionHooks(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	if err != nil {
+		return nil, err
+	}
+	var said []string
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
 		Instructions:      instructions,
 		KeepTokens:        config.CompactKeepTokens(),
 		AutoCompactTokens: config.AutoCompactThreshold(),
+		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
 		var failed *runtime.CompactError
@@ -967,7 +992,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		}
 		return nil, err
 	}
-	res.CostUSD = cost()
+	res.CostUSD, res.HookMessages = cost(), said
 	return res, nil
 }
 

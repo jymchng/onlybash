@@ -72,6 +72,8 @@ type CompactResult struct {
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 	// KeptEntries is how many recent entries follow the summary unchanged.
 	KeptEntries int `json:"kept_entries,omitempty"`
+	// HookMessages is what its hooks had to say to the person.
+	HookMessages []string `json:"hook_messages,omitempty"`
 	// warm is set when the summary came from the warm request (PRD-057).
 	warm bool
 }
@@ -91,6 +93,8 @@ type CompactOptions struct {
 	// warm, when set, is the request the turn was about to send. The summary
 	// is asked for at its end, so the provider's prompt cache covers it.
 	warm *model.Request
+	// Hooks are run before and after; nil runs none.
+	Hooks *CompactHooks
 }
 
 // ErrNothingToCompact is returned for an empty transcript.
@@ -140,6 +144,10 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if len(older) == 0 || (len(older) == 1 && strings.HasPrefix(older[0].Content, continuationPreamble) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
 	}
+	fromHook, err := opts.Hooks.before(ctx, opts.Trigger, opts.Instructions)
+	if err != nil {
+		return nil, err
+	}
 	sizeBefore := tr.Size()
 	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
 	defer func() {
@@ -151,6 +159,9 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	prompt := compactPrompt
 	if s := strings.TrimSpace(opts.Instructions); s != "" {
 		prompt += "\n\nAdditional instructions from the user for this summary:\n" + s
+	}
+	if fromHook != "" {
+		prompt += "\n\nAdditional instructions for this summary, from a PreCompact hook the user configured:\n" + fromHook
 	}
 	switch n := len(kept); {
 	case n == 1:
@@ -188,6 +199,12 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	// The entries have moved: no turn-context block given before applies.
 	if p := turnNotesPath(tr); p != "" {
 		_ = os.Remove(p)
+	}
+	if add := opts.Hooks.after(ctx); add != "" {
+		compacted[0].Content += add
+		if err := tr.Replace(compacted); err != nil {
+			return nil, fmt.Errorf("compact: save transcript: %w", err)
+		}
 	}
 	res.TokensAfter = EstimateTokens(tr.Size())
 	return res, nil

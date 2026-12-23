@@ -205,7 +205,8 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. A `PreCompact` hook that stops it is a 409 too; `hook_messages` holds what its hooks had to say to the person. |
+| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
@@ -633,7 +634,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -674,7 +675,8 @@ dropped and the model did not see it.
 
 `hook.started` and `hook.finished` (`event`, `source`, `command`,
 `tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
-adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`) and
+adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a
+session event's hook failed) and
 `outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
@@ -813,6 +815,10 @@ The daemon reads project settings from the task's `settings_dir`, else its
 `settings_dir` when it makes a worktree: the run works in the worktree under
 the permission rules of the project it came from, whose untracked
 `settings.local.json` is not in the worktree. Later turns there keep it.
+
+Task metadata `session_start` (`resume`, `clear` or `fork`) says how the
+conversation starts with this prompt, for `SessionStart` hooks; a session's first
+prompt is a `startup` without it.
 
 Task metadata `require_hooks: "true"` fails the run before its first model
 call when a configured hook would not run: not approved, changed, denied,

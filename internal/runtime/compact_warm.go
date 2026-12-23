@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -180,6 +181,9 @@ func (e *EngineImpl) compactRun(ctx context.Context, st *runState, trigger Compa
 		KeepTokens:        cfg.CompactKeepTokens,
 		AutoCompactTokens: cfg.AutoCompactTokens,
 		warm:              e.warmRequest(st, trigger),
+		Hooks: &CompactHooks{Hooks: cfg.Hooks, WS: st.ws, Agent: isSubagent(cfg),
+			Request: func(event string) hooks.Request { return e.hookRequest(cfg, event) },
+			Emit:    func(kind string, data map[string]any) { e.emit(cfg, kind, data) }},
 	})
 	if err != nil {
 		if trigger == CompactAuto {

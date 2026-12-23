@@ -54,7 +54,8 @@ func (h *hookHarness) write(path, body string) {
 func (h *hookHarness) settings(path, command, extra string) {
 	cmd, _ := json.Marshal(command)
 	entry := `[{"hooks":[{"type":"command","command":` + string(cmd) + `}]}]`
-	h.write(path, `{"hooks":{"UserPromptSubmit":`+entry+`,"PreToolUse":`+entry+`,"PostToolUse":`+entry+`,"Stop":`+entry+`,"SubagentStop":`+entry+`}`+extra+`}`)
+	h.write(path, `{"hooks":{"UserPromptSubmit":`+entry+`,"PreToolUse":`+entry+`,"PostToolUse":`+entry+`,"Stop":`+entry+`,"SubagentStop":`+entry+
+		`,"SessionStart":`+entry+`,"SessionEnd":`+entry+`,"PreCompact":`+entry+`,"Notification":`+entry+`}`+extra+`}`)
 }
 
 func (h *hookHarness) shared() string { return filepath.Join(h.project, ".onlybash", "settings.json") }
@@ -146,6 +147,7 @@ func TestExistingHooksRunNothing(t *testing.T) {
 			if task.State != core.TaskCompleted {
 				t.Fatalf("task %s: %s", task.State, task.Error)
 			}
+			h.between(task.SessionID) // SessionEnd, Notification, /compact
 			if fileExists(h.mark) {
 				t.Fatal("a hook nobody approved ran")
 			}
@@ -226,7 +228,7 @@ func TestRequireHooks(t *testing.T) {
 	}
 	fails("unapproved", "not approved", req)
 	fails("bare", "--bare", map[string]string{RequireHooksKey: "true", "bare": "true"})
-	h.write(h.shared(), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
+	h.write(h.shared(), `{"hooks":{"SubagentStart":[{"hooks":[{"type":"command","command":"true"}]}]}}`)
 	h.approve()
 	fails("unsupported", "unsupported", req)
 	h.settings(h.shared(), "true", "")
@@ -279,7 +281,7 @@ func TestSharedServerRunsNoHooks(t *testing.T) {
 	h.settings(h.shared(), "touch "+h.mark, "")
 	h.approve()
 	h.srv.ext.localProjects = false
-	h.run(h.project, nil)
+	h.between(h.run(h.project, nil).SessionID)
 	if fileExists(h.mark) {
 		t.Fatal("a shared server ran a hook")
 	}

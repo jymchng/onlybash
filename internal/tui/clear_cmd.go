@@ -89,7 +89,8 @@ func (m *model) clearCommand(args string) tea.Cmd {
 		m.goal = nil // syncGoals removes the stored one
 	}
 
-	var cmds []tea.Cmd
+	cmds := []tea.Cmd{m.endConversation("clear")}
+	m.startSource = "clear"
 	if name != "" && old != "" && m.opts.Client != nil {
 		text += fmt.Sprintf("\nIt is now named %q.", name)
 		cmds = append(cmds, m.saveTitle(old, name))

@@ -267,6 +267,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	hookAdd := ""
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		start := e.sessionStart(runCtx, &cfg, st)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -276,7 +280,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: now().Sub(startedAt)}, err
 		}
-		hookAdd = add
+		hookAdd = start + add
 	}
 	prompt := userPrompt(&cfg) + hookAdd
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {

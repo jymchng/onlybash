@@ -57,7 +57,7 @@ func TestParseReportsEveryProblem(t *testing.T) {
 		{"bad onFailure", `{"Stop":[{"hooks":[{"type":"command","command":"x","onFailure":"stop"}]}]}`, StateInvalid, "onFailure"},
 		{"bad if", `{"PreToolUse":[{"hooks":[{"type":"command","command":"x","if":"Bash(git"}]}]}`, StateInvalid, "if"},
 		{"if without a tool", `{"Stop":[{"hooks":[{"type":"command","command":"x","if":"Bash"}]}]}`, StateInvalid, "if"},
-		{"unknown event", `{"SessionStart":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "SessionStart"},
+		{"unknown event", `{"SubagentStart":[{"hooks":[{"type":"command","command":"x"}]}]}`, StateUnsupported, "SubagentStart"},
 		{"http handler", `{"Stop":[{"hooks":[{"type":"http","url":"https://x.test"}]}]}`, StateUnsupported, "http"},
 		{"async", `{"Stop":[{"hooks":[{"type":"command","command":"x","async":true}]}]}`, StateUnsupported, "async"},
 	} {

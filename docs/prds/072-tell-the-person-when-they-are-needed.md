@@ -129,7 +129,7 @@ After exit the terminal no longer reports focus.
 ## Rollout
 
 One PR. Docs: `configuration.md` (the setting), `tui.md` (tmux). **Later:**
-Windows, the `Notification` hook, a time before a prompt notifies.
+Windows, the `Notification` hook (added with card #263), a time before a prompt notifies.
 
 ## Implementation notes
 

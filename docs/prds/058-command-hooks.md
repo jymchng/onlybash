@@ -217,7 +217,10 @@ and writes to that file as sensitive. Under PRD-060, commands must not be able t
 1. `settings_dir` and S58-9, a fix on its own. Then `internal/hooks` and `onlybash hooks`.
 2. Runtime call sites behind an interface on `runtime.Config`; the API route, sheet and docs.
 
-**Later:** `SessionStart`, `SessionEnd`, `PreCompact`, `Notification`, `StopFailure`, `async`,
+`SessionStart`, `SessionEnd`, `PreCompact` and `Notification` were added with
+card #263 ([configuration.md](../configuration.md#hooks)).
+
+**Later:** `StopFailure`, `async`,
 `updatedToolOutput`, a files-changed event from PRD-059's snapshots.
 
 ## Implementation notes

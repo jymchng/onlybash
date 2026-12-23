@@ -1313,8 +1313,8 @@ under "Ignored Claude Code keys". The complete list is
 
 ## Hooks
 
-A hook is a shell command OnlyBash runs at a point in a turn; it can refuse,
-allow or change what happens. The `hooks` block is Claude Code's:
+A hook is a shell command OnlyBash runs at a point in a turn or a session; it
+can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
 
 ```jsonc
 {
@@ -1335,6 +1335,10 @@ allow or change what happens. The `hooks` block is Claude Code's:
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+| `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
+| `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
+| `SessionEnd` | when you leave a conversation | nothing |
+| `Notification` | when OnlyBash waits for you | nothing |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -1365,6 +1369,37 @@ everyone else's off, plugins' included. `disableAllHooks` turns off every hook i
 file, user and project hooks in the user's file, and only its own in a
 project's file.
 
+**Session events.** The matcher is tested against:
+
+| Event | Matcher values |
+| --- | --- |
+| `SessionStart` (`source`) | `startup`; `resume` (`--resume`, `--continue`, `/resume`); `clear` (`/clear`); `fork` (`--fork-session`, `/branch`, `--bg` with a copy); `compact` |
+| `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
+| `PreCompact` (`trigger`) | `manual`, `auto` |
+| `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
+
+```jsonc
+{ "hooks": {
+    "SessionStart": [ { "matcher": "startup|clear", "hooks": [ { "type": "command", "command": "git log --oneline -5" } ] } ],
+    "Notification": [ { "hooks": [ { "type": "command", "command": "jq -r .message | mail -s OnlyBash me@example.com" } ] } ]
+} }
+```
+
+- `SessionStart` runs with the first prompt you send, not when the terminal
+  opens: a conversation you only look at runs none, and then no `SessionEnd`.
+  The prompt waits for the hooks. One can also name the session
+  (`sessionTitle`).
+- `SessionEnd` hooks have 1.5 seconds together. A longer `timeout` on a hook in
+  a settings file raises that, up to 60 seconds;
+  `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` sets it. When you quit while a turn
+  works, it goes on in the background and the hooks run after it. `/background`
+  ends nothing. The hooks do not run when the daemon is stopped or killed first.
+- `Notification` hooks do not depend on `preferredNotifChannel`.
+- A session hook that fails, prints to stderr with an error, or takes too long
+  is reported with its reason (not `Notification`), and the session goes on.
+- A file approved before OnlyBash ran these events keeps its other hooks; the
+  new ones wait until you approve it again.
+
 **Plugins.** An installed plugin's hooks are approved with the plugin and listed
 here as `plugin NAME`. A project's settings cannot switch them off
 ([plugins.md](plugins.md#hooks)).
@@ -1385,8 +1420,9 @@ goes ahead, unless it sets `"onFailure": "block"`.
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `onFailure` and `enableHooks`. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
-is another one in a worktree. `SessionStart`, `SessionEnd`, `PreCompact`,
-`Notification` and hook types other than `command` are listed as unsupported.
+is another one in a worktree. Other events and hook types than those above are
+listed as unsupported, and so are not run. `SessionStart` has no
+`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`.
 
 ## Skills and MCP servers
 

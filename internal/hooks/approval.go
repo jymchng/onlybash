@@ -156,10 +156,12 @@ func (s *approvals) remove(project, file string) {
 }
 
 // contentHash is the pinned hash of a file's hooks. The file's name is part
-// of it, so an approval of one file never covers another.
-func contentHash(file string, canon []byte) string {
+// of it, so an approval of one file never covers another. version is 2 for a
+// file with session events: who approved it before OnlyBash had them was told
+// that they do not run.
+func contentHash(version int, file string, canon []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "onlybash-hooks-v1\n%s\n", file)
+	fmt.Fprintf(h, "onlybash-hooks-v%d\n%s\n", version, file)
 	h.Write(canon)
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }

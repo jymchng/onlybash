@@ -625,6 +625,8 @@ type CompactResult struct {
 	Tokens       int64  `json:"tokens"`
 	// CostUSD is nil when the model has no known price.
 	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// HookMessages is what PreCompact and SessionStart hooks had to say.
+	HookMessages []string `json:"hook_messages,omitempty"`
 }
 
 // CompactUsage is what a failed compaction used (APIError.Usage).
@@ -640,6 +642,24 @@ func (c *Client) CompactSession(ctx context.Context, sessionID, instructions str
 	var out CompactResult
 	body := map[string]string{"instructions": instructions}
 	if err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/compact", body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SessionHookResult is what a session's hooks had to say.
+type SessionHookResult struct {
+	Messages []string `json:"messages,omitempty"`
+	// Later: the hooks run when the turn that still works has ended.
+	Later bool `json:"later,omitempty"`
+}
+
+// SessionHook tells the server that a session has ended (event SessionEnd,
+// kind its reason) or that a person is needed (Notification), for the hooks.
+func (c *Client) SessionHook(ctx context.Context, sessionID, event, kind, message string) (*SessionHookResult, error) {
+	var out SessionHookResult
+	body := map[string]string{"event": event, "kind": kind, "message": message}
+	if err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/hooks", body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

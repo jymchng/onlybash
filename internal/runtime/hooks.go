@@ -59,7 +59,7 @@ func (e *EngineImpl) hookRequest(cfg *Config, event string) hooks.Request {
 	req := hooks.Request{Event: event, TranscriptPath: cfg.TranscriptPath, Model: agentModel(cfg),
 		PermissionMode: string(effectiveMode(cfg))}
 	if cfg.Session != nil {
-		req.SessionID = cfg.Session.ID
+		req.SessionID, req.SessionTitle = cfg.Session.ID, cfg.Session.Title
 	}
 	if cfg.Task != nil {
 		req.TaskID = cfg.Task.ID
@@ -110,9 +110,9 @@ func (e *EngineImpl) preToolUse(ctx context.Context, cfg *Config, st *runState, 
 		req := e.hookRequest(cfg, hooks.PreToolUse)
 		req.Tool, req.ToolCallID, req.Input = hc.tool, hc.id, hc.input
 		out := e.runHooks(ctx, cfg, req)
-		notes = hookNotes(st, hooks.PreToolUse, out.Context)
+		notes = hookNotes(st.ws, hooks.PreToolUse, out.Context)
 		if out.Decision == hooks.Block {
-			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", hookText(st, out.Reason))
+			r := errorResult("A PreToolUse hook refused this call. Its reason: %s", hookText(st.ws, out.Reason))
 			r.refused = true
 			return ctx, &r, notes
 		}
@@ -179,7 +179,7 @@ func (e *EngineImpl) postToolUse(ctx context.Context, cfg *Config, st *runState,
 	if res.Decision == hooks.Block {
 		texts = append([]string{res.Reason}, texts...)
 	}
-	return hookNotes(st, event, texts)
+	return hookNotes(st.ws, event, texts)
 }
 
 // withHookNotes adds hook text to a tool result, which stays one JSON object.
@@ -201,11 +201,11 @@ func withHookNotes(payload string, notes []string) string {
 }
 
 // hookNotes labels each text with the event it came from.
-func hookNotes(st *runState, event string, texts []string) []string {
+func hookNotes(ws *Workspace, event string, texts []string) []string {
 	var out []string
 	for _, t := range texts {
 		if t = strings.TrimSpace(t); t != "" {
-			out = append(out, fmt.Sprintf("Output of a %s hook the user configured:\n%s", event, hookText(st, t)))
+			out = append(out, fmt.Sprintf("Output of a %s hook the user configured:\n%s", event, hookText(ws, t)))
 		}
 	}
 	return out
@@ -213,12 +213,12 @@ func hookNotes(st *runState, event string, texts []string) []string {
 
 // hookText caps hook output for the model; what is left out is kept whole
 // in the session's folder.
-func hookText(st *runState, s string) string {
+func hookText(ws *Workspace, s string) string {
 	short := truncateRunes(s, hookTextMax)
 	if short == s {
 		return s
 	}
-	if dir := toolOutputDir(st.ws); dir != "" {
+	if dir := toolOutputDir(ws); dir != "" {
 		path := filepath.Join(dir, "hook-"+core.NewID("out")+".log")
 		if os.MkdirAll(dir, 0o700) == nil && os.WriteFile(path, []byte(s), 0o600) == nil {
 			return short + "\n[cut; the full text is in " + path + "]"
@@ -252,10 +252,7 @@ func (e *EngineImpl) promptHook(ctx context.Context, cfg *Config, st *runState, 
 	if out.Decision == hooks.Block {
 		return "", out.Reason
 	}
-	if notes := hookNotes(st, hooks.UserPromptSubmit, out.Context); len(notes) > 0 {
-		return "\n\n<hook-output>\n" + strings.Join(notes, "\n\n") + "\n</hook-output>", ""
-	}
-	return "", ""
+	return hookBlock(hookNotes(st.ws, hooks.UserPromptSubmit, out.Context)), ""
 }
 
 // stopHook runs the Stop (SubagentStop) hooks when the model is about to
@@ -281,7 +278,7 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	}
 	st.stopRow++
 	st.stopTotal++
-	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st, out.Reason))
+	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st.ws, out.Reason))
 }
 
 // HookRuleMatches reports whether a permission rule covers a tool call, for

@@ -70,7 +70,8 @@ type Options struct {
 	MaxCost                       float64
 	Attached                      bool // opened with onlybash attach; Ctrl+Z detaches the client
 	SessionTitle                  string
-	TitleAuto                     bool // SessionTitle is not a name the person gave
+	SessionStart                  string // how the conversation opened goes on: resume, fork; "" for a new one
+	TitleAuto                     bool   // SessionTitle is not a name the person gave
 	ResumeTask                    string
 	Client                        *client.Client
 	AgentID                       string

@@ -92,6 +92,11 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 			}
 		}
 	}
+	if runErr == nil && (last == nil || last.Metadata[core.MetaWorkflowRunID] != run.ID) {
+		if v := run.Settings[SessionStartKey]; v != "" { // its first phase
+			md[SessionStartKey] = v
+		}
+	}
 	for k, v := range meta {
 		md[k] = v
 	}
