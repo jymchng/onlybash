@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -67,6 +68,8 @@ type Config struct {
 	complete CompleteFunc
 	// effort replaces the task's for this run (/code-review high).
 	effort string
+	// Crashes keeps the stack of a tool that panicked. Optional.
+	Crashes *crash.Log
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 

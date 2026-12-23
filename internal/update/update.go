@@ -177,38 +177,44 @@ func download(ctx context.Context, url string) ([]byte, error) {
 // errNoBinary: unpack found no onlybash in a release archive.
 var errNoBinary = errors.New("onlybash is not in the archive")
 
-// replace swaps exe for bin atomically. The old binary is moved aside first
-// (Windows cannot overwrite a running executable).
+// rename is os.Rename; tests stop at it.
+var rename = os.Rename
+
+// replace swaps exe for bin. The new file is complete and on disk before it
+// takes the name, in one step, so an update that is killed or finds the disk
+// full leaves the old program. Windows cannot replace a running program: it
+// is moved aside to exe.old first, and back when the second step fails.
 func replace(exe string, bin []byte) error {
 	dir := filepath.Dir(exe)
+	if left, err := filepath.Glob(filepath.Join(dir, ".onlybash-new-*")); err == nil {
+		for _, p := range left { // of updates that were killed
+			if fi, err := os.Stat(p); err == nil && time.Since(fi.ModTime()) > time.Hour {
+				_ = os.Remove(p)
+			}
+		}
+	}
 	tmp, err := os.CreateTemp(dir, ".onlybash-new-*")
 	if err != nil {
 		return fmt.Errorf("cannot write to %s (%w); re-run the installer or use sudo", dir, err)
 	}
 	_, err = tmp.Write(bin)
+	err = errors.Join(err, tmp.Sync(), tmp.Close())
 	if err == nil {
-		err = tmp.Sync() // some disks say only now that they are full
-	}
-	if err := errors.Join(err, tmp.Close()); err != nil {
-		_ = os.Remove(tmp.Name())
-		return disk.Explain(err)
-	}
-	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
+		err = os.Chmod(tmp.Name(), 0o755)
 	}
 	old := exe + ".old"
-	_ = os.Remove(old)
-	if err := os.Rename(exe, old); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	if err := os.Rename(tmp.Name(), exe); err != nil {
-		_ = os.Rename(old, exe)
-		return err
-	}
-	if runtime.GOOS != "windows" {
+	if err == nil && runtime.GOOS == "windows" {
 		_ = os.Remove(old)
+		err = rename(exe, old)
+	}
+	if err == nil {
+		if err = rename(tmp.Name(), exe); err != nil && runtime.GOOS == "windows" {
+			_ = rename(old, exe)
+		}
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+		return fmt.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
 }

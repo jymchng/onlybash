@@ -1,0 +1,11 @@
+onlybash: the OnlyBash daemon did not start: session state:
+/data/workspace/wt/tmp-209/a4/home/.onlybash/daemon/state.js
+on was written by a newer onlybash (format 2, this one reads
+ 1); nothing was changed: install that version again, or a n
+ewer one. Log: /data/workspace/wt/tmp-209/a4/home/.onlybash/
+daemon.log
+onlybash: /data/workspace/wt/tmp-209/a4/home/.onlybash/daemo
+n/state.json was written by a newer onlybash (format 2, this
+ one reads 1); nothing was changed: install that version aga
+in, or a newer one
+$

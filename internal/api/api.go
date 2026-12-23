@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -25,6 +26,8 @@ type Deps struct {
 	Provider string
 	// Unsaved holds the transcripts that could not be written. Optional.
 	Unsaved *runtime.Unsaved
+	// Crashes keeps the stack of a panic in a request. Optional.
+	Crashes *crash.Log
 }
 
 // Server is an http.Handler exposing the Agent API.

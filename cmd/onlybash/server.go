@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -100,6 +101,11 @@ func setupLogger(cfg *config.Config) {
 // internal/daemon. It listens on a random loopback port, requires the
 // control key, advertises itself in daemon.lock and exits when idle.
 func runDaemon() error {
+	if os.Getenv("ONLYBASH_DAEMON_SPAWNER") != "" {
+		// Started by a client: standard output is the log, and standard error
+		// is left to the Go runtime (see daemon.StderrPath).
+		os.Stderr = os.Stdout
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -117,9 +123,24 @@ func runDaemon() error {
 	}
 	cfg.APIToken = key
 
+	successor := false
+	defer func() { // last: the store is closed and the lock is gone
+		if successor {
+			if _, _, err := m.Connect(context.Background(), "onlybash handover"); err != nil {
+				slog.Error("handover: the next daemon did not start; schedules wait for the next onlybash", "err", err)
+			}
+		}
+	}()
+	interrupted, interruptedLog := "", ""
+	ending := m.LastEnding()
+	if e := ending; e != nil && !e.Told {
+		slog.Warn("the last daemon ended unexpectedly", "pid", e.PID, "at", e.At, "reason", e.Reason, "log", e.Log)
+		interrupted, interruptedLog = e.Why(), e.Log
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
+	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, Interrupted: interrupted, InterruptedLog: interruptedLog, Crashes: &crash.Log{Dir: m.CrashDir(), Version: version}, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
 	if err != nil {
 		return err
 	}
@@ -136,6 +157,7 @@ func runDaemon() error {
 		return err
 	}
 	exe, _ := os.Executable()
+	m.Exe = exe
 	buildID := daemon.BuildID(exe)
 	lock := daemon.Lock{
 		BuildID:      buildID,
@@ -156,6 +178,9 @@ func runDaemon() error {
 		return err
 	}
 	defer m.RemoveLock(lock.PID)
+	if interrupted != "" {
+		m.EndingTold(*ending)
+	}
 
 	// A newer client may ask this daemon to make way (PRD-052): it refuses
 	// new tasks (503 daemon_handover, which clients retry), exits once
@@ -169,7 +194,13 @@ func runDaemon() error {
 		Draining: func() bool {
 			drainMu.Lock()
 			defer drainMu.Unlock()
-			return draining
+			if !draining {
+				return false
+			}
+			// A background shell (a dev server) can run for long: prompts
+			// are not held up for it.
+			_, shells := srv.Activity()
+			return shells == 0
 		},
 		Handover: func() bool {
 			drainMu.Lock()
@@ -197,6 +228,7 @@ func runDaemon() error {
 						// Background shells are not waited on past the
 						// limit; the notice listed them.
 						slog.Info("handover: idle; exiting", "background_shells", shells)
+						successor = srv.HasSchedules() // no client may come to start the next one
 						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "exiting"})
 						time.Sleep(200 * time.Millisecond) // let streams send it
 						stop()

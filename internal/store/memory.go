@@ -24,6 +24,11 @@ type Memory struct {
 	sessions map[string]*core.Session
 	tasks    map[string]*core.Task
 	events   []*core.Event
+	// newTask wakes the autosave (nil without one).
+	newTask chan struct{}
+	// interrupted holds the tasks that restore found running, until
+	// FinishInterrupted.
+	interrupted []string
 	// Indexes: eventsByTask is per-task ordered by Seq, tasksBySession and
 	// tasksByParent narrow ListTasks, taskByKey answers idempotent replay in
 	// O(1), sessionsByAgent narrows ListSessions.
@@ -735,6 +740,10 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
+	select {
+	case m.newTask <- struct{}{}:
+	default:
+	}
 	return nil
 }
 

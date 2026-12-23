@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -16,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -1565,7 +1568,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	if refused != nil {
 		out = *refused
 	} else {
-		out = st.tools.dispatch(ctx, call, st.reply.cutOff)
+		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
@@ -1604,6 +1607,19 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	e.emit(cfg, "tool.end", endData)
 	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
 	return out, withHookNotes(payload, notes)
+}
+
+// safeDispatch runs a tool. One that panics fails like any other tool, and
+// the run and the daemon go on.
+func safeDispatch(ctx context.Context, cfg *Config, st *runState, call model.ToolCall) (out toolResult) {
+	defer func() {
+		if v := recover(); v != nil {
+			path := cfg.Crashes.Panic("the tool "+call.Name, v, debug.Stack())
+			slog.Error("a tool panicked", "tool", call.Name, "reason", crash.Reason(v), "log", path)
+			out = errorResult("%s", crash.Sentence("this tool call", path))
+		}
+	}()
+	return st.tools.dispatch(ctx, call, st.reply.cutOff)
 }
 
 // pendingCall is a tool call running alongside others.

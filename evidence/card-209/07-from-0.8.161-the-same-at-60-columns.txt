@@ -1,0 +1,29 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.209
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-209/a1/pr…
+
+❯ hello
+
+● Hello from the stand-in. You said: hello
+
+❯ run: sleep 25; echo it finished > result.txt; echo it fini
+
+● Bash(sleep 25; echo it finished > result.txt; echo it fini
+  ⎿  Error: command interrupted: context canceled
+⚠ An older version ran this conversation last and did
+  not
+  store its permission mode. It continues in manual mode
+  (shift+tab changes it).
+
+❯ and now
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and now
+
+✻ Brewed for 0s · 120 tokens
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents

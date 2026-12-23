@@ -229,8 +229,16 @@ The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
 and task ids stay valid across `onlybash restart`. A task that was not
 terminal when the daemon stopped comes back `FAILED` with
-`error` = "the daemon stopped while this task ran (…)", and its session
-`stopped`. Stored `model.delta` events of finished tasks are not kept.
+`error` = "The OnlyBash daemon stopped while this turn ran (…)", or how the
+daemon ended and its log when it crashed or was killed, and its session
+`stopped`. The task is not started again. Its event stream ends with a
+`task.failed` whose data has `"interrupted": true`; its sequence is at least
+10,000 above the last stored one, so a client that resumes after an event the
+crash lost still gets it. A new task is saved at once.
+
+A run that panics fails only its own task, also with `"interrupted": true`; a
+tool that panics returns an error to the model; a request that panics answers
+`500` with the code `internal_error`. Each message names the crash log. Stored `model.delta` events of finished tasks are not kept.
 
 A task runs on its agent's `provider` and `model`, not the daemon's active
 provider. When that provider cannot be built (for example it was configured
@@ -664,7 +672,7 @@ interactive client it is an approval with that action when the task has a queue.
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
 | `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output` or `agent`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
-| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
+| `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
 random loopback port and requires `Authorization: Bearer <~/.onlybash/daemon/control.key>`
