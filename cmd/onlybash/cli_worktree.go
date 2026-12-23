@@ -7,8 +7,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // optionalValue is a flag whose value may be left out (-w/--worktree
@@ -45,7 +46,7 @@ func joinWorktreeValue(args []string) []string {
 	return out
 }
 
-var worktreeNameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+var worktreeNameRE = lazyregexp.New(`^[A-Za-z0-9._-]{1,64}$`)
 
 // createWorktree makes (or reuses) <repo>/.onlybash/worktrees/<name> on
 // branch worktree-<name> from HEAD, as Claude Code's --worktree does under

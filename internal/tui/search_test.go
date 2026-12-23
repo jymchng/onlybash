@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // searchModel is a model whose transcript has n lines, the given indexes
@@ -305,18 +305,15 @@ func TestPerformanceBudgetViewSearch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
 	}
-	m := historyModel(plainOpts(), 1000)
-	m.find = &searchState{active: true, query: "answer", saved: 0}
-	m.recomputeSearchLines(m.searchLines())
-	if allocs := testing.AllocsPerRun(20, func() { _ = m.View() }); allocs > 4000 {
-		t.Errorf("View with search at 1,000 blocks: %.0f allocs/op, budget 4,000", allocs)
+	view := func(blocks int) func() {
+		m := historyModel(plainOpts(), blocks)
+		m.find = &searchState{active: true, query: "answer", saved: 0}
+		m.recomputeSearchLines(m.searchLines())
+		return func() { _ = m.View() }
 	}
-	const runs = 20
-	start := time.Now()
-	for i := 0; i < runs; i++ {
-		_ = m.View()
+	if allocs := testing.AllocsPerRun(20, view(1000)); allocs > 150 { // 55 measured
+		t.Errorf("View with search at 1,000 blocks: %.0f allocs/op, budget 150", allocs)
 	}
-	if per := time.Since(start) / runs; per > 16*time.Millisecond*raceSlowdown {
-		t.Errorf("View with search at 1,000 blocks: %v/op, budget %v", per, 16*time.Millisecond*raceSlowdown)
-	}
+	// 2 measured, but 5 under the race detector; reading it all would be 20.
+	steadytest.Ratio(t, "View with search, 1,000 blocks against 50", 8, view(1000), view(50))
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Plain is true when output must be free of ANSI styling.
@@ -58,9 +59,12 @@ type Options struct {
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
-	StatusLineCommand             string   // statusLine setting: its output shows under the footer
-	PromptColor                   string   // /color: the prompt bar's ANSI colour ("" dim)
-	ReplayUserMessages            bool     // stream-json input: echo each user line (--replay-user-messages)
+	// SkipCriticalRm and SkipMountedRm turn off questions about removals
+	// (PRD-075); they come from the environment onlybash was started in.
+	SkipCriticalRm, SkipMountedRm bool
+	StatusLineCommand             string // statusLine setting: its output shows under the footer
+	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
+	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
 	JSONSchema                    string // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost                       float64
@@ -113,7 +117,7 @@ type Options struct {
 
 // isTTY reports whether f is a terminal.
 func isTTY(out io.Writer) bool {
-	file, ok := out.(*os.File)
+	file, ok := termtext.File(out)
 	return ok && file != nil && term.IsTerminal(file.Fd())
 }
 
@@ -222,6 +226,7 @@ func RenderHeader(o Options, width int) string {
 		ws, _ = os.Getwd()
 	}
 
+	ws, meta = termtext.Printable(ws), termtext.Printable(meta)
 	rows := []string{product, meta, ws}
 	// Wide enough: the full banner, the tagline, then the facts beneath.
 	if width <= 0 || width >= bannerWidth+2 {

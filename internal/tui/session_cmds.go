@@ -11,6 +11,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // BackgroundedError is what Run returns when /background sent the session
@@ -57,7 +59,7 @@ func (m *model) renameCommand(args string) tea.Cmd {
 	}
 	m.opts.SessionTitle = name
 	m.sessionReply(command, "Session renamed to: "+name, false)
-	setTitle := tea.SetWindowTitle(name)
+	setTitle := tea.SetWindowTitle(termtext.Printable(name))
 	if m.sessionID == "" || m.opts.Client == nil {
 		m.pendingTitle = name // applied once the session exists
 		return setTitle

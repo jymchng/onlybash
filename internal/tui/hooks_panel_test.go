@@ -157,6 +157,25 @@ func TestPrintModeNamesWithheldHooks(t *testing.T) {
 	}
 }
 
+// Switches that are off because of a broken file: said at once with -p, and
+// in the conversation.
+func TestSwitchesOffAreShown(t *testing.T) {
+	ev := core.Event{Type: "settings.switches_off", Data: map[string]any{"message": "webTools counts as off: settings /x/settings.json"}}
+	var errOut bytes.Buffer
+	o := plainOpts()
+	o.Err = &errOut
+	var w withheldNote
+	w.see(o, &ev)
+	if got := errOut.String(); got != "onlybash: webTools counts as off: settings /x/settings.json\n" {
+		t.Errorf("stderr %q", got)
+	}
+	m := newModel(o)
+	m.applySwitchesOff(&ev)
+	if got := strings.Join(m.history, ""); !strings.Contains(got, "webTools counts as off") {
+		t.Errorf("history %q", got)
+	}
+}
+
 func TestRequireHooksReachesTheTask(t *testing.T) {
 	o := plainOpts()
 	if _, ok := taskMetadata(o)["require_hooks"]; ok {

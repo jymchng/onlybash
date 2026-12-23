@@ -17,7 +17,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -26,6 +25,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 type goalState struct {
@@ -280,8 +280,8 @@ func (m *model) pauseGoal() {
 // so a task ID or token count containing 429 cannot trigger a retry hint.
 // A quota code takes precedence over HTTP 429: resending cannot fix it.
 var (
-	quotaLimitError = regexp.MustCompile(`(?i)\b(?:usage_limit_reached|insufficient_quota)\b`)
-	rateLimitError  = regexp.MustCompile(`(?i)\b(?:(?:http|status)\s+429|rate_limit_exceeded)\b`)
+	quotaLimitError = lazyregexp.New(`(?i)\b(?:usage_limit_reached|insufficient_quota)\b`)
+	rateLimitError  = lazyregexp.New(`(?i)\b(?:(?:http|status)\s+429|rate_limit_exceeded)\b`)
 )
 
 func (m *model) pauseGoalAfterFailure(message string) {
