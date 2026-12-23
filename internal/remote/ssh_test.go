@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -352,5 +353,47 @@ func TestTunnelSockLength(t *testing.T) {
 	}
 	if d := controlDir(long); len(d)+1+40+17 > 100 {
 		t.Fatal(d)
+	}
+}
+
+// Windows' ssh cannot do what an SSH host needs: every use stops before ssh
+// is started, with the reason. Runs on every system.
+func TestSSHHostRefusedOnWindows(t *testing.T) {
+	// Not there: starting it fails with another message.
+	t.Cleanup(SetSSHCommand(filepath.Join(t.TempDir(), "no-such-ssh")))
+	newReg := func(goos string) (*Registry, string) {
+		dir := t.TempDir()
+		r := New(func() (map[string]config.RemoteHost, error) {
+			return map[string]config.RemoteHost{"gpu": {SSH: "me@gpu"}}, nil
+		}, dir)
+		r.GOOS = goos
+		t.Cleanup(r.Close)
+		return r, filepath.Join(dir, "ssh")
+	}
+	ctx := context.Background()
+	r, sshDir := newReg("windows")
+	_, diag := r.Diagnose(ctx, "gpu")
+	for what, chk := range map[string]Check{"diagnose": diag, "check": r.Check(ctx, "gpu", true)} {
+		if chk.Status != StatusMisconfigure || chk.Reason != ErrSSHOnWindows.Error() {
+			t.Errorf("%s: %+v", what, chk)
+		}
+	}
+	if _, err := r.Client("gpu"); !errors.Is(err, ErrSSHOnWindows) {
+		t.Errorf("client: %v", err)
+	}
+	if _, err := r.HTTPTransport("gpu"); !errors.Is(err, ErrSSHOnWindows) {
+		t.Errorf("transport: %v", err)
+	}
+	if _, _, err := r.Usable(ctx, "gpu", true); err == nil || !strings.Contains(err.Error(), "--url") {
+		t.Errorf("usable: %v", err)
+	}
+	if _, err := os.Stat(sshDir); !os.IsNotExist(err) || len(r.ssh.masters) != 0 {
+		t.Errorf("ssh was prepared: %v, %d connections", err, len(r.ssh.masters))
+	}
+	for _, goos := range []string{"linux", "darwin"} {
+		r, _ := newReg(goos)
+		if chk := r.Check(ctx, "gpu", true); !strings.Contains(chk.Reason, "no-such-ssh") {
+			t.Errorf("%s did not start ssh: %+v", goos, chk)
+		}
 	}
 }

@@ -2792,7 +2792,7 @@ func runPlain(ctx context.Context, opts Options) error {
 
 	sessionID := opts.SessionID
 	if opts.PrintResult {
-		defer func() { reportShells(ctx, opts, sessionID) }()
+		defer func() { ReportShells(ctx, opts, sessionID) }()
 	}
 	start := time.Now()
 	var tools int
