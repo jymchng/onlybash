@@ -404,8 +404,8 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		return
 	}
 	e := in.srv.executor
-	if e == nil || in.srv.Provider == nil {
-		fail("no_provider", errors.New("this machine has no model provider configured"))
+	if why := in.srv.cannotRun(); why != "" {
+		fail("no_provider", errors.New("this machine has no model provider that is ready: "+why))
 		return
 	}
 	if sessionBusy(ctx, in.srv.Store, sess.ID) {
@@ -444,8 +444,8 @@ func (in *inbox) delegate(ctx context.Context, m *core.Message) {
 		refuse("spawn_refused", "this machine does not accept sessions from other machines (settings fabric.acceptSpawn is false)")
 		return
 	}
-	if in.srv.executor == nil || in.srv.Provider == nil {
-		refuse("no_provider", "this machine has no model provider configured")
+	if why := in.srv.cannotRun(); why != "" {
+		refuse("no_provider", "this machine has no model provider that is ready: "+why)
 		return
 	}
 	p := m.Payload

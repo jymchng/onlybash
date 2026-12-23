@@ -238,13 +238,10 @@ tool that panics returns an error to the model; a request that panics answers
 `500` with the code `internal_error`. Each message names the crash log. Stored `model.delta` events of finished tasks are not kept.
 
 A task runs on its agent's `provider` and `model`, not the daemon's active
-provider. When that provider cannot be built (for example it was configured
-only by environment variables the daemon no longer has), the task fails with
-`provider NAME: … (this conversation runs on provider "NAME", which the
-daemon cannot use without the settings it was started with; save them …)`.
-When the daemon has no usable provider at all, tasks fail with what it lacks
-and the command that adds it (`anthropic has no API key. Store one: …`), or
-with `no model provider configured: <cause> (…)`.
+provider, as the settings files define it when the turn starts. When that
+provider cannot be used, the task fails with what it lacks and the command that
+adds it (`anthropic has no API key. Store one: …`), or with `provider "NAME" is
+not defined in FILE. Define it there: …`.
 
 A provider's refusal and a failed connection are the task's `error` as
 sentences: what is wrong (with the HTTP status), what to do, and
@@ -675,7 +672,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
@@ -762,6 +759,10 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
+refused the request because of its effort level and was asked again without
+one; once per provider and model while the daemon runs.
 
 `model.reasoning_off` (`turn`, `missing`) says the provider needs its earlier
 reasoning back and `missing` assistant messages have none (they were written

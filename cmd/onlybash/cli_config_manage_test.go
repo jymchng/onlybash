@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -138,5 +140,40 @@ func TestCLIConfigAddProvider(t *testing.T) {
 	}
 	if code, _, errOut := run("config", "add-provider", "bad", "--api", "grpc", "--base-url", srv.URL); code == exitOK || !strings.Contains(errOut, "is not valid") {
 		t.Fatalf("bad api: %d %q", code, errOut)
+	}
+}
+
+// config set says "restart" for the settings a running daemon reads only at
+// its start, and for no other (card #320).
+func TestConfigSetRestartHint(t *testing.T) {
+	home, _ := configHome(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{}`) }))
+	t.Cleanup(srv.Close)
+	lock, _ := json.Marshal(daemon.Lock{PID: os.Getpid(), URL: srv.URL})
+	if err := os.WriteFile(filepath.Join(home, "daemon.lock"), lock, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		key, value string
+		restart    bool
+	}{
+		{"notifySpawner", "turn", false},
+		{"provider", "openai", false},
+		{"model", "m", false},
+		{"providers.gw.baseUrl", "http://127.0.0.1:1", false},
+		{"permissions.defaultMode", "plan", false},
+		{"theme", "dark", false},
+		{"env.FOO", "bar", true},
+		{"daemonIdleMinutes", "5", true},
+		{"logLevel", "debug", true},
+		{"goalFlow.maxPhaseAttempts", "3", true},
+	} {
+		code, out, errOut := run("config", "set", c.key, c.value)
+		if code != exitOK || strings.Contains(out, "onlybash restart") != c.restart || c.restart != strings.Contains(out, "still uses the "+c.key) {
+			t.Errorf("%s: %d %q %q, restart wanted: %v", c.key, code, out, errOut, c.restart)
+		}
+	}
+	if code, out, errOut := run("config", "add-provider", "gw", "--api", "anthropic", "--base-url", srv.URL, "--auth", "none"); code != exitOK || strings.Contains(out, "restart") {
+		t.Errorf("add-provider: %d %q %q", code, out, errOut)
 	}
 }

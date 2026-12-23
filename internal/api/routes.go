@@ -84,9 +84,15 @@ func (s *Server) handleRuntimeInfo(w http.ResponseWriter, r *http.Request) {
 	if s.turns != nil {
 		capabilities = append(append([]string(nil), capabilities...), CapabilitySessionWake)
 	}
+	provider := s.deps.Provider
+	if s.providerSettings != nil {
+		if cfg := s.providerSettings(); cfg != nil {
+			provider = cfg.Provider
+		}
+	}
 	info := map[string]any{
 		"version":      s.deps.Version,
-		"provider":     s.deps.Provider,
+		"provider":     provider,
 		"runtime":      "freehand",
 		"transport":    transportName(s.deps),
 		"api_version":  APIVersion,

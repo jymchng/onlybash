@@ -68,6 +68,47 @@ func TestRemoteAddTestLogin(t *testing.T) {
 	}
 }
 
+// remote test says which provider a host has, or that none is ready there and
+// how to set one up (card #320).
+func TestRemoteTestNamesTheProvider(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "none.json"))
+	models := ""
+	box := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_, _ = w.Write([]byte(models))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"version": "v9", "api_version": 1, "machine_id": "m-box",
+			"capabilities": []string{"sessions", "spawn", "events.stream"}})
+	}))
+	defer box.Close()
+	if code, _, errOut := run("remote", "add", "box", "--url", box.URL); code != exitOK {
+		t.Fatal(errOut)
+	}
+	t.Setenv("BOX_TOKEN", "x")
+	if code, _, errOut := run("config", "set", "remoteHosts.box.tokenEnv", "BOX_TOKEN"); code != exitOK {
+		t.Fatal(errOut)
+	}
+	for _, c := range []struct{ models, want, not string }{
+		{`{"provider":"gw","providers":[{"name":"gw","active":true,"configured":true}]}`, "provider: gw, ready", "!"},
+		{`{"provider":"anthropic","providers":[{"name":"anthropic","active":true},{"name":"openai"}]}`, "no provider is ready there", "provider:"},
+		{`{"provider":"anthropic","providers":[{"name":"anthropic","active":true},{"name":"openai"}]}`, "onlybash config add-provider NAME", "provider:"},
+		{`{"provider":"anthropic","providers":[{"name":"anthropic","active":true},{"name":"gw","configured":true}]}`, "onlybash config set provider gw", "no provider is ready"},
+		{`not json`, "m-box", "!"},
+	} {
+		models = c.models
+		code, out, errOut := run("remote", "test", "box")
+		if code != exitOK || !strings.Contains(out, c.want) || strings.Contains(out, c.not) {
+			t.Errorf("%s: %d %q %q, want %q and not %q", c.models, code, out, errOut, c.want, c.not)
+		}
+	}
+	models = `{"provider":"anthropic","providers":[{"name":"anthropic","active":true}]}`
+	if _, out, _ := run("remote", "test", "--json", "box"); !strings.Contains(out, `"provider_ready": false`) {
+		t.Errorf("json: %s", out)
+	}
+}
+
 func TestRemoteTargetRoutesThroughProxy(t *testing.T) {
 	var paths []string
 	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
