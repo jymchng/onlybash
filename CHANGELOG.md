@@ -11,11 +11,6 @@ the GitHub release notes.
 
 ## [Unreleased]
 
-## [0.8.153] - 2026-12-23
-
-### Security
-- **A settings file that cannot be read no longer switches its rules off.** After a typo in a `settings.json`, or when the file could not be opened, its `deny` and `ask` rules silently stopped applying. Now no turn starts until the file is corrected, in bypass mode too, and the message names the file and the reason. Schedules, subagents and goal-max do the same. An agent that breaks a settings file is told in its next tool result. `onlybash config` and `onlybash config check` show what is wrong. An unknown key does not stop a turn: it is reported, with the likely right name, and the rest of the file applies. Before, a project's file with such a key was ignored as a whole, its deny rules too.
-
 ## [0.8.152] - 2026-12-23
 
 ### Fixed
