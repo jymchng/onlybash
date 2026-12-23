@@ -283,7 +283,7 @@ func TestRuleSources(t *testing.T) {
 	}
 	want := map[string]string{"Bash(rm *)": settings, "bash(mv *)": settings, "Write": flag, "bash(cp *)": flag,
 		"bash(git push *)": file("one"), "BashUnsandboxed": file("one"), "web_search": file("two")}
-	rules := taskPermissionRules(two)
+	rules := rulesOf(t, two)
 	if !maps.Equal(rules.Source, want) {
 		t.Errorf("sources %q\nwant %q", rules.Source, want)
 	}
@@ -294,7 +294,7 @@ func TestRuleSources(t *testing.T) {
 	}
 	meta := map[string]string{}
 	inheritRestrictions(meta, two)
-	if got := taskPermissionRules(&core.Task{Metadata: meta}); got.Source["web_search"] != file("two") {
+	if got := rulesOf(t, &core.Task{Metadata: meta}); got.Source["web_search"] != file("two") {
 		t.Errorf("a later turn: %q", got.Source)
 	}
 }
