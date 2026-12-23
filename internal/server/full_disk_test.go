@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -27,8 +28,12 @@ func blockFile(t *testing.T, path string) (unblock func()) {
 	check(os.Rename(path, path+".aside"))
 	check(os.MkdirAll(filepath.Join(path, "x"), 0o700))
 	return func() {
-		check(os.RemoveAll(path))
-		check(os.Rename(path+".aside", path))
+		check(os.Rename(path, path+".blocked"))
+		// The autosave may have written the file by now: never over that.
+		if err := os.Link(path+".aside", path); !errors.Is(err, os.ErrExist) {
+			check(err)
+		}
+		check(os.RemoveAll(path + ".blocked"))
 	}
 }
 
