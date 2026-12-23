@@ -28,9 +28,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // ProjectFile is the project-scope server file, as in Claude Code.
@@ -190,7 +191,7 @@ func (c ServerConfig) Expanded(lookup func(string) (string, bool)) (ServerConfig
 	return out, nil
 }
 
-var varRE = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
+var varRE = lazyregexp.New(`\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}`)
 
 func expandMap(m map[string]string, exp func(string) string) map[string]string {
 	if m == nil {
@@ -362,7 +363,7 @@ func ToolName(server, tool string) string {
 	return n
 }
 
-var unsafeRE = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+var unsafeRE = lazyregexp.New(`[^A-Za-z0-9_-]`)
 
 // SafeName is s with every character a tool name may not have replaced, as
 // in ToolName.
