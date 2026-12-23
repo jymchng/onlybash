@@ -217,6 +217,54 @@ func (c *Client) ListTasks(ctx context.Context, filter map[string]string) ([]*co
 	return out.Tasks, nil
 }
 
+// conversationFilter selects what a person can resume in dir. A server that
+// does not know a parameter ignores it and sends more, so callers still check
+// each task.
+func conversationFilter(dir string) map[string]string {
+	return map[string]string{"project_dir": dir, "exact_dir": "true", "resumable": "true", "slim": "true"}
+}
+
+// Conversations returns the newest task of each conversation started in dir,
+// and the titles of the sessions that have one.
+func (c *Client) Conversations(ctx context.Context, dir string) ([]*core.Task, map[string]string, error) {
+	f := conversationFilter(dir)
+	f["latest_per_session"] = "true"
+	tasks, err := c.ListTasks(ctx, f)
+	if err != nil {
+		return nil, nil, err
+	}
+	// By name, not by folder: most session records have no workspace.
+	sessions, err := c.ListSessions(ctx, map[string]string{"named": "true", "slim": "true"})
+	if err != nil {
+		return nil, nil, err
+	}
+	titles := make(map[string]string, len(sessions))
+	for _, s := range sessions {
+		titles[s.ID] = s.Title
+	}
+	return tasks, titles, nil
+}
+
+// RecentConversationTasks calls visit with the tasks of dir's conversations,
+// newest first and a page at a time, until visit returns false.
+func (c *Client) RecentConversationTasks(ctx context.Context, dir string, visit func([]*core.Task) bool) error {
+	f := conversationFilter(dir)
+	f["order"], f["limit"] = "desc", "20"
+	for {
+		var out struct {
+			Tasks []*core.Task `json:"tasks"`
+			Next  string       `json:"next_cursor"`
+		}
+		if err := c.do(ctx, "GET", "/v1/tasks"+query(f), nil, &out); err != nil {
+			return err
+		}
+		if !visit(out.Tasks) || out.Next == "" {
+			return nil
+		}
+		f["after"] = out.Next
+	}
+}
+
 // Subagents lists the child tasks spawned by a parent task via the `task` tool.
 func (c *Client) Subagents(ctx context.Context, taskID string) ([]*core.Task, error) {
 	var out struct {
