@@ -16,13 +16,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
 )
 
@@ -272,8 +272,8 @@ func ForgetFolder(projectDir string) error {
 // secretKey matches names whose values are not put on a screen. A helper is
 // a command and "…Env" names a variable: those are shown.
 var (
-	secretKey = regexp.MustCompile(`(?i)key|token|secret|pass|auth|cred|dbUrl|natsUrl`)
-	shownKey  = regexp.MustCompile(`(Helper|Env)$`)
+	secretKey = lazyregexp.New(`(?i)key|token|secret|pass|auth|cred|dbUrl|natsUrl`)
+	shownKey  = lazyregexp.New(`(Helper|Env)$`)
 )
 
 // shown is a value as JSON, in full, without secrets.

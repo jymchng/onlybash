@@ -325,7 +325,7 @@ var approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\
 
 // trustsFolder matches a command that trusts a folder, or has OnlyBash write
 // its settings.local.json, which stays trusted then (config.keepTrust).
-var trustsFolder = regexp.MustCompile(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+(trust\b|config['"\\\s]+(set|unset|add-provider)\b.*\blocal\b|mcp['"\\\s]+add(-json)?\b)`)
+var trustsFolder = lazyregexp.New(`\bonlybash(\.exe)?['"]?(['"\\\s]+-\S+)*['"\\\s]+(trust\b|config['"\\\s]+(set|unset|add-provider)\b.*\blocal\b|mcp['"\\\s]+add(-json)?\b)`)
 
 // touchesApprovals reports whether a command or an edited path concerns the
 // hook and MCP approvals or the trusted folders, which are the person's to change. A heuristic: the limit
