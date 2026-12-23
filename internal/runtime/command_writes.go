@@ -244,7 +244,8 @@ func blockedFiles(cfg *Config, mode core.PermissionMode, line string, scope file
 		}
 		b.unknown = b.unknown || len(w.paths) == 0
 		b.protected = b.protected || why == whyProtected
-		if name := visibleCommand(w.text); !slices.Contains(b.names[why], name) {
+		// cp a b also counts as b/a, which need not be said.
+		if name := visibleCommand(w.text); !slices.ContainsFunc(b.names[why], func(n string) bool { return n == name || strings.HasPrefix(name, strings.TrimSuffix(n, "/")+"/") }) {
 			b.names[why] = append(b.names[why], name)
 		}
 	}

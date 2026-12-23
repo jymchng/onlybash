@@ -291,6 +291,12 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	if class == permExec {
 		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
 		writes := blockedWrites(cfg, detail)
+		if effectiveMode(cfg) == core.PermAcceptEdits {
+			// Here echo x > file and cp ask because of the file they write.
+			if writes = blockedFiles(cfg, core.PermAcceptEdits, detail, written); writes != nil {
+				why = "It would write to " + writes.list() + "."
+			}
+		}
 		if allowed && writes == nil || cfg.Modes.allowed(sessionID, exactLine+detail) {
 			return nil
 		}

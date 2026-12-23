@@ -122,6 +122,29 @@ func TestAcceptEditsStillAsks(t *testing.T) {
 	}
 }
 
+// In accept-edits mode the question about a file command says which file, and
+// its lasting answer is for that line, not for every cp.
+func TestAcceptEditsQuestionNamesTheFile(t *testing.T) {
+	cfg, _, asked := writing(t, core.PermAcceptEdits, "Yes, and don't ask again for")
+	for _, cmd := range []string{"cp a.txt .git/config", "cp a.txt .git/config", "cp a.txt .git/hooks/x", "cp a.txt b.txt"} {
+		if !permitTool(cfg, permExec, "bash", cmd) {
+			t.Errorf("%s: refused", cmd)
+		}
+	}
+	if len(*asked) != 2 || !strings.Contains((*asked)[0].Question, "\n\nIt would write to .git/config (a protected file).\n\n") ||
+		(*asked)[0].Options[1].Label != "Yes, and don't ask again for exactly this command this session" {
+		t.Errorf("asked %+v", *asked)
+	}
+	// An answer for cp given in manual mode does not cover them either.
+	cfg, _, asked = writing(t, core.PermManual, "Yes, and don't ask again for")
+	permitTool(cfg, permExec, "bash", "cp a.txt b.txt")
+	cfg.Execution.PermissionMode = core.PermAcceptEdits
+	permitTool(cfg, permExec, "bash", "cp a.txt .git/config")
+	if len(*asked) != 2 {
+		t.Errorf("asked %d times", len(*asked))
+	}
+}
+
 // Rules, additional folders and the sandbox count in auto mode too.
 func TestAutoModeWritesWithApproval(t *testing.T) {
 	extra := t.TempDir()
