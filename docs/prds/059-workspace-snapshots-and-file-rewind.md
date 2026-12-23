@@ -203,6 +203,8 @@ the time and disk space above.
 | S59-10 | Two sessions in one project mark each other in `shared_with`; restore while busy is 409 | `internal/server/rewind_test.go` |
 | S59-11 | `both` with a conflict leaves the transcript uncut; deleting the session drops its refs | same |
 | S59-12 | `/rewind n` is unchanged; `both` previews first; with git missing the reason is shown | `internal/tui/rewind_test.go` |
+| S59-13 | An edit that keeps size and time is in every snapshot, conflicts, and is seen in a large file | `internal/snapshot/samesize_test.go` |
+| S59-14 | Only files written around the last snapshot are compared again; an unchanged project is not read | same |
 
 ## Acceptance
 
@@ -269,3 +271,15 @@ above a subfolder project are honoured, but a `.gitignore` that is itself a syml
   dropped for an hour; now the oldest eighth goes at a time and its space is freed at once.
 - All stores together are held under 5 GB. A project whose snapshot took over 5 s gets one in the background
   instead of going off at once. The events `snapshot.waiting` and `snapshot.failed` tell the person.
+
+**Changed later (card #167): an edit of the same size is always seen**
+
+- git takes a file for unchanged when size and time (in whole seconds) are those in the index, unless its
+  time is not before the index file's; then it compares contents (git's `racy-git` document). An edit was
+  missed when the clock stepped back, the project was on another machine's disk, or a person edited a file
+  between git's look at it and the end of the index write; the last needs no odd clock.
+- The index file now gets a time two seconds before that of its newest file, so git compares what was
+  written around then. Two seconds later, at the next snapshot that finds nothing changed, it gets the
+  present time and an unchanged project of any size is not read again. No git command was added.
+- Not seen: an edit that keeps the size and sets the old time again, where the change time does not show it
+  (within one second, or on Windows, where git has no change time).
