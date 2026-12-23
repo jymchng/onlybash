@@ -149,7 +149,7 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 		return globMatch(spec, detail)
 	case "web_search":
 		return globMatch(spec, detail)
-	case "read", "write", "edit":
+	case "read", viewImageName, "write", "edit":
 		return pathMatches(spec, detail, root)
 	}
 	return globMatch(spec, detail)
@@ -167,14 +167,15 @@ func ruleCovers(name, tool string) bool {
 		return tool == "edit" || tool == "write" // Edit covers every file change
 	case "Write":
 		return tool == "write"
-	case "Read":
-		return tool == "read"
 	case "WebFetch":
 		return tool == "web_fetch"
 	case "WebSearch":
 		return tool == "web_search"
 	case "TodoWrite":
 		return tool == "todo_write"
+	}
+	if strings.EqualFold(name, "read") {
+		return tool == "read" || tool == viewImageName
 	}
 	return strings.EqualFold(name, tool)
 }

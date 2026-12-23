@@ -34,6 +34,8 @@ type Message struct {
 	// Reasoning is what the model thought before this assistant message,
 	// for providers that need it back (PRD-055); nil when none was kept.
 	Reasoning *Reasoning `json:"reasoning,omitempty"`
+	// Images belong to a tool result (PRD-073); other roles have none.
+	Images []Image `json:"images,omitempty"`
 }
 
 // ToolCall is a model-requested tool invocation.
