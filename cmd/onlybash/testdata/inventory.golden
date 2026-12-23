@@ -158,6 +158,7 @@ settings:
   permissions.ask[]
   permissions.ask[].
   permissions.defaultMode
+  permissions.denyInsteadOfPrompting
   permissions.deny[]
   permissions.deny[].
   permissions.disableAutoMode

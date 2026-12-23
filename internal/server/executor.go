@@ -356,6 +356,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
+		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		Checkpoints:       &checkpointAdapter{st: s.Store},
@@ -387,6 +388,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
 	applyPermissionSettings(&cfg, perms)
+	if cfg.RuleStore != nil && cfg.Rules == nil {
+		cfg.Rules = &runtime.PermissionRules{}
+	}
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -1103,13 +1107,15 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 		e.recordEvent(ctx, task, session, core.Event{Type: "question.asked", Data: map[string]any{
 			"approval_id": apr.ID, "questions": questions,
 		}})
-		answers, err := waitForAnswers(ctx, e.srv.Store, apr.ID)
+		answers, err := waitForAnswers(ctx, e.srv.Store, e.srv.modes, apr.ID, time.Duration(questions[0].TimeoutSeconds)*time.Second)
 		data := map[string]any{"approval_id": apr.ID}
 		switch {
 		case err == nil:
 			data["answers"] = answers
 		case errors.Is(err, runtime.ErrDeclined):
 			data["declined"] = true
+		case errors.Is(err, runtime.ErrNoAnswer):
+			data["expired"] = true // closes the dialog where it is open
 		default:
 			return nil, err
 		}
@@ -1118,12 +1124,35 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 	}
 }
 
-// waitForAnswers polls a question approval until it is answered or declined.
-func waitForAnswers(ctx context.Context, st store.Store, id string) (map[string]string, error) {
+// waitForAnswers polls a question approval until it is answered or declined,
+// or, with a limit that nobody lifted (Modes.HoldQuestion), until that ends.
+func waitForAnswers(ctx context.Context, st store.Store, modes *runtime.Modes, id string, limit time.Duration) (map[string]string, error) {
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
+	var expired <-chan time.Time
+	if limit > 0 {
+		timer := time.NewTimer(limit)
+		defer timer.Stop()
+		defer modes.QuestionHeld(id, true)
+		expired = timer.C
+	}
 	for {
 		select {
+		case <-expired:
+			if modes.QuestionHeld(id, false) {
+				continue // the channel fires once: no limit from here on
+			}
+			a, err := st.GetApproval(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			if a.State != core.ApprovalPending {
+				continue // answered at the last moment
+			}
+			if err := st.DecideApproval(ctx, id, core.ApprovalExpired, "timeout", core.Now()); err != nil {
+				return nil, err
+			}
+			return nil, runtime.ErrNoAnswer
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		case <-ticker.C:
@@ -1263,6 +1292,16 @@ func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) 
 	}
 	cfg.NoBypass = p.DisableBypassPermissionsMode == "disable"
 	cfg.NoAuto = p.DisableAutoMode == "disable"
+	if p.DenyInsteadOfPrompting {
+		// Nothing waits for an answer: no questions, no plan approval, and
+		// the approval queue refuses.
+		cfg.NoPrompts, cfg.Ask, cfg.PermissionAsk = true, nil, nil
+		if cfg.Approvals != nil {
+			cfg.Approvals = func(context.Context, *core.Task, string, string) error {
+				return errors.New("it needs approval, and the settings (permissions.denyInsteadOfPrompting) refuse instead of asking")
+			}
+		}
+	}
 }
 
 // validSessionID accepts a caller-chosen session id: a canonical UUID, so it

@@ -36,4 +36,16 @@ is decided per key.
 * `disableBypassPermissionsMode`: `"disable"`.
 * `disableAutoMode`: `"disable"`.
 * `blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`,
-  `denyInsteadOfPrompting`: booleans.
+  `denyInsteadOfPrompting`: booleans. The last one (user, managed or
+  `--settings`) refuses what would prompt; 20 refusals in a row end the turn.
+* Auto mode asks after 3 blocks in a row (two minutes to answer, ↑/↓ to keep
+  waiting) or 20 in total; there is no setting for either (read 2026-12-23,
+  PRD-076).
+
+"Yes, and don't ask again" ([permissions page](https://code.claude.com/docs/en/permissions.md), read
+2026-12-23): a Bash, WebFetch or WebSearch approval is kept for good in `.claude/settings.local.json` at the
+root of the git repository (the main checkout for a worktree); an edit approval lasts until the session ends.
+A compound command saves one rule for each part that needs approval, at most five; a `cd` inside the working
+folder needs none, except with `git`. The dialog writes `Bash(npm test *)`. When the prompt cannot show all
+that a lasting answer would allow, it offers only the one-time approval. Compared in
+[PRD-074](../../docs/prds/074-keep-an-approval-for-the-project.md#as-built).

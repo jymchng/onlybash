@@ -82,7 +82,11 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 	mode := effectiveMode(cfg)
 	decision, _ := cfg.Rules.decide(tool, detail, cfg.Workspace)
 	switch {
-	case decision == ruleDeny, mode == core.PermBypass:
+	case decision == ruleDeny:
+		return false
+	case class == permExec && criticalRemoval(cfg, detail) != "":
+		return true
+	case mode == core.PermBypass:
 		return false
 	case decision == ruleAsk:
 		return true
@@ -98,7 +102,7 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return !(class == permExec && readOnlyCommand(detail))
 	}
 	policy := e.approvalPolicy(cfg)
-	return policy == core.ApprovalAlways || (sensitive && permissionPrompt(cfg) == nil && cfg.Approvals != nil && policy != core.ApprovalNever)
+	return policy == core.ApprovalAlways || (sensitive && policy != core.ApprovalNever)
 }
 
 // startGroup starts the run of safe calls beginning at calls[i] when there

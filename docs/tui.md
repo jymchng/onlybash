@@ -56,7 +56,10 @@ committed file's allow rules do not apply) or user settings. Enter on a rule
 offers to delete it (`No, cancel` first; rules from managed settings or
 `--allowed-tools`/`--disallowed-tools` cannot be deleted there). Workspace
 shows where the session started and adds or removes working directories for
-this session. Recently blocked lists the tool calls a rule or the sandbox
+this session. Recently blocked lists the commands auto mode blocked, which can be approved
+there for one retry (`r`, or Enter for later; see
+[What auto mode blocks](configuration.md#what-auto-mode-blocks)), and, not
+approvable, the tool calls a rule or the sandbox
 refused in this conversation. Esc clears the search, then closes; what
 changed goes to the transcript (`⎿ Added allow rule …`), nothing when
 nothing did. Claude Code's Auto mode tab is left out: OnlyBash has no
@@ -353,7 +356,8 @@ on the row and column it occupies.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → `⏵⏵ bypass permissions on` (nothing asks; deny rules still refuse) →
+on` → `⏵⏵ bypass permissions on` (nothing asks, except
+[removing the home folder or the disk](configuration.md#dangerous-removals); deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
 `--dangerously-skip-permissions` starts in it. `/permissions list` names the
@@ -366,7 +370,12 @@ also cycles the mode while a settings or Goals sheet is open.
 ``2. Yes, and don't ask again for `touch` commands this session``,
 `3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. Plan approval (`exit_plan_mode`) uses the same box, titled
+turn ends. Where a rule can be saved ([when](configuration.md#permissions)),
+`Yes, and don't ask again in this project` comes before "No", with the rule and its
+file on the next line; afterwards the transcript says that it was saved, or why
+not. A [dangerous removal](configuration.md#dangerous-removals) has the title
+`Dangerous removal`, says why it is asked and offers only `Yes, this once` and
+`No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also

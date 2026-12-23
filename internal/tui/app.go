@@ -244,7 +244,10 @@ type model struct {
 	postSeq       int
 	steerPending  bool // ctrl+x ctrl+s pressed before the turn's ids were known
 	compacting    bool
-	chordX        bool // ctrl+x pressed, awaiting ctrl+k
+	chordX        bool            // ctrl+x pressed, awaiting ctrl+k
+	turnBlocked   bool            // auto mode blocked something this turn
+	stopped       *core.AutoBlock // offered above the input after such a turn
+	counting      bool            // a countdownMsg is on its way
 	stopRequested map[string]bool
 	files         []string
 	repos         []string       // git repositories @ can mention (workspace, children, add-dirs)
@@ -535,6 +538,10 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 		queuedCmd := updated.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
+	if !updated.counting && updated.question.counting() {
+		updated.counting = true
+		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
+	}
 	if !updated.animScheduled && updated.animationVisible() {
 		updated.animScheduled = true
 		cmd = tea.Batch(cmd, updated.animTick())
@@ -595,6 +602,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.showHelp && key != "?" && key != "esc" {
 			m.showHelp = false
+		}
+		if cmd, ok := m.stoppedKey(key); ok {
+			return m, cmd
 		}
 		if key != "ctrl+k" && key != "ctrl+s" && key != "ctrl+x" {
 			m.chordX = false
@@ -778,7 +788,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.viewAgent(m.subagents[n-1])
 			}
 		case "ctrl+x":
-			if len(m.queued)+len(m.posted) > 0 || m.hasAgentPending() || len(m.panelRows()) > 0 {
+			if len(m.queued)+len(m.posted) > 0 || m.hasAgentPending() || len(m.panelRows()) > 0 || m.stopped != nil {
 				m.chordX = true
 				return m, nil
 			}
@@ -1112,6 +1122,15 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine("answer: "+msg.err.Error()))
 		}
+		return m, nil
+
+	case autoBlocksMsg:
+		m.applyAutoBlocks(msg)
+		return m, nil
+	case blocksApprovedMsg:
+		return m, m.applyApproved(msg)
+	case countdownMsg:
+		m.counting = false // finishUpdate starts the next second
 		return m, nil
 
 	case animTickMsg:
@@ -1487,7 +1506,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		ended := m.taskID
 		m.finishTurn(msg.final, msg.res, msg.err)
-		return m, tea.Batch(m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded(ended))
+		var offer tea.Cmd
+		if m.turnBlocked && msg.err == nil {
+			offer = m.loadAutoBlocks(true)
+		}
+		return m, tea.Batch(offer, m.loadHub(true), m.loadSubagents(), m.ensurePolling(), m.pollShells(), m.afterTurnGoal(msg.err), m.refreshStatusLine(), m.flowTurnEnded(ended))
 
 	case postResultsMsg:
 		// Put refused posts back in queue order (each prepends itself).
@@ -1789,6 +1812,7 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
+	m.turnBlocked, m.stopped = false, nil
 	if m.goal != nil {
 		m.goal.checking = false
 		m.goal.rateLimited = false
@@ -2017,6 +2041,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		return m, m.readEvent()
 	case "question.asked":
 		m.openQuestions(ev)
+	case "question.answered":
+		m.closeAnswered(ev)
 	case "tool.start":
 		// Text the model wrote before this call goes into the transcript
 		// here, above the call, and moves up with the conversation.
@@ -2080,6 +2106,10 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		failed := isErr || strings.HasPrefix(summary, "Error")
 		if i, ok := m.actIndex[callID]; ok && failed {
 			m.toolActs[i].Failed = true
+			if strings.Contains(summary, "Auto mode blocked this action") {
+				m.turnBlocked = true
+				m.toast, m.toastUntil = m.toolActs[i].Name+" blocked by auto mode · /permissions", time.Now().Add(8*time.Second)
+			}
 			if isPermBlock(summary) {
 				a := m.toolActs[i]
 				m.recordPermBlock(a.Name+"("+a.Command+")", summary)
@@ -2156,6 +2186,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "permission.saved":
+		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.reasoning_off", "budget.unpriced":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
@@ -2482,6 +2514,7 @@ func (m model) layout() (string, []footerSpan) {
 				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
 					overhead++ // the notes line above the prompt
 				}
+				overhead += len(m.stoppedNote(width))
 				maxRows := max(1, m.height-overhead)
 				if len(rows) > maxRows {
 					rows = windowRows(rows, cursorRow, maxRows)
@@ -2517,6 +2550,9 @@ func (m model) layout() (string, []footerSpan) {
 		}
 		if g := m.goalIndicator(); g != "" {
 			notes = append(notes, m.styles.goal.Render(g))
+		}
+		for _, l := range m.stoppedNote(width) {
+			bottom.WriteString(l + "\n")
 		}
 		if len(notes) > 0 {
 			t := strings.Join(notes, m.styles.dim.Render(" · "))

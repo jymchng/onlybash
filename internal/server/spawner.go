@@ -146,7 +146,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	}
 
 	taskID := firstNonEmpty(how.taskID, core.NewID(core.PrefixTask))
-	meta := map[string]string{ProjectDirKey: dir, InteractiveKey: "true"}
+	meta := map[string]string{ProjectDirKey: dir, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if how.origin != (core.SpawnOrigin{}) {
 		meta[SpawnedBySessionKey] = how.origin.SessionID
 		meta[SpawnedByTaskKey] = how.origin.TaskID

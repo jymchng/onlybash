@@ -195,7 +195,7 @@ What limits it:
 - The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
 - The model never sees a host's URL or token.
 
-**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks.
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only [dangerous removals](../configuration.md#dangerous-removals) do).
 
 ## Can I use a machine I can only reach by SSH?
 
@@ -291,6 +291,15 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
+
+## Auto mode blocked a command I want. How do I allow it?
+
+Press `ctrl+x o` when the note above the prompt offers it, or open
+`/permissions`, go to **Recently blocked**, select the command, press `r` and
+then Esc. It runs once, exactly as shown. After three blocks in a row auto mode
+asks you. For a command you always want, add an allow rule on the Allow tab. A
+deny rule is never offered: change the rule. See
+[What auto mode blocks](../configuration.md#what-auto-mode-blocks).
 
 ## How do I undo the files a turn changed?
 

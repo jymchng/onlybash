@@ -143,6 +143,9 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// RuleStore keeps a rule the person saves from the prompt. Nil: the
+	// prompt does not offer it.
+	RuleStore RuleStore
 	// SettingsProblem, when set, is asked after each tool call and returns
 	// text for the model when a settings file has become unreadable.
 	SettingsProblem func() string
@@ -154,6 +157,9 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
+	// refused, and 20 refusals in a row end the turn.
+	NoPrompts bool
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string

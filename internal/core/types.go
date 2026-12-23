@@ -180,7 +180,8 @@ const (
 	// PermPlan is read-only: the agent researches and presents a plan
 	// (exit_plan_mode) before changing anything.
 	PermPlan PermissionMode = "plan"
-	// PermBypass never asks. Offered only when enabled at launch.
+	// PermBypass asks only before removing the home folder, the disk or the
+	// working folder (PRD-075). Offered only when enabled at launch.
 	PermBypass PermissionMode = "bypassPermissions"
 	// PermDontAsk is manual without prompts: what manual would ask about
 	// is refused unless an allow rule permits it (Claude Code's dontAsk).
@@ -513,6 +514,20 @@ type Approval struct {
 	Answers map[string]string `json:"answers,omitempty"`
 }
 
+// AutoBlock is an action auto mode blocked, which the person may approve
+// (PRD-076).
+type AutoBlock struct {
+	ID   string `json:"id"`
+	Tool string `json:"tool"`
+	// Detail is the command, with characters that could hide a part of it
+	// written as escapes.
+	Detail string    `json:"detail"`
+	Reason string    `json:"reason"`
+	At     time.Time `json:"at"`
+	// Approvable is false when Detail does not say all the action does.
+	Approvable bool `json:"approvable"`
+}
+
 // ApprovalKindQuestion marks an approval that asks the user questions.
 const ApprovalKindQuestion = "question"
 
@@ -532,6 +547,9 @@ type Question struct {
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
+	// TimeoutSeconds is how long the question waits for an answer; 0: until
+	// there is one. POST /v1/approvals/{id}/hold lifts it.
+	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
 }
 
 // Question kinds.

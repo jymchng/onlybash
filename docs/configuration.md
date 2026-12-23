@@ -1050,7 +1050,8 @@ The `permissions` block is Claude Code's:
     "deny":  ["Read(./.env)", "Read(./secrets/**)", "Edit(.github/**)", "Bash(rm -rf *)"],
     "additionalDirectories": ["~/notes"],
     "disableBypassPermissionsMode": "disable",
-    "disableAutoMode": "disable"
+    "disableAutoMode": "disable",
+    "denyInsteadOfPrompting": false
   }
 }
 ```
@@ -1058,7 +1059,7 @@ The `permissions` block is Claude Code's:
 * **Rules.** Deny wins over ask, ask over allow. A deny rule refuses in
   every mode, bypass included; an ask rule prompts in every mode but
   bypass; an allow rule runs without a prompt (plan mode still makes no
-  changes). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
+  changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
@@ -1068,7 +1069,20 @@ The `permissions` block is Claude Code's:
   `Bash(git push *)` does not cover `git push o; rm -rf x`,
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
-  out. "Don't ask again" answers work the same way.
+  out. "Don't ask again this session" covers the programs it names, and a
+  `cd` to a folder of the project in front of them; the daemon forgets it when it
+  stops.
+  **Saving a rule from the prompt.** `Yes, and don't ask again in this project`
+  adds an allow rule to `.onlybash/settings.local.json`; the line below it
+  shows the rule and the file. For `go test ./...` it is `Bash(go test:*)`,
+  for `cd web && go test ./...` it is `Bash(cd web && go test:*)`. A
+  program without a subcommand, and a subcommand that runs or installs whatever it
+  is given (`go run`, `npm exec`, `npm install`, `docker run`), is saved exactly as
+  written. `Bash(npm run:*)` allows every script in `package.json`, also one the
+  agent writes later. The choice is missing when a rule cannot say what you see
+  (`*`, `$(…)`, several lines), for destructive commands, commands outside the
+  sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
+  allowed for the session only. `/permissions` lists and removes saved rules.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
   **Globs for tool names.** In `deny` and `ask`, `*` may stand anywhere in the
@@ -1103,6 +1117,10 @@ The `permissions` block is Claude Code's:
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual. Put them in managed
   settings to enforce them.
+* **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
+  answer, and the turn goes on; the agent also has no `ask_user_question` and
+  no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
+  your user settings and in managed settings, not in a project's files.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
 
@@ -1145,6 +1163,68 @@ settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
 `Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
 match as described in Claude Code's documentation of 2026-12-23; the full
 comparison is the table in `internal/runtime/rules_table_internal_test.go`.
+
+### What auto mode blocks
+
+Auto mode refuses a command that its fixed rules find risky, and tells you
+(`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
+
+* **`/permissions`, Recently blocked**: select the command and read it, then
+  `r` lets the agent retry it, Enter approves it for later (or takes the
+  approval back), Esc applies and Ctrl+C twice discards. It runs once, exactly as
+  shown; no rule is saved.
+* **After the turn**: when the agent stops without the command, a note above the
+  prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
+* **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
+  After three in a row you have two minutes; ↑ or ↓ stops the clock. Without an
+  answer the command is blocked and the agent goes on.
+
+Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there
+the refusal stays, unless a `PermissionRequest` hook or
+`--permission-prompt-tool` allows the command past those counts. What a deny
+rule refuses is never offered, nor is a dangerous removal (below): it always
+has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
+approvals. To let a command through from now on, add an allow rule.
+
+### Dangerous removals
+
+`rm` or `rmdir` on your home folder, the disk or the folder you work in is never
+approved in advance (PRD-075, after Claude Code). No allow rule, "don't ask
+again" answer, hook or sandbox setting approves one. A deny rule still refuses,
+and a `PermissionRequest` hook may.
+
+| Mode | Such a command |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto`, `bypassPermissions` | asks you: `Yes, this once` or `No` |
+| `plan`, `dontAsk` | refused |
+| any, with nobody to ask: `-p`, `--bg`, a schedule, a background subagent | refused with the reason |
+
+With `-p --permission-prompt-tool` that tool answers, except in auto mode. API
+tasks with an approval queue put the request there.
+
+What counts:
+
+* `/` and every folder directly in it (`/usr`, `/tmp`), your home folder, the
+  working folder and the folders above it, on Windows `C:\` and `C:\Windows`;
+  `/*` after one of these too. For a folder from `--add-dir` only `DIR/*`.
+* A path that is one of these when a variable is empty: `rm -rf "$DIR"/*`,
+  `"$DIR/usr"`. Write `"${DIR:?}"/*`, which stops instead.
+* A path nobody can know beforehand: `rm -rf "$(cmd)"`, `D=$(pwd); rm -rf "$D"`,
+  `rm -rf logs/*/*`, `cd logs && rm -rf a/*`.
+* A mounted drive or a folder at its top: `/mnt/c`, `/Volumes/USB/build`,
+  `/media/you/disk`.
+
+Commands inside `( )`, `$( )`, `sh -c '…'`, `find -exec`, `xargs`, `sudo` and the
+like are read as well. `rm -rf node_modules`, `build/*` or `/tmp/x` are ordinary.
+**The check can miss a command**: a script file, `find -delete`, Python, a
+variable set elsewhere. It catches mistakes; the
+[command sandbox](#command-sandbox) is what confines.
+
+Two environment variables turn questions off. They count only in the environment
+`onlybash` is started in; the `env` block of a settings file cannot set them.
+`ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` runs these commands without a
+question in bypass mode, and only there (`--bg` sessions and schedules do not get
+it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
 ## Command sandbox
 
@@ -1234,7 +1314,7 @@ command asks again, and subagents and goal checks do not inherit it.
 * API tasks with an approval queue put the request there; `approval_policy:
   "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
 * **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
-  in every mode but plan. It covers one simple command: anything with
+  in every mode but plan, except [dangerous removals](#dangerous-removals). It covers one simple command: anything with
   `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
@@ -1267,7 +1347,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | Claude Code key | In OnlyBash |
 | --- | --- |
 | `model`, `env`, `apiKeyHelper`, `availableModels` | the same |
-| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`) | the same (above) |
+| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
