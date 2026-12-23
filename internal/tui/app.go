@@ -386,6 +386,8 @@ func newModel(o Options) model {
 		m.taskID = o.ResumeTask
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
+	m.cleanInitialPrompt()
+	o.InitialPrompt = m.opts.InitialPrompt
 	if o.InitialPrompt != "" {
 		m.recordInput(o.InitialPrompt)
 		if m.running {
@@ -978,6 +980,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.menuOpen = false
+				return m, nil
+			}
+			// Nothing is sent that the person could not see.
+			if m.cleanDraft() {
 				return m, nil
 			}
 			// History keeps the paste tokens, as Claude Code's does; what

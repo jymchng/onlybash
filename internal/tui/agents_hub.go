@@ -700,7 +700,11 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !o.searching && strings.TrimSpace(o.input) != "" {
-			text := o.input
+			text, again := m.cleanHubText(o.input)
+			if again {
+				o.input = text
+				return nil
+			}
 			o.input = ""
 			return m.startHubSession(text)
 		}
@@ -1137,7 +1141,11 @@ func (m *model) handleHubReply(msg tea.KeyMsg, flat []int) (tea.Cmd, bool) {
 			return nil, true
 		}
 		h := o.sessions[flat[o.sel]]
-		text := o.replyText
+		text, again := m.cleanHubText(o.replyText)
+		if again {
+			o.replyText = text
+			return nil, true
+		}
 		o.replyText = ""
 		return m.replyToSession(h, text), true
 	case "backspace":
