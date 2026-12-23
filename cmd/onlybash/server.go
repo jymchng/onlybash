@@ -15,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
@@ -99,6 +100,11 @@ func setupLogger(cfg *config.Config) {
 // internal/daemon. It listens on a random loopback port, requires the
 // control key, advertises itself in daemon.lock and exits when idle.
 func runDaemon() error {
+	if os.Getenv("ONLYBASH_DAEMON_SPAWNER") != "" {
+		// Started by a client: standard output is the log, and standard error
+		// is left to the Go runtime (see daemon.StderrPath).
+		os.Stderr = os.Stdout
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -116,9 +122,16 @@ func runDaemon() error {
 	}
 	cfg.APIToken = key
 
+	interrupted, interruptedLog := "", ""
+	ending := m.LastEnding()
+	if e := ending; e != nil && !e.Told {
+		slog.Warn("the last daemon ended unexpectedly", "pid", e.PID, "at", e.At, "reason", e.Reason, "log", e.Log)
+		interrupted, interruptedLog = e.Why(), e.Log
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
+	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, Interrupted: interrupted, InterruptedLog: interruptedLog, Crashes: &crash.Log{Dir: m.CrashDir(), Version: version}, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
 	if err != nil {
 		return err
 	}
@@ -147,6 +160,9 @@ func runDaemon() error {
 		return err
 	}
 	defer m.RemoveLock(lock.PID)
+	if interrupted != "" {
+		m.EndingTold(*ending)
+	}
 
 	// A newer client may ask this daemon to make way (PRD-052): it refuses
 	// new tasks (503 daemon_handover, which clients retry), exits once

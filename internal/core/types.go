@@ -453,6 +453,24 @@ type Event struct {
 	At        time.Time      `json:"at"`
 }
 
+// EventInterrupted marks, in its data, a task.failed event written for a run
+// that a crash cut short: the run itself never got to end.
+const EventInterrupted = "interrupted"
+
+// InterruptedNext tells the person what a run cut short by a crash left, and
+// what to do.
+const InterruptedNext = "This turn was interrupted and is not started again by itself; the conversation is kept, so send a message to go on."
+
+// InterruptedText is the error of a task that a crash or a stop cut short:
+// why, what to do now, and the log that says more ("" without one).
+func InterruptedText(why, log string) string {
+	s := why + " " + InterruptedNext
+	if log != "" {
+		s += " Log: " + log
+	}
+	return s
+}
+
 // EventIsStreamFrame reports whether e is a display frame that can be
 // reconstructed from the task result and the transcript, not a record of a
 // state change: model.delta and model.restart today. Stream frames are the

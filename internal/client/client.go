@@ -86,6 +86,7 @@ type Client struct {
 	token     string
 	http      *http.Client
 	reconnect func(ctx context.Context) (string, error)
+	recover   func(ctx context.Context) (string, error)
 }
 
 // baseLoc is the server's address, shared by a client and its Rebase
@@ -103,6 +104,11 @@ func New(baseURL string, opts ...Option) *Client {
 	}
 	for _, o := range opts {
 		o(c)
+	}
+	if c.recover != nil {
+		hc := *c.http
+		hc.Transport = &recovering{next: hc.Transport, c: c}
+		c.http = &hc
 	}
 	return c
 }
@@ -184,7 +190,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
-	resp, err := c.http.Do(req)
+	resp, err := roundTrip(c.http, req)
 	if err != nil {
 		debugf("api", "%s %s: %v", method, path, err)
 		return err

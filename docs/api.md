@@ -218,8 +218,16 @@ The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
 and task ids stay valid across `onlybash restart`. A task that was not
 terminal when the daemon stopped comes back `FAILED` with
-`error` = "the daemon stopped while this task ran (…)", and its session
-`stopped`. Stored `model.delta` events of finished tasks are not kept.
+`error` = "The OnlyBash daemon stopped while this turn ran (…)", or how the
+daemon ended and its log when it crashed or was killed, and its session
+`stopped`. The task is not started again. Its event stream ends with a
+`task.failed` whose data has `"interrupted": true`; its sequence is at least
+10,000 above the last stored one, so a client that resumes after an event the
+crash lost still gets it. A new task is saved at once.
+
+A run that panics fails only its own task, also with `"interrupted": true`; a
+tool that panics returns an error to the model; a request that panics answers
+`500` with the code `internal_error`. Each message names the crash log. Stored `model.delta` events of finished tasks are not kept.
 
 A task runs on its agent's `provider` and `model`, not the daemon's active
 provider. When that provider cannot be built (for example it was configured

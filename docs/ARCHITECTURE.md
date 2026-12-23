@@ -197,5 +197,6 @@ context; the runtime stops at the next safe point and the task ends
 | Budget exceeded | Run stops; task `FAILED` with `budget exceeded`; the partial transcript and checkpoint remain. |
 | Sandbox timeout | Tool result reports the timeout; the model may choose to retry, background the work, or change approach. |
 | Approval denied | Tool result explains the denial; the run continues so the model can adapt. |
-| Server crash mid-task | Task remains `RUNNING`; on restart it can be resumed from the latest checkpoint (`POST /v1/tasks/{id}/resume`). |
+| Server crash mid-task | With PostgreSQL the task remains `RUNNING`; on restart it can be resumed from the latest checkpoint (`POST /v1/tasks/{id}/resume`). The per-user daemon marks it `FAILED` and never starts it again (see OPERATIONS.md). |
+| Panic in a run, a tool call or a request | Only that run, call or request fails; the stack goes to `~/.onlybash/crashes/`. |
 | Session lease expiry | Session becomes `offline` and drops out of agent resolution; tasks addressed to that agent resolve to another live session or fail `NO_ROUTE`. |

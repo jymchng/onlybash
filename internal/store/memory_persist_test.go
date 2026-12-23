@@ -100,6 +100,27 @@ func TestMemoryFileSavesOnChange(t *testing.T) {
 	}
 }
 
+// A crash right after a prompt was sent must not lose it: a new task does not
+// wait for the next regular save.
+func TestNewTaskIsSavedSoon(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	path := filepath.Join(t.TempDir(), "state.json")
+	m, _ := OpenMemoryFile(path)
+	m.StartAutosave(ctx, time.Hour, nil)
+	must(t, m.CreateTask(ctx, &core.Task{ID: "tsk_new", State: core.TaskAccepted, Version: 1}))
+	for i := 0; ; i++ {
+		if b, _ := os.ReadFile(path); strings.Contains(string(b), "tsk_new") {
+			return
+		}
+		if i > 200 {
+			t.Fatal("the task was not saved")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // A damaged file is moved aside, and the daemon starts empty instead of
 // failing.
 func TestMemoryFileDamaged(t *testing.T) {

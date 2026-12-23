@@ -68,7 +68,7 @@ type rawSnapshot struct {
 
 // interruptedError is the error of a task that was running when the daemon
 // stopped.
-const interruptedError = "the daemon stopped while this task ran (restart, update or idle exit); its conversation is kept: resume it to continue"
+const interruptedError = "The OnlyBash daemon stopped while this turn ran (restart, update or idle exit)."
 
 // OpenMemoryFile returns a Memory store saved to path, restored from it when
 // the file exists. Tasks that were still running are marked failed (they
@@ -197,7 +197,8 @@ func (m *Memory) restore(snap *memorySnapshot) {
 		if !t.State.Terminal() {
 			if next, err := t.State.TransitionTo(core.TaskFailed); err == nil {
 				t.State = next
-				t.Error = interruptedError
+				t.Error = core.InterruptedText(interruptedError, "")
+				m.interrupted = append(m.interrupted, t.ID)
 				t.FinishedAt = &now
 				t.Version++
 			}
@@ -234,6 +235,40 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	m.rebuildIndexesLocked()
 	m.encodeCache = make(map[encKey]json.RawMessage)
 	m.saved = m.fingerprintLocked()
+}
+
+// FinishInterrupted ends the event stream of every task that the restore found
+// running, so a client that follows one learns that it is over. why (and its log)
+// replaces the reason, when the last daemon is known to have died. Call it once, before
+// the store is used.
+func (m *Memory) FinishInterrupted(why, log string) {
+	m.mu.Lock()
+	ids := m.interrupted
+	m.interrupted = nil
+	var events []*core.Event
+	for _, id := range ids {
+		t := m.tasks[id]
+		if t == nil {
+			continue
+		}
+		if why != "" {
+			t.Error = core.InterruptedText(why, log)
+			t.Version++
+			m.invalidateEncodeLocked('t', t.ID)
+		}
+		events = append(events, &core.Event{
+			// The crash may have lost the last events that a client has seen;
+			// one that resumes after them must still get this one.
+			Seq: m.eventSeq[t.ID] + 10_000,
+			ID:  core.NewID(core.PrefixEvent), TaskID: t.ID, SessionID: t.SessionID,
+			Type: "task.failed", At: core.Now(),
+			Data: map[string]any{"error": t.Error, core.EventInterrupted: true},
+		})
+	}
+	m.mu.Unlock()
+	for _, ev := range events {
+		_ = m.AppendEvent(context.Background(), ev)
+	}
 }
 
 // fingerprintLocked changes whenever a record is added or updated (every
@@ -498,6 +533,10 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 	if m.path == "" {
 		return
 	}
+	wake := make(chan struct{}, 1)
+	m.mu.Lock()
+	m.newTask = wake
+	m.mu.Unlock()
 	go func() {
 		t := time.NewTicker(interval)
 		defer t.Stop()
@@ -506,9 +545,16 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 			case <-ctx.Done():
 				return
 			case <-t.C:
+			case <-wake:
+				// A crash must not lose a prompt that was just sent, nor,
+				// a moment later, the task's first changes.
 				if err := m.Save(); err != nil && report != nil {
 					report(err)
 				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			if err := m.Save(); err != nil && report != nil {
+				report(err)
 			}
 		}
 	}()

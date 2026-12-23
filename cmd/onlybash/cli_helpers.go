@@ -183,7 +183,11 @@ func daemonManager() daemon.Manager {
 // until then. settings daemonAutoUpgrade "prompt" or "off" only says so.
 func daemonClient(ctx context.Context) (*client.Client, error) {
 	mgr := daemonManager()
-	c, lock, err := mgr.Connect(ctx, "onlybash")
+	first := mgr
+	if os.Getenv("ONLYBASH_QUIET") == "" {
+		first.Notice = func(text string) { fmt.Fprintln(os.Stderr, "⚠ "+text) }
+	}
+	c, lock, err := first.Connect(ctx, "onlybash")
 	if err != nil {
 		return nil, err
 	}
@@ -196,6 +200,12 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	// handover: refusals are retried and /restart-daemon rebinds (PRD-052).
 	return client.New(c.BaseURL(), client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
 		nc, _, err := mgr.Connect(ctx, "onlybash")
+		if err != nil {
+			return "", err
+		}
+		return nc.BaseURL(), nil
+	}), client.WithRecover(func(ctx context.Context) (string, error) {
+		nc, err := mgr.Recover(ctx, "onlybash")
 		if err != nil {
 			return "", err
 		}
