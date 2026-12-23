@@ -92,7 +92,7 @@ var ruleTable = []ruleCase{
 	{"ask", "Read(./.env)", "view_image", "alias", true, true},
 	{"deny", "Read(./secrets/**)", "view_image", "linkdir/key", true, true},
 	{"deny", "Edit(./secrets/**)", "write", "linkdir/new", true, true},
-	{"deny", "Read(./linkdir/**)", "view_image", "secrets/key", true, false}, // a rule written through a link
+	{"deny", "Read(./linkdir/**)", "view_image", "secrets/key", true, true}, // a rule written through a link
 	{"allow", "Edit(./alias)", "edit", "alias", false, false},
 
 	// Read and Edit, for bash.
@@ -157,7 +157,10 @@ func TestRuleTable(t *testing.T) {
 	if goruntime.GOOS == "windows" {
 		t.Skip("needs symbolic links")
 	}
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, d := range []string{"secrets", "sub"} {
 		if err := os.Mkdir(filepath.Join(root, d), 0o755); err != nil {
 			t.Fatal(err)
@@ -173,6 +176,20 @@ func TestRuleTable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The project may be behind a link (on macOS /var is one), and a file may
+	// be named by either spelling.
+	behind := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, behind); err != nil {
+		t.Fatal(err)
+	}
+	for name, at := range map[string][2]string{"plain": {root, root}, "behind a link": {behind, behind}, "files by the real path": {behind, root}, "files by the link": {root, behind}} {
+		t.Run(name, func(t *testing.T) { checkRuleTable(t, at[0], at[1]) })
+	}
+}
+
+// checkRuleTable runs the table in the project root, with the file tools'
+// paths below files.
+func checkRuleTable(t *testing.T, root, files string) {
 	for _, c := range ruleTable {
 		r := &PermissionRules{}
 		want := ruleDeny
@@ -190,7 +207,7 @@ func TestRuleTable(t *testing.T) {
 		} else {
 			detail := c.detail
 			if strings.Contains("view_image edit write", c.tool) {
-				detail = filepath.Join(root, detail)
+				detail = filepath.Join(files, detail)
 			}
 			d, _ := r.decide(c.tool, detail, root)
 			got = d == want

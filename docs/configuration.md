@@ -1211,6 +1211,9 @@ The `permissions` block is Claude Code's:
   and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
   `Edit` here) also apply to a command that names the file: see
   [below](#what-path-rules-see-in-a-command).
+  **Files an allowed command writes.** An `allow` rule or a "don't ask again"
+  answer is about the command, not about the file it writes: see
+  [below](#allowed-commands-that-write-a-file).
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
   as `Bahs(rm *)` or `Bash( )`, is named with its file and the likely
   right spelling when a conversation starts, in `/permissions` and by
@@ -1261,6 +1264,34 @@ rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
 approvals. To let a command through from now on, add an allow rule.
 
+### Allowed commands that write a file
+
+`Bash(go test:*)` runs `go test 2>&1` and `go test > /dev/null` without a question.
+`go test > FILE` (`>>`, `>|`, `2>`, `&>`, `<>` and the files of `tee` alike)
+needs approval of the file too, as in Claude Code:
+
+| File | `manual`, `dontAsk` | `acceptEdits` |
+| --- | --- | --- |
+| in the project or an additional folder | asks | runs |
+| elsewhere | asks | asks |
+| protected: in `.git`, `.onlybash`, `.vscode`, `.husky` and the like, `.bashrc`, `.envrc`, `.npmrc`, `.mcp.json` … | asks | asks |
+| not known beforehand: `$LOG`, `*.log`, after `cd "$DIR"` or two `cd`; `cd web && go test > ../x`, as the `cd` may fail | asks | asks |
+
+In `dontAsk` "asks" means refused. The question says that the command is allowed and
+which file is not. "Don't ask again" then covers exactly that line. To allow it
+beforehand:
+
+* `Edit(build.log)` or `Edit(~/logs/**)` next to the rule for the command. It does not
+  open protected files, and a bare `Edit` counts in the project only;
+* the whole line without `*`: `Bash(go test > ~/x.log)`;
+* `Bash` alone allows every command with every file.
+
+Auto mode judges such a line as if there were no rule. Bypass mode, a
+`PreToolUse` hook that allows the call, and `sandbox.autoAllow`, where the
+sandbox limits the files, work as before. Files a program writes by itself
+(`go test -coverprofile=FILE`, `cp`, a script) are not checked: that is what the
+[command sandbox](#command-sandbox) is for.
+
 ### What path rules see in a command
 
 A `Read(path)` or `Edit(path)` rule in `deny` or `ask` applies to a `bash`
@@ -1285,8 +1316,7 @@ not see:
 * files named in an option (`--file=…`), or by a program not in the table: `python3
   read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
   `patch`;
-* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
-* the place a link leads to, when only the rule goes through the link.
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`.
 
 What a command must never reach belongs in the [command
 sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and

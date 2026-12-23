@@ -496,9 +496,10 @@ func (m model) renderQuestionSheet(width int) string {
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
 		if o.Description != "" {
-			lines := []string{truncate(shownText(o.Description), max(10, width-len(descIndent)-2))}
+			desc := shownText(o.Description)
+			lines := []string{truncate(desc, max(10, width-len(descIndent)-2))}
 			if q.Kind == core.QuestionPermission { // the rule it saves: all of it
-				lines = wrapText(shownText(o.Description), max(10, width-len(descIndent)-2))
+				lines = wrapText(desc, max(10, width-len(descIndent)-2))
 			}
 			for _, l := range lines {
 				b.WriteString(descIndent + st.dim.Render(l) + "\n")
