@@ -59,6 +59,7 @@ person's own approvals.
   `question.answered` carries `"expired": true`, which closes the dialog in every terminal.
 - `GET /v1/sessions/{id}/blocks` lists; `POST /v1/sessions/{id}/blocks/{block_id}/approve` approves
   (`{"always": true}` for the session).
+- The inventory goldens (PRD-036) gain these three routes and the setting `permissions.denyInsteadOfPrompting`.
 
 ## Limits
 
