@@ -43,7 +43,12 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `dev`/`main` and on pull requests:
+`.github/workflows/ci.yml` runs on pushes to `dev`/`main` and on pull requests.
+Three jobs run at the same time: the checks with the benchmarks and e2e tests,
+the tests with `-race` and Postgres, and the cross-compile of the release
+targets. The `Verify` job then fails unless all three succeeded; wait for that
+one before merging. The release job on `main` waits for it too. A new part goes
+into the `needs` of `verify`. Together they check:
 
 * `gofmt -l` must be empty.
 * `go vet ./...`.
