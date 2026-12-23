@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // S61-3: a BashUnsandboxed allow rule covers one simple command and nothing
 // that could hide another.
@@ -107,6 +110,15 @@ func TestLikelyDenied(t *testing.T) {
 	}
 	if !likelyDenied(exitSIGSYS, "", true) || likelyDenied(1, "could not resolve host", true) {
 		t.Error("SIGSYS counts; a name error does not when the network is on")
+	}
+	// The repository is named for a denied command only, never by its text.
+	for out, want := range map[string]bool{"Read-only file system": true, "test failed": false} {
+		r := toolResult{Data: map[string]any{"exit_code": 1, "stderr": out}}
+		noteSandbox(&Config{Sandbox: &SandboxInfo{Mode: "workspace-write", ReadOnlyRepo: "/repo"}}, &r, false, false)
+		hint, _ := r.Data["sandbox"].(map[string]any)["git"].(string)
+		if strings.Contains(hint, "/repo") != want {
+			t.Errorf("%q: hint %q", out, hint)
+		}
 	}
 	for name, c := range map[string]struct {
 		cfg     *Config

@@ -9,6 +9,7 @@ says what to do with the version it names. For every setting see
 * [How do I manage configuration without editing JSON by hand?](#config-management)
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
+* [Why are my folder's settings not used?](#folder-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
 <a id="localhost-4000"></a>
@@ -312,6 +313,17 @@ shows each file's state; approve with `/hooks` or `onlybash hooks approve`
 (`--user` for your own file). An edit to a hook or to a script it names needs
 a new approval, and a decision counts from the next turn. See
 [configuration.md](../configuration.md#hooks).
+
+<a id="folder-trust"></a>
+## Why are my folder's settings not used?
+
+The warning `you have not trusted this folder` means that the folder is not a
+git checkout, so its `.onlybash/settings.local.json` may have come with an
+archive. OnlyBash then ignores commands, MCP servers, environment variables,
+allow rules and the like in it. Run the command the warning ends with,
+`onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
+are asked again only when those settings change or the folder moves. See
+[configuration.md](../configuration.md#trusting-a-folder).
 
 ## Are all PRDs completed?
 

@@ -138,14 +138,22 @@ func TestDenyInsteadOfPrompting(t *testing.T) {
 		PermissionAsk: func(context.Context, []core.Question) (map[string]string, error) { return nil, nil },
 		Approvals:     func(context.Context, *core.Task, string, string) error { return nil },
 	}
-	applyPermissionSettings(&cfg)
+	apply := func() {
+		t.Helper()
+		p, err := taskPermissionSettings(cfg.Task)
+		if err != nil {
+			t.Fatal(err)
+		}
+		applyPermissionSettings(&cfg, p)
+	}
+	apply()
 	if cfg.NoPrompts || cfg.Ask == nil {
 		t.Fatal("on by default")
 	}
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"permissions":{"denyInsteadOfPrompting":true}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	applyPermissionSettings(&cfg)
+	apply()
 	if !cfg.NoPrompts || cfg.Ask != nil || cfg.PermissionAsk != nil || cfg.Approvals(context.Background(), cfg.Task, "bash", "x") == nil {
 		t.Fatalf("still asks: %+v", cfg.NoPrompts)
 	}

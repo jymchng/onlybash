@@ -211,6 +211,15 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		return
 	}
 
+	perms, err := taskPermissionSettings(task)
+	if err != nil {
+		e.fail(ctx, task, err)
+		e.notifySpawner(ctx, task, session, "failed", err.Error())
+		e.replyFabric(ctx, task, session, "failed", err.Error())
+		e.report(out, "", err)
+		return
+	}
+
 	ws, err := e.workspace(session)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -252,8 +261,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
 	}
-	mode := runPermissionMode(e, task, session)
-	extraDirs := taskExtraDirs(task)
+	mode := permissionModeWith(e, task, session, perms)
+	extraDirs := taskExtraDirs(task, perms)
 	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -283,6 +292,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// Memory lives in the session folder, outside it, so shell commands
 	// cannot rewrite the transcript; only the transcript tool can.
 	hold := &completionHold{}
+	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
+		slog.Warn(d.String(), "task_id", task.ID)
+	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -314,7 +326,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Spawner:           e.spawnerFor(task, session),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
-		Rules:             taskPermissionRules(task),
+		Rules:             taskPermissionRules(task, perms),
+		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		Checkpoints:       &checkpointAdapter{st: s.Store},
 		Approvals:         e.approvalGate(task),
@@ -344,9 +357,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
-	if !bare {
-		applyPermissionSettings(&cfg)
-	}
+	applyPermissionSettings(&cfg, perms)
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -1114,10 +1125,8 @@ func waitForAnswers(ctx context.Context, st store.Store, modes *runtime.Modes, i
 	}
 }
 
-// permissionRules reads the settings' permissions block for a run (read
-// each run, so an edit applies from the next turn).
-func permissionRules(task *core.Task) *runtime.PermissionRules {
-	p := taskPermissionSettings(task)
+// permissionRules are the settings' rules p, each deny rule with its file.
+func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
 	if len(p.Allow)+len(p.Ask)+len(p.Deny) == 0 {
 		return nil
 	}
@@ -1135,25 +1144,59 @@ func permissionRules(task *core.Task) *runtime.PermissionRules {
 
 // taskPermissionSettings reads the permission settings for the task's own
 // settings folder (see settingsDir; not the daemon's working directory), limited to the
-// sources in metadata setting_sources (--setting-sources).
-func taskPermissionSettings(task *core.Task) *config.PermissionSettings {
-	dir := ""
-	var sources []string
-	if task != nil {
-		dir = settingsDir(task)
-		sources = settingSources(task)
+// sources in metadata setting_sources (--setting-sources). A run reads them
+// once, when it starts, so an edit applies from the next turn. --bare
+// ignores the settings files. An error means that rules are missing, and
+// then the run may not start.
+func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error) {
+	if task == nil {
+		task = &core.Task{}
 	}
-	return config.TaskPermissions(dir, sources)
+	if task.Metadata["bare"] == "true" {
+		return &config.PermissionSettings{}, nil
+	}
+	p, err := config.ReadTaskPermissions(settingsDir(task), settingSources(task))
+	if err != nil {
+		return nil, fmt.Errorf("nothing was run, because the permission rules of a settings file cannot be read: %w. "+
+			"Correct the file, then try again; `onlybash config check` in the project's folder shows what is wrong", err)
+	}
+	return p, nil
+}
+
+// settingsWatch tells a run, once each time, that a settings file can no
+// longer be read: often it was the agent's own edit, and the next turn would
+// not start.
+func settingsWatch(task *core.Task) func() string {
+	if task.Metadata["bare"] == "true" {
+		return nil
+	}
+	dir, sources := settingsDir(task), settingSources(task)
+	var mu sync.Mutex
+	last := ""
+	return func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		err := config.CheckTaskPermissions(dir, sources)
+		if err != nil && err.Error() == last {
+			return ""
+		}
+		if err != nil { // not just being saved?
+			_, err = config.ReadTaskPermissions(dir, sources)
+		}
+		if err == nil {
+			last = ""
+			return ""
+		}
+		last = err.Error()
+		return last + ". This turn keeps the permission rules it started with, but no new turn or subagent can start until the file is correct. If you changed it, correct it now."
+	}
 }
 
 // taskPermissionRules adds a task's own rules (Claude Code's --allowedTools
 // and --disallowedTools, sent as the metadata allowed_tools and
-// disallowed_tools, one rule per line) to the settings' rules.
-func taskPermissionRules(task *core.Task) *runtime.PermissionRules {
-	var rules *runtime.PermissionRules
-	if task.Metadata["bare"] != "true" { // --bare ignores the settings files
-		rules = permissionRules(task)
-	}
+// disallowed_tools, one rule per line) to the settings' rules p.
+func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
+	rules := permissionRules(task, p)
 	lines := func(key string) []string {
 		var out []string
 		for _, l := range strings.Split(task.Metadata[key], "\n") {
@@ -1198,8 +1241,7 @@ func taskPermissionRules(task *core.Task) *runtime.PermissionRules {
 // applyPermissionSettings sets a run's default permission mode and the
 // modes settings forbid (permissions.defaultMode, disableBypassPermissionsMode,
 // disableAutoMode).
-func applyPermissionSettings(cfg *runtime.Config) {
-	p := taskPermissionSettings(cfg.Task)
+func applyPermissionSettings(cfg *runtime.Config, p *config.PermissionSettings) {
 	if m, ok := core.ParsePermissionMode(p.DefaultMode); ok && m != "" {
 		cfg.DefaultPermission = m
 	}

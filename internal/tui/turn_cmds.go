@@ -281,7 +281,7 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 			sources = append(sources, s)
 		}
 	}
-	p := config.TaskPermissions(dir, sources)
+	p, unread := config.ReadTaskPermissions(dir, sources)
 	allow, ask, deny := p.Allow, p.Ask, p.Deny
 	allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
 	deny = append(append([]string{}, deny...), m.opts.DisallowedTools...)
@@ -307,6 +307,12 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 		mode, list(allow), list(ask), list(deny))
 	for _, l := range DeadRuleLines(m.deadRules("")) {
 		text += "\n⚠ " + l
+	}
+	if unread != nil {
+		text += "\nRules are missing here, and no turn runs until this is corrected (onlybash config check): " + unread.Error()
+	}
+	for _, d := range config.UnknownSettings(dir) {
+		text += "\n" + d.String()
 	}
 	if len(m.opts.AddDirs) > 0 {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")

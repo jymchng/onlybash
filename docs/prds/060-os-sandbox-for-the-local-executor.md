@@ -167,8 +167,15 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
 - **`.git` gap.** Protecting only hooks and config, as Claude Code documents, is not enough by itself: `.git` can be renamed and
   replaced. Binding `.git` onto itself closes this (measured: "Device or resource busy"), so the limitation applies only to the
   `landlock` backend. **A second gap remains:** a command can create `.git/commondir`, which makes Git read config and hooks
-  from another folder (measured). Git run later outside the sandbox, by the person or the daemon, would use them. `protectGit:
-  "all"` closes it. Submodules and nested repositories are not protected.
+  from another folder (measured). Git run later outside the sandbox, by the person or the daemon, would use them. **A third:** a
+  command can create `.git/rebase-merge`, an unfinished rebase whose `git-rebase-todo` holds `exec` lines; the person's
+  `git rebase --continue` runs them (measured). `rebase-apply`, the older form, holds patches to apply (not tried). `protectGit: "all"` closes both. Placeholders do not:
+  an empty `commondir` stops Git, one holding `.` makes it ignore `core.worktree`, and an empty `rebase-merge` or `rebase-apply`
+  makes it report a rebase and refuse to start one. Submodules and nested repositories are not protected.
+- **Linked worktrees** have the same gaps (measured on Linux 6.18, Git 2.47). From a worktree a command can create `commondir` in
+  the main `.git`, and `rebase-merge` there, in its own folder and in the other worktrees'. Its own `commondir` is read-only, but
+  it can overwrite another worktree's, and `git status` there then runs planted config. With `extensions.worktreeConfig` on and no
+  `config.worktree` yet, it can create one, with the same effect.
 - The workspace stays writable, so a command can still plant code that someone runs later (a Makefile, a test). The sandbox
   limits a command, not trust in its output.
 - Reads are allowed by default, so secrets on disk can reach the model unless listed in `denyRead`.
@@ -254,7 +261,14 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 
 - `git init` leaves its hooks unprotected until that command ends.
 - With network on, a socket bound by a relative path is not hidden.
-- A workspace that is a subfolder of a repository cannot commit.
+- A workspace that is a subfolder of a repository cannot commit. Git creates lock files directly in `.git`, so all of it would have
+  to be writable, and a command could then create `commondir` or `rebase-merge`, which make a later Git run its code. Missing names
+  cannot be protected, and placeholders break Git. Start OnlyBash at the repository root instead. A command that seems denied there
+  says so in its result (`sandbox.git`), decided from the policy and the workspace, not from the command.
+- `allowWrite` keeps the hooks, config, `modules` and worktree pointers of a repository it names, lies in, or holds in a direct
+  subfolder read-only. Repositories deeper down are not looked for, because the policy is worked out before every command. An added
+  Each one found costs mounts: with 100 of them a command took 80 ms instead of 25 (shared 2-CPU machine). An added
+  folder (`--add-dir`) is checked for being or lying in a Git folder, not for repositories in its subfolders.
 - A command cannot signal processes an earlier command left in the background.
 - A project `env` value loaded while the sandbox was off stays in the daemon's environment: restart the daemon after turning it on.
 - Tried only on the kernel above. The CI step has not run yet; the network-on tests need Landlock ABI 6 there.

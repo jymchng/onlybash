@@ -143,6 +143,9 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// SettingsProblem, when set, is asked after each tool call and returns
+	// text for the model when a settings file has become unreadable.
+	SettingsProblem func() string
 	// Hooks are the person's approved command hooks (PRD-058); nil: none.
 	Hooks HookRunner
 	// DefaultPermission is the mode when neither the session nor the task
