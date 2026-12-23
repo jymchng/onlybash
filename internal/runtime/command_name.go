@@ -15,6 +15,8 @@ import (
 
 var assignment = lazyregexp.New(`^([A-Za-z_][A-Za-z0-9_]*\+?)=(.*)$`)
 
+var printfCount = lazyregexp.New(`%[-+ #0-9.*$'hlLjzt]*n`)
+
 var variableName = lazyregexp.New(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // plainValue is a value every shell reads as itself.
@@ -201,7 +203,21 @@ func setsByName(f []string) bool {
 		return true
 	}
 	w = strings.NewReplacer(`"`, "", "'", "", `\`, "").Replace(w)
-	return strings.HasPrefix(w, "-") && w != "--"
+	return strings.HasPrefix(w, "-") && w != "--" || countsInto(strings.Join(f[1:], " "))
+}
+
+// countsInto reports a printf whose format has %n: bash sets the variable
+// it is given to the number of characters so far, which can be PATH.
+func countsInto(args string) bool {
+	words, ok := readArguments(args)
+	if ok && len(words) > 0 && words[0].text == "--" {
+		words = words[1:]
+	}
+	if !ok || len(words) == 0 {
+		return !ok
+	}
+	format := words[0]
+	return printfCount.MatchString(strings.ReplaceAll(format.text, "%%", "")) || len(words) > 1 && format.expands
 }
 
 var (
@@ -213,7 +229,7 @@ var (
 // after it run. An approval of such a part does not make them read-only.
 func changesLookup(parts []commandPart) bool {
 	for _, p := range parts {
-		s := appendsPath.ReplaceAllString(p.text, "")
+		s := appendsPath.ReplaceAllString(joinLines(p.text), "")
 		if f := shellFields(s); definesFunction(p.text) || lookupWords.MatchString(s) || len(f) > 0 && setsByName(f) {
 			return true
 		}

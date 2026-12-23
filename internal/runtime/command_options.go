@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
@@ -19,6 +20,8 @@ type argument struct {
 	// could be options: an unquoted variable, or a glob, braces or any
 	// expansion at its start.
 	open bool
+	// many is open without the case of one whole word in double quotes.
+	many bool
 	// expands is set when a variable is part of it.
 	expands bool
 }
@@ -57,6 +60,9 @@ func readArguments(s string) (out []argument, ok bool) {
 			if i++; i == len(s) {
 				return nil, false
 			}
+			if s[i] == '\n' {
+				continue
+			}
 			w.text, started, quoted = w.text+s[i:i+1], true, true
 		case c == '\'' || c == '$' && i+1 < len(s) && s[i+1] == '\'':
 			ansi := c == '$'
@@ -83,6 +89,9 @@ func readArguments(s string) (out []argument, ok bool) {
 				switch {
 				case s[i] == '\\' && i+1 < len(s) && strings.IndexByte("$`\"\\", s[i+1]) >= 0:
 					i++
+				case s[i] == '\\' && i+1 < len(s) && s[i+1] == '\n':
+					i++
+					continue
 				case s[i] == '$':
 					w.expands = true
 					w.open = w.open || empty && w.text == ""
@@ -94,16 +103,45 @@ func readArguments(s string) (out []argument, ok bool) {
 			}
 		default:
 			if c == '$' {
-				w.open, w.expands = true, true
+				w.expands = true
+				// $? and $# are a number, never more words or an option.
+				w.many = w.many || i+1 == len(s) || s[i+1] != '?' && s[i+1] != '#'
 			}
 			if w.text == "" && strings.IndexByte("*?[{", c) >= 0 {
-				w.open = true
+				w.many = true
 			}
+			w.open = w.open || w.many
 			w.text, started = w.text+s[i:i+1], true
 		}
 	}
 	end()
 	return out, true
+}
+
+// joinLines leaves out a backslash and the newline behind it, as the shell
+// does outside single quotes.
+func joinLines(s string) string {
+	if !strings.Contains(s, "\\\n") {
+		return s
+	}
+	var b strings.Builder
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\\' && quote != '\'' && i+1 < len(s):
+			i++
+			if s[i] != '\n' {
+				b.WriteString(s[i-1 : i+1])
+			}
+			continue
+		case quote != 0 && c == quote:
+			quote = 0
+		case quote == 0 && (c == '\'' || c == '"'):
+			quote = c
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // options are the harmless options of a program.
@@ -204,7 +242,7 @@ func wordSet(words string) map[string]bool {
 }
 
 const harmlessPrograms = " ls cat head tail wc grep pwd echo printf which whereis type stat du df cut tr diff cmp basename dirname" +
-	" realpath readlink whoami id uname printenv true false test [ jq column nl od hexdump md5sum sha256sum sha1sum ps free uptime "
+	" realpath readlink whoami id uname printenv true false jq column nl od hexdump md5sum sha256sum sha1sum ps free uptime "
 
 const (
 	digits  = "0123456789"
@@ -342,7 +380,7 @@ func optionsOf(program string) (o options, ok bool) {
 
 var (
 	xxdNumber = lazyregexp.New(`^-([cglso])([+-]?(0x)?[0-9a-fA-F]+)$`)
-	awkRuns   = lazyregexp.New(`system\s*\(|/inet|@\s*(load|include|namespace)|@\s*[A-Za-z_][A-Za-z0-9_:]*\s*\(`)
+	awkRuns   = lazyregexp.New(`system[\s\\]*\(|/inet|@[\s\\]*(load|include|namespace)|@[\s\\]*[A-Za-z_][A-Za-z0-9_:]*[\s\\]*\(`)
 	goSetting = lazyregexp.New(`^[A-Z][A-Z0-9_]*$`)
 )
 
@@ -353,6 +391,10 @@ func readOnlyArguments(program string, args []argument) bool {
 		return true
 	}
 	switch program {
+	case "test":
+		return readOnlyTest(args)
+	case "[":
+		return len(args) > 0 && args[len(args)-1].text == "]" && readOnlyTest(args[:len(args)-1])
 	case "env":
 		return len(args) == 0 // env CMD runs CMD
 	case "git", "go":
@@ -397,7 +439,7 @@ func readOnlyArguments(program string, args []argument) bool {
 		}
 	case "awk":
 		for _, w := range args {
-			if w.expands || awkRuns.MatchString(w.text) {
+			if w.expands || awkRuns.MatchString(w.text) || strings.Contains(strings.ReplaceAll(w.text, "||", ""), "|") {
 				return false
 			}
 		}
@@ -424,6 +466,40 @@ func readOnlyArguments(program string, args []argument) bool {
 		}
 	}
 	return true
+}
+
+const (
+	testsOne = " -a -b -c -d -e -f -g -h -k -n -o -p -r -s -t -u -w -x -z -G -L -N -O -S "
+	testsTwo = " = == != < > -eq -ne -lt -le -gt -ge -nt -ot -ef "
+)
+
+// readOnlyTest reports whether test has no -v, which in bash runs what is in
+// the subscript of the name behind it: test -v 'a[$(./x)]'. A variable may
+// be -v unless its place says that it is only compared.
+func readOnlyTest(args []argument) bool {
+	expands := false
+	for _, a := range args {
+		if a.many || strings.Contains(a.text, "$(") || strings.Contains(a.text, "`") {
+			return false
+		}
+		expands = expands || a.expands
+	}
+	is := func(i int, words string) bool {
+		return !args[i].expands && strings.Contains(words, " "+args[i].text+" ")
+	}
+	if len(args) == 3 && is(1, testsTwo) {
+		return true
+	}
+	if len(args) > 1 && is(0, " ! ") {
+		return readOnlyTest(args[1:])
+	}
+	if !expands {
+		return !slices.ContainsFunc(args, func(a argument) bool {
+			// A file called -v makes -v of -?.
+			return a.text == "-v" || a.text == "-R" || strings.HasPrefix(a.text, "-") && strings.ContainsAny(a.text, "*?[{")
+		})
+	}
+	return len(args) < 2 || len(args) == 2 && is(0, testsOne)
 }
 
 // readsGitConfig wants the word that says to read before any name: git
@@ -453,12 +529,15 @@ func readsGitConfig(args []argument) bool {
 // readOnlySed reports whether a sed script has only commands that change the
 // text on its way: not e, w or s///e and s///w, nor what is not understood.
 func readOnlySed(s string) bool {
-	// until reads to the next delimiter. A bracket left open could hold it.
+	// until reads to the next delimiter. A bracket left open could hold it,
+	// and a newline ends what sed reads there.
 	until := func(delim byte) bool {
 		for i := 0; i < len(s); i++ {
 			switch s[i] {
 			case '\\':
 				i++
+			case '\n':
+				return false
 			case delim:
 				part := s[:i]
 				s = s[i+1:]
@@ -468,6 +547,7 @@ func readOnlySed(s string) bool {
 		return false
 	}
 	for depth := 0; ; {
+		s = strings.TrimLeft(s, " \t\n;") // commands end there
 		// addresses: 1,5 $ /a/ \,a, 0~3 +2 !
 		for s != "" && strings.IndexByte(" \t0123456789,$~+!/\\", s[0]) >= 0 {
 			c := s[0]
@@ -477,6 +557,9 @@ func readOnlySed(s string) bool {
 					return false
 				}
 				c, s = s[0], s[1:]
+				if c == '\n' || c >= 0x80 {
+					return false
+				}
 			} else if c != '/' {
 				continue
 			}
@@ -497,13 +580,16 @@ func readOnlySed(s string) bool {
 		case '}':
 			depth--
 		case '#', 'a', 'i', 'c', 'r', 'R':
-			return true // the rest is text or a file to read
+			// Text or a file to read, to the end of the line. Text that goes
+			// on after a backslash is looked at as if it were commands.
+			_, s, _ = strings.Cut(s, "\n")
+			continue
 		case ':', 'b', 't', 'T':
 			s = strings.TrimLeft(strings.TrimLeft(strings.TrimLeft(s, " \t"), letters+digits), " \t")
 		case 'p', 'd', 'D', 'g', 'G', 'h', 'H', 'n', 'N', 'x', '=', 'l', 'q', 'Q', 'F', 'z':
 			s = strings.TrimLeft(s, " \t"+digits)
 		case 's', 'y':
-			if s == "" || s[0] == '\\' || s[0] >= 0x80 {
+			if s == "" || s[0] == '\\' || s[0] == '\n' || s[0] >= 0x80 {
 				return false
 			}
 			delim := s[0]
@@ -518,7 +604,7 @@ func readOnlySed(s string) bool {
 		default:
 			return false
 		}
-		if s != "" && s[0] != '}' {
+		if s = strings.TrimLeft(s, " \t"); s != "" && strings.IndexByte("};\n#", s[0]) < 0 {
 			return false
 		}
 	}

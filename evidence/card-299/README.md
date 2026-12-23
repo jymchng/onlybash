@@ -29,3 +29,7 @@ manual, accept edits and plan after:
 | 05 before | `git config … && git status` runs in plan mode; `MADE` is in the list |
 | 06 after | that line and the `sed` line refused in plan mode |
 | 07 after | `go vet -vettool` was declined, then the ordinary line runs unasked |
+| 08 after, bash as the shell | `sed -n '1p;3p' f && [ -f f ] && echo yes` runs unasked |
+| 09, 10 (60) after, bash as the shell | `test -v 'a[$''(touch MADE)]'` asks; `MADE` was not made |
+
+08 to 10 are from the commit that added these two cases.

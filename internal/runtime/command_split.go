@@ -2,6 +2,9 @@ package runtime
 
 import "strings"
 
+// blanks are what a shell skips between words; a no-break space is not.
+const blanks = " \t\n"
+
 // commandPart is one command of a shell line.
 type commandPart struct {
 	text string
@@ -35,7 +38,7 @@ func splitQuoted(cmd string) (parts []commandPart, ok bool) {
 	var quote byte // 0, ' or "
 	start, subst := 0, false
 	end := func(i int) {
-		if s := strings.TrimSpace(cmd[start:i]); s != "" {
+		if s := strings.Trim(cmd[start:i], blanks); s != "" {
 			parts = append(parts, commandPart{text: s, subst: subst})
 		}
 		start, subst = i+1, false

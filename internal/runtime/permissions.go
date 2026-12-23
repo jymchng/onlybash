@@ -485,7 +485,7 @@ func commandSegments(cmd string) []string {
 	var out []string
 	start := 0
 	add := func(end int) {
-		if s := strings.TrimSpace(cmd[start:end]); s != "" {
+		if s := strings.Trim(cmd[start:end], blanks); s != "" {
 			out = append(out, s)
 		}
 		start = end + 1
@@ -516,12 +516,12 @@ var readOnlyPrograms = map[string]bool{
 // known read-only program from outside the project (root), nothing is
 // redirected into a file, and no argument makes it do more (command_options.go).
 func readOnlyCommand(cmd, root string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) == 0 {
+	parts := splitCommand(cmd) // ; and | in quotes are text
+	if len(parts) == 0 || changesVariable(cmd) {
 		return false
 	}
-	for _, s := range segs {
-		if !readOnlySegment(s, root) {
+	for _, p := range parts {
+		if p.subst || !readOnlySegment(joinLines(p.text), root) {
 			return false
 		}
 	}

@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mrun: sed -n '1p;3p' f && [ -f f ] && echo yes [49m
+
+[38;5;205m● [39mBash[38;5;241m(sed -n '1p;3p' f && [ -f f ] && echo yes)[39m
+  [38;5;241m⎿ [39m [38;5;241ma[39m
+     [38;5;241mc[39m
+     [38;5;241myes[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":95,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"a\nc\nyes
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: test -v 'a[$''(touch MADE)]' [49m
+
+[38;5;205m● [39mBash[38;5;241m(test -v 'a[$''(touch MADE)]')[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  test -v 'a[$''(touch MADE)]'
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes[39m
+    [38;5;241m2. [39mYes, and don't ask again for `test` commands this session
+    [38;5;241m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241m↑/↓ to navigate · enter to submit · esc to cancel[39m
+
