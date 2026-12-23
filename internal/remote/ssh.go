@@ -101,8 +101,8 @@ func ValidateSSH(target string, options []string) error {
 }
 
 // ErrSSHOnWindows says why SSH hosts do not work from Windows, and what does.
-var ErrSSHOnWindows = errors.New("hosts reached over ssh do not work from Windows: its ssh cannot share a connection (ControlMaster) " +
-	"or forward to a Unix socket, and OnlyBash needs both; use a host with a url instead: onlybash remote add <name> --url https://…")
+var ErrSSHOnWindows = errors.New("hosts reached over ssh do not work from Windows: its ssh cannot share a connection (ControlMaster), " +
+	"which OnlyBash needs; use a host with a url instead: onlybash remote add <name> --url https://…")
 
 // SSHSupported is nil when SSH hosts work from goos.
 func SSHSupported(goos string) error {

@@ -532,7 +532,7 @@ onlybash remote test gpu
 ```
 
 **Not from Windows.** Windows' `ssh` lacks the shared connections
-(`ControlMaster`) and Unix-socket forwarding this needs. There,
+(`ControlMaster`) this needs. There,
 `onlybash remote test` and every use of an SSH host stop with that reason
 before `ssh` is started, and `remote add --ssh` saves the host with a
 warning. Use a host with a `url` instead. Linux and macOS are not affected.
