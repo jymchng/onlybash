@@ -28,6 +28,32 @@ func TestLiveTailUnderRunningRow(t *testing.T) {
 	}
 }
 
+// Card #129: a last tool.output right before tool.end leaves the same
+// transcript as none.
+func TestLastOutputLeavesNoTrace(t *testing.T) {
+	body := func(last bool) string {
+		m := newModel(plainOpts())
+		m.running = true
+		events := []*core.Event{{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "command": "make", "arguments": `{"command":"make"}`}}}
+		if last {
+			events = append(events, &core.Event{Type: "tool.output", Data: map[string]any{"tool_call_id": "c1", "tail": "compiling\nundefined: x"}})
+		}
+		events = append(events, &core.Event{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "Error: exit 2", "stderr": []any{"undefined: x"}}})
+		for _, ev := range events {
+			next, _ := m.handleEvent(ev)
+			m = next.(model)
+		}
+		if len(m.liveTails) != 0 {
+			t.Fatalf("live tails kept: %v", m.liveTails)
+		}
+		m.running = false
+		return stripANSI(m.conversationBody())
+	}
+	if with, without := body(true), body(false); with != without {
+		t.Fatalf("with a last output:\n%s\nwithout:\n%s", with, without)
+	}
+}
+
 // S48-6: offset reads are appended to the page; a gap is marked; an older
 // server's full read replaces it.
 func TestMergeShellOutput(t *testing.T) {
