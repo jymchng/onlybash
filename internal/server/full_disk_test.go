@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -158,8 +159,27 @@ func TestTwoTurnsAtOnceOutliveAFullDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The turns are in the order of their prompts' times. A computer whose
+	// clock was set back between the two gives the second the earlier one.
+	var file struct {
+		Entries []struct {
+			Content   string
+			Timestamp time.Time
+		}
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		t.Fatal(err)
+	}
+	stamp := map[string]time.Time{}
+	for _, e := range file.Entries {
+		stamp[e.Content] = e.Timestamp
+	}
+	wants := []string{"zero prompt", "first prompt", "first answer", "second prompt", "second answer"}
+	if stamp["second prompt"].Before(stamp["first prompt"]) {
+		wants = []string{"zero prompt", "second prompt", "second answer", "first prompt", "first answer"}
+	}
 	at := -1
-	for _, want := range []string{"zero prompt", "first prompt", "first answer", "second prompt", "second answer"} {
+	for _, want := range wants {
 		i := strings.Index(string(b), want)
 		if i <= at || strings.Count(string(b), want) != 1 {
 			t.Fatalf("%s missing, twice or out of order in:\n%s", want, b)

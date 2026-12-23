@@ -73,7 +73,7 @@ func TestChangelogPanel(t *testing.T) {
 			m.info.log.sel = sel
 			view("❯ " + m.info.log.all[sel].Version)
 			raw := stripANSI(m.renderInfoSheet(m.width))
-			shown := len(regexp.MustCompile(`(?m)^ +(❯ )?\d+\.\d+\.\d+ `).FindAllString(raw, -1))
+			shown := len(regexp.MustCompile(`(?m)^ +(❯ )?(Unreleased|\d+\.\d+\.\d+) `).FindAllString(raw, -1))
 			if sel > 0 && !strings.Contains(raw, m.info.log.all[0].Version) {
 				shown = sel + 1 // scrolled: the cursor's row is the last one
 			}
