@@ -20,6 +20,20 @@ func (m *model) execCommand(name string) tea.Cmd { return m.execCommandArgs(name
 // execCommandArgs runs a slash command with the text typed after its name.
 func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	switch name {
+	case "/continue":
+		name = "/resume"
+	case "/checkpoint", "/undo":
+		name = "/rewind"
+	case "/fork":
+		name = "/branch"
+	case "/bg":
+		name = "/background"
+	}
+	return m.waitFor(name, args, m.runCommand(name, args))
+}
+
+func (m *model) runCommand(name, args string) tea.Cmd {
+	switch name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
 		return nil
@@ -61,6 +75,8 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/plugin", "/plugins":
 		return m.pluginCommand(args)
 	case "/skills":
+		m.skillsPanel = &skillsSheet{loading: true}
+		m.menuOpen, m.mentionOpen = false, false
 		return m.loadSkills(true)
 	case "/clear":
 		m.history = m.history[:0]
@@ -74,7 +90,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.renameCommand(args)
 	case "/export":
 		return m.exportCommand(args)
-	case "/background", "/bg":
+	case "/background":
 		return m.backgroundCommand()
 	case "/effort":
 		m.effortCommand(args)
@@ -119,11 +135,11 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/theme":
 		m.themeCommand(args)
 		return nil
-	case "/rewind", "/checkpoint", "/undo":
+	case "/rewind":
 		return m.rewindCommand(args)
-	case "/resume", "/continue":
+	case "/resume":
 		return m.resumeCommand(args)
-	case "/branch", "/fork":
+	case "/branch":
 		return m.branchCommand(args)
 	case "/diff":
 		m.diffCommand()
@@ -162,6 +178,13 @@ func (m *model) listCommand(label string, fetch func(context.Context) (string, e
 		}
 		return commandResultMsg{label: label, text: text}
 	}
+}
+
+// commandFailed says what did not happen, before errText's reason.
+var commandFailed = map[string]string{
+	"compact":    "Could not compact the conversation. ",
+	"rename":     "The new name is not saved. ",
+	"background": "Could not move the session to the background. ",
 }
 
 // commandResultMsg carries the outcome of a slash command fetch.
@@ -226,7 +249,7 @@ func (m *model) autocompactCommand(args string) {
 		}
 	}
 	if err != nil {
-		m.history = append(m.history, m.errorLine(err.Error()))
+		m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/autocompact "+args)))
 		return
 	}
 	state := "off"

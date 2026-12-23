@@ -112,7 +112,7 @@ type skillsReloadedMsg struct {
 // applySkillsReloaded records /reload-skills' fetch and reports it.
 func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	if msg.err != nil {
-		m.sessionReply("/reload-skills", "skills: "+msg.err.Error(), true)
+		m.sessionReply("/reload-skills", m.errText(msg.err, "/reload-skills"), true)
 		return
 	}
 	m.applySkills(skillsLoadedMsg{list: msg.list})

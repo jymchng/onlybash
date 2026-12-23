@@ -28,6 +28,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type skillsSheet struct {
@@ -38,6 +39,8 @@ type skillsSheet struct {
 	searching bool
 	byTokens  bool
 	problems  []string
+	loading   bool
+	err       string // why the skills could not be read
 }
 
 func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
@@ -93,6 +96,10 @@ func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	switch key {
 	case "esc", "ctrl+c", "q":
+		if s.loading || s.err != "" {
+			m.skillsPanel = nil // nothing was shown, so nothing changed
+			return nil
+		}
 		return m.closeSkillsSheet()
 	case "up", "k":
 		if s.cursor > 0 {
@@ -134,7 +141,7 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 		return nil
 	default:
 		if err := config.SetSkillOverrides(projectDir(m.opts), changes); err != nil {
-			m.history = append(m.history, m.errorLine("skills: "+err.Error()))
+			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/skills")))
 			return nil
 		}
 		where := "in this project"
@@ -162,6 +169,14 @@ func (m model) renderSkillsSheet(width int) string {
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	b.WriteString("  " + st.bold.Render("Skills") + "\n")
+	if s.loading || s.err != "" {
+		if s.loading {
+			b.WriteString("  " + st.dim.Render("Loading…") + "\n\n  " + st.dim.Render("esc to close") + "\n")
+		} else {
+			b.WriteString(errorRows(st, s.err, width) + "\n  " + st.dim.Render(retryHint) + "\n")
+		}
+		return b.String()
+	}
 	count := plural(len(s.all), "skill", "skills")
 	if s.query != "" {
 		count = fmt.Sprintf("%d of %s", len(vis), count)
@@ -216,7 +231,9 @@ func (m model) renderSkillsSheet(width int) string {
 		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	for _, p := range s.problems {
-		b.WriteString("  " + st.yellow.Render(truncate("⚠ "+p, max(10, width-4))) + "\n")
+		for _, l := range wrapText("⚠ "+termtext.Printable(p), max(20, width-4)) {
+			b.WriteString("  " + st.yellow.Render(l) + "\n")
+		}
 	}
 	hint := "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
 	if s.searching {

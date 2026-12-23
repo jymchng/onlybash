@@ -340,7 +340,7 @@ func (m *model) editPermission(args string) {
 	changed, err := config.EditPermissionRule(path, verb, rule, verb != "remove")
 	switch {
 	case err != nil:
-		m.sessionReply(command, err.Error(), true)
+		m.sessionReply(command, "Not saved. "+m.errText(err, command), true)
 	case verb == "remove" && !changed:
 		m.sessionReply(command, fmt.Sprintf("%s is not in %s.", rule, where), true)
 	case verb == "remove":

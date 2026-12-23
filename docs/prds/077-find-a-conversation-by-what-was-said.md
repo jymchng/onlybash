@@ -108,7 +108,7 @@ search; otherwise it closes the picker. Ctrl+c always closes.
 | damaged file | `2 conversations could not be read.` |
 | not on this server | `3 conversations have no messages on this server.` |
 | older server | `This server is too old to search messages: only titles and newest prompts were searched.` |
-| failed | `The search failed: <reason>` |
+| failed | `The search failed. <reason and what to do>`; `ctrl+r` searches again |
 
 On a narrow terminal the session ID, then the age, leave the row first; every
 line is cut to the width.

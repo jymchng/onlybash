@@ -102,6 +102,8 @@ type model struct {
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
+	// waiting is the command whose answer is awaited (waiting.go).
+	waiting *waitState
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -615,9 +617,24 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 
+	case waitShowMsg:
+		msg.w.shown = true
+		return m, nil
+	case waitedMsg:
+		if msg.w.left {
+			return m, nil
+		}
+		if m.waiting == msg.w {
+			m.waiting = nil
+		}
+		if b, ok := msg.msg.(tea.BatchMsg); ok {
+			return m, tea.Batch(b...)
+		}
+		return m.update(msg.msg)
+
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
-			m.memoryPanel.problem = msg.err.Error()
+			m.memoryPanel.problem = m.errText(msg.err, "")
 		} else if m.memoryPanel != nil && msg.path != "" {
 			m.memoryPanel = nil
 			m.history = append(m.history, m.styles.dim.Render("  Opened "+stripANSI(msg.path))+"\n\n")
@@ -647,6 +664,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay != nil {
 			return m, m.handleHubKey(msg)
+		}
+		if key == "ctrl+r" {
+			if cmd, ok := m.retryPanel(); ok {
+				return m, cmd
+			}
 		}
 		if m.picker != nil {
 			return m, m.handlePickerKey(msg)
@@ -877,6 +899,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.showHelp {
 				m.showHelp = false
+				return m, nil
+			}
+			if m.leaveWait() {
 				return m, nil
 			}
 			// Viewing an agent: esc stops it while it works, otherwise
@@ -1159,7 +1184,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case questionAnsweredMsg:
 		if msg.err != nil {
-			m.history = append(m.history, m.errorLine("answer: "+msg.err.Error()))
+			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
 		}
 		return m, nil
 
@@ -1251,7 +1276,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
-		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled() || m.view.err != nil) {
 			cmds = append(cmds, m.loadView())
 		}
 		return m, tea.Batch(cmds...)
@@ -1353,7 +1378,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
 			cmds = append(cmds, m.loadHub(true))
 		}
-		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled() || m.view.err != nil) {
 			cmds = append(cmds, m.loadView())
 		}
 		return m, tea.Batch(cmds...)
@@ -1458,7 +1483,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case modelSetMsg:
 		if msg.err != nil {
 			if m.picker != nil {
-				m.picker.status = "Could not switch: " + msg.err.Error()
+				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
 			}
 			return m, nil
 		}
@@ -1585,12 +1610,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case permissionFailMsg:
-		m.history = append(m.history, m.errorLine("could not change permission mode: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("Could not change the permission mode. "+m.errText(msg.err, "")))
 		return m, nil
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
-		m.history = append(m.history, m.errorLine("could not stop the turn on the server: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("The turn may still run: it could not be stopped. "+m.errText(msg.err, "")))
 		return m, nil
 	case compactDoneMsg:
 		m.addSessionCost(msg.res.CostUSD)
@@ -1646,7 +1671,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sideAnswerMsg:
 		text, failed := msg.text, msg.err != nil
 		if failed {
-			text = msg.err.Error()
+			text = m.errText(msg.err, msg.command)
 		}
 		n := len(m.history)
 		m.sessionReply(msg.command, text, failed)
@@ -1714,7 +1739,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {
-			m.sessionReply(msg.command, msg.err.Error(), true)
+			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 			return m, nil
 		}
 		m.sessionID, m.opts.SessionTitle = msg.id, msg.title
@@ -1733,7 +1758,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.maybeLoadEarlier()
 	case branchedMsg:
 		if msg.err != nil {
-			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
+			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
 		m.sessionID, m.opts.SessionTitle = msg.to, msg.title
@@ -1749,7 +1774,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if msg.err != nil {
-			m.history = append(m.history, m.errorLine(msg.err.Error()))
+			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
@@ -1778,7 +1803,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.running = false
 		m.notify.turnEnd = turnFailed
 		m.err = msg.err
-		m.history = append(m.history, m.errorLine(msg.err.Error()))
+		m.history = append(m.history, m.errorLine(m.errText(msg.err, "")))
 		m.pauseGoalAfterFailure(msg.err.Error())
 		return m, nil
 	}
@@ -2586,7 +2611,7 @@ func (m model) layout() (string, []footerSpan) {
 					overhead += strings.Count(live, "\n")
 				}
 				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" || m.others > 0 {
+				if m.stashedDraft != nil || m.notice() != "" || m.goalIndicator() != "" || m.others > 0 {
 					overhead++ // the notes line above the prompt
 				}
 				overhead += len(m.stoppedNote(width))
@@ -2620,8 +2645,8 @@ func (m model) layout() (string, []footerSpan) {
 		if m.stashedDraft != nil {
 			notes = append(notes, m.styles.dim.Render("draft stashed"))
 		}
-		if time.Now().Before(m.toastUntil) && m.toast != "" {
-			notes = append(notes, m.styles.dim.Render(m.toast))
+		if n := m.notice(); n != "" {
+			notes = append(notes, m.styles.dim.Render(n))
 		}
 		if g := m.goalIndicator(); g != "" {
 			notes = append(notes, m.styles.goal.Render(g))

@@ -220,6 +220,12 @@ func (m *model) goalViewNote(line string) {
 	m.viewNotes = append(m.viewNotes, line)
 }
 
+// viewNoteText is those lines as drawn, errors written out.
+func (m model) viewNoteText() string {
+	s, _ := m.expandErrors(strings.Join(m.viewNotes, ""))
+	return s
+}
+
 // viewGoalCommand runs /goal clear or /goal <condition> while a session is
 // viewed: the goal is that session's, not main's.
 func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd {
@@ -322,7 +328,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 		return nil
 	case msg.err != nil:
 		g.paused = true
-		m.goalViewNote(m.errorLine("goal check: " + msg.err.Error()))
+		m.goalViewNote(m.errorLine("The goal is paused: it could not be checked. " + m.errText(msg.err, "send a message.")))
 		return nil
 	}
 	g.tokens += msg.res.Tokens

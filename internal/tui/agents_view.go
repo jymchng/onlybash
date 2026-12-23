@@ -157,7 +157,7 @@ func (m model) agentViewSpaced(width int) string {
 	}
 	rv := v.replay.view(m)
 	hist, _ := rv.cachedHistoryBody()
-	tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+	tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + m.viewNoteText()
 	return spaceJoin(spaceJoin(m.agentViewOrigin(*e), hist), spaceBlocks(tail))
 }
 
@@ -180,7 +180,7 @@ func (m model) agentViewLines() (lines []string, ok bool) {
 		if len(flat) == 1 {
 			hist = "" // only the origin line
 		}
-		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + m.viewNoteText()
 		return spaceJoin(end, spaceBlocks(tail))
 	}), true
 }
@@ -214,14 +214,15 @@ func (m model) agentViewBody(width int) string {
 		// Prompts posted to the child's turn and not yet read draw under it,
 		// exactly as main draws its queue.
 		b.WriteString(m.renderAgentPending())
-		b.WriteString(strings.Join(m.viewNotes, ""))
+		b.WriteString(m.viewNoteText())
 		return b.String()
 	}
 	switch {
 	case v == nil || (v.loading && len(v.entries) == 0 && v.err == nil):
 		b.WriteString(st.dim.Render("  Loading transcript…") + "\n")
 	case v.err != nil && len(v.entries) == 0:
-		b.WriteString(st.red.Render("✗ "+v.err.Error()) + "\n")
+		b.WriteString(errorRows(st, "✗ Could not read this conversation. "+m.errText(v.err, ""), width) +
+			st.dim.Render("  It is read again until it works · esc to leave") + "\n")
 	}
 	if v != nil {
 		b.WriteString(v.transcriptBody(m.opts, st, width))
@@ -245,7 +246,7 @@ func (m model) agentViewBody(width int) string {
 	} else if e.State == core.TaskCancelled {
 		b.WriteString("\n" + st.yellow.Render("■ Stopped") + "\n")
 	}
-	b.WriteString(strings.Join(m.viewNotes, ""))
+	b.WriteString(m.viewNoteText())
 	return b.String()
 }
 

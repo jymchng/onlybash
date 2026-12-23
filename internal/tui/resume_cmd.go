@@ -151,13 +151,13 @@ func agoLabel(t time.Time) string {
 func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
 	switch {
 	case msg.err != nil:
-		m.sessionReply(msg.command, msg.err.Error(), true)
+		m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 	case len(msg.rows) == 0:
 		m.sessionReply(msg.command, "No other conversations in this project.", false)
 	case m.running:
 		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
 	default:
-		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles), false
+		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles, m.errText), false
 		return m.resumePanel.SetQuery(safeLine(msg.query))
 	}
 	return nil
@@ -173,7 +173,7 @@ func (m *model) updateResumePicker(msg tea.Msg) tea.Cmd {
 	switch action {
 	case ResumeChosen:
 		m.resumePanel = nil
-		return m.resumeCommand(p.Selected())
+		return m.execCommandArgs("/resume", p.Selected()) // esc leaves it while it loads
 	case ResumeClosed:
 		m.resumePanel = nil
 	}
