@@ -9,10 +9,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"runtime"
 	"strings"
-	"syscall"
 	"text/tabwriter"
 	"time"
 
@@ -251,37 +249,47 @@ func openBrowser(u string) error {
 // line from piped stdin.
 func readSecret(prompt string, stdout io.Writer) (string, error) {
 	if fd := os.Stdin.Fd(); term.IsTerminal(fd) {
-		old, err := term.GetState(fd)
+		// Raw before the prompt: a key pasted at once is not shown either.
+		old, err := term.MakeRaw(fd)
 		if err != nil {
-			return "", err
+			return "", err // rather than show the key
 		}
-		// ctrl+c ends the program: the terminal must show input again first.
-		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-		done := make(chan struct{})
-		defer func() { signal.Stop(sig); close(done) }()
-		go func() {
-			select {
-			case <-sig:
-				_ = term.Restore(fd, old)
-				fmt.Fprintln(stdout)
-				os.Exit(130)
-			case <-done:
-			}
-		}()
 		fmt.Fprint(stdout, prompt)
-		line, err := term.ReadPassword(fd)
+		secret, err := readHidden(os.Stdin)
+		_ = term.Restore(fd, old)
 		fmt.Fprintln(stdout)
-		if err != nil && err != io.EOF {
-			return "", err
-		}
-		return strings.TrimSpace(string(line)), nil
+		return secret, err
 	}
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && err != io.EOF {
 		return "", err
 	}
 	return strings.TrimSpace(line), nil
+}
+
+// readHidden reads one line from a terminal in raw mode, where the keys that
+// edit or cancel arrive as characters.
+func readHidden(r io.Reader) (string, error) {
+	in := bufio.NewReader(r)
+	var line []rune
+	for {
+		c, _, err := in.ReadRune()
+		if err != nil && err != io.EOF {
+			return "", err
+		}
+		switch {
+		case err == io.EOF, c == '\r', c == '\n', c == 4: // ctrl+d
+			return strings.TrimSpace(string(line)), nil
+		case c == 3: // ctrl+c
+			return "", errors.New("cancelled, nothing was stored")
+		case c == 8, c == 127:
+			line = line[:max(0, len(line)-1)]
+		case c == 21: // ctrl+u
+			line = nil
+		case c >= ' ':
+			line = append(line, c)
+		}
+	}
 }
 
 func authStatus(stdout, stderr io.Writer) int {

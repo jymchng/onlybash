@@ -107,3 +107,21 @@ func TestDoctorTestsTheKeyAndTheModel(t *testing.T) {
 		})
 	}
 }
+
+// The key question runs in raw mode, so nothing typed is shown; the editing
+// keys work all the same.
+func TestReadHidden(t *testing.T) {
+	for in, want := range map[string]string{
+		"sk-1\r":                "sk-1",
+		"sk-12\x7f\r":           "sk-1",
+		"wrong\x15 sk-1 \nmore": "sk-1",
+		"\x7f\r":                "",
+	} {
+		if got, err := readHidden(strings.NewReader(in)); err != nil || got != want {
+			t.Errorf("%q: %q, %v", in, got, err)
+		}
+	}
+	if _, err := readHidden(strings.NewReader("sk-\x03")); err == nil {
+		t.Error("ctrl+c stored a key")
+	}
+}
