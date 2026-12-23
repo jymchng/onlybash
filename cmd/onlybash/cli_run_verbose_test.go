@@ -98,7 +98,7 @@ func TestVerboseShowsLastLines(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, url, _ := goalFlowServer(t, model.NewScript(
-				model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("bash", map[string]any{"command": "echo compiling; echo 'main.go:3: undefined: x' >&2; exit 2"})}},
+				model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("bash", map[string]any{"command": "exec 2>&1; echo compiling; echo 'main.go:3: undefined: x' >&2; exit 2"})}},
 				model.ScriptStep{Text: "the answer"},
 			))
 			var out, errOut bytes.Buffer
