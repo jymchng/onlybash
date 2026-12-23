@@ -3,20 +3,20 @@ package runtime
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	goruntime "runtime"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	hostshell "github.com/jymchng/onlybash/internal/shell"
 )
 
 // This file decides whether a command's name leads to the program it is known
 // as (card #266): a script of the project called ls is not ls.
 
-var assignment = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*\+?)=(.*)$`)
+var assignment = lazyregexp.New(`^([A-Za-z_][A-Za-z0-9_]*\+?)=(.*)$`)
 
 // plainValue is a value every shell reads as itself.
-var plainValue = regexp.MustCompile(`^[A-Za-z0-9_.,:/@%+-]*$`)
+var plainValue = lazyregexp.New(`^[A-Za-z0-9_.,:/@%+-]*$`)
 
 // safeVariables change how a command shows things, or what go builds for, but
 // not which programs run. Any other variable may, as in Claude Code.
@@ -181,8 +181,8 @@ func setsByName(f []string) bool {
 }
 
 var (
-	lookupWords = regexp.MustCompile(`^(alias|hash|enable)\b|^(export|declare|typeset|readonly|local|read|unset)\b.*\b(PATH|LD_\w+|DYLD_\w+|IFS|BASH_ENV|ENV|HOME|XDG_CONFIG_HOME|GIT_\w+|\w*PAGER|LESS\w*|GO\w+)\b`)
-	appendsPath = regexp.MustCompile(`\bPATH="?\$(PATH|\{PATH\}):`)
+	lookupWords = lazyregexp.New(`^(alias|hash|enable)\b|^(export|declare|typeset|readonly|local|read|unset)\b.*\b(PATH|LD_\w+|DYLD_\w+|IFS|BASH_ENV|ENV|HOME|XDG_CONFIG_HOME|GIT_\w+|\w*PAGER|LESS\w*|GO\w+)\b`)
+	appendsPath = lazyregexp.New(`\bPATH="?\$(PATH|\{PATH\}):`)
 )
 
 // changesLookup reports whether a part of a line can change what the names
