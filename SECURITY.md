@@ -43,6 +43,39 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
 
+### What holds in every run
+
+With `--bare`, with any `--setting-sources`, in subagents and in schedules, the
+managed permission rules, mode limits, sandbox and switches apply. Hooks do not
+run with `--bare`, managed ones included: a hook is a guardrail, not a limit, so
+put what must always hold in the managed `deny` rules. Every run goes through a
+server that applies them; the command line has no way to run a task without one.
+
+### Settings that cannot be read
+
+What each reader of the settings does when a file has a syntax error or a wrong
+type, or cannot be opened. A command or the daemon does not start with such a
+file; this is about a daemon that is already running.
+
+| Setting | When it cannot be read |
+| --- | --- |
+| `permissions` | No turn, subagent or schedule starts. |
+| `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
+| `sandboxNetwork` (with the sandbox on) | No network. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `projectWorkspace` | A run for a project folder does not start. |
+| `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
+| `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |
+| `hooks` | Those of the file do not run, and the run says so. A broken managed file turns all hooks off. `--require-hooks` stops the run. |
+| `mcpServers` and the approvals | No configured server starts. |
+| `enabledPlugins` | A project's choices do not count; with a broken user or managed file no plugin is on. |
+| `skillOverrides` | No skills are offered. |
+| `agentModels`, `availableModels` for a subagent | The subagent keeps its parent's model. |
+| `remoteHosts` | None is known. |
+| `fabric.acceptSpawn` | Off, as by default. |
+| `providers`, `model`, `modelPricing`, `env` | The daemon keeps what it read when it started. |
+| `autoCompact…`, `compact…`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `notifySpawner`, `theme`, `statusLine` | The default. They restrict nothing. |
+
 ### Known limitations
 
 * `ONLYBASH_EXECUTOR=local` without `sandbox.mode` is process-level isolation only. A determined command

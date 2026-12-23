@@ -19,11 +19,42 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 	if opts.Client == nil {
 		return fmt.Errorf("no API client configured")
 	}
+	// Read apart, so ctrl+c ends the wait for the next message.
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	first, failed := true, false
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
+	lines := make(chan string)
+	go func() {
+		defer close(lines)
+		for sc.Scan() {
+			select {
+			case lines <- sc.Text():
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	first, failed, lastTask := true, false, ""
+	if opts.NoPersistence {
+		defer func() {
+			if lastTask != "" {
+				forgetRun(opts, opts.SessionID, lastTask)
+			}
+		}()
+	}
+	for {
+		var line string
+		more := false
+		select {
+		case <-ctx.Done():
+		case line, more = <-lines:
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !more {
+			break
+		}
+		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
@@ -42,12 +73,18 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			continue
 		}
 		execution := opts.turnExecution()
+		md := taskMetadata(opts)
+		// The daemon would delete the session after this message; it goes
+		// after the last one, from here.
+		delete(md, "no_session_persistence")
 		ref, err := opts.Client.SubmitTask(ctx, opts.AgentID, client.TaskSubmit{
-			Input: text, SessionID: opts.SessionID, Execution: &execution, Metadata: taskMetadata(opts),
+			Input: text, SessionID: opts.SessionID, Execution: &execution, Metadata: md,
 		}, "")
 		if err != nil {
 			return err
 		}
+		lastTask = ref.TaskID
+		opts.NewSession = false // --session-id: the first message made it
 		stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 		sid, perr := printJSONTurn(ctx, opts, ref.TaskID, stream, first)
 		stop()

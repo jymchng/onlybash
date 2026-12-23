@@ -138,16 +138,23 @@ type goalFlowResultGoal struct {
 
 // runGoalFlowPrint is -p --goal-max: start the run, follow it to an end
 // with nobody to ask, print the summary. 0 completed, 1 failed or
-// cancelled, 130 interrupted (the run is cancelled).
-func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, req client.StartWorkflowRequest, outputFormat string, stdout, stderr io.Writer) int {
+// cancelled, 130 interrupted (the run is cancelled). With
+// --no-session-persistence in the settings the session is deleted at the
+// end; when the run does not start, only a fresh one (made for it) is.
+func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, fresh bool, req client.StartWorkflowRequest, outputFormat string, stdout, stderr io.Writer) int {
 	started := time.Now()
+	forget := req.Settings["no_session_persistence"] == "true"
 	run, err := c.StartWorkflow(ctx, sessionID, req)
 	if err != nil {
+		if forget && fresh {
+			forgetGoalFlow(c, sessionID, "", stderr)
+		}
 		return fail(stderr, fmt.Errorf("start goal-max: %w", err))
 	}
-	// NoPersistence stays unset: goal-max keeps its session, and its shells,
-	// under --no-session-persistence too.
-	shellOpts := tui.Options{Client: c, Err: stderr}
+	if forget {
+		defer forgetGoalFlow(c, sessionID, run.ID, stderr)
+	}
+	shellOpts := tui.Options{Client: c, Err: stderr, NoPersistence: forget}
 	if outputFormat != "json" && outputFormat != "stream-json" {
 		defer tui.ReportShells(ctx, shellOpts, sessionID)
 	}
@@ -196,6 +203,23 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, r
 		return exitError
 	}
 	return exitOK
+}
+
+// forgetGoalFlow deletes a run's session for --no-session-persistence. The
+// run is ended first and its phase waited for, so that nothing is written
+// after the deletion. The person's ctrl+c does not stop it.
+func forgetGoalFlow(c *client.Client, sessionID, runID string, stderr io.Writer) {
+	if runID != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_, _ = c.CancelWorkflowRun(ctx, runID) // refused when it has ended
+		for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
+			if run, err := c.GetWorkflowRun(ctx, runID); err != nil || run.PhaseTaskID == "" {
+				break
+			}
+		}
+	}
+	tui.ForgetSession(c, sessionID, stderr)
 }
 
 // followGoalFlow long-polls the run's events until it completes, fails or
