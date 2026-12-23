@@ -3174,7 +3174,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, termtext.Fold(out, res.Output))
+				_, err = fmt.Fprintln(out, res.Output) // unbroken: it is there to be copied
 				return err
 			}
 			var tokens int64

@@ -227,6 +227,8 @@ func blockedFiles(cfg *Config, mode core.PermissionMode, line string, scope file
 			why = whyUnknown
 			if w.arg && protectedPath(w.text) {
 				why = whyProtected
+			} else if goruntime.GOOS == "windows" && w.name != "" && strings.HasPrefix(w.text, "/") {
+				why = whyOutside // Git Bash's own folders, such as /tmp
 			} else if w.arg && scope != named {
 				continue // cp x "$D" is ordinary work; the sandbox is the limit
 			}

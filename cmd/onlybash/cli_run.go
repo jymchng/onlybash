@@ -135,7 +135,7 @@ func runFinish(ctx context.Context, c *client.Client, taskID string, stdout, std
 		fmt.Fprintln(stdout)
 	}
 	if res.Output != "" {
-		say(stdout, "%s\n", res.Output)
+		fmt.Fprintln(stdout, res.Output) // unbroken: it is there to be copied
 	}
 	return exitOK
 }

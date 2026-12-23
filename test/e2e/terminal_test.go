@@ -113,7 +113,7 @@ func TestTerminalCommandQuestion(t *testing.T) {
 	const second = "2. Yes, and don't ask again for `touch` commands this session" // longer than 60 columns
 	p.learn(second)
 	for _, width := range []int{100, 60, 100} {
-		p.resize(width, second, "3. No, and tell OnlyBash what to do differently (esc)")
+		p.resize(width, second, "4. No, and tell OnlyBash what to do differently (esc)")
 		p.wholeWords()
 	}
 	time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s (card #276)

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -480,7 +481,7 @@ func programFiles(c simpleCommand, add func(w shellWord, read, write bool)) {
 			for _, src := range files[:i] {
 				if !src.open {
 					in := w
-					in.text = filepath.Join(w.text, filepath.Base(src.text))
+					in.text = path.Join(w.text, filepath.Base(src.text)) // as the shell writes it
 					add(in, false, true)
 				}
 			}
