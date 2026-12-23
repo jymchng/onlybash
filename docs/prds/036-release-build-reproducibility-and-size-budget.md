@@ -251,3 +251,59 @@ back.
 | copies of `lipgloss.Style` (about 700 B each) at every `Render` call | the TUI's style set | `style` in `internal/tui/render.go`, a pointer to it | 147,456 B |
 
 The second and third row were measured on the branch with all queued changes.
+
+### What a build is made of
+
+v0.8.157 and the branch with all queued changes (b7c9b3c), before card #255;
+linux/amd64, Go 1.27.1. CI's Go 1.26 builds files about 170,000 B smaller.
+
+| Part | v0.8.157 | All queued | Change |
+| --- | ---: | ---: | ---: |
+| The file, as released | 18,751,648 | 20,074,656 | +1,323,008 |
+| Go's standard library | 4,569,111 | 4,612,314 | +43,203 |
+| onlybash's own packages | 3,648,890 | 4,209,344 | +560,454 |
+| of which `internal/tui` | 1,071,106 | 1,274,440 | +203,334 |
+| of which `internal/runtime` | 414,464 | 537,397 | +122,933 |
+| of which `internal/rmcheck` | 0 | 62,565 | +62,565 |
+| of which `internal/netenv` | 0 | 27,462 | +27,462 |
+| of which `internal/server` | 435,649 | 458,963 | +23,314 |
+| `lib/pq` | 188,368 | 188,368 | 0 |
+| `nats.go` | 188,157 | 188,157 | 0 |
+| `klauspost/compress` (for `nats.go`) | 93,071 | 93,071 | 0 |
+| `uax29` (for `lipgloss`) | 71,117 | 71,117 | 0 |
+| each other module | under 50,000 | under 50,000 | under 1,000 |
+
+Below the first row these are the symbols that carry a package's name
+(`go tool nm -size` on an unstripped build). The rest of the file is tables of
+the linker: with all queued changes `.text` has 9,920,081 B, `.gopclntab`
+6,849,951, `.go.type` 1,699,488, `.rodata` 931,353 and the data 652,355.
+The largest embedded file is `CHANGELOG.md` (card #214): 136,574 B, and it grows
+with every release. The next three have 30,000 B together.
+
+What the queued cards added. Each branch was built against the commit it stands
+on; a file grows in steps of 4,096 B, so small numbers are rough.
+
+| Card | Added |
+| --- | ---: |
+| #214 release notes (136,574 B of it is `CHANGELOG.md`) | 180,224 |
+| #148 critical paths | 122,880 |
+| #147 auto mode asks | 106,496 |
+| #142 read images | 69,632 |
+| #165 find a conversation | 57,344 |
+| #150 rules like Claude Code | 49,152 |
+| #135 dead rules | 45,056 |
+| #201 first minutes | 40,960 |
+| #196 two places | 36,864 |
+| #111 cold start | 24,576 |
+| #215 scroll to top | 20,480 |
+| #114, #136, #163 | 16,384 each |
+| #138, #146, #176 | 12,288 each |
+| #123, #174 | 8,192 each |
+| #110, #129, #168, #195, #222 | 0 |
+
+#147 and #150 are their branch less the four cards it stands on. These branches
+hold work of other cards that cannot be taken off, so the number is for all of
+it: #194 479,232 (with #143, #147, #148, #150 and more), #143 323,584,
+#162 192,512, #213 180,224, #225 159,744, #172 143,360, #181 90,112,
+#141 65,536, #175 49,152, #139 40,960, #167 32,768. They overlap: do not add
+them up.

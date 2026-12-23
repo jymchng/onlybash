@@ -51,6 +51,7 @@ type questionSheet struct {
 	other     []string       // free text per question
 	reviewSel int
 	deadline  time.Time // the answer is due by then; zero: no limit
+	waited    bool      // something else had the keys when it came
 	ready     bool      // it takes keys (question_wait.go)
 	pauseEnds time.Time // until then only esc counts
 }
@@ -519,7 +520,10 @@ func (m model) renderQuestionSheet(width int) string {
 		b.WriteString(cursor(cur == otherRow+1) + "   " + selected(cur == otherRow+1, "Next") + "\n")
 	}
 	if s.counting() {
-		b.WriteString("\n  " + st.yellow.Render(s.countdown(time.Now())) + "\n")
+		b.WriteString("\n")
+		for _, line := range wrapText(s.countdown(time.Now()), max(10, width-2)) {
+			b.WriteString("  " + st.yellow.Render(line) + "\n")
+		}
 	}
 	hint := "↑/↓ to navigate · "
 	if !s.single() {
@@ -543,8 +547,12 @@ func (m model) questionHint(keys string) string {
 	switch {
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"
-	case m.searchTyping():
+	case m.searching():
 		return "  " + m.styles.yellow.Render("Close the search to answer") + "\n"
+	case m.confirming():
+		return "  " + m.styles.yellow.Render("Answer the (y/n) above first") + "\n"
+	case !m.hasDraft(): // a list has the focus
+		return "  " + m.styles.yellow.Render("Press esc to answer") + "\n"
 	}
 	return "  " + m.styles.yellow.Render("Send, clear or stash your draft (ctrl+s) to answer") + "\n"
 }

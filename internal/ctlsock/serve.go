@@ -21,6 +21,8 @@ type Listener struct {
 	ln        net.Listener
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
+	stop      sync.Once
+	stopped   error
 }
 
 // Listen opens the socket of sessionID and serves it with h until Close.
@@ -106,9 +108,18 @@ func writeResponse(conn net.Conn, resp Response) error {
 
 // Close stops serving and removes the socket file.
 func (l *Listener) Close() error {
-	l.cancel()
-	err := l.ln.Close()
+	err := l.Stop()
 	l.wg.Wait()
-	_ = os.Remove(l.Path)
 	return err
+}
+
+// Stop is Close without waiting for the requests in progress. The path is free
+// for another Listen when it returns.
+func (l *Listener) Stop() error {
+	l.stop.Do(func() {
+		l.cancel()
+		l.stopped = l.ln.Close()
+		_ = os.Remove(l.Path)
+	})
+	return l.stopped
 }
