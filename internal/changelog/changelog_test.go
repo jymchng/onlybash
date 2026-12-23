@@ -1,12 +1,12 @@
 package changelog
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
-	onlybash "github.com/jymchng/onlybash"
 )
 
 const sample = `# Changelog
@@ -85,7 +85,7 @@ func TestBetween(t *testing.T) {
 // The changelog of this build: read whole, narrow, with nothing left of its
 // markup that a terminal would act on.
 func TestOwnChangelog(t *testing.T) {
-	rs := Parse(onlybash.Changelog)
+	rs := Releases()
 	if len(rs) < 100 {
 		t.Fatalf("%d releases", len(rs))
 	}
@@ -98,5 +98,21 @@ func TestOwnChangelog(t *testing.T) {
 				t.Errorf("%s: %q", r.Version, l)
 			}
 		}
+	}
+}
+
+// The binary shows the packed copy, so it has to be CHANGELOG.md's releases.
+func TestPackedReleases(t *testing.T) {
+	b, err := os.ReadFile("../../CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	i := regexp.MustCompile(`(?m)^## \[\d`).FindStringIndex(text)
+	if i == nil {
+		t.Fatal("CHANGELOG.md has no release")
+	}
+	if unpack() != text[i[0]:] {
+		t.Error("releases.md.gz is not CHANGELOG.md's releases: run scripts/changelog-cut.sh --pack")
 	}
 }

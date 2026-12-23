@@ -12,7 +12,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	onlybash "github.com/jymchng/onlybash"
 	"github.com/jymchng/onlybash/internal/changelog"
 	updater "github.com/jymchng/onlybash/internal/update"
 )
@@ -25,7 +24,7 @@ type changelogView struct {
 }
 
 func (m *model) openChangelog() {
-	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{all: changelog.Parse(onlybash.Changelog)}}
+	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{all: changelog.Releases()}}
 	m.menuOpen, m.mentionOpen = false, false
 }
 
@@ -189,7 +188,7 @@ func (v *changelogView) hint() string {
 
 // updateNotice is what the first start after an update says.
 func updateNotice(st *styles, from, version string) string {
-	rels := changelog.Between(changelog.Parse(onlybash.Changelog), from, version)
+	rels := changelog.Between(changelog.Releases(), from, version)
 	what := changelog.Summary(rels...)
 	if what == "" {
 		return ""
