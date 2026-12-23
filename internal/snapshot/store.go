@@ -83,6 +83,7 @@ type store struct {
 	m    *Manager
 	key  string
 	path string
+	next *batch        // the snapshot that waits to begin; guarded by mu
 	sem  chan struct{} // held by whoever uses the index
 
 	mu       sync.Mutex
@@ -90,7 +91,6 @@ type store struct {
 	bigHead  string             // the HEAD tree known to be over Limits.Files
 	stopGC   context.CancelFunc // set while gc holds sem
 	alternes string             // the object store it borrows from
-	next     *batch             // the snapshot that waits to begin
 }
 
 // storeMeta remembers what a store belongs to.
