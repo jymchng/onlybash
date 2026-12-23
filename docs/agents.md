@@ -58,7 +58,8 @@ your folders (`user`) or the project's (`project`).
 
 The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
 `disallowedTools` or `permissionMode` that cannot be read makes the file
-invalid.
+invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
+[says so](configuration.md#permissions) with the likely right spelling.
 
 **Only narrower.** An agent file cannot add a tool, widen a mode, start an MCP
 server or run a hook. Its limits also bind the agent's own subagents, and such an
@@ -77,7 +78,7 @@ pattern has no such gaps.
 
 **Read-only agents.** OnlyBash reads files with `bash`. An agent whose tools
 include `Read`, `Grep`, `Glob` or `LS` but not `Bash`, `Edit` or `Write` gets
-`bash` limited to read-only commands. One with `Edit` or `Write` but no `Bash`
+`bash` limited to read-only commands; `Read` also gives it `view_image`. One with `Edit` or `Write` but no `Bash`
 cannot start: add `Bash`. `disallowedTools: Edit, Write` alone does not stop
 `bash` from changing files; use `permissionMode: plan`.
 

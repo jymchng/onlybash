@@ -583,11 +583,24 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			earlier = 0
 		}
 		if len(entries) > 0 {
-			if err := c.PutTranscript(ctx, created.ID, map[string]any{"entries": entries}); err != nil {
+			if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
 		sessionID, activeTask = created.ID, ""
+	}
+	if command != "agents" {
+		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
+		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
+			switch {
+			case printResult || background:
+				fmt.Fprintln(stderr, "⚠ "+l)
+			case warning != "":
+				warning += "\n\n⚠ " + l
+			default:
+				warning = l
+			}
+		}
 	}
 	if name != "" || background {
 		originalID := sessionID
@@ -606,7 +619,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				entries, earlier = full, 0
 			}
 			if copyActive && len(entries) > 0 {
-				if err := c.PutTranscript(ctx, sessionID, map[string]any{"entries": entries}); err != nil {
+				if err := c.CopyTranscript(ctx, originalID, sessionID, entries); err != nil {
 					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
 				}
 			}

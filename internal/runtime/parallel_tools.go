@@ -38,7 +38,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 	}
 	str := func(k string) string { s, _ := args[k].(string); return s }
 	switch call.Name {
-	case "read":
+	case "read", viewImageName:
 		path := str("path")
 		if path == "" || ws == nil {
 			return false
@@ -47,7 +47,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 		if err != nil {
 			return false
 		}
-		d, _ := cfg.Rules.decide("read", abs, cfg.Workspace)
+		d, _ := cfg.Rules.decide(call.Name, abs, cfg.Workspace)
 		return d != ruleAsk
 	case "web_fetch":
 		return !e.wouldAsk(cfg, permWeb, "web_fetch", str("url"), false)

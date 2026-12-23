@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/fabric"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -34,6 +35,9 @@ type sessionCreate struct {
 type transcriptBody struct {
 	Entries []map[string]any `json:"entries"`
 	Content string           `json:"content"`
+	// ImagesFrom is the session the entries were copied from: its copies of
+	// the images they name are copied too (PRD-073).
+	ImagesFrom string `json:"images_from"`
 }
 
 func (s *Server) mountSessionRoutes(r chi.Router) {
@@ -548,6 +552,20 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if in.ImagesFrom != "" {
+		if _, err := s.deps.Store.GetSession(r.Context(), in.ImagesFrom); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		from, err := s.transcriptDir(in.ImagesFrom)
+		if err == nil {
+			err = runtime.CopyImages(filepath.Dir(from), filepath.Dir(dir), in.Entries)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 	}
 	payload := map[string]any{
 		"session_id": id,

@@ -299,6 +299,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if unsupportedImageInput(string(head)) {
+				return resp, nil, nil // no wait gives the model eyes (PRD-073)
+			}
 		} else {
 			return resp, nil, nil
 		}
@@ -375,6 +378,7 @@ func refusalReason(status int, body []byte) string {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
+	body = []byte(withoutData(string(body)))
 	if json.Unmarshal(body, &e) == nil && (e.Error.Message != "" || e.Error.Type != "") {
 		kind := e.Error.Type
 		if kind == "" {

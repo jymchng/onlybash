@@ -18,10 +18,11 @@ const bashDescription = `Run a shell command in the workspace and return its exi
 - Git: commit or push only when the user asks, staging named files rather than everything. Do not change git config, skip hooks (--no-verify) or force-push unless the user asks for it.`
 
 const readDescription = `Read a text file from the workspace, returned with line numbers (number, tab, line).
+- An image (PNG, JPEG, GIF or WebP) is shown to you as a picture.
 - The whole file is returned unless it is very large; then read it in parts with offset and limit.
 - Read a file before editing it: edit needs its exact text, without the line-number prefix.
 - Read several files at once with several calls in one message.
-- It reads files only: list a folder or search contents with bash (ls, rg, grep). Binary files are refused.`
+- It reads files only: list a folder or search contents with bash (ls, rg, grep). Other binary files are refused.`
 
 const writeDescription = `Create a file, or replace an existing file's whole content.
 - Writing over a file replaces everything in it: read it (bash) before overwriting, and change only part of a file with bash instead.
