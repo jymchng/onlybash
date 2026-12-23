@@ -495,7 +495,7 @@ Commands manage the active session, client settings or local project files:
 ### Exporting a conversation
 
 `/export notes.md` writes the whole stored conversation, also the part not
-loaded on screen: prompts, answers, and each tool call with its result, in
+loaded on screen or taken off it by `/clear`: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
 and `~` and quoted names work. A file that is already there is kept.
