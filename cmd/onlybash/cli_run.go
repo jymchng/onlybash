@@ -26,6 +26,7 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 	provider := fs.String("provider", "", "model provider")
 	mode := fs.String("mode", string(core.ModeAutonomous), "autonomy mode: guided|adaptive|autonomous")
 	idem := fs.String("idempotency-key", "", "idempotency key for safe replay")
+	verbose := fs.Bool("verbose", false, "show running commands' new output lines on stderr (not with --json)")
 
 	code, ok, rest := parseFlags(fs, args, stderr)
 	if !ok {
@@ -63,8 +64,13 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 
+	var live *tui.LiveOutput
+	if *verbose && !cf.json {
+		live = tui.NewLiveOutput(stderr)
+	}
 	var failed, cancelled bool
 	err = c.FollowEvents(ctx, ref.TaskID, 0, func(ev *core.Event) {
+		live.See(ev)
 		switch ev.Type {
 		case "tool.start":
 			tool, _ := ev.Data["tool"].(string)

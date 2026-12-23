@@ -168,6 +168,7 @@ func TestSandboxEscalationSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	trustFolder(t, project)
 	if got := TaskPermissions(project, nil).Allow; len(got) != 1 || got[0] != "Bash(ls)" {
 		t.Errorf("a project file's rules: %q", got)
 	}
