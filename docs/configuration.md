@@ -793,16 +793,24 @@ settings files count, so a repository can opt out.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
-  of a folder without git counts all of its files). One that takes longer than
-  5 s turns snapshots of that project off until the daemon restarts. The turn
-  always goes on, and `/rewind` gives the reason.
+  of a folder without git counts all of its files). When one takes longer than
+  5 s, as the first of a very large project can, the turn goes on without it,
+  and one is taken in the background (up to 2 minutes); later turns have
+  snapshots again once that worked. After that failed, or happened more than
+  three times, snapshots of the project are off until the daemon restarts.
+- **A turn never fails because of a snapshot**, not even on a full disk. You
+  are told once per project and reason, and `/rewind` gives the reason.
 - **They hold copies of your files**, untracked ones that are not ignored
   included, such as a forgotten `.env`. The folder is private to you.
   Deleting a session drops its snapshots; their contents leave the disk with
   the store when it was the project's last session, else at the next clean-up
   while the daemon is idle.
-- The newest 100 turns of a session are kept, and a project's store is held
-  under 1 GB by dropping the oldest turns.
+- **Old snapshots are removed by number and size, never by age:** the newest
+  100 turns of a session are kept; a project over 1 GB loses its oldest turns,
+  an eighth at a time, until it fits (its newest turn stays); all projects
+  together over 5 GB lose the oldest turns of any. Sizes are checked every 10
+  minutes while nothing runs, and before an idle daemon exits. `/rewind` says
+  when a prompt's snapshot is gone; the conversation can still be rewound.
 
 Unchanged files are borrowed from your repository's object store instead of
 copied. If you rewrite history and run `git gc --prune=now`, the old content

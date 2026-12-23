@@ -50,6 +50,7 @@ func newEnv(t *testing.T) *env {
 
 func (e *env) manager(l Limits) *Manager {
 	m := New(e.data, l, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e.t.Cleanup(m.Close)
 	m.onGit = func(args []string) {
 		e.mu.Lock()
 		e.gits = append(e.gits, verb(args))
@@ -80,6 +81,19 @@ func (e *env) repo(files map[string]string) {
 	}
 	e.git("add", "-A")
 	e.git("commit", "-q", "--allow-empty", "-m", "init")
+}
+
+// settle dates files back, as those of a real project are: git cannot trust
+// the time of a file written in the same second as its index, and the store
+// then keeps a copy of its own.
+func (e *env) settle(names ...string) {
+	e.t.Helper()
+	at := time.Now().Add(-time.Hour)
+	for _, n := range names {
+		if err := os.Chtimes(e.path(n), at, at); err != nil {
+			e.t.Fatal(err)
+		}
+	}
 }
 
 func (e *env) path(name string) string { return filepath.Join(e.dir, filepath.FromSlash(name)) }
