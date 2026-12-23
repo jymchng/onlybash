@@ -11,10 +11,45 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.162] - 2026-12-23
+
+### Security
+- **A permission prompt no longer takes the keys you are typing.** A prompt or question that appeared while you were typing took your next key: Enter said Yes, and a digit picked its row, even "don't ask again". Now it waits while there is text in the prompt line. Send, clear (ctrl+c) or stash (ctrl+s) your draft to answer. With an empty prompt line, only esc counts for the first 0.7 seconds, and pasted text never picks an answer. This also holds for the questions of subagents and goals, and in attached sessions. (card #276)
+
+### Added
+- The API can list only the tasks of one exact folder (`exact_dir=true`), only the tasks you can resume (`resumable=true`), and only sessions that have a name (`named=true`).
+
+### Changed
+- The program is about 500 KB smaller: a profiling package that OnlyBash never used is no longer built in. (card #255)
+
+### Performance
+- **Large PostgreSQL databases stay fast.** With 100,000 tasks, listing the newest tasks takes about a millisecond instead of a third of a second, and the agents hub loads its list about twice as fast. Lists of agents, sessions, approvals and workflow runs are faster too. Existing databases are upgraded by themselves the next time the server starts; this took under two seconds with 100,000 tasks.
+- **Resuming and deleting stay fast with a long history.** `onlybash --continue`, `onlybash --resume` and `/resume` now read only the conversations of the current folder instead of every task ever run, and deleting a session no longer goes through the whole history. With 100,000 tasks, `--continue` finds its conversation in a fraction of a second instead of about five seconds. Searching in the `--resume` list still finds old conversations.
+- **Faster with a long history.** Changing a task or session no longer gets slower as your history grows. With 100,000 tasks, each change used to hold up everything else for up to about 10 ms; now it takes a small fraction of a millisecond. Your saved history keeps the same format.
+
+### Fixed
+- With PostgreSQL, paging backwards through the latest task of each session (`latest_per_session`) no longer shows a session again with an older task.
+- **Questions stay readable in a narrow window.** The question whether you trust a folder breaks its lines between words, and a long answer such as "Yes, and don't ask again for … commands this session" wraps instead of being cut at the edge. (card #247)
+
 ## [0.8.161] - 2026-12-23
+
+### Security
+- **Names and text from outside can no longer control your terminal.** A folder, file or session name, a model's answer or a command's output could contain hidden control sequences that set your clipboard, cleared the screen or changed what it showed. OnlyBash now leaves these out and keeps colours. Permission prompts write hidden characters out, so a command cannot hide a part of itself. Output to a pipe or a file is unchanged.
+- **The sandbox protects other worktrees of the repository.** A sandboxed command can no longer change which configuration Git uses in the repository's other linked worktrees, or the submodules of those worktrees. From a linked worktree the main checkout's submodules are read-only too. Before, a later `git status` there could run a program the command had planted. To protect it, OnlyBash creates an empty `config.worktree` in the repository's Git folder. Submodules and nested repositories inside the workspace are still not protected; SECURITY.md says what that means.
+
+### Added
+- **A permission rule that can never match says so.** A `deny` or `ask` rule for a misspelt tool (`Bahs`, `webfetch`) or with an empty pattern (`Bash( )`) looked like protection and gave none. OnlyBash now names the rule, its file and the likely right spelling when a conversation starts, in `/permissions` and in `onlybash config check`, for settings, agent files and `--disallowedTools`. What rules match has not changed. A refusal now says which file its rule is in, and with `BashUnsandboxed` denied the agent is no longer offered to leave the sandbox.
+- **Deleting your home folder or the disk is always asked about.** Before `rm` or `rmdir` on `/`, a folder directly in it, your home folder, the folder you work in or one above it, OnlyBash asks you, in bypass mode too, as Claude Code does. The same goes for commands that could turn into one, such as `rm -rf "$DIR"/*` with an empty variable, and for mounted drives. No allow rule or hook approves one. Plan and don't ask modes refuse it, and so do `-p`, `--bg`, schedules and background subagents, where nobody can answer. Ordinary deletes such as `rm -rf node_modules` are not affected. The check can miss a command, so it does not replace the sandbox. To turn the question off in bypass mode, start OnlyBash with `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1`. (PRD-075, card #148)
+
+### Changed
+- **OnlyBash asks whether you trust a git repository, as Claude Code does.** The first time you start the terminal client or `--bg` in a repository, also one you already use, OnlyBash asks once before it reads the repository's settings or runs git there. Yes covers the whole repository and its worktrees and is not asked again; no starts nothing. In your home folder a yes holds for that session only. `-p` never asks and works as before. **Scripts that use `--bg`** need `onlybash trust` run once in that repository; outside git, `--bg` now also waits for your answer when the folder's own settings are risky.
+- **Typing and scrolling stay quick in a long conversation.** Each key press, scroll step and piece of a streamed answer made the terminal client go through everything said so far. It now does the same small amount of work however long the conversation is. What you see has not changed. (card #176)
+- **Commands start faster.** `onlybash -p` and every other command that talks to the daemon no longer read the whole program file to compare builds, which a released version never needed: `-p` now uses about a third of the processor time it did. All commands, shell completion and hooks included, also do less work when they start.
+- **Long sessions stay fast.** A turn in a session with thousands of messages no longer re-encodes the whole history. With 10,000 earlier messages, a turn with a long answer took about 4.5 seconds of OnlyBash's own time in our benchmark and now takes about 0.4; a short one went from about 0.46 to 0.22 seconds.
 
 ### Fixed
 - **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
+- `onlybash run --verbose` and `onlybash -p --verbose` now also show what a command prints just before it ends, so a failing command's last error lines and the output of quick commands are no longer missing. When a command printed more than can be shown, `…` marks the gap.
 
 ## [0.8.160] - 2026-12-23
 
