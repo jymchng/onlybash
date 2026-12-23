@@ -27,17 +27,14 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
-<<<<<<< HEAD
 * `rm` and `rmdir` on the home folder, the disk or the working folder need a
   person's yes each time, in bypass mode too; no rule or hook approves one, and
   with nobody to ask they are refused (PRD-075).
-=======
 * A settings file that cannot be read never counts as one without rules: no turn
   starts until it is corrected, in bypass mode too. A project's committed file can
   therefore stop turns in that project, but not loosen them. An unknown key is only
   reported, and the rest of the file applies. See "A settings file
   that cannot be read" in [docs/configuration.md](docs/configuration.md).
->>>>>>> origin/card-135-dead-rules
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The
