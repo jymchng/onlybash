@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -111,33 +112,39 @@ func TestConversationOutlivesAFullDisk(t *testing.T) {
 	}
 }
 
-// Two turns run at once in one conversation while the disk is full. Both are
+// Two turns run at once in one conversation when the disk fills. Both are
 // in the file once there is room.
 func TestTwoTurnsAtOnceOutliveAFullDisk(t *testing.T) {
 	started := make(chan struct{}, 2)
 	free := map[string]chan struct{}{"first": make(chan struct{}), "second": make(chan struct{})}
 	w := newHarnessWith(t, func(ctx context.Context, req model.Request) (*model.Response, error) {
-		last := lastMessage(req)
-		if ch := free[last]; ch != nil {
-			started <- struct{}{}
-			select {
-			case <-ch:
-			case <-ctx.Done():
-				return nil, ctx.Err()
+		for name, ch := range free {
+			if strings.Contains(lastMessage(req), name+" prompt") {
+				started <- struct{}{}
+				select {
+				case <-ch:
+					return say(name + " answer")
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
 			}
 		}
-		return say("answer " + last)
+		return say("ok")
 	}, Options{StatePath: filepath.Join(t.TempDir(), "state.json")})
 	sid := w.session(interactive)
-	waitTask(t, w.srv, w.mustSubmit(sid, "zero", interactive))
+	waitTask(t, w.srv, w.mustSubmit(sid, "zero prompt", interactive))
 	w.quiet(sid)
 	path := filepath.Join(w.srv.Config.DataDir, "sessions", sid, "memory", "transcript.json")
-	unblock := blockFile(t, path)
 	ids := map[string]string{}
 	for _, name := range []string{"first", "second"} {
-		ids[name] = w.mustSubmit(sid, name, interactive)
-		<-started
+		ids[name] = w.mustSubmit(sid, name+" prompt", interactive)
+		select {
+		case <-started:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s: the model was not asked", name)
+		}
 	}
+	unblock := blockFile(t, path) // now, as a turn that starts reads the file
 	for _, name := range []string{"second", "first"} {
 		close(free[name])
 		if k := waitTask(t, w.srv, ids[name]); k.State != core.TaskCompleted {
@@ -152,7 +159,7 @@ func TestTwoTurnsAtOnceOutliveAFullDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := -1
-	for _, want := range []string{`"zero"`, `"answer zero"`, `"first"`, `"answer first"`, `"second"`, `"answer second"`} {
+	for _, want := range []string{"zero prompt", "first prompt", "first answer", "second prompt", "second answer"} {
 		i := strings.Index(string(b), want)
 		if i <= at || strings.Count(string(b), want) != 1 {
 			t.Fatalf("%s missing, twice or out of order in:\n%s", want, b)
