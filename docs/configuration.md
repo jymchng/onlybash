@@ -1070,7 +1070,8 @@ command asks again, and subagents and goal checks do not inherit it.
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
   "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
-  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  or `BashUnsandboxed` always refuses it, from an
+  [agent file](agents.md#fields)'s `disallowedTools` too. Avoid patterns for shells,
   interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
 * **What you approve** runs with all your rights, and may run files that a
   sandboxed command wrote before: `make install` runs the workspace's Makefile.
