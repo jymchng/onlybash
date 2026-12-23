@@ -96,6 +96,24 @@ var ErrNothingToCompact = errors.New("nothing to compact yet")
 // which is then left as it was.
 var ErrNotSmaller = errors.New("the summary is not smaller than the conversation")
 
+// CompactUsage is what a compaction that failed had already used.
+type CompactUsage struct {
+	Tokens int64 `json:"tokens"`
+	// CostUSD is nil when the price is not known.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+}
+
+// CompactError is a compaction that failed after the model had replied, so
+// that it still has to be paid for. It reads as, and unwraps to, Err.
+type CompactError struct {
+	Err   error
+	Usage CompactUsage
+}
+
+func (e *CompactError) Error() string { return e.Err.Error() }
+
+func (e *CompactError) Unwrap() error { return e.Err }
+
 // maxCompactEntryChars bounds one entry in the text the summariser reads, so
 // a single huge tool output cannot crowd out the rest of the conversation.
 const maxCompactEntryChars = 24_000
@@ -106,8 +124,9 @@ func Compact(ctx context.Context, complete CompleteFunc, modelName string, tr *T
 	return CompactWith(ctx, complete, modelName, tr, CompactOptions{Trigger: trigger, Instructions: instructions})
 }
 
-// CompactWith is Compact with every option.
-func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, opts CompactOptions) (*CompactResult, error) {
+// CompactWith is Compact with every option. A failure after a reply is a
+// *CompactError.
+func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, tr *Transcript, opts CompactOptions) (_ *CompactResult, err error) {
 	if complete == nil {
 		return nil, ErrNoModel
 	}
@@ -119,6 +138,11 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	}
 	sizeBefore := tr.Size() + imageBytes(entries)
 	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
+	defer func() {
+		if err != nil && res.Tokens > 0 {
+			err = &CompactError{Err: err, Usage: CompactUsage{Tokens: res.Tokens}}
+		}
+	}()
 
 	prompt := compactPrompt
 	if s := strings.TrimSpace(opts.Instructions); s != "" {
@@ -131,7 +155,6 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		prompt += fmt.Sprintf("\n\nThe last %d messages of the conversation stay in place after the summary, word for word; do not repeat them.", n)
 	}
 	summary := ""
-	var err error
 	if opts.warm != nil {
 		summary, err = warmSummary(ctx, complete, *opts.warm, prompt, res)
 		if err != nil && (ctx.Err() != nil || errors.Is(err, context.Canceled)) {

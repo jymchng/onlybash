@@ -401,6 +401,14 @@ func TestAutoModeRefusesToApproveHooks(t *testing.T) {
 		"onlybash mcp approve db":                              0,
 		"echo '{}' > ~/.onlybash/mcp-approvals.json":           0,
 		"onlybash mcp list":                                    1,
+		"onlybash trust --hash x":                              0,
+		"'./bin/onlybash' --json trust /p":                     0,
+		"echo '{}' > ~/.onlybash/folder-trust.json":            0,
+		"onlybash config set --local apiKeyHelper x":           0,
+		"onlybash config set --scope local apiKeyHelper x":     0,
+		"onlybash mcp add x -- y":                              0,
+		"onlybash config get --local model":                    1,
+		"cd onlybash && go test -run trust ./x":                1,
 	} {
 		_, tr := bashRun(t, cmd, nil, func(cfg *runtime.Config) {
 			cfg.Hooks = nil

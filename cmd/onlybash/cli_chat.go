@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/pin"
 	"io"
 	"math"
 	"os"
@@ -69,7 +70,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&printResult, "print", false, "print the response and exit")
 		fs.StringVar(&outputFormat, "output-format", "text", "with --print: text, json (one result object) or stream-json (one JSON event per line; needs --verbose)")
 		fs.StringVar(&inputFormat, "input-format", "text", "with --print: text, or stream-json (one user message per stdin line; needs --output-format=stream-json)")
-		fs.BoolVar(&verbose, "verbose", false, "with --print --output-format=stream-json: emit every event")
+		fs.BoolVar(&verbose, "verbose", false, "with --print: show running commands' new output lines on stderr (text), or emit every event (stream-json)")
 		fs.StringVar(&systemPrompt, "system-prompt", "", "replace OnlyBash's system prompt for this conversation")
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
@@ -350,6 +351,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if !printResult {
 		// What runCLI printed is behind the TUI's screen.
 		for _, d := range config.DroppedSettings() {
+			if d.Refused() {
+				continue // the person said no: it was said once
+			}
 			if warning != "" {
 				warning += "\n\n⚠ "
 			}
@@ -371,6 +375,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		ws = path
+	}
+	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
+		// The permissions and MCP servers are this folder's.
+		if d, ok := config.UntrustedSettings(ws); ok {
+			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			if !printResult {
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+d.String(), "\n\n⚠ ")
+			}
+		}
 	}
 
 	if cwd != "" {
@@ -687,6 +700,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
 		OutputFormat:         outputFormat,
+		Verbose:              verbose,
 		InputFormat:          inputFormat,
 		SystemPrompt:         systemPrompt,
 		AppendSystemPrompt:   appendSystemPrompt,

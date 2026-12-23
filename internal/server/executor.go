@@ -283,6 +283,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// Memory lives in the session folder, outside it, so shell commands
 	// cannot rewrite the transcript; only the transcript tool can.
 	hold := &completionHold{}
+	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
+		slog.Warn(d.String(), "task_id", task.ID)
+	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -874,6 +877,10 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		AutoCompactTokens: config.AutoCompactThreshold(),
 	})
 	if err != nil {
+		var failed *runtime.CompactError
+		if errors.As(err, &failed) {
+			failed.Usage.CostUSD = cost()
+		}
 		return nil, err
 	}
 	res.CostUSD = cost()
