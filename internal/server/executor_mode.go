@@ -17,8 +17,7 @@ import (
 //   - bypass/auto are downgraded to manual where the settings forbid them
 //     (disableBypassPermissionsMode / disableAutoMode) — this applies to every
 //     resolved mode, as effectiveMode does;
-//   - under --bare the settings files are ignored (no defaultMode, no
-//     disable flags): taskPermissionSettings is empty then.
+//   - under --bare only the managed settings count (ruleSources).
 //
 // When the settings cannot be read no run starts; the answer is then the
 // narrowest mode.

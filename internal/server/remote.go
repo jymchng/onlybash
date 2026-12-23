@@ -234,11 +234,22 @@ type remoteSpawnBody struct {
 	} `json:"origin"`
 }
 
+// spawnRefused is the answer while acceptRemoteSpawn is off. The other host
+// is not told about files here; the log is.
+func spawnRefused() error {
+	why := "settings acceptRemoteSpawn is false"
+	if problem := config.SwitchProblem(); problem != "" {
+		slog.Warn("a session from another host was refused", "reason", problem)
+		why = "a settings file here cannot be read; its log says which"
+	}
+	return api.NewError(http.StatusForbidden, "spawn_refused", "this host does not accept sessions from other hosts ("+why+")")
+}
+
 // AcceptSpawn implements api.RemoteHosts: start a session here, as
 // spawn_session does locally, for a run on another host.
 func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (any, error) {
 	if !config.AcceptRemoteSpawnEnabled() {
-		return nil, api.NewError(http.StatusForbidden, "spawn_refused", "this host does not accept sessions from other hosts (settings acceptRemoteSpawn is false)")
+		return nil, spawnRefused()
 	}
 	if h.srv.executor == nil || h.srv.Provider == nil {
 		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider configured")
@@ -361,7 +372,7 @@ func (h *remoteHub) prepareWorkspace(ctx context.Context, body remoteSpawnBody) 
 // sent for a from_local workspace.
 func (h *remoteHub) AcceptBundle(ctx context.Context, body io.Reader) (string, error) {
 	if !config.AcceptRemoteSpawnEnabled() {
-		return "", api.NewError(http.StatusForbidden, "spawn_refused", "this host does not accept sessions from other hosts (settings acceptRemoteSpawn is false)")
+		return "", spawnRefused()
 	}
 	root, err := h.srv.DataDir()
 	if err != nil {

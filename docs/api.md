@@ -622,7 +622,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
-`hook.started`, `hook.finished`, `hooks.withheld`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -670,6 +670,10 @@ too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts, and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
+
+`settings.switches_off` (`message`) says that switches such as `webTools` are off
+because a settings file cannot be read. It comes once in a session for each
+problem.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
@@ -785,7 +789,8 @@ servers for the task, scope `dynamic`, replacing same-named ones;
 `strict_mcp_config: "true"` drops every configured server first.
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
-`local`) limits which settings files supply the task's permission settings.
+`local`) limits which settings files supply the task's permission settings;
+`bare: "true"` leaves out all three. Managed settings always apply.
 The daemon reads project settings from the task's `settings_dir`, else its
 `project_dir`, never from its own working directory. The server sets
 `settings_dir` when it makes a worktree: the run works in the worktree under

@@ -82,28 +82,36 @@ func CheckTaskPermissions(projectDir string, sources []string) error {
 func readTaskPermissions(projectDir string, sources []string, tries int) (*PermissionSettings, error) {
 	var errs []error
 	p := taskPermissions(projectDir, sources, func(path string) *PermissionSettings {
-		var out *PermissionSettings
-		err := readSettled(path, tries, func(data []byte) error {
-			var now Settings
-			if err := decodeKnown(data, &now); err != nil {
-				return err
-			}
-			s, err := readKnownLayer(path) // reads it again, to say whose it is
-			if err != nil {
-				return err
-			}
-			if out = s.Permissions; out == nil && now.Permissions != nil {
-				return errors.New("it changed while it was read")
-			}
-			return nil
-		})
+		s, err := settledLayer(path, tries)
 		if err != nil {
 			errs = append(errs, err)
 			return nil
 		}
-		return out
+		return s.Permissions
 	})
 	return p, errors.Join(errs...)
+}
+
+// settledLayer is readKnownLayer for a file that may be in the middle of
+// being saved.
+func settledLayer(path string, tries int) (*Settings, error) {
+	out := &Settings{}
+	err := readSettled(path, tries, func(data []byte) error {
+		var now Settings
+		if err := decodeKnown(data, &now); err != nil {
+			return err
+		}
+		s, err := readKnownLayer(path) // reads it again, to say whose it is
+		if err != nil {
+			return err
+		}
+		if s.Permissions == nil && now.Permissions != nil {
+			return errors.New("it changed while it was read")
+		}
+		out = s
+		return nil
+	})
+	return out, err
 }
 
 // hasKey reports whether data is a JSON object, and has key.
