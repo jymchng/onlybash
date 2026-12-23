@@ -1,10 +1,17 @@
 name: CI
 
+# A push to dev is not tested by itself: its commit was tested in the pull
+# request that brought it, and again in the release's pull request to main.
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   pull_request:
     branches: [dev, main]
+
+# A new push to a pull request ends the run of the one before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -136,6 +143,25 @@ jobs:
     steps:
       # Line endings as committed: tests compare files byte for byte.
       - run: git config --global core.autocrlf false
+
+      # The tests save with a sync, like OnlyBash itself. On the runner's C: that
+      # takes 6 ms and one waits for the other; on the drive of the work folder
+      # it takes 1 ms. The folder is given by its short name, as C:'s TEMP is
+      # (C:\Users\RUNNER~1): a path that is not the resolved one has to work.
+      - name: put the temporary folder and Go's caches on the fast drive
+        if: runner.os == 'Windows'
+        run: |
+          drive="${RUNNER_TEMP%%:*}:"
+          fsutil 8dot3name set "$drive" 0
+          mkdir "$drive\\onlybash-temporary"
+          short=$(cygpath -d "$drive\\onlybash-temporary")
+          case "$short" in *~*) ;; *) echo "::error::no short name: $short"; exit 1 ;; esac
+          {
+            echo "TMP=$short"
+            echo "TEMP=$short"
+            echo "GOCACHE=$drive\\go-build"
+            echo "GOMODCACHE=$drive\\go-mod"
+          } | tee -a "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
 
