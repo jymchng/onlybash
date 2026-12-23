@@ -17,6 +17,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 const (
@@ -190,6 +192,14 @@ func (m *Manager) write(ctx context.Context, s *store, p *project, target string
 	}
 	fail := func(x step, err error) {
 		reason := err.Error()
+		if cut := (*disk.CutError)(nil); errors.As(err, &cut) {
+			res.Failed = append(res.Failed, PathReason{p.rel(x.path), reason})
+			return
+		}
+		if why, remedy := disk.Why(err); why != "" {
+			res.Failed = append(res.Failed, PathReason{p.rel(x.path), why + "; " + remedy})
+			return
+		}
 		var pe *fs.PathError
 		if errors.As(err, &pe) {
 			reason = pe.Err.Error()
@@ -244,7 +254,7 @@ func (m *Manager) write(ctx context.Context, s *store, p *project, target string
 	}
 	defer blobs.close()
 	for _, x := range puts {
-		if err := put(root, blobs, p.rel(x.path), x); err != nil {
+		if err := put(root, blobs, p.rel(x.path), x, m.swap); err != nil {
 			fail(x, err)
 			continue
 		}
@@ -293,9 +303,12 @@ func remove(root *os.Root, rel string, now entry) error {
 	return root.Remove(name)
 }
 
-// put writes one file: to a temporary name beside it, then renamed over it,
-// and only while the file is still what the safety snapshot holds.
-func put(root *os.Root, blobs *blobReader, rel string, x step) (err error) {
+// swapFunc is disk.Swap.
+type swapFunc func(d disk.Dir, tmp, name string, mode *fs.FileMode) error
+
+// put writes one file: to a temporary name beside it, which then takes its
+// place, and only while the file is still what the safety snapshot holds.
+func put(root *os.Root, blobs *blobReader, rel string, x step, swap swapFunc) (err error) {
 	// Read first: the blob must leave the pipe whatever happens next.
 	body, size, err := blobs.open(x.target.OID)
 	if err != nil {
@@ -342,18 +355,35 @@ func put(root *os.Root, blobs *blobReader, rel string, x step) (err error) {
 	if err := unchanged(root, name, was); err != nil {
 		return err
 	}
-	return root.Rename(tmp, name)
+	if x.target.Mode == modeLink || was == nil || !was.Mode().IsRegular() {
+		return root.Rename(tmp, name)
+	}
+	err = swap(root, tmp, name, restoredMode(was, x.target.Mode == modeExec))
+	_ = root.Remove(tmp) // left when the file was written in place
+	return err
 }
 
-// writeTemp writes a regular file with the permissions of the file it will
-// replace (git records only the executable bit), or the usual ones.
+// restoredMode is the permissions of the file that is there with the target's
+// executable bit, the only one git records.
+func restoredMode(was fs.FileInfo, exec bool) *fs.FileMode {
+	if !posixModes() {
+		return nil
+	}
+	mode := was.Mode().Perm() &^ 0o111
+	if exec {
+		mode |= (mode & 0o444) >> 2
+	}
+	return &mode
+}
+
+// writeTemp writes a regular file with the usual permissions, or for the
+// owner only when it gets those of the file it will replace.
 func writeTemp(root *os.Root, tmp string, body io.Reader, was fs.FileInfo, exec bool) error {
 	perm := fs.FileMode(0o666)
 	if exec {
 		perm = 0o777
 	}
-	keep := was != nil && was.Mode().IsRegular()
-	if keep {
+	if was != nil && was.Mode().IsRegular() {
 		perm = 0o600
 	}
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
@@ -361,13 +391,6 @@ func writeTemp(root *os.Root, tmp string, body io.Reader, was fs.FileInfo, exec 
 		return err
 	}
 	_, err = io.Copy(f, body)
-	if err == nil && keep && posixModes() {
-		mode := was.Mode().Perm() &^ 0o111
-		if exec {
-			mode |= (mode & 0o444) >> 2
-		}
-		err = f.Chmod(mode)
-	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

@@ -11,6 +11,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // BackgroundedError is what Run returns when /background sent the session
@@ -112,7 +114,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 		}
 	}
 	text := m.exportText()
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+	if err := disk.Overwrite(path, []byte(text), 0o644); err != nil {
 		m.sessionReply(command, "Failed to export conversation: "+err.Error(), true)
 		return nil
 	}

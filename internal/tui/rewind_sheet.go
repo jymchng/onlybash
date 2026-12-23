@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -133,6 +134,19 @@ func restoredText(res *client.RewindResult) (text string, failed bool) {
 		text = strings.Join(parts, ", ")
 		text = strings.ToUpper(text[:1]) + text[1:] + ". /rewind undo takes that back."
 	}
+	if len(f.Failed) > 0 {
+		for i, name := range slices.Concat(f.Restored, f.Deleted) {
+			if i == 5 {
+				text += fmt.Sprintf("\n… and %d more", len(f.Restored)+len(f.Deleted)-i)
+				break
+			}
+			how := "Restored"
+			if i >= len(f.Restored) {
+				how = "Deleted"
+			}
+			text += "\n" + how + ": " + showPath(name)
+		}
+	}
 	if n := len(f.Skipped); n > 0 {
 		text += fmt.Sprintf(" Left %s as they are.", countFiles(n))
 	}
@@ -145,6 +159,9 @@ func restoredText(res *client.RewindResult) (text string, failed bool) {
 	}
 	if len(f.Failed) > 0 && res.Scope == "both" {
 		text += "\nThe conversation was not rewound."
+	}
+	if len(f.Failed) > 0 {
+		text += "\nThe same rewind again restores the rest."
 	}
 	if res.ConversationError != "" {
 		text += "\nThe conversation was not rewound: " + res.ConversationError

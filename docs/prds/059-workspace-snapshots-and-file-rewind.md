@@ -102,7 +102,9 @@ To go back to before prompt *n*, with dropped turns *n…last*:
 5. With conflicts and no choice made, nothing is written and the answer lists them. The person then
    picks `skip` (restore the rest) or `force`.
 6. Write through `os.Root` on the project folder, so a symlinked parent cannot lead outside. Each
-   file goes to a temporary name and is renamed. Mode and symlinks are restored. Files the turns
+   file goes to a temporary name and is renamed; one with other hard links, another owner,
+   attributes a new file cannot be given, or a mount of its own is written in place, after a copy of
+   it was made (card #224, `internal/disk`). Mode and symlinks are restored. Files the turns
    created are deleted, then directories left empty that were absent from the old tree.
 7. Report `restored`, `deleted`, `skipped` and `failed`. One failure does not stop the others.
 

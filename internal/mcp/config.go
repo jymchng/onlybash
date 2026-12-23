@@ -277,16 +277,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	if err != nil {
 		return err
 	}
-	// As a whole, so that a full disk leaves the file as it was. A link stays
-	// one, and the file keeps its permissions.
-	perm := fs.FileMode(0o644)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	if fi, err := os.Stat(path); err == nil {
-		perm = fi.Mode().Perm()
-	}
-	return disk.Replace(path, append(data, '\n'), perm)
+	return disk.Overwrite(path, append(data, '\n'), 0o644)
 }
 
 // Approval is the project-server consent policy from settings, named as in

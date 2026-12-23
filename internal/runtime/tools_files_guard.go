@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -34,5 +35,5 @@ func writeHostFile(cfg *Config, abs string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		return fmt.Errorf("create parent directories: %w", err)
 	}
-	return os.WriteFile(abs, data, 0o644)
+	return disk.Overwrite(abs, data, 0o644)
 }

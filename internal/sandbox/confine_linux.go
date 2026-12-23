@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -17,6 +18,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 const supported = true
@@ -295,15 +298,57 @@ func writeNoLinks(real string, data []byte) error {
 	if err := mkdirNoLinks(filepath.Dir(real)); err != nil {
 		return err
 	}
-	f, err := openRegular(real, unix.O_WRONLY|unix.O_CREAT, 0o644)
+	fd, err := noLinks(unix.AT_FDCWD, filepath.Dir(real), unix.O_PATH|unix.O_DIRECTORY, 0)
 	if err != nil {
 		return err
 	}
-	err = f.Truncate(0)
+	defer func() { _ = unix.Close(fd) }()
+	return disk.OverwriteIn(openDir{fd, filepath.Dir(real)}, filepath.Base(real), data, 0o644)
+}
+
+// openDir is a disk.Dir that stays the folder it was opened as, whatever its
+// path leads to later.
+type openDir struct {
+	fd   int
+	path string
+}
+
+func (d openDir) fail(op, name string, err error) error {
 	if err == nil {
-		_, err = f.Write(data)
+		return nil
 	}
-	return errors.Join(err, f.Close())
+	return &os.PathError{Op: op, Path: filepath.Join(d.path, name), Err: err}
+}
+
+func (d openDir) OpenFile(name string, flag int, perm fs.FileMode) (*os.File, error) {
+	// O_NONBLOCK: see openRegular.
+	fd, err := noLinks(d.fd, name, flag|unix.O_NONBLOCK, uint32(perm.Perm()))
+	if err != nil {
+		var pe *os.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, d.fail("open", name, err)
+	}
+	return os.NewFile(uintptr(fd), filepath.Join(d.path, name)), nil
+}
+
+func (d openDir) Lstat(name string) (fs.FileInfo, error) {
+	fd, err := unix.Openat(d.fd, name, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, d.fail("lstat", name, err)
+	}
+	f := os.NewFile(uintptr(fd), filepath.Join(d.path, name))
+	defer func() { _ = f.Close() }()
+	return f.Stat()
+}
+
+func (d openDir) Rename(from, to string) error {
+	return d.fail("rename", to, unix.Renameat(d.fd, from, d.fd, to))
+}
+
+func (d openDir) Remove(name string) error {
+	return d.fail("remove", name, unix.Unlinkat(d.fd, name, 0))
 }
 
 // mkdirNoLinks is os.MkdirAll without following symbolic links.

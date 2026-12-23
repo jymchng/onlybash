@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Manager takes and restores the snapshots of one data directory.
@@ -24,6 +26,7 @@ type Manager struct {
 	limits Limits
 	log    *slog.Logger
 	onGit  func(args []string) // tests: every git command started
+	swap   swapFunc            // disk.Swap; tests make it fail
 
 	mu        sync.Mutex
 	stores    map[string]*store
@@ -45,7 +48,7 @@ func New(dir string, limits Limits, log *slog.Logger) *Manager {
 		log = slog.Default()
 	}
 	m := &Manager{
-		dir: dir, limits: limits, log: log,
+		dir: dir, limits: limits, log: log, swap: disk.Swap,
 		stores: map[string]*store{}, active: map[*Turn]struct{}{}, restoring: map[string]bool{},
 		changed: make(chan struct{}), sessions: map[string]*sync.Mutex{}, told: map[string]bool{},
 	}
