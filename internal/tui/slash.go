@@ -42,7 +42,7 @@ var slashCommands = []slashCommand{
 	{Name: "/clear", Description: "Clear the Visible Transcript"},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
-	{Name: "/export", Description: "Save the Conversation to a Text File", Hint: "[filename]"},
+	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
 	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal"},
 	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},

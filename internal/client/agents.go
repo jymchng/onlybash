@@ -1,7 +1,11 @@
 package client
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/url"
 	"strconv"
 	"time"
@@ -480,6 +484,54 @@ func (c *Client) Transcript(ctx context.Context, id string) (map[string]any, err
 		return nil, err
 	}
 	return out, nil
+}
+
+// EachTranscriptEntry reads a transcript as it arrives: entry is called for
+// each one, in order, and must decode exactly one value. Memory follows one
+// entry. An error of entry is returned as it is.
+func (c *Client) EachTranscriptEntry(ctx context.Context, id string, entry func(*json.Decoder) error) error {
+	var own error
+	err := c.do(ctx, "GET", "/v1/sessions/"+id+"/transcript", nil, func(r io.Reader) error {
+		dec := json.NewDecoder(r)
+		if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+			return cmp.Or(err, errors.New("not an object"))
+		}
+		for dec.More() {
+			key, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			if key != "entries" {
+				var skip json.RawMessage
+				if err := dec.Decode(&skip); err != nil {
+					return err
+				}
+				continue
+			}
+			switch t, err := dec.Token(); {
+			case err != nil:
+				return err
+			case t == nil: // "entries": null
+				continue
+			case t != json.Delim('['):
+				return errors.New("entries is not a list")
+			}
+			for dec.More() {
+				if own = entry(dec); own != nil {
+					return own
+				}
+			}
+			if _, err := dec.Token(); err != nil {
+				return err
+			}
+		}
+		_, err := dec.Token() // the end: an answer cut short is an error
+		return err
+	})
+	if own != nil {
+		return own
+	}
+	return err
 }
 
 // TranscriptPage is some of a transcript's entries and where they sit:

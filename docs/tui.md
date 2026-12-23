@@ -522,11 +522,31 @@ Commands manage the active session, client settings or local project files:
 | `/clear` | Clear the visible transcript and restore the header. |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
-| `/export [file]` | Save the conversation as plain text in the current folder (`conversation-<date>-<time>.txt` by default; `.txt` is added to a name without an extension). |
+| `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
 | `/background` | Keep the session in the agents hub and free the terminal; its work goes on. Reopen it with `onlybash attach <id>`. |
 | `/schedule`, `/schedule add …` | List the scheduled prompts (PRD-063), or add one: the same arguments as `onlybash schedule add`, with this project as the default folder. It shows the schedule, its expiry and next three times, then asks `Save this schedule? (y/n)`. |
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
+
+### Exporting a conversation
+
+`/export notes.md` writes the whole stored conversation, also the part not
+loaded on screen or taken off it by `/clear`: prompts, answers, and each tool call with its result, in
+order. A name ending in `.md` gives Markdown, any other plain text; a name
+without an extension gets `.txt`. Relative names start in the current folder,
+and `~` and quoted names work. A file that is already there is kept.
+`/export` alone offers the clipboard or a file, and there asks before it
+replaces one. From a shell, `onlybash session export ID|NAME [FILE]` does the
+same for any stored session, with `--force` to replace a file.
+
+A tool input or result over 40 lines or 4,000 bytes is cut with a note of how
+much is missing; `--all` keeps everything. Colours and control sequences are
+removed. New files, and files that were replaced, can be read only by you.
+Check a file before you pass it on: it holds whatever the commands printed.
+
+Not in it: the model's reasoning, `!` shell lines and slash commands with
+their replies, and, during a turn, its latest steps. Messages that `/compact`
+replaced are there only as their summary.
 
 ## Working-state animation
 

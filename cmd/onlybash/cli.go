@@ -174,7 +174,7 @@ Commands:
   attach ID|NAME  Open a session by ID or part of its display name
   agent      Manage agents (create, list, get, delete)
   task       Manage tasks (submit, get, list, watch, cancel, result)
-  session    Manage sessions (create, list, get, close, transcript)
+  session    Manage sessions (create, list, get, close, transcript, export)
   auth       Sign in (ChatGPT OAuth) and manage API keys
   sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers

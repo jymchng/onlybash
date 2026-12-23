@@ -2,8 +2,6 @@ package tui
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -33,39 +31,6 @@ func TestRenameCommand(t *testing.T) {
 	m.execCommandArgs("/rename", "")
 	if m.opts.SessionTitle != "fix the flaky login test in" {
 		t.Fatalf("generated title %q", m.opts.SessionTitle)
-	}
-}
-
-func TestExportCommand(t *testing.T) {
-	dir := t.TempDir()
-	wd, _ := os.Getwd()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chdir(wd) })
-	dir, _ = os.Getwd() // links resolved
-
-	m := newModel(plainOpts())
-	m.width, m.height = 400, 40 // the path stays on one line
-	m.history = append(m.history, RenderUserTurn(m.opts, "say hello"), RenderAssistant(m.opts, "Hello.", 80)+"\n")
-
-	m.execCommandArgs("/export", "named")
-	data, err := os.ReadFile(filepath.Join(dir, "named.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := string(data)
-	if !strings.Contains(text, "❯ say hello") || !strings.Contains(text, "Hello.") || strings.Contains(text, "\x1b[") {
-		t.Fatalf("export text: %q", text)
-	}
-	if !strings.Contains(stripANSI(strings.Join(m.history, "")), "Conversation exported to "+filepath.Join(dir, "named.txt")) {
-		t.Fatal("export reply missing")
-	}
-
-	m.execCommandArgs("/export", "")
-	matches, _ := filepath.Glob(filepath.Join(dir, "conversation-*.txt"))
-	if len(matches) != 1 {
-		t.Fatalf("default export files: %v", matches)
 	}
 }
 

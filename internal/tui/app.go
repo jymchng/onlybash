@@ -1736,6 +1736,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sessionID, m.opts.SessionTitle = msg.to, msg.title
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
+	case exportDoneMsg:
+		m.sessionReply(msg.command, msg.text, msg.failed)
+		return m, nil
 	case commandResultMsg:
 		if msg.label == "compact" {
 			m.compacting = false
