@@ -605,6 +605,9 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		for sid := range sessions {
 			_ = m.logs.Delete(sid)
 		}
+		// Events from before a task had its session (a subagent's
+		// task.accepted).
+		_ = m.logs.dropTasks(unassignedLog, tasks)
 	}
 	// The sessions' own auto-created agents go with them, unless something
 	// that remains still references them (PRD-035).
@@ -979,7 +982,7 @@ func (m *Memory) sessionOfLocked(e *core.Event) string {
 	if t := m.tasks[e.TaskID]; t != nil && t.SessionID != "" {
 		return t.SessionID
 	}
-	return "_unassigned"
+	return unassignedLog
 }
 
 // retainLocked bounds the live stream-frame tail of an event's task to the

@@ -23,9 +23,9 @@ type PermissionRule struct {
 }
 
 // PermissionRules lists the rules that apply to a task in projectDir, in
-// the order TaskPermissions merges them, each with its file, so /permissions
+// the order ReadTaskPermissions merges them, each with its file, so /permissions
 // can show and delete them. A committed project file's allow rules do not
-// apply (see TaskPermissions) and are not listed.
+// apply (see taskPermissions) and are not listed.
 func PermissionRules(projectDir string, sources []string) []PermissionRule {
 	use := func(s string) bool {
 		if len(sources) == 0 {
@@ -41,7 +41,7 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 	var out []PermissionRule
 	seen := map[string]bool{}
 	add := func(scope, path string, lists ...string) {
-		s, err := readLayer(path)
+		s, err := readKnownLayer(path)
 		if err != nil || s == nil || s.Permissions == nil {
 			return
 		}

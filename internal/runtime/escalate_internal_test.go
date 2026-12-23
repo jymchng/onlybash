@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // S61-3: a BashUnsandboxed allow rule covers one simple command and nothing
 // that could hide another.
@@ -53,6 +56,22 @@ func TestUnsandboxedRuleMatchesOneCommand(t *testing.T) {
 	if got, _ := deny.decide(unsandboxedAction, "ls; rm x", "/p"); got != ruleDeny {
 		t.Error("deny must see every command")
 	}
+	for _, c := range []struct {
+		rule, tool, cmd string
+		want            ruleDecision
+	}{
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "cd x && git push o", ruleDeny},
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "echo 'a' | git push o; ls", ruleDeny},
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "git status", ruleNone},
+		{"BashUnsandboxed(git push *)", "bash", "git push o", ruleNone},
+		{"BashUnsandboxed", unsandboxedAction, "a; b", ruleDeny},
+		{"BashUnsandboxed", "bash", "a", ruleNone},
+		{"BashUnsandboxed", "read", "a", ruleNone},
+	} {
+		if got, _ := (&PermissionRules{Deny: []string{c.rule}}).decide(c.tool, c.cmd, "/p"); got != c.want {
+			t.Errorf("deny %s, %s %q = %v, want %v", c.rule, c.tool, c.cmd, got, c.want)
+		}
+	}
 }
 
 // S61-9: the agent's words cannot imitate the prompt, and the command cannot
@@ -91,6 +110,15 @@ func TestLikelyDenied(t *testing.T) {
 	}
 	if !likelyDenied(exitSIGSYS, "", true) || likelyDenied(1, "could not resolve host", true) {
 		t.Error("SIGSYS counts; a name error does not when the network is on")
+	}
+	// The repository is named for a denied command only, never by its text.
+	for out, want := range map[string]bool{"Read-only file system": true, "test failed": false} {
+		r := toolResult{Data: map[string]any{"exit_code": 1, "stderr": out}}
+		noteSandbox(&Config{Sandbox: &SandboxInfo{Mode: "workspace-write", ReadOnlyRepo: "/repo"}}, &r, false, false)
+		hint, _ := r.Data["sandbox"].(map[string]any)["git"].(string)
+		if strings.Contains(hint, "/repo") != want {
+			t.Errorf("%q: hint %q", out, hint)
+		}
 	}
 	for name, c := range map[string]struct {
 		cfg     *Config

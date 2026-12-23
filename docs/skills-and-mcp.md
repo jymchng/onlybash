@@ -119,7 +119,8 @@ setting names:
 * `enableAllProjectMcpServers: true` approves every project server.
 
 These are read from the user, local and managed settings only, never from a
-project's shared `settings.json` or a `settings.local.json` that git tracks.
+project's shared `settings.json` or a `settings.local.json` that git tracks,
+or one in a folder [you have not trusted](configuration.md#trusting-a-folder).
 `onlybash mcp approve NAME` (or `/mcp approve
 NAME` in the TUI) writes the approval to the project's `settings.local.json`.
 
@@ -248,9 +249,8 @@ MCP entry.
 ## How a run gets them
 
 The TUI sends its working directory as the task's `metadata.project_dir`.
-The per-user daemon (and `onlybash run --local`, which uses the current
-directory) discovers that project's skills and MCP servers for each run, and
-delegated subagents inherit the directory. A server started with
+The per-user daemon discovers that project's skills and MCP servers for each
+run, and delegated subagents inherit the directory. A server started with
 `onlybash server` is shared, so it ignores `project_dir` and uses only the
 user-level skills and servers of the account it runs as. MCP connections stay
 open between runs and are restarted if their configuration changes; a server

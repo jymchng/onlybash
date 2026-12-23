@@ -9,6 +9,8 @@ says what to do with the version it names. For every setting see
 * [How do I manage configuration without editing JSON by hand?](#config-management)
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
+* [Why are my folder's settings not used?](#folder-trust)
+* [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
 <a id="localhost-4000"></a>
@@ -187,7 +189,7 @@ What limits it:
 - The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
 - The model never sees a host's URL or token.
 
-**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks.
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only [dangerous removals](../configuration.md#dangerous-removals) do).
 
 ## Can I use a machine I can only reach by SSH?
 
@@ -303,6 +305,26 @@ shows each file's state; approve with `/hooks` or `onlybash hooks approve`
 (`--user` for your own file). An edit to a hook or to a script it names needs
 a new approval, and a decision counts from the next turn. See
 [configuration.md](../configuration.md#hooks).
+
+<a id="folder-trust"></a>
+## Why are my folder's settings not used?
+
+The warning `you have not trusted this folder` means that the folder is not a
+git checkout, so its `.onlybash/settings.local.json` may have come with an
+archive. OnlyBash then ignores commands, MCP servers, environment variables,
+allow rules and the like in it. Run the command the warning ends with,
+`onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
+are asked again only when those settings change or the folder moves. See
+[configuration.md](../configuration.md#trusting-a-folder).
+
+<a id="repository-trust"></a>
+## Why does OnlyBash ask whether I trust a repository I already use?
+
+Since this question came to git checkouts too, it is asked once for each
+repository, also for those you worked in before: git itself can start programs
+that the repository's configuration names. Answer yes once, and neither its
+worktrees nor later changes to its settings ask again. A script that uses `--bg`
+in a repository needs `onlybash trust` run there first; `-p` never asks.
 
 ## Are all PRDs completed?
 

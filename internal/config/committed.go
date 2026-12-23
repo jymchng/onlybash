@@ -1,8 +1,9 @@
 package config
 
-// Settings files a repository can bring along. OnlyBash does not ask whether
-// a folder is trusted, so such a file only narrows: narrowed lists what it
-// may set, and everything else is dropped and reported (Settings.Dropped).
+// Settings files a repository can bring along. Such a file only narrows:
+// narrowed lists what it may set, and everything else is dropped and
+// reported (Settings.Dropped). A settings.local.json outside a repository is
+// treated the same until the person trusts its folder (folder_trust.go).
 // The list is an allow-list on purpose: a new setting stays the person's
 // own until it is added there.
 
@@ -13,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +27,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Dropped names the keys of one committed settings file that are not used.
@@ -32,6 +35,8 @@ type Dropped struct {
 	Path string
 	Keys []string // dotted, e.g. "env.PATH"; never values
 	why  string   // for a file that is not obviously the repository's
+
+	unknown []unknownKey // Keys, when this version does not know them
 }
 
 // Has reports whether key, or a part of it, is not used.
@@ -51,6 +56,9 @@ var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox
 // they are quoted when they hold anything unusual.
 func (d Dropped) String() string {
 	const most = 50
+	if len(d.unknown) > 0 {
+		return fmt.Sprintf("settings %s: not known to this version of OnlyBash, so not used: %s. The rest of the file applies", plain(d.Path), unknownList(d.unknown, most))
+	}
 	var keys []string
 	for i, k := range d.Keys {
 		if i == most {
@@ -63,6 +71,10 @@ func (d Dropped) String() string {
 			k = plain(k)
 		}
 		keys = append(keys, k)
+	}
+	if d.Untrusted() {
+		return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s",
+			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(d.why), TrustCommand(folderOf(d.Path)))
 	}
 	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
 	why := "a repository cannot set them"
@@ -95,8 +107,23 @@ func DroppedSettings() []Dropped {
 
 // readLayer reads a settings file as the layer it is: the person's and the
 // administrator's in full, a file the repository may have brought narrowed.
+// An unknown key is an error in the first two; a repository's file may be
+// meant for another version, so there it is only reported (Dropped).
 func readLayer(path string) (*Settings, error) {
-	s, err := readSettings(path)
+	s, err := readKnownLayer(path)
+	if err == nil && !s.committed {
+		err = s.unknownError(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// readKnownLayer is readLayer for the permission rules of a turn: an unknown
+// key is an error in no file, since the rules beside it must still hold.
+func readKnownLayer(path string) (*Settings, error) {
+	s, err := readKnown(path)
 	if err != nil {
 		return nil, err
 	}
@@ -113,13 +140,25 @@ func readLayer(path string) (*Settings, error) {
 		if reflect.DeepEqual(s, &Settings{}) {
 			return s, nil
 		}
-		if why = notOwn(path); why == "" {
+		if why = notOwn(path); why == untrusted {
+			why = ""
+			if risky := s.risky(); len(risky) > 0 {
+				why = distrusted(path, risky)
+			}
+		}
+		if why == "" {
 			return s, nil
 		}
 	}
 	out := s.narrowed()
+	if strings.HasPrefix(why, untrusted) {
+		out.MCPServers = nil // one question for the folder, not one per server
+	}
 	out.committed, out.why = true, why
 	out.drop(path, why, droppedKeys(s, out)...)
+	if len(s.unknown) > 0 {
+		out.Dropped = append(out.Dropped, droppedUnknown(path, s.unknown))
+	}
 	return out, nil
 }
 
@@ -135,7 +174,7 @@ func (s *Settings) drop(path, why string, keys ...string) {
 		return
 	}
 	for i := range s.Dropped {
-		if s.Dropped[i].Path == path {
+		if s.Dropped[i].Path == path && len(s.Dropped[i].unknown) == 0 {
 			s.Dropped[i].Keys = appendNew(s.Dropped[i].Keys, keys...)
 			return
 		}
@@ -302,6 +341,11 @@ func harmlessEnv(name, value string) bool {
 
 // droppedKeys names what before has and after has not, dotted.
 func droppedKeys(before, after *Settings) []string {
+	return slices.Sorted(maps.Keys(droppedValues(before, after)))
+}
+
+// droppedValues is what before has and after has not, by dotted key.
+func droppedValues(before, after *Settings) map[string]any {
 	doc := func(s *Settings) map[string]any {
 		var m map[string]any
 		if b, err := json.Marshal(s); err == nil {
@@ -309,7 +353,7 @@ func droppedKeys(before, after *Settings) []string {
 		}
 		return m
 	}
-	var keys []string
+	out := map[string]any{}
 	var walk func(prefix string, a, b map[string]any)
 	walk = func(prefix string, a, b map[string]any) {
 		for k, v := range a {
@@ -317,17 +361,16 @@ func droppedKeys(before, after *Settings) []string {
 				continue
 			}
 			path := prefix + k
-			if m, ok := v.(map[string]any); ok && (path == "env" || path == "permissions" || path == "providers" || prefix == "providers.") {
+			if m, ok := v.(map[string]any); ok && (path == "env" || path == "permissions" || path == "providers" || path == "mcpServers" || path == "skillOverrides" || prefix == "providers.") {
 				rest, _ := b[k].(map[string]any)
 				walk(path+".", m, rest)
 				continue
 			}
-			keys = append(keys, path)
+			out[path] = v
 		}
 	}
 	walk("", doc(before), doc(after))
-	slices.Sort(keys)
-	return keys
+	return out
 }
 
 // A verdict about a settings.local.json is kept briefly: settings are read
@@ -367,13 +410,26 @@ func notOwn(path string) string {
 	return why
 }
 
-// askOwn decides it. Outside version control the file is the person's. In a
-// Git work tree it is only when git lists it as untracked, so a file, folder
+// isThere reports whether p exists, or that this cannot be told.
+func isThere(p string) bool {
+	_, err := os.Lstat(p)
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// bareRepository reports whether git would take dir for a bare repository.
+func bareRepository(dir string) bool {
+	return isThere(filepath.Join(dir, "HEAD")) && isThere(filepath.Join(dir, "objects")) && isThere(filepath.Join(dir, "refs"))
+}
+
+// askOwn decides it. Outside version control, and in a folder of which the
+// repository around it tracks nothing (a home folder kept in git), nothing
+// says whose the file is: the person is asked (untrusted). In a Git work tree
+// it is theirs only when git lists it as untracked, so a file, folder
 // link or submodule that came with the repository, and a git that is missing
 // or fails, all count against it.
 func askOwn(path string) string {
 	dir := filepath.Dir(path)
-	if samePath(dir, Home()) {
+	if samePath(dir, Home()) && !homeless() {
 		return ""
 	}
 	const unsure = "it cannot be told whether the file came with the repository"
@@ -381,43 +437,52 @@ func askOwn(path string) string {
 	if err != nil {
 		return unsure
 	}
-	exists := func(p string) bool { // or cannot be told
-		_, err := os.Lstat(p)
-		return !errors.Is(err, fs.ErrNotExist)
-	}
+	root := project
 	for d := project; ; d = filepath.Dir(d) {
-		if exists(filepath.Join(d, ".git")) {
+		if isThere(filepath.Join(d, ".git")) {
+			root = d
 			break
 		}
 		for _, other := range []string{".hg", ".svn", ".jj"} {
-			if exists(filepath.Join(d, other)) {
+			if isThere(filepath.Join(d, other)) {
 				return unsure + " (only git can be asked)"
 			}
 		}
-		if exists(filepath.Join(d, "HEAD")) && exists(filepath.Join(d, "objects")) && exists(filepath.Join(d, "refs")) {
+		if bareRepository(d) {
 			// A bare repository, perhaps committed inside another one: git
 			// would take its word, and its configuration.
 			return unsure
 		}
 		if filepath.Dir(d) == d {
-			return "" // no repository
+			return untrusted // no repository
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	rel := filepath.ToSlash(filepath.Join(filepath.Base(dir), filepath.Base(path)))
 	// The repository's configuration must not name a program to start.
-	cmd := exec.CommandContext(ctx, "git", "-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit",
-		"ls-files", "--others", "-z", "--", rel)
-	cmd.Dir = project
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(strings.ToUpper(kv), "GIT_") { // GIT_DIR would ask another repository
-			cmd.Env = append(cmd.Env, kv)
+	lsFiles := func(args ...string) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", "ls-files", "-z"}, args...)...)
+		cmd.Dir = project
+		for _, kv := range os.Environ() {
+			if !strings.HasPrefix(strings.ToUpper(kv), "GIT_") { // GIT_DIR would ask another repository
+				cmd.Env = append(cmd.Env, kv)
+			}
+		}
+		cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=1", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_DISCOVERY_ACROSS_FILESYSTEM=1")
+		cmd.WaitDelay = time.Second
+		return cmd.Output()
+	}
+	if root != project {
+		tracked, err := lsFiles("--", ".")
+		if err != nil {
+			return unsure + " (git failed)"
+		}
+		if len(tracked) == 0 {
+			return untrusted
 		}
 	}
-	cmd.Env = append(cmd.Env, "GIT_LITERAL_PATHSPECS=1", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_DISCOVERY_ACROSS_FILESYSTEM=1")
-	cmd.WaitDelay = time.Second
-	out, err := cmd.Output()
+	out, err := lsFiles("--others", "--", rel)
 	if err != nil {
 		return unsure + " (git failed)"
 	}

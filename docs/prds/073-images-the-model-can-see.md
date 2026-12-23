@@ -1,0 +1,165 @@
+# PRD-073: Images the model can see
+
+Status: proposed · Wave: — · Depends on: — · Enables: —
+
+Research: [054, update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23);
+Claude Code [work with images](https://code.claude.com/docs/en/common-workflows) and
+[Read](https://code.claude.com/docs/en/tools-reference);
+Codex [image input](https://developers.openai.com/codex/cli/features);
+Anthropic [vision](https://platform.claude.com/docs/en/build-with-claude/vision) and
+[tool results](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls);
+OpenAI [images](https://developers.openai.com/api/docs/guides/images-vision) and
+[function results](https://developers.openai.com/api/docs/guides/function-calling).
+
+## Problem
+
+1. "Why does this page look wrong?" cannot be asked with a screenshot. `read`
+   answers "not valid UTF-8 … use bash for binary content"
+   (`internal/runtime/tools_files.go:99`), and `bash` cannot show it either.
+2. A model that works on a web page cannot look at the screenshot its own test
+   took.
+3. Everything below is text: `Message.Content` (`internal/model/model.go:19`),
+   `TranscriptEntry.Content` (`internal/runtime/transcript.go:20`), and the
+   request builders in `internal/model`.
+
+## Goal
+
+The model can look at a PNG, JPEG, GIF or WebP file with `read`. Dropping a
+file on the terminal, which types its path, is then enough to show it.
+
+## Non-goals
+
+- Pasting an image from the clipboard, images in the API's task input, images
+  returned by MCP servers, PDFs, creating images, or showing them in the TUI.
+- Making images smaller. The error says what to do.
+
+## Design
+
+### 1. `read` returns an image
+
+`read` recognises the four formats by their first bytes, not by the name. The
+path, sandbox and permission checks stay in front, as for text. The result says
+what it is (`image/png, 1280×720, 84 KB`), and `offset` and `limit` are ignored.
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| File size | 3,750,000 bytes | 5 MB in base64, the lowest limit in Anthropic's documentation (Bedrock) |
+| Each side | 8,000 px | Anthropic's limit |
+| Images in one request | 20 | above that, Anthropic applies a lower size limit to every image |
+
+A file over a limit is an error that gives its size and the limit, and tells the
+model to make a smaller copy with `bash`.
+
+Width and height are read from the file's header by about 60 lines of our own.
+Go's decoders have no WebP, and they add about 160 KB (measured, linux/amd64) to the binary.
+
+### 2. A path the person named
+
+A dropped screenshot is usually outside the project, where `read` may not look.
+`read` may open an image there when its absolute path is in the prompt of the
+task being run, as typed or with a shell's quotes and backslashes removed. This
+holds only for:
+
+- the per-user daemon (`localProjects`), where the person and the files are on
+  one machine. On a shared server a caller could otherwise read the server's
+  images;
+- a prompt a person wrote: not a subagent's, a spawned session's or a goal-max
+  phase's.
+
+Deny rules and the sandbox still apply. The file must pass the image check
+before anything about it is returned, so the exception opens no other file.
+
+### 3. The transcript holds a reference
+
+The bytes are copied to `images/<sha256>` in the session's state folder, beside
+`tool-output/`. The entry gets
+`images: [{sha256, media_type, width, height, bytes}]`. So saving the transcript
+stays cheap, and the model sees the same image later, even if the file
+changed. The model can edit its transcript, so the hash must be 64 hex digits
+and is looked up only in that folder. A missing file becomes the text
+`[image no longer available]`. Deleting the session deletes the folder;
+branching a session copies it.
+
+Older versions ignore the new field and show the text of the result.
+
+### 4. Sending
+
+`model.Message` gets `Images`, filled when the request is built.
+
+| Provider | Form |
+| --- | --- |
+| Anthropic | `tool_result.content` becomes a list: the text, then `image` blocks with a base64 source |
+| OpenAI-compatible chat | tool messages take text only, so one `user` message with `image_url` data URLs follows the last tool result of the round |
+| ChatGPT (Responses) | `function_call_output.output` becomes a list with `input_text` and `input_image` |
+
+Requests without images are byte for byte as today.
+
+With more than 20 images in the conversation, the oldest are sent as
+`[image not sent again: read it if you need it]`, ten at a time, so the cached
+prefix changes once in ten images and not on each one. Compaction's summary
+request sends all images as text.
+
+### 5. Models without vision
+
+No model list goes into the binary. As with a refused temperature
+(`internal/model/temperature.go`), a request that has images and is refused as
+invalid with "image" in the message is sent once more with each image replaced
+by `[image: this model cannot see images]`. If that works, the provider and
+model are remembered while the daemon runs. `codexHTTPError`
+(`internal/model/codex.go:449`) has to mark such an answer as
+`ErrInvalidRequest` first; it does not today.
+
+### 6. Counting
+
+Before the provider reports real usage, an image counts as
+`min(⌈w/28⌉ × ⌈h/28⌉, 4784)` tokens, Anthropic's formula and highest value. It is
+added wherever the transcript's size stands in for tokens, or automatic
+compaction would start too late.
+
+## Alternatives
+
+- **A `view_image` tool**, as Codex has. One more schema in every request, for
+  something `read` already means.
+- **Base64 in the transcript.** Simple, but each save would write megabytes.
+- **Attach images to the prompt first.** Needs changes to the task API, the
+  queue, history and the composer. `read` covers the same need for local files
+  and also lets the model look at its own results.
+
+## Compatibility
+
+Only the result of reading an image changes: it was an error. `read`'s
+description gets one sentence, which changes the cached prefix once after the
+upgrade. Transcripts stay readable in both directions.
+
+## Security
+
+Text inside an image can try to instruct the model, like any file it reads. The
+rules for tools do not change. An image goes to the model provider; so does
+every text file that is read. The path exception (section 2) is limited to
+images, one task and the person's own words.
+
+## Tests
+
+| ID | Test | File |
+| --- | --- | --- |
+| S73-1 | Header parsing: the four formats, truncated files, a text file named `.png`, sizes over the limit (plus a fuzz test) | `internal/runtime/image_test.go` |
+| S73-2 | `read` of an image: result text, stored copy, transcript entry; the text path is unchanged | `internal/runtime/image_test.go` |
+| S73-3 | The path exception: quoted and escaped paths; refused for a subagent, a shared server, a non-image and a denied path | `internal/runtime/image_test.go` |
+| S73-4 | Request bodies of the three providers with and without images; two tool calls in one round | `internal/model/image_test.go` |
+| S73-5 | A refusal is retried once without images and remembered; other refusals are not retried | `internal/model/image_test.go` |
+| S73-6 | A forged reference (`../`, a missing hash) never opens a file | `internal/runtime/image_test.go` |
+| S73-7 | The 21st image drops ten; token estimates; compaction sends text | `internal/runtime/image_test.go` |
+
+## Acceptance
+
+With a vision model from each provider type, "what is wrong in
+`/path/to/screenshot.png`?" gets an answer about the picture. With a text-only
+model the turn goes on, and the model says that it cannot see it. The binary
+stays within its budget.
+
+## Rollout
+
+One PR; the largest of the three. If it grows too big, sections 1 and 3 to 6
+ship first and the path exception (section 2) follows. Docs: `tui.md`,
+`api.md`, `ARCHITECTURE.md` (the state folder). **Later:** paste from the
+clipboard, images from MCP servers, images in the task API, scaling down.

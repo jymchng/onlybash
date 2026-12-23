@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Agent hub (← N agents)
@@ -33,6 +34,7 @@ type overlayState struct {
 	sessions   []hubSession
 	sel        int
 	err        error
+	loaded     bool // the list was read once, so empty means none
 	shortcuts  bool
 	input      string
 	searching  bool
@@ -801,6 +803,7 @@ func (m *model) startHubSession(text string) tea.Cmd {
 		return nil
 	}
 	agentID, execution, meta := m.opts.AgentID, m.opts.turnExecution(), taskMetadata(m.opts)
+	delete(meta, "skip_critical_rm") // a session in the background asks (PRD-075)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -855,7 +858,7 @@ func (m model) renderAgentHub(width, height int) string {
 	}
 	b.WriteString("  " + st.dim.Render(fitWidth(hint, width-2)) + "\n")
 	if o.err != nil {
-		b.WriteString("  " + st.red.Render("✗ "+o.err.Error()) + "\n")
+		b.WriteString(errorRows(st, "✗ "+m.errText(o.err, ""), width))
 	}
 	if o.notice != "" {
 		b.WriteString("  " + st.yellow.Render(fitWidth(o.notice, width-2)) + "\n")
@@ -932,6 +935,10 @@ func (m model) renderAgentHub(width, height int) string {
 	if len(groups) == 0 {
 		if o.searching {
 			fmt.Fprintf(&b, "\n  No sessions match %q\n", o.query)
+		} else if !o.loaded && m.opts.Client != nil {
+			if o.err == nil {
+				b.WriteString("\n  " + st.dim.Render("Loading sessions…") + "\n")
+			}
 		} else {
 			b.WriteString("\n  Needs input\n  Sessions that have a question or need your decision land here\n\n  Working\n  Sessions at work, even after you exit\n\n  Completed\n  Finished sessions wait here for you to review\n")
 		}
@@ -1046,9 +1053,9 @@ func filepathBase(p string) string {
 func hubDisplayName(h hubSession) string {
 	switch {
 	case h.Title != "":
-		return h.Title
+		return termtext.Printable(h.Title)
 	case h.Name != "":
-		return h.Name
+		return termtext.Printable(h.Name)
 	case h.Current:
 		return "current session"
 	}
