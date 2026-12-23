@@ -11,6 +11,31 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.148] - 2026-12-23
+
+### Fixed
+- **A failed `/compact` counts in the session's cost.** When the model answered but the summary could not be used (it was empty, or not smaller than the conversation), the tokens and money it took were left out of the session's totals. They are now included, and the API's error reports them as `usage`. The tokens of a successful `/compact` now count in the session's usage too.
+
+## [0.8.147] - 2026-12-23
+
+### Fixed
+- **SSH hosts on Windows say why they cannot work.** Windows' `ssh` lacks the shared connections that hosts added with `remote add --ssh` need. On Windows, `onlybash remote test` and any use of such a host now stop at once with that reason and point to what works, a host with a `url`, instead of failing with an obscure tunnel error. `remote add --ssh` still saves the host, with a warning. SSH hosts work as before on Linux and macOS.
+
+## [0.8.146] - 2026-12-23
+
+### Added
+- **`-p --goal-max` says which background shells still run.** When the run ends, text output names them in one line on stderr, and the JSON result lists them in `background_shells`, as plain `-p` already does. Nothing is added when none runs.
+
+## [0.8.145] - 2026-12-23
+
+### Changed
+- CI answers sooner: the checks, the tests and the cross-compile run at the same time, and `Verify` reports the result for all of them.
+
+## [0.8.144] - 2026-12-23
+
+### Added
+- A daily test run on ARM Macs (`macos-latest`), which can also be started by hand. It is separate from the CI for pull requests and releases, so it cannot hold them up.
+
 ## [0.8.143] - 2026-12-22
 
 ### Added
