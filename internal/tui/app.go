@@ -83,8 +83,8 @@ type notifyEndMsg struct {
 
 // model is the Bubble Tea model for the chat client. It has over 8 KB, so its
 // methods take a pointer: a copy at each call made the program 400 KB larger
-// (PRD-036). Those with a value receiver change their copy and return it, or
-// give it to a closure that outlives the call.
+// (PRD-036). Those with a value receiver change their copy and return it. A
+// command runs outside the update loop: give it values, not the pointer.
 type model struct {
 	// sockets caches each session's control-socket address for /status.
 	sockets map[string]string
@@ -3326,7 +3326,7 @@ const warningMarker = "\x00warning\x00"
 
 // expandErrors draws the start's warning and every error marker in body and, for ctrl+o, reports
 // whether any error was long enough to expand.
-func (m model) expandErrors(body string) (string, bool) {
+func (m *model) expandErrors(body string) (string, bool) {
 	if strings.Contains(body, warningMarker) {
 		parts := strings.Split("⚠ "+m.opts.Warning, "\n\n")
 		for i, p := range parts {

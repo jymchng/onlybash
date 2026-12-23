@@ -204,7 +204,7 @@ func (m *model) pasteIDs() map[int]bool {
 
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
-func (m model) expandPastes(s string) string {
+func (m *model) expandPastes(s string) string {
 	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
 		sub := pasteTokenRE.FindStringSubmatch(tok)
 		id, _ := strconv.Atoi(sub[1])

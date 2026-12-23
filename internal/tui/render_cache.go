@@ -453,7 +453,7 @@ func (m *model) conversationLines() (lines []string, ok bool) {
 // Nothing looks further back than the last two lines, so a frame does not
 // read the history. The result may use flat's spare capacity: it holds until
 // the next call.
-func (m model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
+func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
 	rc := m.rc
 	if rc == nil {
 		rc = &renderCache{}

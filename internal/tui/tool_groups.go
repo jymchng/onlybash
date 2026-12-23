@@ -108,7 +108,7 @@ func (m *model) endToolRow(callID, block string, failed bool) {
 }
 
 // expandToolGroups replaces group markers with their current rendering.
-func (m model) expandToolGroups(body string) string {
+func (m *model) expandToolGroups(body string) string {
 	if !strings.Contains(body, "\x00tools:") {
 		return body
 	}

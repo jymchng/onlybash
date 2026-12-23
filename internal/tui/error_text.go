@@ -22,9 +22,7 @@ import (
 // status or Go error chain (onlybash --debug logs those). again is the
 // command that tries once more; "" where a panel's own hint says how.
 // Other errors made on this side are sentences already and stay as they are.
-// It keeps a copy of the model: export and the resume list call it later,
-// outside the update loop.
-func (m model) errText(err error, again string) string {
+func (m *model) errText(err error, again string) string {
 	server, restart := "The OnlyBash daemon", "/restart-daemon starts it again."
 	switch {
 	case m.opts.RemoteServer:
@@ -72,6 +70,13 @@ func (m model) errText(err error, again string) string {
 		return server + " sent an answer this version cannot read. " + restart
 	}
 	return fileErrText(err, retry)
+}
+
+// errTextLater is errText for a command or a panel that calls it outside the
+// update loop: it reads a copy, not the model that changes meanwhile.
+func (m *model) errTextLater() func(err error, again string) string {
+	still := *m
+	return still.errText
 }
 
 // fileErrText is errText for a file on this machine: which one, why, and what

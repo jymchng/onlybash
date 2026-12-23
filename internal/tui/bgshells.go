@@ -302,11 +302,12 @@ func mergeShellOutput(prev, next *client.Shell) *client.Shell {
 	return &merged
 }
 
-func (m model) killShell(id string) tea.Cmd {
+func (m *model) killShell(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
 	}
+	session := m.sessionID
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -314,7 +315,7 @@ func (m model) killShell(id string) tea.Cmd {
 		if client.IsNotFound(killErr) || client.IsConflict(killErr) {
 			killErr = nil // it ended by itself
 		}
-		list, err := c.ListShells(ctx, m.sessionID)
+		list, err := c.ListShells(ctx, session)
 		return shellsMsg{shells: list, err: err, killErr: killErr}
 	}
 }

@@ -169,7 +169,7 @@ func agentRowMarker(callID string) string { return "\x00agent:" + callID + "\x00
 var agentMarkerRE = lazyregexp.New("\x00agent:([^\x00]*)\x00")
 
 // expandAgentRows replaces row markers with the rows' current rendering.
-func (m model) expandAgentRows(body string) string {
+func (m *model) expandAgentRows(body string) string {
 	if !strings.Contains(body, "\x00agent:") {
 		return body
 	}
