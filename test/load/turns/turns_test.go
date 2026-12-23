@@ -27,6 +27,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -72,10 +73,11 @@ func TestTurns(t *testing.T) {
 type daemon struct {
 	t *testing.T
 	addresses
-	pid    int
-	home   string
-	client *http.Client
-	dumped sync.Once
+	pid     int
+	home    string
+	client  *http.Client
+	dumped  sync.Once
+	refused atomic.Int64 // cancels answered 409
 }
 
 func startDaemon(t *testing.T, m *standin) *daemon {
@@ -358,8 +360,15 @@ func (s *session) cancel() (time.Duration, error) {
 	}
 	time.Sleep(time.Duration(s.m.chunks) * s.m.every / 2)
 	asked := time.Now()
-	if err := s.d.call("POST", s.d.API+"/v1/tasks/"+ref.TaskID+"/cancel", nil, nil); err != nil {
-		return 0, err
+	for {
+		err := s.d.call("POST", s.d.API+"/v1/tasks/"+ref.TaskID+"/cancel", nil, nil)
+		if err == nil {
+			break
+		}
+		if !strings.Contains(err.Error(), "409") || time.Since(asked) > 10*time.Second {
+			return 0, err
+		}
+		s.d.refused.Add(1) // the turn began at that moment; ask again
 	}
 	var task core.Task
 	if err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task); err != nil {
@@ -546,7 +555,8 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 		wg.Wait()
 		slices.Sort(took)
 		if len(took) > 0 {
-			fmt.Printf("  %d turns cancelled, p95 after %s\n", len(took), took[len(took)*95/100].Round(time.Millisecond))
+			fmt.Printf("  %d turns cancelled, p95 after %s; %d requests to cancel refused because the turn was just starting\n",
+				len(took), took[len(took)*95/100].Round(time.Millisecond), d.refused.Load())
 		}
 	}
 	if *flagProfiles != "" {
