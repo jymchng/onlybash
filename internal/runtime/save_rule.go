@@ -202,6 +202,9 @@ func entersProject(cmd string, parts []commandPart, root string) bool {
 		return false
 	}
 	if !filepath.IsAbs(dir) {
+		if dir[0] == '/' { // a root of the shell's own, on Windows
+			return false
+		}
 		dir = filepath.Join(root, dir)
 	}
 	// A link in the project can lead out of it.
