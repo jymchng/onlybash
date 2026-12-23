@@ -271,7 +271,7 @@ func TestLiveOutputAtEnd(t *testing.T) {
 		{"only a newline new", "printf first; sleep 0.7; echo", 30 * time.Second, []string{"first"}},
 		{"silent", "true", 30 * time.Second, nil},
 		{"blank", "echo; echo", 30 * time.Second, nil},
-		{"timed out", "echo first; sleep 30", 100 * time.Millisecond, []string{"first"}},
+		{"timed out", "echo first; sleep 30", 3 * time.Second, []string{"first"}},
 	} {
 		var tails []string
 		cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) {

@@ -180,7 +180,7 @@ func (r *Modes) listBlock(sessionID string, b autoBlock) {
 // autoRan ends a run of blocks when auto mode let an action run on its own
 // judgement. As in Claude Code, reading and editing files do not end it.
 func (r *Modes) autoRan(cfg *Config, class permClass, detail string) {
-	if r == nil || cfg.Session == nil || class == permEdit || (class == permExec && readOnlyCommand(detail)) {
+	if r == nil || cfg.Session == nil || class == permEdit || (class == permExec && readOnlyCommand(detail, cfg.Workspace)) {
 		return
 	}
 	r.mu.Lock()

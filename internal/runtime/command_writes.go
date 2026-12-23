@@ -365,11 +365,11 @@ func changesOwnFiles(cfg *Config, line string) bool {
 	}
 	cd, git := false, false
 	for _, c := range r.cmds {
-		if c.nested || c.loaded || !changesOnlyNamed(c) {
+		if c.nested || c.loaded || !changesOnlyNamed(c, cfg.Workspace) {
 			return false
 		}
 		if len(c.words) > 0 {
-			cd, git = cd || c.words[0].text == "cd", git || c.words[0].text == "git"
+			cd, git = cd || c.words[0].text == "cd", git || filepath.Base(c.words[0].text) == "git"
 		}
 	}
 	if cd {
@@ -393,18 +393,23 @@ func changesOwnFiles(cfg *Config, line string) bool {
 var fileOptions = map[string]string{"mkdir": "pv", "rm": "rRfdiIv", "rmdir": "pv", "mv": "finuv", "cp": "abdfinpPrRuvxT"}
 
 // changesOnlyNamed reports whether a command changes no file but those in its
-// redirections and, for a file command, its arguments.
-func changesOnlyNamed(c simpleCommand) bool {
+// redirections and, for a file command, its arguments. root is the project:
+// a script of it called cp is not cp.
+func changesOnlyNamed(c simpleCommand, root string) bool {
 	if len(c.words) == 0 {
 		return true // > file
 	}
 	name, args := c.words[0].text, c.words[1:]
-	if c.words[0].open || strings.ContainsAny(name, `/\`) {
+	if c.words[0].open || setsByName(shellFields(c.text)) {
+		return false
+	}
+	if name == "cd" {
+		return true // the caller looks where
+	}
+	if name = filepath.Base(name); name == "cd" || !leadsToProgram(c.words[0].text, root) {
 		return false
 	}
 	switch name {
-	case "cd":
-		return true // the caller looks where
 	case "touch":
 		return !c.prefixed && len(args) > 0 && !slices.ContainsFunc(args, func(w shellWord) bool {
 			return w.open || strings.HasPrefix(w.text, "-")
@@ -427,11 +432,8 @@ func changesOnlyNamed(c simpleCommand) bool {
 		}
 		return len(args) > 0
 	}
-	words := []string{name}
-	for _, w := range args {
-		words = append(words, w.text)
-	}
-	return len(outputFiles(c)) == 0 && readOnlyWords(words)
+	given, ok := readArguments(joinLines(c.text))
+	return ok && len(given) > 0 && len(outputFiles(c)) == 0 && readOnlyPrograms[name] && readOnlyArguments(name, given[1:])
 }
 
 // plainSed reports whether sed gets only scripts that substitute, delete or

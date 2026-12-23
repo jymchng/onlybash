@@ -54,7 +54,7 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 		if commandSensitive(cfg, detail, networkAllowed(cfg), cfg.Workspace) {
 			return ""
 		}
-		rule = commandRule(detail)
+		rule = commandRule(detail, cfg.Workspace)
 		if w := blockedWrites(cfg, detail); w != nil && rule != "" {
 			if w.unknown || w.protected {
 				return ""
@@ -90,7 +90,7 @@ var (
 
 // commandRule is the Bash rule for a command line: every use of a
 // subcommand ("go test"), or the line exactly as it is.
-func commandRule(cmd string) string {
+func commandRule(cmd, root string) string {
 	cmd = strings.TrimSpace(cmd)
 	parts, ok := splitQuoted(cmd)
 	if !ok || len(parts) == 0 || strings.ContainsAny(cmd, "*\n\r\t") {
@@ -101,7 +101,7 @@ func commandRule(cmd string) string {
 		if p.subst {
 			return "" // the same text can run something else tomorrow
 		}
-		if !readOnlyCommand(p.text) {
+		if !readOnlyCommand(p.text, root) {
 			need = append(need, p)
 		}
 	}
@@ -120,11 +120,12 @@ func commandRule(cmd string) string {
 }
 
 // widePrefix is the program and subcommand a rule may cover with any
-// arguments, or "".
+// arguments, or "". A program named by its path, or behind a variable that
+// may change what runs, is not one: a rule for it is for the exact line.
 func widePrefix(cmd string) string {
 	p := commandPrefix(cmd)
 	program, sub, ok := strings.Cut(p, " ")
-	if !ok || runsAnything[program][sub] || !subcommand.MatchString(sub) || cmd != p && !strings.HasPrefix(cmd, p+" ") {
+	if !ok || strings.ContainsAny(program, "=/") || runsAnything[program][sub] || !subcommand.MatchString(sub) || cmd != p && !strings.HasPrefix(cmd, p+" ") {
 		return ""
 	}
 	return p
@@ -181,9 +182,10 @@ func sessionPrefixes(cmd, root string) []string {
 	if !ok {
 		return first()
 	}
+	changed := changesLookup(parts) // as commandAllowedBySession
 	var out []string
 	for i, p := range parts {
-		if readOnlyCommand(p.text) || i == 0 && entersProject(cmd, parts, root) {
+		if !changed && readOnlyCommand(p.text, root) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
 		c := sessionPrefix(p.text)
@@ -205,13 +207,14 @@ func sessionPrefixes(cmd, root string) []string {
 
 // entersProject reports whether a line starts with a cd to a folder of the
 // project, which needs no answer of its own. As in Claude Code it does with
-// git, which runs what the folder's repository configures.
+// git, which runs what the folder's repository configures, and with a
+// program that is found from the folder, such as ./npm.
 func entersProject(cmd string, parts []commandPart, root string) bool {
 	if root == "" || len(parts) < 2 || touchesApprovals(cmd) {
 		return false
 	}
 	for _, p := range parts[1:] {
-		if f := commandWords(p.text); len(f) == 0 || f[0] == "git" || f[0] == "cd" {
+		if f := programWords(p.text, root); len(f) == 0 || f[0] == "git" || f[0] == "cd" {
 			return false
 		}
 	}

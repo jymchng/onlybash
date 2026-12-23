@@ -199,7 +199,7 @@ func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command str
 		decision, _ := cfg.Rules.decide("bash", command, cfg.Workspace)
 		decision = hookedRule(ctx, decision)
 		if decision == ruleNone || decision == ruleAllow {
-			dangerous := commandDangerous(command)
+			dangerous := commandDangerous(command, ws.Workspace)
 			switch mode {
 			case core.PermPlan:
 				return true, nil

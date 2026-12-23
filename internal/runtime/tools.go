@@ -487,7 +487,7 @@ func networkAllowed(cfg *Config) bool {
 // policy: destructive commands, writes to files outside the workspace or to
 // protected ones, or network use when network is disabled.
 func commandSensitive(cfg *Config, cmd string, networkAllowed bool, workspace string) bool {
-	if commandDangerous(cmd) || workspace != "" && writesElsewhere(cfg, cmd, workspace) != nil {
+	if commandDangerous(cmd, workspace) || workspace != "" && writesElsewhere(cfg, cmd, workspace) != nil {
 		return true
 	}
 	if !networkAllowed {
@@ -503,14 +503,14 @@ func commandSensitive(cfg *Config, cmd string, networkAllowed bool, workspace st
 
 // commandDangerous is the part of commandSensitive no sandbox stands in for:
 // destructive commands, and changes to what is the person's to change.
-func commandDangerous(cmd string) bool {
+func commandDangerous(cmd, root string) bool {
 	lower := strings.ToLower(cmd)
 	for _, p := range destructivePatterns {
 		if strings.Contains(lower, p) {
 			return true
 		}
 	}
-	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd)
+	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
 }
 
 // gate consults the approval gate. A nil gate allows everything; a nil error

@@ -60,7 +60,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 			}
 		}
 		cmd := str("command")
-		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd) {
+		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd, cfg.Workspace) {
 			return false
 		}
 		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cfg, cmd, networkAllowed(cfg), ws.Workspace))
@@ -95,11 +95,11 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 	}
 	switch mode {
 	case core.PermPlan:
-		return !(class == permWeb || (class == permExec && readOnlyCommand(detail)))
+		return !(class == permWeb || (class == permExec && readOnlyCommand(detail, cfg.Workspace)))
 	case core.PermAcceptEdits:
-		return !(class == permEdit || (class == permExec && (readOnlyCommand(detail) || changesOwnFiles(cfg, detail))))
+		return !(class == permEdit || (class == permExec && (readOnlyCommand(detail, cfg.Workspace) || changesOwnFiles(cfg, detail))))
 	case core.PermManual, core.PermDontAsk:
-		return !(class == permExec && readOnlyCommand(detail))
+		return !(class == permExec && readOnlyCommand(detail, cfg.Workspace))
 	}
 	policy := e.approvalPolicy(cfg)
 	return policy == core.ApprovalAlways || (sensitive && policy != core.ApprovalNever)

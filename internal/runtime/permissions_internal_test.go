@@ -23,7 +23,8 @@ func TestReadOnlyCommand(t *testing.T) {
 		"cat $(echo /etc/passwd)":       false,
 		"env FOO=1 make":                false,
 		"npm install":                   false,
-		"FOO=1 ls":                      true,
+		"FOO=1 ls":                      false,
+		"LANG=C ls":                     true,
 		"sort -o out in":                false,
 		"sort -k2 -u in":                true,
 		"git diff --output=x":           false,
@@ -31,11 +32,17 @@ func TestReadOnlyCommand(t *testing.T) {
 		"uniq -c in":                    true,
 		"xxd -l 16 in":                  true,
 	} {
-		if got := readOnlyCommand(cmd); got != want {
+		if got := readOnlyCommand(cmd, "/proj"); got != want {
 			t.Errorf("readOnlyCommand(%q) = %v, want %v", cmd, got, want)
 		}
 	}
-	if p := commandPrefix("GOFLAGS=-x git status -s"); p != "git status" {
+	own := &Config{Workspace: t.TempDir()}
+	for cmd, want := range map[string]bool{"mkdir -p a/b && touch a/b/c": true, "cp a b": true, "rm a": true, "rm ../a": false, "mkdir x > log": true, "mkdir x > ../log": false} {
+		if got := changesOwnFiles(own, cmd); got != want {
+			t.Errorf("changesOwnFiles(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+	if p := commandPrefix("GOFLAGS=-x git status -s"); p != "GOFLAGS=-x git status" {
 		t.Errorf("prefix = %q", p)
 	}
 }

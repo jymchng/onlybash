@@ -272,7 +272,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
 			return &r
 		case permExec:
-			if readOnlyCommand(detail) {
+			if readOnlyCommand(detail, cfg.Workspace) {
 				return nil
 			}
 			r := errorResult("Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.")
@@ -283,18 +283,18 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermAcceptEdits:
 		switch {
-		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail)):
+		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
 		case class == permExec:
-			if readOnlyCommand(detail) || changesOwnFiles(cfg, detail) {
+			if readOnlyCommand(detail, cfg.Workspace) || changesOwnFiles(cfg, detail) {
 				return nil
 			}
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermManual, core.PermDontAsk:
-		if class == permExec && readOnlyCommand(detail) {
+		if class == permExec && readOnlyCommand(detail, cfg.Workspace) {
 			return nil
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
@@ -530,11 +530,12 @@ func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 	if len(parts) == 0 {
 		return false
 	}
+	changed := changesLookup(parts)
 	for i, s := range parts {
-		if readOnlyCommand(s.text) || i == 0 && entersProject(cmd, parts, root) {
+		if !changed && readOnlyCommand(s.text, root) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
-		if p := commandPrefix(s.text); s.subst || p == "" || !m.allowed(sessionID, "bash:"+p) {
+		if p := commandPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
 			return false
 		}
 	}
@@ -544,28 +545,18 @@ func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 // twoWord commands are keyed by their subcommand too.
 var twoWord = map[string]bool{"git": true, "go": true, "npm": true, "pnpm": true, "yarn": true, "cargo": true, "docker": true, "kubectl": true, "make": false, "pip": true, "uv": true, "bun": true}
 
-// commandPrefix is the program (and subcommand) a command runs.
+// commandPrefix is the program (and subcommand) a command runs, with the
+// folder and the variables that make it another program than its name says.
 func commandPrefix(seg string) string {
-	f := commandWords(seg)
-	if len(f) == 0 {
+	set, f, clear := splitAssignments(seg)
+	if len(f) == 0 || !clear {
 		return ""
 	}
-	if twoWord[f[0]] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
-		return f[0] + " " + f[1]
+	set = append(set, f[0])
+	if twoWord[filepath.Base(f[0])] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
+		set = append(set, f[1])
 	}
-	return f[0]
-}
-
-// commandWords splits a segment into words, skipping VAR=value prefixes.
-func commandWords(seg string) []string {
-	f := strings.Fields(seg)
-	for len(f) > 0 && strings.Contains(f[0], "=") && !strings.HasPrefix(f[0], "-") {
-		f = f[1:]
-	}
-	if len(f) > 0 {
-		f[0] = filepath.Base(f[0])
-	}
-	return f
+	return strings.Join(set, " ")
 }
 
 func firstSegment(cmd string) string {
@@ -581,7 +572,7 @@ func commandSegments(cmd string) []string {
 	var out []string
 	start := 0
 	add := func(end int) {
-		if s := strings.TrimSpace(cmd[start:end]); s != "" {
+		if s := strings.Trim(cmd[start:end], blanks); s != "" {
 			out = append(out, s)
 		}
 		start = end + 1
@@ -608,32 +599,24 @@ var readOnlyPrograms = map[string]bool{
 	"uptime": true, "hostname": true, "awk": true, "sed": true, "find": true, "fd": true, "git": true, "go": true,
 }
 
-var readOnlyGit = map[string]bool{
-	"status": true, "log": true, "diff": true, "show": true, "rev-parse": true, "ls-files": true, "blame": true,
-	"grep": true, "describe": true, "shortlog": true, "reflog": true, "ls-tree": true, "cat-file": true,
-	"remote": true, "branch": true, "tag": true, "config": true, "worktree": true,
-}
-
-var readOnlyGo = map[string]bool{"doc": true, "list": true, "version": true, "env": true, "vet": true}
-
 // readOnlyCommand reports whether a command only reads: every part runs a
-// known read-only program, nothing is redirected into a file, and no
-// part uses a writing flag (sed -i, find -delete, git branch -D …).
-func readOnlyCommand(cmd string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) == 0 {
+// known read-only program from outside the project (root), nothing is
+// redirected into a file, and no argument makes it do more (command_options.go).
+func readOnlyCommand(cmd, root string) bool {
+	parts := splitCommand(cmd) // ; and | in quotes are text
+	if len(parts) == 0 || changesVariable(cmd) {
 		return false
 	}
-	for _, s := range segs {
-		if !readOnlySegment(s) {
+	for _, p := range parts {
+		if p.subst || !readOnlySegment(joinLines(p.text), root) {
 			return false
 		}
 	}
 	return true
 }
 
-func readOnlySegment(seg string) bool {
-	if strings.ContainsAny(seg, "`") || strings.Contains(seg, "$(") {
+func readOnlySegment(seg, root string) bool {
+	if hasSubstitution(seg) || changesVariable(seg) {
 		return false
 	}
 	if redirectsToFile(seg) {
@@ -647,48 +630,13 @@ func readOnlySegment(seg string) bool {
 			return false
 		}
 	}
-	return readOnlyWords(commandWords(seg))
-}
-
-// readOnlyWords is readOnlySegment for the words of one command.
-func readOnlyWords(f []string) bool {
-	if len(f) == 0 || !readOnlyPrograms[f[0]] {
+	f := programWords(seg, root)
+	if len(f) == 0 || !readOnlyPrograms[f[0]] || setsByName(f) {
 		return false
 	}
-	args := strings.Join(f[1:], " ")
-	switch f[0] {
-	case "sed":
-		return !strings.Contains(" "+args, " -i") && !strings.Contains(args, "--in-place")
-	case "find", "fd":
-		for _, bad := range []string{"-delete", "-exec", "-execdir", "-ok", "-fprint", "-fls", "-x ", "--exec"} {
-			if strings.Contains(args+" ", bad) {
-				return false
-			}
-		}
-	case "awk":
-		return !strings.Contains(args, "system(") && !strings.Contains(args, "print >") && !strings.Contains(args, "printf >")
-	case "env":
-		return len(f) == 1 // env CMD runs CMD
-	case "git":
-		if len(f) < 2 || !readOnlyGit[f[1]] {
-			return false
-		}
-		switch f[1] {
-		case "branch", "tag", "remote", "worktree":
-			for _, a := range f[2:] { // listing only
-				switch a {
-				case "-v", "-vv", "-a", "-r", "--list", "-l", "--show-current", "list", "--all":
-				default:
-					return false
-				}
-			}
-		case "config":
-			return strings.Contains(args, "--get") || strings.Contains(args, "--list") || args == "-l"
-		}
-	case "go":
-		return len(f) > 1 && readOnlyGo[f[1]]
-	}
-	return true
+	args, ok := readArguments(seg)
+	before := len(shellFields(seg)) - len(f) // variables
+	return ok && len(args) > before && readOnlyArguments(f[0], args[before+1:])
 }
 
 // redirectsToFile reports a > or >> into anything but /dev/null or a

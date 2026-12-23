@@ -78,7 +78,7 @@ func TestBackgroundOperatorSeparatesCommands(t *testing.T) {
 		"cat f <&0":               true,
 		"git status &\nrm -rf x&": false,
 	} {
-		if got := readOnlyCommand(cmd); got != want {
+		if got := readOnlyCommand(cmd, "/proj"); got != want {
 			t.Errorf("readOnlyCommand(%q) = %v, want %v", cmd, got, want)
 		}
 	}
@@ -102,7 +102,7 @@ func TestSessionGrantDoesNotCoverOtherCommands(t *testing.T) {
 		"npm test && npm run x":    false,
 		"npm test # '\nrm -rf x#'": false,
 	} {
-		if got := commandAllowedBySession(m, "s", cmd, ""); got != want {
+		if got := commandAllowedBySession(m, "s", cmd, "/proj"); got != want {
 			t.Errorf("%q = %v, want %v", cmd, got, want)
 		}
 	}
