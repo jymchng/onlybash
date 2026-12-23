@@ -105,10 +105,14 @@ type FileProblems struct {
 func CheckFiles() (read []string, problems []FileProblems) {
 	for _, p := range SettingsPaths() {
 		data, err := os.ReadFile(p)
-		if err != nil {
+		if _, lerr := os.Lstat(p); err != nil && lerr != nil && errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		read = append(read, p)
+		if err != nil {
+			problems = append(problems, FileProblems{Path: p, Errors: []error{err}})
+			continue
+		}
 		var s Settings
 		if err := decodeSettings(data, &s); err != nil {
 			problems = append(problems, FileProblems{Path: p, Errors: []error{err}})

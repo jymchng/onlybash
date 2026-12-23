@@ -337,7 +337,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if cf.server == "" && command != "attach" && !(command == "agents" && cf.json) {
 		cfg, err := config.Load()
 		if err != nil {
-			return fail(stderr, err)
+			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick

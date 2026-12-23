@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -152,33 +151,37 @@ func modeRank(mode string) int {
 // settings only, for each run, so that a change applies to the next turn.
 // Nil means none was asked for. When it cannot be told whether one was, or
 // what was asked for is not valid, that is an error and nothing may run.
-func SandboxSetting() (*SandboxSettings, error) {
+func SandboxSetting() (*SandboxSettings, error) { return sandboxSetting(settleTries) }
+
+func sandboxSetting(tries int) (*SandboxSettings, error) {
 	var out *SandboxSettings
 	for _, path := range []string{SettingsPath(), ManagedSettingsPath()} {
-		data, err := os.ReadFile(path)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("settings: cannot tell whether commands must be sandboxed: %w", err)
-		}
-		var s Settings
-		if err := decodeSettings(data, &s); err != nil {
-			if bytes.Contains(data, []byte(`"sandbox"`)) {
-				return nil, fmt.Errorf("settings %s: cannot tell whether commands must be sandboxed: %w", path, err)
+		var own *SandboxSettings
+		err := readSettled(path, tries, func(data []byte) error {
+			var s Settings
+			own = nil
+			if err := decodeSettings(data, &s); err != nil {
+				if object, has := hasKey(data, "sandbox"); object && !has {
+					return nil // whatever is wrong, no sandbox was asked for
+				}
+				return fmt.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 			}
-			continue
-		}
-		if s.Sandbox == nil {
-			continue
-		}
-		if errs := s.Sandbox.check(); len(errs) > 0 {
-			return nil, fmt.Errorf("settings %s: %w", path, errors.Join(errs...))
-		}
-		if out == nil {
-			out = s.Sandbox
-		} else {
-			out = out.under(s.Sandbox)
+			if s.Sandbox != nil {
+				if errs := s.Sandbox.check(); len(errs) > 0 {
+					return errors.Join(errs...)
+				}
+			}
+			own = s.Sandbox
+			return nil
+		})
+		switch {
+		case err != nil:
+			return nil, err
+		case own == nil:
+		case out == nil:
+			out = own
+		default:
+			out = out.under(own)
 		}
 	}
 	if !out.On() {
@@ -187,9 +190,10 @@ func SandboxSetting() (*SandboxSettings, error) {
 	return out, nil
 }
 
-// sandboxRequested errs towards yes.
+// sandboxRequested errs towards yes. It is asked at every read of the
+// settings, so it does not wait for a file that is being saved.
 func sandboxRequested() bool {
-	s, err := SandboxSetting()
+	s, err := sandboxSetting(1)
 	return err != nil || s != nil
 }
 
