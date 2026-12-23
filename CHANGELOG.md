@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.145] - 2026-12-23
+
+### Changed
+- CI answers sooner: the checks, the tests and the cross-compile run at the same time, and `Verify` reports the result for all of them.
+
 ## [0.8.144] - 2026-12-23
 
 ### Added
