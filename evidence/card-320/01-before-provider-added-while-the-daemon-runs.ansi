@@ -1,0 +1,34 @@
+$ onlybash restart; echo '[done]'
+✓ daemon restarted (pid 887139, dev, http://127.0.0.1:35103)
+[done]
+$ cp ~/one.json ~/.onlybash/settings.json; echo '[done]'
+[done]
+$ onlybash config check; echo '[done]'
+✓ /tmp/walk/home/.onlybash/settings.json
+✓ provider gw (api anthropic, http://127.0.0.1:21385) ready
+To test the provider itself: onlybash doctor
+[done]
+$ onlybash -p hi; echo '[done]'
+onlybash: provider "gw" is not defined (this conversation runs on provider "gw", which the daemon ca
+nnot use without the settings it was started with; save them so every conversation can use it: onlyb
+ash config add-provider gw --api ... --base-url ..., or check it with onlybash config check)
+[done]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

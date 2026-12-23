@@ -162,8 +162,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	} else {
 		p, err := model.NewFromConfig(cfg.ProviderConfig())
 		if err != nil {
-			// A server can still serve management endpoints without a provider.
-			slog.Warn("no model provider; task execution disabled", "err", err)
+			// It serves the rest, and takes a provider over once there is one.
+			slog.Warn("no model provider is ready; turns fail until the settings have one", "err", err)
 			s.providerErr = err
 		} else {
 			s.Provider = p
@@ -211,6 +211,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
+	apiSrv.SetProviderSettings(s.settings)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	reg := opts.Remote

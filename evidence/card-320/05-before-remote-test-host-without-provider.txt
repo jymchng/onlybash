@@ -1,0 +1,34 @@
+$ onlybash remote add box --url http://127.0.0.1:21387; onlybash config set remoteHosts.box.token st
+and-in-token; echo '[done]'
+Added remote host box to /tmp/walk/home/.onlybash/settings.json
+  next: onlybash remote login box
+  check it: onlybash remote test box
+set remoteHosts.box.token in /tmp/walk/home/.onlybash/settings.json
+The daemon (pid 887139) still uses the settings it started with; apply with: onlybash restart
+[done]
+$ onlybash remote test box; echo '[done]'
+✓ box: ready
+  version dev · machine other-host · api 1 · sessions, spawn, events.stream, messages, notices, bund
+les, session_wake
+  token: token
+[done]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

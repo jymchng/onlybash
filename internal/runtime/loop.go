@@ -468,6 +468,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
 		}
+		if r := resp.EffortRefused; r != nil {
+			// Once for a provider's model while this process runs.
+			if _, told := effortTold.LoadOrStore(r.Provider+"\x00"+r.Model, true); !told {
+				e.emit(&cfg, "model.effort_off", map[string]any{"turn": st.turn, "provider": r.Provider, "model": r.Model, "effort": r.Effort})
+			}
+		}
 
 		if err := e.charge(&cfg, st, req.Model, sentAt, resp.Usage); err != nil {
 			e.failRun(st, err, "budget_exceeded")
@@ -1604,6 +1610,9 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	}
 	return out
 }
+
+// effortTold are the providers' models a person was told take no effort.
+var effortTold sync.Map
 
 // taskEffort is the task's reasoning effort (metadata effort, --effort).
 func taskEffort(cfg *Config) string {

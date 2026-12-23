@@ -1,0 +1,34 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  model-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/walk…
+
+❯ hi
+
+⚠ gw takes no effort level for model-1, so effort low is
+  left out from now on. To never send one: onlybash config
+  set providers.gw.reasoning.efforts '[]'
+
+Thought for 0s
+
+● Hello from gateway two.
+
+✻ Brewed for 0s · 110 tokens
+
+❯ hi again
+
+Thought for 0s
+
+● Hello from gateway two.
+
+✻ Pondered for 0s · 110 tokens
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
