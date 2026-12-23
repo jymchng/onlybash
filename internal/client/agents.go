@@ -434,9 +434,14 @@ func (c *Client) CloseSession(ctx context.Context, id string) error {
 
 // PostMessage hands text typed during a turn to the session's running turn,
 // which reads it at its next tool boundary. It reports false (no error)
-// when no turn is running: send the text as a task then.
-func (c *Client) PostMessage(ctx context.Context, sessionID, id, text string) (bool, error) {
-	err := c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/messages", map[string]string{"id": id, "text": text}, nil)
+// when no turn is running: send the text as a task then. taskID names the
+// turn; "" is the session's newest.
+func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text string) (bool, error) {
+	path := "/v1/sessions/" + sessionID + "/messages"
+	if taskID != "" {
+		path += "?task_id=" + url.QueryEscape(taskID)
+	}
+	err := c.do(ctx, "POST", path, map[string]string{"id": id, "text": text}, nil)
 	if IsConflict(err) {
 		return false, nil
 	}
@@ -566,6 +571,13 @@ type CompactResult struct {
 	Entries      int    `json:"entries_before"`
 	Summary      string `json:"summary"`
 	Tokens       int64  `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+}
+
+// CompactUsage is what a failed compaction used (APIError.Usage).
+type CompactUsage struct {
+	Tokens int64 `json:"tokens"`
 	// CostUSD is nil when the model has no known price.
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 }

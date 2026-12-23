@@ -167,8 +167,34 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
 - **`.git` gap.** Protecting only hooks and config, as Claude Code documents, is not enough by itself: `.git` can be renamed and
   replaced. Binding `.git` onto itself closes this (measured: "Device or resource busy"), so the limitation applies only to the
   `landlock` backend. **A second gap remains:** a command can create `.git/commondir`, which makes Git read config and hooks
-  from another folder (measured). Git run later outside the sandbox, by the person or the daemon, would use them. `protectGit:
-  "all"` closes it. Submodules and nested repositories are not protected.
+  from another folder (measured). Git run later outside the sandbox, by the person or the daemon, would use them. **A third:** a
+  command can create `.git/rebase-merge`, an unfinished rebase whose `git-rebase-todo` holds `exec` lines; the person's
+  `git rebase --continue` runs them (measured). `rebase-apply`, the older form, holds patches to apply (not tried). `protectGit: "all"` closes both. Placeholders do not:
+  an empty `commondir` stops Git, one holding `.` makes it ignore `core.worktree`, and an empty `rebase-merge` or `rebase-apply`
+  makes it report a rebase and refuse to start one.
+- **Linked worktrees** have the same gaps (measured on Linux 6.18, Git 2.47). From a worktree a command can create `commondir` in
+  the main `.git`, and `rebase-merge` there, in its own folder and in the other worktrees'. The table below lists what is closed.
+- **Other checkouts of the repository** (card #174). Each was tried in the sandbox on Linux 6.18 with Git 2.47: a command plants
+  something, then Git runs outside.
+
+  | What a command plants | Then runs it | Now |
+  |---|---|---|
+  | `commondir` or `gitdir` of another linked worktree, from a worktree or the main checkout | `git status` there | closed |
+  | a missing `config.worktree`, in the main folder or a worktree's; also before `git sparse-checkout` turns that file on | `git status` | closed: created empty |
+  | config of another checkout's submodule, from a worktree or the main checkout | `git status` there | closed: all of its `modules` is read-only |
+  | config or `.git` file of a submodule in the workspace | `git status` in the outer repository | open: `git submodule update` rewrites that config each time (`core.worktree`), and fails when it cannot |
+  | `commondir` in the main `.git` or in a submodule's folder | `git status` | open: a missing name cannot be protected |
+  | `rebase-merge`, in any of these folders | `git rebase --continue` | open: the same. Another worktree's folder cannot be read-only as a whole, because `git gc` locks its `HEAD` |
+  | `rebase-apply` | `git am --skip` applies its patches to the checkout | open: the same |
+  | the folder of a submodule that is not checked out | `git submodule update` | open: that command has to write it |
+  | the `.git` file of a worktree inside the workspace | `git status` there | open: protecting it stops `git worktree remove` |
+  | config of a repository inside the workspace | Git in it | open: protecting it stops `rm -rf` and `git remote add` in a clone a command made |
+  | a new repository, added to the outer index | `git status` in the outer repository | open: the same |
+  | config of a repository two folders below an `allowWrite` folder | Git in it | open: needs a walk before every command |
+
+  A worktree whose
+  checkout commands can write, or whose checkout is gone, is left alone, so that they can remove or prune it.
+  Cost, in system calls per command: 853 instead of 845 without linked worktrees, and about 55 more for each protected one.
 - The workspace stays writable, so a command can still plant code that someone runs later (a Makefile, a test). The sandbox
   limits a command, not trust in its output.
 - Reads are allowed by default, so secrets on disk can reach the model unless listed in `denyRead`.
@@ -235,7 +261,8 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 - *Refused rather than guessed.* Symbolic links inside writable folders used as rule paths, missing `denyWrite`/`denyRead` paths in
   writable folders, and a writable folder inside a hidden one.
 - Folders between a writable root and a protected path are bound onto themselves too, so none can be renamed away.
-- A worktree's `.git` file, `commondir` and `gitdir` are read-only. Missing `.git/hooks` and `.git/config` are created empty.
+- A worktree's `.git` file, `commondir` and `gitdir` are read-only. Missing `.git/hooks`, `.git/config` and
+  `config.worktree` are created empty.
 - The policy is worked out again for every command, so a repository made by one command is protected from the next. The probe's
   success is cached per resolved policy.
 - File tools open paths with `openat2` and no symbolic links instead of `os.Root`: their rules cover more than one root.
@@ -254,7 +281,14 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 
 - `git init` leaves its hooks unprotected until that command ends.
 - With network on, a socket bound by a relative path is not hidden.
-- A workspace that is a subfolder of a repository cannot commit.
+- A workspace that is a subfolder of a repository cannot commit. Git creates lock files directly in `.git`, so all of it would have
+  to be writable, and a command could then create `commondir` or `rebase-merge`, which make a later Git run its code. Missing names
+  cannot be protected, and placeholders break Git. Start OnlyBash at the repository root instead. A command that seems denied there
+  says so in its result (`sandbox.git`), decided from the policy and the workspace, not from the command.
+- `allowWrite` keeps the hooks, config, `modules` and worktree pointers of a repository it names, lies in, or holds in a direct
+  subfolder read-only. Repositories deeper down are not looked for, because the policy is worked out before every command. An added
+  Each one found costs mounts: with 100 of them a command took 80 ms instead of 25 (shared 2-CPU machine). An added
+  folder (`--add-dir`) is checked for being or lying in a Git folder, not for repositories in its subfolders.
 - A command cannot signal processes an earlier command left in the background.
 - A project `env` value loaded while the sandbox was off stays in the daemon's environment: restart the daemon after turning it on.
 - Tried only on the kernel above. The CI step has not run yet; the network-on tests need Landlock ABI 6 there.

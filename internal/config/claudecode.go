@@ -9,8 +9,8 @@ package config
 // the last layer over the files (see internal/envvar for the naming rule).
 
 import (
-	"bytes"
 	"encoding/json"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -76,10 +76,20 @@ var claudeCodeAliases = map[string]string{
 // OnlyBash keys, Claude Code keys OnlyBash does not use are set aside in
 // s.Ignored, and anything else unknown is an error.
 func decodeSettings(data []byte, s *Settings) error {
+	if err := decodeKnown(data, s); err != nil {
+		return err
+	}
+	return unknownKeysError(s.unknown)
+}
+
+// decodeKnown is decodeSettings, except that unknown keys are listed in
+// s.unknown and the rest of the file is read.
+func decodeKnown(data []byte, s *Settings) error {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	unknown := takeMisspelledHooks(raw)
 	hooks, err := takeHookSettings(raw)
 	if err != nil {
 		return err
@@ -102,11 +112,10 @@ func decodeSettings(data []byte, s *Settings) error {
 	if err != nil {
 		return err
 	}
-	dec := json.NewDecoder(bytes.NewReader(clean))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(s); err != nil {
+	if err := json.Unmarshal(clean, s); err != nil {
 		return err
 	}
+	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	sort.Strings(ignored)
@@ -169,7 +178,7 @@ func (s *Settings) applyEnvLayer() {
 func IgnoredKeys() map[string][]string {
 	out := map[string][]string{}
 	for _, p := range SettingsPaths() {
-		if st, err := readSettings(p); err == nil && len(st.Ignored) > 0 {
+		if st, err := readKnown(p); err == nil && len(st.Ignored) > 0 {
 			out[p] = st.Ignored
 		}
 	}

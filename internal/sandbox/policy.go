@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Sandbox modes, backends and .git protection levels (settings "sandbox").
@@ -75,6 +77,9 @@ type Plan struct {
 	// path. They are mounted onto themselves so that they cannot be renamed
 	// and replaced, which would replace the protected path with them.
 	Pins []string `json:"pins"`
+	// Siblings are the Git folders of other linked worktrees. One may be
+	// removed between planning and mounting; then nothing is left to protect.
+	Siblings []string `json:"siblings,omitempty"`
 
 	probeDir string
 }
@@ -99,6 +104,12 @@ func (p *Plan) Access(path string) Access {
 	return access
 }
 
+// removed reports whether err says that path, part of another worktree's Git
+// folder, went away with it.
+func (p *Plan) removed(path string, err error) bool {
+	return errors.Is(err, fs.ErrNotExist) && slices.ContainsFunc(p.Siblings, func(d string) bool { return within(d, path) })
+}
+
 // key identifies the plan for the probe's cache.
 func (p *Plan) key() string {
 	b, _ := json.Marshal(p)
@@ -110,6 +121,14 @@ type planner struct {
 	c     Confinement
 	rules map[string]Access
 	roots []string // writable, resolved
+	// allowed are the roots the user added to the workspace.
+	allowed  []allowedRoot
+	siblings []string
+}
+
+type allowedRoot struct {
+	path  string
+	below bool // look for repositories in its direct subfolders too
 }
 
 // Plan resolves the paths and works out the rules. It creates the folders
@@ -125,10 +144,15 @@ func (c Confinement) Plan() (*Plan, error) {
 			return nil, err
 		}
 	}
+	for _, r := range b.allowed {
+		if err := b.protectRepositories(r.path, r.below); err != nil {
+			return nil, err
+		}
+	}
 	if err := b.addDenied(); err != nil {
 		return nil, err
 	}
-	p := &Plan{Backend: c.Backend, Network: c.Network}
+	p := &Plan{Backend: c.Backend, Network: c.Network, Siblings: b.siblings}
 	if p.Workspace, _, _, err = realPath(c.Workspace); err != nil {
 		return nil, err
 	}
@@ -193,6 +217,9 @@ func (b *planner) addRoots() ([]projectRoot, error) {
 			real, ok, err := add(d)
 			if err != nil {
 				return nil, err
+			}
+			if ok && i > 0 {
+				b.allowed = append(b.allowed, allowedRoot{path: real, below: i >= len(own)})
 			}
 			if fi, serr := os.Stat(real); ok && serr == nil && fi.IsDir() {
 				projects = append(projects, projectRoot{path: real, create: i < len(own)})
@@ -268,6 +295,9 @@ func (b *planner) protect(root string, create bool) error {
 		if err := b.protectGit(git); err != nil {
 			return err
 		}
+		if err := b.protectSiblings(git, ""); err != nil {
+			return err
+		}
 	default:
 		// A worktree's or submodule's pointer file. Commands may not
 		// redirect it.
@@ -280,10 +310,19 @@ func (b *planner) protect(root string, create bool) error {
 			if err := b.protectGit(common); err != nil {
 				return err
 			}
-			for _, f := range []string{"commondir", "gitdir", "config.worktree"} {
-				if err := b.protectIfPresent(filepath.Join(admin, f)); err != nil {
-					return err
-				}
+			if err := createEmpty(filepath.Join(admin, "config.worktree")); err != nil {
+				return err
+			}
+			if err := b.protectParts(admin, worktreeParts...); err != nil {
+				return err
+			}
+			// The main checkout's submodules. This one has its own, which
+			// stay writable: git submodule update rewrites their config.
+			if err := b.protectParts(common, "modules"); err != nil {
+				return err
+			}
+			if err := b.protectSiblings(common, admin); err != nil {
+				return err
 			}
 		}
 	}
@@ -314,20 +353,233 @@ func (b *planner) protectGit(git string) error {
 		if err := os.Mkdir(filepath.Join(git, "hooks"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("sandbox: %w", err)
 		}
-		f, err := os.OpenFile(filepath.Join(git, "config"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err == nil {
-			err = f.Close()
-		}
-		if err != nil && !errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("sandbox: %w", err)
+		for _, f := range []string{"config", "config.worktree"} {
+			if err := createEmpty(filepath.Join(git, f)); err != nil {
+				return err
+			}
 		}
 	}
-	for _, f := range []string{"hooks", "config", "config.worktree"} {
-		if err := b.protectIfPresent(filepath.Join(git, f)); err != nil {
+	return b.protectParts(git, "hooks", "config", "config.worktree")
+}
+
+// createEmpty makes a missing file, so that it can be protected. Where the
+// user may not, no command can either.
+func createEmpty(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err == nil {
+		err = f.Close()
+	}
+	if err != nil && !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, syscall.EROFS) {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	return nil
+}
+
+// protectSiblings protects what chooses the config of the repository's other
+// linked worktrees, and their submodules. The rest of their folders stays
+// writable: git gc locks each worktree's HEAD. A worktree whose checkout
+// commands can write is left alone, so that they can remove it, and so is one
+// whose checkout is gone, so that git worktree prune works.
+func (b *planner) protectSiblings(common, own string) error {
+	if b.c.ProtectGit == ProtectGitAll {
+		return nil
+	}
+	worktrees := filepath.Join(common, "worktrees")
+	fi, err := os.Lstat(worktrees)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return b.protectPath(worktrees) // refuses it
+	}
+	entries, err := os.ReadDir(worktrees)
+	if err != nil {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	for _, e := range entries {
+		dir := filepath.Join(worktrees, e.Name())
+		if !e.IsDir() || dir == own {
+			continue
+		}
+		if back, ok := readPointer(filepath.Join(dir, "gitdir"), "", dir); ok {
+			checkout := filepath.Dir(back)
+			real, _, exists, err := realPath(checkout)
+			if err == nil && exists && b.writable(real) {
+				continue
+			}
+			if _, locked := os.Lstat(filepath.Join(dir, "locked")); err == nil && !exists && locked != nil {
+				continue
+			}
+		}
+		b.siblings = append(b.siblings, dir)
+		if err := createEmpty(filepath.Join(dir, "config.worktree")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := b.protectParts(dir, append([]string{"modules"}, worktreeParts...)...); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
+}
+
+func (b *planner) writable(path string) bool {
+	a, ok := b.rules[path]
+	if !ok {
+		a = b.inherited(path)
+	}
+	return a == AccessWrite
+}
+
+// worktreeParts choose the config a linked worktree uses.
+var worktreeParts = []string{"commondir", "gitdir", "config.worktree"}
+
+func (b *planner) protectParts(dir string, names ...string) error {
+	for _, f := range names {
+		if err := b.protectIfPresent(filepath.Join(dir, f)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// protectRepositories keeps the repositories that an allowed path belongs to,
+// is, or (with below) holds in its direct subfolders from running planted
+// commands. It only takes write access away and follows no pointer. Deeper
+// repositories are not looked for: this runs before every command.
+func (b *planner) protectRepositories(root string, below bool) error {
+	if fi, err := os.Lstat(root); err == nil && !fi.IsDir() && filepath.Base(root) == ".git" {
+		return b.protectPath(root)
+	}
+	found := false
+	for dir := root; ; dir = filepath.Dir(dir) {
+		if isGitFolder(dir) {
+			if err := b.protectAllowedGit(dir, root, !found); err != nil {
+				return err
+			}
+			found = true
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	if fi, err := os.Stat(root); found || !below || err != nil || !fi.IsDir() {
+		return nil
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return fmt.Errorf("sandbox: look for repositories: %w", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		dir := filepath.Join(root, e.Name())
+		if isGitFolder(dir) { // also root's own .git
+			if err := b.protectAllowedGit(dir, dir, true); err != nil {
+				return err
+			}
+			continue
+		}
+		git := filepath.Join(dir, ".git")
+		fi, err := os.Lstat(git)
+		switch {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
+		case err != nil:
+			return fmt.Errorf("sandbox: %w", err)
+		case fi.IsDir():
+			if err := b.protectAllowedGit(git, git, true); err != nil {
+				return err
+			}
+		default:
+			if err := b.protectPath(git); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// protectAllowedGit protects the repository folder git, of which root, git
+// itself or a path in it, is writable. innermost says that no repository
+// folder lies between the two. Submodules' folders are read-only unless one
+// is allowed by name: finding each would mean walking the tree.
+func (b *planner) protectAllowedGit(git, root string, innermost bool) error {
+	if root == git {
+		if err := b.protectGit(git); err != nil {
+			return err
+		}
+	}
+	if b.c.ProtectGit == ProtectGitAll {
+		b.set(root, AccessRead)
+		return nil
+	}
+	parts := []string{filepath.Join(git, "hooks"), filepath.Join(git, "config"), filepath.Join(git, "config.worktree")}
+	if innermost {
+		parts = append(parts, filepath.Join(git, "modules"))
+	}
+	worktrees := filepath.Join(git, "worktrees")
+	if fi, err := os.Lstat(worktrees); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		parts = append(parts, worktrees) // refused below
+	} else if err == nil {
+		entries, err := os.ReadDir(worktrees)
+		if err != nil {
+			return fmt.Errorf("sandbox: %w", err)
+		}
+		for _, w := range entries {
+			if own := filepath.Join(worktrees, w.Name()); w.IsDir() && within(root, own) {
+				if err := createEmpty(filepath.Join(own, "config.worktree")); err != nil {
+					return err
+				}
+			}
+			for _, f := range worktreeParts {
+				if w.IsDir() {
+					parts = append(parts, filepath.Join(worktrees, w.Name(), f))
+				}
+			}
+		}
+	}
+	for _, p := range parts {
+		if within(p, root) { // root's own rule would win over one for p
+			b.set(root, AccessRead)
+		} else if within(root, p) {
+			if err := b.protectIfPresent(p); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// isGitFolder reports whether dir is a repository's folder: a .git, a bare
+// repository or a submodule's. Commands may be able to move HEAD, objects and
+// refs away, but not a protected hooks and config, so those two are enough.
+func isGitFolder(dir string) bool {
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		return false
+	}
+	if filepath.Base(dir) == ".git" {
+		return true
+	}
+	has := func(name string) bool {
+		_, err := os.Stat(filepath.Join(dir, name))
+		return err == nil
+	}
+	if has("HEAD") && has("objects") && has("refs") {
+		return true
+	}
+	if !has("hooks") {
+		return false
+	}
+	config := filepath.Join(dir, "config")
+	fi, err := os.Lstat(config)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<20 {
+		return false
+	}
+	data, err := os.ReadFile(config)
+	return err == nil && (len(data) == 0 || strings.Contains(strings.ToLower(string(data)), "[core]"))
 }
 
 func (b *planner) protectIfPresent(path string) error {
@@ -486,6 +738,38 @@ func (b *planner) checkBackend(p *Plan) error {
 		}
 	}
 	return nil
+}
+
+// ReadOnlyRepository returns the folder of the repository that the workspace
+// is a subfolder of, when the policy keeps that repository's .git read-only
+// and starting there instead would not; "" otherwise.
+func (c Confinement) ReadOnlyRepository() string {
+	if c.Mode != ModeWorkspaceWrite || c.ProtectGit == ProtectGitAll {
+		return ""
+	}
+	p, err := c.Plan()
+	if err != nil {
+		return ""
+	}
+	for dir := p.Workspace; ; dir = filepath.Dir(dir) {
+		git := filepath.Join(dir, ".git")
+		if fi, err := os.Lstat(git); err == nil {
+			if !fi.IsDir() {
+				common, _, ok := trustedWorktree(dir)
+				if !ok {
+					return ""
+				}
+				git = common
+			}
+			if dir == p.Workspace || p.Access(git) == AccessWrite {
+				return ""
+			}
+			return dir
+		}
+		if dir == filepath.Dir(dir) {
+			return ""
+		}
+	}
 }
 
 // trustedWorktree returns the repository folder (common) and the worktree's

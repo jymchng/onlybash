@@ -12,6 +12,15 @@ import (
 // runCLI is the CLI dispatcher. It returns a process exit code:
 // 0 success, 1 runtime error, 2 usage error.
 func runCLI(args []string, stdout, stderr io.Writer) int {
+	ok, done := askBeforeStart(args, stdout, stderr)
+	defer done()
+	if !ok {
+		return exitError
+	}
+	return dispatch(args, stdout, stderr)
+}
+
+func dispatch(args []string, stdout, stderr io.Writer) int {
 	// Only explicit management commands enter the command dispatcher.
 	// Options and a positional prompt belong to the root conversation.
 	if !managementInvocation(args) {
@@ -22,7 +31,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			if run == nil {
 				return code
 			}
-			return runCLI(run, stdout, stderr)
+			return dispatch(run, stdout, stderr)
 		}
 		warnDropped(stderr)
 		return launchChat("root", args, stdout, stderr)
@@ -58,7 +67,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		if fn, ok := subcommands[cmd]; ok {
-			if cmd != "__complete" && cmd != "completion" {
+			if cmd != "__complete" && cmd != "completion" && cmd != "trust" {
 				warnDropped(stderr)
 			}
 			return fn(rest, stdout, stderr)
@@ -171,6 +180,7 @@ Commands:
   config     Show or change settings (~/.onlybash/settings.json) and list providers
   mcp        Add, list and approve MCP servers (as "claude mcp")
   plugin     Install and manage plugins and marketplaces (as "claude plugin")
+  trust      Say whether a folder's own settings may be used (outside git)
   hooks      List, approve and deny command hooks (settings "hooks")
   skills     List the skills agents can use (SKILL.md, shared with Claude Code)
   status     Show the per-user daemon (pid, version, uptime)

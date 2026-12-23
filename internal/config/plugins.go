@@ -192,7 +192,7 @@ func readPluginSettings(projectDir string) (*pluginSettings, error) {
 			if samePath(p, SettingsPath()) {
 				continue // the project is the home folder
 			}
-			s, err := readSettings(p)
+			s, err := readKnown(p)
 			if err != nil {
 				return &pluginSettings{key: out.key, user: out.user, managed: out.managed}, err
 			}
@@ -570,7 +570,7 @@ func PluginScope(projectDir, id string) string {
 	if projectDir != "" {
 		shared, local := projectSettingsPaths(projectDir)
 		for _, f := range []struct{ path, scope string }{{local, PluginScopeLocal}, {shared, PluginScopeProject}} {
-			if s, err := readSettings(f.path); err == nil && !samePath(f.path, SettingsPath()) {
+			if s, err := readKnown(f.path); err == nil && !samePath(f.path, SettingsPath()) {
 				if _, ok := s.EnabledPlugins[id]; ok {
 					return f.scope
 				}
