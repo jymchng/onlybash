@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -78,4 +79,49 @@ func TestRunVerboseLiveOutput(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A command that prints an error and exits at once: the lines reach stderr
+// once, with `run --verbose` and with `-p --verbose`; JSON formats and stdout
+// do not change.
+func TestVerboseShowsLastLines(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		run   func(args []string, stdout, stderr io.Writer) int
+		flags []string
+		want  string
+	}{
+		{"run", runRun, []string{"--verbose"}, "  ⎿ compiling\n  ⎿ main.go:3: undefined: x\n"},
+		{"print", launchPrint, []string{"-p", "--verbose"}, "  ⎿ compiling\n  ⎿ main.go:3: undefined: x\n"},
+		{"json", launchPrint, []string{"-p", "--verbose", "--output-format", "json"}, ""},
+		{"stream-json", launchPrint, []string{"-p", "--verbose", "--output-format", "stream-json"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, url, _ := goalFlowServer(t, model.NewScript(
+				model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("bash", map[string]any{"command": "echo compiling; echo 'main.go:3: undefined: x' >&2; exit 2"})}},
+				model.ScriptStep{Text: "the answer"},
+			))
+			var out, errOut bytes.Buffer
+			args := append([]string{"--server", url, "--agent", "agt_g"}, tc.flags...)
+			if code := tc.run(append(args, "go"), &out, &errOut); code != exitOK {
+				t.Fatalf("exit %d: %q", code, errOut.String())
+			}
+			var live strings.Builder
+			for _, line := range strings.SplitAfter(errOut.String(), "\n") {
+				if strings.HasPrefix(line, "  ⎿") {
+					live.WriteString(line)
+				}
+			}
+			if live.String() != tc.want {
+				t.Fatalf("live lines %q, want %q (stderr %q)", live.String(), tc.want, errOut.String())
+			}
+			if tc.want != "" && out.String() != "the answer\n" || strings.Contains(out.String(), "tool.output") || !strings.Contains(out.String(), "the answer") {
+				t.Fatalf("stdout %q", out.String())
+			}
+		})
+	}
+}
+
+func launchPrint(args []string, stdout, stderr io.Writer) int {
+	return launchChat("root", args, stdout, stderr)
 }

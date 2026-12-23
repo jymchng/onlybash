@@ -251,3 +251,43 @@ func TestShellsReadOutput(t *testing.T) {
 		t.Fatalf("full: %+v", full)
 	}
 }
+
+// Card #129: what a command printed since the last tick is sent once when it
+// ends, and nothing is sent when there is nothing new to see. A quick
+// command costs at most one event of a bounded size.
+func TestLiveOutputAtEnd(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	ex := sandbox.NewLocal(sandbox.Policy{Workspace: dir})
+	t.Cleanup(func() { _ = ex.Close() })
+	for _, tc := range []struct {
+		name, command string
+		timeout       time.Duration
+		want          []string // the tails sent
+	}{
+		{"quick failure", "echo out; echo bad >&2; exit 2", 30 * time.Second, []string{"out\nbad"}},
+		{"last lines", "echo first; sleep 0.7; echo last; exit 1", 30 * time.Second, []string{"first", "first\nlast"}},
+		{"nothing new", "echo first; sleep 0.7", 30 * time.Second, []string{"first"}},
+		{"only a newline new", "printf first; sleep 0.7; echo", 30 * time.Second, []string{"first"}},
+		{"silent", "true", 30 * time.Second, nil},
+		{"blank", "echo; echo", 30 * time.Second, nil},
+		{"timed out", "echo first; sleep 30", 100 * time.Millisecond, []string{"first"}},
+	} {
+		var tails []string
+		cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) {
+			if ev.Type == "tool.output" {
+				tails = append(tails, ev.Data["tail"].(string))
+			}
+		}}
+		NewEngine(Options{}).runShell(context.Background(), cfg, sandbox.ExecRequest{Command: tc.command, Dir: dir}, "", false, tc.timeout, "")
+		if strings.Join(tails, "|") != strings.Join(tc.want, "|") {
+			t.Errorf("%s: sent %q, want %q", tc.name, tails, tc.want)
+		}
+	}
+	var tail string
+	cfg := &Config{Shells: NewShells(), Executor: ex, Events: func(ev core.Event) { tail += ev.Data["tail"].(string) }}
+	NewEngine(Options{}).runShell(context.Background(), cfg, sandbox.ExecRequest{Command: "head -c 200000 /dev/zero | tr '\\0' 'x' | fold -w 200; echo end", Dir: dir}, "", false, 30*time.Second, "")
+	if len(tail) == 0 || len(tail) > 2*liveTailBytes || !strings.HasSuffix(tail, "end") {
+		t.Errorf("burst sent %d bytes", len(tail))
+	}
+}
