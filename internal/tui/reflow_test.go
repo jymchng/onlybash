@@ -438,7 +438,7 @@ func TestLongTextWithoutSpacesIsWhole(t *testing.T) {
 		m.running, m.answer = true, "Again: "+long
 		for _, width := range captureWidths {
 			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 30})
-			m, _ = settle(t, m)
+			m, _ = settleLayout(t, m)
 			lines := m.displayLines()
 			if bad := tooWide(lines, width); bad != "" {
 				t.Errorf("%s, width %d: %s", name, width, bad)
