@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.161] - 2026-12-23
+
+### Fixed
+- **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
+
 ## [0.8.160] - 2026-12-23
 
 ### Fixed

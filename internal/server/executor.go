@@ -105,9 +105,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		defer func() {
 			e.mu.Lock()
 			delete(e.inflight, taskID)
+			// In the same step: whoever sees that the run is over can rely on
+			// the scheduler looking at it.
+			e.srv.schedules.taskEnded(task)
 			e.mu.Unlock()
 			cancel()
-			e.srv.schedules.taskEnded(task)
 		}()
 		// A turn the daemon started runs to its end first (PRD-065).
 		e.srv.turns.wait(runCtx, after)
