@@ -83,7 +83,8 @@ func SandboxInfo(ex sandbox.Executor) *runtime.SandboxInfo {
 	}
 	want := c.Confinement()
 	info := &runtime.SandboxInfo{Mode: want.Mode, Network: want.Network,
-		Writable: append(append([]string{}, want.ExtraDirs...), want.AllowWrite...)}
+		Writable:     append(append([]string{}, want.ExtraDirs...), want.AllowWrite...),
+		ReadOnlyRepo: want.ReadOnlyRepository()}
 	if st, err := config.SandboxSetting(); err == nil && st.On() {
 		info.AllowUnsandboxed = st.UnsandboxedAllowed()
 		info.AutoAllow = st.AutoAllowed() && want.Backend != sandbox.BackendLandlock

@@ -1091,6 +1091,16 @@ executor writes and reaches (PRD-060). It is off by default.
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
   created empty when missing, because a missing path cannot be protected.
+* **`allowWrite` and Git.** If an entry is a repository, its `.git`, a bare
+  repository or a path inside one, that repository's hooks and config stay
+  read-only, and so do `modules` (its submodules' Git folders) and the
+  `commondir` and `gitdir` of its linked worktrees. The same goes for
+  repositories in the entry's direct subfolders; deeper ones are **not** looked
+  for, so name them. To commit in a submodule, name its folder
+  (`<repo>/.git/modules/<name>`). An entry for hooks or config itself has no
+  effect. With `protectGit: "all"` these Git folders are read-only as a whole.
+  Commands can still create `commondir` and `rebase-merge` there: see
+  [SECURITY.md](../SECURITY.md#known-limitations).
 * **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
   on. Off means none at all, including localhost. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
@@ -1114,7 +1124,8 @@ executor writes and reaches (PRD-060). It is off by default.
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
 add` and `git commit`; a workspace that is a subfolder of a repository cannot
-commit; symbolic links inside a writable folder cannot be used as rule paths.
+commit (start OnlyBash at the repository's root instead; allowing its `.git` works
+too, with the risk above); symbolic links inside a writable folder cannot be used as rule paths.
 
 ```sh
 onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
@@ -1159,7 +1170,9 @@ ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with 
 
 A command that fails in the sandbox tells the agent so:
 `"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
-`likely_denied` is a guess from the error text.
+`likely_denied` is a guess from the error text. When it is true and the workspace
+is a subfolder of a repository whose `.git` is read-only, `git` says so and where
+to start OnlyBash instead.
 
 ## Claude Code parity
 
