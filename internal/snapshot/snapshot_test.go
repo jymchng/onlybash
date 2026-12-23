@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -744,4 +745,35 @@ func TestRestoreAfterGC(t *testing.T) {
 	e.want("a", "a")
 	e.want("b/c", "c")
 	e.want("n", absent)
+}
+
+// A git that hangs on a question about the project does not hold the turn: it
+// goes on without a snapshot, and the record says why.
+func TestQuestionsToGitHaveATimeLimit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the git that hangs is a shell script")
+	}
+	for _, question := range []string{"--show-toplevel", "core.excludesFile"} {
+		e := newEnv(t)
+		git := filepath.Join(t.TempDir(), "git")
+		script := "#!/bin/sh\ncase \"$*\" in *" + question + "*) exec sleep 60;; esac\nexec '" + e.m.git + "' \"$@\"\n"
+		if err := os.WriteFile(git, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		e.m.git, e.m.limits.Time = git, time.Second
+		e.sessionDir("ses_a")
+		start := time.Now()
+		turn := e.m.Begin(context.Background(), "ses_a", "tsk_a", e.dir, true)
+		if d := time.Since(start); d > 30*time.Second {
+			t.Errorf("%s: the turn waited %s", question, d)
+		}
+		if why := e.m.Problem(turn); !strings.Contains(why, "took too long") {
+			t.Errorf("%s: problem %q", question, why)
+		}
+		recs, _, err := e.m.Records("ses_a")
+		if err != nil || len(recs) != 1 || recs[0].Before != "" || !strings.Contains(recs[0].Error, "took too long") {
+			t.Errorf("%s: records %+v %v", question, recs, err)
+		}
+		e.m.End(context.Background(), turn)
+	}
 }

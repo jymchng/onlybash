@@ -186,6 +186,18 @@ const maxExcludes = 1 << 20
 
 // resolve finds a folder's repository. It only asks git questions.
 func (m *Manager) resolve(ctx context.Context, dir string) (*project, error) {
+	tctx, cancel := context.WithTimeout(ctx, m.limits.Time)
+	defer cancel()
+	p, err := m.lookUp(tctx, dir)
+	if tctx.Err() != nil && ctx.Err() == nil {
+		// Also when only the person's ignore file is not known: a snapshot
+		// must not take the files it leaves out.
+		return nil, fmt.Errorf("%w (%s)", errTooSlow, m.limits.Time)
+	}
+	return p, err
+}
+
+func (m *Manager) lookUp(ctx context.Context, dir string) (*project, error) {
 	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve project folder: %w", err)
