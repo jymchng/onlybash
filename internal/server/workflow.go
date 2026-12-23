@@ -132,7 +132,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if s.executor.onChange != nil {
 		s.executor.onChange(api.Notification{Type: "task.changed", TaskID: t.ID, SessionID: t.SessionID, AgentID: t.AgentID, State: string(t.State)})
 	}
-	return s.executor.Run(context.WithoutCancel(ctx), t.ID)
+	return s.executor.start(context.WithoutCancel(ctx), t)
 }
 
 func (h workflowHost) CancelTask(_ context.Context, taskID string) {

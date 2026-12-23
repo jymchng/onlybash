@@ -524,6 +524,20 @@ func (c *Client) PutTranscript(ctx context.Context, id string, t map[string]any)
 	return c.do(ctx, "PUT", "/v1/sessions/"+id+"/transcript", t, nil)
 }
 
+// CopyTranscript gives session to the entries of session from, with the
+// images they show.
+func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []map[string]any) error {
+	body := map[string]any{"entries": entries}
+	for _, e := range entries {
+		// Named only when needed: an older server does not know the field.
+		if e["images"] != nil {
+			body["images_from"] = from
+			break
+		}
+	}
+	return c.PutTranscript(ctx, to, body)
+}
+
 // Checkpoints lists infrastructure checkpoints for a session.
 func (c *Client) Checkpoints(ctx context.Context, id string) ([]*core.Checkpoint, error) {
 	var out struct {

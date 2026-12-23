@@ -225,7 +225,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if err := sp.exec.srv.turns.create(ctx, t, nil); err != nil {
 		return nil, err
 	}
-	if err := sp.exec.Run(context.WithoutCancel(ctx), t.ID); err != nil {
+	if err := sp.exec.start(context.WithoutCancel(ctx), t); err != nil {
 		return nil, err
 	}
 	return &runtime.SpawnResult{

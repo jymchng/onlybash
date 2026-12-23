@@ -13,7 +13,7 @@ func reaches(list, rule string) bool {
 	calls := map[string][]string{
 		"bash": {"rm x", "a", "git push o; ls"}, unsandboxedAction: {"rm x", "a", "git push o; ls"},
 		"web_search": {"q", " "}, "web_fetch": {"https://example.com/x"}, "auto_memory": {"/m"},
-		"read": {"/p/x", "/p/ "}, "edit": {"/p/x", "/p/ "}, "write": {"/p/x", "/p/ "},
+		"read": {"/p/x", "/p/ "}, viewImageName: {"/p/x", "/p/ "}, "edit": {"/p/x", "/p/ "}, "write": {"/p/x", "/p/ "},
 		"mcp__gh__get": {"{}"},
 	}
 	r := &PermissionRules{Ask: []string{rule}}
