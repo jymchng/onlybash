@@ -39,7 +39,7 @@ type hooksLoadedMsg struct {
 	startup bool // the start-up check: only hooks that wait are mentioned
 }
 
-func (m model) loadHooks(startup bool) tea.Cmd {
+func (m *model) loadHooks(startup bool) tea.Cmd {
 	c, dir := m.opts.Client, projectDir(m.opts)
 	if c == nil || (startup && m.opts.Bare) {
 		return nil
@@ -106,7 +106,7 @@ func hooksNotice(list *client.HookList) string {
 	return strings.Join(parts, " · ") + " · /hooks"
 }
 
-func (m model) hookActions(s *hooks.Source) []string {
+func (m *model) hookActions(s *hooks.Source) []string {
 	var acts []string
 	if !m.opts.RemoteServer && s.ApprovalHash != "" {
 		if s.Status != hooks.StatusApproved || s.Pending() {
@@ -121,7 +121,7 @@ func (m model) hookActions(s *hooks.Source) []string {
 
 // hookPageLines is the open page's text, wrapped so nothing is cut off, and
 // how many rows of it fit.
-func (m model) hookPageLines() ([]string, int) {
+func (m *model) hookPageLines() ([]string, int) {
 	var out []string
 	for _, l := range hooks.Describe(*m.hooksPanel.page) {
 		out = append(out, strings.Split(ansi.Hardwrap(l, max(20, m.width-6), true), "\n")...)
@@ -192,7 +192,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) renderHooksSheet(width int) string {
+func (m *model) renderHooksSheet(width int) string {
 	p, st := m.hooksPanel, m.styles
 	var b strings.Builder
 	line := func(s string) { b.WriteString("  " + s + "\n") }

@@ -72,7 +72,7 @@ func (m *model) answerRestart(text string) tea.Cmd {
 	return nil
 }
 
-func (m model) restartDaemon() tea.Cmd {
+func (m *model) restartDaemon() tea.Cmd {
 	c, restart := m.opts.Client, m.opts.RestartDaemon
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

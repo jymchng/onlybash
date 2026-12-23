@@ -72,7 +72,7 @@ func (m *model) leaveWait() bool {
 }
 
 // notice is the passing line above the prompt, "" for none.
-func (m model) notice() string {
+func (m *model) notice() string {
 	if w := m.waiting; w != nil && w.shown {
 		if w.fixed {
 			return w.text

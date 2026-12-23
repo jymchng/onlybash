@@ -94,7 +94,7 @@ func scheduleInboxSlow() tea.Cmd {
 	return tea.Tick(30*time.Second, func(time.Time) tea.Msg { return inboxTickMsg{} })
 }
 
-func (m model) scheduleInboxSlow() tea.Cmd { return scheduleInboxSlow() }
+func (m *model) scheduleInboxSlow() tea.Cmd { return scheduleInboxSlow() }
 
 // stopNotesWhenIdle closes the notification stream when nothing can change,
 // so an idle TUI holds no open request; ensurePolling reopens it when work
@@ -113,7 +113,7 @@ func (m *model) stopNotesWhenIdle() tea.Cmd {
 }
 
 // startNotes opens the stream when work resumes and the server supports push.
-func (m model) startNotes() tea.Cmd {
+func (m *model) startNotes() tea.Cmd {
 	if m.notes != nil || m.notesOff || m.opts.Client == nil {
 		return nil
 	}

@@ -215,7 +215,7 @@ func splitAtCol(row string, col int) (before, at, after string) {
 // the edited one, and keeps at most limit rows, with the cursor's among them.
 // Only lines that can be among those are wrapped, so a key costs the same in a
 // prompt of thousands of lines. The glyph is on the first row of the prompt.
-func (m model) promptRows(edited []string, cursorRow int, glyph string, limit int) []string {
+func (m *model) promptRows(edited []string, cursorRow int, glyph string, limit int) []string {
 	off := 0 // where a line begins in the prompt, in runes; only a selection needs it
 	if m.vimSelecting() {
 		for _, l := range m.pasteHead {

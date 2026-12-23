@@ -81,7 +81,10 @@ type notifyEndMsg struct {
 	stream *client.NotificationStream
 }
 
-// model is the Bubble Tea model for the chat client.
+// model is the Bubble Tea model for the chat client. It has over 8 KB, so its
+// methods take a pointer: a copy at each call made the program 400 KB larger
+// (PRD-036). Those with a value receiver change their copy and return it, or
+// give it to a closure that outlives the call.
 type model struct {
 	// sockets caches each session's control-socket address for /status.
 	sockets map[string]string
@@ -505,7 +508,7 @@ func (m model) Init() tea.Cmd {
 
 // openNotes subscribes to GET /v1/events/stream once. When the server is too
 // old (404) the TUI keeps its existing polling loops unchanged.
-func (m model) openNotes() tea.Cmd {
+func (m *model) openNotes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil || m.notes != nil || m.notesOff {
 		return nil
@@ -515,7 +518,7 @@ func (m model) openNotes() tea.Cmd {
 
 // dialNotes opens the stream, which also tells the server the session on
 // screen (two_places.go).
-func (m model) dialNotes() tea.Cmd {
+func (m *model) dialNotes() tea.Cmd {
 	c, session := m.opts.Client, m.shownSession()
 	filter := map[string]string{}
 	if session != "" {
@@ -539,7 +542,7 @@ func (m model) dialNotes() tea.Cmd {
 }
 
 // readNote waits for the next notification.
-func (m model) readNote() tea.Cmd {
+func (m *model) readNote() tea.Cmd {
 	s := m.notes
 	if s == nil {
 		return nil
@@ -632,7 +635,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // place as the transcript changes (before is the line count measured
 // before the update, or -1), and drains the queue, arms the animation and
 // syncs goals for the updated model.
-func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
+func (m *model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
 	if before >= 0 && updated.scroll > 0 && updated.viewKey == m.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
@@ -1961,7 +1964,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // in one step with the same result as typing it rune by rune: no sheet,
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
-func (m model) burstIsText(runes []rune) bool {
+func (m *model) burstIsText(runes []rune) bool {
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
@@ -2109,7 +2112,7 @@ type interruptFailMsg struct{ err error }
 
 // applyMode persists a mode change best-effort. Failure is non-fatal because
 // the local mode still governs the next turn's request.
-func (m model) applyMode() tea.Cmd {
+func (m *model) applyMode() tea.Cmd {
 	agentID := m.opts.AgentID
 	mode := m.opts.Mode
 	c := m.opts.Client
@@ -2134,15 +2137,15 @@ func (m model) applyMode() tea.Cmd {
 }
 
 // submit starts a task with a prompt this client made or was given.
-func (m model) submit(text string) tea.Cmd { return m.submitWith(text, "", nil) }
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
 // may open the pictures it names, and it carries those pasted into it.
-func (m model) submitTyped(text string) tea.Cmd {
+func (m *model) submitTyped(text string) tea.Cmd {
 	return m.submitWith(text, m.namedFiles(text), m.picturesIn(text))
 }
 
-func (m model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
+func (m *model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2212,7 +2215,7 @@ func (m model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 }
 
 // openStream opens the SSE stream for a task.
-func (m model) openStream(taskID string) tea.Cmd {
+func (m *model) openStream(taskID string) tea.Cmd {
 	c := m.opts.Client
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -2226,7 +2229,7 @@ func (m model) openStream(taskID string) tea.Cmd {
 }
 
 // readEvent reads exactly one event (or a stream end) from the open stream.
-func (m model) readEvent() tea.Cmd {
+func (m *model) readEvent() tea.Cmd {
 	s := m.stream
 	taskID := m.taskID
 	if s == nil {
@@ -2275,7 +2278,7 @@ func readStream(s *client.EventStream) (*core.Event, error, bool) {
 }
 
 // fetchResult retrieves the final task result after a terminal event.
-func (m model) fetchResult(ev *core.Event) tea.Cmd {
+func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	return func() tea.Msg {
@@ -2636,7 +2639,7 @@ func (m *model) closeStream() {
 }
 
 // contentWidth is the usable body width.
-func (m model) contentWidth() int {
+func (m *model) contentWidth() int {
 	if m.width <= 0 {
 		return 80
 	}
@@ -2683,7 +2686,7 @@ func (m model) layout() (string, []footerSpan) {
 	var spans []footerSpan
 	if p, ok := m.openPanel(); ok {
 		// It takes the prompt box's place.
-		bottom.WriteString(p.view(m, width))
+		bottom.WriteString(p.view(&m, width))
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}
@@ -2870,7 +2873,7 @@ func (m model) layout() (string, []footerSpan) {
 // it on the main model, and the agent view on a replay model fed the agent's
 // recorded events through handleEvent (agents_replay.go), so anything changed
 // here or in the event handling shows in both.
-func (m model) conversationBody() string {
+func (m *model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
 	// the current model after /model. Static blocks come from the render
 	// cache (PRD-001); marker blocks are expanded per render.
@@ -2887,7 +2890,7 @@ func (m *model) addPrompt(text string) {
 // notesLine is what stands above the prompt, flush right: Claude Code's
 // passing notice, then the goal. "" for nothing; layoutBottom wraps it in a
 // narrow window.
-func (m model) notesLine(width int) string {
+func (m *model) notesLine(width int) string {
 	var notes []string
 	if m.stashedDraft != nil {
 		notes = append(notes, m.styles.dim.Render("draft stashed"))
@@ -2918,7 +2921,7 @@ func (m model) notesLine(width int) string {
 // rowsOf is how many rows text takes in the window.
 func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
 
-func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
 	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
@@ -2934,7 +2937,7 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // bodyView renders the transcript area: the main conversation, or the viewed
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
-func (m model) bodyView(avail int, _ string) string {
+func (m *model) bodyView(avail int, _ string) string {
 	lines := m.displayLines()
 	if avail < 1 {
 		avail = 1
@@ -2977,7 +2980,7 @@ func (m model) bodyView(avail int, _ string) string {
 
 // liveView renders the working state: the animated glyph + verb, a rotating
 // tip line above the composer.
-func (m model) liveView() string {
+func (m *model) liveView() string {
 	st := m.styles
 	var b strings.Builder
 	glyph := m.spinnerGlyph()
@@ -3296,7 +3299,7 @@ const errorFoldLines = 10
 // renderError draws one error from its message: wrapped with a hanging
 // indent, the shortest messages whole, longer ones folded to errorFoldLines
 // rows with a "…" and the expand hint until expanded.
-func (m model) renderError(id int, text string) string {
+func (m *model) renderError(id int, text string) string {
 	lines := m.foldedErrorLines(text)
 	expanded := m.expandedErrs[id]
 	shown := lines
@@ -3346,7 +3349,7 @@ func (m model) expandErrors(body string) (string, bool) {
 }
 
 // foldedErrorLines is an error's wrapped rows at the window's width.
-func (m model) foldedErrorLines(text string) []string {
+func (m *model) foldedErrorLines(text string) []string {
 	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.contentWidth())
 	return strings.Split(strings.TrimPrefix(rows, "✗ "), "\n")
 }
@@ -3412,7 +3415,7 @@ func (o Options) turnExecution() core.ExecutionConfig {
 // workingStatus is the parenthetical after the verb. As in Claude Code it
 // appears once the model has produced tokens ("(7s · ↓ 129 tokens)"), or
 // after workingQuiet with none, so a silent wait still shows its length.
-func (m model) workingStatus(elapsed time.Duration) string {
+func (m *model) workingStatus(elapsed time.Duration) string {
 	out := int64((m.outChars + 3) / 4) // estimated output tokens
 	if out <= 0 {
 		if elapsed < workingQuiet {
@@ -3444,15 +3447,15 @@ func (m *model) scrollBy(n int) {
 }
 
 // bodyLines counts the transcript's lines as drawn.
-func (m model) bodyLines() int { return len(m.displayLines()) }
+func (m *model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.
-func (m model) maxScroll() int {
+func (m *model) maxScroll() int {
 	return max(0, m.bodyLines()-m.viewportHeight())
 }
 
 // page is a PgUp/PgDn step: the visible height less two lines of overlap.
-func (m model) page() int {
+func (m *model) page() int {
 	return max(1, m.viewportHeight()-2)
 }
 

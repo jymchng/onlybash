@@ -54,7 +54,7 @@ func (m model) reconnectOrFinish(cause error) (tea.Model, tea.Cmd) {
 // reconnectStream reopens the task's event stream after the last sequence
 // rendered. It is a Bubble Tea command, so the wait and the request never
 // block the UI goroutine.
-func (m model) reconnectStream() tea.Cmd {
+func (m *model) reconnectStream() tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	afterSeq := m.streamSeq

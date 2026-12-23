@@ -206,7 +206,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 }
 
 // goalIndicator is "◎ /goal active (5s)", or nil text with no goal.
-func (m model) goalIndicator() string {
+func (m *model) goalIndicator() string {
 	if f := m.flowIndicator(); f != "" {
 		return f
 	}
@@ -236,7 +236,7 @@ func (g goalState) status() string {
 	return "active"
 }
 
-func (m model) goalTab(width int) []string {
+func (m *model) goalTab(width int) []string {
 	st := m.styles
 	g, remote := m.shownGoal()
 	if g == nil && remote != nil {
@@ -308,7 +308,7 @@ func (m *model) pauseGoalAfterFailure(message string) {
 
 // backgroundAgentsWorking reports whether one of this conversation's
 // background agents is still running.
-func (m model) backgroundAgentsWorking() bool {
+func (m *model) backgroundAgentsWorking() bool {
 	for _, e := range m.subagents {
 		if e.Background && e.TaskID != "" && e.live() {
 			return true

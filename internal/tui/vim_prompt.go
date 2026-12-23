@@ -36,7 +36,7 @@ func (m *model) setEditorMode(mode string) {
 // saveEditorMode writes the setting; a variable for tests.
 var saveEditorMode = func(mode string) error { return config.SetSetting("editorMode", mode) }
 
-func (m model) editorMode() string {
+func (m *model) editorMode() string {
 	if m.vim != nil {
 		return "vim"
 	}
@@ -235,7 +235,7 @@ func (m *model) vimSettle(msg tea.Msg) {
 }
 
 // vimTakesText reports that a burst of keys is only typed text.
-func (m model) vimTakesText(runes []rune) bool {
+func (m *model) vimTakesText(runes []rune) bool {
 	if m.vim.mode != vimInsert {
 		return false
 	}
@@ -248,17 +248,17 @@ func (m model) vimTakesText(runes []rune) bool {
 }
 
 // vimIndicator is the mode in the footer. As in Vim, NORMAL shows none.
-func (m model) vimIndicator() string {
+func (m *model) vimIndicator() string {
 	if m.vim == nil || m.vim.mode == vimNormal || m.opts.HideVimIndicator {
 		return ""
 	}
 	return "-- " + m.vim.mode.String() + " --"
 }
 
-func (m model) vimSelecting() bool { return m.vim != nil && m.vim.visual() }
+func (m *model) vimSelecting() bool { return m.vim != nil && m.vim.visual() }
 
 // vimWrap is wrapInput for the edited line while text is selected.
-func (m model) vimWrap(prompt string, usable int) ([]string, int) {
+func (m *model) vimWrap(prompt string, usable int) ([]string, int) {
 	value, pos := m.input.Value(), m.input.Position()
 	rows, cursorRow, _ := wrapWithCursor(value, pos, usable)
 	off := 0
@@ -278,7 +278,7 @@ func (m model) vimWrap(prompt string, usable int) ([]string, int) {
 // vimPaint draws one row, which begins at rune off of the prompt, with the
 // selection and the cursor (cur, -1 for elsewhere). An empty line that is
 // selected shows as one cell.
-func (m model) vimPaint(row string, off int, whole bool, cur int) string {
+func (m *model) vimPaint(row string, off int, whole bool, cur int) string {
 	if m.plain {
 		return row
 	}

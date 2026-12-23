@@ -19,7 +19,8 @@ func TestConfigTabNamesBothModes(t *testing.T) {
 			t.Fatal(err)
 		}
 		var got []string
-		for _, l := range newModel(plainOpts()).configTab() {
+		m := newModel(plainOpts())
+		for _, l := range m.configTab() {
 			got = append(got, strings.Join(strings.Fields(stripANSI(l)), " "))
 		}
 		all := strings.Join(got, "\n")

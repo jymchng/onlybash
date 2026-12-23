@@ -59,7 +59,7 @@ func savedIn(s config.SavedEffort) string {
 func (o Options) EffortLevel() string { return o.effortFor(o.Model).level }
 
 // effortFor is Options.effortFor with what the model runs at.
-func (m model) effortFor(provider, id string) effortInForce {
+func (m *model) effortFor(provider, id string) effortInForce {
 	e := m.opts.effortFor(id)
 	e.taken = m.opts.SavedEffort.Taken(provider, id, e.level)
 	return e

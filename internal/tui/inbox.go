@@ -25,7 +25,7 @@ func scheduleInbox() tea.Cmd {
 
 // checkInbox looks for a task in this session that a message started: one
 // still running, or one that ended since this terminal opened.
-func (m model) checkInbox() tea.Cmd {
+func (m *model) checkInbox() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" || m.running {
 		return nil

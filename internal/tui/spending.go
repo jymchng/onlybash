@@ -63,7 +63,7 @@ func (m *model) showSpending(msg spendingMsg) {
 	}
 }
 
-func (m model) spendingTab() []string {
+func (m *model) spendingTab() []string {
 	v, st := m.spending, m.styles
 	if v == nil {
 		return nil

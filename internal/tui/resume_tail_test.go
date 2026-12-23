@@ -91,7 +91,8 @@ func TestTailFirstResume(t *testing.T) {
 	}
 	full := o
 	full.History, full.HistoryEarlier = userEntries(0, 1000), 0
-	want := stripANSI(newModel(full).conversationBody())
+	whole := newModel(full)
+	want := stripANSI(whole.conversationBody())
 	if got != want {
 		t.Fatal("body after loading differs from a full render")
 	}
@@ -128,7 +129,8 @@ func TestEarlierFromOlderServer(t *testing.T) {
 	got := stripANSI(m.conversationBody())
 	full := o
 	full.History, full.HistoryEarlier = userEntries(0, 5000), 0
-	want := stripANSI(newModel(full).conversationBody())
+	whole := newModel(full)
+	want := stripANSI(whole.conversationBody())
 	if got != want {
 		t.Fatal("body after loading differs from a full render")
 	}

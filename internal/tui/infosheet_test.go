@@ -35,7 +35,8 @@ func TestSettingsSheetSandboxRows(t *testing.T) {
 func assertSheetRows(t *testing.T, settings string, want [2]string) {
 	t.Helper()
 	got := [2]string{}
-	for _, l := range newModel(plainOpts()).configTab() {
+	m := newModel(plainOpts())
+	for _, l := range m.configTab() {
 		l = strings.TrimSpace(stripANSI(l))
 		if v, ok := strings.CutPrefix(l, "Sandbox:"); ok {
 			got[0] = strings.TrimSpace(v)

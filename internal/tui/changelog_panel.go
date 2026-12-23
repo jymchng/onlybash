@@ -105,7 +105,7 @@ func (m *model) handleChangelogKey(msg tea.KeyMsg) {
 }
 
 // changelogTab is the open page, or the list with the cursor kept in view.
-func (m model) changelogTab(width int) []string {
+func (m *model) changelogTab(width int) []string {
 	v, st := m.info.log, m.styles
 	if v.page != nil {
 		title := v.page.Version

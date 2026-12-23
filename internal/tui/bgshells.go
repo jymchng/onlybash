@@ -65,7 +65,7 @@ type bgSheet struct {
 const shellPollEvery = time.Second
 
 // backgroundShells is the running background shells of the last poll.
-func (m model) backgroundShells() []client.Shell {
+func (m *model) backgroundShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
 		if s.Background && s.State == "running" {
@@ -76,7 +76,7 @@ func (m model) backgroundShells() []client.Shell {
 }
 
 // earlierShells is the ended background shells.
-func (m model) earlierShells() []client.Shell {
+func (m *model) earlierShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
 		if s.Background && s.State != "running" {
@@ -101,7 +101,7 @@ type serverWakesMsg struct{ on bool }
 
 // checkServerWakes asks once per connection. Until the answer is there the
 // TUI wakes as with an older server, which a newer one folds into its own.
-func (m model) checkServerWakes() tea.Cmd {
+func (m *model) checkServerWakes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -123,7 +123,7 @@ func (m model) checkServerWakes() tea.Cmd {
 }
 
 // pollShells fetches the session's shells.
-func (m model) pollShells() tea.Cmd {
+func (m *model) pollShells() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" {
 		return nil
@@ -257,7 +257,7 @@ func (m *model) openBackground() tea.Cmd {
 // loadShellDetail fetches the open shell page. Once the page holds output
 // read from an offset, later polls ask only for what came after it
 // (PRD-048), instead of the whole log every second.
-func (m model) loadShellDetail(id string) tea.Cmd {
+func (m *model) loadShellDetail(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -320,7 +320,7 @@ func (m model) killShell(id string) tea.Cmd {
 }
 
 // bgRows is the list's rows: running shells, then the "Earlier" row.
-func (m model) bgRows() []client.Shell { return m.backgroundShells() }
+func (m *model) bgRows() []client.Shell { return m.backgroundShells() }
 
 func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	b := m.bg
@@ -377,7 +377,7 @@ func outsideNote(outside bool, before string) string {
 	return before + "outside sandbox"
 }
 
-func (m model) renderBackgroundSheet(width int) string {
+func (m *model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
 	var out strings.Builder
 	out.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")

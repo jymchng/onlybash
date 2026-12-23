@@ -22,6 +22,8 @@ import (
 // status or Go error chain (onlybash --debug logs those). again is the
 // command that tries once more; "" where a panel's own hint says how.
 // Other errors made on this side are sentences already and stay as they are.
+// It keeps a copy of the model: export and the resume list call it later,
+// outside the update loop.
 func (m model) errText(err error, again string) string {
 	server, restart := "The OnlyBash daemon", "/restart-daemon starts it again."
 	switch {

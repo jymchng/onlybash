@@ -74,7 +74,7 @@ type agentViewMsg struct {
 }
 
 // loadView fetches the viewed agent's session transcript.
-func (m model) loadView() tea.Cmd {
+func (m *model) loadView() tea.Cmd {
 	c := m.opts.Client
 	e := m.viewedEntry()
 	if c == nil || e == nil {
@@ -145,7 +145,7 @@ func (m model) loadView() tea.Cmd {
 // from its render cache, so only the seams and the short live tail are
 // spaced here: the agent view takes one separator pass, like main
 // (PRD-006).
-func (m model) agentViewSpaced(width int) string {
+func (m *model) agentViewSpaced(width int) string {
 	e := m.viewedEntry()
 	if e == nil {
 		return ""
@@ -163,7 +163,7 @@ func (m model) agentViewSpaced(width int) string {
 // agentViewLines is agentViewSpaced as display lines, from the replay's line
 // cache. ok is false when there is no replay to draw or its layout needs the
 // joined text.
-func (m model) agentViewLines() (lines []string, ok bool) {
+func (m *model) agentViewLines() (lines []string, ok bool) {
 	e, v := m.viewedEntry(), m.view
 	if e == nil || v == nil || v.replay == nil || len(v.replay.order) == 0 {
 		return nil, false
@@ -179,13 +179,13 @@ func (m model) agentViewLines() (lines []string, ok bool) {
 
 // viewTail is what follows the viewed conversation: the prompts it has not
 // read and the notes of commands run here.
-func (m model) viewTail() string {
+func (m *model) viewTail() string {
 	return m.renderAgentPending() + layoutText(m.viewNoteText(), m.contentWidth())
 }
 
 // agentViewOrigin is the agent view's first line: where the conversation
 // came from.
-func (m model) agentViewOrigin(e subagentEntry) string {
+func (m *model) agentViewOrigin(e subagentEntry) string {
 	origin := "› From main"
 	if e.TaskID == "" || m.opts.AgentHub || e.HubSession {
 		// Opened from the agents hub: the session is the conversation,
@@ -197,7 +197,7 @@ func (m model) agentViewOrigin(e subagentEntry) string {
 
 // agentViewBody renders the viewed agent's conversation for the body area,
 // before block spacing (agentViewSpaced).
-func (m model) agentViewBody(width int) string {
+func (m *model) agentViewBody(width int) string {
 	st := m.styles
 	e := m.viewedEntry()
 	if e == nil {
@@ -208,7 +208,8 @@ func (m model) agentViewBody(width int) string {
 	v := m.view
 	if v != nil && v.replay != nil && len(v.replay.order) > 0 {
 		// The main conversation's own renderer, fed the agent's events.
-		b.WriteString(v.replay.view(m).conversationBody())
+		rv := v.replay.view(m)
+		b.WriteString(rv.conversationBody())
 		// Prompts posted to the child's turn and not yet read draw under it,
 		// exactly as main draws its queue.
 		b.WriteString(m.viewTail())

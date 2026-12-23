@@ -186,7 +186,7 @@ func (m model) expandAgentRows(body string) string {
 const maxRowActivity = 3
 
 // renderAgentRow draws ● Agent(desc) and its ⎿ state.
-func (m model) renderAgentRow(r *agentRow) string {
+func (m *model) renderAgentRow(r *agentRow) string {
 	st := m.styles
 	desc := truncate(previewOneLine(r.Description), previewCells)
 	head := clipLine(RenderTool(m.opts, "task", desc))
@@ -236,7 +236,7 @@ func (m model) renderAgentRow(r *agentRow) string {
 // rowForEvent finds the row a subagent.* event belongs to: by the spawning
 // call's id, else by child task, else the newest unlinked row with the same
 // description.
-func (m model) rowForEvent(ev *core.Event) *agentRow {
+func (m *model) rowForEvent(ev *core.Event) *agentRow {
 	if id, _ := ev.Data["tool_call_id"].(string); id != "" {
 		if r := m.agentRows[id]; r != nil {
 			return r

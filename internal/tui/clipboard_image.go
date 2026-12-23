@@ -315,7 +315,7 @@ func imageToken(id int) string { return fmt.Sprintf("[Image #%d]", id) }
 
 // picturesIn are the ids of the pasted pictures whose tokens are in text. A
 // token typed by hand, with no picture behind it, is text.
-func (m model) picturesIn(text string) []int {
+func (m *model) picturesIn(text string) []int {
 	var ids []int
 	for _, sub := range imageTokenRE.FindAllStringSubmatch(text, -1) {
 		if id, err := strconv.Atoi(sub[1]); err == nil && id > 0 && id <= m.pictureSeq && !slices.Contains(ids, id) {
@@ -326,7 +326,7 @@ func (m model) picturesIn(text string) []int {
 }
 
 // takesPictures says why a command cannot be given the pictures in args.
-func (m model) takesPictures(name, args string) error {
+func (m *model) takesPictures(name, args string) error {
 	if len(m.picturesIn(args)) == 0 || name == "/plan" || slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name }) {
 		return nil
 	}

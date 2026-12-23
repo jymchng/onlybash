@@ -62,7 +62,7 @@ func (m *model) openMCPSheet() tea.Cmd {
 }
 
 // mcpRows is the servers in display order.
-func (m model) mcpRows() []mcp.Status {
+func (m *model) mcpRows() []mcp.Status {
 	var out []mcp.Status
 	for _, g := range mcpGroups {
 		for _, s := range m.mcpStatus {
@@ -83,7 +83,7 @@ func (m model) mcpRows() []mcp.Status {
 	return out
 }
 
-func (m model) mcpPageServer() (mcp.Status, bool) {
+func (m *model) mcpPageServer() (mcp.Status, bool) {
 	for _, s := range m.mcpStatus {
 		if s.Name == m.mcpPanel.page {
 			return s, true
@@ -218,7 +218,7 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	return st.red.Render("✘"), "failed"
 }
 
-func (m model) renderMCPSheet(width int) string {
+func (m *model) renderMCPSheet(width int) string {
 	p, st := m.mcpPanel, m.styles
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
@@ -280,7 +280,7 @@ func (m model) renderMCPSheet(width int) string {
 	return b.String()
 }
 
-func (m model) renderMCPPage(s mcp.Status, width int) string {
+func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	p, st := m.mcpPanel, m.styles
 	var b strings.Builder
 	b.WriteString("  " + st.bold.Render(s.Name) + "\n")

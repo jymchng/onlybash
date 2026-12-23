@@ -259,7 +259,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 
 // findFlow looks up the session's active run (another terminal's, or one
 // this terminal resumed); then re-runs a /goal-max command.
-func (m model) findFlow(then *string, resumed bool) tea.Cmd {
+func (m *model) findFlow(then *string, resumed bool) tea.Cmd {
 	c, sid, conv := m.opts.Client, m.sessionID, m.conv
 	return func() tea.Msg {
 		if c == nil || sid == "" {
@@ -462,7 +462,7 @@ func (f *flowState) applyContext(run *core.WorkflowRun) {
 	f.goalCount, f.goalIndex = n, idx
 }
 
-func (m model) lastFlowEvents(runID string) ([]*core.Event, error) {
+func (m *model) lastFlowEvents(runID string) ([]*core.Event, error) {
 	c := m.opts.Client
 	if c == nil {
 		return nil, fmt.Errorf("no client")
@@ -473,7 +473,7 @@ func (m model) lastFlowEvents(runID string) ([]*core.Event, error) {
 }
 
 // pollFlow long-polls the run's next events.
-func (m model) pollFlow() tea.Cmd {
+func (m *model) pollFlow() tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || f.polling || m.opts.Client == nil {
 		return nil
@@ -549,7 +549,7 @@ func (m *model) drainFlow() tea.Cmd {
 }
 
 // flowRow is an event's transcript row ("" for none).
-func (m model) flowRow(ev *core.Event) string {
+func (m *model) flowRow(ev *core.Event) string {
 	row := flowEventRow(m.styles, ev, flowWidth, m.flow.run)
 	if row != "" && ev.Type == "workflow.completed" {
 		if s, _ := ev.Data["summary"].(string); s != "" {
@@ -583,7 +583,7 @@ func (m *model) flowTurnEnded(taskID string) tea.Cmd {
 }
 
 // followPhaseTask streams a phase task like a turn a message started.
-func (m model) followPhaseTask(taskID string) tea.Cmd {
+func (m *model) followPhaseTask(taskID string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -600,7 +600,7 @@ func (m model) followPhaseTask(taskID string) tea.Cmd {
 	}
 }
 
-func (m model) flowReply(text string, failed bool) string {
+func (m *model) flowReply(text string, failed bool) string {
 	style := m.styles.dim
 	if failed {
 		style = m.styles.red
@@ -611,7 +611,7 @@ func (m model) flowReply(text string, failed bool) string {
 }
 
 // flowWhere is "implement · goal 3 of 7".
-func (m model) flowWhere() string {
+func (m *model) flowWhere() string {
 	f := m.flow
 	if f == nil || f.run == nil {
 		return ""
@@ -626,7 +626,7 @@ func (m model) flowWhere() string {
 	return s
 }
 
-func (m model) flowStatusText() string {
+func (m *model) flowStatusText() string {
 	f := m.flow
 	if f == nil || f.run == nil {
 		return "No goal-max on this session"
@@ -642,7 +642,7 @@ func (m model) flowStatusText() string {
 }
 
 // flowIndicator is the status-line segment, "" with no active run.
-func (m model) flowIndicator() string {
+func (m *model) flowIndicator() string {
 	f := m.flow
 	if !f.active() {
 		return ""
@@ -672,7 +672,7 @@ func (m model) flowIndicator() string {
 }
 
 // flowRunAction pauses, resumes or cancels the run.
-func (m model) flowRunAction(verb string) tea.Cmd {
+func (m *model) flowRunAction(verb string) tea.Cmd {
 	c, id := m.opts.Client, m.flow.run.ID
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -704,13 +704,13 @@ func (m *model) confirmFlowCancel(text string) tea.Cmd {
 	return nil
 }
 
-func (m model) fetchFlowGoals() tea.Cmd {
+func (m *model) fetchFlowGoals() tea.Cmd {
 	return m.fetchFlowGoalsThen(nil)
 }
 
 // fetchFlowGoalsThen reads the goal list; then, when set, renders a reply
 // from it into the transcript.
-func (m model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
+func (m *model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || m.opts.Client == nil {
 		return nil
@@ -733,7 +733,7 @@ func (m model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
 // flowGoalCommand runs add, edit, move, skip, postpone, delete and first.
 // N is the 1-based position the person saw; it resolves to a goal id with
 // the revision it was rendered at, sent as If-Match.
-func (m model) flowGoalCommand(word, rest string) tea.Cmd {
+func (m *model) flowGoalCommand(word, rest string) tea.Cmd {
 	f := m.flow
 	c, id := m.opts.Client, f.run.ID
 	shown := f.goals
@@ -909,7 +909,7 @@ func goalNote(g client.WorkflowGoal, phase string) string {
 }
 
 // goalsTab is the info sheet's Goals page.
-func (m model) goalsTab(width int) []string {
+func (m *model) goalsTab(width int) []string {
 	st, f := m.styles, m.flow
 	if f == nil || f.run == nil {
 		return []string{st.dim.Render("No goal-max on this session. /goal-max <intent> starts one.")}
@@ -968,7 +968,7 @@ func (m model) goalsTab(width int) []string {
 	return lines
 }
 
-func (m model) goalDetail(g client.WorkflowGoal, width int) []string {
+func (m *model) goalDetail(g client.WorkflowGoal, width int) []string {
 	st := m.styles
 	rows := [][2]string{{"Id", g.ID}, {"Text", g.Text}, {"Created", fmt.Sprintf("by %s at revision %d", g.CreatedBy, g.CreatedRevision)},
 		{"Attempts", strconv.Itoa(g.Attempts)}}
@@ -1055,7 +1055,7 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 // renderGoalsBlock is /goal-max goals: the list as a transcript block.
-func (m model) renderGoalsBlock(l *client.GoalList) string {
+func (m *model) renderGoalsBlock(l *client.GoalList) string {
 	st := m.styles
 	vis := l.Visible()
 	if len(vis) == 0 {
@@ -1314,7 +1314,7 @@ func phaseTaskBrief(md map[string]string) string {
 
 // resumeFlowAfterPrompt resumes a paused goal-max once the person's
 // message has started (023 §5): the run waits for that turn, then goes on.
-func (m model) resumeFlowAfterPrompt() tea.Cmd {
+func (m *model) resumeFlowAfterPrompt() tea.Cmd {
 	f := m.flow
 	if !f.active() || f.run.State != core.WorkflowPaused || m.opts.Client == nil || m.viewKey != "" {
 		return nil
@@ -1324,7 +1324,7 @@ func (m model) resumeFlowAfterPrompt() tea.Cmd {
 
 // flowPhaseTask reports whether the turn on screen is a goal-max phase
 // task (followed, not started here).
-func (m model) flowPhaseTask() bool {
+func (m *model) flowPhaseTask() bool {
 	return m.running && m.autoTurn && m.taskID != "" && m.flow != nil && m.flow.run != nil && containsID(m.flow.run.PhaseTasks, m.taskID, m.flow.lastTask)
 }
 

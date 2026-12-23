@@ -90,7 +90,7 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 // modelLabel names the session's model for the sheet's messages.
-func (m model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, "this model") }
+func (m *model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, "this model") }
 
 // autocompactSummary describes a setting: "400k tokens (default)",
 // "300k tokens", or "off".
@@ -127,7 +127,7 @@ func stopLabel(v int) string {
 }
 
 // renderAutocompactSheet draws the slider in place of the prompt box.
-func (m model) renderAutocompactSheet(width int) string {
+func (m *model) renderAutocompactSheet(width int) string {
 	st := m.styles
 	if width <= 0 {
 		width = 80

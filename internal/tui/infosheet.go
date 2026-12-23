@@ -111,7 +111,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) renderInfoSheet(width int) string {
+func (m *model) renderInfoSheet(width int) string {
 	s, st := m.info, m.styles
 	if s.help {
 		return m.renderHelpSheet(width)
@@ -193,7 +193,7 @@ func (m model) renderInfoSheet(width int) string {
 }
 
 // kv renders aligned "Label:  value" rows.
-func (m model) kv(rows [][2]string) []string {
+func (m *model) kv(rows [][2]string) []string {
 	w := 0
 	for _, r := range rows {
 		w = max(w, lipgloss.Width(r[0])+1)
@@ -212,7 +212,7 @@ func (m model) kv(rows [][2]string) []string {
 
 // kvRows is kv for the window's width: a long value goes on below its start,
 // or below its label where the window leaves it too little room.
-func (m model) kvRows(rows [][2]string) []string {
+func (m *model) kvRows(rows [][2]string) []string {
 	width := m.contentWidth() - 4
 	label := 0
 	for _, r := range rows {
@@ -242,7 +242,7 @@ func (m model) kvRows(rows [][2]string) []string {
 	return out
 }
 
-func (m model) statusTab() []string {
+func (m *model) statusTab() []string {
 	o := m.opts
 	cwd := projectDir(o)
 	if cwd == "" {
@@ -313,7 +313,7 @@ func (m model) statusTab() []string {
 }
 
 // infoError is a tab that could not be read.
-func (m model) infoError(text string) []string {
+func (m *model) infoError(text string) []string {
 	rows := wrapText(text, max(20, m.contentWidth()-4))
 	for i := range rows {
 		rows[i] = m.styles.red.Render(rows[i])
@@ -357,7 +357,7 @@ func mcpSummary(st []mcp.Status) string {
 	return strings.Join(parts, ", ") + " · /mcp"
 }
 
-func (m model) configTab() []string {
+func (m *model) configTab() []string {
 	s, err := config.LoadSettings()
 	if err != nil {
 		return m.infoError(m.errText(err, "/config"))
@@ -413,7 +413,7 @@ func (m model) configTab() []string {
 	return append(out, "", m.styles.dim.Render("Change with: onlybash config set <key> <value>"))
 }
 
-func (m model) usageTab(width int) []string {
+func (m *model) usageTab(width int) []string {
 	st := m.styles
 	barW := min(50, max(10, width-30))
 	fill := m.ctxPercent * barW / 100
@@ -443,7 +443,7 @@ func (m model) usageTab(width int) []string {
 	return out
 }
 
-func (m model) statsTab() []string {
+func (m *model) statsTab() []string {
 	if len(m.sessTools) == 0 {
 		return []string{m.styles.dim.Render("No tool calls yet in this session.")}
 	}
@@ -477,7 +477,7 @@ func costText(c float64) string {
 type sessionSocketMsg struct{ session, addr string }
 
 // statusSession is the session /status describes: the one on screen.
-func (m model) statusSession() string {
+func (m *model) statusSession() string {
 	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
 		return e.SessionID
 	}
@@ -486,7 +486,7 @@ func (m model) statusSession() string {
 
 // fetchControlSocket asks the daemon for the shown session's control-socket
 // address (GET /v1/sessions/{id} → control_socket).
-func (m model) fetchControlSocket() tea.Cmd {
+func (m *model) fetchControlSocket() tea.Cmd {
 	id, c := m.statusSession(), m.opts.Client
 	if id == "" || c == nil {
 		return nil
@@ -507,7 +507,7 @@ func (m model) fetchControlSocket() tea.Cmd {
 
 // controlSocketLabel is the /status row: the uds: address other agents
 // (onlybash msg, Codex, Claude Code) use to reach this session.
-func (m model) controlSocketLabel(session string) string {
+func (m *model) controlSocketLabel(session string) string {
 	if session == "" || session == "(starts with the first message)" {
 		return "(opens with the session)"
 	}

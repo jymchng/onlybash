@@ -76,7 +76,7 @@ type modelSetMsg struct {
 // currentModelName is the model of the conversation on screen: a viewed
 // agent's, else this terminal's launch model. It names the model in /model's
 // menu description.
-func (m model) currentModelName() string {
+func (m *model) currentModelName() string {
 	if e := m.viewedEntry(); e != nil && e.Model != "" {
 		return e.Model
 	}
@@ -128,7 +128,7 @@ func (m *model) openModelPicker() tea.Cmd {
 
 // pickerRows flattens the catalog under the current filter. Configured
 // providers come first; the active one leads.
-func (m model) pickerRows() []pickerRow {
+func (m *model) pickerRows() []pickerRow {
 	if m.picker == nil || m.picker.catalog == nil {
 		return nil
 	}
@@ -170,7 +170,7 @@ func (m model) pickerRows() []pickerRow {
 }
 
 // selectableRows are the model rows (headers are not selectable).
-func (m model) selectableRows() []pickerRow {
+func (m *model) selectableRows() []pickerRow {
 	var out []pickerRow
 	for _, r := range m.pickerRows() {
 		if r.model != "" {
@@ -335,7 +335,7 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 }
 
 // renderModelPicker draws the sheet in place of the prompt box.
-func (m model) renderModelPicker(width, height int) string {
+func (m *model) renderModelPicker(width, height int) string {
 	st := m.styles
 	if width <= 0 {
 		width = 80
@@ -436,7 +436,7 @@ func (m model) renderModelPicker(width, height int) string {
 	return b.String()
 }
 
-func (m model) pickerHeader(p *client.ProviderModels, width int) string {
+func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 	st := m.styles
 	state := ""
 	switch {

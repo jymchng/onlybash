@@ -177,7 +177,7 @@ func TestNotifyIsPlanned(t *testing.T) {
 		after := r.m
 		after.running = false
 		change(&after)
-		return after.noticeDue(r.m)
+		return after.noticeDue(&r.m)
 	}
 	fail := func(m *model) { m.notify.turnEnd = turnFailed }
 	if plan(focusHere, fail) != nil {
@@ -284,7 +284,7 @@ func TestNotifyQuestion(t *testing.T) {
 	before := r.m
 	r.m.openQuestions(&core.Event{Data: map[string]any{"approval_id": "apr_1", "questions": []core.Question{{
 		Kind: core.QuestionPermission, Question: "rm\x1b]0;x\a", Options: []core.QuestionOption{{Label: "Yes"}, {Label: "No"}}}}}})
-	cmd := r.m.noticeDue(before)
+	cmd := r.m.noticeDue(&before)
 	if cmd == nil {
 		t.Fatal("a question planned nothing")
 	}

@@ -262,7 +262,7 @@ func notifyPollTick() tea.Cmd {
 // conversation's, or — while a session opened from the agents hub is on
 // screen — that session's tasks, so its subagents show in the panel just as
 // main's do.
-func (m model) rootTaskIDs() []string {
+func (m *model) rootTaskIDs() []string {
 	if e := m.viewedEntry(); e != nil && e.HubSession {
 		var ids []string
 		if m.view != nil && m.view.replay != nil {
@@ -408,7 +408,7 @@ func (m *model) ensurePolling() tea.Cmd {
 }
 
 // needsPolling reports whether anything on screen can still change.
-func (m model) needsPolling() bool {
+func (m *model) needsPolling() bool {
 	if m.running || m.viewKey != "" || m.overlay != nil {
 		return true
 	}

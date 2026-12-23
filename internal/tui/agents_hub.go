@@ -822,7 +822,7 @@ func (m *model) startHubSession(text string) tea.Cmd {
 }
 
 // renderAgentHub renders the full-screen hub.
-func (m model) renderAgentHub(width, height int) string {
+func (m *model) renderAgentHub(width, height int) string {
 	st := m.styles
 	o := m.overlay
 	if width <= 0 {
@@ -1210,7 +1210,7 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 
 // renderHubReply is the reply box: the session's latest line, how long it
 // has waited, and the reply prompt.
-func (m model) renderHubReply(h hubSession, width int, now time.Time) string {
+func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 	st := m.styles
 	inner := max(10, width-4)
 	line := func(s string) string {

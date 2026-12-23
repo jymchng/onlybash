@@ -196,7 +196,7 @@ func skillOrigin(k *skills.Skill, project string) string {
 	return file
 }
 
-func (m model) renderSkillsSheet(width int) string {
+func (m *model) renderSkillsSheet(width int) string {
 	s, st := m.skillsPanel, m.styles
 	vis := s.visible()
 	var b strings.Builder

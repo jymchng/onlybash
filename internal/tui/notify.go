@@ -205,18 +205,18 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 }
 
 // atWork reports whether the session goes on without the person.
-func (m model) atWork() bool {
+func (m *model) atWork() bool {
 	return m.running || m.compacting || m.shellRunning || m.canDrainQueue() ||
 		m.goal != nil && !m.goal.paused || m.flowRunning() || m.backgroundAgentsWorking()
 }
 
-func (m model) flowRunning() bool {
+func (m *model) flowRunning() bool {
 	return m.flow.active() && m.flow.run.State != core.WorkflowPaused
 }
 
 // noticeDue compares the model before and after an update, and plans the
 // notice for what changed.
-func (m *model) noticeDue(before model) tea.Cmd {
+func (m *model) noticeDue(before *model) tea.Cmd {
 	if m.notify.channel == "" {
 		return nil
 	}
@@ -271,7 +271,7 @@ func (m *model) sendNotice(msg noticeMsg) tea.Cmd {
 	}
 }
 
-func (m model) projectFolder() string {
+func (m *model) projectFolder() string {
 	if m.opts.Workspace != "" {
 		return m.opts.Workspace
 	}

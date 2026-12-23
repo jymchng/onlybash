@@ -241,7 +241,7 @@ func cleanLine(s string) string {
 	}, stripANSI(s))
 }
 
-func (m model) exportTab(width int) []string {
+func (m *model) exportTab(width int) []string {
 	v, st := m.info.export, m.styles
 	wrap := func(s string) []string { return wrapText(s, max(20, width-4)) }
 	switch {
