@@ -1,0 +1,30 @@
+  Line 65 of a long answer.
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+✻ Pondered for 0s · 120 tokens
+❯ /help      Show Keyboard Shortcuts and Usage
+  /model     Choose a Provider and Model (currently standin-1)
+  /compact   Summarise the Conversation to Free Context
+  /goal      Set a Goal OnlyBash Checks Before Stopping
+  /goal-max  Clarify, Plan Goals, Then Implement and Verify Each
+  /status    Show Version, Session, Model and Connections
+  /usage     Show Context and Session Usage (also /cost)
+  /config    Show the Effective Settings
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+
