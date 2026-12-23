@@ -402,20 +402,22 @@ func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary 
 
 // RenderAssistant renders the assistant message body with a hanging indent.
 func RenderAssistant(o Options, text string, width int) string {
-	st := stylesFor(o)
-	indent := "  "
-	body := wrap(text, width-len(indent))
+	body := wrap(text, width-len(answerIndent))
 	var b strings.Builder
 	lines := strings.Split(body, "\n")
-	if o.Plain {
-		b.WriteString("● " + lines[0] + "\n")
-	} else {
-		b.WriteString(st.accent.Render("● ") + lines[0] + "\n")
-	}
+	b.WriteString(answerMark(o) + lines[0] + "\n")
 	for _, l := range lines[1:] {
-		b.WriteString(indent + l + "\n")
+		b.WriteString(answerIndent + l + "\n")
 	}
 	return b.String()
+}
+
+// answerMark starts an answer's first line.
+func answerMark(o Options) string {
+	if o.Plain {
+		return "● "
+	}
+	return stylesFor(o).accent.Render("● ")
 }
 
 // toolPreview extracts a short argument preview from a tool.start event so the
