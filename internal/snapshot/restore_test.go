@@ -162,6 +162,7 @@ func TestSymlinkedParentIsRefused(t *testing.T) {
 func TestPrunedBlob(t *testing.T) {
 	e := newEnv(t)
 	e.repo(map[string]string{"a": "a", "b": "b"})
+	e.settle("a", "b")
 	e.turn("ses_a", "tsk_1", func() { e.write("a", "agent"); e.write("b", "agent") })
 	blob := e.git("rev-parse", "HEAD:b")
 	if err := os.Remove(e.path(".git/objects/" + blob[:2] + "/" + blob[2:])); err != nil {

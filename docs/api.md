@@ -664,6 +664,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
+`snapshot.waiting`, `snapshot.failed`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
@@ -758,6 +759,12 @@ setting). It is sent once per run. Reasoning itself is never in an event.
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
+for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
+project's files could not be saved, so `/rewind` cannot put this turn's files
+back; the turn goes on. It is sent once per project and reason while the
+server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
 (tool and arguments) `count` times in a row. It is only sent at the counts in

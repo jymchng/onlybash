@@ -7,12 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -271,7 +271,7 @@ func fenced(s string) string {
 	return f + "text\n" + s + "\n" + f
 }
 
-var colours = regexp.MustCompile("\x1b\\[[0-9:;]*m")
+var colours = lazyregexp.New("\x1b\\[[0-9:;]*m")
 
 // clean leaves nothing that a terminal would act on.
 func clean(s string) string { return colours.ReplaceAllString(termtext.Filter(s), "") }

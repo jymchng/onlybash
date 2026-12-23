@@ -125,7 +125,11 @@ func runDaemon() error {
 	}
 	defer srv.Close()
 	srv.StartAgentReaper(ctx, server.AgentReaperInterval)
-	srv.StartSnapshotMaintenance(ctx, server.SnapshotMaintenanceInterval)
+	tidy := server.SnapshotMaintenanceInterval
+	if cfg.DaemonIdle > 0 {
+		tidy = min(tidy, cfg.DaemonIdle/2) // at least once before it exits
+	}
+	srv.StartSnapshotMaintenance(ctx, tidy)
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
