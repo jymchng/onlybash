@@ -235,3 +235,25 @@ func attachmentLabel(id, name string) string {
 	}
 	return "Session " + id + " · " + name
 }
+
+// resumedMode is the permission mode a stored conversation continues in when
+// no flag names one; launch is the one a new conversation would start in.
+// As in Claude Code, a conversation that is still open (live) keeps its own,
+// bypassPermissions is not taken up again, and one picked from the list, or
+// continued with -p, starts in launch. Where that would allow more than the
+// conversation's own mode, OnlyBash keeps the conversation's.
+func resumedMode(was, launch core.PermissionMode, live, fresh, noBypass bool) core.PermissionMode {
+	switch {
+	case was == "":
+		return launch
+	case live && was == core.PermBypass && noBypass:
+		return core.PermManual // what the settings make of it
+	case live:
+		return was
+	case was == core.PermBypass:
+		return launch
+	case fresh:
+		return core.NarrowPermissionMode(launch, was)
+	}
+	return was
+}
