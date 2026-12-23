@@ -43,10 +43,10 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `dev`/`main` and on pull requests.
-Three jobs run at the same time: the checks with the benchmarks and e2e tests,
-the tests with `-race` and Postgres, and the cross-compile of the release
-targets. The `Verify` job then fails unless all three succeeded; wait for that
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
+Three jobs run at the same time: the checks with the benchmarks, the model gate
+and the e2e tests; the tests with `-race` and Postgres; and the binary's size
+with the cross-compile of the release targets. The `Verify` job then fails unless all three succeeded; wait for that
 one before merging. The release job on `main` waits for it too. A new part goes
 into the `needs` of `verify`. Together they check:
 
@@ -56,6 +56,14 @@ into the `needs` of `verify`. Together they check:
 * `go test -race -count=1 ./...`.
 * `go test -tags e2e -count=1 ./test/e2e/...` (fake provider; no network), with
   the [walk through the real program](#the-walk-through-the-real-program).
+
+**A pull request to `dev` with documents only** (`evidence/`, `research/`,
+`docs/prds/`, no Go file) does not start `ci.yml`; `documents.yml` gives it its
+`Verify`. Other Markdown counts as code: tests read some of it, and
+`CHANGELOG.md` becomes the release notes. `ci.yml` deletes the three folders
+before the Linux tests, so a test that starts to read one fails there. GitHub
+looks at the first 300 files of a pull request only: a larger one may get no
+`Verify` at all, never a wrong one.
 
 `.github/workflows/arm-mac.yml` runs `go vet` and the tests on an ARM Mac
 (`macos-latest`), every day at 04:23 UTC and by hand. `ci.yml` tests macOS on
@@ -90,7 +98,7 @@ make lint test e2e gate
 `make gate` (`scripts/model-gate.sh`) is the `/model` end-to-end gate: it runs
 the `TestModelGate*` tests (real server, stub model endpoint, the TUI's own
 key handling) and fails unless every one of them ran and passed. CI runs it
-in the `Model gate` job.
+with the other checks.
 
 ## The walk through the real program
 
