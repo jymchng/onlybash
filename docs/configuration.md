@@ -233,6 +233,7 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
+  "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
@@ -1447,6 +1448,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
