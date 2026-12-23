@@ -314,5 +314,6 @@ func TestPerformanceBudgetViewSearch(t *testing.T) {
 	if allocs := testing.AllocsPerRun(20, view(1000)); allocs > 150 { // 55 measured
 		t.Errorf("View with search at 1,000 blocks: %.0f allocs/op, budget 150", allocs)
 	}
-	steadytest.Ratio(t, "View with search, 1,000 blocks against 50", 5, view(1000), view(50))
+	// 2 measured, but 5 under the race detector; reading it all would be 20.
+	steadytest.Ratio(t, "View with search, 1,000 blocks against 50", 8, view(1000), view(50))
 }
