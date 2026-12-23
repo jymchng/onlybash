@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.150] - 2026-12-23
+
+### Added
+- **Agent files can forbid commands outside the sandbox.** `disallowedTools: BashUnsandboxed` keeps all of an agent's commands in the sandbox, and `BashUnsandboxed(git push *)` only those that match; they still run inside. This holds in every mode, bypass included, and for the agent's own subagents. `Bash(…)` still refuses a command both inside and outside. Before, `BashUnsandboxed` without a pattern was accepted in an agent file but had no effect, and with a pattern it made the file invalid.
+
 ## [0.8.149] - 2026-12-23
 
 ### Added
