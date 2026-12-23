@@ -83,6 +83,21 @@ func TestModeChangesAreSentInOrder(t *testing.T) {
 	}
 }
 
+// A change the server did not take is not shown as if it applied.
+func TestFailedModeChangeIsTakenBack(t *testing.T) {
+	m, _ := modeModel(t, core.PermPlan)
+	gone := httptest.NewServer(nil)
+	gone.Close()
+	m.opts.Client, m.opts.Permission = client.New(gone.URL), core.PermPlan
+	first := m.cyclePermission()
+	_ = m.cyclePermission()
+	mm, next := m.Update(first())
+	m = update(t, mm.(model), next())
+	if m.opts.Permission != core.PermPlan {
+		t.Fatalf("footer %q, want plan", m.opts.Permission)
+	}
+}
+
 // /resume: the conversation continues in this terminal's mode, or in its own
 // when that allows less.
 func TestResumeCommandMode(t *testing.T) {

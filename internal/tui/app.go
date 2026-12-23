@@ -131,6 +131,7 @@ type model struct {
 	// on its way); permGen counts the changes seen here, so that an answer
 	// from before one is not shown after it (view_permission.go).
 	permOut     []permissionPush
+	permWas     core.PermissionMode // before the first of permOut
 	permGen     int
 	viewPermSet bool
 	stream      *client.EventStream
@@ -1713,10 +1714,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
 		// It continues in this terminal's mode, as in Claude Code, or in its
 		// own when that one allows less (plan stays plan).
+		mode := m.opts.Permission
 		if msg.mode != "" {
-			m.opts.Permission = core.NarrowPermissionMode(m.opts.Permission, msg.mode)
+			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(m.pushPermission(), m.maybeLoadEarlier())
+		return m, tea.Batch(m.choosePermission(mode), m.maybeLoadEarlier())
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
@@ -3120,8 +3122,7 @@ const headerMarker = "\x00onlybash-header\x00"
 // cyclePermission advances shift+tab's permission cycle and tells the
 // server, so a running turn or workflow phase follows at its next tool call.
 func (m *model) cyclePermission() tea.Cmd {
-	m.opts.Permission = nextPerm(m.opts.Permission, m.opts.AllowBypass)
-	return m.pushPermission()
+	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass))
 }
 
 // addNotice appends a transcript notice (an agent finished, …), or holds
