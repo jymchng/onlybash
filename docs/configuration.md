@@ -983,6 +983,14 @@ The `permissions` block is Claude Code's:
   out. "Don't ask again" answers work the same way.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
+  **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
+  as `Bahs(rm *)`, `webfetch` or `Bash( )`, is named with its file and the likely
+  right spelling when a conversation starts, in `/permissions` and by
+  `onlybash config check` (which still succeeds). Names are exact: `Bash`,
+  `Read`, `Edit` and `Write` match in any case, `WebFetch`, `WebSearch`,
+  `TodoWrite` and `BashUnsandboxed` only as written here. Nothing is said about
+  `mcp__` names, whose server may not be connected, or about Claude Code's tools
+  that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -1076,7 +1084,9 @@ command asks again, and subagents and goal checks do not inherit it.
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
   "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
-  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  or `BashUnsandboxed` always refuses it (without a pattern, the agent is not
+  offered the choice), from an
+  [agent file](agents.md#fields)'s `disallowedTools` too. Avoid patterns for shells,
   interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
 * **What you approve** runs with all your rights, and may run files that a
   sandboxed command wrote before: `make install` runs the workspace's Makefile.

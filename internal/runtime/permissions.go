@@ -202,7 +202,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	decision = hookedRule(ctx, decision)
 	switch {
 	case decision == ruleDeny:
-		r := errorResult("Permission to use %s has been denied by the rule %q in the settings. Do not try to get the same effect another way; tell the user what you needed.", tool, rule)
+		r := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", tool, rule, cfg.Rules.source(rule))
 		return &r
 	case mode == core.PermBypass:
 		return nil
@@ -634,7 +634,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 	d, rule := cfg.Rules.decide("read", path, cfg.Workspace)
 	switch hookedRule(ctx, d) {
 	case ruleDeny:
-		r := errorResult("Reading %s has been denied by the rule %q in the settings.", path, rule)
+		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
 		r.refused = true
 		return &r
 	case ruleAsk:
