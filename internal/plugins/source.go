@@ -12,10 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Source says where a plugin or marketplace comes from.
@@ -58,12 +59,12 @@ func (s Source) sameOrigin(o Source) bool {
 func (s Source) local() bool { return s.Kind == KindFolder || filepath.IsAbs(s.Location) }
 
 var (
-	githubRE = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.][A-Za-z0-9._-]{0,99})$`)
-	scpRE    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*:[^-\s:][^\s]*$`)
-	refRE    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/+-]{0,199}$`)
-	shaRE    = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-	hostRE   = regexp.MustCompile(`^[A-Za-z0-9\[][A-Za-z0-9.:\]-]*$`)
-	userRE   = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
+	githubRE = lazyregexp.New(`^([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.][A-Za-z0-9._-]{0,99})$`)
+	scpRE    = lazyregexp.New(`^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*:[^-\s:][^\s]*$`)
+	refRE    = lazyregexp.New(`^[A-Za-z0-9_][A-Za-z0-9._/+-]{0,199}$`)
+	shaRE    = lazyregexp.New(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	hostRE   = lazyregexp.New(`^[A-Za-z0-9\[][A-Za-z0-9.:\]-]*$`)
+	userRE   = lazyregexp.New(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 )
 
 // GitURL checks a repository address: https or ssh, never with a password,

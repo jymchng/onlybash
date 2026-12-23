@@ -58,18 +58,8 @@ func (f *searchState) counter() string {
 }
 
 // searchLines returns the lines the body area draws: the viewed agent's
-// transcript, or the main conversation, with the same fallback bodyView uses.
-func (m model) searchLines() []string {
-	if m.viewKey != "" {
-		body := m.agentViewSpaced(m.contentWidth())
-		return strings.Split(strings.TrimRight(body, "\n"), "\n")
-	}
-	if lines, ok := m.conversationLines(); ok {
-		return lines
-	}
-	body := m.conversationBody()
-	return strings.Split(strings.TrimRight(body, "\n"), "\n")
-}
+// transcript, or the main conversation.
+func (m model) searchLines() []string { return m.displayLines() }
 
 // openSearch opens the search prompt, keeping the composer's draft. A query
 // fills it (the /search command); otherwise the last query is kept, so

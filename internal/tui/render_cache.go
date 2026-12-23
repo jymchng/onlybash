@@ -7,10 +7,11 @@ package tui
 // View (and twice more from Update while scrolled). History entries are
 // immutable strings, and almost all of them carry no view-time marker, so
 // each entry's spaced layout is cached per history position. Dynamic
-// (marker) entries cache their expansion too, keyed by a cheap hash of the
-// inputs it depends on, and the flat line list is spliced from the first
-// entry that changed instead of being rebuilt. bodyView and bodyLines then
-// work on lines instead of a joined string.
+// (marker) entries cache their expansion too, keyed by the inputs it depends
+// on, and the flat line list is spliced from the first entry that changed
+// instead of being rebuilt. bodyView and bodyLines then work on lines instead
+// of a joined string, and what follows the history (the streamed answer, the
+// queue) is laid out against its last two lines only (card #176).
 
 import (
 	"strconv"
@@ -20,6 +21,7 @@ import (
 type cachedEntry struct {
 	raw          string
 	dynamic      bool
+	key          dynKey   // dynamic: what expanded was drawn from
 	expanded     string   // dynamic: the last expansion, to detect changes
 	spaced       string   // expanded + spaceBlocks'd text
 	lines        []string // spaced text split, terminal newline removed
@@ -28,14 +30,27 @@ type cachedEntry struct {
 	endsNL       bool
 }
 
+// dynKey is what one marker entry's expansion depends on: the window, and
+// the state behind the marker. Two equal keys draw the same text.
+type dynKey struct {
+	env    uint64
+	styles *styles
+	group  *toolGroup
+	row    *agentRow
+	rev    int // of group or row
+	err    string
+	open   bool // the error is expanded
+}
+
 type renderCache struct {
 	entries    []cachedEntry
-	flat       []string // flattened spaced history lines, terminal newline removed
+	dirty      int      // the first entry prepareCache found changed
+	flat       []string // lead and flattened spaced history lines, terminal newline removed
 	flatStart  []int    // where each entry's lines begin in flat
+	flatN      int      // how many entries flat holds
+	flatLead   string   // the lead flat was built with
 	flatEndsNL bool     // flattened text ends with a newline
 	flatValid  bool
-	flatEnv    uint64 // hash of the global expansion inputs (width/plain/expandTools)
-	dynCount   int    // dynamic entries, so hasDynamic is O(1)
 	// body caches the joined flat lines; it is dropped whenever flat changes.
 	body      string
 	bodyValid bool
@@ -81,46 +96,64 @@ func startsBlockOpener(line string) bool {
 }
 
 // prepareCache syncs m.rc.entries with m.history. Entries whose raw string
-// changed or that were appended are rebuilt; a rebuild invalidates the flat
-// line cache.
+// changed or that were appended are rebuilt; dirty is the first of them.
 func (m *model) prepareCache() *renderCache {
 	rc := m.rc
 	if rc == nil {
 		rc = &renderCache{}
 		m.rc = rc
 	}
-	changed := len(rc.entries) != len(m.history)
+	rc.dirty = min(len(rc.entries), len(m.history))
 	if cap(rc.entries) < len(m.history) {
-		grown := make([]cachedEntry, len(m.history), len(m.history)+16)
+		grown := make([]cachedEntry, len(m.history), len(m.history)+len(m.history)/4+16)
 		copy(grown, rc.entries)
 		rc.entries = grown
 	} else {
 		rc.entries = rc.entries[:len(m.history)]
 	}
-	if cap(rc.flatStart) < len(rc.entries) {
-		rc.flatStart = make([]int, len(rc.entries))
-	} else {
-		rc.flatStart = rc.flatStart[:len(rc.entries)]
-	}
-	rc.dynCount = 0
 	for i, raw := range m.history {
 		ce := &rc.entries[i]
 		if ce.raw == raw && (ce.dynamic || raw == "" || ce.lines != nil) {
-			if ce.dynamic {
-				rc.dynCount++
-			}
 			continue
 		}
 		*ce = newCachedEntry(raw, markerEntry(raw))
-		if ce.dynamic {
-			rc.dynCount++
-		}
-		changed = true
-	}
-	if changed {
-		rc.flatValid = false
+		rc.dirty = min(rc.dirty, i)
 	}
 	return rc
+}
+
+// expansionKey is the key of an entry that is one marker and nothing else.
+// ok is false for what is drawn afresh on every frame: the header, and an
+// agent row that still counts its time.
+func (m model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
+	kind, id, found := strings.Cut(strings.TrimPrefix(raw, "\x00"), ":")
+	id, closed := strings.CutSuffix(id, "\x00")
+	if !found || !closed || raw[0] != 0 || strings.IndexByte(id, 0) >= 0 {
+		return k, false
+	}
+	k = dynKey{env: env, styles: m.styles}
+	switch kind {
+	case "tools":
+		if k.group = m.toolGroups[id]; k.group != nil {
+			k.rev = k.group.rev
+		}
+	case "agent":
+		if k.row = m.agentRows[id]; k.row != nil {
+			k.rev = k.row.rev
+			if (k.row.Finished || k.row.Ended) && k.row.Elapsed == 0 {
+				return k, false
+			}
+		}
+	case "err":
+		n, err := strconv.Atoi(id)
+		if err != nil {
+			return k, false
+		}
+		k.err, k.open = m.errTexts[n], m.expandedErrs[n]
+	default:
+		return k, false
+	}
+	return k, true
 }
 
 // expandEntry applies view-time marker replacement to one dynamic entry.
@@ -149,8 +182,6 @@ func fnv1a(h uint64, s string) uint64 {
 	return h
 }
 
-func (rc *renderCache) hasDynamic() bool { return rc.dynCount > 0 }
-
 // flatEnvKey hashes the global inputs every dynamic expansion depends on.
 func flatEnvKey(m model) uint64 {
 	h := uint64(14695981039346656037)
@@ -164,65 +195,78 @@ func flatEnvKey(m model) uint64 {
 	return h
 }
 
-// historyFlatLines returns the flattened spaced history lines and whether the
-// text ends with a newline. ok is false for layouts the per-entry cache cannot
-// represent (a block without a terminating newline followed by more content).
-// Dynamic entries are expanded only when their inputs changed, and the flat
-// list is spliced from the first changed entry.
+// historyFlatLines returns the flattened spaced history lines (after the
+// lead line, if the view has one) and whether the text ends with a newline.
+// ok is false for layouts the per-entry cache cannot represent (a block
+// without a terminating newline followed by more content). Dynamic entries
+// are expanded only when their inputs changed, and the flat list is spliced
+// from the first changed entry.
 func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	rc := m.prepareCache()
 	env := flatEnvKey(m)
 	headerDone := false
-	firstChanged := -1
+	dirty := rc.dirty
 	for i := range rc.entries {
 		ce := &rc.entries[i]
 		if !ce.dynamic {
 			continue
 		}
-		// Expanded from live state every call: tool groups, agent rows and
-		// error folds can change while the raw entry stays the same. The
-		// previous expansion is the cheap change detector.
-		expanded := m.expandEntry(ce.raw, &headerDone)
-		if expanded != ce.expanded {
+		// Tool groups, agent rows and error folds can change while the raw
+		// entry stays the same: their key tells.
+		key, keyed := m.expansionKey(ce.raw, env)
+		if keyed && key == ce.key {
+			continue
+		}
+		ce.key = key
+		if !keyed {
+			ce.key = dynKey{}
+		}
+		if expanded := m.expandEntry(ce.raw, &headerDone); expanded != ce.expanded {
 			ce.expanded = expanded
 			ce.spaced = spaceBlocks(expanded)
 			ce.fillFlags()
-			if firstChanged < 0 {
-				firstChanged = i
-			}
+			dirty = min(dirty, i)
 		}
 	}
-	sameEnv := rc.dynCount == 0 || rc.flatEnv == env
-	if rc.flatValid && sameEnv && firstChanged < 0 {
+	valid := rc.flatValid && rc.flatLead == m.lead
+	if valid && dirty == len(rc.entries) && rc.flatN == dirty {
 		return rc.flat, rc.flatEndsNL, true
 	}
-	from := 0
-	if rc.flatValid && sameEnv && firstChanged > 0 {
-		from = firstChanged
-	}
-	lastNonEmpty := -1
-	for i, raw := range m.history {
-		if raw != "" {
-			lastNonEmpty = i
+	from, flat := 0, rc.flat[:0]
+	if valid {
+		from = min(dirty, rc.flatN)
+		if from == rc.flatN {
+			flat = rc.flat
+		} else if from > 0 {
+			flat = rc.flat[:rc.flatStart[from]]
 		}
 	}
-	flat = rc.flat[:0]
-	emitted, prevNonblank := false, false
-	if from > 0 {
-		flat = rc.flat[:rc.flatStart[from]]
-		for i := 0; i < from; i++ {
-			ce := &rc.entries[i]
-			if ce.spaced == "" {
-				continue
+	rc.flatValid, rc.bodyValid = false, false
+	lastNonEmpty := len(m.history) - 1
+	for lastNonEmpty >= 0 && m.history[lastNonEmpty] == "" {
+		lastNonEmpty--
+	}
+	if from == 0 {
+		flat = flat[:0]
+		if m.lead != "" {
+			flat = append(flat, m.lead)
+		}
+	}
+	emitted, prevNonblank := m.lead != "", m.lead != ""
+	endsNL = m.lead != ""
+	for i := from - 1; i >= 0; i-- {
+		if ce := &rc.entries[i]; ce.spaced != "" {
+			if !ce.endsNL && i < lastNonEmpty {
+				return nil, false, false
 			}
-			emitted = true
-			prevNonblank = ce.lastNonblank
-			endsNL = ce.endsNL
+			emitted, prevNonblank, endsNL = true, ce.lastNonblank, ce.endsNL
+			break
 		}
 	}
+	rc.flatStart = rc.flatStart[:from]
 	for i := from; i < len(rc.entries); i++ {
 		ce := &rc.entries[i]
-		rc.flatStart[i] = len(flat)
+		rc.flatStart = append(rc.flatStart, len(flat))
 		if ce.spaced == "" {
 			continue
 		}
@@ -237,11 +281,9 @@ func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 		prevNonblank = ce.lastNonblank
 		endsNL = ce.endsNL
 	}
-	rc.flat = flat
+	rc.flat, rc.flatN, rc.flatLead = flat, len(rc.entries), m.lead
 	rc.flatEndsNL = endsNL
-	rc.flatEnv = env
 	rc.flatValid = true
-	rc.bodyValid = false
 	return flat, endsNL, true
 }
 
@@ -362,17 +404,46 @@ func (m model) conversationLines() (lines []string, ok bool) {
 	if !m.hasTail() {
 		return trimTrailingBlank(flat), true
 	}
-	var b strings.Builder
-	b.Grow(len(flat) * 8)
-	for i, l := range flat {
-		if i > 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteString(l)
-	}
+	return m.withTail(flat, endsNL, m.appendTail), true
+}
+
+// withTail returns flat followed by the lines join puts after it. join gets
+// the end of the history's text, its last two lines, and returns it with the
+// tail: no tail looks further back, so a frame does not read the history. The
+// result may use flat's spare capacity: it holds until the next call.
+func (m model) withTail(flat []string, endsNL bool, join func(end string) string) []string {
+	from := max(0, len(flat)-2)
+	end := strings.Join(flat[from:], "\n")
 	if endsNL {
-		b.WriteByte('\n')
+		end += "\n"
 	}
-	body := m.appendTail(b.String())
-	return strings.Split(strings.TrimRight(body, "\n"), "\n"), true
+	lines := strings.Split(join(end), "\n")
+	if !endsNL && len(flat) > 0 {
+		// The tail goes on in the last line, which the cache keeps as it is.
+		n := len(flat) - 1
+		return trimTrailingBlank(append(flat[:n:n], lines[n-from:]...))
+	}
+	all := append(flat, lines[len(flat)-from:]...)
+	if m.rc != nil {
+		m.rc.flat = all[:len(flat)] // keep the room for the next tail
+	}
+	return trimTrailingBlank(all)
+}
+
+// displayLines returns the body area's lines: the viewed agent's
+// conversation or the main one. They must not be changed or kept.
+func (m model) displayLines() []string {
+	var body string
+	if m.viewKey != "" {
+		if lines, ok := m.agentViewLines(); ok {
+			return lines
+		}
+		body = m.agentViewSpaced(m.contentWidth())
+	} else {
+		if lines, ok := m.conversationLines(); ok {
+			return lines
+		}
+		body = m.conversationBody()
+	}
+	return strings.Split(strings.TrimRight(body, "\n"), "\n")
 }
