@@ -39,9 +39,21 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
+* Text from outside (names of folders, files, branches, sessions, agents and
+  tools, model text, command output, other clients' prompts, provider errors)
+  cannot drive your terminal. Of escape sequences only colours and styles are
+  drawn; cursor movement, titles, clipboard writes, other control characters
+  and bidirectional overrides are dropped (`internal/termtext`). A permission
+  prompt, the start header, session names and the window title write hidden
+  characters out instead, as in `\u001b`. This holds for the terminal client and
+  for every command that prints to a terminal. **Output to a pipe or a file is
+  not changed**, `-p` included, because programs read it: `cat` of such a file
+  can still act on your terminal.
 
 ### Known limitations
 
+* Colours in model text and command output are kept, so such text can be drawn in
+  the colour of the background. Permission prompts do not have this gap.
 * `ONLYBASH_EXECUTOR=local` without `sandbox.mode` is process-level isolation only. A determined command
   can reach anything the server user can reach. Do not run untrusted agents with
   the local executor.
