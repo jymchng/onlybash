@@ -412,6 +412,8 @@ func (f *Flow) After(out workflow.PhaseOutcome) (workflow.Verdict, error) {
 		return workflow.Verdict{}, nil // the person's own prompt is not an attempt
 	case out.State == core.TaskFailed && (strings.Contains(errText, "429") || strings.Contains(errText, "rate limit")):
 		return workflow.Verdict{Pause: "rate_limited"}, nil
+	case out.State == core.TaskFailed && strings.Contains(errText, "permission rules of a settings file cannot be read"):
+		return workflow.Verdict{Pause: "settings_unreadable"}, nil // another attempt would fail too
 	}
 	a := &f.c.Attempts
 	worked := out.ToolsRan > 0 && out.State != core.TaskFailed || strings.Contains(errText, "max turns")

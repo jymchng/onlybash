@@ -72,7 +72,7 @@ func (m *model) applyHooks(msg hooksLoadedMsg) {
 	}
 	p.loading, p.err = false, ""
 	if msg.err != nil {
-		p.err = "hooks: " + msg.err.Error()
+		p.err = m.errText(msg.err, "/hooks")
 		return
 	}
 	p.list = msg.list
@@ -213,7 +213,7 @@ func (m model) renderHooksSheet(width int) string {
 			line(st.yellow.Render("This is another machine's file: decide there, with onlybash hooks approve."))
 		}
 		if p.err != "" {
-			line(st.red.Render(p.err))
+			b.WriteString(errorRows(st, p.err, width))
 		}
 		for i, a := range m.hookActions(p.page) {
 			if i == p.action {
@@ -229,7 +229,7 @@ func (m model) renderHooksSheet(width int) string {
 	line(st.bold.Render("Hooks"))
 	switch {
 	case p.err != "":
-		line(st.red.Render(truncate(p.err, max(10, width-4))))
+		b.WriteString(errorRows(st, p.err, width))
 	case p.list == nil:
 		line(st.dim.Render("Loading…"))
 	case len(p.list.Sources) == 0:
@@ -284,6 +284,17 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	}
 }
 
+// applySwitchesOff shows why switches are off that the person did not turn
+// off: a settings file cannot be read.
+func (m *model) applySwitchesOff(ev *core.Event) {
+	msg, _ := ev.Data["message"].(string)
+	if msg == "" {
+		return
+	}
+	m.flushAnswer()
+	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(hooks.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+}
+
 // withheldNote collects a print-mode run's hooks.withheld events into one
 // line for stderr.
 type withheldNote struct {
@@ -294,6 +305,14 @@ type withheldNote struct {
 // see takes the next event; the line is printed when the run goes on to
 // something else.
 func (w *withheldNote) see(o Options, ev *core.Event) {
+	if msg, _ := ev.Data["message"].(string); ev.Type == "settings.switches_off" && msg != "" {
+		out := o.Err
+		if out == nil {
+			out = os.Stderr
+		}
+		fmt.Fprintf(out, "onlybash: %s\n", hooks.Printable(msg))
+		return
+	}
 	if ev.Type == "hooks.withheld" {
 		n, _ := ev.Data["count"].(float64)
 		w.count += int(n)

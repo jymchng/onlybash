@@ -145,11 +145,11 @@ func TestTaskPermissionRulesMergeMetadata(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	task := &core.Task{Metadata: map[string]string{"allowed_tools": "Bash(git *)\nEdit", "disallowed_tools": "WebSearch"}}
-	r := taskPermissionRules(task)
+	r := rulesOf(t, task)
 	if r == nil || strings.Join(r.Allow, "|") != "Bash(git *)|Edit" || strings.Join(r.Deny, "|") != "WebSearch" {
 		t.Fatalf("rules %+v", r)
 	}
-	if got := taskPermissionRules(&core.Task{}); got != nil && (len(got.Allow)+len(got.Deny)) > 0 {
+	if got := rulesOf(t, &core.Task{}); got != nil && (len(got.Allow)+len(got.Deny)) > 0 {
 		t.Fatalf("no metadata, rules %+v", got)
 	}
 }
@@ -186,10 +186,10 @@ func TestBareIgnoresSettingsRules(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"permissions":{"deny":["Bash"]}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := taskPermissionRules(&core.Task{}); r == nil || strings.Join(r.Deny, "|") != "Bash" {
+	if r := rulesOf(t, &core.Task{}); r == nil || strings.Join(r.Deny, "|") != "Bash" {
 		t.Fatalf("settings rules not read: %+v", r)
 	}
-	r := taskPermissionRules(&core.Task{Metadata: map[string]string{"bare": "true", "disallowed_tools": "Write"}})
+	r := rulesOf(t, &core.Task{Metadata: map[string]string{"bare": "true", "disallowed_tools": "Write"}})
 	if r == nil || strings.Join(r.Deny, "|") != "Write" {
 		t.Fatalf("bare rules %+v", r)
 	}
