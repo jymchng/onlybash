@@ -83,9 +83,11 @@ func (c *countingStore) ListEvents(ctx context.Context, taskID string, afterSeq 
 // notifyingStore exposes WaitEvents while counting ListEvents.
 type notifyingStore struct {
 	*countingStore
+	waits atomic.Int64
 }
 
 func (n *notifyingStore) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
+	n.waits.Add(1)
 	return n.Memory.WaitEvents(ctx, taskID, afterSeq, limit)
 }
 
@@ -103,7 +105,7 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 	}
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/v1/tasks/tsk_wait/events/stream", nil)
 	resp, err := http.DefaultClient.Do(req)
@@ -111,13 +113,18 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	time.Sleep(50 * time.Millisecond)
+	for ns.waits.Load() == 0 { // until then it still replays what is stored
+		if ctx.Err() != nil {
+			t.Fatal("the stream never waits")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	before := cs.listEvents.Load()
 	time.Sleep(400 * time.Millisecond)
 	if after := cs.listEvents.Load(); after != before {
 		t.Fatalf("notifier stream polled ListEvents %d times while idle", after-before)
 	}
-	// Push an event and check it arrives promptly.
+	// Push an event and check it arrives.
 	if err := mem.AppendEvent(context.Background(), &core.Event{ID: "e1", TaskID: "tsk_wait", Type: "note", At: now}); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +143,7 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 		if len(l) == 0 {
 			t.Fatal("empty")
 		}
-	case <-time.After(2 * time.Second):
+	case <-ctx.Done():
 		t.Fatal("no pushed event")
 	}
 }

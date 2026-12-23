@@ -221,18 +221,18 @@ lost silently.
 
 `go test ./...` (and CI's `go test -race ./...`) runs `TestPerformanceBudget*`
 tests that guard the performance work of `docs/prds/001`–`007` and `031`.
-Bounds leave roughly 4× headroom over measured costs, and time bounds are 10×
-looser under `-race`; allocation bounds are exact. `-short` skips them.
+They count work (allocations, bytes, entries looked at) and measure no time, so
+a slow or busy machine does not fail them. `-short` skips them.
 
 | Budget | Bound | Measured (evidence/163) | Guards |
 | --- | --- | --- | --- |
-| TUI `View`, 1,000 blocks, plain and styled | ≤ 2,000 allocs/op, ≤ 8 ms/op | 58 / 112 allocs, ~0.1–0.2 ms | PRD-001 render cache |
-| `store.ListEvents`, 100k events, window 10 | ≤ 100 µs/op | ~7–16 µs | PRD-003 indexes |
-| `Memory.Save`, 10k events, one new | ≤ 100 ms/op | ~30 ms | PRD-003 cached encoding |
-| `Transcript.Size`, 1,000 entries | ≤ 50 µs/op | ~60 ns | PRD-004 |
-| `Transcript.Prune`, 1,000 entries to half | ≤ 100 ms | ~20 µs | PRD-004 |
+| TUI `View`, 1,000 blocks, plain and styled | ≤ 150 / 300 allocs/op; ≤ 1.5 times the allocations and bytes of 50 blocks, and nothing above the screen laid out again | 55 / 113 allocs, ~0.1–0.2 ms | PRD-001 render cache |
+| `store.ListEvents`, 100k events, window 10 | ≤ 3 times the allocations of copying the window; no other event looked at but by the binary search | ~7–16 µs | PRD-003 indexes |
+| `Memory.Save`, 10k events, one new | ≤ 80 allocs/op | 34–40 allocs, ~30 ms | PRD-003 cached encoding |
+| `Transcript.Size`, 1,000 entries | 0 allocs/op, no entry looked at | ~60 ns | PRD-004 |
+| `Transcript.Prune`, 1,000 entries to half | 0 allocs/op, no kept entry looked at or moved | ~20 µs | PRD-004 |
 | `Transcript.SaveAsync` burst, 1,000 entries, 100 calls | ≤ 1 MB/op, ≤ 2 file writes | ~707 KB, 2 writes | PRD-031 save coalescing |
-| SSE delivery of an appended event | ≤ 200 ms (400 ms under `-race`) | push, ms | PRD-002 |
+| SSE delivery of an appended event | pushed: arrives with every timer at one hour | push, ms | PRD-002 |
 | Binary size, linux/amd64 | ≤ 19,700,000 B | 19,550,368 B | PRD-036 |
 
 `scripts/binary-size.sh` builds the canonical release shape, reports the size,

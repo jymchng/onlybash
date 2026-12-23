@@ -69,10 +69,51 @@ func BenchmarkKeyRune(b *testing.B) {
 	}
 }
 
+// sameWork fails when a View of the long conversation allocates more than one
+// of the short: both draw one screen.
+func sameWork(t *testing.T, what string, long, short model) {
+	t.Helper()
+	n, b := steadytest.Allocated(func() { _ = long.View() })
+	n0, b0 := steadytest.Allocated(func() { _ = short.View() })
+	t.Logf("%s, long: %d allocs, %d B; short: %d allocs, %d B", what, n, b, n0, b0)
+	if n > n0+n0/2 || b > b0+b0/2 {
+		t.Errorf("%s: the long conversation costs %d allocs and %d B, the short one %d and %d B; budget 1.5 times", what, n, b, n0, b0)
+	}
+}
+
+// keepsLines fails when a View lays out lines above the screen again. That may
+// allocate nothing, as the cache reuses its memory, so it marks what the cache
+// holds and looks whether the marks are still there.
+func keepsLines(t *testing.T, what string, m model) {
+	t.Helper()
+	const mark = "not laid out again"
+	for i := range m.rc.entries[:len(m.rc.entries)/2] {
+		m.rc.entries[i].spaced = mark
+	}
+	above := m.rc.flat[:len(m.rc.flat)/2]
+	for i := range above {
+		above[i] = mark
+	}
+	_ = m.View()
+	again := 0
+	for i := range m.rc.entries[:len(m.rc.entries)/2] {
+		if m.rc.entries[i].spaced != mark {
+			again++
+		}
+	}
+	for i := range above {
+		if m.rc.flat[i] != mark {
+			again++
+		}
+	}
+	if again > 0 {
+		t.Errorf("%s: a View laid out %d entries and lines above the screen again", what, again)
+	}
+}
+
 // TestPerformanceBudgetView guards PRD-001: a full View of a 1,000-block
-// conversation must stay cheap: the allocations of a short one and about its
-// time. Reverting the render cache (≈120k allocs, ≈200 ms) fails it by orders
-// of magnitude.
+// conversation must cost what one of a short conversation costs. Reverting the
+// render cache (≈120k allocs, ≈200 ms) fails it by orders of magnitude.
 func TestPerformanceBudgetView(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
@@ -82,11 +123,12 @@ func TestPerformanceBudgetView(t *testing.T) {
 		o    Options
 		most float64 // allocations: 55 and 113 measured
 	}{{"plain", plainOpts(), 150}, {"styled", styledOpts(), 300}} {
-		m, short := historyModel(c.o, 1000), historyModel(c.o, 50)
+		m := historyModel(c.o, 1000)
 		allocs := testing.AllocsPerRun(20, func() { _ = m.View() })
 		if allocs > c.most {
 			t.Errorf("%s View at 1,000 blocks: %.0f allocs/op, budget %.0f", c.name, allocs, c.most)
 		}
-		steadytest.Ratio(t, c.name+" View, 1,000 blocks against 50", 5, func() { _ = m.View() }, func() { _ = short.View() })
+		sameWork(t, c.name+" View", m, historyModel(c.o, 50))
+		keepsLines(t, c.name+" View", m)
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // searchModel is a model whose transcript has n lines, the given indexes
@@ -300,20 +299,27 @@ func BenchmarkView1000Search(b *testing.B) {
 }
 
 // TestPerformanceBudgetViewSearch guards the PRD-034 acceptance: a View with
-// an active query stays within 2x the no-search budget.
+// an active query searches and highlights only what it draws.
 func TestPerformanceBudgetViewSearch(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
 	}
-	view := func(blocks int) func() {
-		m := historyModel(plainOpts(), blocks)
-		m.find = &searchState{active: true, query: "answer", saved: 0}
-		m.recomputeSearchLines(m.searchLines())
-		return func() { _ = m.View() }
+	for name, o := range map[string]Options{"plain": plainOpts(), "styled": styledOpts()} {
+		searching := func(blocks int) model {
+			m := historyModel(o, blocks)
+			m.find = &searchState{active: true, query: "answer", saved: 0}
+			m.recomputeSearchLines(m.searchLines())
+			return m
+		}
+		m := searching(1000)
+		if allocs := testing.AllocsPerRun(20, func() { _ = m.View() }); name == "plain" && allocs > 150 { // 55 measured
+			t.Errorf("View with search at 1,000 blocks: %.0f allocs/op, budget 150", allocs)
+		}
+		sameWork(t, name+" View with search", m, searching(50))
+		keepsLines(t, name+" View with search", m)
+		m.find.matches[0] = -1 // a mark: a new search would put the line's number back
+		if _ = m.View(); m.find.matches[0] != -1 {
+			t.Errorf("%s: a View searched the whole conversation again", name)
+		}
 	}
-	if allocs := testing.AllocsPerRun(20, view(1000)); allocs > 150 { // 55 measured
-		t.Errorf("View with search at 1,000 blocks: %.0f allocs/op, budget 150", allocs)
-	}
-	// 2 measured, but 5 under the race detector; reading it all would be 20.
-	steadytest.Ratio(t, "View with search, 1,000 blocks against 50", 8, view(1000), view(50))
 }

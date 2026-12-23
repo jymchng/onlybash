@@ -6,41 +6,23 @@ import (
 	"net/http/httptrace"
 	"strings"
 	"testing"
-	"time"
 )
 
-// The clock moves in steps that are small beside one try. With steps of 16 ms
-// work of three times the cost was measured as 1.5 and 2 times.
-func TestCPUTimeStep(t *testing.T) {
-	step := time.Hour
-	for range 20 {
-		start := cpuTime()
-		now := start
-		for now == start {
-			now = cpuTime()
-		}
-		step = min(step, now-start)
-	}
-	if step > tryTime/50 {
-		t.Errorf("the clock moves in steps of %v, one try takes %v", step, tryTime)
-	}
-}
-
-// Work of three times the cost is told from work of the same cost.
-func TestRatio(t *testing.T) {
-	var sink int
-	spin := func(n int) func() {
+// It tells one allocation from two, and a long one from a short one.
+func TestAllocated(t *testing.T) {
+	var sink [][]byte
+	alloc := func(times, size int) func() {
 		return func() {
-			for i := range n {
-				sink += i ^ sink
+			sink = sink[:0]
+			for range times {
+				sink = append(sink, make([]byte, size))
 			}
 		}
 	}
-	if got := ratio(2, spin(20_000), spin(20_000)); got > 2 {
-		t.Errorf("the same work: %.2f times as long", got)
-	}
-	if got := ratio(2, spin(60_000), spin(20_000)); got <= 2 {
-		t.Errorf("three times the work: %.2f times as long", got)
+	for _, c := range []struct{ times, size int }{{0, 0}, {1, 1024}, {2, 1024}, {1, 1 << 20}} {
+		if n, b := Allocated(alloc(c.times, c.size)); n != uint64(c.times) || b != uint64(c.times*c.size) {
+			t.Errorf("%d of %d bytes: counted %d and %d bytes", c.times, c.size, n, b)
+		}
 	}
 }
 

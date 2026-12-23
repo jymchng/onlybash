@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: deliver 1,000 appended events to one SSE subscriber.
@@ -92,17 +91,23 @@ func BenchmarkStreamReconnect(b *testing.B) {
 }
 
 // TestPerformanceBudgetStreamLatency: an appended event reaches an SSE
-// subscriber well within the old poll interval of 250 ms (PRD-002 push).
+// subscriber because it is pushed (PRD-002; the poll interval was 250 ms).
+// With timers of an hour, an event that waits for one never comes.
 func TestPerformanceBudgetStreamLatency(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
 	}
+	oldPoll, oldWait := ssePollInterval, sseWaitInterval
+	ssePollInterval, sseWaitInterval = time.Hour, time.Hour
 	srv, mem := newTestAPI(t)
 	_ = mem.CreateTask(context.Background(), &core.Task{ID: "tsk_lat", State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1})
 	ts := httptest.NewServer(srv.Handler())
-	defer ts.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
+	defer func() {
+		cancel()
+		ts.Close() // waits for the stream, which reads the intervals
+		ssePollInterval, sseWaitInterval = oldPoll, oldWait
+	}()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/v1/tasks/tsk_lat/events/stream", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -113,21 +118,14 @@ func TestPerformanceBudgetStreamLatency(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	sc := bufio.NewScanner(resp.Body)
-	n := 0
-	deliver := func() {
-		n++
+	for n := 1; n <= 3; n++ {
 		if err := mem.AppendEvent(context.Background(), &core.Event{ID: fmt.Sprintf("e%d", n), TaskID: "tsk_lat", Type: "note", At: core.Now()}); err != nil {
 			t.Fatal(err)
 		}
-		for sc.Scan() {
-			if strings.HasPrefix(sc.Text(), "data: ") {
-				return
+		for got := false; !got; got = strings.HasPrefix(sc.Text(), "data: ") {
+			if !sc.Scan() {
+				t.Fatalf("event %d not delivered: %v", n, sc.Err())
 			}
 		}
-		t.Fatalf("event %d not delivered: %v", n, sc.Err())
 	}
-	// A stream that polls has just looked when an event arrives, so each of
-	// the following events would take it the whole interval.
-	deliver()
-	steadytest.Within(t, "an event", ssePollInterval/3, deliver)
 }
