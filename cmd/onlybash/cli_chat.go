@@ -589,6 +589,19 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID, activeTask = created.ID, ""
 	}
+	if command != "agents" {
+		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
+		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
+			switch {
+			case printResult || background:
+				fmt.Fprintln(stderr, "⚠ "+l)
+			case warning != "":
+				warning += "\n\n⚠ " + l
+			default:
+				warning = l
+			}
+		}
+	}
 	if name != "" || background {
 		originalID := sessionID
 		copyActive := background && activeTask != ""
