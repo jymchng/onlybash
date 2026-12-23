@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // resumeSearchDelay is the pause in typing that starts a search.
@@ -366,7 +367,7 @@ func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width 
 	if width-2-ansi.StringWidth(meta) < title/2 {
 		meta = ""
 	}
-	name := ansi.Truncate(firstNonEmptyStr(safeLine(h.title), "(untitled)"), min(60, width-2-ansi.StringWidth(meta)), "…")
+	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(h.title), " ")), "(untitled)"), min(60, width-2-ansi.StringWidth(meta)), "…")
 	if selected {
 		line("❯ " + p.st.bold.Render(name) + p.st.dim.Render(meta))
 	} else {

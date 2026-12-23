@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -73,6 +74,9 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 				}
 			}
 			if picker.chosen == "" {
+				if f, ok := termtext.File(out); ok {
+					out = f // the picker moves the cursor itself; its View is filtered
+				}
 				_, err := tea.NewProgram(picker, tea.WithContext(ctx), tea.WithOutput(out)).Run()
 				if err != nil {
 					return nil, nil, 0, err
@@ -167,7 +171,9 @@ func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return p, cmd
 }
 
-func (p *conversationPicker) View() string { return p.picker().View(p.width, p.height) }
+func (p *conversationPicker) View() string {
+	return termtext.Filter(p.picker().View(p.width, p.height))
+}
 
 // resolveAttachment searches across projects, using the same display names as
 // the hub. An exact ID wins even if other sessions have similar names.

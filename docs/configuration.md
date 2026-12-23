@@ -46,8 +46,8 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
 3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
-   when git tracks this file it counts as a committed one, and outside git
-   OnlyBash [asks once](#trusting-a-folder) before it uses the file in full).
+   when git tracks this file it counts as a committed one, and OnlyBash
+   [asks](#trusting-a-folder) whether you trust the folder first).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
    A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
@@ -60,10 +60,43 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* `--bare` reads no permission rules from any settings file, so only a file that
+  may ask for the [command sandbox](#command-sandbox) stops it. With
+  `--setting-sources`, the files left out do not count, managed settings always do.
 
 ### What a committed file may set
 
@@ -91,32 +124,53 @@ yours.
 
 ### Trusting a folder
 
-Outside git nothing says who wrote a folder's `.onlybash/settings.local.json`:
-it may have come out of an archive. The same goes for a folder of which the
-repository around it tracks no file, such as one inside a home folder kept in
-git. So OnlyBash asks once per folder.
+OnlyBash asks `Do you trust this folder?` before it works in one, as Claude Code
+does.
 
-* **In the terminal client** you see what the file sets and answer
-  `Do you trust this folder?` before the client opens. Yes uses the file in
-  full. No ignores what a committed file could not set either, and also its
-  `mcpServers`. Enter alone decides nothing, and you are asked next time.
-* **With nobody to ask** (`-p`, `--bg`, the daemon, scripts) those keys are
-  ignored, the rest applies, and a warning names them and the command to run.
+**In a git checkout** the question comes once per repository, before the terminal
+client opens or `--bg` starts a session, and before git runs there: the
+repository's own git configuration can start programs. It lists what the local
+settings would turn on.
+
+* Yes covers the whole repository and its worktrees, and is not asked again when
+  settings change. A repository nested in it, or a submodule, is asked about on
+  its own.
+* No, or Enter alone, starts nothing, and you are asked next time.
+* `--bg` with no terminal to ask on, as in a script, does not start and names the
+  command to run. So does the client when its input is a pipe.
+* `-p` never asks: it uses your untracked `settings.local.json`, so look at a
+  repository you did not write before you run it there.
+* Trust does not widen what a [committed file](#what-a-committed-file-may-set)
+  may set. Hooks, plugins and a repository's MCP servers keep their own approval.
+
+**Outside git** nothing says who wrote a folder's `.onlybash/settings.local.json`:
+it may have come out of an archive. So the question is about that file, once per
+folder, and only when it sets something risky. The same goes for a folder inside a
+home folder kept in git.
+
+* Yes uses the file in full. No ignores what a committed file could not set
+  either, and also its `mcpServers`. Enter alone decides nothing, and you are asked
+  next time.
+* **With nobody to ask** (`-p`, the daemon, scripts) those keys are ignored, the
+  rest applies, and a warning names them and the command to run. `--bg` does not
+  start until you have answered.
+
+**In your home folder** itself a yes holds for that session only.
 
 ```sh
-onlybash trust                      # this folder: shows the settings, then asks
+onlybash trust                      # this folder or its repository: shows the settings, then asks
 onlybash trust ~/work/app           # another folder
 onlybash trust --hash sha256:…      # scripts: only if the settings still have this hash
 onlybash trust --revoke             # forget the answer
 ```
 
-* The answer is kept in `~/.onlybash/folder-trust.json` for exactly these
-  settings in this folder. Changing one of them by hand asks again; so does
-  moving or copying the folder.
+* The answer is kept in `~/.onlybash/folder-trust.json`: for a repository by its
+  path, outside git for exactly these settings in this folder, so that changing one
+  of them by hand asks again. Moving or copying the folder asks again too.
 * What OnlyBash writes for you (a saved permission rule, `config set --local`,
   `mcp add`) needs no question, unless the file already has settings you have
   not trusted: then nothing is written and you are told what to run.
-* A file with nothing risky in it is never asked about. Hooks and plugins keep
+* Outside git a file with nothing risky in it is never asked about. Hooks and plugins keep
   their own approval.
 * A running daemon takes environment variables and provider settings over with
   `onlybash restart`.

@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Dropped names the keys of one committed settings file that are not used.
@@ -34,6 +35,8 @@ type Dropped struct {
 	Path string
 	Keys []string // dotted, e.g. "env.PATH"; never values
 	why  string   // for a file that is not obviously the repository's
+
+	unknown []unknownKey // Keys, when this version does not know them
 }
 
 // Has reports whether key, or a part of it, is not used.
@@ -53,6 +56,9 @@ var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox
 // they are quoted when they hold anything unusual.
 func (d Dropped) String() string {
 	const most = 50
+	if len(d.unknown) > 0 {
+		return fmt.Sprintf("settings %s: not known to this version of OnlyBash, so not used: %s. The rest of the file applies", plain(d.Path), unknownList(d.unknown, most))
+	}
 	var keys []string
 	for i, k := range d.Keys {
 		if i == most {
@@ -68,7 +74,7 @@ func (d Dropped) String() string {
 	}
 	if d.Untrusted() {
 		return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s",
-			plain(d.Path), strings.Join(keys, ", "), printable(d.why), TrustCommand(folderOf(d.Path)))
+			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(d.why), TrustCommand(folderOf(d.Path)))
 	}
 	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
 	why := "a repository cannot set them"
@@ -101,8 +107,23 @@ func DroppedSettings() []Dropped {
 
 // readLayer reads a settings file as the layer it is: the person's and the
 // administrator's in full, a file the repository may have brought narrowed.
+// An unknown key is an error in the first two; a repository's file may be
+// meant for another version, so there it is only reported (Dropped).
 func readLayer(path string) (*Settings, error) {
-	s, err := readSettings(path)
+	s, err := readKnownLayer(path)
+	if err == nil && !s.committed {
+		err = s.unknownError(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// readKnownLayer is readLayer for the permission rules of a turn: an unknown
+// key is an error in no file, since the rules beside it must still hold.
+func readKnownLayer(path string) (*Settings, error) {
+	s, err := readKnown(path)
 	if err != nil {
 		return nil, err
 	}
@@ -135,6 +156,9 @@ func readLayer(path string) (*Settings, error) {
 	}
 	out.committed, out.why = true, why
 	out.drop(path, why, droppedKeys(s, out)...)
+	if len(s.unknown) > 0 {
+		out.Dropped = append(out.Dropped, droppedUnknown(path, s.unknown))
+	}
 	return out, nil
 }
 
@@ -150,7 +174,7 @@ func (s *Settings) drop(path, why string, keys ...string) {
 		return
 	}
 	for i := range s.Dropped {
-		if s.Dropped[i].Path == path {
+		if s.Dropped[i].Path == path && len(s.Dropped[i].unknown) == 0 {
 			s.Dropped[i].Keys = appendNew(s.Dropped[i].Keys, keys...)
 			return
 		}
@@ -386,6 +410,17 @@ func notOwn(path string) string {
 	return why
 }
 
+// isThere reports whether p exists, or that this cannot be told.
+func isThere(p string) bool {
+	_, err := os.Lstat(p)
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// bareRepository reports whether git would take dir for a bare repository.
+func bareRepository(dir string) bool {
+	return isThere(filepath.Join(dir, "HEAD")) && isThere(filepath.Join(dir, "objects")) && isThere(filepath.Join(dir, "refs"))
+}
+
 // askOwn decides it. Outside version control, and in a folder of which the
 // repository around it tracks nothing (a home folder kept in git), nothing
 // says whose the file is: the person is asked (untrusted). In a Git work tree
@@ -402,22 +437,18 @@ func askOwn(path string) string {
 	if err != nil {
 		return unsure
 	}
-	exists := func(p string) bool { // or cannot be told
-		_, err := os.Lstat(p)
-		return !errors.Is(err, fs.ErrNotExist)
-	}
 	root := project
 	for d := project; ; d = filepath.Dir(d) {
-		if exists(filepath.Join(d, ".git")) {
+		if isThere(filepath.Join(d, ".git")) {
 			root = d
 			break
 		}
 		for _, other := range []string{".hg", ".svn", ".jj"} {
-			if exists(filepath.Join(d, other)) {
+			if isThere(filepath.Join(d, other)) {
 				return unsure + " (only git can be asked)"
 			}
 		}
-		if exists(filepath.Join(d, "HEAD")) && exists(filepath.Join(d, "objects")) && exists(filepath.Join(d, "refs")) {
+		if bareRepository(d) {
 			// A bare repository, perhaps committed inside another one: git
 			// would take its word, and its configuration.
 			return unsure
