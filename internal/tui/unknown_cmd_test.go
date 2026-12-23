@@ -60,7 +60,7 @@ func enterLine(t *testing.T, m model, text string) model {
 	return runCmds(t, m, cmd)
 }
 
-func shown(m model) string { return stripANSI(strings.Join(m.history, "")) }
+func shownHistory(m model) string { return stripANSI(strings.Join(m.history, "")) }
 
 func TestUnknownCommandIsNotSent(t *testing.T) {
 	var tasks atomic.Int32
@@ -73,7 +73,7 @@ func TestUnknownCommandIsNotSent(t *testing.T) {
 	} {
 		n := m
 		n = enterLine(t, n, line)
-		if got := shown(n); !strings.Contains(got, want) || !strings.Contains(got, line) {
+		if got := shownHistory(n); !strings.Contains(got, want) || !strings.Contains(got, line) {
 			t.Errorf("%s: want %q in\n%s", line, want, got)
 		}
 		if n.running || n.composedInput() != "" {
@@ -85,13 +85,13 @@ func TestUnknownCommandIsNotSent(t *testing.T) {
 	}
 	narrow := m
 	narrow.width = 60
-	if got := shown(enterLine(t, narrow, "/permisions list")); !strings.Contains(got, "/permissions?") {
+	if got := shownHistory(enterLine(t, narrow, "/permisions list")); !strings.Contains(got, "/permissions?") {
 		t.Errorf("the suggestion is cut at 60 columns:\n%s", got)
 	}
 	busy := m
 	busy.running = true
-	if busy = enterLine(t, busy, "/hepl"); len(busy.queued) != 0 || !strings.Contains(shown(busy), "Unknown command: /hepl") {
-		t.Errorf("while a turn runs: queue %q\n%s", busy.queued, shown(busy))
+	if busy = enterLine(t, busy, "/hepl"); len(busy.queued) != 0 || !strings.Contains(shownHistory(busy), "Unknown command: /hepl") {
+		t.Errorf("while a turn runs: queue %q\n%s", busy.queued, shownHistory(busy))
 	}
 	if tasks.Load() != 0 {
 		t.Errorf("%d turns started", tasks.Load())
@@ -125,12 +125,12 @@ func TestSkillNotListedYetRuns(t *testing.T) {
 	}
 	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	next, _ = next.(model).Update(cmd())
-	if n := next.(model); !n.running || !strings.Contains(shown(n), "❯ /deploy prod") || strings.Contains(shown(n), "Unknown") {
-		t.Fatalf("running %v\n%s", n.running, shown(n))
+	if n := next.(model); !n.running || !strings.Contains(shownHistory(n), "❯ /deploy prod") || strings.Contains(shownHistory(n), "Unknown") {
+		t.Fatalf("running %v\n%s", n.running, shownHistory(n))
 	}
 
 	broken := enterLine(t, unknownModel(t, nil, &tasks), "/deploy")
-	if got := shown(broken); strings.Contains(got, "Unknown") || !strings.Contains(got, "/deploy did not run") || broken.running {
+	if got := shownHistory(broken); strings.Contains(got, "Unknown") || !strings.Contains(got, "/deploy did not run") || broken.running {
 		t.Fatalf("without the skills:\n%s", got)
 	}
 }
@@ -143,7 +143,7 @@ func TestLaunchPromptThatIsACommand(t *testing.T) {
 		t.Fatal("a turn started")
 	}
 	next, _ := m.Update(launchCommand{})
-	if got := shown(next.(model)); !strings.Contains(got, "Did you mean /help?") {
+	if got := shownHistory(next.(model)); !strings.Contains(got, "Did you mean /help?") {
 		t.Fatal(got)
 	}
 	o.InitialPrompt = "hello"

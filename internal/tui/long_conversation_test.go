@@ -100,6 +100,15 @@ var longSteps = []longStep{
 		m.setComposed("some words to move over")
 		m.vim.mode = vimNormal
 	}, func(i int) tea.Msg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("bw"[i%2 : i%2+1])} }},
+	{"key in a prompt of several long lines", func(m *model) {
+		m.setComposed(strings.Repeat(strings.Repeat("some words that wrap ", 20)+"\n", 5))
+		m.rowUp()
+	}, func(i int) tea.Msg {
+		if i%2 == 1 {
+			return tea.KeyMsg{Type: tea.KeyBackspace}
+		}
+		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}}
+	}},
 	{"key while streaming", streaming, func(i int) tea.Msg {
 		if i%2 == 1 {
 			return tea.KeyMsg{Type: tea.KeyBackspace}
