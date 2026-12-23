@@ -386,4 +386,3 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 067 scoped instruction index | 4 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
-| [075](075-critical-removals.md) dangerous removals are always asked | — | 🔍 | card #148 | named in the PRD | ✅ | — |
