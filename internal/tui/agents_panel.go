@@ -608,6 +608,17 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	}
 }
 
+// agentActionFailed says what did not happen, before errText's reason.
+var agentActionFailed = map[string]string{
+	"stop":       "Could not stop the agent. ",
+	"send":       "Your message was not sent. ",
+	"reply":      "Your reply was not sent. ",
+	"delete":     "The session is not deleted. ",
+	"start":      "The session did not start. ",
+	"rename":     "The new name is not saved. ",
+	"clear goal": "The goal is not cleared. ",
+}
+
 // applyAgentAction folds a stop/send result into the model.
 func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 	if msg.err != nil {
@@ -619,9 +630,14 @@ func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 				delete(m.overlay.removed, msg.key)
 			}
 		}
-		m.history = append(m.history, m.errorLine(msg.what+" failed: "+msg.err.Error()))
-		if m.view != nil && m.viewKey == msg.key {
-			m.view.err = msg.err
+		text := agentActionFailed[msg.what] + m.errText(msg.err, "")
+		switch {
+		case m.overlay != nil: // the hub covers the conversation
+			m.overlay.failed = text
+		case m.viewKey != "":
+			m.goalViewNote(m.errorLine(text))
+		default:
+			m.history = append(m.history, m.errorLine(text))
 		}
 		return nil
 	}

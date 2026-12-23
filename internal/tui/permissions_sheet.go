@@ -100,7 +100,7 @@ func unreadSettings() []string {
 			err = config.CheckSettings(data)
 		}
 		if err != nil {
-			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then /permissions.", p, rootCause(err)))
+			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
 		}
 	}
 	return out
@@ -369,7 +369,7 @@ func (m *model) permSave() {
 	dir, _ := os.Getwd()
 	changed, err := config.EditPermissionRule(config.PermissionScopePath(dir, scope), f.list, f.rule, true)
 	if err != nil {
-		f.err = err.Error()
+		f.err = "Not saved. " + m.errText(err, "press enter.")
 		return
 	}
 	if changed {
@@ -404,7 +404,7 @@ func (m *model) permConfirmKey(key string) {
 		} else {
 			changed, err := config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false)
 			if err != nil {
-				s.failed = "Could not delete " + c.rule.Rule + ": " + err.Error()
+				s.failed = "Could not delete " + c.rule.Rule + ". " + m.errText(err, "")
 			} else if changed {
 				s.failed = ""
 				s.changes = append(s.changes, fmt.Sprintf("Deleted %s rule %s", c.rule.List, c.rule.Rule))

@@ -120,7 +120,7 @@ func (m *model) keybindingsCommand() {
 	}
 	km, err := loadKeybindings()
 	if err != nil {
-		m.sessionReply("/keybindings", err.Error(), true)
+		m.sessionReply("/keybindings", m.errText(err, "/keybindings"), true)
 		return
 	}
 	m.keymap = km

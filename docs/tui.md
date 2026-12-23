@@ -220,15 +220,35 @@ them in a panel:
 | Failure | Text |
 | --- | --- |
 | no connection | `The OnlyBash daemon is not answering (connection refused). /restart-daemon starts it again.` In the hub: `In a shell, onlybash restart starts it again.` With `--server`: `The OnlyBash server at <url> …. Check that it runs.` |
-| no answer in time | `… took too long to answer. Try again: /hooks` |
-| server error | `… failed: <its message>. Try again: /hooks` |
+| no answer in time | `… took too long to answer. Try again: /resume` |
+| server error | `… failed: <its message>. Try again: /resume` |
 | refused request | the server's own message |
 | unknown route | `… is too old for this. …` |
+| a settings file that is not valid | `The file <path> cannot be read: <why>. Correct it. onlybash config check shows where.` |
+| a file it may not use | `Could not use <path> (permission denied). Check who may read and write it.` |
+
+What did not happen comes first where it is not plain (`Your message was not
+sent.`, `Not saved.`). The request, the status and the raw error are in the
+debug log: `onlybash --debug`.
+
+**Trying again and leaving.** A panel that could not be read ends in `ctrl+r to
+try again · esc to close`: `ctrl+r` reads it again in place, and an answer that
+comes after `esc` does not open it again. A command whose answer comes under it
+(`/resume`, `/rewind`, `/schedule`, `/reload-skills`, `/restart-daemon`) says
+above the prompt what it waits for once that takes 0.4 s, such as `Reading the
+conversations… esc to cancel`. `/branch`, `/background`, `/goal-max` and
+`/rewind undo` change something, so they say what they do but cannot be left
+halfway.
 
 | Panel | Empty | Loading | Failed |
 | --- | --- | --- | --- |
 | Hub | the three sections explained | `Loading sessions…` | the error, without the empty sections |
 | Background | `Nothing is running. ctrl+b moves a running command here.`; a page: `No output yet`, `No output` once it ended | `Loading…` | the error on the list or page; polling goes on, and a stop that failed is an error row |
+| `/model` | `No provider or model matches` | `Loading models from every provider…` | the error; a switch that failed keeps the list, so `enter` tries again |
+| `/skills` | `No skills. Add a SKILL.md …` | `Loading…` | the error |
+| `/memory` | the two ONLYBASH.md files that can be made | read at once | the file or setting that cannot be read, with what could be; a missing editor is named |
+| `/resume` | `No other conversations in this project.` | `Reading the conversations…` | the error under the command |
+| Agent view | the origin line alone | `Loading transcript…` | `Could not read this conversation. …`; it is read again by itself, `esc` leaves. A message or stop that failed is said in the view, and in the hub at its top |
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |

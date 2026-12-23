@@ -72,7 +72,7 @@ func (m *model) applyHooks(msg hooksLoadedMsg) {
 	}
 	p.loading, p.err = false, ""
 	if msg.err != nil {
-		p.err = m.errText(msg.err, "/hooks")
+		p.err = m.errText(msg.err, "")
 		return
 	}
 	p.list = msg.list
@@ -181,7 +181,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 			decision = hooks.Approved
 		}
 		if err := hooks.Decide(*p.page, decision); err != nil {
-			p.err = err.Error()
+			p.err = "Not saved. " + m.errText(err, "")
 			return nil
 		}
 		p.page, p.loading = nil, true
@@ -260,7 +260,11 @@ func (m model) renderHooksSheet(width int) string {
 		}
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ to navigate · enter to view · esc to close"))
+	hint := "↑/↓ to navigate · enter to view · esc to close"
+	if p.err != "" {
+		hint = retryHint
+	}
+	line(st.dim.Render(hint))
 	return b.String()
 }
 

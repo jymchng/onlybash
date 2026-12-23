@@ -33,7 +33,8 @@ type overlayState struct {
 	sessions   []hubSession
 	sel        int
 	err        error
-	loaded     bool // the list was read once, so empty means none
+	failed     string // what the last key could not do
+	loaded     bool   // the list was read once, so empty means none
 	shortcuts  bool
 	input      string
 	searching  bool
@@ -512,7 +513,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 		return m.confirmExit()
 	}
 	m.exitArmed = time.Time{}
-	o.notice = ""
+	o.notice, o.failed = "", ""
 	if key != "esc" {
 		o.clearArmed = time.Time{}
 	}
@@ -857,6 +858,9 @@ func (m model) renderAgentHub(width, height int) string {
 	b.WriteString("  " + st.dim.Render(fitWidth(hint, width-2)) + "\n")
 	if o.err != nil {
 		b.WriteString(errorRows(st, "✗ "+m.errText(o.err, ""), width))
+	}
+	if o.failed != "" {
+		b.WriteString(errorRows(st, "✗ "+o.failed, width))
 	}
 	if o.notice != "" {
 		b.WriteString("  " + st.yellow.Render(fitWidth(o.notice, width-2)) + "\n")

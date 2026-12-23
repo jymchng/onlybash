@@ -128,7 +128,11 @@ func (m *model) handleHandoverNote(n client.Notification) tea.Cmd {
 // the next daemon.
 func (m *model) applyRebound(msg daemonReboundMsg) tea.Cmd {
 	if msg.err != nil {
-		m.history = append(m.history, m.styles.red.Render("  ⎿  daemon: "+msg.err.Error())+"\n\n")
+		text := m.errText(msg.err, "/restart-daemon")
+		if text == msg.err.Error() { // only the reason, not yet what to do
+			text += ". onlybash logs says more; /restart-daemon tries again."
+		}
+		m.history = append(m.history, m.errorLine("The daemon is not back. "+text))
 		return nil
 	}
 	verb := "switched to the newer build"

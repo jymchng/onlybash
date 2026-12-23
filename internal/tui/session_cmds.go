@@ -113,7 +113,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 	}
 	text := m.exportText()
 	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		m.sessionReply(command, "Failed to export conversation: "+err.Error(), true)
+		m.sessionReply(command, "Failed to export the conversation. "+m.errText(err, "/export <file>"), true)
 		return nil
 	}
 	m.sessionReply(command, "Conversation exported to "+path, false)

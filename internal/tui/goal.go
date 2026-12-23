@@ -187,7 +187,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	if msg.err != nil {
 		g.paused = true
-		m.history = append(m.history, m.errorLine("goal check: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("The goal is paused: it could not be checked. "+m.errText(msg.err, "send a message.")))
 		return nil
 	}
 	g.tokens += msg.res.Tokens

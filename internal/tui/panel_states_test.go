@@ -4,15 +4,23 @@ package tui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
@@ -63,7 +71,7 @@ const downText = "The OnlyBash daemon is not answering ("
 
 func TestErrText(t *testing.T) {
 	m, down := stateModel(t)
-	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	slow := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body); <-r.Context().Done() }))
 	defer slow.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
@@ -90,6 +98,7 @@ func TestErrText(t *testing.T) {
 		{m, garbled, []string{"sent an answer this version cannot read"}},
 		{m, missing, []string{"is too old for this. /restart-daemon"}},
 		{m, &client.APIError{Status: 409, Code: "conflict", Message: "the session is busy"}, []string{"the session is busy"}},
+		{m, &client.APIError{Status: 404, Code: "not_found", Message: "session ses_9: not found"}, []string{"There is no conversation ses_9 any more. /resume lists the others."}},
 		{m, &client.APIError{Status: 500, Code: "internal", Message: "disk full"}, []string{"The OnlyBash daemon failed: disk full. Try again: /x"}},
 		{server, &client.APIError{Status: 401, Code: "unauthorized", Message: "no"}, []string{"refused the token", "--token"}},
 		{m, fmt.Errorf("no prompt 9: /rewind lists them"), []string{"no prompt 9: /rewind lists them"}},
@@ -207,7 +216,7 @@ func TestPluginPanelUnreadable(t *testing.T) {
 	m, _ := stateModel(t)
 	m.width = 400 // a long temporary path stays on one row
 	m = update(t, m, m.pluginCommand("")())
-	shows(t, m, []string{"Could not read every plugin setting:", "settings.json", "then /plugin."}, "No plugins.", "0 plugins")
+	shows(t, m, []string{"Could not read every plugin setting. The file", "settings.json cannot be read:", "ctrl+r to try again"}, "No plugins.", "0 plugins")
 }
 
 func TestPermissionsUnreadableSettings(t *testing.T) {
@@ -273,4 +282,238 @@ func TestRewindLoadingAndFailed(t *testing.T) {
 	shows(t, m, []string{downText})
 	m = update(t, m, rewoundMsg{command: "/rewind"})
 	shows(t, m, []string{"No prompts to rewind to. Send one first."})
+}
+
+// settle runs cmd and what follows from it, for a few rounds.
+func settle(t *testing.T, m model, cmd tea.Cmd) model {
+	t.Helper()
+	for range 6 {
+		var next []tea.Cmd
+		for _, msg := range drain(t, cmd) {
+			if msg != nil {
+				mm, c := m.Update(msg)
+				m, next = mm.(model), append(next, c)
+			}
+		}
+		if cmd = tea.Batch(next...); cmd == nil {
+			break
+		}
+	}
+	return m
+}
+
+// rawError is what no person should read: request lines, statuses, chains.
+var rawError = regexp.MustCompile(`dial tcp|(Get|Post|Put|Patch|Delete) "?http|\(status \d|request req_|context (deadline|canceled)|decode [A-Z]+ /|Client\.Timeout|unmarshal`)
+
+// Every command, run against each way to fail: what it leaves on screen has
+// no raw error, and nothing claims to be loading. A new command is covered
+// by being in slashCommands.
+func TestEveryCommandFailsInWords(t *testing.T) {
+	home := t.TempDir()
+	for k, v := range map[string]string{"ONLYBASH_HOME": home, "HOME": home, "ONLYBASH_MANAGED_SETTINGS": filepath.Join(home, "none.json")} {
+		t.Setenv(k, v)
+	}
+	t.Chdir(t.TempDir())
+	answer := func(status int, body string) *client.Client {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			fmt.Fprint(w, body)
+		}))
+		t.Cleanup(srv.Close)
+		return client.New(srv.URL)
+	}
+	hang := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body); <-r.Context().Done() }))
+	defer hang.Close()
+	dead, _ := deadClient(t)
+	lines := []string{"/resume 1", "/resume ses_9", "/rewind 1", "/rewind undo", "/rename new", "/branch b", "/goal ship", "/goal clear", "/goal-max ship", "/goal-max goals",
+		"/btw why", "/compact short", "/autocompact 300k", "/theme light", "/statusline echo hi", "/permissions allow Bash(ls)", "/plugin enable x", "/mcp approve x", "/schedule add --every 2h check"}
+	for _, c := range slashCommands {
+		// /doctor runs this program again, which is the test here.
+		if !slices.Contains([]string{"/doctor", "/exit", "/quit"}, c.Name) {
+			lines = append(lines, c.Name)
+		}
+	}
+	defer SetTheme(themeName())
+	for _, how := range []struct {
+		name, file string
+		c          *client.Client
+	}{
+		{"down", "", dead},
+		{"slow", "", client.New(hang.URL, client.WithHTTPClient(&http.Client{Timeout: 40 * time.Millisecond}))},
+		{"failed", "", answer(500, `{"error":{"code":"internal","message":"disk full","request_id":"req_1"}}`)},
+		{"garbled", "", answer(200, "<html>")},
+		{"settings", "{broken", dead},
+	} {
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(firstNonEmptyStr(how.file, "{}")), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range lines {
+			o := plainOpts()
+			o.Client, o.Workspace = how.c, home
+			o.RestartDaemon = func(context.Context) error { return errors.New("the daemon did not start") }
+			m := newModel(o)
+			m.width, m.height, m.sessionID, m.history = 100, 60, "ses_1", nil
+			name, args, _ := strings.Cut(line, " ")
+			m = settle(t, m, m.execCommandArgs(name, args))
+			v := strings.Join(strings.Fields(stripANSI(m.View())), " ")
+			if bad := rawError.FindString(v); bad != "" {
+				t.Errorf("%s, %s: shows %q\n%s", how.name, line, bad, m.View())
+			}
+			if m.waiting != nil || strings.Contains(v, "Loading…") {
+				t.Errorf("%s, %s: still waits\n%s", how.name, line, m.View())
+			}
+		}
+	}
+}
+
+// ctrl+r asks again in the open panel; esc closes it.
+func TestPanelsTryAgain(t *testing.T) {
+	ctrlR := tea.KeyMsg{Type: tea.KeyCtrlR}
+	for _, c := range []struct {
+		name, loading, empty string
+		failed, ok           tea.Msg
+	}{
+		{"/model", "Loading models", "No provider or model matches", modelCatalogMsg{}, modelCatalogMsg{catalog: &client.ModelCatalog{}}},
+		{"/skills", "Loading…", "No skills. Add a SKILL.md", skillsLoadedMsg{show: true}, skillsLoadedMsg{show: true, list: &client.SkillList{}}},
+		{"/mcp", "Checking servers…", "No MCP servers. Add one", mcpLoadedMsg{show: true, panel: true}, mcpLoadedMsg{show: true, panel: true, list: &client.MCPList{}}},
+		{"/hooks", "Loading…", "No hooks.", hooksLoadedMsg{}, hooksLoadedMsg{list: &client.HookList{}}},
+	} {
+		m, down := stateModel(t)
+		m.width = 44
+		switch f := c.failed.(type) {
+		case modelCatalogMsg:
+			f.err = down
+			c.failed = f
+		case skillsLoadedMsg:
+			f.err = down
+			c.failed = f
+		case mcpLoadedMsg:
+			f.err = down
+			c.failed = f
+		case hooksLoadedMsg:
+			f.err = down
+			c.failed = f
+		}
+		m.execCommand(c.name)
+		shows(t, m, []string{c.loading, "esc to close"}, c.empty, "ctrl+r")
+		m = update(t, m, c.failed)
+		shows(t, m, []string{downText, "/restart-daemon starts it again.", "ctrl+r to try again · esc to close"}, c.loading, c.empty)
+		for _, l := range strings.Split(stripANSI(m.View()), "\n") {
+			if strings.HasPrefix(l, "  ") && lipgloss.Width(l) > m.width {
+				t.Errorf("%s: %q is wider than %d", c.name, l, m.width)
+			}
+		}
+		mm, cmd := m.Update(ctrlR)
+		if m = mm.(model); cmd == nil {
+			t.Fatalf("%s: ctrl+r asked nothing", c.name)
+		}
+		shows(t, m, []string{c.loading}, downText, "ctrl+r")
+		m = update(t, m, c.ok)
+		shows(t, m, []string{c.empty}, downText, "ctrl+r to try")
+		m = update(t, m, ctrlR) // nothing failed: not a retry
+		m = pressKeys(t, m, kEsc)
+		shows(t, m, nil, c.empty)
+		// An answer after esc does not open it again.
+		m = update(t, m, c.failed, c.ok)
+		shows(t, m, nil, c.empty)
+	}
+}
+
+func TestModelNotSwitched(t *testing.T) {
+	m, down := stateModel(t)
+	m.execCommand("/model")
+	m = update(t, m, modelCatalogMsg{catalog: &client.ModelCatalog{Providers: []client.ProviderModels{{Name: "p", Title: "P", Configured: true, Models: []string{"one"}}}}})
+	m = update(t, m, modelSetMsg{err: down})
+	shows(t, m, []string{"Could not switch. " + downText, "enter to apply", "❯ one"})
+}
+
+func TestMemoryPanelFailed(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+	settings := filepath.Join(home, "settings.json")
+	if err := os.WriteFile(settings, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := stateModel(t)
+	m.width, m.opts.Workspace = 400, home // a long temporary path stays on one row
+	m.execCommand("/memory")
+	shows(t, m, []string{"The file " + settings + " cannot be read:", "onlybash config check shows where.", "ctrl+r to try again"})
+	if err := os.WriteFile(settings, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m = update(t, m, tea.KeyMsg{Type: tea.KeyCtrlR})
+	shows(t, m, []string{"enter open"}, "cannot be read", "ctrl+r")
+	t.Setenv("VISUAL", "no-such-editor-here")
+	m = pressKeys(t, m, kEnter)
+	shows(t, m, []string{"the editor no-such-editor-here was not found: set EDITOR"}, "executable file")
+}
+
+// A command whose answer comes under it says what it waits for, not at once;
+// esc leaves it and its late answer is dropped.
+func TestWaitingForACommand(t *testing.T) {
+	m, down := stateModel(t)
+	m.sessionID = "ses_1"
+	m.execCommand("/resume")
+	shows(t, m, nil, "Reading the conversations…")
+	w := m.waiting
+	m = update(t, m, waitShowMsg{w})
+	shows(t, m, []string{"Reading the conversations… esc to cancel"})
+	m = pressKeys(t, m, kEsc)
+	shows(t, m, []string{"/resume", "Cancelled."}, "Reading the")
+	m = update(t, m, waitedMsg{w, resumeListMsg{command: "/resume", err: down}})
+	shows(t, m, nil, downText)
+
+	m.execCommandArgs("/continue", "2")
+	w = m.waiting
+	m = update(t, m, waitShowMsg{w}, waitedMsg{w, resumedMsg{command: "/resume 2", err: down}})
+	shows(t, m, []string{"/resume 2", downText, "/restart-daemon"}, "Reading the")
+
+	// What changes something cannot be left: its outcome must be read.
+	m.execCommand("/fork")
+	w = m.waiting
+	m = update(t, m, waitShowMsg{w})
+	m = pressKeys(t, m, kEsc)
+	shows(t, m, []string{"Copying the conversation…"}, "Copying the conversation… esc")
+	m = update(t, m, waitedMsg{w, branchedMsg{err: down}})
+	shows(t, m, []string{"Could not branch. " + downText}, "Copying")
+}
+
+func TestAgentViewFailed(t *testing.T) {
+	m, down := stateModel(t)
+	m.viewAgent(subagentEntry{TaskID: "tsk_1", SessionID: "ses_2", AgentID: "agt_2", State: core.TaskCompleted})
+	shows(t, m, []string{"Loading transcript…"})
+	m = update(t, m, agentViewMsg{key: "tsk_1", err: down})
+	shows(t, m, []string{"Could not read this conversation. " + downText, "It is read again until it works · esc to leave"}, "Loading transcript…")
+	// What failed in the view is said in the view.
+	m = update(t, m, agentActionMsg{key: "tsk_1", what: "send", err: down})
+	shows(t, m, []string{"Your message was not sent. " + downText})
+	m = update(t, m, agentViewMsg{key: "tsk_1", entries: []map[string]any{{"role": "user", "content": "find the bug"}}})
+	shows(t, m, []string{"find the bug"}, "Could not read this conversation")
+}
+
+func TestHubActionFailed(t *testing.T) {
+	m, down := stateModel(t)
+	m.overlay = &overlayState{loaded: true}
+	m = update(t, m, agentActionMsg{key: "ses_2", what: "rename", err: down})
+	shows(t, m, []string{"The new name is not saved. " + downText, "onlybash restart starts it again."})
+	m = pressKeys(t, m, kEsc)
+	shows(t, m, nil, "The new name is not saved.")
+}
+
+func TestFileErrText(t *testing.T) {
+	m, _ := stateModel(t)
+	syntax := json.Unmarshal([]byte("{x"), &struct{}{})
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("settings /h/settings.json: %w", syntax), "The file /h/settings.json cannot be read: " + syntax.Error() + ". Correct it. onlybash config check shows where. Try again: /x"},
+		{fmt.Errorf("/h/keybindings.json: %w", syntax), "The file /h/keybindings.json cannot be read: " + syntax.Error() + ". Correct it. Try again: /x"},
+		{fmt.Errorf("settings: %w", &fs.PathError{Op: "open", Path: "/h/settings.json", Err: fs.ErrPermission}), "Could not use /h/settings.json (permission denied). Check who may read and write it. Try again: /x"},
+	} {
+		if got := m.errText(c.err, "/x"); got != c.want {
+			t.Errorf("%v\n got %q\nwant %q", c.err, got, c.want)
+		}
+	}
 }

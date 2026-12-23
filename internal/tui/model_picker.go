@@ -26,7 +26,8 @@ type modelPicker struct {
 	loading bool
 	sel     int
 	filter  string
-	status  string // last action's result, e.g. an error
+	status  string // what the chosen provider still needs
+	failed  string // why the last choice was not applied
 	// targetSession is the conversation /model acts on (the viewed session,
 	// or the launch session); empty before the first turn. targetAgent is the
 	// launch agent that backs a conversation with no session row yet.
@@ -251,6 +252,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 		return nil
 	}
 	r := rows[p.sel]
+	p.status, p.failed = "", ""
 	if !r.provider.Configured {
 		p.status = providerHint(r.provider)
 		return nil
@@ -357,7 +359,7 @@ func (m model) renderModelPicker(width, height int) string {
 		}
 	}
 	b.WriteString("  " + st.bold.Render("Select model") + "  " +
-		st.dim.Render("current: "+curProvider+" · "+curModel) + "\n")
+		st.dim.Render(fitWidth("current: "+curProvider+" · "+curModel, max(10, width-16))) + "\n")
 	filter := p.filter
 	if filter == "" {
 		filter = st.dim.Render("type to filter providers and models")
@@ -368,7 +370,7 @@ func (m model) renderModelPicker(width, height int) string {
 	case p.loading:
 		b.WriteString("  " + st.dim.Render("Loading models from every provider…") + "\n")
 	case p.err != nil:
-		b.WriteString("  " + st.red.Render("Could not load models: "+p.err.Error()) + "\n")
+		b.WriteString(errorRows(st, "Could not load the models. "+m.errText(p.err, ""), width))
 	default:
 		rows := m.pickerRows()
 		sel := m.selectableRows()
@@ -419,6 +421,17 @@ func (m model) renderModelPicker(width, height int) string {
 	}
 	if p.status != "" {
 		b.WriteString("  " + st.yellow.Render(p.status) + "\n")
+	}
+	if p.failed != "" {
+		b.WriteString(errorRows(st, p.failed, width))
+	}
+	if p.loading || p.err != nil { // nothing to choose from
+		hint := "esc to close"
+		if p.err != nil {
+			hint = retryHint
+		}
+		b.WriteString("\n  " + st.dim.Render(hint) + "\n")
+		return b.String()
 	}
 	scope := "default for new sessions"
 	if p.sessionOnly {

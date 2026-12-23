@@ -68,7 +68,7 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 	case "off", "none", "remove":
 		m.opts.StatusLineCommand, m.statusText = "", ""
 		if err := saveStatusLine(""); err != nil {
-			m.sessionReply(command, "Status line off, but not saved: "+err.Error(), true)
+			m.sessionReply(command, "Status line off for now, but not saved. "+m.errText(err, command), true)
 		} else {
 			m.sessionReply(command, "Status line removed.", false)
 		}
@@ -77,7 +77,7 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 	m.opts.StatusLineCommand = arg
 	text := "Status line set. It runs after each turn."
 	if err := saveStatusLine(arg); err != nil {
-		text += " Not saved: " + err.Error()
+		text += " Not saved. " + m.errText(err, "/statusline …")
 	}
 	m.sessionReply(command, text, false)
 	return m.refreshStatusLine()
