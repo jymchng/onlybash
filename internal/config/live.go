@@ -14,13 +14,20 @@ import (
 type Live struct {
 	start *Config
 
-	mu  sync.Mutex
-	cur *Config
+	mu     sync.Mutex
+	cur    *Config
+	choice string // what choose said last, when nobody named a provider
 }
 
 // NewLive follows the settings c was loaded from. A Config that was not
 // loaded from files stays as it is.
-func NewLive(c *Config) *Live { return &Live{start: c, cur: c} }
+func NewLive(c *Config) *Live {
+	l := &Live{start: c, cur: c}
+	if c != nil && c.settings != nil {
+		l.choice = c.choose()
+	}
+	return l
+}
 
 // Config is the configuration in effect; the caller must not change it. It
 // reads the settings files. When one cannot be read, the error says which,
@@ -35,7 +42,8 @@ func (l *Live) Config() (*Config, error) {
 	if err != nil {
 		return l.cur, err
 	}
-	if reflect.DeepEqual(st, l.cur.settings) && !l.choosesAnother() {
+	choice := l.cur.choose()
+	if reflect.DeepEqual(st, l.cur.settings) && choice == l.choice {
 		return l.cur, nil
 	}
 	next := *l.start
@@ -49,20 +57,20 @@ func (l *Live) Config() (*Config, error) {
 	// An undefined provider is the turn's error, not this one's: another
 	// one may be asked for.
 	_ = next.resolveProvider()
-	l.cur = &next
+	l.cur, l.choice = &next, next.choose()
 	return l.cur, nil
 }
 
-// choosesAnother reports that nobody named a provider and the keys stored
-// since then make it another one (chooseProvider).
-func (l *Live) choosesAnother() bool {
-	if !l.cur.unchosen {
-		return false
+// choose is what chooseProvider makes of the keys there are now, "" when a
+// provider is named. No key helper runs.
+func (c *Config) choose() string {
+	if !c.unchosen {
+		return ""
 	}
-	c := *l.cur
-	c.Provider, c.withKey = "anthropic", nil
-	c.chooseProvider()
-	return c.Provider != l.cur.Provider || len(c.withKey) != len(l.cur.withKey)
+	n := *c
+	n.Provider, n.withKey = "anthropic", nil
+	n.chooseProvider()
+	return n.Provider + " " + strings.Join(n.withKey, " ")
 }
 
 // restartKeys are the settings a running daemon has read once, at its start.

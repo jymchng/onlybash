@@ -30,6 +30,11 @@ func TestLiveConfigFollowsStoredKeysAndFiles(t *testing.T) {
 	if got, err := l.Config(); err != nil || got != c {
 		t.Fatalf("nothing changed: another Config, %v", err)
 	}
+	c.Provider = "gemini" // set by the program, as a test's stand-in is
+	if got, _ := NewLive(c).Config(); got.Provider != "gemini" {
+		t.Fatalf("the provider set after loading became %q", got.Provider)
+	}
+	c.Provider = "anthropic"
 	if err := auth.NewStore(Home()).Put("openai", auth.Credential{Type: "api_key", Key: "k"}); err != nil {
 		t.Fatal(err)
 	}
