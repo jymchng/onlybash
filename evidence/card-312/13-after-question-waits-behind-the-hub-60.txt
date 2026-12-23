@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-…
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   1 awaiting input
+
+  Your session moved to the background · enter/→ to open · …
+
+  Needs input
+❯ ✻ current session  multi: sleep 8 ;; mkdir g3           8s
+
+  Completed
+  ■ onlybash-cli  multi: echo 1 > /data/workspace/wt/tm… 10s
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to sto
+
+  A question is waiting · close this to answer

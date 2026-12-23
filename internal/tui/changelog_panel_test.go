@@ -90,6 +90,9 @@ func TestChangelogPanel(t *testing.T) {
 
 func TestUpdateNotice(t *testing.T) {
 	rels := changelog.Parse(onlybash.Changelog)
+	if rels[0].Version == "Unreleased" { // left out while it is empty
+		rels = rels[1:]
+	}
 	o := plainOpts()
 	o.Version, o.UpdatedFrom, o.JustUpdated = "v"+rels[0].Version, rels[3].Version, true
 	want := "Updated from " + rels[3].Version + ": " + changelog.Summary(rels[:3]...)

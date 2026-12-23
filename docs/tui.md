@@ -434,6 +434,13 @@ counts, so a key already on its way answers nothing. Typed text that is no
 answer starts that pause again, and pasted text never picks a row. All of this
 holds for subagents' and goals' questions too.
 
+It is the same while anything else has the keys: a panel (`/usage`, `/export`,
+`/permissions` and all others), a picker, a menu, a search, the agents hub or
+the agent list. It stays as it is and says `A question is waiting · close this
+to answer`. The question comes when it is closed, and then not even Esc counts
+for the first 0.7 seconds. PgUp and PgDn scroll the conversation while a
+question is open.
+
 ## Colour
 
 | Role | Colour |
