@@ -414,8 +414,8 @@ func pathMatches(spec, p, root string, d ruleDecision) bool {
 			spec = "**/" + spec
 		}
 	}
-	// Paths in the project are always given under root as well.
-	if pathUnder(base, spec, abs) || base != root && pathUnder(followLinks(base, 0), spec, abs) {
+	// linkTarget spells a real path in the project as decide does.
+	if pathUnder(base, spec, abs) || base != root && pathUnder(linkTarget(root, base), spec, abs) {
 		return true
 	}
 	if d == ruleAllow || !anchored {
@@ -427,7 +427,7 @@ func pathMatches(spec, p, root string, d ruleDecision) bool {
 		cut := strings.LastIndexByte(spec[:glob], '/') + 1
 		fixed, rest = spec[:cut], spec[cut:]
 	}
-	real := followLinks(filepath.Join(base, filepath.FromSlash(fixed)), 0)
+	real := linkTarget(root, filepath.Join(base, filepath.FromSlash(fixed)))
 	if rest == "" {
 		real, rest = filepath.Dir(real), filepath.Base(real)
 	}
