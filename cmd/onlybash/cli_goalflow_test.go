@@ -125,6 +125,61 @@ func TestGoalFlowPrintGiveUpExitsOne(t *testing.T) {
 	}
 }
 
+// S62-12: -p --goal-max names the shells it leaves running as plain -p does:
+// one line on stderr in text mode, background_shells in the JSON result, and
+// nothing without one.
+func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
+	for _, tc := range []struct {
+		format string
+		shell  bool
+	}{{"text", true}, {"text", false}, {"json", true}, {"json", false}, {"stream-json", true}, {"stream-json", false}} {
+		t.Run(fmt.Sprintf("%s, shell %v", tc.format, tc.shell), func(t *testing.T) {
+			steps := []model.ScriptStep{
+				gfStep("implement_goal", gfCall("goal_implemented", map[string]any{"summary": "a", "files": []string{"a.go"}})),
+				gfStep("verify_goal", gfCall("verify_goal", map[string]any{"satisfied": true, "evidence": "ok"})),
+				gfStep("summarize", gfCall("complete_workflow", map[string]any{"summary": "all done", "files": []string{"a.go"}})),
+			}
+			if tc.shell {
+				steps = append([]model.ScriptStep{gfStep("implement_goal", gfCall("bash", map[string]any{"command": "sleep 60", "run_in_background": true}))}, steps...)
+			}
+			c, _, sid := goalFlowServer(t, model.NewScript(steps...))
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			if err := c.SetPermissionMode(ctx, sid, "bypassPermissions"); err != nil {
+				t.Fatal(err)
+			}
+			var out, errb bytes.Buffer
+			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
+			if code := runGoalFlowPrint(ctx, c, sid, req, tc.format, &out, &errb); code != exitOK {
+				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
+			}
+			shells, err := c.ListShells(ctx, sid)
+			if err != nil || (len(shells) == 1) != tc.shell {
+				t.Fatalf("shells %+v %v", shells, err)
+			}
+			wantLine, wantField := "", ""
+			if tc.shell {
+				wantLine = "1 background shell still running: " + shells[0].ID + " (sleep 60)\n"
+				wantField = `[{"id":"` + shells[0].ID + `","command":"sleep 60"}]`
+			}
+			if tc.format == "text" {
+				if out.String() != "all done\n" || !strings.HasSuffix(errb.String(), wantLine) || strings.Contains(errb.String(), "still running") != tc.shell {
+					t.Fatalf("stdout %q\nstderr %q, want the end %q", out.String(), errb.String(), wantLine)
+				}
+				return
+			}
+			lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+			var res map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(lines[len(lines)-1]), &res); err != nil {
+				t.Fatal(err)
+			}
+			if _, has := res["background_shells"]; has != tc.shell || string(res["background_shells"]) != wantField || errb.Len() != 0 {
+				t.Fatalf("result %s\nstderr %q", lines[len(lines)-1], errb.String())
+			}
+		})
+	}
+}
+
 // Flag validation: a prompt beside --goal-max, a goals file without an
 // intent, an empty goals file.
 func TestGoalFlowFlagValidation(t *testing.T) {
