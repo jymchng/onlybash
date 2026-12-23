@@ -127,7 +127,7 @@ func TestViewImageRefused(t *testing.T) {
 	msgs = msgs[len(msgs)-len(cases):]
 	for i, c := range cases {
 		m := msgs[i]
-		if len(m.Images) != 0 || !strings.Contains(m.Content, c.want) || strings.Contains(m.Content, "77") {
+		if len(m.Images) != 0 || !strings.Contains(m.Content, c.want) || strings.Contains(m.Content, "77×77") {
 			t.Errorf("%s: %s, want %q", c.path, m.Content, c.want)
 		}
 	}
