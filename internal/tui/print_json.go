@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // ErrPrintFailed is returned after a JSON result with is_error has been
@@ -32,7 +33,7 @@ func printJSONTurn(ctx context.Context, opts Options, taskID string, stream *cli
 }
 
 func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
-	out := opts.Out
+	out := termtext.Terminal(opts.Out)
 	streaming := opts.OutputFormat == "stream-json"
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
@@ -167,7 +168,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
 		case "budget.unpriced":
-			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

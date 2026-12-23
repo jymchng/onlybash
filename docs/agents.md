@@ -58,7 +58,8 @@ your folders (`user`) or the project's (`project`).
 
 The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
 `disallowedTools` or `permissionMode` that cannot be read makes the file
-invalid.
+invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
+[says so](configuration.md#permissions) with the likely right spelling.
 
 **Only narrower.** An agent file cannot add a tool, widen a mode, start an MCP
 server or run a hook. Its limits also bind the agent's own subagents, and such an

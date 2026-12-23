@@ -27,6 +27,9 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* `rm` and `rmdir` on the home folder, the disk or the working folder need a
+  person's yes each time, in bypass mode too; no rule or hook approves one, and
+  with nobody to ask they are refused (PRD-075).
 * A settings file that cannot be read never counts as one without rules: no turn
   starts until it is corrected, in bypass mode too. A project's committed file can
   therefore stop turns in that project, but not loosen them. An unknown key is only
@@ -39,6 +42,16 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
+* Text from outside (names of folders, files, branches, sessions, agents and
+  tools, model text, command output, other clients' prompts, provider errors)
+  cannot drive your terminal. Of escape sequences only colours and styles are
+  drawn; cursor movement, titles, clipboard writes, other control characters
+  and bidirectional overrides are dropped (`internal/termtext`). A permission
+  prompt, the start header, session names and the window title write hidden
+  characters out instead, as in `\u001b`. This holds for the terminal client and
+  for every command that prints to a terminal. **Output to a pipe or a file is
+  not changed**, `-p` included, because programs read it: `cat` of such a file
+  can still act on your terminal.
 
 ### What holds in every run
 
@@ -75,6 +88,8 @@ file; this is about a daemon that is already running.
 
 ### Known limitations
 
+* Colours in model text and command output are kept, so such text can be drawn in
+  the colour of the background. Permission prompts do not have this gap.
 * `ONLYBASH_EXECUTOR=local` without `sandbox.mode` is process-level isolation only. A determined command
   can reach anything the server user can reach. Do not run untrusted agents with
   the local executor.
@@ -108,6 +123,10 @@ file; this is about a daemon that is already running.
 * In the sandbox, files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.
+* The check for dangerous removals reads the command's text and can miss one: a
+  script file, `find -delete`, another program that deletes, a variable set
+  elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only
+  question, and `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` removes it.
 * Bearer-token auth is the only built-in authentication. Put OnlyBash behind a real
   identity-aware proxy for multi-tenant deployments.
 * Artifacts are references; the server does not provide access control on the
