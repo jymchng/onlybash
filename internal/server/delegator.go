@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -78,8 +77,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// In a git project the child gets its own worktree, so agents working
 	// at once do not trample each other (Claude Code's isolation).
 	var wt *worktree
+	on, _ := taskSwitches(d.parent)
 	if dir := projectWorkdir(d.parent); dir != "" && opts.Isolation != "none" &&
-		(opts.Isolation == "worktree" || config.SubagentWorktreesEnabled()) {
+		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
 		id := strings.ToLower(childID)
 		w, werr := addWorktree(ctx, dir, "agent-"+id[len(id)-8:])
 		switch {
@@ -240,7 +240,14 @@ func (d *delegator) announce(ctx context.Context, typ string, childTask *core.Ta
 	for k, v := range extra {
 		data[k] = v
 	}
-	d.exec.recordEvent(context.WithoutCancel(ctx), d.parent, nil, core.Event{Type: typ, Data: data})
+	ctx = context.WithoutCancel(ctx)
+	// A background child can outlive the parent's run, whose goroutine writes
+	// the state of d.parent: take the saved one.
+	parent := &core.Task{ID: d.parent.ID, AgentID: d.parent.AgentID, State: core.TaskRunning}
+	if stored, err := d.exec.srv.Store.GetTask(ctx, parent.ID); err == nil {
+		parent.State = stored.State
+	}
+	d.exec.recordEvent(ctx, parent, nil, core.Event{Type: typ, Data: data})
 }
 
 // runOutcome carries the result of a child run across goroutines.

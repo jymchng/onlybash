@@ -1519,6 +1519,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		payload = withRepeatNotice(payload, n)
 		e.emit(cfg, "tool.repeated", map[string]any{"tool": call.Name, "count": n, "turn": st.turn})
 	}
+	if cfg.SettingsProblem != nil {
+		if problem := cfg.SettingsProblem(); problem != "" {
+			payload = withField(payload, "settings_notice", problem)
+		}
+	}
 	endData := map[string]any{
 		"tool_call_id": call.ID,
 		"tool":         call.Name,
