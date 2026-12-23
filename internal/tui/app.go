@@ -7,11 +7,9 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -21,9 +19,11 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // modeOrder is the shift+tab cycle order.
@@ -97,6 +97,8 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// lead is a line drawn above the history: the agent view's origin.
+	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
@@ -427,12 +429,7 @@ func (m model) Init() tea.Cmd {
 	}
 	var title tea.Cmd
 	if m.opts.SessionTitle != "" {
-		title = tea.SetWindowTitle(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, stripANSI(m.opts.SessionTitle)))
+		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
@@ -501,6 +498,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
+		if m.questionReady() {
+			// Pasted text is no row of a question, whatever it holds.
+			typed := m
+			cmd := typed.questionKey(k)
+			return m.finishUpdate(typed, cmd, -1)
+		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
 		if containsNewline(string(runes)) {
@@ -559,6 +562,7 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 			updated.scroll = max(1, min(updated.scroll+grew, updated.maxScroll()))
 		}
 	}
+	updated.settleQuestion()
 	updated.reclaimPosted()
 	if updated.canDrainQueue() {
 		queuedCmd := updated.dispatchQueued()
@@ -640,8 +644,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.autocompact != nil {
 			return m, m.handleAutocompactKey(msg)
 		}
-		if m.question != nil {
-			return m, m.handleQuestionKey(msg)
+		if m.question != nil && !m.questionWaits() {
+			return m, m.questionKey(msg)
 		}
 		if m.memoryPanel != nil {
 			return m, m.handleMemoryKey(msg)
@@ -729,6 +733,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "ctrl+c":
+			if m.questionWaits() {
+				m.clearDraft() // the turn goes on: the question can be answered now
+				return m, nil
+			}
 			if m.shellRunning {
 				m.interruptShell()
 				return m, nil
@@ -866,6 +874,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// returns to main. On main, esc interrupts the running turn.
 			if e := m.viewedEntry(); e != nil {
 				if e.live() && e.TaskID != "" {
+					m.dropQuestion(e.activeTask())
 					return m, m.stopAgent(*e)
 				}
 				if m.opts.AgentHub {
@@ -1783,7 +1792,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
-	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
+	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil && !m.questionWaits() ||
 		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
 		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
 		return false
@@ -1899,6 +1908,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.cancel = nil
 	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
+	m.dropQuestion(taskID)
 	m.running = false
 	m.interrupts++
 	m.pauseGoal()
@@ -2151,6 +2161,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
+			r.rev++
 			if strings.HasPrefix(summary, "Backgrounded") {
 				r.Background = true
 			}
@@ -2390,7 +2401,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return out
+	return termtext.Filter(out)
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2423,7 +2434,7 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.autocompact != nil {
 		// So does the /autocompact slider.
 		bottom.WriteString(m.renderAutocompactSheet(width))
-	} else if m.question != nil {
+	} else if m.question != nil && !m.questionWaits() {
 		// And the agent's questions.
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else if m.memoryPanel != nil {
@@ -2452,6 +2463,12 @@ func (m model) layout() (string, []footerSpan) {
 		// And the /rewind preview.
 		bottom.WriteString(m.renderRewindSheet(width))
 	} else {
+		sheet := ""
+		if m.question != nil {
+			// The person is writing: the prompt line stays, below it.
+			sheet = m.renderQuestionSheet(width)
+			bottom.WriteString(sheet)
+		}
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string
 		if m.find != nil && m.find.active {
@@ -2527,6 +2544,7 @@ func (m model) layout() (string, []footerSpan) {
 				// any notes above the prompt, the live spinner/tip, the agent
 				// panel, and at least one transcript line.
 				overhead := 2 + 1 + 1 // rules + footer + body
+				overhead += strings.Count(sheet, "\n")
 				if m.statusText != "" {
 					overhead++
 				}
@@ -2615,6 +2633,7 @@ func (m model) layout() (string, []footerSpan) {
 		if viewed != nil {
 			title = viewed.Brief
 		}
+		title = termtext.Printable(title)
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
@@ -2704,17 +2723,7 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
-	var lines []string
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	} else if cl, ok := m.conversationLines(); ok {
-		lines = cl
-	} else {
-		body = m.conversationBody()
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	}
+	lines := m.displayLines()
 	if avail < 1 {
 		avail = 1
 	}
@@ -2833,7 +2842,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		}
 		return runStreamInput(ctx, opts, in)
 	}
-	out := opts.Out
+	out := termtext.Terminal(opts.Out)
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
 		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
@@ -2918,7 +2927,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				fmt.Fprint(out, line)
 			}
 		case "budget.unpriced":
-			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)
@@ -3038,7 +3047,7 @@ func (m *model) resetErrors() {
 	m.ctrlOErr = false
 }
 
-var errMarkerRE = regexp.MustCompile("\x00err:([0-9]+)\x00")
+var errMarkerRE = lazyregexp.New("\x00err:([0-9]+)\x00")
 
 // errorFoldLines is the most rows a long error takes before ctrl+o expands
 // it, as in Claude Code's transcript (ten wrapped rows).
@@ -3192,20 +3201,7 @@ func (m *model) scrollBy(n int) {
 }
 
 // bodyLines counts the transcript's lines as drawn.
-func (m model) bodyLines() int {
-	if m.viewKey == "" {
-		if lines, ok := m.conversationLines(); ok {
-			return len(lines)
-		}
-	}
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-	} else {
-		body = m.conversationBody()
-	}
-	return strings.Count(strings.TrimRight(body, "\n"), "\n") + 1
-}
+func (m model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m model) maxScroll() int {

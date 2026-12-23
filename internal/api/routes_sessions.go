@@ -129,6 +129,11 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	named, err := queryBool(r, "named", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	count, err := queryBool(r, "count", false)
 	if err != nil {
 		respondError(w, r, err)
@@ -151,6 +156,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		Status:     core.SessionStatus(queryString(r, "status")),
 		ProjectDir: queryString(r, "project_dir"),
 		AliveOnly:  alive,
+		Named:      named,
 		Descending: q.desc,
 		Page:       q.page,
 		Limit:      limit,

@@ -18,10 +18,11 @@ The list routes share one query grammar. Unknown parameters are ignored
 - `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
   larger value is refused rather than silently truncated.
 - `after_seq` and `wait` are non-negative integers.
-- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
-  `on_host` are `true` or `false` only.
+- `alive`, `named`, `slim`, `count`, `roots`, `resumable`, `exact_dir`,
+  `latest_per_session`, `auto` and `on_host` are `true` or `false` only.
 - `order` is `asc` (the default) or `desc`.
-- `project_dir` matches the folder itself or anything below it.
+- `project_dir` matches the folder itself or anything below it; for tasks,
+  `exact_dir=true` keeps the folder itself only.
 - `label=k=v` may be repeated; a later value for the same key wins.
 
 Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
@@ -200,7 +201,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -235,7 +236,7 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&exact_dir=&roots=&resumable=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `exact_dir=true` leaves out the folders below; `roots=true` keeps top-level tasks only; `resumable=true` keeps what `onlybash --resume` lists: top-level tasks that belong to a session and were not run with `no_session_persistence`; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
@@ -570,6 +571,15 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `dontAsk` | refused | refused unless read-only | refused |
 | `bypassPermissions` | run | run | run |
 
+An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
+about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
+rules allow, and refused in `plan` and `dontAsk` ([which commands](configuration.md#dangerous-removals)).
+The question has `action: "critical_removal"`, as has its approval in a task with
+a queue, and the options `Yes, this once` and `No, …`; only the exact first label
+approves. A task with metadata `unattended: "true"` (set by `--bg` and on background
+subagents) is refused instead; `skip_critical_rm: "true"` turns the question off in
+bypass mode.
+
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
@@ -731,8 +741,9 @@ the output limit; the call did not run". Whole calls in the same reply run.
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
-progress lines collapsed, sent at most every 250 ms and only when there is
-new output. Clients draw it under the running row; the result is unchanged.
+progress lines collapsed, sent at most every 250 ms and once more when the
+command ends if there is output not sent yet, before its `tool.end`. A command
+without new visible output sends none. Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the

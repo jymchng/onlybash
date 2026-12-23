@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 const (
@@ -24,10 +26,10 @@ const (
 )
 
 // ansiSequence matches terminal escape sequences: CSI, OSC and the short ones.
-var ansiSequence = regexp.MustCompile("\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)?|[ -/]*[0-Z\\\\^-~])")
+var ansiSequence = lazyregexp.New("\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\x07\x1b]*(?:\x07|\x1b\\\\)?|[ -/]*[0-Z\\\\^-~])")
 
 // closingTag finds what could end (or open) a notice block early.
-var closingTag = regexp.MustCompile(`(?i)<(\s*/?\s*task-notification)`)
+var closingTag = lazyregexp.New(`(?i)<(\s*/?\s*task-notification)`)
 
 func compileNotify(pattern string) (*regexp.Regexp, error) {
 	if len(pattern) > notifyPatternMax {
