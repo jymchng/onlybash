@@ -32,6 +32,7 @@ type infoSheet struct {
 	tabs   []string
 	tab    int
 	scroll int
+	log    *changelogView // the Changelog tab
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -57,6 +58,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		// The footer's permission cycle stays available while a sheet is
 		// open, including the goal-max Goals tab.
 		return m.cyclePermission()
+	}
+	if s.log != nil {
+		m.handleChangelogKey(msg)
+		return nil
 	}
 	if s.tabs[s.tab] == "Goals" {
 		if cmd, ok := m.handleGoalsKey(msg); ok {
@@ -128,6 +133,8 @@ func (m model) renderInfoSheet(width int) string {
 		lines = m.usageTab(width)
 	case "Stats":
 		lines = m.statsTab()
+	case "Changelog":
+		lines = m.changelogTab(width)
 	}
 	room := max(5, m.height-10)
 	if s.scroll > max(0, len(lines)-room) {
@@ -151,6 +158,9 @@ func (m model) renderInfoSheet(width int) string {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
 			hint = goalsHint
+		}
+		if s.log != nil {
+			hint = s.log.hint()
 		}
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")

@@ -91,6 +91,10 @@ type Options struct {
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
 	Version     string
+	// UpdatedFrom is the version before the last update ("" when not known);
+	// JustUpdated is true at the first start since.
+	UpdatedFrom string
+	JustUpdated bool
 	// Workspace is shown in the header block.
 	Workspace string
 	// HistoryFile keeps the input history ↑ recalls (HistoryPath());

@@ -376,6 +376,11 @@ func newModel(o Options) model {
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
+	if o.JustUpdated {
+		if n := updateNotice(m.styles, o.UpdatedFrom, o.Version); n != "" {
+			m.history = append(m.history, n)
+		}
+	}
 	if o.HistoryEarlier > 0 {
 		m.earlierAt = len(m.history)
 		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))

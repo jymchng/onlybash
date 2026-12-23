@@ -844,6 +844,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		opts.GoalFlow = goalStart
 	}
+	if !printResult && !opts.AgentHub && terminalFile(os.Stdout) {
+		opts.UpdatedFrom, opts.JustUpdated = noteVersion(version)
+	}
 	if err := tui.Run(ctx, opts); err != nil {
 		var bg *tui.BackgroundedError
 		if errors.As(err, &bg) {

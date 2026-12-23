@@ -40,6 +40,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check]` | Install the latest release | [README](../README.md) |
+| `onlybash changelog [--since VERSION\|--all] [--brief] [VERSION]`, also `release-notes` | What changed since the version you updated from, newest first; part of the program, so it needs no network | [configuration.md](configuration.md#updating) |
 | `onlybash version`, `help` | Build information, usage | |
 | `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and models from the settings, configured MCP server names, and the ids of sessions and goal-max runs in a daemon that is already running (never starting one). `install.sh` prints the line for your shell | — |
 
@@ -203,6 +204,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/doctor` | Run `onlybash doctor` and show its report |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
+| `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
