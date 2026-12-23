@@ -668,7 +668,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `storage.failed`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
@@ -766,6 +766,14 @@ setting). It is sent once per run. Reasoning itself is never in an event.
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
+and "free some space") says the server cannot save the conversation now. The
+run goes on in memory; the server tries again every five seconds and needs no
+restart. It is sent once per session while that lasts, to a top-level run.
+Until all is saved the per-user daemon counts one more in `running_tasks` and
+does not exit by itself, and `GET /v1/sessions/{id}/transcript` answers from
+memory, without an `ETag`.
 
 `snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
 for a file snapshot and still waits. `snapshot.failed` (`reason`) says the

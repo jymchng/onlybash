@@ -58,11 +58,7 @@ func (m *Memory) unloadFinishedLocked() {
 // ordered by Seq, and the oldest sequence they still hold.
 func (m *Memory) loggedEvents(taskID string, logs []string, afterSeq int64) (events []*core.Event, first int64, err error) {
 	for _, log := range logs {
-		path, err := m.logs.Path(log)
-		if err != nil {
-			return nil, 0, err
-		}
-		all, err := readTaskEvents(path, taskID)
+		all, err := m.logs.taskEvents(log, taskID)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -77,6 +73,22 @@ func (m *Memory) loggedEvents(taskID string, logs []string, afterSeq int64) (eve
 	events = slices.DeleteFunc(events, isOutputEvent)
 	i := sort.Search(len(events), func(i int) bool { return events[i].Seq > afterSeq })
 	return events[i:], first, nil
+}
+
+// taskEvents is Load for one task: with what a full disk has not taken yet.
+func (l *SessionLogs) taskEvents(sessionID, taskID string) ([]*core.Event, error) {
+	f, err := l.log(sessionID)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	if len(f.pending) == 0 {
+		f.mu.Unlock()
+		return readTaskEvents(f.path, taskID)
+	}
+	defer f.mu.Unlock()
+	events, err := f.eventsLocked()
+	return slices.DeleteFunc(events, func(e *core.Event) bool { return e.TaskID != taskID }), err
 }
 
 // readTaskEvents is readEventFile for one task: the other lines are not

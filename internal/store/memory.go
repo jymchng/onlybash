@@ -68,8 +68,9 @@ type Memory struct {
 	pruned      map[string]bool
 	// unloaded are the finished tasks whose events are in these session logs
 	// only (event_unload.go); unlogged are tasks with an event no log took.
-	unloaded map[string][]string
-	unlogged map[string]bool
+	unloaded  map[string][]string
+	unlogged  map[string]bool
+	migrating bool // events of the state file are not all in the logs yet; guarded by save
 
 	outputs outputEvents
 

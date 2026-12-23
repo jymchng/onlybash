@@ -330,9 +330,10 @@ func (s *spillFile) close() string {
 	if s == nil || s.f == nil {
 		return ""
 	}
-	_ = s.f.Close()
+	err := s.f.Close()
 	s.f = nil
-	if s.failed {
+	if s.failed || err != nil {
+		_ = os.Remove(s.path) // a part would pass for the whole output
 		return ""
 	}
 	return s.path

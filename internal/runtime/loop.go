@@ -756,7 +756,7 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 		transcriptPath = ws.TranscriptPath()
 		cfg.TranscriptPath = transcriptPath
 	}
-	tr, err := loadOrCreateTranscript(transcriptPath)
+	tr, err := cfg.Unsaved.Open(transcriptPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("runtime: load transcript: %w", err)
 	}

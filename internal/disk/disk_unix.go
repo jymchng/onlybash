@@ -1,0 +1,6 @@
+//go:build !windows
+
+package disk
+
+func isFull(error) bool     { return false }
+func isReadOnly(error) bool { return false }

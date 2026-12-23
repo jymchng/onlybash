@@ -7,7 +7,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -132,6 +131,9 @@ func (r *rewinder) ForgetSession(ctx context.Context, sessionID string) {
 		r.srv.workflows.Forget(sessionID)
 	}
 	r.srv.snapshots.Forget(ctx, sessionID)
+	if root, err := r.srv.DataDir(); err == nil && sessionID != "" {
+		r.srv.transcripts.Forget(filepath.Join(root, "sessions", sessionID))
+	}
 }
 
 func (r *rewinder) transcript(sessionID string) (*runtime.Transcript, error) {
@@ -140,11 +142,7 @@ func (r *rewinder) transcript(sessionID string) (*runtime.Transcript, error) {
 		return nil, err
 	}
 	path := filepath.Join(root, "sessions", sessionID, "memory", "transcript.json")
-	tr := runtime.NewTranscript(path)
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return tr, nil
-	}
-	return tr, tr.Load()
+	return r.srv.transcripts.Open(path)
 }
 
 func isPrompt(e runtime.TranscriptEntry) bool {

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
@@ -985,22 +986,9 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+		return disk.Explain(err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".settings-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, writeErr := tmp.Write(append(data, '\n'))
-	closeErr := tmp.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(tmp.Name(), path)
+	return disk.Replace(path, append(data, '\n'), 0o600)
 }
 
 // splitKey splits on dots, keeping the name after env. or headers. whole
@@ -1240,7 +1228,7 @@ func EditPermissionRule(path, list, rule string, add bool) (bool, error) {
 			raw["permissions"] = perms
 		}
 	})
-	return changed, err
+	return changed && err == nil, err
 }
 
 // LocalProjectSettingsPath is the project's uncommitted settings file.

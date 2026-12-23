@@ -3,9 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
@@ -270,22 +268,13 @@ func transcriptRef(path string) string {
 	return "file://" + path
 }
 
-// loadOrCreateTranscript loads the transcript at path, tolerating corruption.
-func loadOrCreateTranscript(path string) (*Transcript, error) {
-	tr := NewTranscript(path)
-	if err := tr.Load(); err != nil {
-		return nil, err
-	}
-	return tr, nil
-}
-
 // ensureTranscriptFile persists an empty transcript so external readers always
 // find the file.
 func ensureTranscriptFile(tr *Transcript) error {
 	if tr.Path() == "" {
 		return nil
 	}
-	if _, err := os.Stat(tr.Path()); errors.Is(err, os.ErrNotExist) {
+	if !tr.unsaved.exists(tr.Path()) {
 		return tr.Save()
 	}
 	return nil

@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -276,7 +277,16 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	// As a whole, so that a full disk leaves the file as it was. A link stays
+	// one, and the file keeps its permissions.
+	perm := fs.FileMode(0o644)
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	if fi, err := os.Stat(path); err == nil {
+		perm = fi.Mode().Perm()
+	}
+	return disk.Replace(path, append(data, '\n'), perm)
 }
 
 // Approval is the project-server consent policy from settings, named as in

@@ -774,6 +774,13 @@ is marked failed with the reason; resume the conversation to go on. A
 damaged file is moved aside (`state.json.bad-<time>`) and the daemon starts
 empty. With `dbUrl` set, Postgres holds them instead.
 
+When the disk is full, over quota or read-only, a conversation goes on in
+memory, says so once, and is saved by itself when there is room again; no
+restart is needed. Until then the daemon does not exit by itself, but what is
+in memory only is lost if you stop it or the computer. A setting, a permission
+rule, an approval or a trust answer that cannot be saved is an error, and the
+file keeps what it had.
+
 Each conversation runs on the provider and model its agent started with, not
 on the current default: a conversation begun on a gateway resumes there
 while `"provider"` is `chatgpt`. See

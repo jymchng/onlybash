@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -184,12 +185,14 @@ func replace(exe string, bin []byte) error {
 	if err != nil {
 		return fmt.Errorf("cannot write to %s (%w); re-run the installer or use sudo", dir, err)
 	}
-	if _, err := tmp.Write(bin); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
-		return err
+	_, err = tmp.Write(bin)
+	if err == nil {
+		err = tmp.Sync() // some disks say only now that they are full
 	}
-	_ = tmp.Close()
+	if err := errors.Join(err, tmp.Close()); err != nil {
+		_ = os.Remove(tmp.Name())
+		return disk.Explain(err)
+	}
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		_ = os.Remove(tmp.Name())
 		return err
