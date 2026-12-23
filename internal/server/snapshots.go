@@ -70,7 +70,48 @@ func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *
 	}
 	// A session that is forgotten at its end has nothing to rewind.
 	top := depth == 0 && task.Metadata["no_session_persistence"] != "true"
-	return e.srv.snapshots.Begin(ctx, session.ID, task.ID, dir, top)
+	defer e.sayWhenSlow(ctx, task, session, "before", snapshotPatience)()
+	t := e.srv.snapshots.Begin(ctx, session.ID, task.ID, dir, top)
+	e.reportSnapshot(ctx, task, session, t)
+	return t
+}
+
+// endSnapshot records the files as the turn left them.
+func (e *Executor) endSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn) {
+	if t == nil {
+		return
+	}
+	defer e.sayWhenSlow(ctx, task, session, "after", snapshotPatience)()
+	e.srv.snapshots.End(ctx, t)
+	e.reportSnapshot(ctx, task, session, t)
+}
+
+// snapshotPatience is how long a turn waits for a snapshot without a word.
+const snapshotPatience = 2 * time.Second
+
+// sayWhenSlow records one snapshot.waiting event if the turn still waits for
+// its snapshot after patience. Call what it returns when the wait is over.
+func (e *Executor) sayWhenSlow(ctx context.Context, task *core.Task, session *core.Session, when string, patience time.Duration) func() {
+	done, said := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(said)
+		t := time.NewTimer(patience)
+		defer t.Stop()
+		select {
+		case <-done:
+		case <-t.C:
+			e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.waiting", Data: map[string]any{"when": when}})
+		}
+	}()
+	return func() { close(done); <-said }
+}
+
+// reportSnapshot records one snapshot.failed event the first time a project's
+// files could not be saved for a reason. The turn goes on.
+func (e *Executor) reportSnapshot(ctx context.Context, task *core.Task, session *core.Session, t *snapshot.Turn) {
+	if why := e.srv.snapshots.Problem(t); why != "" {
+		e.recordEvent(ctx, task, session, core.Event{Type: "snapshot.failed", Data: map[string]any{"reason": why}})
+	}
 }
 
 // rewinder serves GET and POST /v1/sessions/{id}/rewind.

@@ -2,7 +2,6 @@ package snapshot
 
 import (
 	"context"
-	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,9 +21,9 @@ const pruneAge = time.Hour
 const looseLimit = 5000
 
 // Maintain tidies the stores: snapshots of sessions that no longer exist
-// are dropped, stores past the size limit lose their oldest turns, and git
-// gc packs the rest. It stops at once when idle turns false, and gives way
-// to any snapshot.
+// are dropped, a store past its size limit loses its oldest turns, all
+// stores together theirs, and what is left is packed. It stops at once when
+// idle turns false, and gives way to any snapshot.
 func (m *Manager) Maintain(ctx context.Context, idle func() bool) {
 	if m.noGit != nil {
 		return
@@ -41,6 +40,46 @@ func (m *Manager) Maintain(ctx context.Context, idle func() bool) {
 		}
 		m.maintainStore(ctx, m.store(key), quiet)
 	}
+	m.boundTotal(ctx, quiet)
+}
+
+// boundTotal drops the oldest turns of all projects until the stores
+// together are within their limit.
+func (m *Manager) boundTotal(ctx context.Context, quiet func() bool) {
+	sizes, total := map[string]int64{}, int64(0)
+	for _, key := range m.storeKeys() {
+		sizes[key], _ = usage(m.store(key).path)
+		total += sizes[key]
+	}
+	for total > m.limits.TotalSize && quiet() {
+		var oldest *store
+		var turns []group
+		for key := range sizes {
+			gs, err := m.groups(ctx, m.store(key))
+			if err == nil && len(gs) > 0 && (oldest == nil || gs[0].at.Before(turns[0].at)) {
+				oldest, turns = m.store(key), gs
+			}
+		}
+		if oldest == nil {
+			return
+		}
+		if _, ok := m.dropOldest(ctx, oldest, turns); !ok {
+			return
+		}
+		now, _ := usage(oldest.path)
+		total += now - sizes[oldest.key]
+		sizes[oldest.key] = now
+	}
+}
+
+// dropOldest drops the oldest eighth of a store's turns and frees their
+// space. It returns the turns left; not ok means something else came first.
+func (m *Manager) dropOldest(ctx context.Context, s *store, turns []group) (left []group, ok bool) {
+	n := (len(turns) + 7) / 8
+	for _, g := range turns[:n] {
+		m.forgetTurn(ctx, s, g)
+	}
+	return turns[n:], !s.exists() || m.gc(ctx, s, "now")
 }
 
 func (m *Manager) maintainStore(ctx context.Context, s *store, quiet func() bool) {
@@ -67,22 +106,13 @@ func (m *Manager) maintainStore(ctx context.Context, s *store, quiet func() bool
 		garbage = time.Since(fi.ModTime()) > pruneAge
 	}
 	if garbage || loose > looseLimit || size > m.limits.StoreSize {
-		m.gc(ctx, s)
+		m.gc(ctx, s, "1.hour.ago")
 		size, _ = usage(s.path)
 	}
-	for size > m.limits.StoreSize && len(live) > 0 && quiet() {
-		n := (len(live) + 1) / 2
-		for _, g := range live[:n] {
-			m.forgetTurn(ctx, s, g)
-		}
-		live = live[n:]
-		if !s.exists() {
+	for ok := true; size > m.limits.StoreSize && len(live) > 1 && quiet(); size, _ = usage(s.path) {
+		if live, ok = m.dropOldest(ctx, s, live); !ok {
 			return
 		}
-		if !m.gc(ctx, s) {
-			return
-		}
-		size, _ = usage(s.path)
 	}
 }
 
@@ -131,7 +161,7 @@ func (m *Manager) groups(ctx context.Context, s *store) ([]group, error) {
 func (m *Manager) forgetTurn(ctx context.Context, s *store, g group) {
 	if err := m.updateRecord(g.session, g.id, func(r *Record) {
 		r.Before, r.After, r.Excludes = "", "", ""
-		r.Error = "it was dropped to keep the snapshots under their size limit"
+		r.Gone, r.Error = true, "it was removed to keep the snapshots under their size limit"
 	}); err != nil {
 		m.log.Warn("drop snapshots", "session_id", g.session, "err", err)
 		return
@@ -139,8 +169,14 @@ func (m *Manager) forgetTurn(ctx context.Context, s *store, g group) {
 	m.dropRefs(ctx, s.key, g.session+"/"+g.id)
 }
 
-// gc packs a store. A snapshot that wants the store stops it.
-func (m *Manager) gc(ctx context.Context, s *store) bool {
+// gc packs what a store's snapshots and its index use into one pack and
+// removes the rest: packed objects at once, loose ones older than expire. A
+// snapshot that wants the store stops it.
+//
+// It does what git gc does, except that a borrowed file the project has
+// pruned since is passed over. git gc refuses to run from then on, and the
+// store would grow without end.
+func (m *Manager) gc(ctx context.Context, s *store, expire string) bool {
 	if err := s.lock(ctx); err != nil {
 		return false
 	}
@@ -152,28 +188,53 @@ func (m *Manager) gc(ctx context.Context, s *store) bool {
 	defer cancel()
 	s.mu.Lock()
 	s.stopGC = cancel
-	if s.alternes == "" {
-		var meta storeMeta
-		if b, err := os.ReadFile(filepath.Join(s.path, "onlybash.json")); err == nil && json.Unmarshal(b, &meta) == nil {
-			s.alternes = meta.Objects
-		}
-	}
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
 		s.stopGC = nil
 		s.mu.Unlock()
 	}()
-	if _, _, err := s.call(gctx, "", true, nil, nil, "gc", "--quiet", "--prune=1.hour.ago"); err != nil {
+	if err := s.repack(gctx, expire); err != nil {
 		if gctx.Err() == nil {
-			// Borrowed objects the project pruned make git refuse; the
-			// store works on, unpacked.
 			m.log.Warn("snapshot gc", "store", s.key, "err", err)
 		}
 		return false
 	}
 	_ = os.Remove(s.garbagePath())
 	return true
+}
+
+func (s *store) repack(ctx context.Context, expire string) error {
+	if _, _, err := s.call(ctx, "", false, nil, nil, "pack-refs", "--all"); err != nil {
+		return err
+	}
+	dir := filepath.Join(s.path, "objects", "pack")
+	out, _, err := s.call(ctx, "", false, nil, nil, "pack-objects", "-q", "--all", "--indexed-objects",
+		"--missing=allow-any", "--non-empty", filepath.Join(dir, "pack"))
+	if err != nil {
+		return err
+	}
+	name := strings.TrimSpace(out)
+	if !treeRE.MatchString(name) {
+		return nil // nothing to pack
+	}
+	// The new pack holds every object in use, so the older ones can go.
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if n := e.Name(); strings.HasPrefix(n, "pack-") && !strings.HasPrefix(n, "pack-"+name+".") {
+			if err := os.Remove(filepath.Join(dir, n)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, _, err := s.call(ctx, "", false, nil, nil, "prune-packed", "-q"); err != nil {
+		return err
+	}
+	_, _, err = s.call(ctx, "", false, nil, nil, "prune", "--expire="+expire)
+	return err
 }
 
 // usage is a store's size on disk and its number of loose objects.
