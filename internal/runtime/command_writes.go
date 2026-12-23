@@ -31,6 +31,7 @@ type commandWrite struct {
 	paths []string // where it may be, absolute; none when nobody can tell
 	read  bool     // only read
 	arg   bool     // an argument of a program such as cp
+	shell bool     // in a folder only the shell knows, on Windows
 }
 
 // Which files of a line count.
@@ -62,6 +63,7 @@ func commandWrites(line, root string, scope fileScope) []commandWrite {
 		switch {
 		case w.open || p == "" || !ok || !w.quoted && strings.HasPrefix(p, "~"):
 			cw.name = ""
+			cw.shell = !w.open && !ok && strings.HasPrefix(p, "/")
 		case abs:
 			cw.paths = withTarget(root, p)
 		case lost:
@@ -227,7 +229,7 @@ func blockedFiles(cfg *Config, mode core.PermissionMode, line string, scope file
 			why = whyUnknown
 			if w.arg && protectedPath(w.text) {
 				why = whyProtected
-			} else if goruntime.GOOS == "windows" && w.name != "" && strings.HasPrefix(w.text, "/") {
+			} else if w.shell {
 				why = whyOutside // Git Bash's own folders, such as /tmp
 			} else if w.arg && scope != named {
 				continue // cp x "$D" is ordinary work; the sandbox is the limit
