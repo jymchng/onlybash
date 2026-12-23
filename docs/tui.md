@@ -209,6 +209,34 @@ error, then folded tool groups, then the latest agent. The provider error
 body bound is generous (8 kB) so expansion shows the real reason, not a
 pre-cut one.
 
+**Panels: empty, loading, failed.** The three never look alike. A panel says
+`Loading…` (or what it waits for) until its first answer; it says it is empty,
+and how to add something, only once it knows; and a failure says what went
+wrong and what to do next, wrapped whole in red. A failed call never shows the
+request line, a status number or a Go error chain. `errText`
+(`internal/tui/error_text.go`) writes those sentences and `errorRows` draws
+them in a panel:
+
+| Failure | Text |
+| --- | --- |
+| no connection | `The OnlyBash daemon is not answering (connection refused). /restart-daemon starts it again.` In the hub: `In a shell, onlybash restart starts it again.` With `--server`: `The OnlyBash server at <url> …. Check that it runs.` |
+| no answer in time | `… took too long to answer. Try again: /hooks` |
+| server error | `… failed: <its message>. Try again: /hooks` |
+| refused request | the server's own message |
+| unknown route | `… is too old for this. …` |
+
+| Panel | Empty | Loading | Failed |
+| --- | --- | --- | --- |
+| Hub | the three sections explained | `Loading sessions…` | the error, without the empty sections |
+| Background | `Nothing is running. ctrl+b moves a running command here.`; a page: `No output yet`, `No output` once it ended | `Loading…` | the error on the list or page; polling goes on, and a stop that failed is an error row |
+| `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
+| `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
+| `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
+| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
+| `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
+
 An event stream ending before a terminal task event is a disconnect, not a successful answer. The turn reconnects from the last event it rendered (a single `Reconnecting… (n/3)` row shows while it retries), so a dropped connection does not end a healthy turn; after three failed reconnects the error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation

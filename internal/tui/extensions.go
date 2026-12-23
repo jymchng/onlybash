@@ -206,10 +206,9 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 // applyMCP records an MCP fetch.
 func (m *model) applyMCP(msg mcpLoadedMsg) {
 	if p := m.mcpPanel; p != nil && msg.show {
-		p.loading = false
-		p.err = ""
+		p.loading, p.busy, p.err = false, "", ""
 		if msg.err != nil {
-			p.err = "mcp: " + msg.err.Error()
+			p.err = m.errText(msg.err, "/mcp")
 		} else if msg.list.Error != "" {
 			p.err = msg.list.Error
 		}
