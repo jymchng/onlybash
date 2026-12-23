@@ -408,6 +408,33 @@ func TestExecutorNoSessionPersistence(t *testing.T) {
 	}
 }
 
+// A session with an earlier turn is not the run's own: an older client that
+// resumes one with --no-session-persistence must not lose it.
+func TestExecutorNoSessionPersistenceKeepsEarlierSession(t *testing.T) {
+	srv, exec := executorHarness(t, []model.FakeTurn{{Text: "one"}, {Text: "two"}})
+	ctx := context.Background()
+	_, first := seedAgentAndTask(t, srv, "first")
+	if err := exec.Run(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	sid := waitTask(t, srv, first.ID).SessionID
+	second := *first
+	second.ID, second.SessionID, second.Version, second.State = "tsk_second", sid, 1, core.TaskAccepted
+	second.Metadata = map[string]string{"no_session_persistence": "true"}
+	if err := srv.Store.CreateTask(ctx, &second); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Run(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitTask(t, srv, second.ID)
+	time.Sleep(300 * time.Millisecond) // the deletion would follow the end
+	dataDir, _ := srv.DataDir()
+	if _, err := srv.Store.GetSession(ctx, sid); err != nil || !fileExists(filepath.Join(dataDir, "sessions", sid)) {
+		t.Fatalf("the earlier session was deleted: %v", err)
+	}
+}
+
 func TestSandboxPolicyForBypassLiftsHostFS(t *testing.T) {
 	t.Parallel()
 	agent := &core.Agent{Sandbox: core.SandboxConfig{Executor: "local"}}
