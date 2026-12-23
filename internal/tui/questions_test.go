@@ -340,3 +340,22 @@ func TestOutsideSandboxIsMarked(t *testing.T) {
 		t.Errorf("replay: %q", s)
 	}
 }
+
+// An answer that is wider than the window wraps: what "don't ask again" is
+// about stays readable.
+func TestWideAnswerWraps(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 30
+	label := "Yes, and don't ask again for `kubectl rollout restart` commands this session"
+	mm, _ := m.handleEvent(questionEvent(q("Do you want to proceed?", "Bash command", false, label, "No")))
+	shown := mm.(model).View()
+	if !strings.Contains(strings.Join(strings.Fields(shown), " "), "1. "+label) {
+		t.Errorf("the answer is not shown in full:\n%s", shown)
+	}
+	for line := range strings.Lines(shown) {
+		if strings.Contains(line, "again") && lipgloss.Width(strings.TrimSpace(line)) > 60 {
+			t.Errorf("line too wide: %q", line)
+		}
+	}
+}

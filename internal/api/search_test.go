@@ -1,0 +1,124 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+func putTranscriptFile(t *testing.T, data, id, file string) {
+	t.Helper()
+	path := filepath.Join(data, "sessions", id, "memory", "transcript.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// PRD-077. The server has no store here: a search only reads files, so it is
+// the same with PostgreSQL.
+func TestSearchSessions(t *testing.T) {
+	data := t.TempDir()
+	srv := New(Deps{Config: &config.Config{DataDir: data}, Version: "test"})
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	putTranscriptFile(t, data, "ses_new", `{"entries":[{"role":"user","content":"hello"},{"role":"assistant","content":"The Gateway fix"}]}`)
+	putTranscriptFile(t, data, "ses_none", `{"entries":[{"role":"user","content":"hello"}]}`)
+	putTranscriptFile(t, data, "ses_bad", `{"entries":[{"role":"tool","content":"gateway`)
+	putTranscriptFile(t, data, "ses_old", `{"entries":[{"role":"user","content":"gateway"}]}`)
+	putTranscriptFile(t, data, "ses_other", `{"entries":[{"role":"user","content":"gateway"}]}`)
+	c := client.New(ts.URL)
+	var got []core.SearchLine
+	visit := func(l core.SearchLine) { got = append(got, l) }
+	if err := c.SearchSessions(context.Background(), "gateway", []string{"ses_new", "ses_none", "ses_bad", "ses_gone", "ses_old"}, visit); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got); n == 0 || !got[n-1].Done || got[n-1].Searched != 5 || got[n-1].Bytes == 0 {
+		t.Fatalf("%+v", got)
+	}
+	got = slices.DeleteFunc(got, func(l core.SearchLine) bool { return l.SessionID == "" })
+	want := []core.SearchLine{
+		{SessionID: "ses_new", Role: "assistant", Text: "The Gateway fix"},
+		{SessionID: "ses_bad", Problem: core.SearchUnreadable},
+		{SessionID: "ses_gone", Problem: core.SearchMissing},
+		{SessionID: "ses_old", Role: "user", Text: "gateway"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v", got)
+	}
+	for _, id := range []string{"../x", `..\x`, "..", "", "a/b"} {
+		var failed *client.APIError
+		if err := c.SearchSessions(context.Background(), "x", []string{id}, visit); !errors.As(err, &failed) || failed.Status != 400 {
+			t.Errorf("%q: %v", id, err)
+		}
+	}
+	if err := c.SearchSessions(context.Background(), "  ", nil, visit); err == nil {
+		t.Error("an empty query is accepted")
+	}
+}
+
+// goneWriter is a client that leaves after the first line.
+type goneWriter struct {
+	*httptest.ResponseRecorder
+	leave context.CancelFunc
+	lines int
+}
+
+func (w *goneWriter) Write(b []byte) (int, error) {
+	w.lines++
+	w.leave()
+	return w.ResponseRecorder.Write(b)
+}
+
+func TestSearchStopsWhenTheClientLeaves(t *testing.T) {
+	data := t.TempDir()
+	srv := New(Deps{Config: &config.Config{DataDir: data}, Version: "test"})
+	var ids []string
+	for i := range 20 {
+		ids = append(ids, fmt.Sprint("ses_", i))
+		putTranscriptFile(t, data, ids[i], `[{"role":"user","content":"gateway"}]`)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	w := &goneWriter{ResponseRecorder: httptest.NewRecorder(), leave: cancel}
+	req := httptest.NewRequest("POST", "/v1/sessions/search", jsonBody(t, map[string]any{"query": "gateway", "session_ids": ids})).WithContext(ctx)
+	req.Header.Set("Content-Type", "application/json")
+	srv.searchSessions(w, req)
+	if w.lines != 1 {
+		t.Fatalf("%d lines after the client left", w.lines)
+	}
+}
+
+func TestSearchOlderServer(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusMethodNotAllowed} {
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }))
+		err := client.New(ts.URL).SearchSessions(context.Background(), "x", []string{"ses_a"}, nil)
+		ts.Close()
+		if !errors.Is(err, client.ErrSearchUnsupported) {
+			t.Errorf("%d: %v", code, err)
+		}
+	}
+}
+
+func jsonBody(t *testing.T, v any) io.Reader {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.NewReader(b)
+}
