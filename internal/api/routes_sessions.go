@@ -213,19 +213,13 @@ func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.Perm
 	if m, ok := s.modes.Get(id); ok && m != "" {
 		return m
 	}
-	// The newest turn has it as a rule: a long conversation is not read whole.
-	for _, limit := range []int{2, 0} {
-		tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: id, Roots: true, Descending: true, Limit: limit})
-		if err != nil {
-			return ""
-		}
-		for _, t := range tasks {
-			if t.Execution.PermissionMode != "" {
-				return t.Execution.PermissionMode
-			}
-		}
-		if len(tasks) < limit {
-			return "" // that was all of them
+	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
+	if err != nil {
+		return ""
+	}
+	for i := len(tasks) - 1; i >= 0; i-- {
+		if t := tasks[i]; t.ParentTaskID == "" && t.Execution.PermissionMode != "" {
+			return t.Execution.PermissionMode
 		}
 	}
 	return ""

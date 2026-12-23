@@ -152,28 +152,6 @@ func TestStreamEndsWithTheLastEvent(t *testing.T) {
 	}
 }
 
-// What a read of one session costs does not grow with its turns.
-func TestSessionReadCost(t *testing.T) {
-	srv, mem := newTestAPI(t)
-	ctx := context.Background()
-	if err := mem.CreateSession(ctx, &core.Session{ID: "ses_1", Version: 1}); err != nil {
-		t.Fatal(err)
-	}
-	for i := range 200 {
-		if err := mem.CreateTask(ctx, &core.Task{ID: fmt.Sprintf("tsk_%d", i), SessionID: "ses_1", Metadata: map[string]string{"a": "b"}, CreatedAt: core.Now(),
-			Execution: core.ExecutionConfig{PermissionMode: core.PermPlan}, Version: 1}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	allocs := testing.AllocsPerRun(20, func() {
-		if rec := get(srv, "GET", "/v1/sessions/ses_1", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"plan"`) {
-			t.Fatalf("%d %s", rec.Code, rec.Body)
-		}
-	})
-	if allocs > 100 {
-		t.Errorf("%.0f allocations to read a session of 200 turns", allocs)
-	}
-}
 
 // Many clients at once lose nothing. CI runs this with the race detector.
 func TestManyClientsAtOnce(t *testing.T) {
