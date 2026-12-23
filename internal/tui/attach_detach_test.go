@@ -111,7 +111,7 @@ func TestViewedSessionKeepsItsPermissionMode(t *testing.T) {
 	m.opts.Permission = core.PermAuto
 	e := subagentEntry{TaskID: "tsk_v", SessionID: "ses_v", AgentID: "agt"}
 	_ = m.viewAgent(e)
-	mm, _ := m.Update(viewPermissionMsg{sessionID: "ses_v", mode: core.PermBypass})
+	mm, _ := m.Update(viewPermissionMsg{sessionID: "ses_v", mode: core.PermBypass, gen: m.permGen})
 	m = mm.(model)
 	if m.opts.Permission != core.PermBypass {
 		t.Fatalf("viewed session shows %q, want bypassPermissions", m.opts.Permission)
@@ -126,8 +126,8 @@ func TestViewedSessionKeepsItsPermissionMode(t *testing.T) {
 	// Bypass disabled by settings is never adopted.
 	m.opts.AllowBypass = false
 	_ = m.viewAgent(e)
-	m.applyViewPermission(viewPermissionMsg{sessionID: "ses_v", mode: core.PermBypass})
-	if m.opts.Permission == core.PermBypass {
-		t.Fatal("adopted bypass although the settings disable it")
+	m.applyViewPermission(viewPermissionMsg{sessionID: "ses_v", mode: core.PermBypass, gen: m.permGen})
+	if m.opts.Permission != core.PermManual {
+		t.Fatalf("bypass, disabled by the settings, shows as %q, want manual", m.opts.Permission)
 	}
 }

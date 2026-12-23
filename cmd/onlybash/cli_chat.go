@@ -566,10 +566,28 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if sess, err := c.GetSession(ctx, sessionID); err == nil {
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
-			// It keeps its permission mode too (bypass stays bypass after a
-			// detach and reattach), unless a flag on this command names one.
-			if m := sess.PermissionMode; m != "" && !flagVisited(fs, "permission-mode") && !*skipPerms && !(noBypass && m == core.PermBypass) {
-				perm = m
+			if !flagVisited(fs, "permission-mode") && !*skipPerms {
+				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
+				picked := resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
+				was, launch := sess.PermissionMode, perm
+				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
+				note := ""
+				switch {
+				case was == core.PermBypass && perm != was && !live:
+					note = "This conversation was in bypassPermissions mode.\n  It continues in " + string(perm) + " mode (shift+tab changes it)."
+				case was == core.PermManual && sess.PermissionModeAt.IsZero() && launch == core.PermBypass:
+					note = "An older version ran this conversation last and did not\n  store its permission mode. It continues in manual mode\n  (shift+tab changes it)."
+				}
+				if note != "" && !printResult {
+					warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
+				}
+			}
+			// What starts without this terminal (a message, a schedule) runs
+			// in the mode it shows, too.
+			if perm != sess.PermissionMode && !printResult && !background && !forkSession {
+				if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
+					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+				}
 			}
 		}
 	}

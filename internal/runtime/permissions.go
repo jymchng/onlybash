@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -39,48 +40,84 @@ import (
 // rules granted in it. The server keeps one for all runs, so a mode the
 // user changes mid-run applies at the next tool call.
 type Modes struct {
+	// Load reads the stored mode of a session this process has no mode of
+	// yet; empty when it has none. While it fails the mode is manual. Save
+	// stores a mode that changed. Both are set before the first use, or not
+	// at all.
+	Load func(sessionID string) (core.PermissionMode, error)
+	Save func(sessionID string, m core.PermissionMode) error
+
+	saving   sync.Mutex // one Save at a time, so the last mode is the stored one
 	mu       sync.Mutex
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	override map[string]bool
+	unsaved  map[string]bool // Save failed: the next Set tries again
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}, unsaved: map[string]bool{}}
 }
 
-// Get returns a session's mode, if one was set.
+// Get returns a session's mode, if one was set, by this process or before.
 func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 	if r == nil {
 		return "", false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	m, ok := r.modes[sessionID]
-	return m, ok
+	r.mu.Unlock()
+	if !ok && r.Load != nil && sessionID != "" {
+		stored, err := r.Load(sessionID)
+		if err != nil {
+			slog.Warn("read the permission mode; asking as in manual", "session_id", sessionID, "err", err)
+			return core.PermManual, true
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if m, ok = r.modes[sessionID]; !ok {
+			// "" is remembered too: only Set changes it from here on.
+			m = stored
+			r.modes[sessionID] = m
+		}
+	}
+	return m, m != ""
 }
 
-// Set records a session's mode.
-func (r *Modes) Set(sessionID string, m core.PermissionMode) {
+// Set records a session's mode. An error means that it applies now but could
+// not be stored.
+func (r *Modes) Set(sessionID string, m core.PermissionMode) error {
+	return r.set(sessionID, m, false)
+}
+
+func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) error {
 	if r == nil || sessionID == "" {
-		return
+		return nil
 	}
+	r.saving.Lock()
+	defer r.saving.Unlock()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
 	r.modes[sessionID] = m
+	if override {
+		r.override[sessionID] = true
+	}
+	r.mu.Unlock()
+	if r.Save == nil || same {
+		return nil
+	}
+	err := r.Save(sessionID, m)
+	r.mu.Lock()
+	r.unsaved[sessionID] = err != nil
+	r.mu.Unlock()
+	return err
 }
 
 // SetDuringWorkflow records a mode the person chose while a workflow was
 // active. It overrides the phase's permission-mode ceiling.
-func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) {
-	if r == nil || sessionID == "" {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.modes[sessionID] = m
-	r.override[sessionID] = true
+func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) error {
+	return r.set(sessionID, m, true)
 }
 
 // OverridesCeiling reports whether the session's mode was chosen during an
@@ -177,7 +214,9 @@ func effectiveMode(cfg *Config) core.PermissionMode {
 // setPermissionMode changes the session's mode and tells clients.
 func (e *EngineImpl) setPermissionMode(cfg *Config, m core.PermissionMode) {
 	if cfg.Session != nil {
-		cfg.Modes.Set(cfg.Session.ID, m)
+		if err := cfg.Modes.Set(cfg.Session.ID, m); err != nil {
+			slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
+		}
 	}
 	cfg.Execution.PermissionMode = m
 	e.emit(cfg, "permission.mode", map[string]any{"mode": string(m)})

@@ -360,7 +360,9 @@ auto. Bypass is left out of the cycle only when the settings set
 `--dangerously-skip-permissions` starts in it. `/permissions list` names the
 cycle on its `Mode:` line. `onlybash chat --permission-mode <mode>` picks the
 first one. A change reaches a running turn at its next tool call. Shift+Tab
-also cycles the mode while a settings or Goals sheet is open.
+also cycles the mode while a settings or Goals sheet is open. The mode is
+stored with the session: a restart, an update or a crash of the daemon keeps
+it, and a change made in another terminal shows here too.
 
 **Permission prompt.** In the prompt box's place, as Claude Code's:
 `Bash command` / the command / `Do you want to proceed?` / `1. Yes`,
@@ -616,6 +618,17 @@ The working pulse settles on `✻` when finished.
 ### Reopening a conversation
 
 Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or filters the picker. The client restores the server transcript and sends the next turn to the same agent and session. The default in-memory server keeps its session index for the lifetime of the daemon. A PostgreSQL store retains it across server restarts.
+
+A resumed conversation keeps its permission mode, as in Claude Code, unless `--permission-mode` or `--dangerously-skip-permissions` names another:
+
+| How | Mode it continues in |
+| --- | --- |
+| `--continue`, `--resume <id or title>` | Its own. `bypassPermissions` is not taken up again: it starts in the mode of a new conversation, and says so |
+| Picked from the `--resume` list, or `-p --resume` / `-p --continue` | That of a new conversation, or its own when that allows less |
+| `/resume` | That of this terminal, or its own when that allows less |
+| `attach`, or a conversation whose turn is running | Its own, `bypassPermissions` too |
+
+A conversation that a version before this rule ran last in `bypassPermissions` continues in manual mode, once: that version did not store a later change.
 
 Launch a named background session with `onlybash --bg --name "release review"`. Omit the prompt to start it idle, or supply a prompt to submit a task and return to the shell. The command prints a session ID. Resume that ID with `--bg --resume ID` to continue it. When a task is already running, the CLI copies its conversation into a separate session before submitting more work.
 
