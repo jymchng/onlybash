@@ -9,9 +9,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -108,7 +108,7 @@ func firstNonEmpty(v ...string) string {
 	return ""
 }
 
-var titleTag = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+var titleTag = lazyregexp.New(`(?is)<title[^>]*>(.*?)</title>`)
 
 // pageTitle is a web page's title: a proxy's or a gateway's error page.
 func pageTitle(body string) string {

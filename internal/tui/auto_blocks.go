@@ -74,7 +74,7 @@ func (m *model) applyAutoBlocks(msg autoBlocksMsg) {
 	if s := m.permPanel; s != nil && !msg.offer {
 		s.blocks = msg.blocks
 		if msg.err != nil {
-			s.failed = "The commands auto mode blocked cannot be listed: " + msg.err.Error()
+			s.failed = "The commands auto mode blocked cannot be listed. " + m.errText(msg.err, "")
 		}
 		return
 	}
@@ -117,7 +117,7 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 		return nil
 	}
 	if msg.err != nil {
-		m.history = append(m.history, m.errorLine("could not approve a blocked command: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("Could not approve the blocked command. "+m.errText(msg.err, "/permissions")))
 	}
 	if msg.approved == 0 {
 		return nil

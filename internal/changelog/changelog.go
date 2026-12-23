@@ -4,12 +4,12 @@ package changelog
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/update"
 )
 
@@ -27,9 +27,9 @@ type Section struct {
 }
 
 var (
-	heading = regexp.MustCompile(`^## \[([^\]]+)\](?: - (\S+))?`)
-	link    = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
-	cards   = regexp.MustCompile(` ?\(cards? #[^)]*\)`)
+	heading = lazyregexp.New(`^## \[([^\]]+)\](?: - (\S+))?`)
+	link    = lazyregexp.New(`\[([^\]]+)\]\([^)]+\)`)
+	cards   = lazyregexp.New(` ?\(cards? #[^)]*\)`)
 )
 
 // Parse reads the releases, newest first as in the file. What is not in a
