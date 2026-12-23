@@ -1155,13 +1155,29 @@ The `permissions` block is Claude Code's:
   out. "Don't ask again" answers work the same way.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
+  **Globs for tool names.** In `deny` and `ask`, `*` may stand anywhere in the
+  name: `*` is every tool, `Web*` both web tools, `mcp__*` every MCP tool,
+  `mcp__*__delete_*` such a tool of any server. A deny rule for a whole tool
+  (`Bash`, `Bash(*)`, `Web*`) takes it off the model's list; the tools that end
+  a run and those a workflow offers for one turn stay. An `allow` rule takes a glob
+  only after the server's name (`mcp__github__*`); `*` or `mcp__*` there allows
+  nothing.
+  **Commands inside others.** `deny` and `ask` rules for `Bash` also see the
+  commands in `$(…)`, backquotes, `(…)`, loops and conditions, and behind
+  assignments, `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`,
+  `builtin`, `noglob` and `xargs` without options. `Bash(rm *)` is also `rm`
+  alone. Allow rules do not look that far, so such a command asks.
+  **Files in commands.** The agent works on files with `bash`, so `Read(path)`
+  and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
+  `Edit` here) also apply to a command that names the file: see
+  [below](#what-path-rules-see-in-a-command).
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
-  as `Bahs(rm *)`, `webfetch` or `Bash( )`, is named with its file and the likely
+  as `Bahs(rm *)` or `Bash( )`, is named with its file and the likely
   right spelling when a conversation starts, in `/permissions` and by
-  `onlybash config check` (which still succeeds). Names are exact: `Bash`,
-  `Read`, `Edit` and `Write` match in any case, `WebFetch`, `WebSearch`,
-  `TodoWrite` and `BashUnsandboxed` only as written here. Nothing is said about
-  `mcp__` names, whose server may not be connected, or about Claude Code's tools
+  `onlybash config check` (which still succeeds). Case does not matter in `deny` and
+  `ask`, and Claude Code's names work too (`Agent`, `BashOutput`, `KillShell`).
+  Nothing is said about globs and `mcp__` names, whose server may not be
+  connected, or about Claude Code's tools
   that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
@@ -1199,6 +1215,46 @@ the refusal stays, unless a `PermissionRequest` hook or
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
 approvals. To let a command through from now on, add an allow rule.
+
+### What path rules see in a command
+
+A `Read(path)` or `Edit(path)` rule in `deny` or `ask` applies to a `bash`
+command when one of these names the file:
+
+| Seen as | In |
+| --- | --- |
+| read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
+| changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
+
+Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
+the path as written and to the file it leads to. A bare `Read` or `Edit` is about
+the tool only.
+
+**This is not a wall.** It stops the commands a model usually writes. It does
+not see:
+
+* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
+  `$'…'`, the output of another command;
+* a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
+  `tar c .`, `git show HEAD:.env`, `git add -A`;
+* files named in an option (`--file=…`), or by a program not in the table: `python3
+  read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
+  `patch`;
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
+* the place a link leads to, when only the rule goes through the link.
+
+What a command must never reach belongs in the [command
+sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
+`denyWrite` protects it.
+
+**Different from Claude Code.** Not supported: rules for one parameter
+(`Bash(run_in_background:true)`, `Agent(model:opus)`; on an MCP tool such a deny
+rule refuses every call), rules for one subagent (`Agent(Explore)`), and `!` to
+take paths out of a rule. `/path` is always from the project, also in user
+settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
+`Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
+match as described in Claude Code's documentation of 2026-12-23; the full
+comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
 ### Dangerous removals
 

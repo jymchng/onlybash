@@ -141,14 +141,6 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 	if r := e.permitRead(ctx, cfg, tool, abs); r != nil {
 		return nil, r
 	}
-	// A link must not lead around a rule for the file it names.
-	if target := linkTarget(cfg.Workspace, abs); target != abs {
-		if d, rule := cfg.Rules.decide(tool, target, cfg.Workspace); d == ruleDeny {
-			_, r := fail("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
-			r.refused = true
-			return nil, r
-		}
-	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -170,21 +162,6 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 		return fail("cannot read %q: %v", path, err)
 	}
 	return data, nil
-}
-
-// linkTarget is abs with its symbolic links followed, written under root as
-// the rules are when it is inside; abs when it has none.
-func linkTarget(root, abs string) string {
-	real, err := filepath.EvalSymlinks(abs)
-	if err != nil {
-		return abs
-	}
-	if r, err := filepath.EvalSymlinks(root); err == nil && within(r, real) {
-		if rel, err := filepath.Rel(r, real); err == nil {
-			return filepath.Join(root, rel)
-		}
-	}
-	return real
 }
 
 func (e *EngineImpl) writeTool(cfg *Config, ws *Workspace) tool {
