@@ -81,12 +81,12 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = 
 
 // Client talks to an OnlyBash server.
 type Client struct {
+	recover   func(ctx context.Context) (string, error)
 	loc       *baseLoc
 	prefix    string
 	token     string
 	http      *http.Client
 	reconnect func(ctx context.Context) (string, error)
-	recover   func(ctx context.Context) (string, error)
 }
 
 // baseLoc is the server's address, shared by a client and its Rebase
