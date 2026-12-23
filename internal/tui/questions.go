@@ -34,6 +34,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // questionSheet is an open dialog.
@@ -367,6 +368,12 @@ func (m *model) declineQuestions() tea.Cmd {
 	}
 }
 
+// shownText is what the person decides on: anything hidden in it, such as a
+// command written in invisible colours, is written out.
+func shownText(s string) string {
+	return termtext.Printable(strings.ReplaceAll(s, "\t", "    "))
+}
+
 // renderQuestionSheet draws the dialog in the prompt box's place.
 func (m model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
@@ -378,7 +385,7 @@ func (m model) renderQuestionSheet(width int) string {
 		// and by the agent that asks when it is not main.
 		title := st.bold.Render(s.questions[0].Header)
 		if s.agent != "" {
-			title += st.dim.Render(" · ") + st.cyan.Render("@"+s.agent)
+			title += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
 		b.WriteString("  " + title + "\n\n")
 	} else if s.single() {
@@ -442,7 +449,7 @@ func (m model) renderQuestionSheet(width int) string {
 			text = append(text, "")
 			continue
 		}
-		for _, line := range wrapText(para, max(10, width-4)) {
+		for _, line := range wrapText(shownText(para), max(10, width-4)) {
 			text = append(text, "  "+line)
 		}
 	}
@@ -469,13 +476,13 @@ func (m model) renderQuestionSheet(width int) string {
 	}
 	for i, o := range q.Options {
 		on := cur == i
-		label := o.Label
+		label := shownText(o.Label)
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
 		b.WriteString(cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i) + selected(on, label) + "\n")
 		if o.Description != "" {
-			b.WriteString(descIndent + st.dim.Render(truncate(o.Description, max(10, width-len(descIndent)-2))) + "\n")
+			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
 		}
 	}
 	otherRow := s.otherRow(s.tab)

@@ -17,12 +17,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -209,16 +209,16 @@ func looksLikeHTML(b []byte) bool {
 }
 
 var (
-	reDropBlocks = regexp.MustCompile(`(?is)<(script|style|noscript|svg|head|template|iframe)\b.*?</\s*(script|style|noscript|svg|head|template|iframe)\s*>`)
-	reComments   = regexp.MustCompile(`(?s)<!--.*?-->`)
-	reHeading    = regexp.MustCompile(`(?i)<h([1-6])\b[^>]*>`)
-	reBreaks     = regexp.MustCompile(`(?i)<(br|hr)\b[^>]*>|</?(p|div|section|article|header|footer|nav|main|aside|table|tr|ul|ol|pre|blockquote|h[1-6]|dl|dt|dd|figure|figcaption)\b[^>]*>`)
-	reListItem   = regexp.MustCompile(`(?i)<li\b[^>]*>`)
-	reCell       = regexp.MustCompile(`(?i)</t[dh]\s*>`)
-	reLink       = regexp.MustCompile(`(?is)<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>`)
-	reTags       = regexp.MustCompile(`(?s)<[^>]+>`)
-	reSpaces     = regexp.MustCompile(`[ \t\f\v\r]+`)
-	reBlankLines = regexp.MustCompile(`\n\s*\n\s*\n+`)
+	reDropBlocks = lazyregexp.New(`(?is)<(script|style|noscript|svg|head|template|iframe)\b.*?</\s*(script|style|noscript|svg|head|template|iframe)\s*>`)
+	reComments   = lazyregexp.New(`(?s)<!--.*?-->`)
+	reHeading    = lazyregexp.New(`(?i)<h([1-6])\b[^>]*>`)
+	reBreaks     = lazyregexp.New(`(?i)<(br|hr)\b[^>]*>|</?(p|div|section|article|header|footer|nav|main|aside|table|tr|ul|ol|pre|blockquote|h[1-6]|dl|dt|dd|figure|figcaption)\b[^>]*>`)
+	reListItem   = lazyregexp.New(`(?i)<li\b[^>]*>`)
+	reCell       = lazyregexp.New(`(?i)</t[dh]\s*>`)
+	reLink       = lazyregexp.New(`(?is)<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>`)
+	reTags       = lazyregexp.New(`(?s)<[^>]+>`)
+	reSpaces     = lazyregexp.New(`[ \t\f\v\r]+`)
+	reBlankLines = lazyregexp.New(`\n\s*\n\s*\n+`)
 )
 
 // htmlToText turns a page into readable, markdown-like text: headings as
@@ -345,9 +345,9 @@ func search(ctx context.Context, w *WebConfig, q string) ([]SearchResult, string
 }
 
 var (
-	reBingResult  = regexp.MustCompile(`(?is)<li class="b_algo"(.*?)</li>`)
-	reBingTitle   = regexp.MustCompile(`(?is)<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>`)
-	reBingSnippet = regexp.MustCompile(`(?is)<p[^>]*>(.*?)</p>`)
+	reBingResult  = lazyregexp.New(`(?is)<li class="b_algo"(.*?)</li>`)
+	reBingTitle   = lazyregexp.New(`(?is)<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.*?)</a>`)
+	reBingSnippet = lazyregexp.New(`(?is)<p[^>]*>(.*?)</p>`)
 )
 
 // browserUA is sent to Bing, which serves its plain HTML results to it.
@@ -444,8 +444,8 @@ func braveSearch(ctx context.Context, w *WebConfig, endpoint, key, q string) ([]
 }
 
 var (
-	reDDGResult  = regexp.MustCompile(`(?is)<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>`)
-	reDDGSnippet = regexp.MustCompile(`(?is)<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>`)
+	reDDGResult  = lazyregexp.New(`(?is)<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>`)
+	reDDGSnippet = lazyregexp.New(`(?is)<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>`)
 )
 
 func ddgSearch(ctx context.Context, w *WebConfig, endpoint, q string) ([]SearchResult, error) {

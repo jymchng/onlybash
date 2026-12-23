@@ -180,6 +180,7 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 		for _, r := range p.Rules {
 			fi, err := os.Stat(r.Path)
 			switch {
+			case p.removed(r.Path, err):
 			case err != nil:
 				return err
 			case r.Access == AccessHidden:

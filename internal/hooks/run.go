@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 const (
@@ -265,7 +266,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return result{}
 	}
 	base := func() map[string]any {
-		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": Printable(h.Line())}
+		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": termtext.Printable(h.Line())}
 		if req.ToolCallID != "" {
 			d["tool_call_id"] = req.ToolCallID
 		}
@@ -283,7 +284,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		r.reported[j.src.Path] = true
 		r.mu.Unlock()
 		if first {
-			emit("hooks.withheld", map[string]any{"file": j.src.Label(), "count": 1, "reason": string(StatusChanged), "command": Printable(h.Line())})
+			emit("hooks.withheld", map[string]any{"file": j.src.Label(), "count": 1, "reason": string(StatusChanged), "command": termtext.Printable(h.Line())})
 		}
 		return fail("was withheld because a script it runs changed since it was approved")
 	}
