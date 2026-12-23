@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Exit codes returned by runCLI and every subcommand.
@@ -139,7 +140,7 @@ func newStyle(w io.Writer) style {
 	if os.Getenv("NO_COLOR") != "" {
 		return style{}
 	}
-	f, ok := w.(*os.File)
+	f, ok := termtext.File(w)
 	if !ok {
 		return style{}
 	}
