@@ -23,7 +23,7 @@ func TestQueuedPromptGoesToRunningTurn(t *testing.T) {
 		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/messages") {
 			b, _ := io.ReadAll(r.Body)
 			mu.Lock()
-			bodies = append(bodies, string(b))
+			bodies = append(bodies, r.URL.RawQuery+string(b))
 			no := refuse
 			mu.Unlock()
 			if no {
@@ -43,7 +43,7 @@ func TestQueuedPromptGoesToRunningTurn(t *testing.T) {
 	o.Client = client.New(srv.URL)
 	m := newModel(o)
 	m.width, m.height = 100, 40
-	m.sessionID, m.running = "ses_1", true
+	m.sessionID, m.taskID, m.running = "ses_1", "tsk_1", true
 
 	m.enqueue("use subagents to help you")
 	cmd := m.postToTurn("use subagents to help you")
@@ -55,7 +55,7 @@ func TestQueuedPromptGoesToRunningTurn(t *testing.T) {
 		t.Fatal("an accepted prompt shows as queued until the turn reads it")
 	}
 	mu.Lock()
-	if len(bodies) != 1 || !strings.Contains(bodies[0], "use subagents to help you") {
+	if len(bodies) != 1 || !strings.HasPrefix(bodies[0], "task_id=tsk_1{") || !strings.Contains(bodies[0], "use subagents to help you") {
 		t.Fatalf("bodies %v", bodies)
 	}
 	mu.Unlock()

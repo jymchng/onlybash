@@ -11,6 +11,19 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.158] - 2026-12-23
+
+### Fixed
+- **Two terminals can use one conversation without losing messages.** When both sent prompts at the same time, the turn that finished last removed what the other had said. Both are now kept. A message typed while the agent works goes to the turn of the terminal you typed it in. (card #196)
+
+### Added
+- **OnlyBash says when a conversation is open in another terminal too.** Both terminals show it above the prompt, and say when it no longer is. (card #196)
+
+## [0.8.157] - 2026-12-23
+
+### Fixed
+- **A finished goal check is always reported.** The event for a finished check was lost when a check passed in the same instant as the failure before it. The run itself was right. (card #152)
+
 ## [0.8.156] - 2026-12-23
 
 ### Fixed

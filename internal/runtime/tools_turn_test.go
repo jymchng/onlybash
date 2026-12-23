@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 func transition(calls *int) runtime.TurnTool {
@@ -255,18 +256,16 @@ func TestTurnToolCommandRunsForReal(t *testing.T) {
 	if !strings.HasSuffix(strings.TrimSpace(r.Output), "line 8999\nTHE END") || len(r.Output) > 17<<10 {
 		t.Fatalf("the end of long output is lost: %d bytes, %q", len(r.Output), r.Output[max(0, len(r.Output)-40):])
 	}
-	start := time.Now()
-	if r = runCheck(t, context.Background(), local(), "sleep 60", 200*time.Millisecond); !strings.Contains(r.NotRun, "timed out") {
-		t.Fatalf("%+v", r)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	if r = runCheck(t, ctx, local(), "sleep 60", 50*time.Second); !strings.Contains(r.NotRun, "stopped") {
-		t.Fatalf("%+v", r)
-	}
-	if d := time.Since(start); d > 20*time.Second {
-		t.Fatalf("stopping took %s", d)
-	}
+	steadytest.Within(t, "stopping two commands of 60 s", 20*time.Second, func() {
+		if r := runCheck(t, context.Background(), local(), "sleep 60", 200*time.Millisecond); !strings.Contains(r.NotRun, "timed out") {
+			t.Fatalf("%+v", r)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		defer cancel()
+		if r := runCheck(t, ctx, local(), "sleep 60", 50*time.Second); !strings.Contains(r.NotRun, "stopped") {
+			t.Fatalf("%+v", r)
+		}
+	})
 }
 
 // In auto mode the model's bash cannot change a goal's check by the obvious
