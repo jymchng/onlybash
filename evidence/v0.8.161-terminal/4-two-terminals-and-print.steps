@@ -1,0 +1,5 @@
+wait_for "Do you trust"; t send-keys y Enter; wait_for "❯"; sleep 1
+t send-keys "remember the word APPLE" Enter; wait_for "You said"; sleep 1
+t new-window -d -n two "$X $BIN -c; echo EXIT \$?; sleep 60"; wait_for "APPLE" two; sleep 2; see "second terminal opens the same conversation" two
+t send-keys -t two "word from TWO" Enter; sleep 5; see "second terminal after its own message" two; see "first terminal after a message in the second" 0
+t new-window -d -n four "$X $BIN -p 'hello from print'; echo EXIT \$?; sleep 60"; sleep 5; see "print mode" four

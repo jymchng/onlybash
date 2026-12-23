@@ -1,0 +1,4 @@
+wait_for "Do you trust"; see "trust question"
+t send-keys n Enter; sleep 1.5; see "answered no"
+t new-window -d -n two "$X $BIN; echo EXIT \$?; sleep 60"; wait_for "Do you trust" two; see "asked again after no" two
+t send-keys -t two y Enter; wait_for "❯" two; sleep 1.5; see "start screen" two

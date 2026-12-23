@@ -1,0 +1,24 @@
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mHelp[0m  [1;7m General [0m  Commands   Custom commands
+
+  OnlyBash works in your project and runs commands with your
+  permission.
+
+  [1mShortcuts[0m
+[38;5;241m  ! for shell mode[39m
+[38;5;241m  / for commands[39m
+[38;5;241m  ctrl+f to search[39m
+[38;5;241m  ctrl+r to search history[39m
+[38;5;241m  ctrl+g to edit in $EDITOR[39m
+[38;5;241m  ← for agents[39m
+[38;5;241m  shift+tab to cycle modes[39m
+[38;5;241m  ctrl+s to stash prompt[39m
+[38;5;241m  ctrl+o to view latest agent[39m
+[38;5;241m  esc to interrupt[39m
+[38;5;241m  ctrl+x ctrl+s to send queued input[39m
+[38;5;241m  ? to toggle shortcuts[39m
+
+  [38;5;241mFor more help: https://github.com/jymchng/onlybash/tree/m…
+
+[39m  [38;5;241m←/→ to switch · esc to close[39m
+
