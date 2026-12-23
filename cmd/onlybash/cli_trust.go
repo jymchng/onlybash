@@ -117,7 +117,7 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 
 func showFolder(q *config.FolderQuestion, w io.Writer) {
 	if q.Repository {
-		fmt.Fprintf(w, "%q is a git repository you have not trusted yet.\nOnlyBash runs git there, whose configuration in the repository can start programs, and works with its files.\n", q.Folder)
+		fmt.Fprintf(w, "%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git\nconfiguration can start programs.\n", q.Folder)
 		if len(q.Lines) > 0 {
 			fmt.Fprintln(w, "Its local settings turn on, unless git tracks the file:")
 		}
@@ -142,7 +142,7 @@ func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool
 	if q.Session {
 		does = strings.Replace(does, "and does not ask again", "for this session", 1)
 	}
-	fmt.Fprintf(w, "\nDo you trust this folder? %s [y/n] ", does)
+	fmt.Fprintf(w, "\n%s\nDo you trust this folder? [y/n] ", does)
 	line, _ := bufio.NewReader(in).ReadString('\n')
 	yes := false
 	switch strings.ToLower(strings.TrimSpace(line)) {
