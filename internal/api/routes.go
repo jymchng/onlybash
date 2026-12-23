@@ -39,6 +39,7 @@ func (s *Server) mountRoutes(r chi.Router) {
 	s.mountExtensionRoutes(r)
 	s.mountShellRoutes(r)
 	s.mountScheduleRoutes(r)
+	s.mountSpendingRoutes(r)
 	s.mountSessionRoutes(r)
 	s.mountTaskRoutes(r)
 	s.mountApprovalRoutes(r)

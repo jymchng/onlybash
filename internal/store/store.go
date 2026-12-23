@@ -133,6 +133,7 @@ type Store interface {
 	IdempotencyStore
 	WorkflowStore
 	ScheduleStore
+	SpendingStore
 	Ping(ctx context.Context) error
 	Close() error
 }

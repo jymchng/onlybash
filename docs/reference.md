@@ -33,6 +33,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
+| `onlybash usage [--days N] [--json]` | What was spent in the last N days (7): tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
@@ -181,7 +182,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/status` | Version, session, model and connections |
-| `/usage` (`/cost`) | Context and session usage |
+| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools, approve, reconnect |

@@ -63,6 +63,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	onUsage := !s.help && s.tabs[s.tab] == "Usage"
+	if days := spendingKeys[msg.String()]; onUsage && (days > 0 || msg.String() == "r") {
+		return m.loadSpending(days)
+	}
 	switch msg.String() {
 	case "q":
 		if !s.help {
@@ -86,6 +90,9 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		if s.scroll > 0 {
 			s.scroll--
 		}
+	}
+	if !onUsage && m.info != nil && s.tabs[s.tab] == "Usage" {
+		return m.loadSpending(0)
 	}
 	return nil
 }
@@ -344,7 +351,7 @@ func (m model) usageTab(width int) []string {
 	if !m.launched.IsZero() {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
-	return append(out, m.kv([][2]string{
+	out = append(out, m.kv([][2]string{
 		{"Estimated cost", costText(m.sessCost)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
@@ -352,6 +359,10 @@ func (m model) usageTab(width int) []string {
 		{"Usage", humanTokens(m.sessTokens) + " tokens"},
 		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
 	})...)
+	if m.spending != nil {
+		out = append(append(out, ""), m.spendingTab()...)
+	}
+	return out
 }
 
 func (m model) statsTab() []string {

@@ -397,3 +397,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
 | 073 images the model can see | — | ⏳ | — | — | — | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |
+| 078 spending per day and project | — | 🔍 | card #166 | named in the PRD | ✅ | — |

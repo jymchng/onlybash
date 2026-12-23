@@ -442,6 +442,24 @@ A run's cost counts every model call made for it: its turns, compactions and
 `--fallback-model` has its own). `/compact` and goal checks run between
 turns; the TUI adds them to the session's cost.
 
+#### What was spent
+
+`onlybash usage [--days N]` and `/usage` add up tokens and estimated cost per
+day, project and model, over all conversations of the server. The default is 7
+days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
+
+- Subagents, compactions, goal checks, and runs that failed or were cancelled
+  count, each once. A git worktree counts as its main checkout.
+- **Deleted conversations still count**, and so do `--no-session-persistence`
+  runs. What is kept is the day, the project's path, the model, tokens and cost,
+  in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
+  start again, stop the daemon and delete the file: it then starts from the
+  conversations still stored.
+- A model without a price is `unknown`, never 0. The price is the one in effect
+  when the request was sent: setting `modelPricing` later changes nothing before.
+- Days before you upgraded come from the finished runs still stored. They have no
+  cached tokens, and are listed under the model their conversation uses now.
+
 Some providers charge more at some hours. `peak` holds those rates; one left
 out keeps the normal rate. The ids and numbers below are placeholders: copy
 the current ones from your provider's pricing page.
