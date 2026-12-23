@@ -282,7 +282,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		if ctx.Err() != nil {
 			return nil, err
 		}
-		return nil, fmt.Errorf("openai: request: %w", err)
+		return nil, connectionProblem(o.cfg, err)
 	}
 	defer resp.Body.Close()
 
@@ -301,12 +301,12 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, withGaveUp(openAIError(resp.StatusCode, raw), gaveUp)
+		return nil, withGaveUp(statusProblem(o.cfg, body.Model, url, resp.StatusCode, raw), gaveUp)
 	}
 
 	var out openAIResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("openai: decode response: %w", err)
+		return nil, notAPIProblem(o.cfg, url, raw, err)
 	}
 	if out.Error != nil {
 		return nil, fmt.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
@@ -450,24 +450,6 @@ func fromOpenAIResponse(in *openAIResponse) *Response {
 		StopReason: stop,
 		Model:      in.Model,
 	}
-}
-
-func openAIError(status int, body []byte) error {
-	msg := strings.TrimSpace(string(body))
-	var parsed openAIResponse
-	if json.Unmarshal(body, &parsed) == nil && parsed.Error != nil {
-		msg = parsed.Error.Message
-	}
-	if status == http.StatusTooManyRequests {
-		return fmt.Errorf("openai: status %d: %w", status, ErrRateLimited)
-	}
-	if status == http.StatusBadRequest && isContextOverflow(msg) {
-		return fmt.Errorf("openai: status %d: %s: %w", status, truncateForError(msg), ErrContextOverflow)
-	}
-	if status >= 400 && status < 500 {
-		return fmt.Errorf("openai: status %d: %s: %w", status, truncateForError(msg), ErrInvalidRequest)
-	}
-	return fmt.Errorf("openai: status %d: %s", status, truncateForError(msg))
 }
 
 // markOpenAIBreakpoints sets cache_control on the system prompt and the two

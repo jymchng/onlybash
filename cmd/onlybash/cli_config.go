@@ -456,6 +456,9 @@ func configCheck(stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "    %v\n", e)
 		}
 	}
+	if len(problems) > 0 {
+		fmt.Fprintln(stdout, "Correct the file. For an example with every key: onlybash config init")
+	}
 	for _, p := range read {
 		if !bad[p] {
 			fmt.Fprintf(stdout, "✓ %s\n", p)
@@ -473,11 +476,11 @@ func configCheck(stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "✗ effective configuration: %v\n", err)
 		return exitError
 	}
-	ready := "ready"
-	if !cfg.Configured(cfg.Provider) {
-		ready = "not ready (no key or sign-in; `onlybash config providers`)"
+	if p := cfg.ProviderProblem(cfg.Provider); p != "" {
+		fmt.Fprintf(stdout, "! %s\n", p)
+	} else {
+		fmt.Fprintf(stdout, "✓ provider %s (api %s, %s) ready\n", cfg.Provider, cfg.Wire, dash(cfg.BaseURL))
 	}
-	fmt.Fprintf(stdout, "✓ provider %s (api %s, %s) %s\n", cfg.Provider, cfg.Wire, dash(cfg.BaseURL), ready)
 	if len(problems) > 0 {
 		return exitError
 	}
@@ -545,7 +548,7 @@ func configAddProvider(args []string, stdout, stderr io.Writer) int {
 			cancel()
 			switch {
 			case err != nil:
-				fmt.Fprintf(stdout, "! could not list models: %v\n  (check --base-url and the key; `onlybash doctor` tests it again)\n", err)
+				fmt.Fprintf(stdout, "! %v\n  onlybash doctor tests it again.\n", err)
 			case len(ids) == 0:
 				fmt.Fprintln(stdout, "! the provider listed no models; set one with --model or `onlybash config set model ID`")
 			default:
