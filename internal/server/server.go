@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -43,6 +44,7 @@ type Server struct {
 	providers  *providerSet
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
+	stopOnce   sync.Once // stopWork
 	closers    []func() error
 	executor   *Executor
 	ext        *extensions
@@ -274,7 +276,13 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	case <-ctx.Done():
 		shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		// Shutdown refuses new connections at once and waits for the open
+		// ones. Streams end only when told to, or when their turn ends.
+		s.httpServer.RegisterOnShutdown(func() { s.API.EndNotificationStreams() })
+		stopped := make(chan struct{})
+		go func() { s.stopWork(); close(stopped) }()
 		_ = s.httpServer.Shutdown(shutCtx)
+		<-stopped
 		return nil
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -336,20 +344,30 @@ func (s *Server) DataDir() (string, error) {
 	return abs, nil
 }
 
+// stopWork stops the schedules and every running task, once.
+func (s *Server) stopWork() {
+	s.stopOnce.Do(func() {
+		s.schedules.close() // no new turns from here on
+		s.turns.close()
+		// Workflow runs are paused (daemon_stopped) before their phase tasks
+		// are cancelled, so the next start resumes them (PRD-022).
+		if s.workflows != nil {
+			s.workflows.Shutdown()
+		}
+		if s.executor != nil {
+			s.executor.Close()
+		}
+	})
+}
+
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
-	s.schedules.close() // no new turns from here on
-	s.turns.close()
-	// Workflow runs are paused (daemon_stopped) before their phase tasks
-	// are cancelled, so the next start resumes them (PRD-022).
-	if s.workflows != nil {
-		s.workflows.Shutdown()
-	}
 	// Stop in-flight tasks first so they do not keep writing into a data
 	// directory the caller may now delete.
+	s.stopWork()
 	if s.executor != nil {
-		s.executor.Close()
+		s.executor.Close() // again: a last request may have started one since
 	}
 	for i := len(s.closers) - 1; i >= 0; i-- {
 		if err := s.closers[i](); err != nil {

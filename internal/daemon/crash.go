@@ -129,20 +129,27 @@ var ErrStopped = errors.New("the OnlyBash daemon was stopped. /restart-daemon or
 // when the last one died; it does not undo a stop.
 func (m Manager) Recover(ctx context.Context, label string) (*client.Client, error) {
 	st := m.Status(ctx)
-	for i := 0; i < 20 && st.Lock != nil && !st.Running && ctx.Err() == nil; i++ {
-		// It no longer listens but its process is still there: it is ending.
-		time.Sleep(100 * time.Millisecond)
-		st = m.Status(ctx)
-	}
-	if !st.Running {
+	for ending, gone := 0, 0; !st.Running && ctx.Err() == nil; st = m.Status(ctx) {
 		if st.Lock != nil {
-			return nil, fmt.Errorf("the OnlyBash daemon (pid %d) does not answer. Log: %s", st.Lock.PID, m.LogPath())
-		}
-		if _, died := m.died(); !died {
-			if _, err := os.Stat(m.startLockPath()); err != nil {
+			// It no longer listens but its process is still there: it is
+			// ending, and waits for the work it stops.
+			if ending++; ending > 80 {
+				return nil, fmt.Errorf("the OnlyBash daemon (pid %d) does not answer. Log: %s", st.Lock.PID, m.LogPath())
+			}
+		} else {
+			if _, died := m.died(); died {
+				break
+			}
+			if _, err := os.Stat(m.startLockPath()); err == nil {
+				break // somebody starts the next one
+			}
+			// Whoever restarts it starts the next one only when the last
+			// process is gone, which is after its lock.
+			if gone++; gone > 20 {
 				return nil, ErrStopped
 			}
 		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	c, _, err := m.Connect(ctx, label)
 	return c, err

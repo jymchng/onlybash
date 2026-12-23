@@ -36,11 +36,20 @@ type notificationHub struct {
 	mu      sync.Mutex
 	subs    map[chan Notification]struct{}
 	viewers map[*viewer]struct{} // viewers.go
-	closed  bool
+	end     chan struct{}        // closed when the server stops
 }
 
 func newNotificationHub() *notificationHub {
-	return &notificationHub{subs: map[chan Notification]struct{}{}, viewers: map[*viewer]struct{}{}}
+	return &notificationHub{subs: map[chan Notification]struct{}{}, viewers: map[*viewer]struct{}{}, end: make(chan struct{})}
+}
+
+// EndNotificationStreams ends every notification stream, open or still to
+// come. They have no end of their own, and a stopping server would wait for
+// them. Call it once.
+func (s *Server) EndNotificationStreams() {
+	if s.notes != nil {
+		close(s.notes.end)
+	}
 }
 
 func (h *notificationHub) subscribe() chan Notification {
@@ -123,6 +132,8 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.notes.end:
 			return
 		case <-ping.C:
 			if v.terminal != "" {

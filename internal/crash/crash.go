@@ -8,10 +8,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Keep is how many crash logs stay in the folder.
@@ -83,8 +84,8 @@ func Reason(value any) string {
 }
 
 var (
-	stackStart = regexp.MustCompile(`^goroutine \d+ `)
-	stackLine  = regexp.MustCompile(`^(goroutine \d+ .*|created by .*|\S+\(.*\)|\t\S.*\.(go|s):\d+.*|\.\.\..*|)$`)
+	stackStart = lazyregexp.New(`^goroutine \d+ `)
+	stackLine  = lazyregexp.New(`^(goroutine \d+ .*|created by .*|\S+\(.*\)|\t\S.*\.(go|s):\d+.*|\.\.\..*|)$`)
 )
 
 // Clean reads what the Go runtime printed as the process died, and returns
