@@ -60,10 +60,43 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* `--bare` reads no permission rules from any settings file, so only a file that
+  may ask for the [command sandbox](#command-sandbox) stops it. With
+  `--setting-sources`, the files left out do not count, managed settings always do.
 
 ### What a committed file may set
 

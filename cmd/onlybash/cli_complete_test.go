@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/editdist"
 )
 
 // PRD-053 S53-1: completion of commands, subcommands, flags and values.
@@ -99,7 +101,7 @@ func TestDidYouMean(t *testing.T) {
 	if code := runCLI([]string{"mcp", "lsit"}, io.Discard, &errb); code != 2 || !strings.Contains(errb.String(), `did you mean "list"`) {
 		t.Fatalf("%d %s", code, errb.String())
 	}
-	if editDistance("statsu", "status") != 1 || editDistance("kitten", "sitting") != 3 {
+	if editdist.Distance("statsu", "status") != 1 || editdist.Distance("kitten", "sitting") != 3 {
 		t.Fatal("distance")
 	}
 }
