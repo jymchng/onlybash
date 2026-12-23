@@ -72,10 +72,11 @@ func TestChangelogPanel(t *testing.T) {
 		for sel := range 25 {
 			m.info.log.sel = sel
 			view("❯ " + m.info.log.all[sel].Version)
-			raw := stripANSI(m.renderInfoSheet(m.width))
-			shown := len(regexp.MustCompile(`(?m)^ +(❯ )?(Unreleased|\d+\.\d+\.\d+) `).FindAllString(raw, -1))
-			if sel > 0 && !strings.Contains(raw, m.info.log.all[0].Version) {
-				shown = sel + 1 // scrolled: the cursor's row is the last one
+			raw, shown := stripANSI(m.renderInfoSheet(m.width)), 0
+			rows := regexp.MustCompile(`(?m)^ +(?:❯ )?(Unreleased|\d+\.\d+\.\d+) `).FindAllStringSubmatch(raw, -1)
+			last := rows[len(rows)-1][1]
+			for shown < n && (shown == 0 || m.info.log.all[shown-1].Version != last) {
+				shown++
 			}
 			view(fmt.Sprintf("↓ %d more ↑/↓ to select", n-shown))
 		}
