@@ -16,6 +16,9 @@ const (
 	MsgSessionPause     MessageType = "session.pause"
 	MsgSessionResume    MessageType = "session.resume"
 	MsgSessionClose     MessageType = "session.close"
+	// MsgSessionMessage is what a session writes to one that started it or
+	// wrote to it from another machine.
+	MsgSessionMessage MessageType = "session.message"
 
 	MsgTaskSubmit    MessageType = "task.submit"
 	MsgTaskAccepted  MessageType = "task.accepted"
@@ -45,7 +48,7 @@ const (
 func (m MessageType) Category() string {
 	switch m {
 	case MsgSessionCreated, MsgSessionStatus, MsgSessionHeartbeat,
-		MsgSessionPause, MsgSessionResume, MsgSessionClose:
+		MsgSessionPause, MsgSessionResume, MsgSessionClose, MsgSessionMessage:
 		return "lifecycle"
 	case MsgTaskSubmit, MsgTaskAccepted, MsgTaskProgress, MsgTaskResult,
 		MsgTaskCompleted, MsgTaskFailed, MsgTaskCancel:

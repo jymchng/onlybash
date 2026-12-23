@@ -40,7 +40,7 @@ JetStream, Unix Domain Sockets, gRPC or an A2A adapter.
 
 | Category | Types |
 | --- | --- |
-| lifecycle | `session.created`, `session.status`, `session.heartbeat`, `session.pause`, `session.resume`, `session.close` |
+| lifecycle | `session.created`, `session.status`, `session.heartbeat`, `session.pause`, `session.resume`, `session.close`, `session.message` |
 | task | `task.submit`, `task.accepted`, `task.progress`, `task.result`, `task.completed`, `task.failed`, `task.cancel` |
 | subagent | `subagent.started`, `subagent.progress`, `subagent.finished`: recorded on the parent task when it delegates through the `task` tool, each with the spawning `tool_call_id` (see `docs/api.md`, "Subagent lifecycle events") |
 | delegation | `task.delegation.request`, `task.delegation.response`, `task.delegation.cancel` |
@@ -86,6 +86,7 @@ ignored.
 | `task.delegation.request` | machine | Starts a session as `spawn_session` does (`payload.{prompt, name, project_dir, workspace{dir, git{url, ref}}, model, effort, permission_mode, isolation, origin{session_id, task_id, tool_call_id, notify}}`). The new session's `spawned_by.host` is `fabric:<source machine>`. Only when settings `fabric.acceptSpawn` is true (default false). | `task.delegation.response{status: accepted, session_id, task_id, name, project_dir, origin}` or `{status: refused, reason, error}`, then `task.completed` / `task.failed` for the first turn |
 | `task.cancel`, `task.delegation.cancel` | session | Cancels `payload.task_id`, or every running turn of the session | `task.accepted{status: cancelling, task_ids}`; the turn's own `task.failed{reason: cancelled}` follows |
 | `session.close` | session | Closes the session, as `POST /v1/sessions/{id}/close` does, after stopping its turns | `session.status{status: stopped}` |
+| `session.message` | machine | `payload.{to, message}`: what the source session writes to a session here that started it or wrote to it. It arrives as a notice, never as a prompt of the user | `task.accepted{status: queued}` or `task.failed{reason: refused\|no_session}` |
 | `health.ping` | machine | — | `health.pong{machine_id}` |
 
 Every answer names the requesting session in `payload.reply_to_session`. A
@@ -121,7 +122,11 @@ name and that machine answers a `health.ping` within 2 s. It waits up to
 20 s for the `task.delegation.response`, then records a mirror
 `<machine_id>:<session_id>` with `remote.via: "fabric"`. Each
 `task.completed` / `task.failed` then updates the mirror and becomes the
-spawner's notice (PRD-010), once per remote task. On a fabric mirror,
+notice (PRD-010) of the session in `reply_to_session`, once per remote task
+and session; a message that joined a running turn gets an answer of its own.
+The started session writes back with `session.message` (`{to, message}`, to
+the machine's inbox), accepted only for the session that started it or wrote
+to it and answered with `task.accepted` or `task.failed`. On a fabric mirror,
 `send_message` sends `task.submit`, `session_status stop` sends
 `task.delegation.cancel`, and `session_status output` returns the latest
 answer the machine reported. The machines of a cluster share one store
@@ -212,8 +217,9 @@ another `api_version` or without `sessions` and `events.stream`.
   and follows the host's `GET /v1/events/stream?session_id=a,b,…`
   (reconciling every 30 s, backing off up to 30 s while the host is down).
 * **Notices**: the host never sends one. The origin turns each finished
-  top-level task into the spawner's notice, after first recording the task
-  id in the mirror's `notified` list: at most once, and a catch-up after a
+  top-level task into a notice for the session that asked (the spawner, or
+  the sender of the message that started it), after reading the answer and then
+  recording the task id in the mirror's `notified` list: at most once, and a catch-up after a
   disconnect sends what was missed exactly once.
 * **Messages and approvals** go over the host's API (`/v1/messages`,
   `/v1/agents/{id}/tasks`, `/v1/approvals/{id}/answer|decision`), the last

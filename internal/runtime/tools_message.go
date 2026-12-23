@@ -49,7 +49,7 @@ func sendMessageTool(cfg *Config) tool {
 	return tool{
 		schema: model.ToolSchema{
 			Name: "send_message",
-			Description: "Send a message to another agent: one of your subagents, the agent that started you, another OnlyBash session on this machine, or any session's control socket (to=\"uds:/path.sock\").\n" +
+			Description: "Send a message to another agent: one of your subagents, the agent that started you, another OnlyBash session on this machine, a session on another machine that you started, that started you or that wrote to you, or any session's control socket (to=\"uds:/path.sock\").\n" +
 				"- Call it without `to` to list who you can message, with their names and whether they are busy.\n" +
 				"- A busy recipient reads the message before its next step; an idle one starts working on it at once. The message tells it how to reply to you.\n" +
 				"- Use it to steer a running subagent, to hand work to another session, or to answer a message you received. Do not wait or poll for a reply: replies arrive as messages.\n" +

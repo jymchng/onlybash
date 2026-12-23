@@ -1150,6 +1150,9 @@ func sessionNoticeRow(o Options, data map[string]any) string {
 	}
 	outcome, _ := data["outcome"].(string)
 	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
+	if data["kind"] == "message" {
+		head = fmt.Sprintf("Message from session %q", name)
+	}
 	row := "● " + head + "\n"
 	if !o.Plain {
 		row = st.accent.Render("● ") + head + "\n"

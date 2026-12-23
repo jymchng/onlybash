@@ -378,14 +378,25 @@ type RemoteRef struct {
 	Reason        string    `json:"reason,omitempty"`
 	// Notified lists remote task ids whose completion notice was already
 	// delivered, so a reconnect never sends one twice.
-	Notified  []string  `json:"notified,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Notified []string `json:"notified,omitempty"`
+	// Askers are the sessions here that wrote to it: with the one that started
+	// it, those that get its answers and may hear from it. Joined are messages
+	// into a running turn, whose answer goes to their writers too.
+	Askers    []string     `json:"askers,omitempty"`
+	Joined    []JoinedTurn `json:"joined,omitempty"`
+	UpdatedAt time.Time    `json:"updated_at"`
 	// Via is "fabric" for a session started through the cluster fabric
 	// (PRD-014): Host is then a machine id, and updates arrive as response
 	// envelopes instead of over the host's API.
 	Via string `json:"via,omitempty"`
 	// LastOutput is the latest answer a fabric session reported (capped).
 	LastOutput string `json:"last_output,omitempty"`
+}
+
+// JoinedTurn is a session's message into a running turn on another host.
+type JoinedTurn struct {
+	TaskID    string `json:"task_id"`
+	SessionID string `json:"session_id"`
 }
 
 type SpawnOrigin struct {
@@ -397,6 +408,8 @@ type SpawnOrigin struct {
 	// Notify: the spawner gets a notice when one of this session's turns
 	// ends (spawn_session notify, default true).
 	Notify bool `json:"notify"`
+	// ReadsMessages: Host fetches what this session sends to its sessions.
+	ReadsMessages bool `json:"reads_messages,omitempty"`
 }
 
 // Goal statuses: the loop works toward it, checks it, or waits for a message.
