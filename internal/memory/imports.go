@@ -10,11 +10,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 const (
@@ -250,8 +251,8 @@ func isText(s string) bool {
 }
 
 var (
-	fenceOpen    = regexp.MustCompile("^[ \t>]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(`{3,}|~{3,})([^\n]*)")
-	commentStart = regexp.MustCompile(`^ {0,3}<!--`)
+	fenceOpen    = lazyregexp.New("^[ \t>]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)*(`{3,}|~{3,})([^\n]*)")
+	commentStart = lazyregexp.New(`^ {0,3}<!--`)
 )
 
 // parse returns text without its block comments, and the paths it imports.
