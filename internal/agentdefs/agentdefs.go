@@ -579,7 +579,7 @@ func parseDisallowed(raw string) (out, warnings []string, err error) {
 		}
 		for _, n := range names {
 			switch n {
-			case "bash", "BashUnsandboxed", "read", "edit", "write", "web_fetch", "web_search":
+			case "bash", "BashUnsandboxed", "read", "view_image", "edit", "write", "web_fetch", "web_search":
 				out = appendNew(out, n+m[2])
 			default:
 				return nil, nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))

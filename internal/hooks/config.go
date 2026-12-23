@@ -275,6 +275,7 @@ func compileMatcher(m string) (func(string) bool, error) {
 var claudeNames = map[string][]string{
 	"bash":              {"Bash"},
 	"read":              {"Read"},
+	"view_image":        {"Read"}, // a hook that guards reads guards it too
 	"write":             {"Write"},
 	"edit":              {"Edit"},
 	"web_fetch":         {"WebFetch"},

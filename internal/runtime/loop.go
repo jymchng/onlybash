@@ -189,6 +189,8 @@ type runState struct {
 	repeat       repeatCounter
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
+	// images are the ones the last request held, by hash (PRD-073).
+	images map[string]model.Image
 }
 
 // Run executes the Freehand loop for one task.
@@ -305,7 +307,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
 	}
 
-	st.contextTokens = EstimateTokens(tr.Size())
+	st.contextTokens = EstimateTokens(tr.Size() + tr.ImageBytes())
 
 	result := &Result{}
 	if cfg.Shells != nil && cfg.Session != nil {
@@ -469,7 +471,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if n := int(resp.Usage.InputTokens + resp.Usage.CacheRead + resp.Usage.OutputTokens); n > 0 {
 			st.contextTokens = n
 		} else {
-			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + len(resp.Message.Content))
+			st.contextTokens = EstimateTokens(len(req.System) + tr.Size() + tr.ImageBytes() + len(resp.Message.Content))
 		}
 		toolBytes, mcpBytes := st.tools.schemaBytes()
 		// The runtime's breakdown is the request as sent: system prompt,
@@ -477,7 +479,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		e.emit(&cfg, "context.usage", map[string]any{
 			"context_tokens":     st.contextTokens,
 			"autocompact_tokens": cfg.AutoCompactTokens,
-			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes(), toolBytes, mcpBytes),
+			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes()+tr.ImageBytes(), toolBytes, mcpBytes),
 			// This request's prompt accounting, so clients can show how much
 			// of the prompt was read from the provider's cache (PRD-044).
 			"input_tokens":       resp.Usage.InputTokens,
@@ -608,6 +610,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				Content:    payload,
 				ToolCallID: call.ID,
 				Name:       call.Name,
+				Images:     out.images,
 				Timestamp:  now(),
 			})
 			if call.Name == structuredToolName && !out.IsError {
@@ -646,7 +649,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		for _, call := range resp.Message.ToolCalls {
 			if p := parallel[call.ID]; p != nil {
 				<-p.done
-				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Timestamp: now()})
+				tr.Append(TranscriptEntry{Role: model.RoleTool, Content: p.payload, ToolCallID: call.ID, Name: call.Name, Images: p.out.images, Timestamp: now()})
 			}
 		}
 		// Background shells or agents that ended while this run worked are
@@ -846,6 +849,7 @@ func memoryPromptLimit(exec core.ExecutionConfig, prompt string) int {
 // it got no environment before.
 func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) []model.Message {
 	msgs := st.tr.ModelMessages()
+	st.attachImages(msgs)
 	if cfg.Task != nil && strings.TrimSpace(cfg.Task.Metadata["system_prompt"]) != "" {
 		return msgs
 	}
@@ -1087,8 +1091,11 @@ func resultSummary(tool string, out toolResult) string {
 			return fmt.Sprintf("Wrote %d bytes to %s", b, path)
 		}
 		return "Wrote " + path
-	case "read", "read_file", "view":
+	case "read", "read_file", "view", viewImageName:
 		path, _ := out.Data["path"].(string)
+		if img, ok := out.Data["image"].(string); ok {
+			return fmt.Sprintf("Viewed image %s (%s)", path, img)
+		}
 		if n, ok := out.Data["lines"].(int); ok {
 			return fmt.Sprintf("Read %d %s from %s", n, pluralWord(n, "line", "lines"), path)
 		}

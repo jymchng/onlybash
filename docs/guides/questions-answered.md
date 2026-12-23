@@ -132,9 +132,15 @@ running shell to the background.
 
 ## Which tools does the agent have?
 
-Built in, always: `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+Built in, always: `view_image` (shows the model a picture), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
-There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset, so permission rules such as `Read(…)` or `Edit(…)` no longer match anything the model can call; write `Bash(…)` rules instead. Their code is kept (`runtime.Options.FileTools`).
+There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. So a permission rule such as `Edit(…)` matches nothing the model can call, and `Read(…)` matches only `view_image`; write `Bash(…)` rules for everything else. Their code is kept (`runtime.Options.FileTools`).
+
+## How do I show the agent a picture?
+
+Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included. For a picture elsewhere, ask it to copy the file into the project first, or add its folder to `permissions.additionalDirectories`.
+
+A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that cannot, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
 
 ### What does ctrl+x ctrl+s do while a tool is running?
 

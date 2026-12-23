@@ -639,8 +639,8 @@ func simpleFileCommand(cmd string) bool {
 
 // permitRead applies deny and ask rules to file reads (Read(…) rules);
 // reads are otherwise free in every mode.
-func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *toolResult {
-	d, rule := cfg.Rules.decide("read", path, cfg.Workspace)
+func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path string) *toolResult {
+	d, rule := cfg.Rules.decide(tool, path, cfg.Workspace)
 	switch hookedRule(ctx, d) {
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
@@ -648,7 +648,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 		return &r
 	case ruleAsk:
 		if effectiveMode(cfg) != core.PermBypass {
-			r := e.ask(ctx, cfg, permExternal, "read", path, true)
+			r := e.ask(ctx, cfg, permExternal, tool, path, true)
 			if r != nil {
 				r.refused = true
 			}
@@ -724,7 +724,7 @@ func claudeToolName(tool string) string {
 		return "Edit"
 	case "write":
 		return "Write"
-	case "read":
+	case "read", viewImageName:
 		return "Read"
 	case "web_fetch":
 		return "WebFetch"
