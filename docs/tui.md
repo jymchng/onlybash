@@ -388,6 +388,18 @@ ctrl+c detaches instead: the first shows `Press Ctrl-C again to detach (the
 session keeps running) · esc to interrupt`, the second returns to the shell and
 the turn keeps running in the daemon. Esc still stops it.
 
+A permission prompt or question never takes what you are typing. While the
+prompt line has text in it (typed, pasted or recalled), the prompt is shown
+above your draft without a selected row, and every key goes on into the draft.
+Its last line says how to answer: `Send, clear or stash your draft (ctrl+s) to
+answer`. Enter sends the draft as at any time, which queues it while a turn
+runs; Ctrl+C clears it without stopping the turn (↑ brings it back); Ctrl+S
+stashes it. Esc on a draft still stops the turn, which closes its prompt, and
+the draft stays. For the first 0.7 seconds that a prompt takes keys, only Esc
+counts, so a key already on its way answers nothing. Typed text that is no
+answer starts that pause again, and pasted text never picks a row. All of this
+holds for subagents' and goals' questions too.
+
 ## Colour
 
 | Role | Colour |
@@ -666,7 +678,7 @@ them. Use `--fork-session` to continue in a copy instead.
 
 Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. Press Ctrl+S with an empty composer to restore the draft. Stashing another draft replaces the first.
 
-A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main; answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
+A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main (with a draft in the prompt line it waits, like any prompt); answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -29,6 +30,9 @@ func q(question, header string, multi bool, labels ...string) map[string]any {
 func pressKeys(t *testing.T, m model, keys ...tea.KeyMsg) model {
 	t.Helper()
 	for _, k := range keys {
+		if m.question != nil && m.question.ready {
+			m.question.pauseEnds = time.Time{} // the person has seen it
+		}
 		mm, _ := m.Update(k)
 		m = mm.(model)
 	}
