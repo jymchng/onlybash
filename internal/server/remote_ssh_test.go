@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/remote/sshtest"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 func TestMain(m *testing.M) {
@@ -27,6 +28,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(1)
 	}
+	steadytest.SeparateConnections()
 	os.Exit(m.Run())
 }
 
