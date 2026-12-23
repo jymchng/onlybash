@@ -249,7 +249,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		case class == permEdit:
 			return nil
 		case class == permExec:
-			if readOnlyCommand(detail) || simpleFileCommand(detail) {
+			if readOnlyCommand(detail) || changesOwnFiles(cfg, detail) {
 				return nil
 			}
 		}
@@ -597,7 +597,16 @@ func readOnlySegment(seg string) bool {
 	if t, ok := strings.CutPrefix(strings.TrimSpace(seg), ">"); ok && strings.TrimSpace(t) == "/dev/null" {
 		return true // what is left of "cmd &>/dev/null"
 	}
-	f := commandWords(seg)
+	for _, c := range readCommands(seg) {
+		if len(outputFiles(c)) > 0 {
+			return false
+		}
+	}
+	return readOnlyWords(commandWords(seg))
+}
+
+// readOnlyWords is readOnlySegment for the words of one command.
+func readOnlyWords(f []string) bool {
 	if len(f) == 0 || !readOnlyPrograms[f[0]] {
 		return false
 	}
@@ -653,30 +662,6 @@ func redirectsToFile(seg string) bool {
 		return true
 	}
 	return false
-}
-
-// simpleFileCommand is what accept-edits mode also runs without asking,
-// as Claude Code does: creating, copying and moving files.
-func simpleFileCommand(cmd string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) == 0 {
-		return false
-	}
-	for _, s := range segs {
-		if readOnlySegment(s) {
-			continue
-		}
-		f := commandWords(s)
-		if len(f) == 0 || redirectsToFile(s) {
-			return false
-		}
-		switch f[0] {
-		case "mkdir", "touch", "cp", "mv":
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 // permitRead applies deny and ask rules to file reads (Read(…) rules);

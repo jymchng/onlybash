@@ -82,8 +82,8 @@ func TestBackgroundOperatorSeparatesCommands(t *testing.T) {
 			t.Errorf("readOnlyCommand(%q) = %v, want %v", cmd, got, want)
 		}
 	}
-	if simpleFileCommand("mkdir a & rm -rf x") {
-		t.Error("accept edits would run rm")
+	if changesOwnFiles(&Config{Workspace: t.TempDir()}, "mkdir a & make") {
+		t.Error("accept edits would run make")
 	}
 }
 

@@ -63,7 +63,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 		if cmd == "" || ws == nil || args["run_in_background"] == true || args["background"] == true || !readOnlyCommand(cmd) {
 			return false
 		}
-		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cmd, networkAllowed(cfg), ws.Workspace))
+		return !e.wouldAsk(cfg, permExec, "bash", cmd, commandSensitive(cfg, cmd, networkAllowed(cfg), ws.Workspace))
 	case "session_status":
 		switch str("action") {
 		case "", "status", "output", "list", "hosts":
@@ -97,7 +97,7 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 	case core.PermPlan:
 		return !(class == permWeb || (class == permExec && readOnlyCommand(detail)))
 	case core.PermAcceptEdits:
-		return !(class == permEdit || (class == permExec && (readOnlyCommand(detail) || simpleFileCommand(detail))))
+		return !(class == permEdit || (class == permExec && (readOnlyCommand(detail) || changesOwnFiles(cfg, detail))))
 	case core.PermManual, core.PermDontAsk:
 		return !(class == permExec && readOnlyCommand(detail))
 	}

@@ -1,6 +1,10 @@
 package runtime
 
 import (
+	"io/fs"
+	"maps"
+	"os"
+	"path"
 	"path/filepath"
 	goruntime "runtime"
 	"slices"
@@ -16,19 +20,36 @@ import (
 // that file anyway, an Edit or Write allow rule names it, or the rule is
 // for exactly this line.
 
+// The same reading serves auto mode, which stops a line that writes outside
+// the project or a protected file, and accept-edits mode, which runs one that
+// only changes files of the project (card #232).
+
 // commandWrite is one file a line writes.
 type commandWrite struct {
 	name  string   // as written
+	text  string   // the same, kept when the shell changes it
 	paths []string // where it may be, absolute; none when nobody can tell
+	read  bool     // only read
+	arg   bool     // an argument of a program such as cp
 }
 
-// commandWrites are the files the redirections and tee commands of a line
-// write. Without a file behind them are /dev/null and descriptors.
-func commandWrites(line, root string) []commandWrite {
+// Which files of a line count.
+type fileScope int
+
+const (
+	redirected fileScope = iota // of redirections and tee
+	written                     // and those that well-known programs change, where known
+	named                       // and those cp reads; what is not known counts
+)
+
+// commandWrites are the files that a line writes. Without a file behind them
+// are /dev/null and descriptors.
+func commandWrites(line, root string, scope fileScope) []commandWrite {
 	cmds := readCommands(line)
 	dirs, lost := foldersOf(cmds, root)
 	var out []commandWrite
-	add := func(w shellWord) {
+	add := func(w shellWord, read, arg bool) {
+		w = homeWord(w, line)
 		p := w.text
 		if !w.open && slices.Contains([]string{"/dev/null", "/dev/stdout", "/dev/stderr"}, p) {
 			return
@@ -37,7 +58,7 @@ func commandWrites(line, root string) []commandWrite {
 			p = expandHome(p)
 		}
 		p, abs, ok := nativePath(p)
-		cw := commandWrite{name: w.text}
+		cw := commandWrite{name: w.text, text: w.text, read: read, arg: arg}
 		switch {
 		case w.open || p == "" || !ok || !w.quoted && strings.HasPrefix(p, "~"):
 			cw.name = ""
@@ -55,14 +76,81 @@ func commandWrites(line, root string) []commandWrite {
 	for _, c := range cmds {
 		for _, r := range c.redirs {
 			if r.write {
-				add(r.target)
+				add(r.target, false, false)
 			}
 		}
-		if len(c.words) > 0 && filepath.Base(c.words[0].text) == "tee" {
-			files, _ := operands(c.words[1:], false)
-			for _, w := range files {
-				add(w)
+		if len(c.words) == 0 {
+			continue
+		}
+		tee := filepath.Base(c.words[0].text) == "tee"
+		if !tee && scope == redirected {
+			continue
+		}
+		if !tee {
+			c.words = expandGlobs(c.words, dirs)
+		}
+		cp := filepath.Base(c.words[0].text) == "cp"
+		programFiles(c, func(w shellWord, read, write bool) {
+			if write || scope == named && cp {
+				add(w, !write, !tee)
 			}
+		})
+	}
+	return out
+}
+
+// homeWord puts the home folder in the place of a leading $HOME.
+func homeWord(w shellWord, line string) shellWord {
+	for _, v := range []string{"$HOME/", "${HOME}/"} {
+		rest, ok := strings.CutPrefix(w.text, v)
+		if home := expandHome("~"); ok && w.open && !w.subst && home != "~" && !strings.Contains(line, "HOME=") && !strings.ContainsAny(rest, "$*?[{\\") {
+			return shellWord{text: home + "/" + rest, start: w.start, quoted: true}
+		}
+	}
+	return w
+}
+
+// maxGlobbed bounds the files looked at for one word.
+const maxGlobbed = 1000
+
+// expandGlobs puts the files that * and ? stand for in the place of the word,
+// as the shell will. What it cannot tell stays open.
+func expandGlobs(words []shellWord, dirs []string) []shellWord {
+	var out []shellWord
+	for _, w := range words {
+		p := w.text
+		if !w.quoted {
+			p = expandHome(p)
+		}
+		first := strings.IndexAny(p, "*?")
+		if !w.open || w.subst || first < 0 || strings.ContainsAny(p, "$[{\\") || strings.Contains(p, "..") {
+			out = append(out, w)
+			continue
+		}
+		in, before := dirs, ""
+		if filepath.IsAbs(p) {
+			cut := strings.LastIndexByte(p[:first], '/') + 1
+			before, p = p[:cut], p[cut:]
+			in = []string{before}
+		}
+		found := map[string]bool{}
+		known := len(in) > 0
+		for _, dir := range in {
+			files, err := fs.Glob(os.DirFS(dir), path.Clean(p))
+			known = known && err == nil && fs.ValidPath(path.Clean(p)) && len(files) <= maxGlobbed
+			for _, f := range files {
+				found[before+f] = true
+			}
+		}
+		if !known {
+			out = append(out, w)
+			continue
+		}
+		if len(found) == 0 {
+			found[before+p] = true // the shell leaves the word as it is
+		}
+		for _, f := range slices.Sorted(maps.Keys(found)) {
+			out = append(out, shellWord{text: f, start: w.start, quoted: true})
 		}
 	}
 	return out
@@ -120,26 +208,43 @@ func blockedWrites(cfg *Config, line string) *writesBlocked {
 	if mode == core.PermBypass || !strings.Contains(line, ">") && !strings.Contains(line, "tee") {
 		return nil
 	}
+	return blockedFiles(cfg, mode, line, redirected)
+}
+
+// writesElsewhere are the files a line writes that auto mode does not let the
+// agent change.
+func writesElsewhere(cfg *Config, line, workspace string) *writesBlocked {
+	return blockedFiles(&Config{Workspace: workspace, ExtraDirs: cfg.ExtraDirs, Rules: cfg.Rules}, core.PermAuto, line, written)
+}
+
+// blockedFiles are the files of a line that mode does not let the agent
+// change unasked.
+func blockedFiles(cfg *Config, mode core.PermissionMode, line string, scope fileScope) *writesBlocked {
 	b := &writesBlocked{names: map[string][]string{}}
-	for _, w := range commandWrites(line, cfg.Workspace) {
+	for _, w := range commandWrites(line, cfg.Workspace, scope) {
 		why := ""
 		if len(w.paths) == 0 {
 			why = whyUnknown
+			if w.arg && protectedPath(w.text) {
+				why = whyProtected
+			} else if w.arg && scope != named {
+				continue // cp x "$D" is ordinary work; the sandbox is the limit
+			}
 		}
 		for _, p := range w.paths {
 			if y := whyNotWrite(cfg, mode, p); why == "" || y == whyProtected || y == whyOutside && why == whyMode {
 				why = y
 			}
 		}
-		if why == "" {
+		if why == "" || w.read && why == whyProtected {
 			continue
 		}
-		if len(w.paths) == 0 && w.name != "" {
+		if why == whyUnknown && w.name != "" {
 			why = whyFolder
 		}
 		b.unknown = b.unknown || len(w.paths) == 0
 		b.protected = b.protected || why == whyProtected
-		if name := visibleCommand(w.name); !slices.Contains(b.names[why], name) {
+		if name := visibleCommand(w.text); !slices.Contains(b.names[why], name) {
 			b.names[why] = append(b.names[why], name)
 		}
 	}
@@ -164,6 +269,10 @@ const (
 
 // text is why an allowed command is asked about.
 func (b *writesBlocked) text() string {
+	return "The command is allowed, but not writing to " + b.list() + "."
+}
+
+func (b *writesBlocked) list() string {
 	var out []string
 	for _, why := range []string{whyOutside, whyProtected, whyFolder, whyMode} {
 		if n := b.names[why]; len(n) > 0 {
@@ -173,7 +282,7 @@ func (b *writesBlocked) text() string {
 	if len(b.names[whyUnknown]) > 0 {
 		out = append(out, whyUnknown)
 	}
-	return "The command is allowed, but not writing to " + strings.Join(out, " and ") + "."
+	return strings.Join(out, " and ")
 }
 
 // whyNotWrite says why the agent may not write the file p unasked, or "".
@@ -224,6 +333,9 @@ func (r *PermissionRules) allowsLine(line string) bool {
 // OnlyBash's own folder. rel is the path in the project when it is there.
 func protectedPath(rel string) bool {
 	parts := strings.Split(strings.ToLower(filepath.ToSlash(rel)), "/")
+	if len(parts) > 3 && parts[0] == ".onlybash" && parts[1] == "worktrees" {
+		parts = parts[3:] // a working copy that OnlyBash made
+	}
 	for i, p := range parts {
 		if protectedFolders[p] || p == "git" && i > 0 && parts[i-1] == ".config" {
 			return true
@@ -242,3 +354,135 @@ var (
 		gradle-wrapper.properties maven-wrapper.properties
 		.devcontainer.json .ripgreprc pyrightconfig.json .mcp.json .claude.json`)
 )
+
+// changesOwnFiles reports whether a line only reads, writes files of the
+// project with redirections, and changes them with the commands Claude Code
+// runs in accept-edits mode. Anything this reader could get wrong is not.
+func changesOwnFiles(cfg *Config, line string) bool {
+	r := &commandReader{s: line}
+	r.list(0, 0, 0)
+	if r.odd || len(r.cmds) == 0 {
+		return false
+	}
+	cd, git := false, false
+	for _, c := range r.cmds {
+		if c.nested || c.loaded || !changesOnlyNamed(c) {
+			return false
+		}
+		if len(c.words) > 0 {
+			cd, git = cd || c.words[0].text == "cd", git || c.words[0].text == "git"
+		}
+	}
+	if cd {
+		dirs, lost := foldersOf(r.cmds, cfg.Workspace)
+		if lost || git { // git runs what the folder's repository configures
+			return false
+		}
+		for _, d := range dirs {
+			for _, p := range withTarget(cfg.Workspace, d) {
+				if whyNotWrite(cfg, core.PermAcceptEdits, filepath.Join(p, "x")) != "" {
+					return false
+				}
+			}
+		}
+	}
+	return blockedFiles(cfg, core.PermAcceptEdits, line, named) == nil
+}
+
+// fileOptions are the options of the file commands that do not name a file
+// or make links.
+var fileOptions = map[string]string{"mkdir": "pv", "rm": "rRfdiIv", "rmdir": "pv", "mv": "finuv", "cp": "abdfinpPrRuvxT"}
+
+// changesOnlyNamed reports whether a command changes no file but those in its
+// redirections and, for a file command, its arguments.
+func changesOnlyNamed(c simpleCommand) bool {
+	if len(c.words) == 0 {
+		return true // > file
+	}
+	name, args := c.words[0].text, c.words[1:]
+	if c.words[0].open || strings.ContainsAny(name, `/\`) {
+		return false
+	}
+	switch name {
+	case "cd":
+		return true // the caller looks where
+	case "touch":
+		return !c.prefixed && len(args) > 0 && !slices.ContainsFunc(args, func(w shellWord) bool {
+			return w.open || strings.HasPrefix(w.text, "-")
+		})
+	case "sed":
+		return plainSed(args)
+	case "awk":
+		if slices.ContainsFunc(args, func(w shellWord) bool { return strings.ContainsAny(w.text, ">|") }) {
+			return false
+		}
+	}
+	if known, ok := fileOptions[name]; ok {
+		for _, w := range args {
+			if w.text == "--" {
+				break
+			}
+			if len(w.text) > 1 && w.text[0] == '-' && strings.Trim(w.text[1:], known) != "" {
+				return false
+			}
+		}
+		return len(args) > 0
+	}
+	words := []string{name}
+	for _, w := range args {
+		words = append(words, w.text)
+	}
+	return len(outputFiles(c)) == 0 && readOnlyWords(words)
+}
+
+// plainSed reports whether sed gets only scripts that substitute, delete or
+// print: others can write files (w) and run commands (e).
+func plainSed(args []shellWord) bool {
+	scripts, first := 0, true
+	for i := 0; i < len(args); i++ {
+		switch w := args[i]; {
+		case w.text == "" && i > 0 && args[i-1].text == "-i": // on macOS
+		case w.text == "-e":
+			if i++; i == len(args) || args[i].open || !plainSedScript(args[i].text) {
+				return false
+			}
+			scripts, first = scripts+1, false
+		case strings.HasPrefix(w.text, "-"):
+			suffix, inPlace := strings.CutPrefix(w.text, "-i")
+			if inPlace && suffix != "" && (suffix[0] != '.' || strings.ContainsAny(suffix, `/\*`)) || w.open {
+				return false
+			}
+			if !inPlace && w.text != "-n" && w.text != "-E" && w.text != "-r" {
+				return false
+			}
+		case first:
+			if w.open || !plainSedScript(w.text) {
+				return false
+			}
+			scripts, first = scripts+1, false
+		}
+	}
+	return scripts > 0
+}
+
+func plainSedScript(s string) bool {
+	s = strings.TrimLeft(s, "0123456789,$")
+	if s == "d" || s == "p" {
+		return true
+	}
+	if len(s) < 2 || s[0] != 's' || strings.IndexByte("/|#,:@", s[1]) < 0 || strings.Contains(s, "\n") {
+		return false
+	}
+	delim, parts := s[1], 1
+	for i := 2; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case delim:
+			if parts++; parts == 3 {
+				return strings.Trim(s[i+1:], "gIip0123456789") == ""
+			}
+		}
+	}
+	return false
+}

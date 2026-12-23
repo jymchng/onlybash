@@ -13,7 +13,7 @@ func TestCommandSensitiveHeuristic(t *testing.T) {
 		"make > build.log":      false,
 	}
 	for cmd, want := range cases {
-		got := commandSensitive(cmd, false, ws)
+		got := commandSensitive(&Config{}, cmd, false, ws)
 		if got != want {
 			t.Errorf("%q: got %v want %v", cmd, got, want)
 		}
