@@ -23,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -618,6 +619,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID = newSessionID
 	}
+	// How the conversation starts, for the SessionStart hooks.
+	startSource := ""
+	if sessionID != "" && newSessionID == "" && command != "attach" {
+		if startSource = "resume"; forkSession {
+			startSource = "fork"
+		}
+	}
 	// --no-session-persistence deletes the run's session: a conversation that
 	// was there before is copied, and only the copy goes.
 	copied := printResult && noPersistence && sessionID != "" && newSessionID == ""
@@ -674,6 +682,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		originalID := sessionID
 		copyActive := background && activeTask != ""
 		if sessionID == "" || copyActive {
+			if copyActive {
+				startSource = "fork"
+			}
 			created, createErr := c.CreateProjectSession(ctx, agentID, ws)
 			if createErr != nil {
 				return fail(stderr, createErr)
@@ -712,7 +723,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, backgroundMetadata(ws)))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(backgroundMetadata(ws), startSource)))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -724,7 +735,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: backgroundMetadata(ws)}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(backgroundMetadata(ws), startSource)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}
@@ -776,6 +787,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
 		SessionTitle:         attachedName,
+		SessionStart:         startSource,
 		TitleAuto:            titleAuto,
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
@@ -871,6 +883,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if md == nil {
 				md = map[string]string{}
 			}
+			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
@@ -903,6 +916,14 @@ func backgroundMetadata(dir string) map[string]string {
 	md := map[string]string{"project_dir": dir, "interactive": "true", runtime.UnattendedKey: "true"}
 	if envvar.Truthy(envvar.SkipMountedRm) {
 		md[runtime.SkipMountedRmKey] = "true"
+	}
+	return md
+}
+
+// startedFrom adds the SessionStart source to a first prompt's metadata.
+func startedFrom(md map[string]string, source string) map[string]string {
+	if source != "" {
+		md[server.SessionStartKey] = source
 	}
 	return md
 }

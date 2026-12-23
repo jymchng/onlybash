@@ -176,6 +176,9 @@ func stopConversation(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
+	if len(tasks) > 0 {
+		tui.EndSession(ctx, c, selected.ID, "", "other", 70*time.Second, stderr)
+	}
 	if cf.json {
 		if err := emitJSON(stdout, map[string]string{"session_id": selected.ID}); err != nil {
 			return fail(stderr, err)

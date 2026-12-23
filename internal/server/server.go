@@ -225,6 +225,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.TaskActive = exec.active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
+	apiSrv.SetSessionHooks(exec.SessionHook)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)

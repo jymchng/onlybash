@@ -73,6 +73,7 @@ POST /v1/sessions/{session_id}/close
 POST /v1/sessions/{session_id}/compact
 POST /v1/sessions/{session_id}/goal/check
 POST /v1/sessions/{session_id}/heartbeat
+POST /v1/sessions/{session_id}/hooks
 POST /v1/sessions/{session_id}/messages
 POST /v1/sessions/{session_id}/pause
 POST /v1/sessions/{session_id}/rewind

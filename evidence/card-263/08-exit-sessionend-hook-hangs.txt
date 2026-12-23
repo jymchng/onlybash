@@ -1,0 +1,24 @@
+onlybash: SessionEnd hook: was stopped after 1.5s, its time limit
+EXIT 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

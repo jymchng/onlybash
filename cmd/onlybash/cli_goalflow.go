@@ -156,6 +156,7 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 	if forget {
 		defer forgetGoalFlow(c, sessionID, run.ID, stderr)
 	}
+	defer func() { tui.EndSession(ctx, c, sessionID, "", "other", 70*time.Second, stderr) }()
 	shellOpts := tui.Options{Client: c, Err: stderr, NoPersistence: forget}
 	if outputFormat != "json" && outputFormat != "stream-json" {
 		defer tui.ReportShells(ctx, shellOpts, sessionID)

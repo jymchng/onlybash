@@ -274,6 +274,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	hookAdd := ""
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
+		start := e.sessionStart(runCtx, &cfg, st)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
 		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
@@ -283,7 +287,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: watch()}, err
 		}
-		hookAdd = add
+		hookAdd = start + add
 	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {

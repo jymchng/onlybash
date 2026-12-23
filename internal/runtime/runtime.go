@@ -161,6 +161,11 @@ type Config struct {
 	SettingsProblem func() string
 	// Hooks are the person's approved command hooks (PRD-058); nil: none.
 	Hooks HookRunner
+	// SessionStart is how the conversation starts with this run (StartStartup
+	// …), for its hooks; empty when it just goes on.
+	SessionStart string
+	// SetTitle names the session, as a SessionStart hook may.
+	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode

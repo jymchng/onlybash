@@ -647,7 +647,8 @@ in the same conversation with less context, use `/compact`.
   the permission mode stay as they are.
 
 There is no command that only empties the screen. `Ctrl+L` draws it again.
-OnlyBash has no `SessionStart` and `SessionEnd` hooks, so `/clear` runs none.
+`/clear` runs the `SessionEnd` [hooks](configuration.md#hooks) with reason
+`clear`, and `SessionStart` with source `clear` before the next prompt.
 
 ### Exporting a conversation
 

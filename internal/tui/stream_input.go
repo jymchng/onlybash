@@ -41,6 +41,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			}
 		}()
 	}
+	defer func() { endPrinted(ctx, opts, opts.SessionID, lastTask) }()
 	for {
 		var line string
 		more := false
@@ -73,7 +74,8 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			continue
 		}
 		execution := opts.turnExecution()
-		md := taskMetadata(opts)
+		md := startMetadata(taskMetadata(opts), opts.SessionStart)
+		opts.SessionStart = ""
 		// The daemon would delete the session after this message; it goes
 		// after the last one, from here.
 		delete(md, "no_session_persistence")
