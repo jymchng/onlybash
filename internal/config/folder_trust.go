@@ -17,14 +17,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // FolderTrustFile holds the answers. It is in the user's OnlyBash folder,
@@ -331,7 +331,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	why := distrusted(path, risky)
 	q.Trusted, q.Refused = why == "", Dropped{why: why}.Refused()
 	for _, k := range slices.Sorted(maps.Keys(risky)) {
-		q.Lines = append(q.Lines, printable(k+" = "+shown(k, risky[k])))
+		q.Lines = append(q.Lines, termtext.Printable(k+" = "+shown(k, risky[k])))
 	}
 	return q, nil
 }
@@ -347,7 +347,7 @@ func askAboutRepository(dir string, r repository) (*FolderQuestion, error) {
 		s, err := readKnown(path)
 		if err != nil {
 			all[path] = err.Error()
-			q.Lines = append(q.Lines, printable(path+" cannot be read"))
+			q.Lines = append(q.Lines, termtext.Printable(path+" cannot be read"))
 			continue
 		}
 		risky := s.risky()
@@ -356,7 +356,7 @@ func askAboutRepository(dir string, r repository) (*FolderQuestion, error) {
 		}
 		all[path] = risky
 		for _, k := range slices.Sorted(maps.Keys(risky)) {
-			q.Lines = append(q.Lines, printable(path+": "+k+" = "+shown(k, risky[k])))
+			q.Lines = append(q.Lines, termtext.Printable(path+": "+k+" = "+shown(k, risky[k])))
 		}
 		if !r.whole && d == dir {
 			if q.own, err = riskyHash(risky); err != nil {
@@ -411,8 +411,8 @@ func ForgetFolder(projectDir string) error {
 // secretKey matches names whose values are not put on a screen. A helper is
 // a command and "…Env" names a variable: those are shown.
 var (
-	secretKey = regexp.MustCompile(`(?i)key|token|secret|pass|auth|cred|dbUrl|natsUrl`)
-	shownKey  = regexp.MustCompile(`(Helper|Env)$`)
+	secretKey = lazyregexp.New(`(?i)key|token|secret|pass|auth|cred|dbUrl|natsUrl`)
+	shownKey  = lazyregexp.New(`(Helper|Env)$`)
 )
 
 // shown is a value as JSON, in full, without secrets.
@@ -443,20 +443,6 @@ func shown(key string, v any) string {
 		return "(cannot be shown)"
 	}
 	return strings.TrimSpace(b.String())
-}
-
-// printable is s with every character that could disturb a terminal, or hide
-// what is there, written out.
-func printable(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if strconv.IsPrint(r) {
-			b.WriteRune(r)
-		} else {
-			fmt.Fprintf(&b, `\u%04x`, r)
-		}
-	}
-	return b.String()
 }
 
 // keepTrust is called before OnlyBash itself writes after to the file at
