@@ -381,6 +381,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
+		if background || !printResult && !cf.json && onTerminal(stdout) {
+			ok, done := askAbout(ws, background, stdout, stderr)
+			defer done()
+			if !ok {
+				return exitError
+			}
+		}
 		if d, ok := config.UntrustedSettings(ws); ok {
 			fmt.Fprintf(stderr, "⚠ %s\n", d)
 			if !printResult {
@@ -508,6 +515,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if selected.Workspace != "" {
 				ws = selected.Workspace
+				ok, done := askAbout(ws, true, stdout, stderr)
+				defer done()
+				if !ok {
+					return exitError
+				}
 			}
 		}
 		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
@@ -875,6 +887,12 @@ func conversationArgs(fs *flag.FlagSet, args []string) (opts []string, prompt, s
 
 func terminalFile(file *os.File) bool {
 	return term.IsTerminal(file.Fd())
+}
+
+// onTerminal reports whether w is a terminal, wrapped (termtext) or not.
+func onTerminal(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && terminalFile(f)
 }
 
 // toolRuleList collects --allowedTools / --disallowedTools values. As in

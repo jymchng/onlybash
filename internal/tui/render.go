@@ -117,7 +117,7 @@ type Options struct {
 
 // isTTY reports whether f is a terminal.
 func isTTY(out io.Writer) bool {
-	file, ok := out.(*os.File)
+	file, ok := termtext.File(out)
 	return ok && file != nil && term.IsTerminal(file.Fd())
 }
 

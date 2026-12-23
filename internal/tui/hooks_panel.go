@@ -293,7 +293,7 @@ func (m *model) applySwitchesOff(ev *core.Event) {
 		return
 	}
 	m.flushAnswer()
-	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(hooks.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(termtext.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
 }
 
 // withheldNote collects a print-mode run's hooks.withheld events into one
@@ -311,7 +311,7 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 		if out == nil {
 			out = os.Stderr
 		}
-		fmt.Fprintf(out, "onlybash: %s\n", hooks.Printable(msg))
+		fmt.Fprintf(out, "onlybash: %s\n", termtext.Printable(msg))
 		return
 	}
 	if ev.Type == "hooks.withheld" {
