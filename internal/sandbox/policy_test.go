@@ -252,6 +252,30 @@ func TestPlanWorktree(t *testing.T) {
 	}
 }
 
+func TestReadModuleConfig(t *testing.T) {
+	r := tree(t, "config=[core]\n\tbare = false\n\tworktree = ../../a b\n[submodule \"lib/x\"]\n\turl = u\n\tworktree = no\n[Submodule \"q\\\"\\\\\"]\n[remote \"origin\"]\n")
+	names, worktree := readModuleConfig(r + "/config")
+	if strings.Join(names, "|") != `lib/x|q"\` || worktree != "../../a b" {
+		t.Errorf("%q %q", names, worktree)
+	}
+}
+
+// Submodules are found by the names in the config, also one inside another.
+func TestPlanNestedSubmodule(t *testing.T) {
+	r := tree(t, "ws/.git/HEAD=x", "ws/.git/config=[submodule \"a/b\"]\n[submodule \"new\"]\n[submodule \"../../out\"]\n",
+		"ws/.git/modules/a/b/HEAD=x", "ws/.git/modules/a/b/config=[core]\nworktree = ROOT/ws/dir/b\n[submodule \"c\"]\n",
+		"ws/.git/modules/a/b/modules/c/HEAD=x", "ws/.git/modules/a/b/modules/c/config=[core]\nworktree = ../../../../../../dir/b/c\n",
+		"ws/.git/modules/new/HEAD=x", "ws/.git/modules/new/config=[core]\nworktree = ../../../new\n",
+		"ws/dir/b/.git=x", "ws/dir/b/c/.git=x")
+	m := r + "/ws/.git/modules/"
+	wantAccess(t, mustPlan(t, write(r+"/ws")), map[string]Access{
+		m + "a/b/config": AccessRead, m + "a/b/hooks/x": AccessRead, m + "a/b/index": AccessWrite,
+		m + "a/b/modules/c/config": AccessRead, m + "a/b/modules/c/index": AccessWrite,
+		r + "/ws/dir/b/.git": AccessRead, r + "/ws/dir/b/c/.git": AccessRead, r + "/ws/dir/b/c/f": AccessWrite,
+		m + "new/config": AccessWrite, // no checkout: git submodule update writes it
+	})
+}
+
 func TestUnenforced(t *testing.T) {
 	got := Unenforced(Policy{CPULimit: "2", MemoryLimit: "2g", PidsLimit: 5})
 	if len(got) != 4 || got[0].Name != "network" {

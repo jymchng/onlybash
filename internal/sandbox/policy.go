@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 // Sandbox modes, backends and .git protection levels (settings "sandbox").
@@ -75,6 +77,9 @@ type Plan struct {
 	// path. They are mounted onto themselves so that they cannot be renamed
 	// and replaced, which would replace the protected path with them.
 	Pins []string `json:"pins"`
+	// Siblings are the Git folders of other linked worktrees. One may be
+	// removed between planning and mounting; then nothing is left to protect.
+	Siblings []string `json:"siblings,omitempty"`
 
 	probeDir string
 }
@@ -99,6 +104,12 @@ func (p *Plan) Access(path string) Access {
 	return access
 }
 
+// removed reports whether err says that path, part of another worktree's Git
+// folder, went away with it.
+func (p *Plan) removed(path string, err error) bool {
+	return errors.Is(err, fs.ErrNotExist) && slices.ContainsFunc(p.Siblings, func(d string) bool { return within(d, path) })
+}
+
 // key identifies the plan for the probe's cache.
 func (p *Plan) key() string {
 	b, _ := json.Marshal(p)
@@ -111,7 +122,8 @@ type planner struct {
 	rules map[string]Access
 	roots []string // writable, resolved
 	// allowed are the roots the user added to the workspace.
-	allowed []allowedRoot
+	allowed  []allowedRoot
+	siblings []string
 }
 
 type allowedRoot struct {
@@ -140,7 +152,7 @@ func (c Confinement) Plan() (*Plan, error) {
 	if err := b.addDenied(); err != nil {
 		return nil, err
 	}
-	p := &Plan{Backend: c.Backend, Network: c.Network}
+	p := &Plan{Backend: c.Backend, Network: c.Network, Siblings: b.siblings}
 	if p.Workspace, _, _, err = realPath(c.Workspace); err != nil {
 		return nil, err
 	}
@@ -283,21 +295,44 @@ func (b *planner) protect(root string, create bool) error {
 		if err := b.protectGit(git); err != nil {
 			return err
 		}
+		if err := b.protectModules(git, git); err != nil {
+			return err
+		}
+		if err := b.protectSiblings(git, ""); err != nil {
+			return err
+		}
 	default:
 		// A worktree's or submodule's pointer file. Commands may not
 		// redirect it.
 		if err := b.protectPath(git); err != nil {
 			return err
 		}
-		if common, admin, ok := trustedWorktree(root); ok && b.c.ProtectGit != ProtectGitAll {
+		common, admin, ok := trustedWorktree(root)
+		if !ok {
+			break
+		}
+		if b.c.ProtectGit != ProtectGitAll {
 			b.set(common, AccessWrite)
 			b.roots = append(b.roots, common)
 			if err := b.protectGit(common); err != nil {
 				return err
 			}
+			if err := createEmpty(filepath.Join(admin, "config.worktree")); err != nil {
+				return err
+			}
 			if err := b.protectParts(admin, worktreeParts...); err != nil {
 				return err
 			}
+			// The main checkout's submodules; this one has its own.
+			if err := b.protectParts(common, "modules"); err != nil {
+				return err
+			}
+			if err := b.protectSiblings(common, admin); err != nil {
+				return err
+			}
+		}
+		if err := b.protectModules(admin, common); err != nil {
+			return err
 		}
 	}
 	own := filepath.Join(root, ".onlybash")
@@ -327,15 +362,169 @@ func (b *planner) protectGit(git string) error {
 		if err := os.Mkdir(filepath.Join(git, "hooks"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("sandbox: %w", err)
 		}
-		f, err := os.OpenFile(filepath.Join(git, "config"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-		if err == nil {
-			err = f.Close()
-		}
-		if err != nil && !errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("sandbox: %w", err)
+		for _, f := range []string{"config", "config.worktree"} {
+			if err := createEmpty(filepath.Join(git, f)); err != nil {
+				return err
+			}
 		}
 	}
 	return b.protectParts(git, "hooks", "config", "config.worktree")
+}
+
+// createEmpty makes a missing file, so that it can be protected. Where the
+// user may not, no command can either.
+func createEmpty(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err == nil {
+		err = f.Close()
+	}
+	if err != nil && !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, syscall.EROFS) {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	return nil
+}
+
+// protectSiblings protects what chooses the config of the repository's other
+// linked worktrees, and their submodules. The rest of their folders stays
+// writable: git gc locks each worktree's HEAD. A worktree whose checkout
+// commands can write is left alone, so that they can remove it, and so is one
+// whose checkout is gone, so that git worktree prune works.
+func (b *planner) protectSiblings(common, own string) error {
+	if b.c.ProtectGit == ProtectGitAll {
+		return nil
+	}
+	worktrees := filepath.Join(common, "worktrees")
+	fi, err := os.Lstat(worktrees)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		return b.protectPath(worktrees) // refuses it
+	}
+	entries, err := os.ReadDir(worktrees)
+	if err != nil {
+		return fmt.Errorf("sandbox: %w", err)
+	}
+	for _, e := range entries {
+		dir := filepath.Join(worktrees, e.Name())
+		if !e.IsDir() || dir == own {
+			continue
+		}
+		if back, ok := readPointer(filepath.Join(dir, "gitdir"), "", dir); ok {
+			checkout := filepath.Dir(back)
+			real, _, exists, err := realPath(checkout)
+			if err == nil && exists && b.writable(real) {
+				continue
+			}
+			if _, locked := os.Lstat(filepath.Join(dir, "locked")); err == nil && !exists && locked != nil {
+				continue
+			}
+		}
+		b.siblings = append(b.siblings, dir)
+		if err := createEmpty(filepath.Join(dir, "config.worktree")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := b.protectParts(dir, append([]string{"modules"}, worktreeParts...)...); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (b *planner) writable(path string) bool {
+	a, ok := b.rules[path]
+	if !ok {
+		a = b.inherited(path)
+	}
+	return a == AccessWrite
+}
+
+// protectModules protects the submodules checked out from the repository
+// folder git: their hooks and config, and the file that leads from the
+// checkout to them. config is the folder whose config lists them, so nothing
+// has to be searched for. One without a checkout is left alone: git
+// submodule update has to write its config.
+func (b *planner) protectModules(git, config string) error {
+	modules := filepath.Join(git, "modules")
+	if _, err := os.Lstat(modules); err != nil {
+		return nil
+	}
+	names, _ := readModuleConfig(filepath.Join(config, "config"))
+	for _, name := range names {
+		if !filepath.IsLocal(name) {
+			continue
+		}
+		dir := filepath.Join(modules, name)
+		_, worktree := readModuleConfig(filepath.Join(dir, "config"))
+		if worktree == "" {
+			continue
+		}
+		if !filepath.IsAbs(worktree) {
+			worktree = filepath.Join(dir, worktree)
+		}
+		for _, path := range []string{dir, worktree} {
+			_, links, _, err := realPath(path)
+			if err != nil {
+				return fmt.Errorf("sandbox: submodule %s: %w", name, err)
+			}
+			if err := b.trustLinks(links); err != nil {
+				return err
+			}
+		}
+		pointer, _, exists, err := realPath(filepath.Join(worktree, ".git"))
+		if err != nil {
+			return fmt.Errorf("sandbox: submodule %s: %w", name, err)
+		}
+		if !exists {
+			continue
+		}
+		if err := b.protectPath(pointer); err != nil {
+			return err
+		}
+		if err := b.protectGit(dir); err != nil {
+			return err
+		}
+		if err := b.protectModules(dir, dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readModuleConfig returns the submodules a Git config lists and its
+// core.worktree.
+func readModuleConfig(file string) (names []string, worktree string) {
+	fi, err := os.Lstat(file)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<20 {
+		return nil, ""
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, ""
+	}
+	unquote := func(s string) string {
+		s = strings.TrimSuffix(strings.TrimPrefix(s, `"`), `"`)
+		return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(s)
+	}
+	core := false
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "[") {
+			section, rest, _ := strings.Cut(strings.TrimSuffix(line[1:], "]"), " ")
+			core = strings.EqualFold(section, "core")
+			if name := unquote(strings.TrimSpace(rest)); strings.EqualFold(section, "submodule") && name != "" && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+			continue
+		}
+		if key, value, ok := strings.Cut(line, "="); core && ok && strings.EqualFold(strings.TrimSpace(key), "worktree") {
+			worktree = unquote(strings.TrimSpace(value))
+		}
+	}
+	return names, worktree
 }
 
 // worktreeParts choose the config a linked worktree uses.
@@ -434,6 +623,11 @@ func (b *planner) protectAllowedGit(git, root string, innermost bool) error {
 			return fmt.Errorf("sandbox: %w", err)
 		}
 		for _, w := range entries {
+			if own := filepath.Join(worktrees, w.Name()); w.IsDir() && within(root, own) {
+				if err := createEmpty(filepath.Join(own, "config.worktree")); err != nil {
+					return err
+				}
+			}
 			for _, f := range worktreeParts {
 				if w.IsDir() {
 					parts = append(parts, filepath.Join(worktrees, w.Name(), f))
