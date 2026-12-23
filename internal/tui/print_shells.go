@@ -9,16 +9,16 @@ import (
 	"unicode"
 )
 
-// printShell is a background shell a print-mode run left running (PRD-062).
-type printShell struct {
+// PrintShell is a background shell a print-mode run left running (PRD-062).
+type PrintShell struct {
 	ID      string `json:"id"`
 	Command string `json:"command"`
 }
 
-// runningShells lists the session's running background shells. It returns
+// RunningShells lists the session's running background shells. It returns
 // nil when they cannot be listed, and with --no-session-persistence, where
 // the daemon stops them as it deletes the session.
-func runningShells(ctx context.Context, opts Options, sessionID string) []printShell {
+func RunningShells(ctx context.Context, opts Options, sessionID string) []PrintShell {
 	if opts.Client == nil || sessionID == "" || opts.NoPersistence {
 		return nil
 	}
@@ -28,18 +28,18 @@ func runningShells(ctx context.Context, opts Options, sessionID string) []printS
 	if err != nil {
 		return nil // the run's own output matters more than this note
 	}
-	var out []printShell
+	var out []PrintShell
 	for _, sh := range shells {
 		if sh.Background && sh.State == "running" {
-			out = append(out, printShell{ID: sh.ID, Command: sh.Command})
+			out = append(out, PrintShell{ID: sh.ID, Command: sh.Command})
 		}
 	}
 	return out
 }
 
-// reportShells writes one line to stderr about shells still running.
-func reportShells(ctx context.Context, opts Options, sessionID string) {
-	shells := runningShells(ctx, opts, sessionID)
+// ReportShells writes one line to stderr about shells still running.
+func ReportShells(ctx context.Context, opts Options, sessionID string) {
+	shells := RunningShells(ctx, opts, sessionID)
 	if len(shells) == 0 {
 		return
 	}
