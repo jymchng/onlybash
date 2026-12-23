@@ -290,21 +290,19 @@ func (b *writesBlocked) list() string {
 func whyNotWrite(cfg *Config, mode core.PermissionMode, p string) string {
 	inside, rel := false, p
 	for _, dir := range append([]string{cfg.Workspace}, cfg.ExtraDirs...) {
-		if dir == "" {
+		if dir == "" || inside {
 			continue
 		}
-		real, err := filepath.EvalSymlinks(dir)
-		if err != nil {
-			real = dir
-		}
-		for _, d := range []string{dir, real} {
-			if within(d, p) && !inside {
+		real := followLinks(dir, 0)
+		// p may be a third spelling of a path in dir.
+		for _, x := range [][2]string{{dir, p}, {real, p}, {real, followLinks(p, 0)}} {
+			if within(x[0], x[1]) && !inside {
 				inside = true
-				rel, _ = filepath.Rel(d, p)
+				rel, _ = filepath.Rel(x[0], x[1])
 			}
 		}
 	}
-	if protectedPath(rel) {
+	if protectedPath(rel) || inside && protectedFiles[strings.ToLower(filepath.Base(p))] {
 		return whyProtected
 	}
 	if d, rule := cfg.Rules.decide("write", p, cfg.Workspace); d == ruleAllow && (inside || strings.Contains(rule, "(")) {

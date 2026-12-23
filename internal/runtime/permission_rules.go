@@ -109,8 +109,9 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 		for _, rule := range list.rules {
 			matched := func(detail string) bool { return ruleMatches(rule, tool, detail, root, list.d) }
 			if list.d == ruleAllow {
-				// A link into a place that is not allowed is not allowed.
-				if !slices.ContainsFunc(details, func(d string) bool { return !matched(d) }) {
+				// A link into a place that is not allowed is not allowed: what
+				// counts is the real path, the last one.
+				if matched(details[len(details)-1]) {
 					return list.d, rule
 				}
 			} else if slices.ContainsFunc(details, matched) || line != nil && line.matches(rule, tool) {
@@ -181,7 +182,7 @@ func (c *commandLine) matches(rule, tool string) bool {
 	folder := strings.TrimSuffix(spec, "/**")
 	for _, f := range c.files {
 		if (reads && f.read || writes && f.write) && slices.ContainsFunc(f.paths, func(p string) bool {
-			return pathMatches(spec, p, c.root) || folder != spec && pathMatches(folder, p, c.root)
+			return pathMatches(spec, p, c.root, ruleDeny) || folder != spec && pathMatches(folder, p, c.root, ruleDeny)
 		}) {
 			return true
 		}
@@ -261,7 +262,7 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 	case "web_search":
 		return globMatch(spec, detail)
 	case "read", viewImageName, "write", "edit":
-		return pathMatches(spec, detail, root)
+		return pathMatches(spec, detail, root, d)
 	}
 	return globMatch(spec, detail)
 }
@@ -371,14 +372,19 @@ func globMatch(pattern, s string) bool {
 	return strings.HasSuffix(s, parts[last])
 }
 
-// pathMatches matches a gitignore-style path specifier.
-func pathMatches(spec, p, root string) bool {
+// pathMatches matches a gitignore-style path specifier. Folders have more than
+// one spelling: behind links (/var is /private/var on macOS) and, on Windows,
+// by short names. So the rule's folder counts by its real path too. For an
+// allow rule that is the home folder, the project or the first folder of an
+// absolute path: a link further down may be the agent's. Deny and ask rules
+// follow all of them.
+func pathMatches(spec, p, root string, d ruleDecision) bool {
 	abs := p
 	if !filepath.IsAbs(abs) {
 		abs = filepath.Join(root, p)
 	}
 	abs = filepath.Clean(abs)
-	var base string
+	base, anchored := root, true
 	switch {
 	case strings.HasPrefix(spec, "//"):
 		base, spec = "/", spec[2:]
@@ -388,31 +394,49 @@ func pathMatches(spec, p, root string) bool {
 			if drive, rest, ok := strings.Cut(spec, "/"); ok && len(strings.TrimSuffix(drive, ":")) == 1 {
 				base, spec = drive[:1]+`:\`, rest
 			}
+		} else if first, rest, ok := strings.Cut(spec, "/"); ok && first != "" && !strings.ContainsAny(first, "*?") {
+			base, spec = "/"+first, rest
 		}
 	case strings.HasPrefix(spec, "~/"):
-		home, _ := os.UserHomeDir()
-		base, spec = home, spec[2:]
-		// The same folder by its real path: behind a link, or a short name
-		// on Windows.
-		if real, err := filepath.EvalSymlinks(home); err == nil && !within(home, abs) && within(real, abs) {
-			base = real
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return false
 		}
+		base, spec = home, spec[2:]
 	case strings.HasPrefix(spec, "./"):
-		base, spec = root, spec[2:]
+		spec = spec[2:]
 	case strings.HasPrefix(spec, "/"):
-		base, spec = root, spec[1:]
+		spec = spec[1:]
 	default:
 		// No anchor: matches at any depth, as in .gitignore.
-		base = root
+		anchored = false
 		if !strings.HasPrefix(spec, "**/") {
 			spec = "**/" + spec
 		}
 	}
-	rel, err := filepath.Rel(base, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	// Paths in the project are always given under root as well.
+	if pathUnder(base, spec, abs) || base != root && pathUnder(followLinks(base, 0), spec, abs) {
+		return true
+	}
+	if d == ruleAllow || !anchored {
 		return false
 	}
-	return pathGlob(filepath.ToSlash(spec), filepath.ToSlash(rel))
+	// The part before the first wildcard, by its real path.
+	fixed, rest := spec, ""
+	if glob := strings.IndexAny(spec, "*?"); glob >= 0 {
+		cut := strings.LastIndexByte(spec[:glob], '/') + 1
+		fixed, rest = spec[:cut], spec[cut:]
+	}
+	real := followLinks(filepath.Join(base, filepath.FromSlash(fixed)), 0)
+	if rest == "" {
+		real, rest = filepath.Dir(real), filepath.Base(real)
+	}
+	return pathUnder(real, rest, abs)
+}
+
+func pathUnder(base, spec, abs string) bool {
+	rel, err := filepath.Rel(base, abs)
+	return err == nil && filepath.IsLocal(rel) && pathGlob(filepath.ToSlash(spec), filepath.ToSlash(rel))
 }
 
 // pathGlob: * within a segment, ** across segments, a trailing / or /**

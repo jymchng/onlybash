@@ -1216,8 +1216,7 @@ not see:
 * files named in an option (`--file=…`), or by a program not in the table: `python3
   read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
   `patch`;
-* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
-* the place a link leads to, when only the rule goes through the link.
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`.
 
 What a command must never reach belongs in the [command
 sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and

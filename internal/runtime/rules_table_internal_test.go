@@ -92,7 +92,7 @@ var ruleTable = []ruleCase{
 	{"ask", "Read(./.env)", "view_image", "alias", true, true},
 	{"deny", "Read(./secrets/**)", "view_image", "linkdir/key", true, true},
 	{"deny", "Edit(./secrets/**)", "write", "linkdir/new", true, true},
-	{"deny", "Read(./linkdir/**)", "view_image", "secrets/key", true, false}, // a rule written through a link
+	{"deny", "Read(./linkdir/**)", "view_image", "secrets/key", true, true}, // a rule written through a link
 	{"allow", "Edit(./alias)", "edit", "alias", false, false},
 
 	// Read and Edit, for bash.
