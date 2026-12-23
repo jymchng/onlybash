@@ -1237,7 +1237,8 @@ Auto mode refuses a command that its fixed rules find risky, and tells you
 * **After the turn**: when the agent stops without the command, a note above the
   prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
 * **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
-  After three in a row you have two minutes; ↑ or ↓ stops the clock. Without an
+  After three in a row you have two minutes; ↑ or ↓ stops the clock, and so does a draft
+  in the prompt line or an open panel. Without an
   answer the command is blocked and the agent goes on.
 
 Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there

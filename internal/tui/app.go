@@ -578,7 +578,9 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 			updated.scroll = max(1, min(updated.scroll+grew, updated.maxScroll()))
 		}
 	}
-	updated.settleQuestion()
+	if hold := updated.settleQuestion(); hold != nil {
+		cmd = tea.Batch(cmd, hold)
+	}
 	updated.reclaimPosted()
 	if updated.canDrainQueue() {
 		queuedCmd := updated.dispatchQueued()
@@ -661,44 +663,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay != nil {
 			return m, m.handleHubKey(msg)
 		}
-		if m.picker != nil {
-			return m, m.handlePickerKey(msg)
+		if p, ok := m.openPanel(); ok {
+			next := m // p.key takes a pointer: only this copy goes to the heap
+			cmd := p.key(&next, msg)
+			return next, cmd
 		}
-		if m.autocompact != nil {
-			return m, m.handleAutocompactKey(msg)
-		}
+		// A question comes after whatever else takes the keys (question_wait.go).
 		if m.question != nil && !m.questionWaits() {
 			return m, m.questionKey(msg)
-		}
-		if m.memoryPanel != nil {
-			return m, m.handleMemoryKey(msg)
-		}
-		if m.pluginPanel != nil {
-			return m, m.handlePluginKey(msg)
-		}
-		if m.skillsPanel != nil {
-			return m, m.handleSkillsKey(msg)
-		}
-		if m.bg != nil {
-			return m, m.handleBackgroundKey(msg)
-		}
-		if m.info != nil {
-			return m, m.handleInfoKey(msg)
-		}
-		if m.mcpPanel != nil {
-			return m, m.handleMCPKey(msg)
-		}
-		if m.hooksPanel != nil {
-			return m, m.handleHooksKey(msg)
-		}
-		if m.permPanel != nil {
-			return m, m.handlePermissionsKey(msg)
-		}
-		if m.rewindPanel != nil {
-			return m, m.handleRewindKey(msg)
-		}
-		if m.resumePanel != nil {
-			return m, m.updateResumePicker(msg)
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -759,7 +731,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "ctrl+c":
-			if m.questionWaits() {
+			if m.question != nil && m.hasDraft() {
 				m.clearDraft() // the turn goes on: the question can be answered now
 				return m, nil
 			}
@@ -1835,9 +1807,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
-	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil && !m.questionWaits() ||
-		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
-		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil || m.resumePanel != nil {
+	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
@@ -2462,6 +2432,9 @@ func (m model) View() string {
 func (m model) layout() (string, []footerSpan) {
 	width := m.contentWidth()
 	if m.overlay != nil {
+		if note := m.questionBehind(); note != "" {
+			return m.renderAgentHub(width, m.height-2) + "\n" + note, nil
+		}
 		return m.renderAgentHub(width, m.height-1), nil
 	}
 	var bottom strings.Builder
@@ -2480,43 +2453,15 @@ func (m model) layout() (string, []footerSpan) {
 		}
 	}
 	var spans []footerSpan
-	if m.picker != nil {
-		// The /model sheet takes the prompt box's place.
-		bottom.WriteString(m.renderModelPicker(width, m.height))
-	} else if m.autocompact != nil {
-		// So does the /autocompact slider.
-		bottom.WriteString(m.renderAutocompactSheet(width))
+	if p, ok := m.openPanel(); ok {
+		// It takes the prompt box's place.
+		bottom.WriteString(p.view(m, width))
+		if note := m.questionBehind(); note != "" {
+			bottom.WriteString(note + "\n")
+		}
 	} else if m.question != nil && !m.questionWaits() {
-		// And the agent's questions.
+		// So do the agent's questions.
 		bottom.WriteString(m.renderQuestionSheet(width))
-	} else if m.memoryPanel != nil {
-		bottom.WriteString(m.renderMemorySheet(width))
-	} else if m.pluginPanel != nil {
-		bottom.WriteString(m.renderPluginSheet(width))
-	} else if m.skillsPanel != nil {
-		// And the /skills panel.
-		bottom.WriteString(m.renderSkillsSheet(width))
-	} else if m.bg != nil {
-		// And the Background dialog.
-		bottom.WriteString(m.renderBackgroundSheet(width))
-	} else if m.info != nil {
-		// And the Settings / Goal sheet.
-		bottom.WriteString(m.renderInfoSheet(width))
-	} else if m.mcpPanel != nil {
-		// And the /mcp panel.
-		bottom.WriteString(m.renderMCPSheet(width))
-	} else if m.hooksPanel != nil {
-		// And the /hooks panel.
-		bottom.WriteString(m.renderHooksSheet(width))
-	} else if m.permPanel != nil {
-		// And the /permissions dialog.
-		bottom.WriteString(m.renderPermissionsSheet(width))
-	} else if m.rewindPanel != nil {
-		// And the /rewind preview.
-		bottom.WriteString(m.renderRewindSheet(width))
-	} else if m.resumePanel != nil {
-		// And the /resume picker.
-		bottom.WriteString(m.styles.dim.Render(strings.Repeat("▔", width)) + "\n" + m.resumePanel.View(width, m.height))
 	} else {
 		sheet := ""
 		if m.question != nil {
@@ -2807,7 +2752,11 @@ func (m model) bodyView(avail int, _ string) string {
 		// Replace the last visible line in place rather than copying the
 		// whole transcript slice.
 		below := len(lines) - end
-		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines")))
+		how := "PgDn or scroll down"
+		if _, open := m.openPanel(); open {
+			how = "scroll down" // the panel has the keys
+		}
+		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · %s to follow", below, plural1(below, "line", "lines"), how))
 		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
 	} else {
 		visible = strings.Join(shown, "\n")
