@@ -60,10 +60,43 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* `--bare` reads no permission rules from any settings file, so only a file that
+  may ask for the [command sandbox](#command-sandbox) stops it. With
+  `--setting-sources`, the files left out do not count, managed settings always do.
 
 ### What a committed file may set
 
@@ -1066,6 +1099,16 @@ executor writes and reaches (PRD-060). It is off by default.
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
   created empty when missing, because a missing path cannot be protected.
+* **`allowWrite` and Git.** If an entry is a repository, its `.git`, a bare
+  repository or a path inside one, that repository's hooks and config stay
+  read-only, and so do `modules` (its submodules' Git folders) and the
+  `commondir` and `gitdir` of its linked worktrees. The same goes for
+  repositories in the entry's direct subfolders; deeper ones are **not** looked
+  for, so name them. To commit in a submodule, name its folder
+  (`<repo>/.git/modules/<name>`). An entry for hooks or config itself has no
+  effect. With `protectGit: "all"` these Git folders are read-only as a whole.
+  Commands can still create `commondir` and `rebase-merge` there: see
+  [SECURITY.md](../SECURITY.md#known-limitations).
 * **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
   on. Off means none at all, including localhost. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
@@ -1089,7 +1132,8 @@ executor writes and reaches (PRD-060). It is off by default.
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
 add` and `git commit`; a workspace that is a subfolder of a repository cannot
-commit; symbolic links inside a writable folder cannot be used as rule paths.
+commit (start OnlyBash at the repository's root instead; allowing its `.git` works
+too, with the risk above); symbolic links inside a writable folder cannot be used as rule paths.
 
 ```sh
 onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
@@ -1135,7 +1179,9 @@ ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with 
 
 A command that fails in the sandbox tells the agent so:
 `"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
-`likely_denied` is a guess from the error text.
+`likely_denied` is a guess from the error text. When it is true and the workspace
+is a subfolder of a repository whose `.git` is read-only, `git` says so and where
+to start OnlyBash instead.
 
 ## Claude Code parity
 
