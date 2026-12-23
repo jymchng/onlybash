@@ -58,3 +58,13 @@ the command, not the target. A target that starts with `~` or contains a glob ch
 paths are listed on the permission modes page; settings rules do not pre-approve them. OnlyBash differs (card
 #194): `~/x` is looked up like any path, a rule for exactly the line or a bare `Bash` covers the target, and input
 redirections (`< file`) are checked against deny and ask rules only.
+
+`acceptEdits` ([permission modes](https://code.claude.com/docs/en/permission-modes.md), read 2026-12-23): it
+"auto-approves common filesystem Bash commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, and `sed`", with
+`LANG=C`, `NO_COLOR=1`, `timeout`, `nice` or `nohup` in front too, except `touch`, "only to paths inside your working
+directory or `additionalDirectories`". Still asked: other paths, protected paths, `touch` with an option, a glob or a
+prefix, and "all other Bash commands except the built-in read-only set", so `tee` too. A redirection after a
+read-only command "adds a check on the target". In auto mode file edits in the working directory are approved,
+"except writes to protected paths"; the classifier judges the rest. OnlyBash has no classifier and blocks a write
+outside the project or to a protected file (card #232); it reads files outside freely, except the source of `cp` in
+`acceptEdits`.

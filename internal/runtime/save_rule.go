@@ -51,7 +51,7 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 	rule := ""
 	switch class {
 	case permExec:
-		if commandSensitive(detail, networkAllowed(cfg), cfg.Workspace) {
+		if commandSensitive(cfg, detail, networkAllowed(cfg), cfg.Workspace) {
 			return ""
 		}
 		rule = commandRule(detail)

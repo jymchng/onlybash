@@ -1286,11 +1286,34 @@ beforehand:
 * the whole line without `*`: `Bash(go test > ~/x.log)`;
 * `Bash` alone allows every command with every file.
 
-Auto mode judges such a line as if there were no rule. Bypass mode, a
+Auto mode judges such a line [as if there were no rule](#files-that-auto-and-acceptedits-let-a-command-write). Bypass mode, a
 `PreToolUse` hook that allows the call, and `sandbox.autoAllow`, where the
 sandbox limits the files, work as before. Files a program writes by itself
 (`go test -coverprofile=FILE`, `cp`, a script) are not checked: that is what the
 [command sandbox](#command-sandbox) is for.
+
+### Files that `auto` and `acceptEdits` let a command write
+
+| The command writes | `acceptEdits` | `auto` |
+| --- | --- | --- |
+| a file of the project or an additional folder | runs, for the commands below | runs |
+| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [blocked](#what-auto-mode-blocks) |
+| a protected file (`.git/config`, `.envrc`, as above) | asks | blocked |
+| a redirection to a name not known beforehand (`> "$LOG"`) | asks | blocked |
+| the same as an argument (`cp a "$DIR"`) | asks | runs |
+
+As in Claude Code, `acceptEdits` runs without a question: commands that only read, also with
+a redirection or a here-document (`echo x > notes.txt`, `cat > a.go <<'EOF'`), and
+`mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` and `sed -i` on files of the project. It asks
+about any other program, `tee`, scripts for `sed` that do more than `s/…/…/`, `d` and `p`,
+options it does not know, loops and `$(…)`. An `Edit(path)` allow rule opens a file elsewhere in both
+modes, not a protected one.
+
+Seen are redirections, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `sed -i` and the others in
+the [table below](#what-path-rules-see-in-a-command), and `sort -o`, `git … --output`. Not seen are the
+files a program or a script writes by itself, `sed` scripts with `w`, and what is inside
+a folder that is copied or removed. For that there is the [command
+sandbox](#command-sandbox); with `sandbox.autoAllow` it takes the place of this check.
 
 ### What path rules see in a command
 
