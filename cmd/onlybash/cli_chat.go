@@ -402,7 +402,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if d, ok := config.UntrustedSettings(ws); ok {
-			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			say(stderr, "⚠ %s\n", d)
 			if !printResult {
 				warning = strings.TrimPrefix(warning+"\n\n⚠ "+d.String(), "\n\n⚠ ")
 			}
@@ -662,7 +662,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
 			switch {
 			case printResult || background:
-				fmt.Fprintln(stderr, "⚠ "+l)
+				say(stderr, "⚠ %s\n", l)
 			case warning != "":
 				warning += "\n\n⚠ " + l
 			default:

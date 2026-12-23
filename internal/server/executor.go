@@ -609,7 +609,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.flushEvents(task.ID)
 		_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 		e.recordEvent(ctx, task, session, core.Event{
-			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": time.Since(started).Milliseconds()},
+			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": max(0, time.Since(started).Milliseconds())},
 		})
 		e.notifySpawner(ctx, task, session, "cancelled", "")
 		e.replyFabric(ctx, task, session, "cancelled", "cancelled")

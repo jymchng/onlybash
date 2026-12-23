@@ -3057,11 +3057,15 @@ func runPlain(ctx context.Context, opts Options) error {
 		return runStreamInput(ctx, opts, in)
 	}
 	out := termtext.Terminal(opts.Out)
+	width := 80
+	if w := termtext.Width(out); w > 0 {
+		width = min(width, w)
+	}
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
-		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
+		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, width))
 		if opts.Warning != "" {
-			fmt.Fprintln(out, "⚠ "+opts.Warning)
+			fmt.Fprintln(out, termtext.Fold(out, "⚠ "+opts.Warning))
 		}
 		if text == "" {
 			var err error
@@ -3154,7 +3158,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, res.Output)
+				_, err = fmt.Fprintln(out, termtext.Fold(out, res.Output))
 				return err
 			}
 			var tokens int64
@@ -3178,7 +3182,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, 80)+
+					RenderAssistant(opts, output, width)+
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":

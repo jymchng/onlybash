@@ -151,7 +151,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		pid := cmd.Process.Pid
 		l.track(pid)
 		_ = cmd.Process.Release()
-		return &ExecResult{PID: pid, Duration: time.Since(started)}, nil
+		return &ExecResult{PID: pid, Duration: max(0, time.Since(started))}, nil
 	}
 
 	var confineErr error
@@ -167,7 +167,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	} else if g != nil {
 		confineErr = g.startFailed(err)
 	}
-	duration := time.Since(started)
+	duration := max(0, time.Since(started)) // a virtual machine's clock can step back
 	result := &ExecResult{
 		Stdout:    stdout.String(),
 		Stderr:    stderr.String(),

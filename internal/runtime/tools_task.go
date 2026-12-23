@@ -260,6 +260,18 @@ func (e *EngineImpl) now(cfg *Config) time.Time {
 	return time.Now().UTC()
 }
 
+// stopwatch measures from now on. The times of now() have no monotonic
+// reading (UTC drops it), so their difference is wrong, even below 0, when
+// the computer's clock is set in between, as a virtual machine's often is.
+func (e *EngineImpl) stopwatch(cfg *Config) func() time.Duration {
+	if cfg != nil && cfg.Clock != nil {
+		start := cfg.Clock()
+		return func() time.Duration { return max(0, cfg.Clock().Sub(start)) }
+	}
+	start := time.Now()
+	return func() time.Duration { return max(0, time.Since(start)) }
+}
+
 // transcriptRef returns a file:// URI for the transcript.
 func transcriptRef(path string) string {
 	if path == "" {

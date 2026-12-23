@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -203,6 +204,28 @@ func File(w io.Writer) (*os.File, bool) {
 	}
 	f, ok := w.(*os.File)
 	return f, ok
+}
+
+// Width is the width of the terminal under w, 0 when there is none.
+func Width(w io.Writer) int {
+	if f, ok := File(w); ok {
+		if width, _, err := term.GetSize(f.Fd()); err == nil {
+			return max(0, width)
+		}
+	}
+	return 0
+}
+
+// Fold breaks text between words for the terminal under w, which would break
+// it anywhere. For a file or a pipe the text stays as it is, and so does a
+// word longer than the terminal is wide, such as an address to copy.
+func Fold(w io.Writer, text string) string { return foldTo(text, Width(w)) }
+
+func foldTo(text string, width int) string {
+	if width <= 0 {
+		return text
+	}
+	return ansi.Wordwrap(text, width, "")
 }
 
 func (t *Writer) Write(p []byte) (int, error) {

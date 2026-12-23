@@ -1338,6 +1338,7 @@ func containsID(ids []string, id, extra string) bool {
 
 // flowDuration is "42m", "1h 5m" or "12s".
 func flowDuration(d time.Duration) string {
+	d = max(0, d)
 	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))
