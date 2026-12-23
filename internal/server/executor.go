@@ -304,6 +304,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
 		slog.Warn(d.String(), "task_id", task.ID)
 	}
+	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -321,7 +322,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
 		CompactKeepTokens: config.CompactKeepTokens(),
-		NoWeb:             !config.WebToolsEnabled(),
+		NoWeb:             !on.WebTools,
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		PromptCache:       promptCachePolicy(),
 		Prompt:            task.Input,
@@ -331,7 +332,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
-		Spawner:           e.spawnerFor(task, session),
+		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
@@ -435,8 +436,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 // spawnerFor gives a run spawn_session and session_status when the daemon
 // allows them (nil otherwise, so neither tool is offered).
-func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
-	if !e.srv.spawnEnabled() || task.Metadata[agentDefinitionKey] != "" {
+func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.Switches) runtime.SessionSpawner {
+	if !e.srv.spawnEnabled(on) || task.Metadata[agentDefinitionKey] != "" {
 		// A spawned session runs with its own permissions, so it would be a
 		// way around an agent file's restrictions.
 		return nil
@@ -1128,6 +1129,12 @@ func ruleSources(task *core.Task) []string {
 		return []string{"none"}
 	}
 	return settingSources(task)
+}
+
+// taskSwitches reads the switches for a task, from the settings files its
+// permission rules come from (see config.ReadSwitches).
+func taskSwitches(task *core.Task) (config.Switches, error) {
+	return config.ReadSwitches(settingsDir(task), ruleSources(task))
 }
 
 // reportSwitches says once in a session that the switches are off because a
