@@ -10,7 +10,8 @@ import (
 func TestPermissionsShowsDeadRules(t *testing.T) {
 	permEnv(t, `{"permissions":{"ask":["webfetch"],"deny":["Bash(rm *)"]}}`, `{"permissions":{"deny":["Bahs"],"allow":["Raed"]}}`)
 	m := permModel(t)
-	view := func() string { return strings.Join(strings.Fields(stripANSI(m.renderPermissionsSheet(110))), " ") }
+	// Wide, so that a long temporary folder does not break the lines.
+	view := func() string { return strings.Join(strings.Fields(stripANSI(m.renderPermissionsSheet(400))), " ") }
 	if v := view(); strings.Contains(v, "⚠") {
 		t.Errorf("allow tab: %s", v)
 	}
