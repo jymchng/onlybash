@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -59,6 +60,20 @@ func (m *provenance) endBurst() {
 		m.notePaste(m.burst)
 	}
 	m.burst = ""
+}
+
+// readClipboard is the text ctrl+v pastes.
+var readClipboard = clipboard.ReadAll
+
+// clipboardTextMsg is that text on its way to the prompt.
+type clipboardTextMsg string
+
+func pasteClipboard() tea.Msg {
+	text, err := readClipboard()
+	if err != nil {
+		return nil
+	}
+	return clipboardTextMsg(text)
 }
 
 // notePaste remembers text that came into the prompt without being typed. A
