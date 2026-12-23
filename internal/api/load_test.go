@@ -152,7 +152,6 @@ func TestStreamEndsWithTheLastEvent(t *testing.T) {
 	}
 }
 
-
 // Many clients at once lose nothing. CI runs this with the race detector.
 func TestManyClientsAtOnce(t *testing.T) {
 	t.Parallel()
