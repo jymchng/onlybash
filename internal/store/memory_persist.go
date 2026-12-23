@@ -129,7 +129,11 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 	if err := m.hydrateSessionLogs(); err != nil {
 		return m, err
 	}
-	return m, errors.Join(openErr, m.openSpending())
+	err := m.openSpending() // may add up the events of finished runs
+	m.mu.Lock()
+	m.unloadFinishedLocked()
+	m.mu.Unlock()
+	return m, errors.Join(openErr, err)
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs
@@ -202,7 +206,6 @@ func (m *Memory) hydrateSessionLogs() error {
 	// their sequences were read.
 	m.events = slices.DeleteFunc(m.events, isOutputEvent)
 	m.rebuildIndexesLocked()
-	m.unloadFinishedLocked()
 	m.saved = "" // the snapshot no longer carries events: write it back
 	return nil
 }
