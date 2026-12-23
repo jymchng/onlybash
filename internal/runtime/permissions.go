@@ -43,6 +43,8 @@ type Modes struct {
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	override map[string]bool
+	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	held     map[string]bool       // questions whose time limit was lifted
 }
 
 // NewModes returns an empty registry.
@@ -196,6 +198,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	if r != nil {
 		r.refused = true
 	}
+	e.endRefusedTurn(cfg, r)
 	return r
 }
 
@@ -266,9 +269,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	}
 	if sensitive && policy != core.ApprovalNever {
-		r := errorResult("Auto mode blocked this action because it could be destructive or reach outside the project: %s. Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can run it themselves or switch modes (shift+tab).", detail)
-		return &r
+		return e.autoBlocked(ctx, cfg, class, tool, detail)
 	}
+	cfg.Modes.autoRan(cfg, class, detail)
 	return nil
 }
 
@@ -661,7 +664,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 // promptToolName is the MCP tool that answers permission prompts
 // (--permission-prompt-tool), or "".
 func promptToolName(cfg *Config) string {
-	if cfg.Task == nil {
+	if cfg.Task == nil || cfg.NoPrompts {
 		return ""
 	}
 	return strings.TrimSpace(cfg.Task.Metadata["permission_prompt_tool"])

@@ -1064,7 +1064,8 @@ The `permissions` block is Claude Code's:
     "deny":  ["Read(./.env)", "Read(./secrets/**)", "Edit(.github/**)", "Bash(rm -rf *)"],
     "additionalDirectories": ["~/notes"],
     "disableBypassPermissionsMode": "disable",
-    "disableAutoMode": "disable"
+    "disableAutoMode": "disable",
+    "denyInsteadOfPrompting": false
   }
 }
 ```
@@ -1117,8 +1118,34 @@ The `permissions` block is Claude Code's:
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual. Put them in managed
   settings to enforce them.
+* **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
+  answer, and the turn goes on; the agent also has no `ask_user_question` and
+  no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
+  your user settings and in managed settings, not in a project's files.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+### What auto mode blocks
+
+Auto mode refuses a command that its fixed rules find risky, and tells you
+(`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
+
+* **`/permissions`, Recently blocked**: select the command and read it, then
+  `r` lets the agent retry it, Enter approves it for later (or takes the
+  approval back), Esc applies and Ctrl+C twice discards. It runs once, exactly as
+  shown; no rule is saved.
+* **After the turn**: when the agent stops without the command, a note above the
+  prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
+* **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
+  After three in a row you have two minutes; ↑ or ↓ stops the clock. Without an
+  answer the command is blocked and the agent goes on.
+
+Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there
+the refusal stays, unless a `PermissionRequest` hook or
+`--permission-prompt-tool` allows the command past those counts. What a deny
+rule refuses is never offered, nor is a dangerous removal (below): it always
+has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
+approvals. To let a command through from now on, add an allow rule.
 
 ### Dangerous removals
 
@@ -1321,7 +1348,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | Claude Code key | In OnlyBash |
 | --- | --- |
 | `model`, `env`, `apiKeyHelper`, `availableModels` | the same |
-| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`) | the same (above) |
+| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
