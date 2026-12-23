@@ -132,7 +132,7 @@ func TestStreamFollowsTheConversation(t *testing.T) {
 	if m = next.(model); m.notes != now {
 		t.Fatal("the new stream was dropped")
 	}
-	m.sessionID = "" // /clear
+	m.sessionID = "" // /rewind to the first prompt
 	open(m.followShown())
 	want(" ")
 	m.notes.Close()
