@@ -173,19 +173,19 @@ func TestViewImageIsRead(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name          string
-		rules         runtime.PermissionRules
+		rules         *runtime.PermissionRules
 		meta          map[string]string
 		offered, sees bool
 	}{
 		{name: "no rules", offered: true, sees: true},
-		{name: "deny Read", rules: runtime.PermissionRules{Deny: []string{"Read"}}},
-		{name: "deny read, as an agent file writes it", rules: runtime.PermissionRules{Deny: []string{"read"}}},
-		{name: "deny view_image", rules: runtime.PermissionRules{Deny: []string{"view_image"}}},
-		{name: "deny Read(*.png)", rules: runtime.PermissionRules{Deny: []string{"Read(*.png)"}}, offered: true},
-		{name: "deny view_image(*.png)", rules: runtime.PermissionRules{Deny: []string{"view_image(*.png)"}}, offered: true},
-		{name: "deny another path", rules: runtime.PermissionRules{Deny: []string{"Read(*.jpg)"}}, offered: true, sees: true},
-		{name: "deny Edit", rules: runtime.PermissionRules{Deny: []string{"Edit(*.png)"}}, offered: true, sees: true},
-		{name: "ask, with nobody there", rules: runtime.PermissionRules{Ask: []string{"Read(*.png)"}}, offered: true},
+		{name: "deny Read", rules: &runtime.PermissionRules{Deny: []string{"Read"}}},
+		{name: "deny read, as an agent file writes it", rules: &runtime.PermissionRules{Deny: []string{"read"}}},
+		{name: "deny view_image", rules: &runtime.PermissionRules{Deny: []string{"view_image"}}},
+		{name: "deny Read(*.png)", rules: &runtime.PermissionRules{Deny: []string{"Read(*.png)"}}, offered: true},
+		{name: "deny view_image(*.png)", rules: &runtime.PermissionRules{Deny: []string{"view_image(*.png)"}}, offered: true},
+		{name: "deny another path", rules: &runtime.PermissionRules{Deny: []string{"Read(*.jpg)"}}, offered: true, sees: true},
+		{name: "deny Edit", rules: &runtime.PermissionRules{Deny: []string{"Edit(*.png)"}}, offered: true, sees: true},
+		{name: "ask, with nobody there", rules: &runtime.PermissionRules{Ask: []string{"Read(*.png)"}}, offered: true},
 		{name: "--tools Read", meta: map[string]string{"tools": "Read"}, offered: true, sees: true},
 		{name: "--tools view_image", meta: map[string]string{"tools": "view_image"}, offered: true, sees: true},
 		{name: "--tools Bash", meta: map[string]string{"tools": "Bash"}},
@@ -196,7 +196,7 @@ func TestViewImageIsRead(t *testing.T) {
 			t.Parallel()
 			run := newTestRun(t, toolTurn(call("c1", "view_image", map[string]any{"path": "a.png"})), textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}))
 			run.engine = runtime.NewEngine(runtime.Options{})
-			run.cfg.Rules, run.cfg.Task.Metadata = &c.rules, c.meta
+			run.cfg.Rules, run.cfg.Task.Metadata = c.rules, c.meta
 			writePNG(t, filepath.Join(run.workdir, "a.png"), 9, 9)
 			if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
 				t.Fatal(err)
