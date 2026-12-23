@@ -17,6 +17,7 @@ loopback. Keys were fake. "Before" is v0.8.154 with card #163 merged.
 | First start, nothing set up | `create ephemeral agent: invalid_request: model is required … (status 400)` | `No model provider is set up. Sign in with ChatGPT: onlybash auth login codex · or store an API key: …`; no daemon starts |
 | `auth login openai`, then `onlybash` | the same "model is required": `anthropic` stayed the provider | it starts: the only provider with a credential is used |
 | Several providers have a key variable | the same | `Several providers have a key (…). Choose one: onlybash config set provider NAME` |
+| `auth login`, the key pasted at once | shown on the screen when it arrived before the echo was off; always shown on Windows | never shown |
 | `auth login` with a misspelt name | stored, never used | refused, with `Did you mean: …` |
 | The key is stored while the daemon runs | 401 until a restart nobody mentioned | used by the next turn |
 | The variable is set after the daemon started | 401, no hint | `… got no API key (HTTP 401) … run from that shell: onlybash restart`; doctor says the running daemon lacks it |
