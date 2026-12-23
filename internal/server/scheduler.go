@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -339,10 +338,14 @@ func (a *attempt) startNew(ctx context.Context) error {
 		return err
 	}
 	s, mode := a.s, a.s.PermissionMode
-	if d, _ := core.ParsePermissionMode(config.TaskPermissions(s.ProjectDir, nil).DefaultMode); mode == "" && d == core.PermBypass {
+	perms, err := taskPermissionSettings(&core.Task{Metadata: map[string]string{ProjectDirKey: s.ProjectDir}})
+	if err != nil {
+		return err
+	}
+	if d, _ := core.ParsePermissionMode(perms.DefaultMode); mode == "" && d == core.PermBypass {
 		mode = core.PermAuto // bypassPermissions has to be named by the schedule itself
 	}
-	_, err := (&spawner{exec: a.h.srv.executor}).spawnHere(ctx,
+	_, err = (&spawner{exec: a.h.srv.executor}).spawnHere(ctx,
 		runtime.SpawnRequest{Prompt: a.prompt(), Name: s.Name, Model: s.Model, Effort: s.Effort, PermissionMode: string(mode), Isolation: s.Isolation},
 		spawnHow{dir: s.ProjectDir, meta: a.meta(), taskID: a.run.TaskID, sessionID: a.run.SessionID, edit: a.limit})
 	return err
