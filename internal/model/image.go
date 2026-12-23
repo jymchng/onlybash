@@ -2,9 +2,10 @@ package model
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"sync"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Image is a picture sent with a tool result (PRD-073). Data is base64. It is
@@ -127,7 +128,7 @@ func JoinLine(content, line string) string {
 }
 
 // base64Run is a stretch of text no message has, but an echoed image does.
-var base64Run = regexp.MustCompile(`[A-Za-z0-9+/=]{200,}`)
+var base64Run = lazyregexp.New(`[A-Za-z0-9+/=]{200,}`)
 
 // withoutData cuts file data out of a provider's error text: some servers
 // repeat the request they refuse.

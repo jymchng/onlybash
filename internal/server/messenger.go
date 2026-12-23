@@ -403,7 +403,7 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	if err := e.srv.turns.create(ctx, t, how.admit); err != nil {
 		return "", err
 	}
-	if err := e.Run(context.WithoutCancel(ctx), t.ID); err != nil {
+	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
 		return "", err
 	}
 	return t.ID, nil

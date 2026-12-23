@@ -117,7 +117,7 @@ dependency.
 | 2 | [073](073-images-the-model-can-see.md) Images the model can see | High: a screenshot of a broken page, a design, a chart, a test's screenshot | M | Medium: three wire formats, models without vision, tokens | No new tool: `read` learns it |
 | 3 | [074](074-keep-an-approval-for-the-project.md) Keep an approval for the project | Medium: only modes that ask (manual, accept edits, ask rules) are affected, but there it repeats every session | S | Medium: a rule that is too wide lasts | Uses the rules and file that exist |
 | 4 | Ask about what auto mode blocked | Medium to high: auto is the default mode | S | Medium: it brings prompts to a mode chosen to have none | Needs the owner's yes, so no PRD yet |
-| 5 | Find a conversation by what was said, in `--resume` and `/resume` | Medium: grows with use | S to M | Low; reading many transcripts must stay fast | No index: scan the files |
+| 5 | Find a conversation by what was said, in `--resume` and `/resume` | Medium: grows with use | S to M | Low; reading many transcripts must stay fast | No index: scan the files ([077](077-find-a-conversation-by-what-was-said.md)) |
 | 6 | Spending per day and project (`onlybash usage`) | Medium: only for people who pay per token | S to M | Low; models without a price must say "unknown" | Reads what is stored |
 
 ### Rejected, or left to the owner

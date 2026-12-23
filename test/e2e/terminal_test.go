@@ -1,0 +1,207 @@
+//go:build e2e && linux
+
+package e2e
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// These tests see what a person sees: the real program, in tmux, with a
+// stand-in model. docs/BRANCHING.md says how to run them and add one.
+
+const ready = "← for agents" // in the footer once the prompt takes keys
+
+// The first start in a folder that needs the person's trust: a git
+// repository, or a folder with settings of its own. The question comes before
+// the TUI, so the terminal would break its lines anywhere.
+func TestTerminalFirstStart(t *testing.T) {
+	for _, width := range []int{100, 60} {
+		for _, git := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%d,git=%v", width, git), func(t *testing.T) {
+				t.Parallel()
+				w := newWalk(t)
+				asked := []string{"so its settings may not be yours.", `apiKeyHelper = "print-key"`,
+					"Yes uses these settings, no ignores them. Do you trust this folder? [y/n]"}
+				if git {
+					w.write(filepath.Join(w.project, ".git", "HEAD"), "ref: refs/heads/main\n")
+					w.mkdir(filepath.Join(w.project, ".git", "objects"))
+					w.mkdir(filepath.Join(w.project, ".git", "refs"))
+					asked = []string{"is a git repository you have not trusted yet.",
+						"OnlyBash works with its files and runs git there. A repository's own git configuration can start programs.",
+						"Yes works here and does not ask again, no starts nothing. Do you trust this folder? [y/n]"}
+				} else {
+					w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"apiKeyHelper":"print-key"}`)
+				}
+				p := w.open(width)
+				p.wait("[y/n]")
+				p.learn(strings.Join(asked, " "))
+				p.wholeWords()
+				p.wait(asked...)
+				p.keys("y", "Enter")
+				p.wait(ready)
+				p.wholeWords()
+				p.say("/exit ") // the space closes the slash menu, where Enter only completes
+				p.wait("[exit 0]")
+
+				p = w.open(width) // the answer is kept
+				p.wait(ready)
+				if s := p.settled(); strings.Contains(s, "trust") {
+					p.fail("the question came again", s)
+				}
+			})
+		}
+	}
+}
+
+// A turn at 100 columns, the window at 60 and back: the same screen as before.
+// And a turn at 60 columns.
+func TestTerminalResize(t *testing.T) {
+	t.Parallel()
+	p := newWalk(t).open(100)
+	p.learn(prose)
+	p.wait(ready)
+	p.say("tell a story")
+	p.wait(prose, "120 tokens", ready)
+	p.wholeWords()
+	before := p.settled()
+
+	p.resize(60, ready)
+	p.waitGone("██╔═══██╗") // the wide header: the new size is drawn
+	p.wholeWords()
+	p.resize(100, prose, ready)
+	if after := p.settled(); after != before {
+		p.fail("after 100, 60 and 100 columns the screen is not what it was:\n"+before, after)
+	}
+
+	p.resize(60, ready)
+	p.say("tell a story")
+	p.wait(prose, ready)
+	p.wholeWords()
+}
+
+// What is on the screen already wraps again in a narrower window.
+func TestTerminalRewrap(t *testing.T) {
+	t.Skip("lines drawn at 100 columns are cut at 60: card #252 mends that and takes this line out")
+	p := newWalk(t).open(100)
+	p.learn(prose)
+	p.wait(ready)
+	p.say("tell a story")
+	p.wait(prose, ready)
+	for _, width := range []int{60, 100, 60} {
+		p.resize(width, prose, ready)
+		p.wholeWords()
+	}
+}
+
+// In manual mode a command waits for the answer to its question.
+func TestTerminalCommandQuestion(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	made := filepath.Join(w.project, "made.txt")
+	p := w.open(100, "--permission-mode", "manual")
+	p.wait("manual mode on", ready)
+	p.say("run: touch made.txt")
+	p.wait("Do you want to proceed?")
+	if _, err := os.Stat(made); err == nil {
+		t.Fatal("the command ran before it was allowed")
+	}
+	const second = "2. Yes, and don't ask again for `touch` commands this session" // longer than 60 columns
+	p.learn(second)
+	for _, width := range []int{100, 60, 100} {
+		p.resize(width, second, "3. No, and tell OnlyBash what to do differently (esc)")
+		p.wholeWords()
+	}
+	p.keys("Enter") // the first choice is yes
+	p.wait("The command is done.", ready)
+	if _, err := os.Stat(made); err != nil {
+		t.Fatalf("the command was allowed and did not run: %v", err)
+	}
+}
+
+func TestTerminalScroll(t *testing.T) {
+	t.Parallel()
+	p := newWalk(t).open(100)
+	p.wait(ready)
+	p.say("count to 80")
+	p.wait("This is line 80.", ready)
+	p.waitGone("This is line 40.")
+	p.keys("PageUp")
+	p.wait("This is line 40.", "more lines below")
+	p.waitGone("This is line 80.")
+	p.wholeWords()
+	p.keys("PageDown")
+	p.wait("This is line 80.")
+	p.waitGone("more lines below")
+}
+
+// Two terminals in one conversation: the second shows what was said in the
+// first, and both keep working.
+func TestTerminalTwoInOneConversation(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	one := w.open(100)
+	one.wait(ready)
+	one.say("hello from one")
+	one.wait("You said: hello from one", ready)
+	two := w.open(60, "--continue")
+	two.wait("You said: hello from one", ready)
+	two.say("hello from two")
+	two.wait("You said: hello from two", ready)
+	two.wholeWords()
+	one.say("one again")
+	one.wait("You said: one again", ready)
+	one.wholeWords()
+}
+
+func TestTerminalResume(t *testing.T) {
+	t.Parallel()
+	w := newWalk(t)
+	p := w.open(100)
+	p.wait(ready)
+	p.say("about apples")
+	p.wait("You said: about apples", ready)
+	p.say("/exit ")
+	p.wait("[exit 0]")
+
+	p = w.open(100)
+	p.wait(ready)
+	p.say("about bananas")
+	p.wait("You said: about bananas", ready)
+	p.say("/resume ")
+	p.wait("about apples")
+	p.wholeWords()
+	p.keys("Escape")
+	p.say("/resume about apples")
+	p.wait("You said: about apples", ready)
+	p.waitGone("You said: about bananas")
+}
+
+// -p writes the answer as the model gave it: the terminal breaks its lines,
+// so that copying them gives the text without line ends, and OnlyBash adds none.
+func TestTerminalPrint(t *testing.T) {
+	t.Parallel()
+	p := newWalk(t).open(60, "-p", "tell a story")
+	p.wait("[exit 0]")
+	if got, want := p.unbroken(), prose+"\n[exit 0]"; got != want {
+		p.fail(fmt.Sprintf("-p wrote %q, want %q", got, want), p.screen())
+	}
+}
+
+func TestBrokenWords(t *testing.T) {
+	words := map[string]bool{"may": true, "not": true, "be": true, "yours.": true, "the": true, "me": true, "theme": true}
+	for screen, want := range map[string]string{
+		"may not be you\nrs.":         "you|rs.",
+		"may not be\n  yours.":        "",
+		"may not be the\nme":          "", // two words, whatever they spell
+		"may not be yo\n\nurs.":       "",
+		"  ⎿ may not be your  \n  s.": "your|s.",
+	} {
+		if got := strings.Join(brokenWords(screen, words), " "); got != want {
+			t.Errorf("%q: got %q, want %q", screen, got, want)
+		}
+	}
+}
