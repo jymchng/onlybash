@@ -251,7 +251,10 @@ func measure(steps []step, note string) {
 	all := make([][]result, len(steps))
 	for range *rounds {
 		for i, st := range steps {
-			all[i] = append(all[i], once(st.op, st.n, st.t))
+			start := time.Now()
+			r := once(st.op, st.n, st.t)
+			all[i] = append(all[i], r)
+			fmt.Fprintf(os.Stderr, "%s%s, %d clients, %s: %.0f per second, %.0f µs of CPU (%.0f s)\n", st.op, note, st.n, st.t.name, r.rate, r.cpu, time.Since(start).Seconds())
 		}
 	}
 	header()
