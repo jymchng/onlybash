@@ -64,6 +64,8 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   answered "Stop", so the run fails. Text output prints progress lines on
   stderr and the summary on stdout; `--output-format json` prints one
   `{"type":"result","subtype":"goal_flow","is_error","workflow_run_id","session_id","state","reason","summary","files_affected","goals":[{"goal_id","text","status","attempts"}],"usage","duration_ms"}`;
+  background shells still running are reported as with plain `-p`
+  (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
   and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
   ctrl+c (the run is cancelled).

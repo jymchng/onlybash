@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.146] - 2026-12-23
+
+### Added
+- **`-p --goal-max` says which background shells still run.** When the run ends, text output names them in one line on stderr, and the JSON result lists them in `background_shells`, as plain `-p` already does. Nothing is added when none runs.
+
+## [0.8.145] - 2026-12-23
+
+### Changed
+- CI answers sooner: the checks, the tests and the cross-compile run at the same time, and `Verify` reports the result for all of them.
+
+## [0.8.144] - 2026-12-23
+
+### Added
+- A daily test run on ARM Macs (`macos-latest`), which can also be started by hand. It is separate from the CI for pull requests and releases, so it cannot hold them up.
+
 ## [0.8.143] - 2026-12-22
 
 ### Added
