@@ -175,6 +175,9 @@ func TestSwitchesOffAreReportedOnce(t *testing.T) {
 		return say("ok")
 	})
 	user := config.SettingsPath()
+	if err := os.MkdirAll(filepath.Dir(user), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(user, []byte(`{"webTools":false,"model":3}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
