@@ -106,3 +106,41 @@ func TestSlashLineWithArgumentsSubmitsOnFirstEnter(t *testing.T) {
 		t.Fatalf("first Enter did not run the skill (running=%v)", m.running)
 	}
 }
+
+// As in Claude Code, a skill or command of the person's replaces a builtin
+// of its name, also while a turn runs; switched off, the builtin is back.
+func TestOwnCommandReplacesBuiltin(t *testing.T) {
+	t.Parallel()
+	own := []skills.Skill{
+		{Name: "usage", Description: "Mine", Scope: skills.ScopeProject, UserInvocable: true},
+		{Name: "goal", Description: "Mine", Scope: skills.ScopeProject, UserInvocable: true},
+		{Name: "undo", Description: "Mine", Scope: skills.ScopeProject, UserInvocable: true},
+	}
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 30
+	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: own}})
+	if menu := slashMenu("/usage", 0, 100, m.styles, "", m.skillCmds...); strings.Count(menu, "/usage") != 1 || !strings.Contains(menu, "Mine (project)") {
+		t.Errorf("menu:\n%s", menu)
+	}
+	enter := func(m model, text string) model {
+		m.input.SetValue(text)
+		mm, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		return mm.(model)
+	}
+	for _, name := range []string{"/usage", "/goal", "/undo"} {
+		got := enter(m, name)
+		if !got.running || got.info != nil || !strings.Contains(strings.Join(got.history, ""), "❯ "+name) {
+			t.Errorf("%s did not run as a prompt: %q", name, got.history)
+		}
+	}
+	busy := m
+	busy.running = true
+	if got := enter(busy, "/usage"); got.info != nil || len(got.queued)+len(got.posted) != 1 {
+		t.Errorf("while a turn runs: panel %v, queued %d", got.info != nil, len(got.queued)+len(got.posted))
+	}
+	own[0].Mode = skills.ModeOff
+	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: own}})
+	if got := enter(m, "/usage"); got.info == nil || got.running {
+		t.Error("switched off, the builtin does not run")
+	}
+}

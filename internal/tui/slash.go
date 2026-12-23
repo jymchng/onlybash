@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -75,16 +76,24 @@ var slashCommands = []slashCommand{
 // "/model  Switch model (currently Opus 5.5)".
 func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	all := make([]slashCommand, 0, len(slashCommands)+len(extra))
-	all = append(all, slashCommands...)
+	for _, c := range slashCommands { // one of the person's own replaces it, as in Claude Code
+		if !hasCommand(extra, c.Name) {
+			all = append(all, c)
+		}
+	}
 	all = append(all, extra...)
 	if current != "" {
 		for i := range all {
-			if all[i].Name == "/model" {
+			if all[i].Name == "/model" && !all[i].Skill {
 				all[i].Description += " (currently " + current + ")"
 			}
 		}
 	}
 	return all
+}
+
+func hasCommand(list []slashCommand, name string) bool {
+	return slices.ContainsFunc(list, func(c slashCommand) bool { return c.Name == name })
 }
 
 // slashMenu renders the filtered command list above the input rule, matching

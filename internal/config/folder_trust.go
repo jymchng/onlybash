@@ -169,6 +169,27 @@ func repositoryOf(dir string) (r repository) {
 	return r
 }
 
+// ProjectFolders are the folders whose skills and commands a session in dir
+// gets, the nearest first: dir and those above it up to the top of its
+// repository, never beyond. They are the folders the person's answer about
+// the repository covers, so in a home folder kept in git it is dir alone.
+func ProjectFolders(dir string) []string {
+	if dir == "" {
+		return nil
+	}
+	folders := []string{dir}
+	r := repositoryOf(dir)
+	abs, err := filepath.Abs(dir)
+	if err != nil || !r.whole {
+		return folders
+	}
+	for d := pin.Resolved(abs); d != r.root && d != filepath.Dir(d); {
+		d = filepath.Dir(d)
+		folders = append(folders, d)
+	}
+	return folders
+}
+
 func isHomeFolder(dir string) bool {
 	home, err := os.UserHomeDir()
 	return err == nil && filepath.IsAbs(home) && samePath(dir, home)

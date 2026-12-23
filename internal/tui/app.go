@@ -1004,7 +1004,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.confirmFlowCancel(text)
 			}
-			if !m.shellMode && text == "/goal" {
+			if !m.shellMode && text == "/goal" && !hasCommand(m.skillCmds, text) {
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				return m, m.goalCommand("")
@@ -1012,7 +1012,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if (m.running || m.compacting) && m.viewKey == "" && !m.shellMode {
 				// /goal acts at once too: clear or replace the goal
 				// during the turn, as Claude Code does.
-				if name, args, ok := m.slashLine(text); ok && (immediateCommand(name) || name == "/goal" || name == "/goal-max") {
+				if name, args, ok := m.slashLine(text); ok && !hasCommand(m.skillCmds, name) && (immediateCommand(name) || name == "/goal" || name == "/goal-max") {
 					m.input.Reset()
 					m.pasteHead, m.pasteTail = nil, nil
 					m.menuOpen = false

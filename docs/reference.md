@@ -174,8 +174,9 @@ Accepted by `onlybash` and `onlybash chat`:
 
 ## Slash commands
 
-Type `/` in the TUI to filter them; skills appear in the same menu as
-`/<skill-name> [args]`.
+Type `/` in the TUI to filter them; skills and your own commands
+(`.claude/commands/`) appear in the same menu as `/<name> [args]`, and replace a
+built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)).
 
 | Command | What it does |
 |---|---|
