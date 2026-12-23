@@ -8,9 +8,10 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Events a hook can be attached to.
@@ -242,11 +243,11 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 }
 
 // validRule accepts "Name" and "Name(specifier)".
-var ruleRE = regexp.MustCompile(`(?s)^\s*[A-Za-z0-9_*-]+(\(.*\))?\s*$`)
+var ruleRE = lazyregexp.New(`(?s)^\s*[A-Za-z0-9_*-]+(\(.*\))?\s*$`)
 
 func validRule(rule string) bool { return ruleRE.MatchString(rule) }
 
-var exactMatcher = regexp.MustCompile(`^[A-Za-z0-9_\-, |]*$`)
+var exactMatcher = lazyregexp.New(`^[A-Za-z0-9_\-, |]*$`)
 
 // compileMatcher returns the matcher's test for one tool name. Empty and *
 // match all; a list of plain names matches exactly; anything else is an
@@ -322,24 +323,4 @@ func shellQuote(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
-
-// Printable shows untrusted text on a terminal as it is: control and
-// invisible formatting characters, which could hide part of a command from
-// the person approving it, are written as escapes.
-func Printable(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case !strconv.IsPrint(r):
-			fmt.Fprintf(&b, `\u%04x`, r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }

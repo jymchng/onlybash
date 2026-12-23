@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -439,13 +442,48 @@ func FabricAcceptSpawnEnabled() bool {
 	return err == nil && st.Fabric != nil && st.Fabric.AcceptSpawn != nil && *st.Fabric.AcceptSpawn
 }
 
-// BuiltinSettings is the embedded defaults layer.
-func BuiltinSettings() *Settings {
+// decodedBuiltins is the embedded defaults layer, decoded once: one command
+// loads the settings several times. It is shared, so never change it.
+var decodedBuiltins = sync.OnceValue(func() *Settings {
 	var s Settings
 	if err := decodeSettings(builtinProviders, &s); err != nil {
 		panic("config: embedded providers.json: " + err.Error())
 	}
 	return &s
+})
+
+// BuiltinSettings is the embedded defaults layer; the caller owns the copy.
+func BuiltinSettings() *Settings {
+	s := *decodedBuiltins()
+	s.Comment = slices.Clone(s.Comment)
+	s.Providers = maps.Clone(s.Providers)
+	for name, p := range s.Providers {
+		p.Comment = slices.Clone(p.Comment)
+		p.APIKeyEnv = slices.Clone(p.APIKeyEnv)
+		p.Aliases = slices.Clone(p.Aliases)
+		if p.DiscoverModels != nil {
+			p.DiscoverModels = new(*p.DiscoverModels)
+		}
+		if p.Reasoning != nil {
+			r := *p.Reasoning
+			r.Efforts = slices.Clone(r.Efforts)
+			r.Off = cloneJSON(r.Off)
+			p.Reasoning = &r
+		}
+		s.Providers[name] = p
+	}
+	return &s
+}
+
+// cloneJSON copies a decoded JSON object and the objects in it.
+func cloneJSON(m map[string]any) map[string]any {
+	m = maps.Clone(m)
+	for k, v := range m {
+		if o, ok := v.(map[string]any); ok {
+			m[k] = cloneJSON(o)
+		}
+	}
+	return m
 }
 
 // LoadSettings merges the built-in layer and every settings file. Missing
@@ -798,6 +836,8 @@ func (s *Settings) ProviderNames() []string {
 var pathEnv = map[string]bool{
 	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
 	"HOME": true, "USERPROFILE": true,
+	// Only the person starting OnlyBash turns these questions off (PRD-075).
+	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
 }
 
 // ApplyEnv exports s.Env into the process environment, skipping variables

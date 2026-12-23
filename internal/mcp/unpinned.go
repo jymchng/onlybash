@@ -2,13 +2,14 @@ package mcp
 
 import (
 	"path"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // exactVersion is a full version or a commit: what cannot change later.
-var exactVersion = regexp.MustCompile(`^v?\d+(\.\d+)+([-+.]?[0-9A-Za-z][0-9A-Za-z.+-]*)?$|^[0-9a-f]{40}$`)
+var exactVersion = lazyregexp.New(`^v?\d+(\.\d+)+([-+.]?[0-9A-Za-z][0-9A-Za-z.+-]*)?$|^[0-9a-f]{40}$`)
 
 // runners are the commands that download a package and run it, by the words
 // after the program's name. Each lists the options that name a package and

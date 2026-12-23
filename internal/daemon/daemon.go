@@ -60,15 +60,20 @@ func BuildID(path string) string {
 
 // Stale reports whether a daemon described by lock runs a different build
 // from this one (version, and buildID for development builds). A lock that
-// records no build id is compared by version only.
-func Stale(lock *Lock, version, buildID string) bool {
+// records no build id is compared by version only. buildID reads the whole
+// binary, so it is called only when the answer depends on it.
+func Stale(lock *Lock, version string, buildID func() string) bool {
 	if lock == nil {
 		return false
 	}
 	if lock.Version != version {
 		return true
 	}
-	return version == "dev" && lock.BuildID != "" && buildID != "" && lock.BuildID != buildID
+	if version != "dev" || lock.BuildID == "" {
+		return false
+	}
+	id := buildID()
+	return id != "" && lock.BuildID != id
 }
 
 // Spawner records which client started the daemon.

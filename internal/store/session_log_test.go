@@ -1,6 +1,8 @@
 package store
 
 import (
+	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -184,5 +186,52 @@ func TestSessionLogsDelete(t *testing.T) {
 	}
 	if evs, _ := l.Load("ses_1"); len(evs) != 0 {
 		t.Fatalf("events after delete: %v", evs)
+	}
+}
+
+// Dropping a task's old frames leaves the rest of the log as it is, byte for
+// byte, and allocates the same however long that rest is.
+func TestSessionLogsTrimIgnoresTheRestOfTheLog(t *testing.T) {
+	allocs := func(others int) float64 {
+		root := t.TempDir()
+		l := NewSessionLogs(root, 1024)
+		var batch []*core.Event
+		for i := 0; i < others; i++ {
+			e := logEvent(fmt.Sprintf("tsk_old%d", i), 1, "tool.end", 64)
+			if i < 10 {
+				e.Data["task_id"] = "tsk_1" // names the task, but is not its event
+			}
+			batch = append(batch, e)
+		}
+		if err := l.AppendAll("ses_1", batch); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(root, "ses_1", sessionEventsFile)
+		before, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq := int64(0)
+		frames := func() {
+			for i := 0; i < 40; i++ { // about four times the bound
+				seq++
+				if err := l.Append("ses_1", logEvent("tsk_1", seq, "model.delta", 1)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		frames()
+		n := testing.AllocsPerRun(5, frames)
+		after, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.HasPrefix(after, before) || len(after)-len(before) > 1024 {
+			t.Fatalf("%d others: log %d bytes, was %d", others, len(after), len(before))
+		}
+		return n
+	}
+	if few, many := allocs(10), allocs(2_000); many > few*1.5 {
+		t.Errorf("trimming allocates %.0f times in a short log and %.0f in a long one", few, many)
 	}
 }
