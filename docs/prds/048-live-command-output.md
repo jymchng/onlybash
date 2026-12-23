@@ -120,7 +120,13 @@ After 046. One PR across `internal/runtime`, `internal/api`,
   answer streaming to stdout. A line redrawn with `\r` is printed again at
   most every 5 s, and in its last state. `json` and `stream-json` output are
   unchanged: `-p` stream-json does not carry `tool.output`.
-- Limits: what a command prints in its last 250 ms sends no event, so it is
-  not shown live (a faster command shows nothing); `-p --goal-max` does not
-  show the tail.
+- What was not sent yet when the command ends (or times out, or is
+  interrupted) is sent once, before `tool.end`, so a failing command's last
+  lines and a quick command's output are shown (`TestLiveOutputAtEnd`,
+  `TestVerboseShowsLastLines`). Nothing is sent when no new text is visible:
+  a command costs at most one event more, with a tail of at most 8 lines from
+  the last 2 KiB.
+- Limits: `-p --goal-max` does not show the tail. `tool.output` is kept in the
+  session event log like other record events (`core.EventIsStreamFrame` covers
+  only `model.delta` and `model.restart`), unlike design point 3.
 - Not done: no tmux capture yet.

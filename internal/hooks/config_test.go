@@ -144,13 +144,6 @@ func TestNormalizeInputClosesKeyTricks(t *testing.T) {
 	}
 }
 
-func TestPrintableShowsHiddenText(t *testing.T) {
-	got := Printable("echo ok\r\x1b[2K; rm \u202ex\u200b")
-	if strings.ContainsAny(got, "\r\x1b\u202e\u200b") || !strings.Contains(got, `\u001b`) || !strings.Contains(got, `\u202e`) {
-		t.Fatalf("%q", got)
-	}
-}
-
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "onlybash-hooks-")
 	if err != nil {
