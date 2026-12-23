@@ -81,7 +81,7 @@ func TestPrivateHTTPSRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	if runtime.GOOS != "windows" { // there git's own configuration decides
-		t.Setenv("GIT_SSL_CAINFO", "")
+		_ = os.Unsetenv("GIT_SSL_CAINFO") // t.Setenv above restores it
 		if _, err := newStore(t).Prepare(context.Background(), url, ""); err == nil || !strings.Contains(err.Error(), "NODE_EXTRA_CA_CERTS") {
 			t.Errorf("an unknown authority: %v", err)
 		}
