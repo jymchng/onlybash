@@ -30,6 +30,9 @@ const (
 	DefaultDeltaBytes = 64 << 10
 
 	sessionEventsFile = "events.jsonl"
+
+	// unassignedLog holds the events of tasks without a session.
+	unassignedLog = "_unassigned"
 )
 
 // SessionLogs is the on-disk event log of every session below Root. A nil or
@@ -397,6 +400,54 @@ func (l *SessionLogs) Delete(sessionID string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	return nil
+}
+
+// dropTasks removes the tasks' events from a log that others share; one left
+// empty is removed.
+func (l *SessionLogs) dropTasks(sessionID string, tasks map[string]bool) error {
+	f, err := l.log(sessionID)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.loadLocked(); err != nil {
+		return err
+	}
+	found := false
+	for task := range tasks {
+		if f.firstSeq[task] != 0 {
+			found = true
+			delete(f.firstSeq, task)
+			delete(f.frameBytes, task)
+		}
+	}
+	if !found {
+		return nil
+	}
+	events, err := readEventFile(f.path)
+	if err != nil {
+		return err
+	}
+	var buf []byte
+	for _, ev := range events {
+		if tasks[ev.TaskID] {
+			continue
+		}
+		line, err := json.Marshal(ev)
+		if err != nil {
+			return err
+		}
+		buf = append(append(buf, line...), '\n')
+	}
+	if len(buf) > 0 {
+		return writeFileAtomic(f.path, buf)
+	}
+	if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	_ = os.Remove(filepath.Dir(f.path))
 	return nil
 }
 

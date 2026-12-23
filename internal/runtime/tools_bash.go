@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -137,7 +138,9 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 	if cfg.Shells != nil {
 		t.schema.Parameters["properties"].(map[string]any)["notify_on"] = stringSchema("With run_in_background: a regular expression; you are told when a line of output matches. The end of the command is always reported.")
 	}
-	addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
+	if !cfg.Rules.deniesUnsandboxed() {
+		addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
+	}
 	return t
 }
 
@@ -440,7 +443,7 @@ const (
 	liveLineRunes   = 240
 )
 
-var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-Z\\-_]`)
+var ansiEscape = lazyregexp.New(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-Z\\-_]`)
 
 // liveTail is the last few lines of output as a person would see them:
 // escape sequences removed, carriage-return progress lines collapsed to

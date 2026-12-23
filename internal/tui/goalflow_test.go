@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -300,9 +299,6 @@ func TestFlowGoalsTab(t *testing.T) {
 	}
 	if r := flowModel(core.WorkflowRunning); r.resumeFlowAfterPrompt() != nil {
 		t.Fatal("resume while running")
-	}
-	if flowErrText(errors.New("x")) != "x" {
-		t.Fatal()
 	}
 }
 

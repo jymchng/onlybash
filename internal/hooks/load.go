@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Status is whether a source's hooks run, and why not.
@@ -104,7 +105,7 @@ func (s *Set) Missing() error {
 		}
 		for _, h := range src.Handlers {
 			if h.State != "" {
-				why = append(why, fmt.Sprintf("%s: a %s hook is %s (%s)", src.Label(), Printable(h.Event), h.State, Printable(h.Problem)))
+				why = append(why, fmt.Sprintf("%s: a %s hook is %s (%s)", src.Label(), termtext.Printable(h.Event), h.State, termtext.Printable(h.Problem)))
 			}
 		}
 	}

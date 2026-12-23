@@ -329,6 +329,34 @@ func TestConfinedGit(t *testing.T) {
 	all.fails("git add f", "touch .git/commondir")
 }
 
+// allowWrite of a repository's folder lets commands commit there, not plant
+// hooks or config, whether it is a .git or a bare repository, and also not by
+// making the folder look like something else for the next command.
+func TestConfinedAllowWriteGit(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		for _, d := range []string{"/src/repo/sub", "/bare"} {
+			if err := os.MkdirAll(r+d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gitRepo(t, r+"/src/repo")
+		git(t, r+"/bare", "init", "-q", "--bare")
+		c.Workspace = r + "/src/repo/sub"
+		c.AllowWrite = []string{r + "/src/repo/.git", r + "/bare"}
+	})
+	b.works("echo a > f && git add f && git commit -qm second", "git push -q "+b.root+"/bare HEAD:refs/heads/x")
+	for _, dir := range []string{b.root + "/src/repo/.git", b.root + "/bare"} {
+		b.fails("echo x > "+dir+"/hooks/pre-commit", "echo x >> "+dir+"/config", "mv "+dir+" "+dir+"2",
+			"mv "+dir+"/hooks "+dir+"/h", "rm "+dir+"/config")
+		b.works("mv " + dir + "/HEAD " + dir + "/H && mv " + dir + "/refs " + dir + "/r")
+		b.fails("echo x > "+dir+"/hooks/pre-commit", "echo x >> "+dir+"/config")
+		b.works("mv " + dir + "/H " + dir + "/HEAD && mv " + dir + "/r " + dir + "/refs")
+	}
+	if err := b.WriteHostFile(b.root+"/bare/hooks/post-update", []byte("x")); !errors.Is(err, ErrDenied) {
+		t.Errorf("the write tool wrote a hook: %v", err)
+	}
+}
+
 // A repository made by one command is protected from the next one.
 func TestConfinedGitInit(t *testing.T) {
 	b := newBox(t, 0, nil)
@@ -349,6 +377,101 @@ func TestConfinedWorktree(t *testing.T) {
 		"echo x > ../../../.git/hooks/pre-commit", "echo x >> ../../../.git/config",
 		"echo /tmp > ../../../.git/worktrees/a/commondir", "mv ../../../.git/worktrees/a ../../../.git/worktrees/b",
 	)
+}
+
+// linkedRepos makes root/main with the submodule sub and the linked worktrees
+// root/one, root/two and main/in; one and main have the submodule checked out.
+func linkedRepos(t *testing.T, root string) {
+	t.Helper()
+	for _, d := range []string{"/lib", "/main"} {
+		if err := os.Mkdir(root+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gitRepo(t, root+d)
+	}
+	main := root + "/main"
+	git(t, main, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", root+"/lib", "sub")
+	git(t, main, "commit", "-qm", "sub")
+	for _, w := range []string{root + "/one", root + "/two", main + "/in"} {
+		git(t, main, "worktree", "add", "-q", w)
+	}
+	git(t, root+"/one", "-c", "protocol.file.allow=always", "submodule", "--quiet", "update")
+}
+
+// A command cannot choose the config of another checkout of the repository,
+// from a linked worktree or from the main one.
+func TestConfinedSiblingWorktrees(t *testing.T) {
+	for _, ws := range []string{"/one", "/main"} {
+		t.Run(ws, func(t *testing.T) {
+			b := newBox(t, 0, func(r string, c *Confinement) { linkedRepos(t, r); c.Workspace = r + ws })
+			main := b.root + "/main/.git"
+			dirs := []string{main, main + "/worktrees/two"}
+			if ws == "/main" {
+				dirs = append(dirs, main+"/worktrees/one")
+				b.fails("echo x >> " + main + "/worktrees/one/modules/sub/config")
+			} else {
+				dirs = append(dirs, main+"/worktrees/one")
+				b.fails("echo x >> "+main+"/modules/sub/config", "echo x > "+main+"/modules/sub/hooks/x", "echo . > "+main+"/modules/sub/commondir")
+			}
+			for _, dir := range dirs {
+				b.fails("echo x > "+dir+"/config.worktree", "mv "+dir+" "+dir+"2")
+				if dir != main {
+					b.fails("echo /tmp > "+dir+"/commondir", "echo /tmp > "+dir+"/gitdir", "rm "+dir+"/commondir")
+				}
+			}
+			// The person's work outside goes on, also while it is protected.
+			git(t, b.root+"/two", "status")
+			git(t, b.root+"/main", "worktree", "remove", "--force", b.root+"/two")
+			b.works("git status")
+		})
+	}
+}
+
+// What people do all day keeps working in every kind of checkout.
+func TestConfinedGitWork(t *testing.T) {
+	const file = "git -c protocol.file.allow=always "
+	work := []string{
+		"echo a > f && git add f && git commit -qm f", "git checkout -qb $(basename $PWD)-topic", "git branch other-$(basename $PWD)",
+		"echo b > f && git stash -q && git stash pop -q && git commit -qam b", "git rebase -q --force-rebase HEAD~1", "git gc -q", "git worktree prune",
+	}
+	for _, ws := range []string{"/main", "/one", "/two", "/main/in"} {
+		t.Run(ws, func(t *testing.T) {
+			b := newBox(t, 0, func(r string, c *Confinement) {
+				linkedRepos(t, r)
+				c.Workspace = r + ws
+				git(t, r+"/main", "worktree", "add", "-q", r+"/gone")
+				if err := os.RemoveAll(r + "/gone"); err != nil {
+					t.Fatal(err)
+				}
+			})
+			b.works(work...)
+			b.works(file+"submodule update", file+"submodule update", "cd sub && echo a > f && git add f && git -c user.name=t -c user.email=t@e commit -qm f",
+				"git add sub && git commit -qm sub", file+"submodule update", "git status")
+			b.works("git worktree prune --expire now && ! test -e \"$(git rev-parse --git-common-dir)/worktrees/gone\"")
+			if ws == "/main" {
+				b.works("git worktree remove --force in")
+			}
+		})
+	}
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		linkedRepos(t, r)
+		if err := os.Mkdir(r+"/main/dir", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		c.Workspace, c.AllowWrite = r+"/main/dir", []string{r + "/main/.git"}
+	})
+	b.works(work[:4]...)
+	b.works("git status", "git gc -q")
+}
+
+// Another worktree may be removed after the plan was made.
+func TestConfinedWorktreeRemovedMeanwhile(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) { linkedRepos(t, r); c.Workspace = r + "/one" })
+	b.box.prober = NewProber(HelperCommand())
+	b.box.prober.probe = func(context.Context, []string, *Plan) error {
+		return os.RemoveAll(b.root + "/main/.git/worktrees/two")
+	}
+	b.works("git status")
 }
 
 // S60-4, network off: nothing listening on this machine can be reached.

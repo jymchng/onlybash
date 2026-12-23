@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS agents (
 	updated_at   timestamptz,
 	data         jsonb NOT NULL
 );
+CREATE INDEX IF NOT EXISTS agents_created_idx ON agents (created_at, id);
+CREATE INDEX IF NOT EXISTS agents_manual_idx ON agents (created_at, id) WHERE COALESCE(data->'labels'->>'auto','') <> 'true';
+CREATE INDEX IF NOT EXISTS agents_name_idx ON agents (name);
+CREATE INDEX IF NOT EXISTS agents_labels_idx ON agents USING gin ((data->'labels') jsonb_path_ops);
 
 CREATE TABLE IF NOT EXISTS sessions (
 	id           text PRIMARY KEY,
@@ -58,8 +62,11 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_lease_idx ON sessions (lease_expiry);
 CREATE INDEX IF NOT EXISTS sessions_spawned_by_idx ON sessions ((data->'spawned_by'->>'session_id'));
 CREATE INDEX IF NOT EXISTS sessions_agent_idx ON sessions (agent_id);
+CREATE INDEX IF NOT EXISTS sessions_status_idx ON sessions (status);
+CREATE INDEX IF NOT EXISTS sessions_machine_idx ON sessions (machine_id);
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS workspace text GENERATED ALWAYS AS (data->>'workspace') STORED;
 CREATE INDEX IF NOT EXISTS sessions_workspace_idx ON sessions (workspace text_pattern_ops);
+CREATE INDEX IF NOT EXISTS sessions_named_idx ON sessions (created_at, id) WHERE COALESCE(data->>'title','') <> '';
 
 CREATE TABLE IF NOT EXISTS tasks (
 	id              text PRIMARY KEY,
@@ -79,10 +86,14 @@ CREATE INDEX IF NOT EXISTS tasks_session_idx ON tasks (session_id);
 CREATE INDEX IF NOT EXISTS tasks_state_idx ON tasks (state);
 CREATE INDEX IF NOT EXISTS tasks_parent_idx ON tasks (parent_task_id);
 CREATE INDEX IF NOT EXISTS tasks_idem_key_idx ON tasks (idempotency_key) WHERE idempotency_key <> '';
-CREATE INDEX IF NOT EXISTS tasks_session_created_idx ON tasks (session_id, created_at, id);
+CREATE INDEX IF NOT EXISTS tasks_created_idx ON tasks (created_at, id);
 CREATE INDEX IF NOT EXISTS sessions_created_idx ON sessions (created_at, id);
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_dir text GENERATED ALWAYS AS (data->'metadata'->>'project_dir') STORED;
 CREATE INDEX IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
+-- The newest task of each session, read from the index alone (the agents hub).
+-- It replaces tasks_session_created_idx, which has the same key.
+CREATE INDEX IF NOT EXISTS tasks_session_latest_idx ON tasks (session_id, created_at, id) INCLUDE (parent_task_id, project_dir);
+DROP INDEX IF EXISTS tasks_session_created_idx;
 
 CREATE TABLE IF NOT EXISTS events (
 	id       text PRIMARY KEY,
@@ -109,6 +120,7 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 	data       jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS checkpoints_session_idx ON checkpoints (session_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS checkpoints_task_idx ON checkpoints (task_id);
 
 CREATE TABLE IF NOT EXISTS approvals (
 	id           text PRIMARY KEY,
@@ -118,6 +130,7 @@ CREATE TABLE IF NOT EXISTS approvals (
 	data         jsonb NOT NULL
 );
 CREATE INDEX IF NOT EXISTS approvals_task_idx ON approvals (task_id, state);
+CREATE INDEX IF NOT EXISTS approvals_requested_idx ON approvals (requested_at, id);
 
 CREATE TABLE IF NOT EXISTS workflow_runs (
 	id          text PRIMARY KEY,
@@ -131,6 +144,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
 CREATE UNIQUE INDEX IF NOT EXISTS workflow_runs_one_active_idx ON workflow_runs (session_id)
 	WHERE state IN ('running','paused','failed');
 CREATE INDEX IF NOT EXISTS workflow_runs_state_idx ON workflow_runs (state);
+CREATE INDEX IF NOT EXISTS workflow_runs_session_idx ON workflow_runs (session_id);
 
 CREATE TABLE IF NOT EXISTS schedules (
 	id          text PRIMARY KEY,
@@ -330,7 +344,7 @@ func (p *Postgres) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent
 // anti-joins use sessions_agent_idx (sessions) and tasks_agent_idx (tasks)
 // (PRD-035).
 const reapAgentsWhere = `a.data->'labels'->>'auto' = 'true'
-	AND ($1::text[] IS NULL OR a.data->'labels'->>'created_by' = ANY($1::text[]))
+	AND ($1::jsonb[] IS NULL OR a.data->'labels' @> ANY($1::jsonb[]))
 	AND ($2::timestamptz IS NULL OR a.created_at < $2::timestamptz)
 	AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.agent_id = a.id)
 	AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.agent_id = a.id)
@@ -359,7 +373,12 @@ func (p *Postgres) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]str
 func reapAgentsTx(ctx context.Context, tx *sql.Tx, opts AgentReapOptions) ([]string, error) {
 	var createdBy, before any
 	if len(opts.CreatedBy) > 0 {
-		createdBy = pq.Array(opts.CreatedBy)
+		// As label sets, so agents_labels_idx finds them.
+		labels := make([]string, len(opts.CreatedBy))
+		for i, id := range opts.CreatedBy {
+			labels[i] = jsonFilter(map[string]string{"created_by": id}).(string)
+		}
+		createdBy = pq.Array(labels)
 	}
 	if !opts.Before.IsZero() {
 		before = opts.Before
@@ -504,24 +523,28 @@ func (p *Postgres) PurgeSession(ctx context.Context, id string) ([]string, error
 	defer func() { _ = tx.Rollback() }()
 	sessions := map[string]bool{id: true}
 	tasks := map[string]bool{}
-	for grew := true; grew; {
-		grew = false
-		rows, err := tx.QueryContext(ctx, `SELECT id, session_id, COALESCE(data->>'parent_task_id','') FROM tasks`)
+	// Follow the indexes from the session to its tasks, their subagents'
+	// tasks and those subagents' sessions, one level a query.
+	for newSessions, newTasks := []string{id}, []string{}; len(newSessions)+len(newTasks) > 0; {
+		rows, err := tx.QueryContext(ctx,
+			`SELECT id, session_id FROM tasks WHERE session_id = ANY($1) OR parent_task_id = ANY($2)`, newSessions, newTasks)
 		if err != nil {
 			return nil, fmt.Errorf("purge session: tasks: %w", err)
 		}
+		newSessions, newTasks = []string{}, []string{}
 		for rows.Next() {
-			var tid, sid, parent string
-			if err := rows.Scan(&tid, &sid, &parent); err != nil {
+			var tid, sid string
+			if err := rows.Scan(&tid, &sid); err != nil {
 				rows.Close()
 				return nil, fmt.Errorf("purge session: scan: %w", err)
 			}
-			if !tasks[tid] && (sessions[sid] || (parent != "" && tasks[parent])) {
+			if !tasks[tid] {
 				tasks[tid] = true
-				if sid != "" {
-					sessions[sid] = true
-				}
-				grew = true
+				newTasks = append(newTasks, tid)
+			}
+			if sid != "" && !sessions[sid] {
+				sessions[sid] = true
+				newSessions = append(newSessions, sid)
 			}
 		}
 		rows.Close()
@@ -588,10 +611,11 @@ func (p *Postgres) ListSessions(ctx context.Context, f SessionFilter) ([]*core.S
 		   AND ($5::text = '' OR data->'spawned_by'->>'session_id' = $5::text)
 		   AND ($6::text = '' OR workspace = $6::text OR workspace LIKE $7::text ESCAPE E'\\')
 		   AND ($8::timestamptz IS NULL OR (created_at, id) `+cmp+` ($8::timestamptz, $9::text))
+		   AND (NOT $11::boolean OR COALESCE(data->>'title','') <> '')
 		 ORDER BY created_at `+order+`, id `+order+`
 		 LIMIT $10::bigint`,
 		f.AgentID, f.MachineID, string(f.Status), f.AliveOnly, f.SpawnedBy,
-		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit), f.Named)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
@@ -763,21 +787,29 @@ func (p *Postgres) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, e
 		   AND ($3::text = '' OR state = $3::text)
 		   AND ($4::text = '' OR parent_task_id = $4::text)
 		   AND (NOT $5::boolean OR parent_task_id = '')
-		   AND ($6::text = '' OR project_dir = $6::text OR project_dir LIKE $7::text ESCAPE E'\\')
-		   AND ($8::timestamptz IS NULL OR (created_at, id) ` + cmp + ` ($8::timestamptz, $9::text))`
-	q := `SELECT data FROM tasks WHERE ` + where +
-		` ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+		   AND ($6::text = '' OR project_dir = $6::text OR (NOT $11::boolean AND project_dir LIKE $7::text ESCAPE E'\\'))
+		   AND (NOT $12::boolean OR (parent_task_id = '' AND session_id <> ''
+		        AND COALESCE(data->'metadata'->>'no_session_persistence','') <> 'true'))`
+	page := `($8::timestamptz IS NULL OR (created_at, id) ` + cmp + ` ($8::timestamptz, $9::text))`
+	sorted := ` ORDER BY created_at ` + order + `, id ` + order
+	q := `SELECT data FROM tasks WHERE ` + where + ` AND ` + page + sorted + ` LIMIT $10::bigint`
 	if f.LatestPerSession {
-		q = `SELECT data FROM (
-		        SELECT DISTINCT ON (session_id) data, created_at, id FROM tasks
-		        WHERE ` + where + `
-		        ORDER BY session_id ASC, created_at DESC, id DESC
-		      ) latest
-		      ORDER BY created_at ` + order + `, id ` + order + ` LIMIT $10::bigint`
+		// Choose and sort ids alone, then fetch the chosen rows: sorting
+		// whole tasks spills to disk. The inner order is
+		// tasks_session_latest_idx read backwards. The page applies to the
+		// chosen tasks, so a session never returns with an older one.
+		q = `SELECT (SELECT data FROM tasks WHERE tasks.id = latest.id) FROM (
+		        SELECT id, created_at FROM (
+		          SELECT DISTINCT ON (session_id) id, created_at FROM tasks
+		          WHERE ` + where + `
+		          ORDER BY session_id DESC, created_at DESC, id DESC
+		        ) newest
+		        WHERE ` + page + sorted + ` LIMIT $10::bigint
+		      ) latest` + sorted
 	}
 	rows, err := p.db.QueryContext(ctx, q,
 		f.AgentID, f.SessionID, string(f.State), f.ParentTaskID, f.Roots,
-		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit))
+		dir, likePattern(prefix), pageTime(f.Page), pageID(f.Page), limitOrAll(f.Limit), f.ExactDir, f.Resumable)
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
@@ -907,28 +939,53 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 	return tx.Commit()
 }
 
+// eventPage is how many events ListEvents reads with one query. Asked for
+// every event of a long task at once, PostgreSQL sorts them on disk; a page is
+// read in index order.
+const eventPage = 5000
+
 // ListEvents returns events for a task with Seq > afterSeq ordered by Seq.
 func (p *Postgres) ListEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
+	out := make([]*core.Event, 0)
+	for {
+		n := eventPage
+		if limit > 0 {
+			n = min(n, limit-len(out))
+		}
+		page, last, err := p.listEventPage(ctx, taskID, afterSeq, n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		if len(page) < n || len(out) == limit {
+			return out, nil
+		}
+		afterSeq = last
+	}
+}
+
+// listEventPage returns up to limit events after afterSeq, and the sequence of
+// the last one.
+func (p *Postgres) listEventPage(ctx context.Context, taskID string, afterSeq int64, limit int) (out []*core.Event, last int64, err error) {
 	rows, err := p.db.QueryContext(ctx,
-		`SELECT data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::bigint`,
-		taskID, afterSeq, limitOrAll(limit))
+		`SELECT seq, data FROM events WHERE task_id=$1::text AND seq>$2 ORDER BY seq ASC LIMIT $3::bigint`,
+		taskID, afterSeq, limit)
 	if err != nil {
-		return nil, fmt.Errorf("list events: %w", err)
+		return nil, 0, fmt.Errorf("list events: %w", err)
 	}
 	defer rows.Close()
-	out := make([]*core.Event, 0)
 	for rows.Next() {
 		var data []byte
-		if err := rows.Scan(&data); err != nil {
-			return nil, fmt.Errorf("list events: scan: %w", err)
+		if err := rows.Scan(&last, &data); err != nil {
+			return nil, 0, fmt.Errorf("list events: scan: %w", err)
 		}
 		var e core.Event
 		if err := json.Unmarshal(data, &e); err != nil {
-			return nil, fmt.Errorf("list events: decode: %w", err)
+			return nil, 0, fmt.Errorf("list events: decode: %w", err)
 		}
 		out = append(out, &e)
 	}
-	return out, rows.Err()
+	return out, last, rows.Err()
 }
 
 // PutArtifact stores or replaces an artifact reference.

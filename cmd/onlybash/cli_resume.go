@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -19,6 +20,9 @@ func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Ta
 	seen := map[string]bool{}
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.After(tasks[j].CreatedAt) })
 	for _, t := range tasks {
+		if t.Metadata["no_session_persistence"] == "true" {
+			continue // its session is gone, or was there before this task
+		}
 		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || !inScope(t.Metadata["project_dir"]) {
 			continue
 		}
@@ -35,28 +39,31 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
 		id = args[0]
 	} else {
-		tasks, err := c.ListTasks(ctx, nil)
+		var err error
+		if ws, err = filepath.Abs(ws); err != nil {
+			return nil, nil, 0, err
+		}
+		here := func(dir string) bool { return dir == ws }
+		var rows []*core.Task
+		var titles map[string]string
+		if latest {
+			err = c.RecentConversationTasks(ctx, ws, func(tasks []*core.Task) bool {
+				rows = conversationTasks(tasks, here)
+				return len(rows) == 0
+			})
+		} else {
+			var tasks []*core.Task
+			tasks, titles, err = c.Conversations(ctx, ws)
+			rows = conversationTasks(tasks, here)
+		}
 		if err != nil {
 			return nil, nil, 0, err
 		}
-		ws, err = filepath.Abs(ws)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		rows := conversationTasks(tasks, func(dir string) bool { return dir == ws })
 		if len(rows) == 0 {
 			return nil, nil, 0, fmt.Errorf("no conversations in %s", ws)
 		}
 		id = rows[0].SessionID
 		if !latest {
-			sessions, err := c.ListSessions(ctx, nil)
-			if err != nil {
-				return nil, nil, 0, err
-			}
-			titles := map[string]string{}
-			for _, session := range sessions {
-				titles[session.ID] = session.Title
-			}
 			picker := &conversationPicker{rows: rows, titles: titles}
 			if len(args) == 1 {
 				picker.query = args[0]
@@ -68,6 +75,9 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 				}
 			}
 			if picker.chosen == "" {
+				if f, ok := termtext.File(out); ok {
+					out = f // the picker moves the cursor itself; its View is filtered
+				}
 				_, err := tea.NewProgram(picker, tea.WithContext(ctx), tea.WithOutput(out)).Run()
 				if err != nil {
 					return nil, nil, 0, err
@@ -180,10 +190,11 @@ func (p *conversationPicker) View() string {
 		if label == "" {
 			label = t.Input
 		}
-		fmt.Fprintf(&b, "%s%.60s  %s\n", prefix, strings.Join(strings.Fields(label), " "), t.SessionID)
+		label = termtext.Printable(strings.Join(strings.Fields(label), " "))
+		fmt.Fprintf(&b, "%s%.60s  %s\n", prefix, label, t.SessionID)
 	}
 	b.WriteString("\n↑/↓ select · enter resume · esc cancel\n")
-	return b.String()
+	return termtext.Filter(b.String())
 }
 
 // resolveAttachment searches across projects, using the same display names as

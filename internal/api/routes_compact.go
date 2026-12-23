@@ -62,7 +62,13 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.compact(r.Context(), id, in.Instructions)
 	if errors.Is(err, runtime.ErrNothingToCompact) || errors.Is(err, runtime.ErrNotSmaller) {
-		respondError(w, r, errConflict(err.Error()))
+		ae := errConflict(err.Error())
+		ae.Usage = compactUsage(err)
+		respondError(w, r, ae)
+		return
+	}
+	if u := compactUsage(err); u != nil {
+		respondError(w, r, &apiError{Status: http.StatusInternalServerError, Code: "internal", Message: err.Error(), Usage: u})
 		return
 	}
 	if err != nil {
@@ -70,6 +76,15 @@ func (s *Server) compactSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// compactUsage is what a failed compaction used; nil when no reply came.
+func compactUsage(err error) *runtime.CompactUsage {
+	var failed *runtime.CompactError
+	if errors.As(err, &failed) {
+		return &failed.Usage
+	}
+	return nil
 }
 
 // GoalChecker judges a /goal condition against a session's transcript.

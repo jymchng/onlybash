@@ -11,6 +11,98 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.161] - 2026-12-23
+
+### Security
+- **Names and text from outside can no longer control your terminal.** A folder, file or session name, a model's answer or a command's output could contain hidden control sequences that set your clipboard, cleared the screen or changed what it showed. OnlyBash now leaves these out and keeps colours. Permission prompts write hidden characters out, so a command cannot hide a part of itself. Output to a pipe or a file is unchanged.
+- **The sandbox protects other worktrees of the repository.** A sandboxed command can no longer change which configuration Git uses in the repository's other linked worktrees, or the submodules of those worktrees. From a linked worktree the main checkout's submodules are read-only too. Before, a later `git status` there could run a program the command had planted. To protect it, OnlyBash creates an empty `config.worktree` in the repository's Git folder. Submodules and nested repositories inside the workspace are still not protected; SECURITY.md says what that means.
+
+### Added
+- **A permission rule that can never match says so.** A `deny` or `ask` rule for a misspelt tool (`Bahs`, `webfetch`) or with an empty pattern (`Bash( )`) looked like protection and gave none. OnlyBash now names the rule, its file and the likely right spelling when a conversation starts, in `/permissions` and in `onlybash config check`, for settings, agent files and `--disallowedTools`. What rules match has not changed. A refusal now says which file its rule is in, and with `BashUnsandboxed` denied the agent is no longer offered to leave the sandbox.
+- **Deleting your home folder or the disk is always asked about.** Before `rm` or `rmdir` on `/`, a folder directly in it, your home folder, the folder you work in or one above it, OnlyBash asks you, in bypass mode too, as Claude Code does. The same goes for commands that could turn into one, such as `rm -rf "$DIR"/*` with an empty variable, and for mounted drives. No allow rule or hook approves one. Plan and don't ask modes refuse it, and so do `-p`, `--bg`, schedules and background subagents, where nobody can answer. Ordinary deletes such as `rm -rf node_modules` are not affected. The check can miss a command, so it does not replace the sandbox. To turn the question off in bypass mode, start OnlyBash with `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1`. (PRD-075, card #148)
+
+### Changed
+- **OnlyBash asks whether you trust a git repository, as Claude Code does.** The first time you start the terminal client or `--bg` in a repository, also one you already use, OnlyBash asks once before it reads the repository's settings or runs git there. Yes covers the whole repository and its worktrees and is not asked again; no starts nothing. In your home folder a yes holds for that session only. `-p` never asks and works as before. **Scripts that use `--bg`** need `onlybash trust` run once in that repository; outside git, `--bg` now also waits for your answer when the folder's own settings are risky.
+- **Typing and scrolling stay quick in a long conversation.** Each key press, scroll step and piece of a streamed answer made the terminal client go through everything said so far. It now does the same small amount of work however long the conversation is. What you see has not changed. (card #176)
+- **Commands start faster.** `onlybash -p` and every other command that talks to the daemon no longer read the whole program file to compare builds, which a released version never needed: `-p` now uses about a third of the processor time it did. All commands, shell completion and hooks included, also do less work when they start.
+- **Long sessions stay fast.** A turn in a session with thousands of messages no longer re-encodes the whole history. With 10,000 earlier messages, a turn with a long answer took about 4.5 seconds of OnlyBash's own time in our benchmark and now takes about 0.4; a short one went from about 0.46 to 0.22 seconds.
+
+### Fixed
+- **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
+- `onlybash run --verbose` and `onlybash -p --verbose` now also show what a command prints just before it ends, so a failing command's last error lines and the output of quick commands are no longer missing. When a command printed more than can be shown, `…` marks the gap.
+
+## [0.8.160] - 2026-12-23
+
+### Fixed
+- **Panels in the terminal app say when they are empty, loading or failed, and what to do next.** When the daemon does not answer, the agents hub, background commands, `/mcp`, `/hooks`, `/rewind`, `/goal-max` and `/schedule` now say so in plain words with the next step (`/restart-daemon starts it again`), not a raw network error, an endless "Loading…" or "nothing here". `/permissions` names a settings file it cannot read, whose rules used to be missing without a word, and `/plugin` no longer says "No plugins" when it could not read the list. `/mcp` shows a failed server's whole reason and keeps a failed sign-in's reason on screen. One missed answer no longer stops the watch over background commands, and `/goal-max add` no longer starts a new run when the current one could not be looked up.
+
+## [0.8.159] - 2026-12-23
+
+### Fixed
+- **Stopping a run reports its state correctly.** Programs that follow the event stream are told that a run was cancelled only once that is saved. Stopping it while a subagent or a question is active no longer risks reporting an outdated state. (card #195)
+
+## [0.8.158] - 2026-12-23
+
+### Fixed
+- **Two terminals can use one conversation without losing messages.** When both sent prompts at the same time, the turn that finished last removed what the other had said. Both are now kept. A message typed while the agent works goes to the turn of the terminal you typed it in. (card #196)
+
+### Added
+- **OnlyBash says when a conversation is open in another terminal too.** Both terminals show it above the prompt, and say when it no longer is. (card #196)
+
+## [0.8.157] - 2026-12-23
+
+### Fixed
+- **A finished goal check is always reported.** The event for a finished check was lost when a check passed in the same instant as the failure before it. The run itself was right. (card #152)
+
+## [0.8.156] - 2026-12-23
+
+### Fixed
+- **A project can turn off web tools and other switches for its own runs.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` set to `false` in a project's settings file had no effect. Now they hold for the runs in that project. A project's file still cannot turn on what your own or the managed settings turn off.
+
+## [0.8.155] - 2026-12-23
+
+### Security
+- **A switch that is off stays off when a settings file is broken, and managed rules always apply.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` counted as on when the settings file that turns them off could not be read. Now they are off until the file is corrected, and the session says so once; where that would decide in which folder the agent works, the run stops instead. An administrator's permission settings now also hold with `--bare`, in subagents too. A skill that you switched off no longer comes back when a settings file cannot be read. `SECURITY.md` lists what each setting does when it cannot be read.
+
+## [0.8.154] - 2026-12-23
+
+### Security
+- **A settings file that cannot be read no longer switches its rules off.** After a typo in a `settings.json`, or when the file could not be opened, its `deny` and `ask` rules silently stopped applying. Now no turn starts until the file is corrected, in bypass mode too, and the message names the file and the reason. Schedules, subagents and goal-max do the same. An agent that breaks a settings file is told in its next tool result. `onlybash config` and `onlybash config check` show what is wrong. An unknown key does not stop a turn: it is reported, with the likely right name, and the rest of the file applies. Before, a project's file with such a key was ignored as a whole, its deny rules too.
+
+## [0.8.153] - 2026-12-23
+
+### Fixed
+- **`--no-session-persistence` never deletes an existing conversation.** `-p --resume` or `-p --continue` with this flag deleted the conversation it was given. The run now works on a copy, and only the copy is deleted. The daemon also refuses to delete a session that had earlier turns, whatever the client asks. (card #126)
+- **`--no-session-persistence` leaves nothing of the run behind.** Plain `-p` kept the prompt and the answer in its task record, and `--goal-max` ignored the flag. Now the session, transcript, tasks, events, subagents and background shells are gone when the command returns, also after a failure or ctrl+c. A goal-max run with the flag cannot be paused, only cancelled. (cards #126, #132)
+- **Several messages with `--input-format stream-json` work with `--no-session-persistence` and with `--session-id`.** The second message failed or lost the conversation. Ctrl+c now also ends a run that is waiting for its next message. (card #126)
+- **Deleting a session stops everything it runs.** Its background shells and subagents are stopped, in the agents hub too. (cards #126, #132)
+- **`--fork-session` keeps the conversation's `/model` choice.** (card #126)
+
+## [0.8.152] - 2026-12-23
+
+### Fixed
+- **`allowWrite` no longer opens a repository's hooks and config.** With the command sandbox on, a `filesystem.allowWrite` entry that is a repository, its `.git`, a bare repository or a folder directly above one now keeps that repository's hooks and config read-only. To commit in a submodule of such a repository, also allow `<repo>/.git/modules/<name>`. When a command is denied in a subfolder of a repository, the agent is now told that commits cannot work there and to start OnlyBash at the repository's root. `SECURITY.md` explains why, and what a sandboxed command can still leave behind in `.git`.
+
+## [0.8.151] - 2026-12-23
+
+### Security
+- **OnlyBash asks before it uses an unpacked folder's own settings.** Outside git, a folder's `.onlybash/settings.local.json` may have come with an archive, and it could name a command that ran at the start. OnlyBash now shows what the file sets and asks once whether you trust the folder. In `-p` runs, scripts and the daemon, commands, MCP servers, environment variables, allow rules and the like in it are ignored, with a warning. If you wrote such a file yourself, answer yes at the next start or run `onlybash trust`. An archive that contains a `.git` folder is not asked about.
+
+## [0.8.150] - 2026-12-23
+
+### Added
+- **Agent files can forbid commands outside the sandbox.** `disallowedTools: BashUnsandboxed` keeps all of an agent's commands in the sandbox, and `BashUnsandboxed(git push *)` only those that match; they still run inside. This holds in every mode, bypass included, and for the agent's own subagents. `Bash(…)` still refuses a command both inside and outside. Before, `BashUnsandboxed` without a pattern was accepted in an agent file but had no effect, and with a pattern it made the file invalid.
+
+## [0.8.149] - 2026-12-23
+
+### Added
+- `onlybash run --verbose` and `onlybash -p --verbose` show a running command's new output lines on stderr while it runs, so a long build no longer looks frozen. Colours are removed and progress bars are reduced to their current state. The answer on stdout and the `json` and `stream-json` formats are unchanged. What a command prints in its last quarter of a second is not shown.
+
+## [0.8.148] - 2026-12-23
+
+### Fixed
+- **A failed `/compact` counts in the session's cost.** When the model answered but the summary could not be used (it was empty, or not smaller than the conversation), the tokens and money it took were left out of the session's totals. They are now included, and the API's error reports them as `usage`. The tokens of a successful `/compact` now count in the session's usage too.
+
 ## [0.8.147] - 2026-12-23
 
 ### Fixed

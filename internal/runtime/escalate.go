@@ -8,7 +8,6 @@ package runtime
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -23,6 +22,9 @@ type SandboxInfo struct {
 	Network bool
 	// Writable are folders commands may write besides the workspace and /tmp.
 	Writable []string
+	// ReadOnlyRepo is the repository the workspace is a subfolder of, when
+	// commands cannot commit to it; empty otherwise.
+	ReadOnlyRepo string
 	// AllowUnsandboxed offers the model the unsandboxed argument.
 	AllowUnsandboxed bool
 	// AutoAllow lets commands that stay inside run without a prompt.
@@ -36,7 +38,7 @@ const (
 	ruleUnsandboxed   = "BashUnsandboxed"
 
 	maxJustification = 300
-	escalateYes      = "Yes, this once"
+	approveOnce      = "Yes, this once"
 )
 
 // unsandboxedArgs are bash's arguments while a sandbox is active.
@@ -146,63 +148,43 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 	bash, bashRule := cfg.Rules.decide("bash", command, cfg.Workspace)
 	own, ownRule := cfg.Rules.decide(unsandboxedAction, command, cfg.Workspace)
 	mode := effectiveMode(cfg)
+	critical := criticalRemoval(cfg, command) // no rule approves one (PRD-075)
 	ruled := bash == ruleAsk || own == ruleAsk || hookedRule(ctx, ruleNone) == ruleAsk
 	switch {
 	case bash == ruleDeny:
-		return no("rule", "the rule %q in the settings denies it.", bashRule)
+		return no("rule", "the rule %q in %s denies it.", bashRule, cfg.Rules.source(bashRule))
 	case own == ruleDeny:
-		return no("rule", "the rule %q in the settings denies it.", ownRule)
+		return no("rule", "the rule %q in %s denies it.", ownRule, cfg.Rules.source(ownRule))
 	case !cfg.Sandbox.AllowUnsandboxed:
 		return no("policy", "the settings (sandbox.allowUnsandboxed) do not allow it.")
 	case mode == core.PermPlan:
 		return no("policy", "plan mode is on.")
-	case own == ruleAllow && !ruled:
+	case own == ruleAllow && !ruled && critical == "":
 		record("approved", "rule")
 		return nil
 	case mode == core.PermBypass || mode == core.PermDontAsk:
 		return no("policy", "it needs the user's approval, and %s mode never asks.", modeWord(mode))
+	case critical != "" && taskFlag(cfg, UnattendedKey):
+		return no("policy", "%s, and nobody is asked in the background.", critical)
 	}
 	// A PermissionRequest hook may refuse, never approve.
 	if r, done := e.permissionHook(ctx, cfg, true); done && r != nil {
 		return refuse("hook", *r)
 	}
 	text := visibleCommand(command) + "\n\nThe agent says: " + justification
-	ask := permissionPrompt(cfg)
-	if ask == nil {
-		if cfg.Approvals == nil || e.approvalPolicy(cfg) == core.ApprovalNever {
-			return no("policy", "it needs the user's approval, and nobody can be asked here.")
-		}
-		if err := e.gate(ctx, cfg, unsandboxedAction, text); err != nil {
-			return no("queue", "%v.", err)
-		}
-		record("approved", "queue")
-		return nil
+	if critical != "" {
+		text = visibleCommand(command) + "\n\n" + visibleCommand(critical) + ".\n\nThe agent says: " + justification
 	}
-	q := core.Question{
-		Kind:     core.QuestionPermission,
-		Action:   unsandboxedAction,
-		Header:   "Run outside the sandbox",
-		Question: text + "\n\nDo you want to proceed?",
-		Options: []core.QuestionOption{
-			{Label: escalateYes},
-			{Label: "No, and tell OnlyBash what to do differently (esc)"},
-		},
+	r, by := e.askOnce(ctx, cfg, onceQuestion{action: unsandboxedAction, header: "Run outside the sandbox", text: text,
+		refuse: func(because string) *toolResult {
+			r := errorResult("%s", "Running this command outside the sandbox was refused: it needs the user's approval, and "+because+"."+instead)
+			return &r
+		}})
+	if r != nil {
+		return refuse(by, *r)
 	}
-	answers, err := ask(ctx, []core.Question{q})
-	switch a := answers[q.Question]; {
-	case errors.Is(err, ErrDeclined):
-		return refuse("person", *stopResult())
-	case err != nil:
-		return no("none", "the prompt failed: %v.", err)
-	case a == escalateYes:
-		record("approved", "person")
-		return nil
-	case a != "" && !strings.HasPrefix(a, "No"):
-		r := errorResult("%s The user said: %s", rejectedText, a)
-		r.stop = true
-		return refuse("person", r)
-	}
-	return refuse("person", *stopResult())
+	record("approved", by)
+	return nil
 }
 
 // permitCommand is permit for a command that stays where commands run. With
@@ -211,7 +193,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 // which is what makes any command fit for plan mode.
 func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command string, network bool, ws *Workspace) (readOnly bool, refused *toolResult) {
 	sensitive := commandSensitive(command, network, ws.Workspace)
-	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow {
+	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && criticalRemoval(cfg, command) == "" {
 		mode := effectiveMode(cfg)
 		readOnly = mode == core.PermPlan
 		decision, _ := cfg.Rules.decide("bash", command, cfg.Workspace)
@@ -257,7 +239,12 @@ func noteSandbox(cfg *Config, r *toolResult, unsandboxed, readOnly bool) {
 		s, _ := r.Data[k].(string)
 		out.WriteString(strings.ToLower(s) + "\n")
 	}
-	r.Data["sandbox"] = map[string]any{"mode": mode, "network": network, "likely_denied": likelyDenied(code, out.String(), network)}
+	denied := likelyDenied(code, out.String(), network)
+	note := map[string]any{"mode": mode, "network": network, "likely_denied": denied}
+	if repo := cfg.Sandbox.ReadOnlyRepo; denied && repo != "" && !readOnly {
+		note["git"] = fmt.Sprintf("The workspace is a subfolder of the repository %s, whose Git folder is read-only here, so git add and git commit fail. They work when OnlyBash is started in %s.", repo, repo)
+	}
+	r.Data["sandbox"] = note
 }
 
 // exitSIGSYS is the shell's exit code for a command killed by SIGSYS.

@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"regexp"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -220,6 +220,16 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	exact, err := queryBool(r, "exact_dir", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
+	resumable, err := queryBool(r, "resumable", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	slim, err := queryBool(r, "slim", false)
 	if err != nil {
 		respondError(w, r, err)
@@ -236,6 +246,8 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 		State:            core.TaskState(queryString(r, "state")),
 		ParentTaskID:     queryString(r, "parent_task_id"),
 		ProjectDir:       queryString(r, "project_dir"),
+		ExactDir:         exact,
+		Resumable:        resumable,
 		Roots:            roots,
 		LatestPerSession: latest,
 		Descending:       q.desc,
@@ -457,4 +469,4 @@ func (s *Server) listTaskArtifacts(w http.ResponseWriter, r *http.Request) {
 }
 
 // newSessionIDPattern is the form a caller-chosen session id must take.
-var newSessionIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var newSessionIDPattern = lazyregexp.New(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)

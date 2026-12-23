@@ -48,7 +48,7 @@ your folders (`user`) or the project's (`project`).
 | `name` | required: letters, digits, `-`, `_`; at most 64 |
 | `description` | required; shown to the model, at most 300 characters |
 | `tools` | the only tools it gets, of those its parent has. `mcp__server`, `mcp__server__tool` and a trailing `*` work. Leave it out for all of the parent's. |
-| `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse |
+| `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse; `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max` |
@@ -58,12 +58,23 @@ your folders (`user`) or the project's (`project`).
 
 The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
 `disallowedTools` or `permissionMode` that cannot be read makes the file
-invalid.
+invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
+[says so](configuration.md#permissions) with the likely right spelling.
 
 **Only narrower.** An agent file cannot add a tool, widen a mode, start an MCP
 server or run a hook. Its limits also bind the agent's own subagents, and such an
 agent is not offered `spawn_session`, which starts sessions with their own
 permissions.
+
+**Commands outside the sandbox.** With the [command
+sandbox](configuration.md#leaving-the-sandbox) on, `disallowedTools:
+BashUnsandboxed` keeps every command of the agent inside it, and
+`BashUnsandboxed(git push *)` only those that match; both still run inside.
+`Bash(git push *)` refuses the command inside and outside. This holds in every
+mode, bypass included, and over your own `BashUnsandboxed` allow rules. With the
+sandbox off nothing is outside it, so `BashUnsandboxed` refuses nothing. Patterns
+match the command's text, as `Bash(…)` patterns do; `BashUnsandboxed` without a
+pattern has no such gaps.
 
 **Read-only agents.** OnlyBash reads files with `bash`. An agent whose tools
 include `Read`, `Grep`, `Glob` or `LS` but not `Bash`, `Edit` or `Write` gets

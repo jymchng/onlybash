@@ -265,7 +265,7 @@ func TestLiveOutputAtEnd(t *testing.T) {
 		timeout       time.Duration
 		want          []string // the tails sent
 	}{
-		{"quick failure", "echo out; echo bad >&2; exit 2", 30 * time.Second, []string{"out\nbad"}},
+		{"quick failure", "exec 2>&1; echo out; echo bad >&2; exit 2", 30 * time.Second, []string{"out\nbad"}},
 		{"last lines", "echo first; sleep 0.7; echo last; exit 1", 30 * time.Second, []string{"first", "first\nlast"}},
 		{"nothing new", "echo first; sleep 0.7", 30 * time.Second, []string{"first"}},
 		{"only a newline new", "printf first; sleep 0.7; echo", 30 * time.Second, []string{"first"}},

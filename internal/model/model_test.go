@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 func TestNewFromConfig(t *testing.T) {
@@ -675,13 +677,13 @@ func TestRetryAfterBeyondBudgetFailsFast(t *testing.T) {
 	t.Parallel()
 	srv, calls := retryServer(t, 5, 429, map[string]string{"Retry-After": "3600"}, `{"error":{"type":"rate_limit_error","message":"hour"}}`)
 	p, _ := NewAnthropic(ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"})
-	start := time.Now()
-	_, err := p.Complete(context.Background(), Request{})
+	ctx := WithRetryNotifier(context.Background(), func(i RetryInfo) { t.Errorf("waited: %+v", i) })
+	_, err := p.Complete(ctx, Request{})
 	if err == nil || !errors.Is(err, ErrRateLimited) || !strings.Contains(err.Error(), "retry after 1h0m0s") {
 		t.Fatalf("err %v", err)
 	}
-	if time.Since(start) > 2*time.Second || atomic.LoadInt32(calls) != 1 {
-		t.Fatalf("waited %s over %d calls", time.Since(start), atomic.LoadInt32(calls))
+	if n := atomic.LoadInt32(calls); n != 1 {
+		t.Fatalf("%d calls", n)
 	}
 }
 
@@ -705,15 +707,13 @@ func TestRetryWaitCancels(t *testing.T) {
 	t.Parallel()
 	srv, _ := retryServer(t, 5, 429, map[string]string{"Retry-After": "30"}, `{}`)
 	p, _ := NewOpenAI(ProviderConfig{BaseURL: srv.URL, Model: "m"})
-	ctx, cancel := context.WithCancel(context.Background())
-	ctx = WithRetryNotifier(ctx, func(RetryInfo) { go cancel() })
-	start := time.Now()
-	if _, err := p.Complete(ctx, Request{}); err == nil {
-		t.Fatal("expected an error")
-	}
-	if took := time.Since(start); took > time.Second {
-		t.Fatalf("cancel took %s", took)
-	}
+	steadytest.Within(t, "a cancelled wait of 30 s", time.Second, func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		ctx = WithRetryNotifier(ctx, func(RetryInfo) { go cancel() })
+		if _, err := p.Complete(ctx, Request{}); err == nil {
+			t.Fatal("expected an error")
+		}
+	})
 }
 
 // S45-6 and header parsing: jitter spreads waits; reset headers parse.
