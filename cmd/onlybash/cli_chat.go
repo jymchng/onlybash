@@ -378,6 +378,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
+		if out, ok := stdout.(*os.File); background || !printResult && !cf.json && ok && terminalFile(out) {
+			ok, done := askAbout(ws, background, stdout, stderr)
+			defer done()
+			if !ok {
+				return exitError
+			}
+		}
 		if d, ok := config.UntrustedSettings(ws); ok {
 			fmt.Fprintf(stderr, "⚠ %s\n", d)
 			if !printResult {
@@ -505,6 +512,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if selected.Workspace != "" {
 				ws = selected.Workspace
+				ok, done := askAbout(ws, true, stdout, stderr)
+				defer done()
+				if !ok {
+					return exitError
+				}
 			}
 		}
 		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
