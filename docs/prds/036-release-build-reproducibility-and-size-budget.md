@@ -235,3 +235,15 @@ and the inventory golden (same PR or a follow-up). No user-visible change
 beyond smaller local artifacts. Later PRDs in this set (037–042) use the
 script's numbers as their evidence and the inventory as their preservation
 gate.
+
+## What takes the room, and what not to link again
+
+A byte of code or data costs about two bytes of file, sometimes three:
+`.gopclntab` and `.go.type` grow with it. To see what a build is made of, run
+`scripts/binary-size.sh`; to see who brings a package, run `go mod why PACKAGE`.
+`TestNotLinkedAgain` (`cmd/onlybash`) names a package of this table that comes
+back.
+
+| Not linked | Came with | Instead | Saved (linux/amd64) |
+| --- | --- | --- | ---: |
+| `net/http/pprof`, `expvar`, with `runtime/pprof`, `internal/profile`, `text/tabwriter` | `chi/v5/middleware`, of which one function was used | `recoverer` in `internal/api/routes.go` | 512,000 B |

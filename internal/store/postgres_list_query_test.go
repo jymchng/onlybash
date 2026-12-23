@@ -42,6 +42,8 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 		{ID: "tsk_4", SessionID: "ses_2", Metadata: map[string]string{"project_dir": "/project2"}, CreatedAt: base.Add(4 * time.Second)},
 		{ID: "tsk_5", SessionID: "ses_3", Metadata: map[string]string{"project_dir": "/p"}, CreatedAt: base.Add(5 * time.Second)},
 		{ID: "tsk_6", SessionID: "ses_3", ParentTaskID: "tsk_5", Metadata: map[string]string{"project_dir": "/p"}, CreatedAt: base.Add(6 * time.Second)},
+		{ID: "tsk_7", SessionID: "ses_3", Metadata: map[string]string{"project_dir": "/p", "no_session_persistence": "true"}, CreatedAt: base.Add(7 * time.Second)},
+		{ID: "tsk_8", Metadata: map[string]string{"project_dir": "/p"}, CreatedAt: base.Add(8 * time.Second)},
 	} {
 		if err := m.CreateTask(ctx, task); err != nil {
 			t.Fatal(err)
@@ -64,6 +66,15 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 		{Descending: true, Limit: 3},
 		{LatestPerSession: true, Descending: true, Limit: 2},
 		{ProjectDir: "/p", LatestPerSession: true, Page: page, Limit: 1},
+		{ProjectDir: "/p", ExactDir: true},
+		{ProjectDir: "/p", ExactDir: true, LatestPerSession: true},
+		{Resumable: true},
+		{ProjectDir: "/p", ExactDir: true, Resumable: true, LatestPerSession: true},
+		{Resumable: true, Descending: true, Limit: 2},
+		// The page applies after the newest task per session is chosen: an
+		// older task of a session already listed must not come back.
+		{LatestPerSession: true, Page: page, Descending: true},
+		{LatestPerSession: true, Page: &Page{AfterCreatedAt: base.Add(5 * time.Second), AfterID: "tsk_5"}, Descending: true},
 	} {
 		want, err := m.ListTasks(ctx, f)
 		if err != nil {
@@ -80,7 +91,7 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 
 	for _, sess := range []*core.Session{
 		{ID: "ses_1", Workspace: "/p", CreatedAt: base.Add(1 * time.Second)},
-		{ID: "ses_2", Workspace: "/p/x", CreatedAt: base.Add(2 * time.Second)},
+		{ID: "ses_2", Title: "named", Workspace: "/p/x", CreatedAt: base.Add(2 * time.Second)},
 		{ID: "ses_3", Workspace: "/project2", CreatedAt: base.Add(3 * time.Second)},
 		{ID: "ses_4", CreatedAt: base.Add(4 * time.Second)},
 	} {
@@ -96,6 +107,7 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 		{},
 		{ProjectDir: "/p"},
 		{ProjectDir: "/p", Limit: 1},
+		{Named: true},
 		{ProjectDir: "/p", Descending: true},
 		{Page: sesPage},
 		{Page: sesPage, Descending: true},
