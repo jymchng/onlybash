@@ -189,6 +189,7 @@ Commands:
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
   schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
+  changelog  What changed since the version before (also release-notes)
   version    Print build information
   help       Show this help
 

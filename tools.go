@@ -1,9 +1,9 @@
 //go:build tools
 
-// Package tools pins dependencies that are not yet imported by every branch
+// This file pins dependencies that are not yet imported by every branch
 // but are required by the build graph, so `go mod tidy` does not strip them
 // while a feature is in flight.
-package tools
+package onlybash
 
 import (
 	_ "github.com/charmbracelet/bubbles/textinput"

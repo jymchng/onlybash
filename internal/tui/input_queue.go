@@ -37,6 +37,7 @@ var immediateCommands = map[string]bool{
 	"/usage": true, "/cost": true, "/context": true, "/effort": true,
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true,
 	"/doctor": true, "/keybindings": true, "/statusline": true,
+	"/changelog": true, "/release-notes": true,
 	"/theme": true, "/color": true, "/permissions": true,
 	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,

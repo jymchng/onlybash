@@ -111,6 +111,9 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return nil
 	case "/doctor":
 		return m.doctorCommand()
+	case "/changelog", "/release-notes":
+		m.openChangelog()
+		return nil
 	case "/keybindings":
 		m.keybindingsCommand()
 		return nil
