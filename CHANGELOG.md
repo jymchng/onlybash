@@ -11,6 +11,46 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.152] - 2026-12-23
+
+### Fixed
+- **`allowWrite` no longer opens a repository's hooks and config.** With the command sandbox on, a `filesystem.allowWrite` entry that is a repository, its `.git`, a bare repository or a folder directly above one now keeps that repository's hooks and config read-only. To commit in a submodule of such a repository, also allow `<repo>/.git/modules/<name>`. When a command is denied in a subfolder of a repository, the agent is now told that commits cannot work there and to start OnlyBash at the repository's root. `SECURITY.md` explains why, and what a sandboxed command can still leave behind in `.git`.
+
+## [0.8.151] - 2026-12-23
+
+### Security
+- **OnlyBash asks before it uses an unpacked folder's own settings.** Outside git, a folder's `.onlybash/settings.local.json` may have come with an archive, and it could name a command that ran at the start. OnlyBash now shows what the file sets and asks once whether you trust the folder. In `-p` runs, scripts and the daemon, commands, MCP servers, environment variables, allow rules and the like in it are ignored, with a warning. If you wrote such a file yourself, answer yes at the next start or run `onlybash trust`. An archive that contains a `.git` folder is not asked about.
+
+## [0.8.150] - 2026-12-23
+
+### Added
+- **Agent files can forbid commands outside the sandbox.** `disallowedTools: BashUnsandboxed` keeps all of an agent's commands in the sandbox, and `BashUnsandboxed(git push *)` only those that match; they still run inside. This holds in every mode, bypass included, and for the agent's own subagents. `Bash(…)` still refuses a command both inside and outside. Before, `BashUnsandboxed` without a pattern was accepted in an agent file but had no effect, and with a pattern it made the file invalid.
+
+## [0.8.149] - 2026-12-23
+
+### Added
+- `onlybash run --verbose` and `onlybash -p --verbose` show a running command's new output lines on stderr while it runs, so a long build no longer looks frozen. Colours are removed and progress bars are reduced to their current state. The answer on stdout and the `json` and `stream-json` formats are unchanged. What a command prints in its last quarter of a second is not shown.
+
+## [0.8.148] - 2026-12-23
+
+### Fixed
+- **A failed `/compact` counts in the session's cost.** When the model answered but the summary could not be used (it was empty, or not smaller than the conversation), the tokens and money it took were left out of the session's totals. They are now included, and the API's error reports them as `usage`. The tokens of a successful `/compact` now count in the session's usage too.
+
+## [0.8.147] - 2026-12-23
+
+### Fixed
+- **SSH hosts on Windows say why they cannot work.** Windows' `ssh` lacks the shared connections that hosts added with `remote add --ssh` need. On Windows, `onlybash remote test` and any use of such a host now stop at once with that reason and point to what works, a host with a `url`, instead of failing with an obscure tunnel error. `remote add --ssh` still saves the host, with a warning. SSH hosts work as before on Linux and macOS.
+
+## [0.8.146] - 2026-12-23
+
+### Added
+- **`-p --goal-max` says which background shells still run.** When the run ends, text output names them in one line on stderr, and the JSON result lists them in `background_shells`, as plain `-p` already does. Nothing is added when none runs.
+
+## [0.8.145] - 2026-12-23
+
+### Changed
+- CI answers sooner: the checks, the tests and the cross-compile run at the same time, and `Verify` reports the result for all of them.
+
 ## [0.8.144] - 2026-12-23
 
 ### Added
