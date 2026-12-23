@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -262,6 +263,39 @@ func TestDefinitionForbidsLeavingTheSandbox(t *testing.T) {
 	}
 	if n := len(h.fake.Requests()); n != 9 {
 		t.Errorf("%d requests, want 9", n)
+	}
+}
+
+// A refusal can say which file a rule is in, for the agent, its subagents
+// and later turns; the person's own rule of the same text comes first.
+func TestRuleSources(t *testing.T) {
+	h := newDefsHarness(t)
+	h.settings(`{"permissions":{"deny":["Bash(rm *)","bash(mv *)"]}}`)
+	h.parent.Metadata["disallowed_tools"] = "Write\nbash(cp *)"
+	h.agent("one", "disallowedTools: Bash(git push *), Bash(mv *), Bash(cp *), BashUnsandboxed\n")
+	h.agent("two", "disallowedTools: WebSearch, BashUnsandboxed\n")
+	one, _, _ := h.run(h.parent, "one")
+	two, _, _ := h.run(one, "two")
+	settings := filepath.Join(h.home, "settings.json")
+	const flag = "this conversation's own rules (--disallowedTools or --settings)"
+	file := func(name string) string {
+		return "the agent file " + filepath.Join(h.project, ".claude", "agents", name+".md")
+	}
+	want := map[string]string{"Bash(rm *)": settings, "bash(mv *)": settings, "Write": flag, "bash(cp *)": flag,
+		"bash(git push *)": file("one"), "BashUnsandboxed": file("one"), "web_search": file("two")}
+	rules := rulesOf(t, two)
+	if !maps.Equal(rules.Source, want) {
+		t.Errorf("sources %q\nwant %q", rules.Source, want)
+	}
+	for _, r := range rules.Deny {
+		if rules.Source[r] == "" {
+			t.Errorf("%s has no source", r)
+		}
+	}
+	meta := map[string]string{}
+	inheritRestrictions(meta, two)
+	if got := rulesOf(t, &core.Task{Metadata: meta}); got.Source["web_search"] != file("two") {
+		t.Errorf("a later turn: %q", got.Source)
 	}
 }
 

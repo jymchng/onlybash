@@ -21,6 +21,8 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -141,7 +143,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 	}
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
-	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running")
+	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
 
 	var prompt, resumeID string
 	if command != "agents" && command != "attach" {
@@ -623,6 +625,19 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID, activeTask = created.ID, ""
 	}
+	if command != "agents" {
+		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
+		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
+			switch {
+			case printResult || background:
+				fmt.Fprintln(stderr, "⚠ "+l)
+			case warning != "":
+				warning += "\n\n⚠ " + l
+			default:
+				warning = l
+			}
+		}
+	}
 	if name != "" || background {
 		originalID := sessionID
 		copyActive := background && activeTask != ""
@@ -665,7 +680,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, map[string]string{"project_dir": ws, "interactive": "true"}))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, backgroundMetadata(ws)))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -677,7 +692,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: map[string]string{"project_dir": ws, "interactive": "true"}}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: backgroundMetadata(ws)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}
@@ -714,6 +729,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	if envvar.Truthy(envvar.SkipCriticalRm) && !background {
+		notice := envvar.SkipCriticalRm + " is set, so in bypass mode the home folder and the disk can be removed without a question."
+		switch {
+		case printResult:
+			fmt.Fprintln(stderr, notice)
+		case warning != "":
+			warning += "\n\n⚠ " + notice
+		default:
+			warning = notice
+		}
+	}
 	opts := tui.Options{
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
@@ -738,6 +764,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		RequireHooks:         requireHooks,
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
+		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
+		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
@@ -825,6 +853,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, attachmentLabel(sessionID, attachedName))
 	}
 	return exitOK
+}
+
+// backgroundMetadata is what a --bg task carries. A person may answer its
+// questions later, except about removals that are refused when nobody is
+// there (PRD-075); the switch that skips those questions stays behind.
+func backgroundMetadata(dir string) map[string]string {
+	md := map[string]string{"project_dir": dir, "interactive": "true", runtime.UnattendedKey: "true"}
+	if envvar.Truthy(envvar.SkipMountedRm) {
+		md[runtime.SkipMountedRmKey] = "true"
+	}
+	return md
 }
 
 type agentSessionRow struct {
