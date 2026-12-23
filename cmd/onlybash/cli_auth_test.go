@@ -75,6 +75,7 @@ func TestCLIAuthOAuthLogin(t *testing.T) {
 		for _, loaded := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/loaded=%t", provider, loaded), func(t *testing.T) {
 				t.Setenv("ONLYBASH_HOME", t.TempDir())
+				t.Setenv("ANTHROPIC_API_KEY", "")
 				var cfg *config.Config
 				if loaded {
 					cfg = &config.Config{}
@@ -116,7 +117,8 @@ func TestCLIAuthOAuthLogin(t *testing.T) {
 				if cred.Type != "oauth" || cred.AccessToken != "test-access" || cred.Key != "" {
 					t.Fatalf("incorrect stored OAuth credential: %+v", cred)
 				}
-				if !strings.Contains(stdout.String(), "onlybash config set provider chatgpt") {
+				// Nothing else is set up, so the sign-in is used as it is.
+				if !strings.Contains(stdout.String(), "Start with: onlybash") {
 					t.Fatalf("login guidance: %s", stdout.String())
 				}
 			})

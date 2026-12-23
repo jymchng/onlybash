@@ -77,9 +77,16 @@ go install github.com/jymchng/onlybash/cmd/onlybash@latest
 ## Quick start
 
 ```sh
-onlybash auth login codex      # or: export ANTHROPIC_API_KEY=sk-ant-...
+onlybash auth login codex      # your ChatGPT plan, or: onlybash auth login anthropic
 onlybash "Explain how this project starts"
 ```
+
+`auth login PROVIDER` asks for an API key and stores it; `onlybash config
+providers` lists the providers. A key in the environment, such as
+`ANTHROPIC_API_KEY`, works too. With one provider set up there is nothing to
+choose; with several, `onlybash config set provider NAME` does. If something
+fails, the message says what to run, and `onlybash doctor` tests the key and the
+connection.
 
 Bare `onlybash` opens the TUI. A per-user daemon starts on demand and keeps your
 conversations available after you close the client.

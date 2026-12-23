@@ -57,6 +57,11 @@ type Config struct {
 	SettingsFiles []string
 	EnvApplied    []string
 
+	// unchosen: nobody named a provider; withKey: several could be meant
+	// (see chooseProvider).
+	unchosen bool
+	withKey  []string
+
 	// settings is the merged settings, kept to resolve other providers.
 	settings *Settings
 	// baseFromEnv is set when BaseURL came from ONLYBASH_BASE_URL, whose
@@ -150,6 +155,9 @@ func Load() (*Config, error) {
 
 	c.Sandbox = st.Sandbox
 	c.settings = st
+	if pick("ONLYBASH_PROVIDER", st.Provider, "") == "" {
+		c.chooseProvider()
+	}
 	if err := c.resolveProvider(); err != nil {
 		return nil, err
 	}

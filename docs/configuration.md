@@ -550,9 +550,12 @@ onlybash auth                              # what is configured, from where (key
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)
-onlybash auth login openrouter --key sk-…  # or pass it / pipe it on stdin
+onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
+
+`--key KEY` exists for scripts, but other users of the machine and your shell's
+history can see a key on a command line.
 
 **ChatGPT sign-in** works as the Codex CLI's does. It uses OpenAI's Codex
 client and these endpoints:

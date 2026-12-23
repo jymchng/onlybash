@@ -54,6 +54,9 @@ func (m model) retryLine(now time.Time) string {
 		what = "Response interrupted"
 	case r.status == 0:
 		what = "Connection failed"
+		if r.reason != "" && !strings.Contains(r.reason, "\"http") { // an older daemon sends the request line
+			what = r.reason
+		}
 	}
 	when := "retrying now"
 	if left := r.until.Sub(now); left > 0 {
