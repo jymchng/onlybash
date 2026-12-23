@@ -26,6 +26,7 @@ func newServer(deps Deps) *Server {
 		if deps.Config != nil && deps.Config.APIToken != "" {
 			r.Use(s.requireAuth)
 		}
+		r.Use(s.heardFrom)
 		r.Get("/runtime/info", s.handleRuntimeInfo)
 		r.Post("/runtime/handover", s.handleHandover)
 		r.Get("/events/stream", s.streamNotifications)

@@ -36,6 +36,7 @@ func (c *Client) newJSONRequest(ctx context.Context, method, path string, body a
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
+	c.setTerminal(req)
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -73,6 +74,9 @@ type Notification struct {
 	State      string `json:"state,omitempty"`
 	Seq        int64  `json:"seq,omitempty"`
 	At         string `json:"at,omitempty"`
+	// Others, of session.viewers, is how many other terminals show the
+	// session named with StreamNotifications' "viewing".
+	Others int `json:"others,omitempty"`
 }
 
 // NotificationStream is a live stream of change notifications.
