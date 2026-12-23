@@ -76,7 +76,20 @@ func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *
 // rewinder serves GET and POST /v1/sessions/{id}/rewind.
 type rewinder struct{ srv *Server }
 
+// ForgetSession drops what the server itself holds of a deleted session: its
+// running shells, which nothing could address any more, its workflow runs
+// and its snapshots.
 func (r *rewinder) ForgetSession(ctx context.Context, sessionID string) {
+	if r.srv.shells != nil && sessionID != "" { // List("") is every session's
+		for _, sh := range r.srv.shells.List(sessionID) {
+			if sh.State == runtime.ShellRunning {
+				r.srv.shells.Kill(sh.ID)
+			}
+		}
+	}
+	if r.srv.workflows != nil {
+		r.srv.workflows.Forget(sessionID)
+	}
 	r.srv.snapshots.Forget(ctx, sessionID)
 }
 

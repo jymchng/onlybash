@@ -6,6 +6,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // TestMain points ONLYBASH_HOME at an empty directory so the developer's
@@ -36,6 +37,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv("ONLYBASH_SERVER") == "" {
 		_ = os.Setenv("ONLYBASH_SERVER", "http://127.0.0.1:1")
 	}
+	steadytest.SeparateConnections()
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
