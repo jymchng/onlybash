@@ -116,6 +116,14 @@ func runDaemon() error {
 	}
 	cfg.APIToken = key
 
+	successor := false
+	defer func() { // last: the store is closed and the lock is gone
+		if successor {
+			if _, _, err := m.Connect(context.Background(), "onlybash handover"); err != nil {
+				slog.Error("handover: the next daemon did not start; schedules wait for the next onlybash", "err", err)
+			}
+		}
+	}()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	srv, err := server.New(ctx, cfg, server.Options{Version: version, SandboxHelper: sandbox.HelperCommand(), LocalProjects: true, ControlSockets: true, StatePath: filepath.Join(config.Home(), "daemon", "state.json")})
@@ -131,6 +139,7 @@ func runDaemon() error {
 		return err
 	}
 	exe, _ := os.Executable()
+	m.Exe = exe
 	buildID := daemon.BuildID(exe)
 	lock := daemon.Lock{
 		BuildID:      buildID,
@@ -160,7 +169,13 @@ func runDaemon() error {
 		Draining: func() bool {
 			drainMu.Lock()
 			defer drainMu.Unlock()
-			return draining
+			if !draining {
+				return false
+			}
+			// A background shell (a dev server) can run for long: prompts
+			// are not held up for it.
+			_, shells := srv.Activity()
+			return shells == 0
 		},
 		Handover: func() bool {
 			drainMu.Lock()
@@ -188,6 +203,7 @@ func runDaemon() error {
 						// Background shells are not waited on past the
 						// limit; the notice listed them.
 						slog.Info("handover: idle; exiting", "background_shells", shells)
+						successor = srv.HasSchedules() // no client may come to start the next one
 						srv.API.PublishNotification(api.Notification{Type: "daemon.handover", State: "exiting"})
 						time.Sleep(200 * time.Millisecond) // let streams send it
 						stop()

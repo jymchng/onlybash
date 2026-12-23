@@ -13,6 +13,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -198,9 +199,9 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 			return client.New(st.Lock.URL, client.WithToken(key)), st.Lock, nil
 		}
 		if release, ok := m.tryStartLock(); ok {
-			err := m.spawn(label)
+			exited, err := m.spawn(label)
 			if err == nil {
-				err = m.waitRunning(ctx, deadline)
+				err = m.waitRunning(ctx, deadline, exited)
 			}
 			release()
 			if err != nil {
@@ -236,17 +237,17 @@ func (m Manager) tryStartLock() (func(), bool) {
 	return func() { _ = os.Remove(p) }, true
 }
 
-func (m Manager) spawn(label string) error {
+// spawn starts the daemon; exited gets its end, should it come.
+func (m Manager) spawn(label string) (exited <-chan error, err error) {
 	exe := m.Exe
 	if exe == "" {
-		var err error
 		if exe, err = os.Executable(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	logf, err := os.OpenFile(m.LogPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = logf.Close() }()
 	cwd, _ := os.Getwd()
@@ -258,12 +259,14 @@ func (m Manager) spawn(label string) error {
 		"ONLYBASH_DAEMON_SPAWNER="+fmt.Sprintf("%s|%d|%s", label, os.Getpid(), cwd))
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start daemon: %w", err)
+		return nil, fmt.Errorf("start daemon: %w", err)
 	}
-	return cmd.Process.Release()
+	ch := make(chan error, 1)
+	go func() { ch <- cmd.Wait() }()
+	return ch, nil
 }
 
-func (m Manager) waitRunning(ctx context.Context, deadline time.Time) error {
+func (m Manager) waitRunning(ctx context.Context, deadline time.Time, exited <-chan error) error {
 	for time.Now().Before(deadline) {
 		if m.Status(ctx).Running {
 			return nil
@@ -271,10 +274,22 @@ func (m Manager) waitRunning(ctx context.Context, deadline time.Time) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case err := <-exited:
+			if err != nil { // it refused, and said why in its last line
+				return fmt.Errorf("the OnlyBash daemon did not start: %s (log: %s)", lastLine(m.LogPath()), m.LogPath())
+			}
+			exited = nil // another daemon runs already
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
 	return fmt.Errorf("the OnlyBash daemon did not start; see %s", m.LogPath())
+}
+
+// lastLine is the last line of a log file.
+func lastLine(path string) string {
+	b, _ := os.ReadFile(path)
+	b = bytes.TrimSpace(b)
+	return strings.TrimPrefix(string(b[bytes.LastIndexByte(b, '\n')+1:]), "onlybash server: ")
 }
 
 // Stop terminates the daemon and waits for it to exit. It reports whether

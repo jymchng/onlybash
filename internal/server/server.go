@@ -119,11 +119,11 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// session's events in its own log under ~/.onlybash/sessions
 			// (PRD-029, like Claude Code's per-session transcripts).
 			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
+			if mem == nil {
+				return nil, fmt.Errorf("session state: %w", err)
+			}
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
-			}
-			if mem == nil {
-				mem = store.NewMemory()
 			}
 			mem.StartAutosave(ctx, 5*time.Second, func(err error) { s.Logger.Warn("save session state", "err", err) })
 			st = mem
@@ -289,6 +289,12 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	return tasks, backgroundShells
 }
 
+// HasSchedules reports active schedules, which run only while a daemon does.
+func (s *Server) HasSchedules() bool {
+	n, _ := s.schedules.Active(context.Background())
+	return n > 0
+}
+
 // IdleFor is how long the server has had no request, no running task, no wake
 // about to start and no background command somebody watches (notify_on). An active schedule keeps it at 0. A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
@@ -298,7 +304,7 @@ func (s *Server) IdleFor() time.Duration {
 	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
 		return 0
 	}
-	if n, _ := s.schedules.Active(context.Background()); n > 0 {
+	if s.HasSchedules() {
 		return 0 // a timer in a daemon that exits never fires
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))

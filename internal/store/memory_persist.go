@@ -73,7 +73,9 @@ const interruptedError = "the daemon stopped while this task ran (restart, updat
 // OpenMemoryFile returns a Memory store saved to path, restored from it when
 // the file exists. Tasks that were still running are marked failed (they
 // cannot continue in a new process) and their sessions stopped, so they can
-// be resumed. A damaged file is moved aside and an empty store returned.
+// be resumed. A damaged file is moved aside and an empty store returned. A
+// file that cannot be read, or that a newer version wrote, is left alone and
+// no store returned: an empty one would be saved over it.
 func OpenMemoryFile(path string) (*Memory, error) {
 	m := NewMemory()
 	m.path = path
@@ -86,7 +88,11 @@ func OpenMemoryFile(path string) (*Memory, error) {
 		return nil, err
 	}
 	var snap memorySnapshot
-	if err := json.Unmarshal(data, &snap); err != nil || snap.Version != snapshotVersion {
+	err = json.Unmarshal(data, &snap)
+	if snap.Version > snapshotVersion { // also when its records do not decode
+		return nil, fmt.Errorf("%s was written by a newer onlybash (format %d, this one reads %d); nothing was changed: install that version again, or a newer one", path, snap.Version, snapshotVersion)
+	}
+	if err != nil || snap.Version != snapshotVersion {
 		aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
 		_ = os.Rename(path, aside)
 		if err == nil {
@@ -106,11 +112,13 @@ func OpenMemoryFile(path string) (*Memory, error) {
 func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*Memory, error) {
 	m, openErr := OpenMemoryFile(path)
 	if m == nil {
-		m = NewMemory()
-		m.path = path
+		return nil, openErr
 	}
 	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
 	if err := m.hydrateSessionLogs(); err != nil {
+		if len(m.events) > 0 {
+			m.logs = nil // not moved: they stay in the state file until the next start
+		}
 		return m, err
 	}
 	return m, openErr

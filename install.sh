@@ -76,10 +76,13 @@ tar -xzf "$tmp/$archive" -C "$tmp" onlybash 2>/dev/null || tar -xzf "$tmp/$archi
 
 mkdir -p "$INSTALL_DIR"
 install_target="$INSTALL_DIR/onlybash"
-cp "$tmp/onlybash" "$tmp/onlybash.new"
-chmod 755 "$tmp/onlybash.new"
-mv -f "$tmp/onlybash.new" "$install_target" 2>/dev/null ||
-	die "cannot write $install_target (set ONLYBASH_INSTALL_DIR to a writable directory)"
+# Copied beside the target first: the rename is then one step, and a full disk
+# or an interrupted copy leaves the installed program as it was.
+new="$INSTALL_DIR/.onlybash-new-$$"
+trap 'rm -rf "$tmp" "$new"' EXIT
+trap 'exit 1' INT TERM
+cp "$tmp/onlybash" "$new" && chmod 755 "$new" && mv -f "$new" "$install_target" ||
+	die "cannot write $install_target (disk full? or set ONLYBASH_INSTALL_DIR to a writable directory)"
 
 say "✓ Installed $("$install_target" version 2>/dev/null || echo "onlybash $tag") to $install_target"
 case ":$PATH:" in
@@ -89,9 +92,10 @@ case ":$PATH:" in
 	   say "  export PATH=\"$INSTALL_DIR:\$PATH\""
 	   ;;
 esac
-# A running daemon keeps the old binary until restarted.
+# A running daemon keeps the old binary. Any command makes it switch: at once
+# when it is idle, else when its turns and background shells end, and says so.
 if "$install_target" status 2>/dev/null | grep -q '^daemon:  running'; then
-	"$install_target" restart >/dev/null 2>&1 && say "✓ Restarted the OnlyBash daemon"
+	"$install_target" agents --json >/dev/null || true
 fi
 say ""
 say "Get started:"

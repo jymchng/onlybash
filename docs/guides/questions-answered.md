@@ -113,6 +113,9 @@ exit.
 * **A turn running when the daemon stopped** comes back failed, with the
   reason. Resume the conversation to carry on.
 * **A damaged state file** is moved aside, and the daemon starts empty.
+* **An update waits for running work**: the daemon switches to the new version
+  when its turns and background shells end. You can also go back one version:
+  see [Updating](../configuration.md#going-back-one-version).
 
 Before v0.8.61 the daemon kept everything in memory, so a restart lost every
 conversation and `--resume` answered "not found".

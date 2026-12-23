@@ -122,3 +122,56 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Card #209: a state file that cannot be used as it is stays as it is. One of
+// a newer version, whose records this one may not even decode, and one that
+// cannot be read right now both stop the start: starting empty would write
+// over every conversation.
+func TestMemoryFileNotForThisVersion(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	newer := filepath.Join(dir, "newer.json")
+	const data = `{"version":2,"saved_at":"2027-01-02T03:04:05Z","sessions":{"ses_a":{}},"tasks":[]}`
+	must(t, os.WriteFile(newer, []byte(data), 0o600))
+	unreadable := filepath.Join(dir, "unreadable.json") // a folder: reading it fails
+	must(t, os.Mkdir(unreadable, 0o700))
+	for path, want := range map[string]string{newer: "newer onlybash", unreadable: "unreadable.json"} {
+		m, err := OpenMemoryFileWithSessionLogs(path, filepath.Join(dir, "sessions"), 0)
+		if m != nil || err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: m=%v err=%v", filepath.Base(path), m != nil, err)
+		}
+	}
+	if b, err := os.ReadFile(newer); err != nil || string(b) != data {
+		t.Errorf("the newer file changed: %q %v", b, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.bad-*")); len(left) != 0 {
+		t.Errorf("moved aside: %v", left)
+	}
+}
+
+// A state file from before v0.8.133 holds the events itself. When they cannot
+// be moved to the per-session logs (a full disk), they stay where they are.
+func TestMemoryFileKeepsEventsItCannotMove(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	path, sessions := filepath.Join(dir, "state.json"), filepath.Join(dir, "sessions")
+	must(t, os.WriteFile(path, []byte(`{"version":1,"agents":[{"id":"agt_a","version":1}],
+ "sessions":[{"session_id":"ses_a","agent_id":"agt_a","status":"IDLE","version":1}],
+ "tasks":[{"task_id":"tsk_a","agent_id":"agt_a","session_id":"ses_a","state":"COMPLETED","version":1}],
+ "events":[{"event_id":"evt_1","task_id":"tsk_a","seq":1,"type":"task.completed"}],"event_seq":{"tsk_a":1}}`), 0o600))
+	must(t, os.WriteFile(sessions, nil, 0o600)) // no folder can be made here
+	m, err := OpenMemoryFileWithSessionLogs(path, sessions, 0)
+	if err == nil {
+		t.Fatal("no error")
+	}
+	must(t, m.CreateAgent(ctx, testAgent("agt_b"))) // something to save
+	must(t, m.Close())
+	must(t, os.Remove(sessions))
+	if m, err = OpenMemoryFileWithSessionLogs(path, sessions, 0); err != nil {
+		t.Fatal(err)
+	}
+	if evs, err := m.ListEvents(ctx, "tsk_a", 0, 0); err != nil || len(evs) != 1 {
+		t.Fatalf("events %v %v", evs, err)
+	}
+}

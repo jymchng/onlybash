@@ -244,8 +244,11 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 		}
 		return c
 	}
-	if mode == "idle" && err == nil {
-		_ = c.Handover(ctx) // switches once idle; older daemons 404
+	if mode == "idle" && err == nil && info.BackgroundShells == 0 {
+		// Switches once idle; older daemons 404. Not while a background
+		// shell runs: up to v0.8.156 a daemon then takes no prompt until
+		// it ends (card #209). A later start finds the daemon idle.
+		_ = c.Handover(ctx)
 	}
 	if quiet || mode == "off" {
 		return c
