@@ -167,3 +167,62 @@ pre-sized raws slice. Measured `BenchmarkMemorySave` at 10k events:
 23,691,894 ns → 16,066,401 ns, 5,155,390 B → 350,713 B and 10,130 → 33
 allocs, against targets of ≥ 30 % faster, ≤ 2 MB and ≤ 2,500 allocs. Evidence:
 `evidence/167-hot-paths-wave3.txt`.
+
+## Follow-up: what a write costs as the store grows (card #168)
+
+Measured with `BenchmarkFileStoreWrites` (`internal/store/write_scale_test.go`):
+one write and the save after it. The work is counted; times on the test
+machine vary by a factor of two and more, so only the counts are exact.
+
+| Per write | 1,000 tasks | 10,000 tasks | 100,000 tasks |
+| --- | --- | --- | --- |
+| Records encoded by the next save, before | 501 | 5,001 | 50,001 |
+| Records encoded by the next save, now | 1 | 1 | 1 |
+| Bytes the next save writes to `state.json` | 1.6 MB | 16.3 MB | 163.7 MB |
+| Bytes one event writes to its session log | 163 | 163 | 163 |
+
+- **In memory, fixed.** Every write searched the whole cache of encoded
+  records for its own old entry: about 3-12 ms with 100,000 tasks, with the
+  store locked. The cache now belongs to the save alone. An entry is used only
+  while the store still holds the same record, so a write need not touch it.
+- **Checkpoints and artifacts, fixed.** They were encoded again on every save;
+  the test store has one checkpoint for each second task.
+- **On disk, not fixed.** A save still writes the whole file: about 1.4 s with
+  100,000 tasks, nearly all the cost that is left. A tick that finds nothing
+  to save still reads the version of every record (about 40-80 ms).
+
+A first turn (counted with a scripted model) makes eight record writes: a new
+session and task, three task changes, two session changes and a checkpoint. 20
+tool calls add only four checkpoints.
+It writes 6 events with no tool, 11 with one and 110 with 20. No turn renews a
+session: only `POST /v1/sessions/{id}/heartbeat` does. The autosave runs every
+5 s and only when a record changed, so a short turn should cost one or two
+whole-file writes, and events cost none.
+
+### Proposal: a change log beside the state file (not built)
+
+`state.json` stays as it is. A save appends the records that changed to
+`state.changes.jsonl`, one JSON object a line: kind, id, and the record or
+"deleted". The first line names the snapshot it continues, by an id that
+`state.json` also carries. When the log passes a quarter of the snapshot's
+size, and on every clean stop, the whole file is written as today and the log
+is removed. A save then costs what changed, and the whole-file cost is spread
+over many saves.
+
+| Risk | What happens | Answer |
+| --- | --- | --- |
+| Crash while appending | The last line is cut short | Loading stops at the first line that does not parse; what is lost is that one save, as today |
+| Crash between the new `state.json` and removing the log | The log continues an older snapshot | The ids differ, so the log is not applied; the new snapshot has all of it |
+| A record deleted but still in `state.json` | It returns if the log is lost | A deletion the person asked for (`PurgeSession`) writes the whole file at once |
+| Existing data | None is rewritten | The first save after the update is an ordinary whole file |
+| Going back to an older version | It reads `state.json` and does not see the log: after a crash it would miss everything since the last whole file, where today it misses at most 5 s | Two releases: the first only reads the log, the next one writes it. The version before then always understands it |
+| Disk full or a failed append | The log may end in half a line | Write the whole file at the next save, and do not append after a failed line |
+
+It is not built because of the going-back row: written by the same release that
+first reads it, the version before could not see the newest history. The two
+steps need a decision about releases, and each needs its own crash tests
+(cut the log at every byte, and stop between every two file operations).
+
+Two smaller steps need no format change, and neither removes the cost: save
+less often when the file is large, which loses more after a crash; or count
+changes instead of reading every version, which makes only the idle tick free.

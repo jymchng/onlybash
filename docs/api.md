@@ -213,6 +213,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
+| `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
@@ -738,7 +739,11 @@ the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
 progress lines collapsed, sent at most every 250 ms and once more when the
 command ends if there is output not sent yet, before its `tool.end`. A command
-without new visible output sends none. Clients draw it under the running row; the result is unchanged.
+without new visible output sends none. It is not kept: a new event of a call
+replaces the one before it, so a client that connects or reconnects gets the
+newest one of a running command and `seq` has gaps where the others were. The
+last one of a finished call goes too, a few calls later (in the per-user
+daemon's session log, with its `tool.end`). Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
