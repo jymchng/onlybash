@@ -978,17 +978,6 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// switchOn reads a switch that is on by default, for a run. An unknown key
-// in a file does not stop a run, so the rest of that file counts here too.
-func switchOn(get func(*Settings) *bool) bool {
-	st, err := loadSettings(readKnownLayer)
-	if err != nil {
-		return true
-	}
-	v := get(st)
-	return v == nil || *v
-}
-
 // WebToolsEnabled reports whether runs get web_fetch and web_search
 // (settings "webTools", default on).
 func WebToolsEnabled() bool {
@@ -1020,10 +1009,10 @@ func NotifySpawnerMode() string {
 	return "queue"
 }
 
-// ProjectWorkspaceEnabled reports whether runs work in the client's folder
-// (settings "projectWorkspace", default on).
+// ProjectWorkspaceEnabled is ProjectWorkspace, off when it cannot be told.
 func ProjectWorkspaceEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.ProjectWorkspace })
+	on, _ := ProjectWorkspace()
+	return on
 }
 
 // SubagentWorktreesEnabled reports whether subagents get their own git

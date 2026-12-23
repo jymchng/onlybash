@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func gfCall(name string, args any) model.ToolCall {
@@ -30,6 +34,9 @@ func gfStep(phase string, calls ...model.ToolCall) model.ScriptStep {
 	return model.ScriptStep{Phase: phase, ToolCalls: calls}
 }
 
+// flowStore is the store of the newest goalFlowServer.
+var flowStore *store.Memory
+
 // goalFlowServer is an in-process server with one session, driven by p.
 func goalFlowServer(t *testing.T, p model.Provider) (*client.Client, string, string) {
 	t.Helper()
@@ -38,7 +45,13 @@ func goalFlowServer(t *testing.T, p model.Provider) (*client.Client, string, str
 	t.Setenv("ONLYBASH_HOME", filepath.Join(home, ".onlybash"))
 	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "m1", DataDir: filepath.Join(home, "data"), Transport: "memory",
 		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}
-	s, err := server.New(context.Background(), cfg, server.Options{Version: "test", Provider: p, Store: store.NewMemory()})
+	// The per-user daemon's store: a state file, events in session logs.
+	st, err := store.OpenMemoryFileWithSessionLogs(filepath.Join(home, "data", "state.json"), filepath.Join(home, "data", "sessions"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flowStore = st
+	s, err := server.New(context.Background(), cfg, server.Options{Version: "test", Provider: p, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +87,7 @@ func TestGoalFlowPrintJSONAndSubcommands(t *testing.T) {
 	c, url, sid := goalFlowServer(t, script)
 	var out, errb bytes.Buffer
 	req := client.StartWorkflowRequest{Intent: "two things", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
-	code := runGoalFlowPrint(context.Background(), c, sid, req, "json", &out, &errb)
+	code := runGoalFlowPrint(context.Background(), c, sid, false, req, "json", &out, &errb)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 	}
@@ -116,7 +129,7 @@ func TestGoalFlowPrintGiveUpExitsOne(t *testing.T) {
 	req := client.StartWorkflowRequest{Intent: "impossible", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	code := runGoalFlowPrint(ctx, c, sid, req, "text", &out, &errb)
+	code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb)
 	if code != exitError {
 		t.Fatalf("exit %d: %q %q", code, out.String(), errb.String())
 	}
@@ -150,7 +163,7 @@ func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
 			}
 			var out, errb bytes.Buffer
 			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
-			if code := runGoalFlowPrint(ctx, c, sid, req, tc.format, &out, &errb); code != exitOK {
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, tc.format, &out, &errb); code != exitOK {
 				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 			}
 			shells, err := c.ListShells(ctx, sid)
@@ -176,6 +189,367 @@ func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
 			if _, has := res["background_shells"]; has != tc.shell || string(res["background_shells"]) != wantField || errb.Len() != 0 {
 				t.Fatalf("result %s\nstderr %q", lines[len(lines)-1], errb.String())
 			}
+		})
+	}
+}
+
+// Card #126: with --no-session-persistence nothing of a -p --goal-max run is
+// left when the command returns, however it ended; without it all stays.
+func TestGoalFlowPrintNoPersistence(t *testing.T) {
+	shell := gfStep("implement_goal", gfCall("bash", map[string]any{"command": "sleep 60", "run_in_background": true}))
+	for _, tc := range []struct {
+		name   string
+		steps  []model.ScriptStep
+		keep   bool
+		cancel bool
+		code   int
+	}{
+		{"completed", []model.ScriptStep{shell,
+			gfStep("implement_goal", gfCall("goal_implemented", map[string]any{"summary": "a", "files": []string{"a.go"}})),
+			gfStep("verify_goal", gfCall("verify_goal", map[string]any{"satisfied": true, "evidence": "ok"})),
+			gfStep("summarize", gfCall("complete_workflow", map[string]any{"summary": "all done", "files": []string{"a.go"}}))}, false, false, exitOK},
+		{"failed", []model.ScriptStep{shell}, false, false, exitError},
+		{"failed, kept", []model.ScriptStep{shell}, true, false, exitError},
+		{"ctrl+c", []model.ScriptStep{shell, {Phase: "implement_goal", Block: true}}, false, true, exitInterrupted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, sid := goalFlowServer(t, model.NewScript(tc.steps...))
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			if err := c.SetPermissionMode(ctx, sid, "bypassPermissions"); err != nil {
+				t.Fatal(err)
+			}
+			var shells []client.Shell
+			watched := make(chan struct{})
+			go func() { // ctrl+c once the shell runs
+				defer close(watched)
+				for ctx.Err() == nil && len(shells) == 0 {
+					shells, _ = c.ListShells(ctx, sid)
+					time.Sleep(5 * time.Millisecond)
+				}
+				if tc.cancel {
+					cancel()
+				}
+			}()
+			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
+			if !tc.keep {
+				req.Settings["no_session_persistence"] = "true"
+			}
+			var out, errb bytes.Buffer
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb); code != tc.code {
+				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
+			}
+			<-watched
+			bg := context.Background()
+			_, serr := c.GetSession(bg, sid)
+			tasks, _ := c.ListTasks(bg, map[string]string{"session_id": sid})
+			runs, _ := c.ListWorkflowRuns(bg, "", "")
+			_, derr := os.Stat(filepath.Join(os.Getenv("HOME"), "data", "sessions", sid))
+			if len(shells) != 1 {
+				t.Fatalf("shells %+v", shells)
+			}
+			sh, err := c.GetShell(bg, shells[0].ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := fmt.Sprintf("session %v, tasks %v, runs %v, folder %v, shell running %v", serr == nil, len(tasks) > 0, len(runs) > 0, derr == nil, sh.State == "running")
+			want := fmt.Sprintf("session %[1]v, tasks %[1]v, runs %[1]v, folder %[1]v, shell running %[1]v", tc.keep)
+			if got != want || strings.Contains(errb.String(), "still running") != tc.keep {
+				t.Fatalf("left behind: %s\nwant: %s\nstderr %q", got, want, errb.String())
+			}
+		})
+	}
+}
+
+// A run that does not start takes the session made for it along, never one
+// that was there before.
+func TestGoalFlowPrintNoPersistenceStartFails(t *testing.T) {
+	for _, fresh := range []bool{true, false} {
+		c, _, sid := goalFlowServer(t, model.NewScript())
+		req := client.StartWorkflowRequest{Workflow: "no_such", Intent: "x", Settings: map[string]string{"no_session_persistence": "true"}}
+		var out, errb bytes.Buffer
+		if code := runGoalFlowPrint(context.Background(), c, sid, fresh, req, "text", &out, &errb); code != exitError {
+			t.Fatalf("exit %d: %s", code, errb.String())
+		}
+		if _, err := c.GetSession(context.Background(), sid); client.IsNotFound(err) != fresh {
+			t.Fatalf("fresh %v: session: %v; stderr %q", fresh, err, errb.String())
+		}
+	}
+}
+
+// seenProvider remembers whether a request carried text.
+type seenProvider struct {
+	model.Provider
+	text string
+	seen atomic.Bool
+}
+
+func (p *seenProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	raw, _ := json.Marshal(req.Messages)
+	if strings.Contains(string(raw), p.text) {
+		p.seen.Store(true)
+	}
+	return p.Provider.Complete(ctx, req)
+}
+
+// Card #126: --no-session-persistence never deletes or changes a
+// conversation that was there before: the run works on a copy of it.
+func TestNoPersistenceKeepsExistingSession(t *testing.T) {
+	for name, args := range map[string][]string{
+		"resume":             {"--resume", "ses_goal", "again"},
+		"continue":           {"--continue", "again"},
+		"resume, goal-max":   {"--resume", "ses_goal", "--goal-max", "again"},
+		"continue, goal-max": {"--continue", "--goal-max", "again"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &seenProvider{Provider: model.NewScript(), text: "the first turn"}
+			c, url, sid := goalFlowServer(t, p)
+			ctx := context.Background()
+			ws, _ := os.Getwd()
+			ref, err := c.SubmitTask(ctx, "agt_g", client.TaskSubmit{SessionID: sid, Input: p.text, Metadata: map[string]string{"project_dir": ws}}, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if tk, err := c.GetTask(ctx, ref.TaskID); err == nil && tk.State.Terminal() {
+					break
+				} else if time.Now().After(deadline) {
+					t.Fatal("the first turn did not end")
+				}
+			}
+			time.Sleep(100 * time.Millisecond) // its last event
+			if err := c.SetSessionModel(ctx, sid, "fake-2", "fake"); err != nil {
+				t.Fatal(err)
+			}
+			state := func() string {
+				t.Helper()
+				sess, err := c.GetSession(ctx, sid)
+				if err != nil {
+					t.Fatalf("the session is gone: %v", err)
+				}
+				tr, err := c.Transcript(ctx, sid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tasks, terr := c.ListTasks(ctx, map[string]string{"session_id": sid})
+				evs, eerr := c.Events(ctx, ref.TaskID, 0)
+				if terr != nil || eerr != nil || len(evs) == 0 {
+					t.Fatal(terr, eerr, len(evs))
+				}
+				raw, _ := json.Marshal([]any{sess.Status, sess.Model, sess.Version, sess.UpdatedAt, tr, tasks, evs})
+				return string(raw)
+			}
+			before := state()
+			p.seen.Store(false)
+			for range 2 { // the first leaves nothing the second would continue
+				if code, o, e := run(append([]string{"-p", "--server", url, "--no-session-persistence"}, args...)...); code == exitUsage || strings.Contains(e, "not found") {
+					t.Fatalf("exit %d: %q %q", code, o, e)
+				}
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+					all, err := c.ListSessions(ctx, nil)
+					if err == nil && len(all) <= 1 {
+						break
+					} else if time.Now().After(deadline) {
+						t.Fatalf("sessions left: %+v %v", all, err)
+					}
+				}
+				if after := state(); after != before {
+					t.Fatalf("the session changed\nbefore %s\nafter  %s", before, after)
+				}
+			}
+			if !p.seen.Load() {
+				t.Fatal("the run did not have the conversation")
+			}
+		})
+	}
+	// An id in use is refused, and its session stays.
+	const id = "0b6f7c1e-3f0a-4c55-9d0e-1c2d3e4f5a6b"
+	c, url, _ := goalFlowServer(t, model.NewScript())
+	if code, o, e := run("-p", "--server", url, "--agent", "agt_g", "--session-id", id, "one"); code != exitOK {
+		t.Fatalf("exit %d: %q %q", code, o, e)
+	}
+	for _, extra := range [][]string{{"two"}, {"--goal-max", "two"}} {
+		if code, _, e := run(append([]string{"-p", "--server", url, "--agent", "agt_g", "--no-session-persistence", "--session-id", id}, extra...)...); code == exitOK || !strings.Contains(e, "already in use") {
+			t.Fatalf("exit %d: %q", code, e)
+		}
+		if _, err := c.GetSession(context.Background(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// pipeStdin makes a pipe the process's standard input for the test.
+func pipeStdin(t *testing.T) *os.File {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stdin
+	os.Stdin = r
+	t.Cleanup(func() { os.Stdin = old; _ = w.Close(); _ = r.Close() })
+	return w
+}
+
+func userLine(text string) string {
+	return `{"type":"user","message":{"role":"user","content":"` + text + `"}}` + "\n"
+}
+
+// Card #126: every message of a stream-json run continues the conversation,
+// and the session goes with the last one, not the first.
+func TestNoPersistenceStreamInput(t *testing.T) {
+	const id = "0b6f7c1e-3f0a-4c55-9d0e-1c2d3e4f5a6b"
+	for name, args := range map[string][]string{"fresh": {"--agent", "agt_g"}, "resume": {"--resume", "ses_goal"}, "session id": {"--agent", "agt_g", "--session-id", id}} {
+		t.Run(name, func(t *testing.T) {
+			script := model.NewScript(
+				model.ScriptStep{Text: "earlier answer"},
+				model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("task", map[string]any{"agent_id": "explorer", "input": "look around", "isolation": "none"})}})
+			c, url, sid := goalFlowServer(t, script)
+			ctx := context.Background()
+			ref, err := c.SubmitTask(ctx, "agt_g", client.TaskSubmit{SessionID: sid, Input: "the earlier turn"}, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if tk, err := c.GetTask(ctx, ref.TaskID); err == nil && tk.State.Terminal() {
+					break
+				} else if time.Now().After(deadline) {
+					t.Fatal("the earlier turn did not end")
+				}
+			}
+			before, err := c.Transcript(ctx, sid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := pipeStdin(t)
+			_, _ = w.WriteString(userLine("message one") + userLine("message two"))
+			_ = w.Close()
+			code, out, errb := run(append([]string{"-p", "--server", url, "--no-session-persistence", "--verbose",
+				"--input-format", "stream-json", "--output-format", "stream-json"}, args...)...)
+			if code != exitOK || strings.Count(out, `"type":"result"`) != 2 {
+				t.Fatalf("exit %d: %s %s", code, out, errb)
+			}
+			reqs := script.Requests()
+			last, _ := json.Marshal(reqs[len(reqs)-1].Messages)
+			for text, want := range map[string]bool{"message one": true, "message two": true, "the earlier turn": name == "resume"} {
+				if strings.Contains(string(last), text) != want {
+					t.Errorf("the second turn has %q: %v, want %v", text, !want, want)
+				}
+			}
+			sessions, _ := c.ListSessions(ctx, nil)
+			tasks, _ := c.ListTasks(ctx, nil)
+			folders, _ := os.ReadDir(filepath.Join(os.Getenv("HOME"), "data", "sessions"))
+			if len(sessions) != 1 || len(tasks) != 1 || len(folders) != 1 || sessions[0].ID != sid || folders[0].Name() != sid {
+				t.Errorf("left behind: sessions %+v, %d tasks, folders %v", sessions, len(tasks), folders)
+			}
+			if after, err := c.Transcript(ctx, sid); err != nil || fmt.Sprint(after) != fmt.Sprint(before) {
+				t.Errorf("the earlier conversation changed: %v %v", after, err)
+			}
+		})
+	}
+}
+
+// Card #132: plain -p with the flag leaves no session, task, event or folder,
+// its subagent's neither, and still prints the whole result.
+func TestNoPersistencePlainLeavesNothing(t *testing.T) {
+	for _, format := range []string{"text", "json", "stream-json"} {
+		for _, fails := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, fails %v", format, fails), func(t *testing.T) {
+				script := model.NewScript(
+					model.ScriptStep{ToolCalls: []model.ToolCall{gfCall("task", map[string]any{"agent_id": "explorer", "input": "look around", "isolation": "none"})}},
+					model.ScriptStep{Text: "the answer"}, model.ScriptStep{Text: "the answer"}, model.ScriptStep{Text: "the answer"})
+				if fails {
+					script = model.NewScript(model.ScriptStep{Err: errors.New("the model broke")})
+				}
+				c, url, sid := goalFlowServer(t, script)
+				args := []string{"-p", "--server", url, "--agent", "agt_g", "--no-session-persistence", "--output-format", format}
+				if format == "stream-json" {
+					args = append(args, "--verbose")
+				}
+				code, out, errb := run(append(args, "the prompt")...)
+				if want := map[bool]string{false: "the answer", true: "the model broke"}[fails]; (code != exitOK) != fails || !strings.Contains(out+errb, want) {
+					t.Fatalf("exit %d: %q %q", code, out, errb)
+				}
+				nothingLeft(t, c, sid)
+				if seen := len(script.Requests()); !fails && seen < 3 {
+					t.Fatalf("%d requests: the subagent did not run", seen)
+				}
+			})
+		}
+	}
+}
+
+// nothingLeft fails if the store or disk holds more than the untouched,
+// empty session sid.
+func nothingLeft(t *testing.T, c *client.Client, sid string) {
+	t.Helper()
+	ctx := context.Background()
+	sessions, _ := c.ListSessions(ctx, nil)
+	tasks, _ := c.ListTasks(ctx, nil)
+	folders, _ := os.ReadDir(filepath.Join(os.Getenv("HOME"), "data", "sessions"))
+	if len(sessions) != 1 || sessions[0].ID != sid || len(tasks) != 0 || len(folders) != 0 {
+		t.Fatalf("left behind: %d sessions, %d tasks, folders %v", len(sessions), len(tasks), folders)
+	}
+	// Whatever kind of record it would be in: none has the run's text.
+	if err := flowStore.Save(); err != nil {
+		t.Fatal(err)
+	}
+	_ = filepath.WalkDir(filepath.Join(os.Getenv("HOME"), "data"), func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		raw, _ := os.ReadFile(path)
+		for _, text := range []string{"the prompt", "the answer", "message one", "look around", "the model broke"} {
+			if strings.Contains(string(raw), text) {
+				t.Errorf("%s still has %q", path, text)
+			}
+		}
+		return nil
+	})
+}
+
+// ctrl+c during a message, or while waiting for the next, leaves nothing.
+func TestNoPersistenceStreamInputInterrupted(t *testing.T) {
+	for _, tc := range []struct{ busy, plain, agent bool }{{true, false, false}, {false, false, false}, {true, true, false}, {true, true, true}} {
+		busy := tc.busy
+		t.Run(fmt.Sprintf("%+v", tc), func(t *testing.T) {
+			steps, requests, running := []model.ScriptStep{{Text: "answer", Block: busy}}, 1, 1
+			if tc.agent { // the parent waits for a subagent at work
+				steps = []model.ScriptStep{{ToolCalls: []model.ToolCall{gfCall("task", map[string]any{"agent_id": "explorer", "input": "look", "isolation": "none"})}},
+					{Block: true}, {Block: true}}
+				requests, running = 3, 2
+			}
+			script := model.NewScript(steps...)
+			c, _, sid := goalFlowServer(t, script)
+			w := pipeStdin(t) // stays open
+			_, _ = w.WriteString(userLine("message one"))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			opts := tui.Options{Client: c, AgentID: "agt_g", Out: io.Discard, Err: io.Discard, Plain: true, PrintResult: true,
+				InputFormat: "stream-json", OutputFormat: "stream-json", NoPersistence: true, Execution: core.DefaultExecutionConfig()}
+			if tc.plain {
+				opts.InputFormat, opts.OutputFormat, opts.InitialPrompt = "text", "text", "message one"
+			}
+			done := make(chan error, 1)
+			go func() {
+				done <- tui.Run(ctx, opts)
+			}()
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				tasks, _ := c.ListTasks(context.Background(), nil)
+				if len(script.Requests()) == requests && len(tasks) == running && tasks[0].State.Terminal() != busy {
+					break
+				} else if time.Now().After(deadline) {
+					t.Fatalf("the message did not run: %+v", tasks)
+				}
+			}
+			time.Sleep(100 * time.Millisecond)
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(20 * time.Second):
+				t.Fatal("ctrl+c did not end the run")
+			}
+			nothingLeft(t, c, sid)
 		})
 	}
 }
