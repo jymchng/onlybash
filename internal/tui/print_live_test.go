@@ -20,20 +20,23 @@ func TestLiveOutputLines(t *testing.T) {
 	for name, tc := range map[string]struct {
 		tails []string
 		step  time.Duration
+		bytes int // printed before the first tail's end; 1 when not given
 		want  string
 	}{
-		"new lines once":      {tails: []string{"a", "a\nb", "a\nb\nc\nd"}, want: "a|b|c|d"},
-		"sliding window":      {tails: []string{"1\n2\n3\n4", "3\n4\n5\n6"}, want: "1|2|3|4|5|6"},
-		"cut first line":      {tails: []string{"long one\ntwo", "one\ntwo\nthree"}, want: "long one|two|three"},
-		"repeated lines":      {tails: []string{"x\nx\nx", "x\nx\ny"}, want: "x|x|x|y"},
-		"lines went by":       {tails: []string{"1\n2", "8\n9"}, want: "1|2|…|8|9"},
-		"line completed":      {tails: []string{"a\ntest", "a\ntest ok\nb"}, want: "a|test|test ok|b"},
-		"bar, last state":     {tails: []string{"get\n10%", "get\n50%", "get\n100%"}, want: "get|10%|100%"},
-		"bar, then a line":    {tails: []string{"10%", "50%", "100%\ndone"}, want: "10%|100%|done"},
-		"bar held, then line": {tails: []string{"10%", "100%", "100%\ndone"}, want: "10%|100%|done"},
-		"slow bar":            {tails: []string{"10%", "50%", "90%"}, step: liveRedrawEvery, want: "10%|50%|90%"},
-		"control characters":  {tails: []string{"\x1b[31mred\x1b[0m\a\u202e\tx"}, want: "red\tx"},
-		"blank":               {tails: []string{"", " \n"}, want: ""},
+		"new lines once":         {tails: []string{"a", "a\nb", "a\nb\nc\nd"}, want: "a|b|c|d"},
+		"sliding window":         {tails: []string{"1\n2\n3\n4", "3\n4\n5\n6"}, want: "1|2|3|4|5|6"},
+		"cut first line":         {tails: []string{"long one\ntwo", "one\ntwo\nthree"}, want: "long one|two|three"},
+		"repeated lines":         {tails: []string{"x\nx\nx", "x\nx\ny"}, want: "x|x|x|y"},
+		"lines went by":          {tails: []string{"1\n2", "8\n9"}, want: "1|2|…|8|9"},
+		"line completed":         {tails: []string{"a\ntest", "a\ntest ok\nb"}, want: "a|test|test ok|b"},
+		"bar, last state":        {tails: []string{"get\n10%", "get\n50%", "get\n100%"}, want: "get|10%|100%"},
+		"bar, then a line":       {tails: []string{"10%", "50%", "100%\ndone"}, want: "10%|100%|done"},
+		"bar held, then line":    {tails: []string{"10%", "100%", "100%\ndone"}, want: "10%|100%|done"},
+		"slow bar":               {tails: []string{"10%", "50%", "90%"}, step: liveRedrawEvery, want: "10%|50%|90%"},
+		"control characters":     {tails: []string{"\x1b[31mred\x1b[0m\a\u202e\tx"}, want: "red\tx"},
+		"long before it is seen": {tails: []string{"1\n2\n3\n4\n5\n6\n7\n8"}, bytes: 100, want: "…|1|2|3|4|5|6|7|8"},
+		"eight lines in all":     {tails: []string{"1\n2\n3\n4\n5\n6\n7\n8"}, bytes: 16, want: "1|2|3|4|5|6|7|8"},
+		"blank":                  {tails: []string{"", " \n"}, want: ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var buf bytes.Buffer
@@ -41,7 +44,7 @@ func TestLiveOutputLines(t *testing.T) {
 			now := time.Unix(0, 0)
 			l.now = func() time.Time { return now }
 			for i, tail := range tc.tails {
-				ev := &core.Event{Type: "tool.output", Data: map[string]any{"tool_call_id": "c1", "tail": tail, "total_bytes": float64(i + 1)}}
+				ev := &core.Event{Type: "tool.output", Data: map[string]any{"tool_call_id": "c1", "tail": tail, "total_bytes": float64(max(tc.bytes, 1) + i)}}
 				l.See(ev)
 				l.See(ev) // a replay prints nothing
 				now = now.Add(tc.step)

@@ -171,11 +171,30 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
   command can create `.git/rebase-merge`, an unfinished rebase whose `git-rebase-todo` holds `exec` lines; the person's
   `git rebase --continue` runs them (measured). `rebase-apply`, the older form, holds patches to apply (not tried). `protectGit: "all"` closes both. Placeholders do not:
   an empty `commondir` stops Git, one holding `.` makes it ignore `core.worktree`, and an empty `rebase-merge` or `rebase-apply`
-  makes it report a rebase and refuse to start one. Submodules and nested repositories are not protected.
+  makes it report a rebase and refuse to start one.
 - **Linked worktrees** have the same gaps (measured on Linux 6.18, Git 2.47). From a worktree a command can create `commondir` in
-  the main `.git`, and `rebase-merge` there, in its own folder and in the other worktrees'. Its own `commondir` is read-only, but
-  it can overwrite another worktree's, and `git status` there then runs planted config. With `extensions.worktreeConfig` on and no
-  `config.worktree` yet, it can create one, with the same effect.
+  the main `.git`, and `rebase-merge` there, in its own folder and in the other worktrees'. The table below lists what is closed.
+- **Other checkouts of the repository** (card #174). Each was tried in the sandbox on Linux 6.18 with Git 2.47: a command plants
+  something, then Git runs outside.
+
+  | What a command plants | Then runs it | Now |
+  |---|---|---|
+  | `commondir` or `gitdir` of another linked worktree, from a worktree or the main checkout | `git status` there | closed |
+  | a missing `config.worktree`, in the main folder or a worktree's; also before `git sparse-checkout` turns that file on | `git status` | closed: created empty |
+  | config of another checkout's submodule, from a worktree or the main checkout | `git status` there | closed: all of its `modules` is read-only |
+  | config or `.git` file of a submodule in the workspace | `git status` in the outer repository | open: `git submodule update` rewrites that config each time (`core.worktree`), and fails when it cannot |
+  | `commondir` in the main `.git` or in a submodule's folder | `git status` | open: a missing name cannot be protected |
+  | `rebase-merge`, in any of these folders | `git rebase --continue` | open: the same. Another worktree's folder cannot be read-only as a whole, because `git gc` locks its `HEAD` |
+  | `rebase-apply` | `git am --skip` applies its patches to the checkout | open: the same |
+  | the folder of a submodule that is not checked out | `git submodule update` | open: that command has to write it |
+  | the `.git` file of a worktree inside the workspace | `git status` there | open: protecting it stops `git worktree remove` |
+  | config of a repository inside the workspace | Git in it | open: protecting it stops `rm -rf` and `git remote add` in a clone a command made |
+  | a new repository, added to the outer index | `git status` in the outer repository | open: the same |
+  | config of a repository two folders below an `allowWrite` folder | Git in it | open: needs a walk before every command |
+
+  A worktree whose
+  checkout commands can write, or whose checkout is gone, is left alone, so that they can remove or prune it.
+  Cost, in system calls per command: 853 instead of 845 without linked worktrees, and about 55 more for each protected one.
 - The workspace stays writable, so a command can still plant code that someone runs later (a Makefile, a test). The sandbox
   limits a command, not trust in its output.
 - Reads are allowed by default, so secrets on disk can reach the model unless listed in `denyRead`.
@@ -242,7 +261,8 @@ Shipped: sections 1 to 6, `onlybash sandbox`, the doctor and config rows, and th
 - *Refused rather than guessed.* Symbolic links inside writable folders used as rule paths, missing `denyWrite`/`denyRead` paths in
   writable folders, and a writable folder inside a hidden one.
 - Folders between a writable root and a protected path are bound onto themselves too, so none can be renamed away.
-- A worktree's `.git` file, `commondir` and `gitdir` are read-only. Missing `.git/hooks` and `.git/config` are created empty.
+- A worktree's `.git` file, `commondir` and `gitdir` are read-only. Missing `.git/hooks`, `.git/config` and
+  `config.worktree` are created empty.
 - The policy is worked out again for every command, so a repository made by one command is protected from the next. The probe's
   success is cached per resolved policy.
 - File tools open paths with `openat2` and no symbolic links instead of `os.Root`: their rules cover more than one root.

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -97,6 +97,8 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// lead is a line drawn above the history: the agent view's origin.
+	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
@@ -2135,6 +2137,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
+			r.rev++
 			if strings.HasPrefix(summary, "Backgrounded") {
 				r.Background = true
 			}
@@ -2689,17 +2692,7 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
-	var lines []string
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	} else if cl, ok := m.conversationLines(); ok {
-		lines = cl
-	} else {
-		body = m.conversationBody()
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	}
+	lines := m.displayLines()
 	if avail < 1 {
 		avail = 1
 	}
@@ -3023,7 +3016,7 @@ func (m *model) resetErrors() {
 	m.ctrlOErr = false
 }
 
-var errMarkerRE = regexp.MustCompile("\x00err:([0-9]+)\x00")
+var errMarkerRE = lazyregexp.New("\x00err:([0-9]+)\x00")
 
 // errorFoldLines is the most rows a long error takes before ctrl+o expands
 // it, as in Claude Code's transcript (ten wrapped rows).
@@ -3199,20 +3192,7 @@ func (m *model) scrollBy(n int) {
 }
 
 // bodyLines counts the transcript's lines as drawn.
-func (m model) bodyLines() int {
-	if m.viewKey == "" {
-		if lines, ok := m.conversationLines(); ok {
-			return len(lines)
-		}
-	}
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-	} else {
-		body = m.conversationBody()
-	}
-	return strings.Count(strings.TrimRight(body, "\n"), "\n") + 1
-}
+func (m model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m model) maxScroll() int {

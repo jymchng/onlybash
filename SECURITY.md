@@ -105,9 +105,10 @@ file; this is about a daemon that is already running.
     the patches in the second. If
     `git status` reports a rebase you did not start, use `git rebase --quit`.
   * **Linked worktrees** share this. A command in one can do both to the main
-    checkout and leave a rebase in any worktree. It can also change the
-    `commondir` of the *other* worktrees, and with `extensions.worktreeConfig`
-    on create a missing `config.worktree`.
+    checkout and leave a rebase in any worktree. The `commondir`,
+    `config.worktree` and submodules of the *other* worktrees are read-only,
+    except for a worktree whose checkout the command can write anyway: there it
+    can redirect the checkout's `.git` file.
   * A folder in `allowWrite` that is, holds or lies in a repository's Git folder
     keeps that repository's hooks and config read-only, but the gaps above apply
     to it too. Repositories deeper than its direct subfolders are not looked for.
@@ -115,8 +116,11 @@ file; this is about a daemon that is already running.
   creates its lock files directly in `.git`, so all of it would have to be
   writable, which would open the gaps above. Start OnlyBash at the repository
   root instead.
-* In the sandbox, submodules and nested repositories in the workspace are not
-  protected. Files are readable
+* In the sandbox, **submodules and nested repositories** in the workspace are not
+  protected. A command can change the config of a submodule, or make a new
+  repository and add it to the index; a plain `git status` of the outer
+  repository then runs what that config says.
+* In the sandbox, files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.
 * The check for dangerous removals reads the command's text and can miss one: a
