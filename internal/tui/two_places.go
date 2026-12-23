@@ -19,6 +19,8 @@ import (
 // goes: a terminal that reconnects takes 2 s.
 const viewersGoneAfter = 4 * time.Second
 
+const noLongerOpen = "No longer open in another terminal"
+
 // viewersGoneMsg ends the notice, unless somebody came back (gen moved on).
 type viewersGoneMsg struct{ gen int }
 
@@ -49,6 +51,9 @@ func (m *model) followShown() tea.Cmd {
 func (m *model) setOthers(n int) {
 	m.others = n
 	m.othersGen++
+	if n > 0 && m.toast == noLongerOpen {
+		m.toast = ""
+	}
 }
 
 // applyViewers takes the server's count of the other terminals.
@@ -73,7 +78,7 @@ func (m *model) applyViewersGone(msg viewersGoneMsg) {
 		return
 	}
 	m.setOthers(0)
-	m.toast, m.toastUntil = "No longer open in another terminal", time.Now().Add(6*time.Second)
+	m.toast, m.toastUntil = noLongerOpen, time.Now().Add(6*time.Second)
 }
 
 // othersNotice is the line's text, "" when no other terminal has the

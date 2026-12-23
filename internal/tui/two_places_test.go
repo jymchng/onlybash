@@ -56,7 +56,6 @@ func TestOpenInAnotherTerminalNotice(t *testing.T) {
 	m = step(m, viewersNote("ses_1", 1))
 	for _, w := range []int{60, 40, 20} {
 		m = step(m, tea.WindowSizeMsg{Width: w, Height: 14})
-		m.toast = ""
 		rows := strings.Split(strings.TrimRight(m.View(), "\n"), "\n")
 		found := 0
 		for _, r := range rows {
@@ -78,17 +77,21 @@ func TestOpenInAnotherTerminalNotice(t *testing.T) {
 func TestStreamFollowsTheConversation(t *testing.T) {
 	asked := make(chan string, 4)
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/tasks" {
+			asked <- r.Header.Get("X-OnlyBash-Terminal") + " asks"
+		}
 		if r.URL.Path != "/v1/events/stream" {
 			http.NotFound(w, r)
 			return
 		}
 		q := r.URL.Query()
-		asked <- r.Header.Get("X-OnlyBash-Terminal") + " " + q.Get("terminal") + " " + q.Get("viewing")
+		asked <- q.Get("terminal") + " " + q.Get("viewing")
 		w.WriteHeader(http.StatusOK)
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
 	defer ts.Close()
+	defer ts.CloseClientConnections()
 	m := newModel(Options{SessionID: "ses_1", Plain: true, Client: client.New(ts.URL)})
 	open := func(cmd tea.Cmd) {
 		t.Helper()
@@ -99,7 +102,7 @@ func TestStreamFollowsTheConversation(t *testing.T) {
 		t.Helper()
 		select {
 		case got := <-asked:
-			if got != m.clientID+" "+s {
+			if got != s {
 				t.Fatalf("%q, want %q", got, s)
 			}
 		case <-time.After(5 * time.Second):
@@ -108,6 +111,8 @@ func TestStreamFollowsTheConversation(t *testing.T) {
 	}
 	open(m.openNotes())
 	want(m.clientID + " ses_1")
+	m.checkInbox()() // what an idle terminal asks for every 30 s
+	want(m.clientID + " asks")
 	first := m.notes
 	m.others = 1
 	m.sessionID = "ses_2" // /resume

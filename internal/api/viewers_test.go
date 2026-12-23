@@ -52,7 +52,7 @@ func quietCount(t *testing.T, ch <-chan int) {
 
 func TestViewersOfASession(t *testing.T) {
 	ts := httptest.NewServer(newServer(Deps{}).Handler())
-	defer ts.Close()
+	t.Cleanup(ts.Close) // after the streams' own cleanup: it waits for them
 	a, _ := watch(t, ts.URL, "a", "ses_1")
 	told(t, a, 0)
 	b, closeB := watch(t, ts.URL, "b", "ses_1")
@@ -76,7 +76,7 @@ func TestSilentViewerExpires(t *testing.T) {
 	oldPing, oldTTL := ssePingInterval, viewerTTL
 	ssePingInterval, viewerTTL = 10*time.Millisecond, 400*time.Millisecond
 	ts := httptest.NewServer(newServer(Deps{}).Handler())
-	defer func() { ts.CloseClientConnections(); ts.Close(); ssePingInterval, viewerTTL = oldPing, oldTTL }()
+	t.Cleanup(func() { ts.Close(); ssePingInterval, viewerTTL = oldPing, oldTTL })
 	stop := make(chan struct{})
 	defer close(stop)
 	alive := func(id string) {
