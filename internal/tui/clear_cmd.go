@@ -38,7 +38,7 @@ type clearedMsg struct {
 // isClear reports whether a queued line starts a new conversation.
 func (m *model) isClear(text string) bool {
 	name, _, ok := m.slashLine(text)
-	return ok && name == "/clear"
+	return ok && name == "/clear" && !hasCommand(m.skillCmds, name) // the person may have their own
 }
 
 func (m *model) clearCommand(args string) tea.Cmd {

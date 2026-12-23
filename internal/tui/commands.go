@@ -26,16 +26,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		m.history = append(m.history, m.errorLine(err.Error()))
 		return nil
 	}
-	switch name {
-	case "/continue":
-		name = "/resume"
-	case "/checkpoint", "/undo":
-		name = "/rewind"
-	case "/fork":
-		name = "/branch"
-	case "/bg":
-		name = "/background"
-	}
+	name = fullCommandName(name) // aliases are named in slashCommands only
 	return m.waitFor(name, args, m.runCommand(name, args))
 }
 
@@ -62,7 +53,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/config":
 		m.openInfo("Config")
 		return m.fetchControlSocket()
-	case "/usage", "/cost":
+	case "/usage":
 		m.openInfo("Usage")
 		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
 	case "/autocompact":
@@ -79,7 +70,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 	case "/memory":
 		m.openMemory()
 		return nil
-	case "/plugin", "/plugins":
+	case "/plugin":
 		return m.pluginCommand(args)
 	case "/skills":
 		m.skillsPanel = &skillsSheet{loading: true}
@@ -130,7 +121,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		return nil
 	case "/doctor":
 		return m.doctorCommand()
-	case "/changelog", "/release-notes":
+	case "/changelog":
 		m.openChangelog()
 		return nil
 	case "/keybindings":
@@ -158,12 +149,12 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", m.contentWidth())))
 		m.startTurn()
 		return m.submit(initPrompt)
-	case "/permissions", "/allowed-tools":
+	case "/permissions":
 		return m.permissionsCommand(args)
 	case "/quit", "/exit":
 		return tea.Quit
 	default:
-		m.history = append(m.history, m.styles.red.Render("  unknown command "+name)+"\n\n")
+		m.reportUnknownCommand(strings.TrimSpace(name + " " + args))
 		return nil
 	}
 }

@@ -35,21 +35,21 @@ func (m *model) queuePlaceholder() {
 // /resume, /branch, /init, skills, prompts) waits in the queue.
 var immediateCommands = map[string]bool{
 	"/help": true, "/model": true, "/status": true, "/config": true,
-	"/usage": true, "/cost": true, "/context": true, "/effort": true,
+	"/usage": true, "/context": true, "/effort": true,
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true,
 	"/doctor": true, "/keybindings": true, "/statusline": true,
-	"/changelog": true, "/release-notes": true,
-	"/theme": true, "/color": true, "/permissions": true,
-	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
+	"/changelog": true,
+	"/theme":     true, "/color": true, "/permissions": true,
+	"/diff": true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
 	"/quit": true, "/exit": true,
 	// /search only moves the viewport's search, never the conversation.
 	"/search": true,
 	// /background frees the terminal and leaves the turn running.
-	"/background": true, "/bg": true,
+	"/background": true,
 }
 
-func immediateCommand(name string) bool { return immediateCommands[name] }
+func immediateCommand(name string) bool { return immediateCommands[fullCommandName(name)] }
 
 // sendQueuedNow is Claude Code's "send now" chord (ctrl+x ctrl+s): it
 // delivers the queued prompts to the running turn at its next tool boundary,
@@ -135,6 +135,10 @@ func (m *model) takeSteerable() []postedMsg {
 			keep = append(keep, text)
 			continue
 		}
+		if m.unknownCommand(text) {
+			keep = append(keep, text)
+			continue
+		}
 		m.postSeq++
 		id := fmt.Sprintf("msg_tui_%d_%d", time.Now().UnixNano(), m.postSeq)
 		// before is how many local queued items precede it, so the merged
@@ -160,6 +164,13 @@ func (m *model) dispatchQueued() tea.Cmd {
 	m.queuePlaceholder()
 	if name, args, ok := m.slashLine(text); ok {
 		cmd := m.execCommandArgs(name, args)
+		if !m.canDrainQueue() {
+			return cmd
+		}
+		return tea.Sequence(cmd, func() tea.Msg { return advanceQueue{} })
+	}
+	if m.unknownCommand(text) {
+		cmd := m.lookUpCommand(text)
 		if !m.canDrainQueue() {
 			return cmd
 		}

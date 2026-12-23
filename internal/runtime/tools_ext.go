@@ -201,3 +201,20 @@ func userPrompt(cfg *Config) string {
 	}
 	return b.String()
 }
+
+// unknownCommandNote tells the model that a prompt written as "/name" ran
+// nothing. The terminal app stops such a line itself; -p, stream-json and
+// background sessions send it on, as Claude Code's do.
+func unknownCommandNote(cfg *Config) string {
+	if cfg.Task != nil && cfg.Task.Metadata["disable_skills"] == "true" {
+		return "" // --disable-slash-commands: the text is only text
+	}
+	name, ok := skills.CommandName(cfg.Prompt)
+	if !ok {
+		return ""
+	}
+	if sk, found := skills.Find(cfg.Skills, name); found && sk.UserInvocable && sk.Enabled() {
+		return ""
+	}
+	return fmt.Sprintf("\n\n<system-reminder>\nThe message above starts with /%s, which is not a command or skill that can run in this session. Nothing was run for it.\n</system-reminder>", name)
+}
