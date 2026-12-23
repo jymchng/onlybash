@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -153,7 +154,7 @@ func TestCriticalRemovalSwitch(t *testing.T) {
 	if why, _ := criticalRun(t, "rm -rf node_modules /tmp/x", "", bypass); why != "" {
 		t.Errorf("ordinary: %q", why)
 	}
-	if why, _ := criticalRun(t, "rm -rf /mnt/data", "", bypass); why == "" {
+	if why, _ := criticalRun(t, "rm -rf /mnt/data", "", bypass); why == "" && runtime.GOOS != "windows" { // no such drives there
 		t.Error("a mounted drive was removed without a question")
 	}
 	if why, _ := criticalRun(t, "rm -rf /mnt/data", "", func(cfg *Config) { bypass(cfg); cfg.Task.Metadata[SkipMountedRmKey] = "true" }); why != "" {
