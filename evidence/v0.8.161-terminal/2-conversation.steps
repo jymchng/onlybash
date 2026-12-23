@@ -1,0 +1,8 @@
+wait_for "Do you trust"; t send-keys y Enter; wait_for "❯"; sleep 1
+t send-keys "hello there" Enter; wait_for "You said"; sleep 1; see "answer"
+for m in "manual mode" "accept edits" "plan mode" "bypass permissions"; do t send-keys BTab; wait_for "$m"; see "mode $m"; done
+for i in 1 2 3 4 5 6; do t capture-pane -p | grep -q "manual mode on" && break; t send-keys BTab; sleep .6; done; wait_for "manual mode on"
+t send-keys "run: echo one; echo two > notes.txt" Enter; wait_for "Do you want"; sleep .6; see "manual mode asks before a command"
+t send-keys Enter; wait_for "The command said"; sleep 1; see "after yes the command ran"
+t send-keys "run: touch no.txt" Enter; wait_for "touch no.txt" ; wait_for "Do you want"; sleep .6; t send-keys Escape; sleep 1.5; see "after esc it did not run"; ls $D/proj
+t send-keys "long" Enter; wait_for "Line 79"; sleep .5; see "long answer"; t send-keys PageUp; sleep .8; see "one page up"
