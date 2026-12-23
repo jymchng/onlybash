@@ -559,14 +559,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				note := ""
 				switch {
 				case was == core.PermBypass && perm != was && !live:
-					note = "This conversation was in bypassPermissions mode; it continues in " + string(perm) + " mode."
+					note = "This conversation was in bypassPermissions mode.\n  It continues in " + string(perm) + " mode (shift+tab changes it)."
 				case was == core.PermManual && sess.PermissionModeAt.IsZero() && launch == core.PermBypass:
-					note = "An older version ran this conversation last and did not store its permission mode; it continues in manual mode."
+					note = "An older version ran this conversation last and did not\n  store its permission mode. It continues in manual mode\n  (shift+tab changes it)."
 				}
 				if note != "" && !printResult {
-					if !noBypass {
-						note += " shift+tab or --dangerously-skip-permissions turns bypass on."
-					}
 					warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
 				}
 			}
