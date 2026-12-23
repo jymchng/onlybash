@@ -227,7 +227,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
 			return &r
 		case permExec:
-			if readOnlyCommand(detail) {
+			if readOnlyCommand(detail, cfg.Workspace) {
 				return nil
 			}
 			r := errorResult("Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.")
@@ -238,18 +238,18 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermAcceptEdits:
 		switch {
-		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail)):
+		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
 		case class == permExec:
-			if readOnlyCommand(detail) || simpleFileCommand(detail) {
+			if readOnlyCommand(detail, cfg.Workspace) || simpleFileCommand(detail, cfg.Workspace) {
 				return nil
 			}
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermManual, core.PermDontAsk:
-		if class == permExec && readOnlyCommand(detail) {
+		if class == permExec && readOnlyCommand(detail, cfg.Workspace) {
 			return nil
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
@@ -282,7 +282,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	}
 	key, scope := ruleKey(class, tool, detail)
 	if class == permExec {
-		if commandAllowedBySession(cfg.Modes, sessionID, detail) {
+		if commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace) {
 			return nil
 		}
 	} else if key != "" && cfg.Modes.allowed(sessionID, key) {
@@ -438,16 +438,17 @@ func ruleKey(class permClass, tool, detail string) (key, scope string) {
 
 // commandAllowedBySession allows a command when every part of it is
 // read-only or covered by a "don't ask again" answer.
-func commandAllowedBySession(m *Modes, sessionID, cmd string) bool {
+func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 	parts := splitCommand(cmd)
 	if len(parts) == 0 {
 		return false
 	}
+	changed := changesLookup(parts)
 	for _, s := range parts {
-		if readOnlyCommand(s.text) {
+		if !changed && readOnlyCommand(s.text, root) {
 			continue
 		}
-		if p := commandPrefix(s.text); s.subst || p == "" || !m.allowed(sessionID, "bash:"+p) {
+		if p := commandPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
 			return false
 		}
 	}
@@ -457,28 +458,18 @@ func commandAllowedBySession(m *Modes, sessionID, cmd string) bool {
 // twoWord commands are keyed by their subcommand too.
 var twoWord = map[string]bool{"git": true, "go": true, "npm": true, "pnpm": true, "yarn": true, "cargo": true, "docker": true, "kubectl": true, "make": false, "pip": true, "uv": true, "bun": true}
 
-// commandPrefix is the program (and subcommand) a command runs.
+// commandPrefix is the program (and subcommand) a command runs, with the
+// folder and the variables that make it another program than its name says.
 func commandPrefix(seg string) string {
-	f := commandWords(seg)
-	if len(f) == 0 {
+	set, f, clear := splitAssignments(seg)
+	if len(f) == 0 || !clear {
 		return ""
 	}
-	if twoWord[f[0]] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
-		return f[0] + " " + f[1]
+	set = append(set, f[0])
+	if twoWord[filepath.Base(f[0])] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
+		set = append(set, f[1])
 	}
-	return f[0]
-}
-
-// commandWords splits a segment into words, skipping VAR=value prefixes.
-func commandWords(seg string) []string {
-	f := strings.Fields(seg)
-	for len(f) > 0 && strings.Contains(f[0], "=") && !strings.HasPrefix(f[0], "-") {
-		f = f[1:]
-	}
-	if len(f) > 0 {
-		f[0] = filepath.Base(f[0])
-	}
-	return f
+	return strings.Join(set, " ")
 }
 
 func firstSegment(cmd string) string {
@@ -530,22 +521,23 @@ var readOnlyGit = map[string]bool{
 var readOnlyGo = map[string]bool{"doc": true, "list": true, "version": true, "env": true, "vet": true}
 
 // readOnlyCommand reports whether a command only reads: every part runs a
-// known read-only program, nothing is redirected into a file, and no
-// part uses a writing flag (sed -i, find -delete, git branch -D …).
-func readOnlyCommand(cmd string) bool {
+// known read-only program from outside the project (root), nothing is
+// redirected into a file, and no part uses a writing flag (sed -i,
+// find -delete, git branch -D …).
+func readOnlyCommand(cmd, root string) bool {
 	segs := commandSegments(cmd)
 	if len(segs) == 0 {
 		return false
 	}
 	for _, s := range segs {
-		if !readOnlySegment(s) {
+		if !readOnlySegment(s, root) {
 			return false
 		}
 	}
 	return true
 }
 
-func readOnlySegment(seg string) bool {
+func readOnlySegment(seg, root string) bool {
 	if strings.ContainsAny(seg, "`") || strings.Contains(seg, "$(") {
 		return false
 	}
@@ -555,8 +547,8 @@ func readOnlySegment(seg string) bool {
 	if t, ok := strings.CutPrefix(strings.TrimSpace(seg), ">"); ok && strings.TrimSpace(t) == "/dev/null" {
 		return true // what is left of "cmd &>/dev/null"
 	}
-	f := commandWords(seg)
-	if len(f) == 0 || !readOnlyPrograms[f[0]] {
+	f := programWords(seg, root)
+	if len(f) == 0 || !readOnlyPrograms[f[0]] || setsByName(f) {
 		return false
 	}
 	args := strings.Join(f[1:], " ")
@@ -615,16 +607,16 @@ func redirectsToFile(seg string) bool {
 
 // simpleFileCommand is what accept-edits mode also runs without asking,
 // as Claude Code does: creating, copying and moving files.
-func simpleFileCommand(cmd string) bool {
+func simpleFileCommand(cmd, root string) bool {
 	segs := commandSegments(cmd)
 	if len(segs) == 0 {
 		return false
 	}
 	for _, s := range segs {
-		if readOnlySegment(s) {
+		if readOnlySegment(s, root) {
 			continue
 		}
-		f := commandWords(s)
+		f := programWords(s, root)
 		if len(f) == 0 || redirectsToFile(s) {
 			return false
 		}

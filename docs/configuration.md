@@ -1083,6 +1083,13 @@ The `permissions` block is Claude Code's:
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
   out. "Don't ask again" answers work the same way.
+  **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
+  mode, but only as the program of that name outside the project. `./ls`, a
+  path other than the one the plain name leads to, or a name that your `PATH`
+  leads into the project (`node_modules/.bin`, `.venv/bin`) is an unknown
+  command, and so is one after a variable that may change what runs:
+  `PATH=. ls` or `GIT_PAGER=./x git log`. Only variables such as `LANG`,
+  `LC_*`, `TZ`, `NO_COLOR`, `GOOS` and `GIT_PAGER=cat` may stand before it.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such

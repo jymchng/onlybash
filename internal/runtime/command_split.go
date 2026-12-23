@@ -97,9 +97,10 @@ func isSeparator(cmd string, i int) bool {
 
 // allowRuleCovers reports whether an allow rule's Bash specifier covers a
 // command line: the line as written when the rule has no *, otherwise every
-// command in it (read-only ones need no rule). A * never covers a separator
+// command in it (read-only ones need no rule, unless the line changes what
+// their names run). A * never covers a separator
 // or a command substitution, so "git push *" is not "git push x; rm -rf ~".
-func allowRuleCovers(spec, cmd string) bool {
+func allowRuleCovers(spec, cmd, root string) bool {
 	if !strings.Contains(spec, "*") && strings.TrimSpace(cmd) == spec {
 		return true
 	}
@@ -108,7 +109,7 @@ func allowRuleCovers(spec, cmd string) bool {
 		return false
 	}
 	covered := func(spec string, p commandPart) bool {
-		return !p.subst && commandMatches(spec, p.text)
+		return !p.subst && !definesFunction(p.text) && commandMatches(spec, p.text)
 	}
 	// A rule may spell out a compound command: "cd web && npm run *".
 	if specParts := splitCommand(spec); len(specParts) > 1 && len(specParts) == len(parts) {
@@ -120,8 +121,9 @@ func allowRuleCovers(spec, cmd string) bool {
 			return true
 		}
 	}
+	changed := changesLookup(parts)
 	for _, p := range parts {
-		if !covered(spec, p) && !readOnlyCommand(p.text) {
+		if !covered(spec, p) && (changed || !readOnlyCommand(p.text, root)) {
 			return false
 		}
 	}
