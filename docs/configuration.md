@@ -10,6 +10,9 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
+| `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
+| `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
+| `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
@@ -744,14 +747,16 @@ talk to **one daemon per user**, as Claude Code's do:
   binary, told apart by `buildId` in the lock) replaces the daemon: at once
   when no task or background shell runs in it (`↻ daemon upgraded A → B`),
   otherwise it asks the daemon to exit once idle (`POST
-  /v1/runtime/handover`) and prints `⚠ the daemon runs A (this is B) with …
+  /v1/runtime/handover`; not while a background shell runs, when a later
+  `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
   `/restart-daemon` in the TUI, switches at once.
-- While a handover drains, the daemon refuses new tasks and goal-max runs
-  with `503 daemon_handover`; daemon clients wait, reconnect (starting the
+- While a handover drains and no background shell runs, the daemon refuses new
+  tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
   newer daemon once the old one has exited) and retry, so a prompt typed
-  meanwhile is sent to the new daemon. `ONLYBASH_HANDOVER_MAX_WAIT`
+  meanwhile is sent to the new daemon. While a background shell runs it goes on
+  taking prompts. `ONLYBASH_HANDOVER_MAX_WAIT`
   (default `30m`, `0` for none) bounds the drain: past it, a daemon running
   only background shells exits anyway, and one with running tasks stops
   draining and keeps serving.
@@ -770,8 +775,11 @@ sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
 `update` and the idle exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
-damaged file is moved aside (`state.json.bad-<time>`) and the daemon starts
-empty. With `dbUrl` set, Postgres holds them instead.
+file that is damaged, that a newer OnlyBash than yours wrote, or that cannot be
+read is left as it is: the daemon does not start and the command says why. To
+go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
+as `state.json.bad-<time>`, and the next start has an empty list of
+conversations. With `dbUrl` set, Postgres holds them instead.
 
 Each conversation runs on the provider and model its agent started with, not
 on the current default: a conversation begun on a gateway resumes there
@@ -785,7 +793,7 @@ To use a server elsewhere instead, set `"server"` (or `--server`,
 
 ```sh
 onlybash update --check
-onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, restarts the daemon
+onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, switches the daemon
 ```
 
 or re-run the installer:
@@ -793,6 +801,14 @@ or re-run the installer:
 ```sh
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
+
+An update stops nothing. An idle daemon restarts on the new version at once;
+one with running turns or background shells switches after they end, and the
+command says so. `onlybash restart` switches now and stops them.
+Open terminals stay on the version they were started with and reconnect to the
+new daemon. An update without a network, on a full disk or killed half-way
+leaves the program you had. On Windows, if `onlybash.exe` is missing after a
+kill, rename `onlybash.exe.old` beside it back.
 
 `onlybash update` prints the titles of what changed, at most 40 lines. The
 first start of the terminal app after an update, by whatever way, says it once
@@ -814,6 +830,19 @@ the CHANGELOG.md of your build and needs no network.
 `~/.onlybash/last-version.json` holds the version whose terminal app ran last
 and the one before. Without it, or when it is damaged, nothing is said and it
 is written again.
+
+### Going back one version
+
+```sh
+curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=v0.8.155 sh
+```
+
+Name the version you want; `onlybash version` shows the one you have. On Windows
+take that version's `.zip` from the releases page. Conversations, subagents,
+schedules, file snapshots, settings and approvals stay, whether they are in
+files or in PostgreSQL: this was tried between v0.8.141 and v0.8.155 in both
+directions. To be safe, run `onlybash stop` and copy `~/.onlybash` first.
+`onlybash update` brings you forward again.
 
 ## Project memory
 

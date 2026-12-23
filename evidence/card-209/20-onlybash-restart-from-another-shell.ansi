@@ -1,0 +1,29 @@
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/restart-daemon [49m
+[38;5;241m  ⎿  Restarting the daemon…[39m
+
+[38;5;241m  ↻ daemon restarted · http://127.0.0.1:44381[39m
+
+[38;5;205m[48;5;236m❯ [39mfirst after it [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: first after it
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39msecond after it [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: second after it
+
+[38;5;241m✻ Noodled for 0s · 120 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [91m⏵⏵ bypass permissions on[38;5;241m (shift+tab to cycle) · ← for agents[39m

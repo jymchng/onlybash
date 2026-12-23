@@ -11,11 +11,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/model"
@@ -36,11 +38,13 @@ type Server struct {
 	// providerErr is why the configured provider could not be built.
 	providerErr error
 	API         *api.Server
+	crashes     *crash.Log
 	Logger      *slog.Logger
 
 	providers  *providerSet
 	lastSeen   atomic.Int64 // unix nanos of the latest request
 	httpServer *http.Server
+	stopOnce   sync.Once // stopWork
 	closers    []func() error
 	executor   *Executor
 	ext        *extensions
@@ -69,6 +73,11 @@ type Options struct {
 	// in-memory store in this file across restarts (the per-user daemon:
 	// ~/.onlybash/daemon/state.json; see store.OpenMemoryFile).
 	StatePath string
+	// Interrupted says how the last daemon ended when it did not end as it
+	// should, and its log; the turns it was running fail with them.
+	Interrupted, InterruptedLog string
+	// Crashes keeps the stack of a panic in a run or a request. Optional.
+	Crashes *crash.Log
 	// Store overrides the configured store (tests).
 	Store store.Store
 	// Fabric overrides the configured fabric (tests).
@@ -119,12 +128,13 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			// session's events in its own log under ~/.onlybash/sessions
 			// (PRD-029, like Claude Code's per-session transcripts).
 			mem, err := store.OpenMemoryFileWithSessionLogs(opts.StatePath, filepath.Join(cfg.DataDir, "sessions"), store.DefaultDeltaBytes)
+			if mem == nil {
+				return nil, fmt.Errorf("session state: %w", err)
+			}
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
 			}
-			if mem == nil {
-				mem = store.NewMemory()
-			}
+			mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog)
 			mem.StartAutosave(ctx, 5*time.Second, func(err error) { s.Logger.Warn("save session state", "err", err) })
 			st = mem
 			s.closers = append(s.closers, st.Close)
@@ -176,7 +186,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		Fabric:   s.Fabric,
 		Version:  opts.Version,
 		Provider: cfg.Provider,
+		Crashes:  opts.Crashes,
 	})
+	s.crashes = opts.Crashes
 	s.API = apiSrv
 	s.ext = newExtensions(opts.Version, opts.LocalProjects)
 	s.closers = append(s.closers, s.ext.close)
@@ -265,7 +277,13 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	case <-ctx.Done():
 		shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		// Shutdown refuses new connections at once and waits for the open
+		// ones. Streams end only when told to, or when their turn ends.
+		s.httpServer.RegisterOnShutdown(func() { s.API.EndNotificationStreams() })
+		stopped := make(chan struct{})
+		go func() { s.stopWork(); close(stopped) }()
 		_ = s.httpServer.Shutdown(shutCtx)
+		<-stopped
 		return nil
 	case err := <-errCh:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -290,6 +308,12 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	return tasks, backgroundShells
 }
 
+// HasSchedules reports active schedules, which run only while a daemon does.
+func (s *Server) HasSchedules() bool {
+	n, _ := s.schedules.Active(context.Background())
+	return n > 0
+}
+
 // IdleFor is how long the server has had no request, no running task, no wake
 // about to start and no background command somebody watches (notify_on). An active schedule keeps it at 0. A connected TUI polls, so an open client keeps it from going idle.
 func (s *Server) IdleFor() time.Duration {
@@ -299,7 +323,7 @@ func (s *Server) IdleFor() time.Duration {
 	if s.turns.pending() > 0 || (s.shells != nil && s.shells.Watched() > 0) {
 		return 0
 	}
-	if n, _ := s.schedules.Active(context.Background()); n > 0 {
+	if s.HasSchedules() {
 		return 0 // a timer in a daemon that exits never fires
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
@@ -321,20 +345,30 @@ func (s *Server) DataDir() (string, error) {
 	return abs, nil
 }
 
+// stopWork stops the schedules and every running task, once.
+func (s *Server) stopWork() {
+	s.stopOnce.Do(func() {
+		s.schedules.close() // no new turns from here on
+		s.turns.close()
+		// Workflow runs are paused (daemon_stopped) before their phase tasks
+		// are cancelled, so the next start resumes them (PRD-022).
+		if s.workflows != nil {
+			s.workflows.Shutdown()
+		}
+		if s.executor != nil {
+			s.executor.Close()
+		}
+	})
+}
+
 // Close releases resources in reverse order.
 func (s *Server) Close() error {
 	var errs []error
-	s.schedules.close() // no new turns from here on
-	s.turns.close()
-	// Workflow runs are paused (daemon_stopped) before their phase tasks
-	// are cancelled, so the next start resumes them (PRD-022).
-	if s.workflows != nil {
-		s.workflows.Shutdown()
-	}
 	// Stop in-flight tasks first so they do not keep writing into a data
 	// directory the caller may now delete.
+	s.stopWork()
 	if s.executor != nil {
-		s.executor.Close()
+		s.executor.Close() // again: a last request may have started one since
 	}
 	for i := len(s.closers) - 1; i >= 0; i-- {
 		if err := s.closers[i](); err != nil {

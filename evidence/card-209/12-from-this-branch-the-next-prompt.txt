@@ -1,0 +1,29 @@
+✻ Brewed for 0s · 120 tokens
+
+❯ run: sleep 25; echo it finished > result.txt; echo it finished
+
+● Bash(sleep 25; echo it finished > result.txt; echo it finished)
+  ⎿  it finished
+Thought for 25s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":25011,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
+  finished\n","timed_out":false}
+
+✻ Pondered for 25s · 240 tokens
+
+  ↻ the daemon is switching to the newer build…
+
+  ↻ daemon switched to the newer build · http://127.0.0.1:37959
+
+❯ are you there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: are you there
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents

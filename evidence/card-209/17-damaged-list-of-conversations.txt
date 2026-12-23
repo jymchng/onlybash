@@ -1,0 +1,9 @@
+onlybash: the OnlyBash daemon did not start: session state: the list of conversations, /data/workspa
+ce/wt/tmp-209/a4/home/.onlybash/daemon/state.json, is damaged (unexpected end of JSON input); nothin
+g was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another
+ name and starts with an empty list. Log: /data/workspace/wt/tmp-209/a4/home/.onlybash/daemon.log
+The damaged list of conversations is kept as /data/workspace/wt/tmp-209/a4/home/.onlybash/daemon/sta
+te.json.bad-20261223T150358.
+The next onlybash starts with an empty list.
+Hello from the stand-in. You said: hello again
+$

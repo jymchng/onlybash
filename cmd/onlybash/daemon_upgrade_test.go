@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,11 +19,11 @@ import (
 // hand over once idle, and the notice says so; the same build is left
 // alone.
 func TestUpgradeDaemonBusy(t *testing.T) {
-	var handovers atomic.Int32
+	var handovers, shells atomic.Int32
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/runtime/info":
-			_, _ = w.Write([]byte(`{"version":"0.0.1","running_tasks":1,"background_shells":2}`))
+			fmt.Fprintf(w, `{"version":"0.0.1","running_tasks":1,"background_shells":%d}`, shells.Load())
 		case "/v1/runtime/handover":
 			handovers.Add(1)
 			w.WriteHeader(http.StatusAccepted)
@@ -38,11 +40,47 @@ func TestUpgradeDaemonBusy(t *testing.T) {
 	if got != c || handovers.Load() != 1 {
 		t.Fatalf("client replaced or no handover (%d)", handovers.Load())
 	}
-	if s := out.String(); !strings.Contains(s, "the daemon runs 0.0.1") || !strings.Contains(s, "1 task and 2 background shells running") || !strings.Contains(s, "will switch when idle") {
+	if s := out.String(); !strings.Contains(s, "the daemon runs 0.0.1") || !strings.Contains(s, "1 task and 0 background shells running") || !strings.Contains(s, "will switch when idle") {
 		t.Fatalf("notice %q", s)
+	}
+	// Card #209: a daemon asked to make way took no prompt until its
+	// background shells ended, so it is not asked while one runs.
+	shells.Store(2)
+	out.Reset()
+	if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: "0.0.1"}, &out) != c || handovers.Load() != 1 || !strings.Contains(out.String(), "2 background shells running") {
+		t.Fatalf("with shells: %d handovers, %q", handovers.Load(), out.String())
 	}
 	out.Reset()
 	if upgradeDaemon(context.Background(), mgr, c, &daemon.Lock{Version: version, BuildID: ownBuildID()}, &out) != c || out.Len() != 0 || handovers.Load() != 1 {
 		t.Fatalf("same build touched: %q", out.String())
+	}
+}
+
+// Card #209: `onlybash update` stops no running turn or background shell. The
+// lock names this test's own process, so a restart would end it.
+func TestUpdateLeavesAWorkingDaemonAlone(t *testing.T) {
+	var handovers, shells atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/runtime/handover" {
+			handovers.Add(1)
+		}
+		fmt.Fprintf(w, `{"version":"v0.0.1","running_tasks":1,"background_shells":%d}`, shells.Load())
+	}))
+	defer ts.Close()
+	mgr := daemon.Manager{Home: t.TempDir(), Version: version}
+	if err := mgr.WriteLock(daemon.Lock{PID: os.Getpid(), Version: "v0.0.1", URL: ts.URL}); err != nil {
+		t.Fatal(err)
+	}
+	for n, want := range []string{"1 task and 0 background shells run", "1 task and 1 background shell run"} {
+		shells.Store(int32(n))
+		var out, errs bytes.Buffer
+		st := mgr.Status(context.Background())
+		if !st.Running {
+			t.Fatal("the fake daemon does not answer")
+		}
+		switchDaemon(mgr, st, "v0.0.2", &out, &errs)
+		if s := out.String(); handovers.Load() != 1 || errs.Len() > 0 || !strings.Contains(s, "stays on v0.0.1 while "+want) || !strings.Contains(s, "switches to v0.0.2 afterwards") {
+			t.Errorf("%d handovers, %q %q", handovers.Load(), s, errs.String())
+		}
 	}
 }

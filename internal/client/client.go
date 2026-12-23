@@ -83,6 +83,7 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = 
 
 // Client talks to an OnlyBash server.
 type Client struct {
+	recover   func(ctx context.Context) (string, error)
 	loc       *baseLoc
 	prefix    string
 	token     string
@@ -121,6 +122,11 @@ func New(baseURL string, opts ...Option) *Client {
 	}
 	for _, o := range opts {
 		o(c)
+	}
+	if c.recover != nil {
+		hc := *c.http
+		hc.Transport = &recovering{next: hc.Transport, c: c}
+		c.http = &hc
 	}
 	return c
 }
