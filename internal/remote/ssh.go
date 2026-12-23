@@ -29,6 +29,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
@@ -137,21 +138,21 @@ func (t *sshTunnel) alive() bool {
 type sshState struct {
 	mu      sync.Mutex
 	tunnels map[string]*sshTunnel
-	hostMu  map[string]*sync.Mutex
+	hostMu  map[string]chan struct{} // a host's lock: full while held
 	// masters is every host whose shared connection (ControlMaster) this
 	// registry may have started, so Close ends them all.
 	masters map[string]config.RemoteHost
 }
 
-func (r *Registry) hostLock(name string) *sync.Mutex {
+func (r *Registry) hostLock(name string) chan struct{} {
 	r.ssh.mu.Lock()
 	defer r.ssh.mu.Unlock()
 	if r.ssh.hostMu == nil {
-		r.ssh.hostMu = map[string]*sync.Mutex{}
+		r.ssh.hostMu = map[string]chan struct{}{}
 	}
 	m := r.ssh.hostMu[name]
 	if m == nil {
-		m = &sync.Mutex{}
+		m = make(chan struct{}, 1)
 		r.ssh.hostMu[name] = m
 	}
 	return m
@@ -274,7 +275,10 @@ func (r *Registry) run(ctx context.Context, h config.RemoteHost, script string) 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.Stdin = nil
-	if err := cmd.Run(); err != nil {
+	cmd.Cancel = func() error { return endSSH(cmd.Process) }
+	cmd.WaitDelay = sshEndWait
+	// ErrWaitDelay: the command ended well, a helper of ssh still has its output.
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		exit := -1
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -426,6 +430,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	cmd := exec.Command(sshCommand(), args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
+	cmd.WaitDelay = sshEndWait
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -456,13 +461,32 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	}
 }
 
+// sshEndWait is how long an ssh that was asked to end may take, and how long
+// its output is waited for once it has ended. A helper of ssh (ProxyCommand,
+// ProxyJump) holds that output too and can outlive it: without a limit, the
+// wait for a killed ssh never ended, with the host's lock held.
+const sshEndWait = 2 * time.Second
+
+// endSSH asks ssh to end. Killed, it would leave its helper running.
+func endSSH(p *os.Process) error {
+	if p.Signal(syscall.SIGTERM) == nil {
+		return nil
+	}
+	return p.Kill()
+}
+
 func (t *sshTunnel) close() {
 	if t == nil {
 		return
 	}
 	if t.cmd.Process != nil && t.alive() {
-		_ = t.cmd.Process.Kill()
-		<-t.done
+		_ = endSSH(t.cmd.Process)
+		select {
+		case <-t.done:
+		case <-time.After(sshEndWait):
+			_ = t.cmd.Process.Kill()
+			<-t.done // at most sshEndWait more: cmd.WaitDelay
+		}
 	}
 	_ = os.Remove(t.sock)
 }
@@ -474,8 +498,12 @@ func (r *Registry) ensureSSH(ctx context.Context, name string, h config.RemoteHo
 		return nil, nil, err
 	}
 	l := r.hostLock(name)
-	l.Lock()
-	defer l.Unlock()
+	select {
+	case l <- struct{}{}:
+		defer func() { <-l }()
+	case <-ctx.Done(): // another call is still connecting it
+		return nil, nil, ctx.Err()
+	}
 	if t := r.tunnel(name); t != nil {
 		if !force && t.alive() && sameHost(t.cfg, h) {
 			r.touch(t)
