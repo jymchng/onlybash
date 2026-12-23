@@ -1,0 +1,120 @@
+package config
+
+import (
+	"slices"
+	"sync/atomic"
+
+	"github.com/jymchng/onlybash/internal/envvar"
+)
+
+// Switches are settings that are on by default. Turning one off limits what
+// runs may do.
+type Switches struct {
+	WebTools          bool // runs get web_fetch and web_search
+	SpawnSessions     bool // runs get spawn_session and session_status
+	AcceptRemoteSpawn bool // other hosts may start sessions here
+	ProjectWorkspace  bool // runs work in the client's folder
+	SubagentWorktrees bool // subagents get their own git worktree
+}
+
+// ReadSwitches reads the switches for a run in projectDir ("" for none): from
+// the user's and the managed settings, which no flag of a run leaves out, from
+// the server's own folder, and from those of the project's files that sources
+// names (all when empty). A project's file can turn a switch off, never on:
+// an agent can write there.
+//
+// A file that cannot be read may turn any of them off, so with an error all
+// are off (card #154).
+func ReadSwitches(projectDir string, sources []string) (Switches, error) {
+	st, err := switchSettings()
+	if err != nil {
+		return Switches{}, err
+	}
+	out := Switches{WebTools: true, SpawnSessions: true, AcceptRemoteSpawn: !envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN"),
+		ProjectWorkspace: true, SubagentWorktrees: true}
+	out.narrow(st)
+	if projectDir == "" {
+		return out, nil
+	}
+	shared, local := projectSettingsPaths(projectDir)
+	for _, f := range []struct{ source, path string }{{SourceProject, shared}, {SourceLocal, local}} {
+		if len(sources) > 0 && !slices.Contains(sources, f.source) || samePath(f.path, SettingsPath()) {
+			continue
+		}
+		own, err := settledLayer(f.path, settleTries)
+		if err != nil {
+			return Switches{}, err
+		}
+		out.narrow(own)
+	}
+	return out, nil
+}
+
+// narrow turns off what st turns off.
+func (w *Switches) narrow(st *Settings) {
+	for on, v := range map[*bool]*bool{
+		&w.WebTools: st.WebTools, &w.SpawnSessions: st.SpawnSessions, &w.AcceptRemoteSpawn: st.AcceptRemoteSpawn,
+		&w.ProjectWorkspace: st.ProjectWorkspace, &w.SubagentWorktrees: st.SubagentWorktrees,
+	} {
+		if v != nil && !*v {
+			*on = false
+		}
+	}
+}
+
+// narrowSwitches drops from a project's layer the switches that would turn on
+// what lower, the layers below it, turns off, and returns their keys.
+func (s *Settings) narrowSwitches(lower *Settings) []string {
+	var keys []string
+	for _, f := range []struct {
+		key   string
+		own   **bool
+		below *bool
+	}{
+		{"webTools", &s.WebTools, lower.WebTools}, {"spawnSessions", &s.SpawnSessions, lower.SpawnSessions},
+		{"acceptRemoteSpawn", &s.AcceptRemoteSpawn, lower.AcceptRemoteSpawn},
+		{"projectWorkspace", &s.ProjectWorkspace, lower.ProjectWorkspace},
+		{"subagentWorktrees", &s.SubagentWorktrees, lower.SubagentWorktrees},
+	} {
+		if *f.own != nil && **f.own && f.below != nil && !*f.below {
+			*f.own = nil
+			keys = append(keys, f.key)
+		}
+	}
+	return keys
+}
+
+// switchProblem is the error the switches were last off for. The next read
+// does not wait again for a file that is known to be broken.
+var switchProblem atomic.Pointer[string]
+
+func switchSettings() (*Settings, error) {
+	read := func(tries int) (*Settings, error) {
+		return loadSettings(func(path string) (*Settings, error) { return settledLayer(path, tries) })
+	}
+	st, err := read(1)
+	if err != nil {
+		if known := switchProblem.Load(); known != nil && *known == err.Error() {
+			return nil, err
+		}
+		st, err = read(settleTries) // it may just be being saved
+	}
+	if err != nil {
+		text := err.Error()
+		switchProblem.Store(&text)
+		return nil, err
+	}
+	switchProblem.Store(nil)
+	return st, nil
+}
+
+// SwitchProblem says for a person why the switches are off although no file
+// that can be read says so, or "".
+func SwitchProblem() string {
+	_, err := switchSettings()
+	if err == nil {
+		return ""
+	}
+	return "webTools, spawnSessions, acceptRemoteSpawn and subagentWorktrees count as off, because a settings file that may say so cannot be read: " +
+		err.Error() + ". Correct the file; `onlybash config check` shows what is wrong"
+}

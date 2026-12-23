@@ -62,16 +62,23 @@ func TestReadOnlyCallsRunTogether(t *testing.T) {
 		calls = append(calls, bashCall("c"+f, "cat "+f+".txt"))
 	}
 	run := newTestRun(t, toolTurn(calls...), textTurn("done", model.Usage{}))
-	ex := &slowExecutor{delay: 150 * time.Millisecond}
+	// No command ends before all six have started.
+	var waiting sync.WaitGroup
+	waiting.Add(len(calls))
+	all := make(chan struct{})
+	go func() { waiting.Wait(); close(all) }()
+	ex := &slowExecutor{started: func() {
+		waiting.Done()
+		select {
+		case <-all:
+		case <-time.After(20 * time.Second): // they do not run together
+		}
+	}}
 	run.cfg.Executor = ex
-	start := time.Now()
 	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(start); took > 600*time.Millisecond {
-		t.Fatalf("six 150 ms reads took %s", took)
-	}
-	if ex.most < 2 {
+	if ex.most != len(calls) {
 		t.Fatalf("at most %d ran at once", ex.most)
 	}
 	res := toolResults(run.script.requests[1])

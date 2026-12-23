@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
@@ -110,10 +109,5 @@ func TestMessageTurnKeepsRestrictions(t *testing.T) {
 	if got.Metadata[metaModeCeiling] != "" {
 		t.Error("a finished phase's ceiling must not outlive the workflow")
 	}
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		if got, _ = srv.Store.GetTask(context.Background(), id); got.State.Terminal() {
-			return
-		}
-	}
-	t.Fatal("message turn did not finish")
+	waitTask(t, srv, id)
 }

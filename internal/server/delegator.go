@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -78,8 +77,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// In a git project the child gets its own worktree, so agents working
 	// at once do not trample each other (Claude Code's isolation).
 	var wt *worktree
+	on, _ := taskSwitches(d.parent)
 	if dir := projectWorkdir(d.parent); dir != "" && opts.Isolation != "none" &&
-		(opts.Isolation == "worktree" || config.SubagentWorktreesEnabled()) {
+		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
 		id := strings.ToLower(childID)
 		w, werr := addWorktree(ctx, dir, "agent-"+id[len(id)-8:])
 		switch {
@@ -140,7 +140,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	childTask.State = accepted
 	childTask.AcceptedAt = nowPtr()
+	ctx, untrack := d.exec.trackChild(ctx, childTask.ID)
 	if err := d.exec.srv.Store.CreateTask(ctx, childTask); err != nil {
+		untrack()
 		return "", fmt.Errorf("create child task: %w", err)
 	}
 	_ = d.exec.srv.Store.AppendEvent(ctx, &core.Event{
@@ -151,6 +153,10 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 
 	// Announce the child on the parent's stream so clients can show it at
 	// once, without polling for it.
+	ran := make(chan struct{})
+	defer func() { // last: the run and what is told about it have ended
+		go func() { <-ran; untrack() }()
+	}()
 	started := time.Now()
 	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
 	if def != nil {
@@ -188,7 +194,10 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// parent cancels the child too, and record the result against the child
 	// task with the same state machine the executor uses for parents.
 	done := make(chan runOutcome, 1)
-	go d.exec.executeTracked(ctx, childTask, child, d.depth+1, done)
+	go func() {
+		defer close(ran)
+		d.exec.executeTracked(ctx, childTask, child, d.depth+1, done)
+	}()
 	select {
 	case <-ctx.Done():
 		if wt != nil {

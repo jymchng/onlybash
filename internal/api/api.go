@@ -36,6 +36,9 @@ type Server struct {
 	Exec TaskExecutor
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
+	// TaskActive reports whether a task (a subagent's too) still runs in
+	// this process. Optional.
+	TaskActive func(taskID string) bool
 	// catalog serves GET /v1/models. Optional.
 	catalog func(context.Context) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.

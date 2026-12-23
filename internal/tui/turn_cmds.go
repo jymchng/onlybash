@@ -275,12 +275,7 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 	}
 	// The rules the daemon will apply to this project's tasks.
 	dir, _ := os.Getwd()
-	var sources []string
-	for _, s := range strings.Split(m.opts.SettingSources, ",") {
-		if s = strings.TrimSpace(s); s != "" {
-			sources = append(sources, s)
-		}
-	}
+	sources := m.ruleSources()
 	p, unread := config.ReadTaskPermissions(dir, sources)
 	allow, ask, deny := p.Allow, p.Ask, p.Deny
 	allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
