@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.159] - 2026-12-23
+
+### Fixed
+- **Stopping a run reports its state correctly.** Programs that follow the event stream are told that a run was cancelled only once that is saved. Stopping it while a subagent or a question is active no longer risks reporting an outdated state. (card #195)
+
 ## [0.8.158] - 2026-12-23
 
 ### Fixed
