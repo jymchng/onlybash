@@ -214,3 +214,26 @@ func TestNewestEntry(t *testing.T) {
 		})
 	}
 }
+
+// A store keeps its hash when the project folder becomes a new repository
+// with the other one.
+func TestIndexOfAnotherFormat(t *testing.T) {
+	e := newEnv(t)
+	e.repo(map[string]string{"f": "0"})
+	e.turn("ses_a", "tsk_1", nil)
+	e.rm(".git")
+	e.git("init", "-q", "--object-format=sha256")
+	now := time.Now()
+	r := e.turn("ses_a", "tsk_2", func() {
+		for i := range 20 {
+			e.writeAt(strings.Repeat("a", i+1), "old", now.Add(-time.Hour))
+		}
+		e.writeAt("f", "1", now.Add(-10*time.Second))
+	})
+	if r.Error != "" || r.Files != 21 {
+		t.Fatalf("%+v", r)
+	}
+	if n := e.compared(); n != 1 {
+		t.Fatalf("%d files are compared, want the newest", n)
+	}
+}

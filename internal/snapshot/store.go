@@ -362,14 +362,14 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 	}
 	// Written by git since: by a daemon that died, or one without doubt.
 	if fi, err := os.Stat(index); err == nil && !fi.ModTime().Equal(s.indexTime) {
-		if err := s.doubt(p, fi.ModTime().Add(-restoreTime)); err != nil {
+		if err := s.doubt(fi.ModTime().Add(-restoreTime)); err != nil {
 			return nil, err
 		}
 	}
 	// Also after an error: git may have written the index before it.
 	defer func() {
 		if fi, err := os.Stat(index); err == nil && !fi.ModTime().Equal(s.indexTime) {
-			if err := s.doubt(p, start); err != nil {
+			if err := s.doubt(start); err != nil {
 				s.m.log.Warn("snapshot index", "store", s.key, "err", err)
 			}
 		}
@@ -426,9 +426,9 @@ const clockSlack = 2 * time.Second
 // the project is on a disk of another machine, or the edit is made after git
 // looked and before it writes the index. So the index gets a time just before
 // its newest file's and before start, when the look began.
-func (s *store) doubt(p *project, start time.Time) error {
+func (s *store) doubt(start time.Time) error {
 	index := filepath.Join(s.path, "index")
-	newest, err := newestEntry(index, p.format, time.Now())
+	newest, err := newestEntry(index, s.format(), time.Now())
 	if err != nil {
 		return err
 	}
