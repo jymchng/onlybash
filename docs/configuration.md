@@ -1179,7 +1179,20 @@ The `permissions` block is Claude Code's:
   `Bash(git push *)` does not cover `git push o; rm -rf x`,
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
-  out. "Don't ask again" answers work the same way.
+  out. "Don't ask again this session" covers the programs it names, and a
+  `cd` to a folder of the project in front of them; the daemon forgets it when it
+  stops.
+  **Saving a rule from the prompt.** `Yes, and don't ask again in this project`
+  adds an allow rule to `.onlybash/settings.local.json`; the line below it
+  shows the rule and the file. For `go test ./...` it is `Bash(go test:*)`,
+  for `cd web && go test ./...` it is `Bash(cd web && go test:*)`. A
+  program without a subcommand, and a subcommand that runs or installs whatever it
+  is given (`go run`, `npm exec`, `npm install`, `docker run`), is saved exactly as
+  written. `Bash(npm run:*)` allows every script in `package.json`, also one the
+  agent writes later. The choice is missing when a rule cannot say what you see
+  (`*`, `$(…)`, several lines), for destructive commands, commands outside the
+  sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
+  allowed for the session only. `/permissions` lists and removes saved rules.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
   **Globs for tool names.** In `deny` and `ask`, `*` may stand anywhere in the

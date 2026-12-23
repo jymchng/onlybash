@@ -398,7 +398,10 @@ it, and a change made in another terminal shows here too.
 ``2. Yes, and don't ask again for `touch` commands this session``,
 `3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. A [dangerous removal](configuration.md#dangerous-removals) has the title
+turn ends. Where a rule can be saved ([when](configuration.md#permissions)),
+`Yes, and don't ask again in this project` comes before "No", with the rule and its
+file on the next line; afterwards the transcript says that it was saved, or why
+not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
