@@ -631,7 +631,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, map[string]string{"project_dir": ws, "interactive": "true"}))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, map[string]string{"project_dir": ws, "interactive": "true", "unattended": "true"}))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -643,7 +643,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: map[string]string{"project_dir": ws, "interactive": "true"}}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: map[string]string{"project_dir": ws, "interactive": "true", "unattended": "true"}}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}

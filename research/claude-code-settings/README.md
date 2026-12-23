@@ -34,4 +34,8 @@ is decided per key.
 * `disableBypassPermissionsMode`: `"disable"`.
 * `disableAutoMode`: `"disable"`.
 * `blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`,
-  `denyInsteadOfPrompting`: booleans.
+  `denyInsteadOfPrompting`: booleans. The last one (user, managed or
+  `--settings`) refuses what would prompt; 20 refusals in a row end the turn.
+* Auto mode asks after 3 blocks in a row (two minutes to answer, ↑/↓ to keep
+  waiting) or 20 in total; there is no setting for either (read 2026-12-23,
+  PRD-076).

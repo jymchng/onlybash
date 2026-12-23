@@ -98,7 +98,7 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return !(class == permExec && readOnlyCommand(detail))
 	}
 	policy := e.approvalPolicy(cfg)
-	return policy == core.ApprovalAlways || (sensitive && permissionPrompt(cfg) == nil && cfg.Approvals != nil && policy != core.ApprovalNever)
+	return policy == core.ApprovalAlways || (sensitive && policy != core.ApprovalNever)
 }
 
 // startGroup starts the run of safe calls beginning at calls[i] when there

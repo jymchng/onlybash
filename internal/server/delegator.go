@@ -104,6 +104,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" {
 		meta[PromptUserKey] = "true" // its permission prompts reach the person
 	}
+	if opts.Background || d.parent.Metadata[UnattendedKey] == "true" {
+		meta[UnattendedKey] = "true"
+	}
 	if d.parent.Metadata[NoApprovalQueueKey] == "true" {
 		meta[NoApprovalQueueKey] = "true"
 	}

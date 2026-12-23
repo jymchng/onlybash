@@ -26,6 +26,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 var permTabs = []string{"Recently blocked", "Allow", "Ask", "Deny", "Workspace"}
@@ -63,6 +64,11 @@ type permSheet struct {
 	// lists, and why.
 	unread []string
 	dead   []DeadRule // rules that can never match
+	// blocks is what auto mode blocked; approve marks rows to approve when
+	// the dialog closes, true for those the agent is told to retry.
+	blocks  []core.AutoBlock
+	approve map[string]bool
+	discard bool // ctrl+c pressed once
 }
 
 // permForm adds a rule (then asks where to save it) or a directory.
@@ -83,9 +89,10 @@ type permConfirm struct {
 }
 
 // openPermissions opens the dialog on the Allow tab.
-func (m *model) openPermissions() {
+func (m *model) openPermissions() tea.Cmd {
 	m.permPanel = &permSheet{tab: permTabAllow, unread: unreadSettings(), dead: m.deadRules("")}
 	m.menuOpen, m.mentionOpen = false, false
+	return m.loadAutoBlocks(false)
 }
 
 // unreadSettings is one line for each settings file that cannot be read: its
@@ -176,6 +183,9 @@ func (m model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd 
 }
 
 func (m model) permRowCount() int {
+	if m.permPanel.tab == permTabBlocked {
+		return len(m.blockRows())
+	}
 	rules, dirs, add := m.permRows()
 	n := len(rules) + len(dirs)
 	if add {
@@ -197,14 +207,27 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	n := m.permRowCount()
+	discard := s.discard
+	s.discard = false
 	switch key {
+	case "ctrl+c":
+		// Twice: close without the approvals marked in this visit.
+		if s.discard = !discard; discard {
+			s.approve = nil
+			return m.closePermissions()
+		}
+		return nil
+	case "r":
+		if s.tab == permTabBlocked {
+			m.markBlock(true)
+			return nil
+		}
 	case "esc":
 		if s.search != "" {
 			s.search, s.sel = "", 0
 			return nil
 		}
-		m.closePermissions()
-		return nil
+		return m.closePermissions()
 	case "left", "right":
 		d := 1
 		if key == "left" {
@@ -262,6 +285,10 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 // permSelect acts on the selected row.
 func (m *model) permSelect() {
 	s := m.permPanel
+	if s.tab == permTabBlocked {
+		m.markBlock(false)
+		return
+	}
 	rules, dirs, add := m.permRows()
 	i := s.sel
 	if add {
@@ -419,13 +446,15 @@ func (m *model) permConfirmKey(key string) {
 }
 
 // closePermissions closes the dialog; what changed goes to the transcript
-// (nothing when nothing changed, as the reference).
-func (m *model) closePermissions() {
+// (nothing when nothing changed, as the reference), and approvals to the
+// daemon.
+func (m *model) closePermissions() tea.Cmd {
 	s := m.permPanel
 	m.permPanel = nil
 	if len(s.changes) > 0 {
 		m.sessionReply("/permissions", strings.Join(s.changes, "\n"), false)
 	}
+	return m.sendApprovals(s)
 }
 
 // recordPermBlock notes a tool call refused by a rule or the sandbox.
@@ -581,16 +610,7 @@ func (m model) renderPermissionsSheet(width int) string {
 	line(bar)
 	switch s.tab {
 	case permTabBlocked:
-		if len(m.permBlocks) == 0 {
-			line(st.dim.Render("No recent blocks. Tool calls OnlyBash refuses will appear here."))
-		} else {
-			line(st.dim.Render("Tool calls refused in this conversation, newest first."))
-			for _, bl := range m.permBlocks {
-				line("  " + fitWidth(bl.label, max(10, width-6)))
-				line("    " + st.dim.Render(fitWidth(bl.reason, max(10, width-8))))
-			}
-		}
-		line(st.dim.Render("←/→ to switch · esc to close"))
+		m.renderBlockedTab(width, line, pointer)
 		return b.String()
 	case permTabWorkspace:
 		dir, _ := os.Getwd()

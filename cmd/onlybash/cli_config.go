@@ -54,6 +54,7 @@ Keys (camelCase, as in Claude Code's settings.json):
                                  WebFetch(domain:x.com), mcp__server__tool
   permissions.defaultMode        auto|default|acceptEdits|plan|dontAsk|bypassPermissions
   permissions.disableBypassPermissionsMode, permissions.disableAutoMode   "disable"
+  permissions.denyInsteadOfPrompting   true: refuse what would ask (user and managed files only)
   modelPricing.MODEL             {"input":3,"output":15,"cacheRead":0.3,"cacheWrite":3.75}
                                  USD per million tokens (also providers.NAME.modelPricing);
                                  "peak" adds rates by hour (docs/configuration.md)

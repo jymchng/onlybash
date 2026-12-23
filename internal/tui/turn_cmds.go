@@ -262,17 +262,16 @@ func (m *model) contextCommand() {
 // effect, from the settings files and this conversation's flags
 // (--allowed-tools, --disallowed-tools, --settings), as Claude Code's
 // /permissions lists them.
-func (m *model) permissionsCommand(args string) {
+func (m *model) permissionsCommand(args string) tea.Cmd {
 	switch strings.TrimSpace(args) {
 	case "":
 		// The dialog, as Claude Code's /permissions.
-		m.openPermissions()
-		return
+		return m.openPermissions()
 	case "list":
 		// The text summary below, with the mode cycle.
 	default:
 		m.editPermission(args)
-		return
+		return nil
 	}
 	// The rules the daemon will apply to this project's tasks.
 	dir, _ := os.Getwd()
@@ -313,6 +312,7 @@ func (m *model) permissionsCommand(args string) {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")
 	}
 	m.sessionReply("/permissions", text, false)
+	return nil
 }
 
 // editPermission runs /permissions allow|ask|deny|remove <rule> [--user]:

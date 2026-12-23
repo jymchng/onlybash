@@ -49,6 +49,7 @@ type questionSheet struct {
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
 	reviewSel int
+	deadline  time.Time // the answer is due by then; zero: no limit
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -69,6 +70,14 @@ func (m *model) openQuestions(ev *core.Event) {
 		cursor: make([]int, len(qs)), picked: make([]map[int]bool, len(qs)), other: make([]string, len(qs))}
 	for i := range qs {
 		s.picked[i] = map[int]bool{}
+	}
+	if n := qs[0].TimeoutSeconds; n > 0 {
+		// The daemon keeps the time; this only shows it.
+		asked := ev.At
+		if asked.IsZero() {
+			asked = time.Now()
+		}
+		s.deadline = asked.Add(time.Duration(n) * time.Second)
 	}
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan {
 		plan := strings.TrimPrefix(qs[0].Question, "Here is OnlyBash's plan:\n\n")
@@ -145,6 +154,9 @@ func (s *questionSheet) advance() (done bool) {
 func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.question
 	key := msg.String()
+	if s.counting() && (key == "up" || key == "down") {
+		return tea.Batch(m.holdQuestion(), m.handleQuestionKey(msg))
+	}
 	if key == "shift+tab" {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
@@ -302,6 +314,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	m.question = nil
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), m.contentWidth()))
 	m.markAnswered(s)
+	if s.questions[0].Action == actionAutoBlock {
+		m.turnBlocked = false // they have just decided: do not offer it again
+	}
 	c, id, answers := m.opts.Client, s.approvalID, s.answers()
 	if c == nil {
 		return nil
@@ -416,6 +431,13 @@ func (m model) renderQuestionSheet(width int) string {
 	cur := s.cursor[s.tab]
 	var text []string
 	for _, para := range strings.Split(q.Question, "\n") {
+		if q.Action == actionAutoBlock {
+			// Every space of a command counts.
+			for _, line := range commandLines(para, width-4) {
+				text = append(text, "  "+line)
+			}
+			continue
+		}
 		if strings.TrimSpace(para) == "" {
 			text = append(text, "")
 			continue
@@ -475,6 +497,9 @@ func (m model) renderQuestionSheet(width int) string {
 	}
 	if q.MultiSelect {
 		b.WriteString(cursor(cur == otherRow+1) + "   " + selected(cur == otherRow+1, "Next") + "\n")
+	}
+	if s.counting() {
+		b.WriteString("\n  " + st.yellow.Render(s.countdown(time.Now())) + "\n")
 	}
 	hint := "↑/↓ to navigate · "
 	if !s.single() {
@@ -581,6 +606,13 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // person (the server records the question on the agent's own task); the
 // subagent poll finds it, and this puts it in front of the user.
 func (m *model) openAgentQuestion() {
+	if q := m.question; q != nil && q.agent != "" {
+		for _, e := range m.subagents {
+			if (e.TaskID == q.taskID || e.activeTask() == q.taskID) && e.Asking == nil && q.counting() {
+				m.question = nil // its time ran out
+			}
+		}
+	}
 	if m.question != nil || m.overlay != nil {
 		return
 	}
