@@ -242,27 +242,39 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	// While the turn waits, the newest lines go to clients as tool.output
-	// at most every liveOutputEvery, and only when there is new output
-	// (PRD-048).
+	// at most every liveOutputEvery, and what was not sent by then when the
+	// command ends; only when there is something new to see (PRD-048).
 	tick := time.NewTicker(liveOutputEvery)
 	defer tick.Stop()
 	var sent int64
+	var sentTail string
+	sendTail := func() {
+		total := sh.log.Total()
+		if total == sent {
+			return
+		}
+		data, _, _ := sh.log.ReadFrom(max(0, total-liveTailBytes), 0)
+		tail := liveTail(string(data))
+		sent = total
+		if tail == sentTail || strings.TrimSpace(tail) == "" {
+			return
+		}
+		sentTail = tail
+		e.emit(cfg, "tool.output", map[string]any{
+			"tool_call_id": toolCallIDFrom(ctx),
+			"shell_id":     sh.info.ID,
+			"tail":         tail,
+			"total_bytes":  total,
+		})
+	}
 wait:
 	for {
 		select {
 		case <-sh.done:
+			sendTail()
 			break wait
 		case <-tick.C:
-			if total := sh.log.Total(); total != sent {
-				sent = total
-				data, _, _ := sh.log.ReadFrom(max(0, total-liveTailBytes), 0)
-				e.emit(cfg, "tool.output", map[string]any{
-					"tool_call_id": toolCallIDFrom(ctx),
-					"shell_id":     sh.info.ID,
-					"tail":         liveTail(string(data)),
-					"total_bytes":  total,
-				})
-			}
+			sendTail()
 		case <-sh.promoted:
 			return toolResult{Data: map[string]any{
 				"shell_id":   sh.info.ID,
@@ -271,6 +283,7 @@ wait:
 			}}
 		case <-timer.C:
 			cfg.Shells.Kill(sh.info.ID)
+			sendTail()
 			res := sh.result
 			if res == nil {
 				res = &sandbox.ExecResult{}
@@ -279,6 +292,7 @@ wait:
 			return bashResult(res, e.toolOutputBudget(cfg))
 		case <-ctx.Done():
 			cfg.Shells.Kill(sh.info.ID)
+			sendTail()
 			return errorResult("command interrupted: %v", ctx.Err())
 		}
 	}
