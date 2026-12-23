@@ -11,15 +11,6 @@ the GitHub release notes.
 
 ## [Unreleased]
 
-## [0.8.153] - 2026-12-23
-
-### Fixed
-- **`--no-session-persistence` never deletes an existing conversation.** `-p --resume` or `-p --continue` with this flag deleted the conversation it was given. The run now works on a copy, and only the copy is deleted. The daemon also refuses to delete a session that had earlier turns, whatever the client asks. (card #126)
-- **`--no-session-persistence` leaves nothing of the run behind.** Plain `-p` kept the prompt and the answer in its task record, and `--goal-max` ignored the flag. Now the session, transcript, tasks, events, subagents and background shells are gone when the command returns, also after a failure or ctrl+c. A goal-max run with the flag cannot be paused, only cancelled. (cards #126, #132)
-- **Several messages with `--input-format stream-json` work with `--no-session-persistence` and with `--session-id`.** The second message failed or lost the conversation. Ctrl+c now also ends a run that is waiting for its next message. (card #126)
-- **Deleting a session stops everything it runs.** Its background shells and subagents are stopped, in the agents hub too. (cards #126, #132)
-- **`--fork-session` keeps the conversation's `/model` choice.** (card #126)
-
 ## [0.8.152] - 2026-12-23
 
 ### Fixed
