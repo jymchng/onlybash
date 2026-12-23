@@ -232,7 +232,7 @@ them in a panel:
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
-| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists |
+| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
 | `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
