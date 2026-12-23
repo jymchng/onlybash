@@ -11,6 +11,26 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.162] - 2026-12-23
+
+### Security
+- **A permission prompt no longer takes the keys you are typing.** A prompt or question that appeared while you were typing took your next key: Enter said Yes, and a digit picked its row, even "don't ask again". Now it waits while there is text in the prompt line. Send, clear (ctrl+c) or stash (ctrl+s) your draft to answer. With an empty prompt line, only esc counts for the first 0.7 seconds, and pasted text never picks an answer. This also holds for the questions of subagents and goals, and in attached sessions. (card #276)
+
+### Added
+- The API can list only the tasks of one exact folder (`exact_dir=true`), only the tasks you can resume (`resumable=true`), and only sessions that have a name (`named=true`).
+
+### Changed
+- The program is about 500 KB smaller: a profiling package that OnlyBash never used is no longer built in. (card #255)
+
+### Performance
+- **Large PostgreSQL databases stay fast.** With 100,000 tasks, listing the newest tasks takes about a millisecond instead of a third of a second, and the agents hub loads its list about twice as fast. Lists of agents, sessions, approvals and workflow runs are faster too. Existing databases are upgraded by themselves the next time the server starts; this took under two seconds with 100,000 tasks.
+- **Resuming and deleting stay fast with a long history.** `onlybash --continue`, `onlybash --resume` and `/resume` now read only the conversations of the current folder instead of every task ever run, and deleting a session no longer goes through the whole history. With 100,000 tasks, `--continue` finds its conversation in a fraction of a second instead of about five seconds. Searching in the `--resume` list still finds old conversations.
+- **Faster with a long history.** Changing a task or session no longer gets slower as your history grows. With 100,000 tasks, each change used to hold up everything else for up to about 10 ms; now it takes a small fraction of a millisecond. Your saved history keeps the same format.
+
+### Fixed
+- With PostgreSQL, paging backwards through the latest task of each session (`latest_per_session`) no longer shows a session again with an older task.
+- **Questions stay readable in a narrow window.** The question whether you trust a folder breaks its lines between words, and a long answer such as "Yes, and don't ask again for … commands this session" wraps instead of being cut at the edge. (card #247)
+
 ## [0.8.161] - 2026-12-23
 
 ### Security

@@ -20,7 +20,7 @@ import (
 
 // testPostgresDSN returns the test database URL and a private schema created
 // for one test (dropped at cleanup), so tests run in parallel.
-func testPostgresDSN(t *testing.T) (dsn, schemaName string) {
+func testPostgresDSN(t testing.TB) (dsn, schemaName string) {
 	t.Helper()
 	dsn = os.Getenv("ONLYBASH_TEST_DB_URL")
 	if dsn == "" {
@@ -689,6 +689,13 @@ type countingDriver struct {
 	base driver.Driver
 	mu   sync.Mutex
 	got  []string
+	args []driver.NamedValue // of the last query
+	runs []statementRun      // every statement with its arguments
+}
+
+type statementRun struct {
+	q    string
+	args []driver.NamedValue
 }
 
 func (d *countingDriver) Open(name string) (driver.Conn, error) {
@@ -713,7 +720,7 @@ func (d *countingDriver) statements() []string {
 
 func (d *countingDriver) reset() {
 	d.mu.Lock()
-	d.got = nil
+	d.got, d.runs = nil, nil
 	d.mu.Unlock()
 }
 
@@ -724,6 +731,9 @@ type countingConn struct {
 
 func (c *countingConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	c.d.record(q)
+	c.d.mu.Lock()
+	c.d.runs = append(c.d.runs, statementRun{q, args})
+	c.d.mu.Unlock()
 	if e, ok := c.Conn.(driver.ExecerContext); ok {
 		return e.ExecContext(ctx, q, args)
 	}
@@ -732,10 +742,22 @@ func (c *countingConn) ExecContext(ctx context.Context, q string, args []driver.
 
 func (c *countingConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	c.d.record(q)
+	c.d.mu.Lock()
+	c.d.args = args
+	c.d.runs = append(c.d.runs, statementRun{q, args})
+	c.d.mu.Unlock()
 	if e, ok := c.Conn.(driver.QueryerContext); ok {
 		return e.QueryContext(ctx, q, args)
 	}
 	return nil, driver.ErrSkip
+}
+
+// CheckNamedValue keeps lib/pq's own conversions (string slices).
+func (c *countingConn) CheckNamedValue(v *driver.NamedValue) error {
+	if n, ok := c.Conn.(driver.NamedValueChecker); ok {
+		return n.CheckNamedValue(v)
+	}
+	return driver.ErrSkip
 }
 
 func (c *countingConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {

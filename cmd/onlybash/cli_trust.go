@@ -9,7 +9,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/term"
+
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() { subcommands["trust"] = runTrust }
@@ -115,9 +119,22 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// say writes a text of ours. A terminal would break its lines anywhere, so
+// there they are broken between words. It is not for what a folder sets, whose
+// lines must not look like ours, nor for a command to copy.
+func say(w io.Writer, format string, args ...any) {
+	text := fmt.Sprintf(format, args...)
+	if f, ok := termtext.File(w); ok {
+		if width, _, err := term.GetSize(f.Fd()); err == nil && width > 0 {
+			text = ansi.Wordwrap(text, width, "")
+		}
+	}
+	fmt.Fprint(w, text)
+}
+
 func showFolder(q *config.FolderQuestion, w io.Writer) {
 	if q.Repository {
-		fmt.Fprintf(w, "%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git\nconfiguration can start programs.\n", q.Folder)
+		say(w, "%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git configuration can start programs.\n", q.Folder)
 		if len(q.Lines) > 0 {
 			fmt.Fprintln(w, "Its local settings turn on, unless git tracks the file:")
 		}
@@ -126,7 +143,7 @@ func showFolder(q *config.FolderQuestion, w io.Writer) {
 		}
 		return
 	}
-	fmt.Fprintf(w, "%q is not part of a git checkout, so its settings may not be yours.\n%q sets:\n", q.Folder, q.Path)
+	say(w, "%q is not part of a git checkout, so its settings may not be yours.\n%q sets:\n", q.Folder, q.Path)
 	for _, l := range q.Lines {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
@@ -142,7 +159,7 @@ func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool
 	if q.Session {
 		does = strings.Replace(does, "and does not ask again", "for this session", 1)
 	}
-	fmt.Fprintf(w, "\n%s\nDo you trust this folder? [y/n] ", does)
+	say(w, "\n%s\nDo you trust this folder? [y/n] ", does)
 	line, _ := bufio.NewReader(in).ReadString('\n')
 	yes := false
 	switch strings.ToLower(strings.TrimSpace(line)) {

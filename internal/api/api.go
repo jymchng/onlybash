@@ -7,8 +7,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/go-chi/chi/v5/middleware"
-
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -100,7 +98,7 @@ func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) boo
 	if !s.Draining() {
 		return false
 	}
-	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly", middleware.GetReqID(r.Context()))
+	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly")
 	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
 	w.Header().Set("Retry-After", "2")
 	writeJSON(w, http.StatusServiceUnavailable, body)
