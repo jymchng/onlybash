@@ -101,10 +101,11 @@ func TestExport(t *testing.T) {
 	file("named.txt", "❯ second")
 
 	entries = ""
-	m.running = true
 	run("empty.txt")
 	said("Export failed: this conversation is empty")
 	entries = `{"role":"user","content":"x"}`
-	run("busy.txt")
+	m.running = true // its animation ticks for ever: only the export's message
+	next, _ := m.Update(m.execCommandArgs("/export", "busy.txt")())
+	m = next.(model)
 	said("The running turn is not complete in it.")
 }
