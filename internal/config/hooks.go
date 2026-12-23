@@ -31,6 +31,21 @@ func ReadHookSettings(path string) (HookSettings, error) {
 	return h, err
 }
 
+// takeMisspelledHooks removes keys that differ from a hook key only in case,
+// and lists them as unknown.
+func takeMisspelledHooks(raw map[string]json.RawMessage) []unknownKey {
+	var out []unknownKey
+	for _, key := range []string{"hooks", "disableAllHooks", "allowManagedHooksOnly", "enableHooks"} {
+		for k := range raw {
+			if k != key && strings.EqualFold(k, key) {
+				out = append(out, unknownKey{path: k, near: key})
+				delete(raw, k)
+			}
+		}
+	}
+	return out
+}
+
 // takeHookSettings removes the hook keys from a settings document. Another
 // spelling ("Hooks") is an unknown key, though encoding/json would take it
 // for the field.

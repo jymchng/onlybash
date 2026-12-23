@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -160,7 +161,14 @@ func sandboxSetting(tries int) (*SandboxSettings, error) {
 		err := readSettled(path, tries, func(data []byte) error {
 			var s Settings
 			own = nil
-			if err := decodeSettings(data, &s); err != nil {
+			err := decodeKnown(data, &s)
+			if err == nil { // elsewhere in the file they do not matter here
+				err = unknownKeysError(slices.DeleteFunc(slices.Clone(s.unknown), func(k unknownKey) bool {
+					top, _, nested := strings.Cut(k.path, ".")
+					return !nested || !strings.EqualFold(top, "sandbox")
+				}))
+			}
+			if err != nil {
 				if object, has := hasKey(data, "sandbox"); object && !has {
 					return nil // whatever is wrong, no sandbox was asked for
 				}
@@ -225,7 +233,7 @@ func ProjectSandboxFiles() []string {
 		if p == SettingsPath() || p == ManagedSettingsPath() {
 			continue
 		}
-		if s, err := readSettings(p); err == nil && s.Sandbox != nil {
+		if s, err := readKnown(p); err == nil && s.Sandbox != nil {
 			out = append(out, p)
 		}
 	}

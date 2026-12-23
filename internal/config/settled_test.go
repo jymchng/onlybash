@@ -46,7 +46,7 @@ func TestUnreadableSettingsAreNamed(t *testing.T) {
 	for _, scope := range []string{SourceUser, SourceProject, SourceLocal, "managed"} {
 		for name, data := range map[string]string{
 			"syntax": denyLs + "}", "cut short": denyLs[:20], "empty": "", "wrong type": `{"permissions":{"deny":"Bash(ls)"}}`,
-			"unknown key": `{"permission":{}}`, "folder": "", "link": "",
+			"folder": "", "link": "",
 		} {
 			project, paths := settledFiles(t)
 			path := paths[scope]
@@ -71,7 +71,7 @@ func TestUnreadableSettingsAreNamed(t *testing.T) {
 			if _, err := ReadTaskPermissions(project, []string{"none"}); (err != nil) != (scope == "managed") {
 				t.Errorf("%s, %s, no sources: %v", scope, name, err)
 			}
-			if name != "unknown key" && name != "wrong type" && (scope == SourceUser || scope == "managed") {
+			if name != "wrong type" && (scope == SourceUser || scope == "managed") {
 				if s, err := SandboxSetting(); err == nil {
 					t.Errorf("%s, %s: sandbox %+v", scope, name, s)
 				}

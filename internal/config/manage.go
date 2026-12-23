@@ -72,7 +72,7 @@ func GetSetting(key string) ([]SettingSource, error) {
 			return out, fmt.Errorf("settings %s: %w", p, err)
 		}
 		if v, ok := lookupPath(raw, parts); ok {
-			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && d.covers(key) })
+			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && len(d.unknown) == 0 && d.covers(key) })
 			out = append(out, SettingSource{Path: p, Value: v, Unused: unused})
 		}
 	}
