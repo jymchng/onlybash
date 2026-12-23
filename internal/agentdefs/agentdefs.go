@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -21,8 +20,10 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/frontmatter"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/plugins"
+	"github.com/jymchng/onlybash/internal/rulecheck"
 )
 
 const (
@@ -274,7 +275,7 @@ func load(root *os.Root, name string) (Definition, error) {
 	return def, err
 }
 
-var nameRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+var nameRE = lazyregexp.New(`^[A-Za-z0-9_-]{1,64}$`)
 
 // Parse reads one file. With an error, the result has at most the name.
 func Parse(text string) (Definition, error) {
@@ -300,7 +301,7 @@ func Parse(text string) (Definition, error) {
 		}
 	}
 	if raw, ok := meta["disallowedTools"]; ok {
-		if def.DisallowedTools, err = parseDisallowed(raw); err != nil {
+		if def.DisallowedTools, def.Warnings, err = parseDisallowed(raw); err != nil {
 			return bad(err)
 		}
 	}
@@ -470,8 +471,8 @@ func items(field, raw string) ([]string, error) {
 }
 
 var (
-	toolRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+\*?$`)
-	ruleRE = regexp.MustCompile(`^([A-Za-z0-9_.-]+\*?)(\([^\n]+\))?$`)
+	toolRE = lazyregexp.New(`^[A-Za-z0-9_.-]+\*?$`)
+	ruleRE = lazyregexp.New(`^([A-Za-z0-9_.-]+\*?)(\([^\n]+\))?$`)
 )
 
 // aliases are Claude Code's tool names that differ from OnlyBash's by more
@@ -542,18 +543,36 @@ func parseTools(raw string) ([]string, error) {
 	return out, nil
 }
 
-func parseDisallowed(raw string) ([]string, error) {
+// deadRule begins the warning about a disallowedTools rule that can never
+// match.
+const deadRule = "disallowedTools: "
+
+// DeadRules are the warnings about rules in disallowedTools that can never
+// match, each beginning with the rule.
+func (d Definition) DeadRules() []string {
+	var out []string
+	for _, w := range d.Warnings {
+		if rest, ok := strings.CutPrefix(w, deadRule); ok {
+			out = append(out, rest)
+		}
+	}
+	return out
+}
+
+func parseDisallowed(raw string) (out, warnings []string, err error) {
 	rules, err := items("disallowedTools", raw)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for _, r := range rules {
 		m := ruleRE.FindStringSubmatch(r)
 		if m == nil || strings.HasSuffix(m[1], "*") && !strings.HasPrefix(m[1], "mcp__") {
-			return nil, fmt.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
+			return nil, nil, fmt.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
 		}
 		names := canonical(m[1])
+		if why := rulecheck.Check("deny", names[0]+m[2]); why != "" {
+			warnings = append(warnings, deadRule+cut(r, 80)+" "+why)
+		}
 		if m[2] == "" {
 			out = appendNew(out, names...)
 			continue
@@ -563,11 +582,11 @@ func parseDisallowed(raw string) ([]string, error) {
 			case "bash", "BashUnsandboxed", "read", "edit", "write", "web_fetch", "web_search":
 				out = appendNew(out, n+m[2])
 			default:
-				return nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
+				return nil, nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
 			}
 		}
 	}
-	return out, nil
+	return out, warnings, nil
 }
 
 // List describes the definitions to the model, one line each, within fixed
