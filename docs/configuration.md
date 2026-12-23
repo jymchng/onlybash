@@ -450,9 +450,9 @@ days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
   count, each once. A git worktree counts as its main checkout.
-- **Deleted conversations still count**, and so do `--no-session-persistence`
-  runs. What is kept is the day, the project's path, the model, tokens and cost,
-  in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
+- **Deleted conversations still count. Runs with `--no-session-persistence`, and
+  their subagents, are not counted.** What is kept is the day, the project's path,
+  the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
   start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
 - A model without a price is `unknown`, never 0. The price is the one in effect

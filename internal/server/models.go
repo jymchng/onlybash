@@ -291,7 +291,9 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 		if err == nil && resp != nil {
 			c := model.UsageCost(resp.Usage, price.At(sentAt))
 			usd += c
-			spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
+			if spent != nil {
+				spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
+			}
 		}
 		return resp, err
 	}

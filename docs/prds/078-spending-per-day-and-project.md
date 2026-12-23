@@ -23,6 +23,9 @@ costs with it.
   documentation lists that file under "kept until you delete them", the 30-day cleanup of transcripts leaves
   it alone, and `claude purge` does not name it among what it deletes. So **a deleted conversation still
   counts**. This is read from the documentation, not tried.
+- Its documentation does not say whether `--no-session-persistence` runs are in the totals. It says that
+  their transcript is not written, and its changelog that `/stats` "reads large session transcripts". So
+  they are most likely left out.
 
 ## Goal
 
@@ -45,6 +48,13 @@ was sent: turns, compactions and `web_fetch` answers of a run (`charge`), and `/
 between runs (`pricedCall`). A subagent is a run of its own and is recorded there only. Failed and
 cancelled runs count, and a crash loses nothing that was recorded.
 
+**`--no-session-persistence` runs are not counted**: such a run leaves nothing behind, and a project's path
+with a day is something. The client marks the run with the task metadata `no_spending`; subagents and the
+phases of a goal-max run get the mark too, and `/compact` and goal checks look at the session's newest task.
+A mark of its own, because with `--input-format stream-json` the client leaves out `no_session_persistence`
+and deletes the session itself, and because `/btw` uses that key for its copy of a conversation that is kept:
+what `/btw` costs counts.
+
 **Project** is the folder of the run. A git worktree, and a subagent's own worktree, count as the main
 checkout. **Day** is the calendar day where the server runs.
 
@@ -54,12 +64,13 @@ checkout. **Day** is the calendar day where the server runs.
 
 **Stores.** File store: `spending.jsonl` beside `state.json`, one line per reply, summed in memory and
 rewritten to one line per row at start when it has grown. PostgreSQL: table `spending`, one upsert per
-reply. A report reads rows, so its time depends on days × projects × models and not on the number of
-tasks.
+reply. The rewritten file is on disk before it takes its name, so a power cut leaves no empty one. A report
+reads rows, so its time depends on days × projects × models and not on the number of tasks.
 
 **Before the upgrade.** When the sums do not exist yet, they start from the finished runs that are still
 stored. These say less: the model is the one the conversation uses now, cached tokens are not known, a cost
-of 0 is taken as unknown, and failed, cancelled and deleted runs are missing.
+of 0 is taken as unknown, and failed, cancelled and deleted runs are missing. Runs stored with
+`no_session_persistence`, and their subagents, are left out; that includes earlier `/btw` questions.
 
 **HTTP.** `GET /v1/spending?days=7`. **Screen.** `/usage` shows it below the session's figures: `d` today,
 `w` 7 days (the default), `m` 30 days, `r` reload, with a line for loading, for nothing spent, and for an
@@ -68,8 +79,8 @@ route inventories (PRD-036).
 
 ## Privacy
 
-The sums keep a project's path after its conversations are deleted, and those of
-`--no-session-persistence` runs too. To start again, stop the daemon and delete `spending.jsonl`; it then
+The sums keep a project's path after its conversations are deleted, but nothing of
+`--no-session-persistence` runs. To start again, stop the daemon and delete `spending.jsonl`; it then
 starts from the conversations that are still stored.
 
 ## Known limits
@@ -81,5 +92,5 @@ starts from the conversations that are still stored.
 ## Tests
 
 `internal/store/spending_test.go` (both stores, 10,000 earlier runs), `internal/api/spending_test.go`,
-`internal/server/spending_test.go` (counted once), `internal/tui/spending_test.go` (states),
-`cmd/onlybash/cli_usage_test.go`.
+`internal/server/spending_test.go` (counted once; unsaved runs not at all, in both stores),
+`internal/tui/spending_test.go` (states), `cmd/onlybash/cli_usage_test.go`.

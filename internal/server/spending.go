@@ -13,8 +13,12 @@ import (
 
 // spentBy adds each reply of a run, or of a call made for its conversation,
 // to what its project spent (PRD-078). Subagents are runs of their own, so
-// they are counted there and nowhere else.
+// they are counted there and nowhere else. It is nil for a run that leaves
+// nothing behind.
 func (s *Server) spentBy(ctx context.Context, task *core.Task) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+	if task != nil && task.Metadata[NoSpendingKey] == "true" {
+		return nil
+	}
 	project := settingsDir(task) // a subagent's worktree has its parent's
 	if s.ext != nil && s.ext.localProjects {
 		project = config.ProjectKey(project)

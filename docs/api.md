@@ -786,6 +786,10 @@ non-UUID is refused with 422 and an id in use with 409.
 Task metadata `no_session_persistence: "true"` on a top-level task makes the
 daemon delete the session record and its folder when the run ends.
 
+Task metadata `no_spending: "true"` keeps what the task, its subagents, and
+`/compact` and goal checks of its session cost out of `GET /v1/spending`. The
+CLI sends it with `--no-session-persistence`.
+
 Task metadata `mcp_config` (a JSON object of name → server config) adds MCP
 servers for the task, scope `dynamic`, replacing same-named ones;
 `strict_mcp_config: "true"` drops every configured server first.

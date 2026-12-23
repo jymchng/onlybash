@@ -129,6 +129,27 @@ func earlierRuns(t *testing.T, st Store, n int) {
 	}
 }
 
+// unsavedRuns adds a --no-session-persistence run that is still stored, and
+// its subagent: neither is counted.
+func unsavedRuns(t *testing.T, st Store) {
+	t.Helper()
+	ctx := context.Background()
+	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.Local)
+	for _, task := range []*core.Task{
+		{ID: "tsk_unsaved", Metadata: map[string]string{"project_dir": "/p0", "no_session_persistence": "true"}},
+		{ID: "tsk_unsaved_sub", ParentTaskID: "tsk_unsaved", Metadata: map[string]string{"project_dir": "/p0"}},
+	} {
+		task.AgentID, task.State, task.CreatedAt = "agt_0", core.TaskCompleted, at
+		if err := st.CreateTask(ctx, task); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.(EventBatchStore).AppendEvents(ctx, []*core.Event{{ID: "evt_" + task.ID, TaskID: task.ID, Type: "task.completed", At: at,
+			Data: map[string]any{"input_tokens": 100, "output_tokens": 10, "cost_usd": 0.5}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // checkEarlier: the runs were counted once, and the report's size and time
 // depend on days, projects and models only.
 func checkEarlier(t *testing.T, st Store, n int) {
@@ -166,6 +187,7 @@ func TestMemoryEarlierSpending(t *testing.T) {
 		t.Fatal(err)
 	}
 	earlierRuns(t, m, n)
+	unsavedRuns(t, m)
 	if err := m.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +224,7 @@ func TestPostgresEarlierSpending(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	unsavedRuns(t, p)
 	for range 2 {
 		start := time.Now()
 		if err := p.migrateSpending(ctx); err != nil {

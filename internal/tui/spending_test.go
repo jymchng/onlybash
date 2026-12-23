@@ -67,7 +67,7 @@ func TestUsageSheetSpending(t *testing.T) {
 		ByProject: []core.SpendingGroup{{Name: "/work/a\x1b[2J", Tokens: 1000, CostUSD: usd(1.5)}, {Tokens: 500, UnpricedTokens: 500}},
 		ByModel:   []core.SpendingGroup{{Name: "big", Tokens: 900, CostUSD: usd(1.496)}, {Name: "small", Tokens: 100, CostUSD: usd(0.004)}, {Name: "new", Tokens: 500, UnpricedTokens: 500}}}
 	finish(press(rune1('d')))
-	sees("All conversations, today", "$1.50 + unknown", "1.5k tokens", "/work/a", "(no project)", "<$0.01", "Deleted conversations count", "modelPricing")
+	sees("All conversations, today", "$1.50 + unknown", "1.5k tokens", "/work/a", "(no project)", "<$0.01", "Deleted conversations count", "--no-session-persistence do not", "modelPricing")
 	for _, l := range strings.Split(stripANSI(m.renderInfoSheet(100)), "\n") {
 		if strings.Contains(l, "new ") && (strings.Contains(l, "$") || !strings.Contains(l, "unknown")) {
 			t.Errorf("a model without a price: %q", l)

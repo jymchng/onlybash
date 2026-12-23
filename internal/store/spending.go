@@ -128,8 +128,14 @@ func (b *spendingBook) rewriteLocked() error {
 	if err := os.MkdirAll(filepath.Dir(b.path), 0o700); err != nil {
 		return fmt.Errorf("spending: %w", err)
 	}
+	// On disk before the rename: a power cut must not leave an empty file,
+	// which open would read as "nothing was spent".
 	tmp := b.path + ".tmp"
-	err := os.WriteFile(tmp, buf.Bytes(), 0o600)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err == nil {
+		_, err = f.Write(buf.Bytes())
+		err = errors.Join(err, f.Sync(), f.Close())
+	}
 	if err == nil {
 		err = os.Rename(tmp, b.path)
 	}
@@ -187,14 +193,23 @@ func (m *Memory) openSpending() error {
 // earlierSpending is what the finished runs in the store cost, from the time
 // before spending was kept. Their events do not name the model, so it is the
 // one their conversation uses now, and a cost of 0 meant that no price was
-// known.
+// known. Runs with --no-session-persistence and their subagents are left out.
 func (m *Memory) earlierSpending() []core.Spending {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
+	unsaved := func(t *core.Task) bool {
+		for depth := 0; t != nil && depth < 100; depth++ {
+			if t.Metadata["no_session_persistence"] == "true" {
+				return true
+			}
+			t = m.tasks[t.ParentTaskID]
+		}
+		return false
+	}
 	var out []core.Spending
 	for _, e := range m.events {
 		t := m.tasks[e.TaskID]
-		if e.Type != "task.completed" || t == nil {
+		if e.Type != "task.completed" || t == nil || unsaved(t) {
 			continue
 		}
 		num := func(k string) float64 { v, _ := e.Data[k].(float64); return v }
@@ -237,6 +252,9 @@ const spendingSchema = `CREATE TABLE spending (
 // earlierSpendingSQL is earlierSpending in SQL; $1 is the server's offset
 // from UTC in seconds.
 const earlierSpendingSQL = `INSERT INTO spending
+WITH RECURSIVE unsaved AS (
+	SELECT id FROM tasks WHERE data->'metadata'->>'no_session_persistence' = 'true'
+	UNION SELECT t.id FROM tasks t JOIN unsaved u ON t.parent_task_id = u.id)
 SELECT day, project, model, sum(input), sum(output), 0, 0, sum(usd), COALESCE(sum(input + output) FILTER (WHERE usd = 0), 0)
 FROM (SELECT
 	to_char((e.at AT TIME ZONE 'UTC') + $1 * interval '1 second', 'YYYY-MM-DD') AS day,
@@ -248,7 +266,7 @@ FROM (SELECT
 	FROM events e JOIN tasks t ON t.id = e.task_id
 	LEFT JOIN sessions s ON s.id = t.session_id
 	LEFT JOIN agents a ON a.id = t.agent_id
-	WHERE e.data->>'type' = 'task.completed') runs
+	WHERE e.data->>'type' = 'task.completed' AND t.id NOT IN (SELECT id FROM unsaved)) runs
 WHERE input + output > 0
 GROUP BY day, project, model`
 

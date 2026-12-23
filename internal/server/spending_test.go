@@ -11,6 +11,8 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/workflow"
+	"github.com/jymchng/onlybash/internal/workflow/goalflow"
 )
 
 // Card #166: a run, its subagent, a goal check and a compaction are each
@@ -88,6 +90,90 @@ func TestSpendingIsRecorded(t *testing.T) {
 	n = counted(n + 1)
 	_, _ = exec.CompactSession(ctx, sid, "") // paid for, even when refused
 	counted(n + 1)
+}
+
+// Card #166: a run with --no-session-persistence leaves no sum behind, nor do
+// its subagent, a goal check and a compaction.
+func TestUnsavedRunIsNotCounted(t *testing.T) {
+	t.Run("file", func(t *testing.T) {
+		st, err := store.OpenMemoryFile(filepath.Join(t.TempDir(), "state.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		testUnsavedRunIsNotCounted(t, st)
+	})
+	t.Run("postgres", func(t *testing.T) { testUnsavedRunIsNotCounted(t, openPostgres(t)) })
+}
+
+func testUnsavedRunIsNotCounted(t *testing.T, st store.Store) {
+	usage := model.Usage{InputTokens: 1000}
+	script := []model.FakeTurn{{ToolCalls: []model.ToolCall{{ID: "c1", Name: "task", Arguments: `{"agent_id":"agt_test","input":"look"}`}}, Usage: usage}}
+	for range 9 {
+		script = append(script, model.FakeTurn{Text: `{"met":false,"reason":"no"}`, Usage: usage})
+	}
+	fake := model.NewFake(script)
+	cfg := &config.Config{APIAddr: "127.0.0.1:0", MachineID: "machine-test", DataDir: t.TempDir(), Transport: "memory",
+		LeaseTTL: 30 * time.Second, Executor: "local", Provider: "fake", Model: "fake-1"}
+	srv, err := New(context.Background(), cfg, Options{Version: "test", Provider: fake, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	exec := srv.executor
+	ctx := context.Background()
+	before := core.Spending{Day: "2026-01-02", Project: "/work/a", Model: "m", InputTokens: 5, CostUSD: 1}
+	if err := st.AddSpending(ctx, before); err != nil {
+		t.Fatal(err)
+	}
+	_, task := seedAgentAndTask(t, srv, "do it")
+	task.Metadata = map[string]string{ProjectDirKey: t.TempDir(), NoSpendingKey: "true"}
+	if err := st.UpdateTask(ctx, task, task.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Run(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	sid := waitTask(t, srv, task.ID).SessionID
+	subs, err := st.ListTasks(ctx, store.TaskFilter{ParentTaskID: task.ID})
+	if err != nil || len(subs) != 1 {
+		t.Fatalf("subagents: %v %v", subs, err)
+	}
+	waitTask(t, srv, subs[0].ID)
+	if _, err := exec.CheckGoal(ctx, sid, "it works"); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = exec.CompactSession(ctx, sid, "")
+	if n := len(fake.Requests()); n < 5 {
+		t.Fatalf("%d requests: want the run's, the subagent's, the goal check's and the compaction's", n)
+	}
+	rows, err := st.ListSpending(ctx, "")
+	if err != nil || len(rows) != 1 || rows[0] != before {
+		t.Errorf("sums changed: %+v %v", rows, err)
+	}
+}
+
+// The phases of a goal-max run with the flag are not counted either, also when
+// the session holds a copied conversation, whose settings they carry on.
+func TestUnsavedGoalFlowIsNotCounted(t *testing.T) {
+	f := newFlowServer(t, model.NewScript(
+		implemented("a"), verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{"a.go"}}))), true)
+	ctx := context.Background()
+	if err := f.st.CreateTask(ctx, &core.Task{ID: "tsk_copied", AgentID: f.sess.AgentID, SessionID: f.sess.ID,
+		State: core.TaskCompleted, CreatedAt: core.Now(), Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.s.Workflows().Start(ctx, f.sess.ID, goalflow.Name, "one thing",
+		workflow.StartOptions{Goals: []string{"one"}, Settings: map[string]string{NoSpendingKey: "true"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range f.wait(t, run.ID, core.WorkflowCompleted).PhaseTasks {
+		task, err := f.st.GetTask(ctx, id)
+		if err != nil || task.Metadata[NoSpendingKey] != "true" {
+			t.Errorf("phase %s: %v %v", id, task, err)
+		}
+	}
 }
 
 // A reply without a known price is kept as such, and a failed run counts.

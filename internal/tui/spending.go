@@ -128,7 +128,7 @@ func SpendingLines(r *core.SpendingReport) []string {
 				cost+strings.Repeat(" ", costW-len(cost)+2)+humanTokens(row.Tokens)+" tokens")
 		}
 	}
-	out = append(out, "", "Estimated from token counts and the prices in effect at the time.", "Deleted conversations count.")
+	out = append(out, "", "Estimated from token counts and the prices in effect at the time.", "Deleted conversations count.", "Runs with --no-session-persistence do not.")
 	if r.Total.UnpricedTokens > 0 {
 		out = append(out, "Unknown: the model had no price; set modelPricing.")
 	}
