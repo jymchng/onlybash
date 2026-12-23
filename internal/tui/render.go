@@ -979,6 +979,7 @@ func isFinalByte(b byte) bool { return b >= 0x40 && b <= 0x7e }
 // shortDuration formats a duration with a space between units, as Claude
 // Code: "4s", "4m 58s", "1h 2m".
 func shortDuration(d time.Duration) string {
+	d = max(0, d)
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}

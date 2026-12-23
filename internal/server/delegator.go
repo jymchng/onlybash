@@ -182,7 +182,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		}
 	})
 	defer func() {
-		final := map[string]any{"elapsed_ms": time.Since(started).Milliseconds()}
+		final := map[string]any{"elapsed_ms": max(0, time.Since(started).Milliseconds())}
 		for k, v := range progress.totals() {
 			final[k] = v
 		}

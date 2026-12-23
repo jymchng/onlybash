@@ -1,0 +1,40 @@
+[38;5;205m[48;5;236m❯ [39m/context [49m
+[38;5;241m  ⎿  Context usage[39m
+     [38;5;241m⛁[39m [38;5;37m⛁[39m ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+
+     standin-1
+     120/400k tokens (0%)
+
+     Estimated tokens by category
+     [38;5;241m⛁[39m System prompt: 39 (<0.1%)
+     [38;5;37m⛁[39m System tools: 80 (<0.1%)
+     ⛶ Free space: 399.9k (100.0%)
+     [38;5;241mAuto-compact at 400k tokens · /autocompact to change[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status   Config  [1;7m Usage [0m  Stats
+
+  [1mContext window[0m
+  [38;5;241m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[39m  0% used
+  [38;5;241m/compact frees it · /autocompact sets when it happens by[39m
+    [38;5;241mitself[39m
+
+  [1mSession[0m
+  [1mEstimated cost:[0m         unknown (no price for this
+                          model: set modelPricing)
+  [1mTotal duration (API):[0m   0s
+  [1mTotal duration (wall):[0m  11s
+  [1mTurns:[0m                  1
+  [1mUsage:[0m                  120 tokens
+  [1mPrompt cache:[0m           not reported by this provider
+
+  [38;5;241m←/→ to switch · esc to close[39m
+

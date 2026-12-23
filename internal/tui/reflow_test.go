@@ -419,3 +419,98 @@ func TestClickableRowsUnderAWrappedLine(t *testing.T) {
 		t.Fatalf("the span is on %q", got)
 	}
 }
+
+// Card #295: what the captures of v0.8.161 showed wrong.
+
+var captureWidths = []int{40, 60, 100, 200, 60, 40}
+
+// A long text without spaces goes on in the next row: streamed, in history,
+// after a resize and in a resumed conversation.
+func TestLongTextWithoutSpacesIsWhole(t *testing.T) {
+	long := `{"duration_ms":12,"stdout":"` + strings.Repeat("abcdefghij", 40) + `","url":"https://example.com/` + strings.Repeat("path/", 30) + `END"}`
+	resumed := plainOpts()
+	resumed.History = []map[string]any{{"role": "assistant", "content": "The command said: " + long}}
+	for name, m := range map[string]model{"live": newModel(plainOpts()), "resumed": newModel(resumed)} {
+		if name == "live" {
+			m.startTurn()
+			m.finishTurn(nil, &client.TaskResult{Output: "The command said: " + long}, nil)
+		}
+		m.running, m.answer = true, "Again: "+long
+		for _, width := range captureWidths {
+			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 30})
+			m, _ = settle(t, m)
+			lines := m.displayLines()
+			if bad := tooWide(lines, width); bad != "" {
+				t.Errorf("%s, width %d: %s", name, width, bad)
+			}
+			if n := strings.Count(squeeze(strings.Join(lines, "\n")), long); n != 2 {
+				t.Errorf("%s, width %d: %d of 2 answers are whole", name, width, n)
+			}
+		}
+	}
+}
+
+// /context's texts stand beside the picture or under it, never in it.
+func TestContextPictureStaysWhole(t *testing.T) {
+	for _, o := range []Options{plainOpts(), styledOpts()} {
+		m := newModel(o)
+		m.ctxUsed, m.ctxLimit = 20_000, 200_000
+		m.ctxParts = map[string]int{"system_prompt": 2000, "tools": 6000, "messages": 2000}
+		m.contextCommand()
+		for _, width := range captureWidths {
+			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 40})
+			rows, beside := 0, false
+			lines := m.displayLines()
+			for _, l := range lines {
+				plain := strings.TrimSpace(stripANSI(l))
+				if squares := strings.Count(plain, "⛁") + strings.Count(plain, "⛶"); squares >= 20 {
+					rows++
+					beside = beside || strings.Contains(plain, "tokens")
+				} else if squares > 1 {
+					t.Errorf("width %d: a torn row %q", width, plain)
+				}
+			}
+			if rows != 10 || beside != (width >= 100) {
+				t.Errorf("width %d: %d rows of squares, texts beside them: %v\n%s", width, rows, beside, stripANSI(strings.Join(lines, "\n")))
+			}
+			if bad := tooWide(lines, width); bad != "" {
+				t.Errorf("width %d: %s", width, bad)
+			}
+			for _, want := range []string{"System tools: 12.0k (6.0%)", "Free space: 180.0k (90.0%)", "20.0k/200k tokens (10%)"} {
+				if !strings.Contains(stripANSI(strings.Join(lines, "\n")), want) {
+					t.Errorf("width %d: %q is missing", width, want)
+				}
+			}
+		}
+	}
+}
+
+// The values in the Settings sheet are whole.
+func TestSettingsValuesAreWhole(t *testing.T) {
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	for tab, want := range map[string]string{
+		"Usage":  "unknown (no price for this model: set modelPricing)",
+		"Config": "not restricted (local executor)",
+		"Status": "none (no control socket on this server)",
+	} {
+		for _, width := range captureWidths {
+			m := newModel(plainOpts())
+			m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 80})
+			m.sessionID, m.sockets = "ses_1", map[string]string{"ses_1": ""}
+			m.openInfo(tab)
+			sheet, _ := m.wrapBottom(m.renderInfoSheet(width), nil)
+			if !strings.Contains(squeeze(sheet), squeeze(want)) || strings.Contains(sheet, "…") {
+				t.Errorf("%s at %d: %q is cut in\n%s", tab, width, want, sheet)
+			}
+			if bad := tooWide(strings.Split(sheet, "\n"), width); bad != "" {
+				t.Errorf("%s at %d: %s", tab, width, bad)
+			}
+		}
+	}
+}
+
+func TestDurationsAreNotNegative(t *testing.T) {
+	if a, b := shortDuration(-2*time.Second), flowDuration(-2*time.Second); a != "0s" || b != "0s" {
+		t.Fatalf("%q %q", a, b)
+	}
+}

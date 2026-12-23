@@ -295,7 +295,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	started := time.Now()
 	res, err := r.exec(ctx, j, stdin)
 	d := base()
-	d["duration_ms"] = time.Since(started).Milliseconds()
+	d["duration_ms"] = max(0, time.Since(started).Milliseconds())
 	finish := func(outcome string) {
 		d["outcome"] = outcome
 		emit("hook.finished", d)
