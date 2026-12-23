@@ -137,6 +137,25 @@ jobs:
       # Line endings as committed: tests compare files byte for byte.
       - run: git config --global core.autocrlf false
 
+      # The tests save with a sync, like OnlyBash itself. On the runner's C: that
+      # takes 6 ms and one waits for the other; on the drive of the work folder
+      # it takes 1 ms. The folder is given by its short name, as C:'s TEMP is
+      # (C:\Users\RUNNER~1): a path that is not the resolved one has to work.
+      - name: put the temporary folder and Go's caches on the fast drive
+        if: runner.os == 'Windows'
+        run: |
+          drive="${RUNNER_TEMP%%:*}:"
+          fsutil 8dot3name set "$drive" 0
+          mkdir "$drive\\onlybash-temporary"
+          short=$(cygpath -d "$drive\\onlybash-temporary")
+          case "$short" in *~*) ;; *) echo "::error::no short name: $short"; exit 1 ;; esac
+          {
+            echo "TMP=$short"
+            echo "TEMP=$short"
+            echo "GOCACHE=$drive\\go-build"
+            echo "GOMODCACHE=$drive\\go-mod"
+          } | tee -a "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
@@ -148,38 +167,7 @@ jobs:
         run: go vet ./...
 
       - name: unit + integration tests
-        run: |
-          go test -count=1 -json ./... > "$RUNNER_TEMP/t.json" || { grep '"Action":"output"' "$RUNNER_TEMP/t.json" | tail -300; exit 1; }
-          jq -r 'select(.Test != null and (.Action=="pass" or .Action=="skip") and .Elapsed >= 0.2) | "TIME \(.Elapsed) \(.Package|sub(".*/";"")) \(.Test)"' "$RUNNER_TEMP/t.json" | sort -k2 -rn
-          jq -r 'select(.Test == null and (.Action=="pass" or .Action=="start")) | "PKG \(.Time) \(.Action) \(.Package|sub(".*/";"")) \(.Elapsed)"' "$RUNNER_TEMP/t.json"
-
-      - name: probe (temporary)
-        if: runner.os == 'Windows'
-        run: |
-          mkdir -p "$RUNNER_TEMP/p" && cat > "$RUNNER_TEMP/p/main.go" <<'EOF'
-          package main
-          import ("fmt";"os";"os/exec";"path/filepath";"time")
-          func main() {
-            for _, d := range []string{os.TempDir(), os.Getenv("RUNNER_TEMP")} {
-              for _, sync := range []bool{false, true} {
-                dir, _ := os.MkdirTemp(d, "probe"); t := time.Now()
-                for i := range 200 { f, _ := os.Create(filepath.Join(dir, fmt.Sprint(i))); f.Write(make([]byte, 4000)); if sync { f.Sync() }; f.Close() }
-                fmt.Println("PROBE", d, "sync", sync, time.Since(t)/200); os.RemoveAll(dir)
-              }
-              dir, _ := os.MkdirTemp(d, "probe"); t := time.Now()
-              for i := range 20 { exec.Command("git", "init", "-q", filepath.Join(dir, fmt.Sprint(i))).Run() }
-              fmt.Println("PROBE", d, "git init", time.Since(t)/20)
-            }
-            t := time.Now()
-            for range 20 { exec.Command("git", "version").Run() }
-            fmt.Println("PROBE git version", time.Since(t)/20); t = time.Now()
-            for range 20 { exec.Command(`C:\Program Files\Git\bin\bash.exe`, "-c", "true").Run() }
-            fmt.Println("PROBE bash", time.Since(t)/20)
-          }
-          EOF
-          go run "$RUNNER_TEMP/p/main.go"
-          TMP="$RUNNER_TEMP" TEMP="$RUNNER_TEMP" go test -count=1 ./internal/server ./internal/snapshot ./internal/runtime | sed 's/^/ON-D /' || true
-          go test -count=1 ./internal/server ./internal/snapshot ./internal/runtime | sed 's/^/ON-C /' || true
+        run: go test -count=1 ./...
 
   size:
     name: Binary size
