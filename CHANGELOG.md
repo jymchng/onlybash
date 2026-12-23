@@ -29,7 +29,6 @@ the GitHub release notes.
 
 ### Fixed
 - **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
-- **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
 - `onlybash run --verbose` and `onlybash -p --verbose` now also show what a command prints just before it ends, so a failing command's last error lines and the output of quick commands are no longer missing. When a command printed more than can be shown, `…` marks the gap.
 
 ## [0.8.160] - 2026-12-23
