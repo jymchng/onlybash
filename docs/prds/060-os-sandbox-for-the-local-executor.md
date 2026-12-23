@@ -194,6 +194,7 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
 
   A worktree whose
   checkout commands can write, or whose checkout is gone, is left alone, so that they can remove or prune it.
+  Cost, in system calls per command: 853 instead of 845 without linked worktrees, and about 55 more for each protected one.
 - The workspace stays writable, so a command can still plant code that someone runs later (a Makefile, a test). The sandbox
   limits a command, not trust in its output.
 - Reads are allowed by default, so secrets on disk can reach the model unless listed in `denyRead`.
