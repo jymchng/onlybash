@@ -355,6 +355,7 @@ the mechanics and sources.
 | [066](066-agent-definition-files.md) | 3 | Subagents defined in Markdown files | Claude Code | 058 |
 | [067](067-scoped-instruction-index.md) | 4 | One line per nested instruction file, read on demand | Qoder | — |
 | [068](068-on-demand-mcp-tools.md) | 4 | Opt-in: MCP tool schemas fetched when needed | DeepSeek | — |
+| [071](071-interactive-terminals.md) | — | Interactive terminals for `bash`: design and costs; recommends one prompt line, not the tool yet | Codex | 046, 048, 060, 061 |
 
 **Waves**
 
@@ -386,3 +387,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 067 scoped instruction index | 4 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
+| 071 interactive terminals (part 1: prompt line; part 2: tool, not recommended yet) | — | ⏳ | — | — | — | — |
