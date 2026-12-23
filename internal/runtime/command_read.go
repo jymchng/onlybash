@@ -203,6 +203,8 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 				}
 			}
 		case strings.IndexByte(";&|()", c) >= 0:
+			// ls () (…) gives ls another meaning.
+			r.odd = r.odd || c == '(' && (word != nil || len(cmd.words) > 0)
 			endCommand(i)
 			if c == '(' {
 				parens++
