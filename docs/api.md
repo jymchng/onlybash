@@ -203,7 +203,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
-| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
+| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -739,6 +739,11 @@ them. When the command's output outgrew the result, the complete output
 (stdout and stderr interleaved, up to `ONLYBASH_TOOL_OUTPUT_SPILL_MAX`) is kept
 in `tool-output/<shell id>.log` in the session's state folder and the result
 names it in `output_path`; the `read` tool may open that folder, read-only.
+
+The `read` tool shows the model an image. Its transcript entry has
+`images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
+`images/<sha256>` in the session's state folder, never in the transcript or in
+events.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it

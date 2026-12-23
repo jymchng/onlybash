@@ -71,6 +71,8 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// images are shown to the model with the result (PRD-073).
+	images []ImageRef
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
@@ -262,6 +264,8 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.readTool(cfg, ws))
 		r.register(e.writeTool(cfg, ws))
 		r.register(e.editTool(cfg, ws))
+	} else {
+		r.register(e.imageTool(cfg, ws)) // bash cannot show a picture
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))

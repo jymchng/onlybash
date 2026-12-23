@@ -1,5 +1,6 @@
 registered (default config):
   bash
+  read
   todo_write
   transcript
   web_fetch

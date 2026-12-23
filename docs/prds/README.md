@@ -392,5 +392,5 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
 | 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
-| 073 images the model can see | — | ⏳ | — | — | — | — |
+| 073 images the model can see | — | 🔍 all but section 2 | card #142 | named in the PRD | ✅ | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |
