@@ -112,6 +112,9 @@ func (m *model) openModelPicker() tea.Cmd {
 		return nil
 	}
 	targetSession, targetAgent := p.targetSession, p.targetAgent
+	if targetSession == "" {
+		targetSession = m.modelFrom // after /clear: what the next prompt will use
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()

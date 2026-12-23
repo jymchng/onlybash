@@ -32,8 +32,9 @@ import (
 
 // shellsMsg carries a poll of the session's shells.
 type shellsMsg struct {
-	shells []client.Shell
-	err    error
+	session string
+	shells  []client.Shell
+	err     error
 }
 
 // shellsTickMsg schedules the next poll.
@@ -127,7 +128,7 @@ func (m model) pollShells() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		list, err := c.ListShells(ctx, sid)
-		return shellsMsg{shells: list, err: err}
+		return shellsMsg{session: sid, shells: list, err: err}
 	}
 }
 
@@ -143,8 +144,8 @@ func (m *model) scheduleShellPoll() tea.Cmd {
 // applyShells folds a poll in: announces ended shells, starts the turn
 // that tells the agent, and keeps polling while any run.
 func (m *model) applyShells(msg shellsMsg) tea.Cmd {
-	if msg.err != nil {
-		return nil
+	if msg.err != nil || msg.session != "" && msg.session != m.sessionID {
+		return nil // the second: /clear or /resume left that conversation
 	}
 	m.shells = msg.shells
 	if m.shellSeen == nil {

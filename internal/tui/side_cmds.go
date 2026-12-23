@@ -96,9 +96,7 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 		return created.ID, nil
 	}
 	// The copy continues the same conversation, including its /model choice.
-	if src, serr := c.GetSession(ctx, sessionID); serr == nil && (src.Model != "" || src.Provider != "") {
-		_ = c.SetSessionModel(ctx, created.ID, src.Model, src.Provider)
-	}
+	carryModel(ctx, c, sessionID, created.ID)
 	tr, err := c.Transcript(ctx, sessionID)
 	if err != nil {
 		return "", err

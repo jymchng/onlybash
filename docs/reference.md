@@ -221,7 +221,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/effort [level]` | Set the reasoning effort for the next turns: low, medium, high, xhigh, max (`reset` for the provider default) |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
 | `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
-| `/clear` | Clear the visible transcript |
+| `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |
 
 Keyboard shortcuts (shift+tab permission modes, ← agents hub, ctrl+b

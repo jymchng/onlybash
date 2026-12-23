@@ -260,27 +260,38 @@ type model struct {
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
-	pasteHead     []string           // prompt rows above the row being edited
-	pasteTail     []string           // prompt rows below the row being edited
-	pastes        map[int]string     // "[Pasted text #N]" tokens: N → the pasted text
-	pasteSeq      int                // last N given to a paste token this session
-	sessionID     string             // conversation session, reused across turns
-	pendingTitle  string             // /rename before the session existed
-	answers       []string           // each turn's final answer, for /copy
-	ctxUsed       int                // context tokens of the last model call, for /context
-	ctxLimit      int                // the autocompact threshold it is measured against
-	ctxParts      map[string]int     // estimated tokens by category, for /context
-	statusText    string             // the statusLine command's last output
-	outChars      int                // model output this turn, for the working line's ↓ tokens
-	keymap        map[string]string  // keybindings.json: key → key it stands for, or "none"
-	backgrounded  *BackgroundedError // set by /background; Run returns it
-	skillList     []skills.Skill     // this project's skills (extensions.go)
-	skillCmds     []slashCommand     // their slash-menu rows
-	mcpStatus     []mcp.Status       // MCP servers, as last fetched
-	shellMode     bool               // "!" typed on an empty prompt; see shell.go
-	shellRunning  bool               // a shell-mode command is running
-	shellCancel   context.CancelFunc // stops it
-	ctxPercent    int                // context used, as a share of the auto-compact threshold
+	pasteHead     []string       // prompt rows above the row being edited
+	pasteTail     []string       // prompt rows below the row being edited
+	pastes        map[int]string // "[Pasted text #N]" tokens: N → the pasted text
+	pasteSeq      int            // last N given to a paste token this session
+	sessionID     string         // conversation session, reused across turns
+	pendingTitle  string         // /rename before the session existed
+	titleAuto     bool           // the title is not one the person gave
+	// /clear (clear_cmd.go): conv counts the conversations of this terminal,
+	// so late answers for one it left are dropped; convSince is when this one
+	// was opened; previous is the one /clear left; modelFrom is the one whose
+	// /model choice the next one takes over; parked is what is shown of the
+	// agents of conversations left.
+	conv         int
+	convSince    time.Time
+	previous     string
+	modelFrom    string
+	parked       map[string]parkedAgents
+	answers      []string           // each turn's final answer, for /copy
+	ctxUsed      int                // context tokens of the last model call, for /context
+	ctxLimit     int                // the autocompact threshold it is measured against
+	ctxParts     map[string]int     // estimated tokens by category, for /context
+	statusText   string             // the statusLine command's last output
+	outChars     int                // model output this turn, for the working line's ↓ tokens
+	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
+	backgrounded *BackgroundedError // set by /background; Run returns it
+	skillList    []skills.Skill     // this project's skills (extensions.go)
+	skillCmds    []slashCommand     // their slash-menu rows
+	mcpStatus    []mcp.Status       // MCP servers, as last fetched
+	shellMode    bool               // "!" typed on an empty prompt; see shell.go
+	shellRunning bool               // a shell-mode command is running
+	shellCancel  context.CancelFunc // stops it
+	ctxPercent   int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -332,6 +343,8 @@ func newModel(o Options) model {
 		metrics:      &viewMetrics{},
 		rc:           &renderCache{},
 		launched:     time.Now(),
+		convSince:    time.Now(),
+		titleAuto:    o.TitleAuto,
 		opts:         o,
 		sessionID:    o.SessionID,
 		styles:       newStyles(plain),
@@ -739,9 +752,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Quit
 			}
 		case "ctrl+l":
-			m.history = m.history[:0]
-			m.resetErrors()
-			m.scroll = 0
+			return m, tea.ClearScreen // draws it again; /clear starts anew
 		case "tab":
 			// Tab completes the highlighted slash command, replacing only the
 			// /token the caret is in (mid-prompt completion, as Claude Code).
@@ -1230,7 +1241,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionID = msg.sessionID
 			if t := m.pendingTitle; t != "" && m.opts.Client != nil {
 				m.pendingTitle = ""
-				return m, m.saveTitle(m.sessionID, t)
+				return m, tea.Batch(m.saveTitle(m.sessionID, t), m.steerIfPending())
 			}
 			if cmd := m.steerIfPending(); cmd != nil {
 				return m, cmd
@@ -1240,6 +1251,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case subagentsLoadedMsg:
 		m.loading = false
+		if msg.conv != m.conv {
+			return m, nil
+		}
 		for k, v := range msg.names {
 			m.agentNames[k] = v
 		}
@@ -1394,6 +1408,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		mainTarget := msg.target == "" || msg.target == m.sessionID
 		if mainTarget {
 			m.opts.Model, m.provider = msg.model, msg.provider
+			if msg.target == "" {
+				m.modelFrom = "" // chosen for the conversation to come
+			}
 		} else {
 			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
 				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
@@ -1560,7 +1577,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		n := len(m.history)
 		m.sessionReply(msg.command, text, failed)
-		if msg.at >= 0 && msg.at+2 <= n {
+		if msg.at >= 0 && msg.at+2 <= n && strings.Contains(stripANSI(m.history[msg.at]), strings.Fields(msg.command)[0]) {
 			// Put the answer where "asking aside…" was.
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
@@ -1591,6 +1608,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionReply(msg.command, msg.err.Error(), true)
 		case msg.prompt == "":
 			text := rewindListText(msg.list)
+			if m.previous != "" {
+				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
+			}
 			if msg.filesNo != "" && len(msg.list) > 0 {
 				text += "\nFiles cannot be restored: " + msg.filesNo + "."
 			}
@@ -1625,10 +1645,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionReply(msg.command, msg.err.Error(), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle = msg.id, msg.title
-		m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
-		m.history, m.scroll = []string{headerMarker}, 0
-		m.earlierAt = 0
+		m.leaveConversation()
+		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
+		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.id, msg.title, msg.auto
+		back := m.enterConversation()
 		if msg.earlier > 0 && len(msg.entries) > 0 {
 			m.earlierAt = len(m.history)
 			m.history = append(m.history, earlierRow(m.styles, msg.earlier))
@@ -1638,14 +1658,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
-		return m, m.maybeLoadEarlier()
+		return m, tea.Batch(back, m.maybeLoadEarlier())
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle = msg.to, msg.title
+		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.to, msg.title, false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
+		return m, nil
+	case clearedMsg:
+		if msg.conv == m.conv {
+			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, m.contentWidth()))+"\n\n")
+		}
 		return m, nil
 	case exportDoneMsg:
 		m.sessionReply(msg.command, msg.text, msg.failed)
@@ -1884,7 +1909,7 @@ func (m model) submit(text string) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
-	sessionID := m.sessionID
+	sessionID, modelFrom := m.sessionID, m.modelFrom
 	metadata := taskMetadata(m.opts)
 	if metadata == nil {
 		metadata = map[string]string{}
@@ -1897,6 +1922,14 @@ func (m model) submit(text string) tea.Cmd {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
+		made := ""
+		if sessionID == "" && modelFrom != "" {
+			var err error
+			if made, err = sessionWithModel(ctx, c, agentID, modelFrom); err != nil {
+				return turnErrMsg{err: err}
+			}
+			sessionID = made
+		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
 			Input:     text,
 			Execution: &execution,
@@ -1907,6 +1940,9 @@ func (m model) submit(text string) tea.Cmd {
 			Metadata: metadata,
 		}, "")
 		if err != nil {
+			if made != "" {
+				_ = c.DeleteSession(context.WithoutCancel(ctx), made)
+			}
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID}

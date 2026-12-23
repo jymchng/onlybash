@@ -34,7 +34,7 @@ func (m model) checkInbox() tea.Cmd {
 	for _, id := range m.rootTasks {
 		known[id] = true
 	}
-	since := m.launched
+	since := m.convSince
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -56,7 +56,7 @@ func (m model) checkInbox() tea.Cmd {
 
 // applyInbox shows an incoming message and follows the turn it started.
 func (m *model) applyInbox(t *core.Task) tea.Cmd {
-	if m.running || m.question != nil {
+	if m.running || m.question != nil || t.SessionID != "" && t.SessionID != m.sessionID {
 		return nil
 	}
 	for _, id := range m.rootTasks {

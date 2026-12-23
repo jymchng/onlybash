@@ -72,7 +72,8 @@ type (
 		err       error
 	}
 	flowFoundMsg struct {
-		run *core.WorkflowRun
+		conv int // model.conv when it was asked for
+		run  *core.WorkflowRun
 		// then re-runs a /goal-max command once the run is known.
 		then    *string
 		resumed bool
@@ -224,7 +225,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 		return nil
 	}
 	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
-	c, sid, agent, permission := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission
+	c, sid, agent, permission, modelFrom := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission, m.modelFrom
 	settings := taskMetadata(m.opts)
 	return func() tea.Msg {
 		if c == nil {
@@ -238,6 +239,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 				return flowStartedMsg{err: err}
 			}
 			sid = sess.ID
+			carryModel(ctx, c, modelFrom, sid)
 		}
 		if permission != "" {
 			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {
@@ -253,18 +255,18 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 // findFlow looks up the session's active run (another terminal's, or one
 // this terminal resumed); then re-runs a /goal-max command.
 func (m model) findFlow(then *string, resumed bool) tea.Cmd {
-	c, sid := m.opts.Client, m.sessionID
+	c, sid, conv := m.opts.Client, m.sessionID, m.conv
 	return func() tea.Msg {
 		if c == nil || sid == "" {
-			return flowFoundMsg{then: then}
+			return flowFoundMsg{conv: conv, then: then}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
 		runs, err := c.ListSessionWorkflows(ctx, sid, "running,paused,failed")
 		if err != nil || len(runs) == 0 {
-			return flowFoundMsg{then: then, resumed: resumed}
+			return flowFoundMsg{conv: conv, then: then, resumed: resumed}
 		}
-		return flowFoundMsg{run: runs[0], then: then, resumed: resumed}
+		return flowFoundMsg{conv: conv, run: runs[0], then: then, resumed: resumed}
 	}
 }
 
@@ -289,10 +291,17 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.sessionID == "" {
 			m.sessionID = msg.sessionID
 		}
+		var name tea.Cmd
+		if t := m.pendingTitle; t != "" && m.opts.Client != nil {
+			m.pendingTitle, name = "", m.saveTitle(m.sessionID, t)
+		}
 		m.flow = &flowState{run: msg.run, here: true, phase: msg.run.Phase, phaseAt: time.Now()}
 		m.history = append(m.history, m.flowReply("Goal-max started · "+phaseShort(msg.run.Phase), false))
-		return m, m.pollFlow()
+		return m, tea.Batch(name, m.pollFlow())
 	case flowFoundMsg:
+		if msg.conv != m.conv {
+			return m, nil
+		}
 		if msg.run != nil && (m.flow == nil || m.flow.run == nil || m.flow.run.ID != msg.run.ID) {
 			m.flow = &flowState{run: msg.run, phase: msg.run.Phase, attempt: msg.run.Attempt, phaseAt: msg.run.UpdatedAt}
 			m.flow.applyContext(msg.run)

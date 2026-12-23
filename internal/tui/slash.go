@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -20,6 +21,8 @@ type slashCommand struct {
 	// once the command name is complete and a space is typed, and completing
 	// a skill that takes arguments leaves a space for them.
 	Hint string
+	// Aliases are other names of a builtin; a skill of that name goes first.
+	Aliases []string
 }
 
 // slashCommands is the command surface exposed by the client. Commands are
@@ -39,7 +42,7 @@ var slashCommands = []slashCommand{
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | enable | disable | uninstall NAME]"},
 	{Name: "/skills", Description: "List Available Skills"},
-	{Name: "/clear", Description: "Clear the Visible Transcript"},
+	{Name: "/clear", Description: "Start a New Conversation (also /reset, /new)", Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
 	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
@@ -159,7 +162,7 @@ func filterCommands(all []slashCommand, filter string) []slashCommand {
 	}
 	var out []slashCommand
 	for _, c := range all {
-		if strings.Contains(strings.ToLower(c.Name), f) {
+		if strings.Contains(strings.ToLower(c.Name), f) || slices.ContainsFunc(c.Aliases, func(a string) bool { return strings.HasPrefix(a, "/"+f) }) {
 			out = append(out, c)
 		}
 	}
@@ -188,6 +191,11 @@ func parseSlashLine(text string, extra ...slashCommand) (name, args string, ok b
 	for _, c := range append(append([]slashCommand{}, slashCommands...), extra...) {
 		if c.Name == name {
 			return name, strings.TrimSpace(args), true
+		}
+	}
+	for _, c := range slashCommands {
+		if slices.Contains(c.Aliases, name) {
+			return c.Name, strings.TrimSpace(args), true
 		}
 	}
 	return "", "", false

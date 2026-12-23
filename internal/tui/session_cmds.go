@@ -53,7 +53,7 @@ func (m *model) renameCommand(args string) tea.Cmd {
 		m.sessionReply(command, "Couldn't generate a name: no conversation yet. Usage: /rename <name>", true)
 		return nil
 	}
-	m.opts.SessionTitle = name
+	m.opts.SessionTitle, m.titleAuto = name, false
 	m.sessionReply(command, "Session renamed to: "+name, false)
 	setTitle := tea.SetWindowTitle(name)
 	if m.sessionID == "" || m.opts.Client == nil {

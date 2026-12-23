@@ -232,6 +232,7 @@ func (e *subagentEntry) absorbEvents(task string, evs []*core.Event) {
 
 // subagentsLoadedMsg carries a fresh snapshot of the agent tree.
 type subagentsLoadedMsg struct {
+	conv    int // model.conv when it was asked for
 	entries []subagentEntry
 	names   map[string]string
 	err     error
@@ -309,6 +310,7 @@ func (m *model) loadSubagents() tea.Cmd {
 		return nil
 	}
 	m.loading = true
+	conv := m.conv
 	prev := make(map[string]subagentEntry, len(m.subagents))
 	for _, e := range m.subagents {
 		prev[e.TaskID] = e
@@ -321,7 +323,7 @@ func (m *model) loadSubagents() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		entries, err := fetchAgentTree(ctx, c, roots, prev, names)
-		return subagentsLoadedMsg{entries: entries, names: names, err: err}
+		return subagentsLoadedMsg{conv: conv, entries: entries, names: names, err: err}
 	}
 }
 

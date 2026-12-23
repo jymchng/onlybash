@@ -17,6 +17,7 @@ import (
 // resumeRow is one conversation /resume can switch to.
 type resumeRow struct {
 	id, title string
+	auto      bool // title is the first prompt
 	when      time.Time
 }
 
@@ -31,6 +32,7 @@ type resumeListMsg struct {
 type resumedMsg struct {
 	command   string
 	id, title string
+	auto      bool // title is not a name the person gave
 	entries   []map[string]any
 	earlier   int // entries before these, loaded after (PRD-049)
 	err       error
@@ -79,15 +81,15 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if err != nil && !client.IsNotFound(err) {
 			return resumedMsg{command: command, err: err}
 		}
-		title := pick.title
+		title, auto := pick.title, pick.auto
 		if title == "" {
 			if s, err := c.GetSession(ctx, pick.id); err == nil {
-				title = s.Title
+				title, auto = s.Title, s.Title == ""
 			} else {
 				return resumedMsg{command: command, err: err}
 			}
 		}
-		return resumedMsg{command: command, id: pick.id, title: title, entries: entries, earlier: earlier}
+		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier}
 	}
 }
 
@@ -118,7 +120,7 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		if title == "" {
 			title = firstLine(t.Input)
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", when: t.CreatedAt})
 	}
 	return rows, nil
 }
