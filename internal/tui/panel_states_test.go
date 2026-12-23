@@ -284,8 +284,8 @@ func TestRewindLoadingAndFailed(t *testing.T) {
 	shows(t, m, []string{"No prompts to rewind to. Send one first."})
 }
 
-// settle runs cmd and what follows from it, for a few rounds.
-func settle(t *testing.T, m model, cmd tea.Cmd) model {
+// settleModel runs cmd and what follows from it, for a few rounds.
+func settleModel(t *testing.T, m model, cmd tea.Cmd) model {
 	t.Helper()
 	for range 6 {
 		var next []tea.Cmd
@@ -354,7 +354,7 @@ func TestEveryCommandFailsInWords(t *testing.T) {
 			m := newModel(o)
 			m.width, m.height, m.sessionID, m.history = 100, 60, "ses_1", nil
 			name, args, _ := strings.Cut(line, " ")
-			m = settle(t, m, m.execCommandArgs(name, args))
+			m = settleModel(t, m, m.execCommandArgs(name, args))
 			v := strings.Join(strings.Fields(stripANSI(m.View())), " ")
 			if bad := rawError.FindString(v); bad != "" {
 				t.Errorf("%s, %s: shows %q\n%s", how.name, line, bad, m.View())
@@ -514,6 +514,80 @@ func TestFileErrText(t *testing.T) {
 	} {
 		if got := m.errText(c.err, "/x"); got != c.want {
 			t.Errorf("%v\n got %q\nwant %q", c.err, got, c.want)
+		}
+	}
+}
+
+// The same through the line cache of an agent's replay, folded and expanded.
+func TestAgentViewErrorInLines(t *testing.T) {
+	m, down := stateModel(t)
+	m.viewAgent(subagentEntry{TaskID: "tsk_1", SessionID: "ses_2", AgentID: "agt_2", State: core.TaskCompleted})
+	m = update(t, m, agentViewMsg{key: "tsk_1", width: m.width, tasks: []replayTask{{ID: "tsk_1", Input: "go", State: core.TaskCompleted, Output: "all done"}}})
+	lines := func() string {
+		t.Helper()
+		if _, ok := m.agentViewLines(); !ok {
+			t.Fatal("not drawn from the line cache")
+		}
+		return strings.Join(strings.Fields(stripANSI(strings.Join(m.displayLines(), " "))), " ")
+	}
+	if v := lines(); !strings.Contains(v, "all done") {
+		t.Fatal(v)
+	}
+	m = update(t, m, agentActionMsg{key: "tsk_1", what: "send", err: down})
+	if v := lines(); !strings.Contains(v, "all done ✗ Your message was not sent. "+downText) || strings.Contains(v, "err:") {
+		t.Fatalf("%q", v)
+	}
+	m = update(t, m, agentActionMsg{key: "tsk_1", what: "send", err: errors.New(strings.Repeat("a long reason ", 100) + "THE END")})
+	if v := lines(); strings.Contains(v, "THE END") || !strings.Contains(v, "ctrl+o to expand") {
+		t.Fatalf("not folded: %q", v)
+	}
+	m.expandedErrs[m.errNext] = true
+	if v := lines(); !strings.Contains(v, "THE END") {
+		t.Fatalf("not expanded: %q", v)
+	}
+}
+
+// /resume waits for the list, opens the picker, and waits again for the
+// chosen conversation: esc leaves each.
+func TestResumeWaitsAndPicks(t *testing.T) {
+	m, down := stateModel(t)
+	list := resumeListMsg{command: "/resume", dir: "/p", rows: []resumeRow{{id: "ses_2", title: "Gateway fix", when: time.Now()}}}
+	m.execCommand("/resume")
+	w := m.waiting
+	m = update(t, m, waitShowMsg{w})
+	m = pressKeys(t, m, kEsc)
+	m = update(t, m, waitedMsg{w, list})
+	shows(t, m, []string{"Cancelled."}, "Resume conversation")
+
+	m.execCommand("/resume")
+	m = update(t, m, waitedMsg{m.waiting, list})
+	shows(t, m, []string{"Resume conversation", "Gateway fix"}, "Reading the")
+	p := m.resumePanel
+	p.SetQuery("zebra")
+	m = update(t, m, resumeSearchMsg{picker: p, run: p.run, ended: true, err: down})
+	shows(t, m, []string{"The search failed. " + downText, "/restart-daemon starts it again."})
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlR}); cmd == nil || p.state != resumeSearching {
+		t.Fatal("ctrl+r does not search again")
+	}
+	p.SetQuery("")
+	m = pressKeys(t, m, kEnter)
+	if m.resumePanel != nil || m.waiting == nil {
+		t.Fatal("the chosen conversation is not waited for")
+	}
+	m = update(t, m, waitShowMsg{m.waiting})
+	shows(t, m, []string{"Reading the conversations… esc to cancel"})
+	m = pressKeys(t, m, kEsc)
+	shows(t, m, []string{"/resume ses_2", "Cancelled."}, "Reading the")
+}
+
+// In a shell the picker does not point at slash commands.
+func TestResumePickerInAShell(t *testing.T) {
+	_, down := stateModel(t)
+	server := NewResumePicker(client.New("http://127.0.0.1:1"), "/p", nil, nil, io.Discard)
+	own := NewResumePicker(client.New("http://127.0.0.1:1", client.WithReconnect(func(context.Context) (string, error) { return "", nil })), "/p", nil, nil, io.Discard)
+	for p, want := range map[*ResumePicker]string{server: "The OnlyBash server at http://127.0.0.1:1 is not answering", own: "In a shell, onlybash restart starts it again."} {
+		if got := p.errText(down, ""); !strings.Contains(got, want) || strings.Contains(got, "/restart-daemon") {
+			t.Errorf("%q misses %q", got, want)
 		}
 	}
 }

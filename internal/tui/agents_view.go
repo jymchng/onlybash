@@ -180,7 +180,7 @@ func (m model) agentViewLines() (lines []string, ok bool) {
 		if len(flat) == 1 {
 			hist = "" // only the origin line
 		}
-		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + m.viewNoteText()
 		return spaceJoin(end, spaceBlocks(tail))
 	}), true
 }

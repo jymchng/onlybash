@@ -1,0 +1,454 @@
+package tui
+
+// The picker of `onlybash --resume` and /resume (PRD-077): this project's
+// conversations, filtered while typing by title, ID and newest prompt at
+// once, and by what was said in them as the server reads the transcripts.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
+)
+
+// resumeSearchDelay is the pause in typing that starts a search.
+const resumeSearchDelay = 150 * time.Millisecond
+
+// resumeHit is a row the picker shows, with the line that matched.
+type resumeHit struct {
+	resumeRow
+	role, line string
+}
+
+type resumePhase int
+
+const (
+	resumeIdle resumePhase = iota
+	resumeSearching
+	resumeDone
+	resumeStopped
+)
+
+// ResumePicker lists conversations and searches them.
+type ResumePicker struct {
+	client *client.Client
+	scope  string // the folder whose conversations these are
+	rows   []resumeRow
+	st     *styles
+
+	query string
+	shown []resumeHit
+	sel   int
+
+	state    resumePhase
+	run      int // tells a search's messages from those of an older one
+	stop     context.CancelFunc
+	rest     []resumeRow // what the server searches
+	byID     map[string]resumeRow
+	searched int
+	damaged  int
+	absent   int
+	err      error
+	// errText says a failed search in words.
+	errText func(err error, again string) string
+}
+
+// ResumeAction is what a key asked the picker's owner to do.
+type ResumeAction int
+
+const (
+	ResumeStay ResumeAction = iota
+	ResumeChosen
+	ResumeClosed
+)
+
+// resumeSearchMsg starts a search after the delay, or brings its results.
+type resumeSearchMsg struct {
+	picker *ResumePicker
+	run    int
+	start  bool
+	lines  []core.SearchLine
+	from   *resumeSearch
+	ended  bool
+	err    error
+}
+
+// resumeSearch is a running request.
+type resumeSearch struct {
+	lines chan core.SearchLine
+	err   error // set before lines is closed
+}
+
+// NewResumePicker lists tasks, one for each conversation, newest first. dir
+// is the folder they were started in; out decides about colours.
+func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles map[string]string, out io.Writer) *ResumePicker {
+	rows := make([]resumeRow, len(tasks))
+	for i, t := range tasks {
+		title := titles[t.SessionID]
+		if title == "" {
+			title = t.Input
+		}
+		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: t.Input, when: t.CreatedAt}
+	}
+	// On its own it is a program in a shell, where slash commands do not work:
+	// errText says that as it does for the hub.
+	m := model{overlay: &overlayState{}}
+	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
+	return newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
+}
+
+func newResumePicker(c *client.Client, dir string, rows []resumeRow, st *styles, errText func(error, string) string) *ResumePicker {
+	p := &ResumePicker{client: c, scope: dir, rows: rows, st: st, errText: errText}
+	p.SetQuery("")
+	return p
+}
+
+// Query is what was typed.
+func (p *ResumePicker) Query() string { return p.query }
+
+// Shown lists the sessions in view, in order.
+func (p *ResumePicker) Shown() []string {
+	ids := make([]string, len(p.shown))
+	for i, h := range p.shown {
+		ids[i] = h.id
+	}
+	return ids
+}
+
+// Selected is the session under the cursor, or "".
+func (p *ResumePicker) Selected() string {
+	if p.sel >= len(p.shown) {
+		return ""
+	}
+	return p.shown[p.sel].id
+}
+
+// Close stops a running search.
+func (p *ResumePicker) Close() {
+	if p.stop != nil {
+		p.stop()
+		p.stop = nil
+	}
+	p.run++
+}
+
+// SetQuery filters by q. The command it returns searches the messages.
+func (p *ResumePicker) SetQuery(q string) tea.Cmd {
+	p.Close()
+	p.query, p.sel, p.shown, p.rest = q, 0, nil, nil
+	p.state, p.searched, p.damaged, p.absent, p.err = resumeIdle, 0, 0, 0, nil
+	phrase := strings.ToLower(strings.TrimSpace(q))
+	if phrase == "" {
+		for _, r := range p.rows {
+			p.shown = append(p.shown, resumeHit{resumeRow: r})
+		}
+		return nil
+	}
+	var prompts []resumeHit
+	for _, r := range p.rows {
+		if strings.Contains(strings.ToLower(r.title+"\n"+r.id), phrase) {
+			p.shown = append(p.shown, resumeHit{resumeRow: r})
+		} else if line := lineWith(r.prompt, phrase); line != "" {
+			prompts = append(prompts, resumeHit{resumeRow: r, role: "user", line: line})
+		} else {
+			p.rest = append(p.rest, r)
+		}
+	}
+	p.shown = append(p.shown, prompts...)
+	if len(p.rest) == 0 || p.client == nil {
+		p.state = resumeDone
+		return nil
+	}
+	p.state = resumeSearching
+	msg := resumeSearchMsg{picker: p, run: p.run, start: true}
+	return tea.Tick(resumeSearchDelay, func(time.Time) tea.Msg { return msg })
+}
+
+// lineWith is the first line of text that has the lowered phrase, or "".
+func lineWith(text, phrase string) string {
+	for line := range strings.Lines(text) {
+		if strings.Contains(strings.ToLower(line), phrase) {
+			return line
+		}
+	}
+	return ""
+}
+
+// Update takes a key or a search result.
+func (p *ResumePicker) Update(msg tea.Msg) (tea.Cmd, ResumeAction) {
+	switch msg := msg.(type) {
+	case resumeSearchMsg:
+		return p.onSearch(msg), ResumeStay
+	case tea.KeyMsg:
+		return p.onKey(msg)
+	}
+	return nil, ResumeStay
+}
+
+func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
+	switch key.String() {
+	case "up", "ctrl+p":
+		p.sel = max(0, p.sel-1)
+	case "down", "ctrl+n":
+		p.sel = max(0, min(len(p.shown)-1, p.sel+1))
+	case "enter":
+		if p.Selected() != "" {
+			p.Close()
+			return nil, ResumeChosen
+		}
+	case "esc":
+		if p.state == resumeSearching {
+			p.Close()
+			p.state = resumeStopped
+			return nil, ResumeStay
+		}
+		p.Close()
+		return nil, ResumeClosed
+	case "ctrl+c":
+		p.Close()
+		return nil, ResumeClosed
+	case "backspace", "ctrl+h":
+		if r := []rune(p.query); len(r) > 0 {
+			return p.SetQuery(string(r[:len(r)-1])), ResumeStay
+		}
+	case "ctrl+r":
+		if p.err != nil {
+			return p.SetQuery(p.query), ResumeStay
+		}
+	case "ctrl+u":
+		return p.SetQuery(""), ResumeStay
+	default:
+		if key.Alt {
+			break
+		}
+		text := string(key.Runes)
+		if key.Type == tea.KeySpace {
+			text = " "
+		} else if key.Type != tea.KeyRunes {
+			break
+		}
+		if text = safeLine(text); text != "" {
+			return p.SetQuery(p.query + text), ResumeStay
+		}
+	}
+	return nil, ResumeStay
+}
+
+func (p *ResumePicker) onSearch(msg resumeSearchMsg) tea.Cmd {
+	if msg.picker != p || msg.run != p.run {
+		return nil // of a search that was stopped
+	}
+	if msg.start {
+		return p.search()
+	}
+	for _, l := range msg.lines {
+		switch {
+		case l.Problem == core.SearchMissing:
+			p.absent++
+		case l.Problem != "":
+			p.damaged++
+		case l.SessionID != "":
+			if r, ok := p.byID[l.SessionID]; ok {
+				p.shown = append(p.shown, resumeHit{resumeRow: r, role: l.Role, line: l.Text})
+				delete(p.byID, l.SessionID)
+			}
+		default:
+			p.searched = l.Searched
+		}
+	}
+	if msg.ended {
+		p.Close()
+		p.state, p.err = resumeDone, msg.err
+		return nil
+	}
+	return p.next(msg.from)
+}
+
+// search asks the server for what the rows do not say themselves.
+func (p *ResumePicker) search() tea.Cmd {
+	ids := make([]string, len(p.rest))
+	p.byID = make(map[string]resumeRow, len(p.rest))
+	for i, r := range p.rest {
+		ids[i] = r.id
+		p.byID[r.id] = r
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	p.stop = cancel
+	s := &resumeSearch{lines: make(chan core.SearchLine, 64)}
+	c, phrase := p.client, strings.TrimSpace(p.query)
+	go func() {
+		defer close(s.lines)
+		s.err = c.SearchSessions(ctx, phrase, ids, func(l core.SearchLine) {
+			select {
+			case s.lines <- l:
+			case <-ctx.Done():
+			}
+		})
+	}()
+	return p.next(s)
+}
+
+// next waits for more of the answer and takes all that is there.
+func (p *ResumePicker) next(s *resumeSearch) tea.Cmd {
+	msg := resumeSearchMsg{picker: p, run: p.run, from: s}
+	return func() tea.Msg {
+		l, ok := <-s.lines
+		for ok {
+			msg.lines = append(msg.lines, l)
+			select {
+			case l, ok = <-s.lines:
+				continue
+			default:
+			}
+			return msg
+		}
+		msg.ended, msg.err = true, s.err
+		return msg
+	}
+}
+
+// View draws the picker in width columns and about height lines.
+func (p *ResumePicker) View(width, height int) string {
+	if width <= 0 {
+		width = 80
+	}
+	if height <= 0 {
+		height = 24
+	}
+	var b strings.Builder
+	line := func(text string) { b.WriteString(ansi.Truncate(text, width-1, "…") + "\n") }
+	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · this project ("+safeLine(p.scope)+")"))
+	typed := []rune(p.query)
+	for ansi.StringWidth(string(typed)) > max(1, width-11) {
+		typed = typed[1:] // the end is where the typing goes on
+	}
+	line("Search: " + string(typed) + "▏")
+	b.WriteString("\n")
+
+	per := 1
+	for _, h := range p.shown {
+		if h.line != "" {
+			per = 2
+		}
+	}
+	fit := min(8, max(1, (height-9)/per))
+	start := max(0, p.sel-fit+1)
+	for i := start; i < min(start+fit, len(p.shown)); i++ {
+		p.row(line, p.shown[i], i == p.sel, width-1)
+	}
+	if more := len(p.shown) - start - fit; more > 0 {
+		line(p.st.dim.Render(fmt.Sprintf("  … %d more", more)))
+	}
+	if len(p.shown) > 0 {
+		b.WriteString("\n")
+	}
+	for _, text := range p.notes() {
+		for _, l := range strings.Split(ansi.Wrap(text, width-1, ""), "\n") {
+			line(p.st.dim.Render(l))
+		}
+	}
+	esc := "esc cancel"
+	if p.state == resumeSearching {
+		esc = "esc stop searching"
+	}
+	line(p.st.dim.Render("↑/↓ select · enter resume · " + esc))
+	return b.String()
+}
+
+// row draws a conversation. The ID, then the age, make room for the title.
+func (p *ResumePicker) row(line func(string), h resumeHit, selected bool, width int) {
+	age := " · " + agoLabel(h.when)
+	meta := age + " · " + safeLine(h.id)
+	const title = 30
+	if width-2-ansi.StringWidth(meta) < title {
+		meta = age
+	}
+	if width-2-ansi.StringWidth(meta) < title/2 {
+		meta = ""
+	}
+	name := ansi.Truncate(firstNonEmptyStr(termtext.Printable(strings.Join(strings.Fields(h.title), " ")), "(untitled)"), min(60, width-2-ansi.StringWidth(meta)), "…")
+	if selected {
+		line("❯ " + p.st.bold.Render(name) + p.st.dim.Render(meta))
+	} else {
+		line("  " + name + p.st.dim.Render(meta))
+	}
+	if h.line == "" {
+		return
+	}
+	who := "    agent: "
+	if h.role == "user" {
+		who = "    you: "
+	}
+	line(p.st.dim.Render(who) + p.around(safeLine(h.line), width-len(who)))
+}
+
+// around cuts text to width so that the phrase is in view, and marks it.
+func (p *ResumePicker) around(text string, width int) string {
+	phrase := strings.ToLower(strings.TrimSpace(p.query))
+	low := strings.ToLower(text)
+	at := strings.Index(low, phrase)
+	if at < 0 {
+		return text
+	}
+	r := []rune(text) // ToLower keeps the number of characters
+	from := utf8.RuneCountInString(low[:at])
+	to := from + utf8.RuneCountInString(phrase)
+	start, mark := 0, ""
+	if ansi.StringWidth(string(r[:to])) > width-1 {
+		mark = "…"
+		for start = from; start > 0 && ansi.StringWidth(string(r[start:from])) < width/3; {
+			start--
+		}
+	}
+	return mark + string(r[start:from]) + p.st.accent.Render(string(r[from:to])) + string(r[to:])
+}
+
+// notes says how the search stands.
+func (p *ResumePicker) notes() []string {
+	var out []string
+	all := len(p.rest)
+	switch {
+	case p.state == resumeSearching:
+		out = append(out, fmt.Sprintf("Searching messages… %d of %d", p.searched, all))
+	case p.state == resumeStopped:
+		out = append(out, fmt.Sprintf("Search stopped at %d of %d. Type to search again.", p.searched, all))
+	case errors.Is(p.err, client.ErrSearchUnsupported):
+		out = append(out, "This server is too old to search messages: only titles and newest prompts were searched.")
+	case p.err != nil:
+		out = append(out, "The search failed. "+safeLine(p.errText(p.err, "ctrl+r")))
+	case p.state == resumeDone && len(p.shown) == 0:
+		out = append(out, fmt.Sprintf("No conversation has “%s” in its title or messages.", strings.TrimSpace(p.query)))
+	}
+	if p.damaged > 0 {
+		out = append(out, plural(p.damaged, "conversation", "conversations")+" could not be read.")
+	}
+	if p.absent > 0 {
+		out = append(out, plural(p.absent, "conversation has", "conversations have")+" no messages on this server.")
+	}
+	return out
+}
+
+// safeLine makes text from a transcript safe to draw on one line: escape
+// sequences, control characters and invisible formatting are removed.
+func safeLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case !unicode.IsPrint(r):
+			return -1
+		}
+		return r
+	}, ansi.Strip(s))
+}

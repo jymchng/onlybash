@@ -1,9 +1,10 @@
 package config
 
-// Trust in a folder's own settings.local.json (PRD-070). In a git checkout
-// git says whether that file came with the repository (committed.go). Of any
-// other folder nothing says so: it may have been unpacked from an archive.
-// The person is asked once, and the answer is kept here.
+// Trust in a folder (PRD-070). A git repository is asked about as a whole,
+// before git runs in it; after that git says whether a settings.local.json
+// came with it (committed.go). Of a file in any other folder nothing says
+// so: it may have been unpacked from an archive, and the answer is about
+// exactly its settings. The answers are kept here.
 
 import (
 	"bytes"
@@ -43,6 +44,8 @@ type folderTrust struct {
 	Hashes  []string  `json:"hashes,omitempty"`  // trusted settings, newest last
 	Refused string    `json:"refused,omitempty"` // settings the person said no to
 	At      time.Time `json:"at"`
+
+	Repository bool `json:"repository,omitempty"` // trusted as a git repository, whatever its settings
 }
 
 type folderTrusts struct {
@@ -100,7 +103,7 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 			}
 			edit(f)
 			f.At = time.Now().UTC().Truncate(time.Second)
-			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool { return len(f.Hashes) == 0 && f.Refused == "" })
+			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool { return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository })
 			return s, nil
 		})
 	}
@@ -111,11 +114,69 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 }
 
 func trustHash(folder, hash string) error {
-	return changeFolderTrust(folder, func(f *folderTrust) {
-		f.Hashes = append(slices.DeleteFunc(f.Hashes, func(h string) bool { return h == hash }), hash)
-		f.Hashes = f.Hashes[max(0, len(f.Hashes)-maxFolderHashes):]
-		f.Refused = ""
-	})
+	return changeFolderTrust(folder, func(f *folderTrust) { f.add(hash) })
+}
+
+func (f *folderTrust) add(hash string) {
+	f.Hashes = append(slices.DeleteFunc(f.Hashes, func(h string) bool { return h == hash }), hash)
+	f.Hashes = f.Hashes[max(0, len(f.Hashes)-maxFolderHashes):]
+	f.Refused = ""
+}
+
+// repository is what an answer about a folder in a git repository is about.
+type repository struct {
+	root    string // the top of the checkout; "" outside git
+	folder  string // what the answer is kept under
+	session bool   // the home folder: the answer is not kept
+	whole   bool   // the answer covers every folder of the repository
+}
+
+// repositoryOf finds the repository around dir by looking at files: git must
+// not run in a folder nobody has trusted. A worktree counts as its main
+// checkout; a nested repository or a submodule is one of its own. A home
+// folder kept in git does not vouch for what lies below it, so there the
+// answer is about dir alone.
+func repositoryOf(dir string) (r repository) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return r
+	}
+	dir = pin.Resolved(dir)
+	for r.root = dir; !isThere(filepath.Join(r.root, ".git")) && !bareRepository(r.root); r.root = filepath.Dir(r.root) {
+		if filepath.Dir(r.root) == r.root {
+			return repository{}
+		}
+	}
+	r.folder, r.whole = r.root, true
+	gitFile := filepath.Join(r.root, ".git")
+	if fi, err := os.Stat(gitFile); err == nil && fi.Mode().IsRegular() {
+		if data, err := os.ReadFile(gitFile); err == nil {
+			if main := mainCheckout(r.root, string(data)); main != "" {
+				r.folder = main
+			}
+		}
+	}
+	if isHomeFolder(r.folder) {
+		switch {
+		case r.folder != r.root: // a worktree of it
+			r.folder = r.root
+		case isHomeFolder(dir):
+			r.session = true
+		default:
+			r.folder, r.whole = dir, false
+		}
+	}
+	return r
+}
+
+func isHomeFolder(dir string) bool {
+	home, err := os.UserHomeDir()
+	return err == nil && filepath.IsAbs(home) && samePath(dir, home)
+}
+
+func (s *folderTrusts) trustsRepository(r repository) bool {
+	f := s.find(r.folder)
+	return r.folder != "" && !r.session && f != nil && f.Repository
 }
 
 // folderOf is the project folder of the settings file at path, as the store
@@ -166,7 +227,11 @@ func distrusted(path string, risky map[string]any) string {
 	if err != nil {
 		return untrusted + ": " + err.Error()
 	}
-	f := store.find(folderOf(path))
+	folder := folderOf(path)
+	if r := repositoryOf(folder); r.whole && store.trustsRepository(r) {
+		return ""
+	}
+	f := store.find(folder)
 	switch {
 	case f == nil:
 		return untrusted
@@ -222,18 +287,33 @@ type FolderQuestion struct {
 	Hash    string   // stands for exactly these settings
 	Trusted bool
 	Refused bool
+
+	Repository bool   // about a git repository, whatever its settings
+	Session    bool   // about the home folder: a yes holds for one session
+	own        string // the hash of Folder's settings, where they need one too
 }
 
-// AskAboutFolder returns the question about projectDir's settings.local.json,
-// or nil when there is nothing to decide: no such file, nothing risky in it,
-// or a repository, where git says whose file it is.
+// AskAboutFolder returns the question about projectDir, or nil when there is
+// nothing to decide. In a git repository nobody has trusted yet it is about
+// the repository, and git is not run. Elsewhere it is about the folder's
+// settings.local.json, if that has anything risky in it. A question that
+// comes with an error is one that cannot be decided.
 func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	dir, err := filepath.Abs(projectDir)
 	if err != nil {
 		return nil, err
 	}
+	if r := repositoryOf(dir); r.folder != "" {
+		store, _, err := readFolderTrusts()
+		if err != nil && !r.session {
+			return &FolderQuestion{Folder: r.folder, Repository: true}, fmt.Errorf("folder trust: %w", err)
+		}
+		if !store.trustsRepository(r) {
+			return askAboutRepository(dir, r)
+		}
+	}
 	path := LocalProjectSettingsPath(dir)
-	s, err := readSettings(path)
+	s, err := readKnown(path)
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +321,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	if len(risky) == 0 || notOwn(path) != untrusted {
 		return nil, nil
 	}
-	q := &FolderQuestion{Folder: folderOf(path), Path: path}
+	q := &FolderQuestion{Folder: folderOf(path), Path: path, Session: isHomeFolder(folderOf(path))}
 	if q.Hash, err = riskyHash(risky); err != nil {
 		return nil, err
 	}
@@ -256,17 +336,76 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	return q, nil
 }
 
-// Answer records the person's decision on exactly what q showed.
+// askAboutRepository is the question about r, with what the local settings
+// of dir and of the top of the checkout would turn on.
+func askAboutRepository(dir string, r repository) (*FolderQuestion, error) {
+	q := &FolderQuestion{Folder: r.folder, Repository: true, Session: r.session}
+	dir = pin.Resolved(dir)
+	all := map[string]any{}
+	for _, d := range slices.Compact([]string{dir, r.root}) {
+		path := LocalProjectSettingsPath(d)
+		s, err := readKnown(path)
+		if err != nil {
+			all[path] = err.Error()
+			q.Lines = append(q.Lines, termtext.Printable(path+" cannot be read"))
+			continue
+		}
+		risky := s.risky()
+		if len(risky) == 0 {
+			continue
+		}
+		all[path] = risky
+		for _, k := range slices.Sorted(maps.Keys(risky)) {
+			q.Lines = append(q.Lines, termtext.Printable(path+": "+k+" = "+shown(k, risky[k])))
+		}
+		if !r.whole && d == dir {
+			if q.own, err = riskyHash(risky); err != nil {
+				return q, err
+			}
+		}
+	}
+	var err error
+	q.Hash, err = riskyHash(all)
+	return q, err
+}
+
+// Answer records the person's decision on exactly what q showed. A no about
+// a repository is not kept: nothing starts there, and the next start asks.
 func (q *FolderQuestion) Answer(trust bool) error {
+	if q.Repository {
+		if !trust || q.Session {
+			return nil
+		}
+		return changeFolderTrust(q.Folder, func(f *folderTrust) {
+			f.Repository = true
+			if q.own != "" {
+				f.add(q.own)
+			}
+		})
+	}
 	if trust {
 		return trustHash(q.Folder, q.Hash)
 	}
 	return changeFolderTrust(q.Folder, func(f *folderTrust) { f.Hashes, f.Refused = nil, q.Hash })
 }
 
-// ForgetFolder removes the answer about a folder.
+// TrustedRepository reports whether dir is in a git repository the person
+// trusts as a whole.
+func TrustedRepository(dir string) bool {
+	store, _, err := readFolderTrusts()
+	return err == nil && store.trustsRepository(repositoryOf(dir))
+}
+
+// ForgetFolder removes the answers about a folder and the repository it is in.
 func ForgetFolder(projectDir string) error {
-	return changeFolderTrust(folderOf(LocalProjectSettingsPath(projectDir)), func(f *folderTrust) { f.Hashes, f.Refused = nil, "" })
+	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository = nil, "", false }
+	folder := folderOf(LocalProjectSettingsPath(projectDir))
+	if r := repositoryOf(projectDir); r.folder != "" && r.folder != folder {
+		if err := changeFolderTrust(r.folder, forget); err != nil {
+			return err
+		}
+	}
+	return changeFolderTrust(folder, forget)
 }
 
 // secretKey matches names whose values are not put on a screen. A helper is

@@ -281,7 +281,7 @@ func (m *model) permissionsCommand(args string) {
 			sources = append(sources, s)
 		}
 	}
-	p := config.TaskPermissions(dir, sources)
+	p, unread := config.ReadTaskPermissions(dir, sources)
 	allow, ask, deny := p.Allow, p.Ask, p.Deny
 	allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
 	deny = append(append([]string{}, deny...), m.opts.DisallowedTools...)
@@ -305,6 +305,12 @@ func (m *model) permissionsCommand(args string) {
 	mode += " (shift+tab to cycle: " + strings.Join(modes, " → ") + ")"
 	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions (dialog) · /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
 		mode, list(allow), list(ask), list(deny))
+	if unread != nil {
+		text += "\nRules are missing here, and no turn runs until this is corrected (onlybash config check): " + unread.Error()
+	}
+	for _, d := range config.UnknownSettings(dir) {
+		text += "\n" + d.String()
+	}
 	if len(m.opts.AddDirs) > 0 {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")
 	}

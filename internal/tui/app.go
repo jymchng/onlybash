@@ -207,6 +207,7 @@ type model struct {
 	// /rewind (PRD-059): the open preview, the prompt it last went back to,
 	// and the session files were last restored in.
 	rewindPanel *rewindSheet
+	resumePanel *ResumePicker // PRD-077
 	rewound     rewindTarget
 	restoredIn  string
 
@@ -656,6 +657,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.rewindPanel != nil {
 			return m, m.handleRewindKey(msg)
+		}
+		if m.resumePanel != nil {
+			return m, m.updateResumePicker(msg)
 		}
 		if m.find != nil {
 			if cmd, handled := m.handleSearchKey(msg); handled {
@@ -1642,12 +1646,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case resumeListMsg:
-		if msg.err != nil {
-			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
-		} else {
-			m.sessionReply(msg.command, resumeListText(msg.rows), false)
-		}
-		return m, nil
+		return m, m.openResumePicker(msg)
+	case resumeSearchMsg:
+		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
@@ -1744,7 +1745,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 func (m model) burstIsText(runes []rune) bool {
 	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
 		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
-		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
+		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil || m.resumePanel != nil {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
@@ -2408,6 +2409,9 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.rewindPanel != nil {
 		// And the /rewind preview.
 		bottom.WriteString(m.renderRewindSheet(width))
+	} else if m.resumePanel != nil {
+		// And the /resume picker.
+		bottom.WriteString(m.styles.dim.Render(strings.Repeat("▔", width)) + "\n" + m.resumePanel.View(width, m.height))
 	} else {
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string

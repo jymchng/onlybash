@@ -39,6 +39,7 @@ type transcriptBody struct {
 func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/agents/{agent_id}/sessions", s.createSession)
 	r.Get("/sessions", s.listSessions)
+	r.Post("/sessions/search", s.searchSessions)
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
@@ -129,6 +130,11 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	named, err := queryBool(r, "named", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	count, err := queryBool(r, "count", false)
 	if err != nil {
 		respondError(w, r, err)
@@ -151,6 +157,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		Status:     core.SessionStatus(queryString(r, "status")),
 		ProjectDir: queryString(r, "project_dir"),
 		AliveOnly:  alive,
+		Named:      named,
 		Descending: q.desc,
 		Page:       q.page,
 		Limit:      limit,

@@ -44,8 +44,10 @@ own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
 undo` brings back what the last restore replaced. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
-`/resume` lists the project's other conversations and `/resume <n>` switches
-to one. `/diff` shows the uncommitted changes; `/init` asks for an AGENTS.md.
+`/resume` opens a picker of the project's other conversations; `/resume <n>`
+(1 is the newest), an ID or an exact title switches at once, and other text
+opens the picker with it as the search (see
+[Reopening a conversation](#reopening-a-conversation)). `/diff` shows the uncommitted changes; `/init` asks for an AGENTS.md.
 `/permissions` opens Claude Code's permissions dialog: tabs Recently blocked,
 Allow, Ask, Deny and Workspace (←/→; it opens on Allow). Typing searches the
 rules; ↓ moves into the list; Enter on `Add a new rule…` asks for the rule
@@ -247,7 +249,7 @@ halfway.
 | `/model` | `No provider or model matches` | `Loading models from every provider…` | the error; a switch that failed keeps the list, so `enter` tries again |
 | `/skills` | `No skills. Add a SKILL.md …` | `Loading…` | the error |
 | `/memory` | the two ONLYBASH.md files that can be made | read at once | the file or setting that cannot be read, with what could be; a missing editor is named |
-| `/resume` | `No other conversations in this project.` | `Reading the conversations…` | the error under the command |
+| `/resume` | `No other conversations in this project.` | `Reading the conversations…`, also for the one chosen; in the picker `Searching messages… n of N` | the error under the command; in the picker `The search failed. …`, `ctrl+r` searches again |
 | Agent view | the origin line alone | `Loading transcript…` | `Could not read this conversation. …`; it is read again by itself, `esc` leaves. A message or stop that failed is said in the view, and in the hub at its top |
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
@@ -620,7 +622,7 @@ The working pulse settles on `✻` when finished.
 
 ### Reopening a conversation
 
-Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or filters the picker. The client restores the server transcript and sends the next turn to the same agent and session. The default in-memory server keeps its session index for the lifetime of the daemon. A PostgreSQL store retains it across server restarts.
+Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversation in the current project. Run `onlybash --resume` (`-r`) to search the project's conversations, then use Up, Down and Enter to select one. A session ID opens directly. A name opens an exact title match or starts the search. Typing finds a conversation by its title, ID or newest prompt at once, and then by any prompt or answer in it: matches from the messages are added below as the server reads them, newest conversation first, each with the line that matched. Typing again starts over, Esc stops a running search and otherwise closes the picker. The phrase must be in one line; tool output is not searched, nor what a compaction replaced by its summary. The picker shows conversations started in this folder and says so. The client restores the server transcript and sends the next turn to the same agent and session. The default in-memory server keeps its session index for the lifetime of the daemon. A PostgreSQL store retains it across server restarts.
 
 Launch a named background session with `onlybash --bg --name "release review"`. Omit the prompt to start it idle, or supply a prompt to submit a task and return to the shell. The command prints a session ID. Resume that ID with `--bg --resume ID` to continue it. When a task is already running, the CLI copies its conversation into a separate session before submitting more work.
 
