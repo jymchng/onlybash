@@ -1002,6 +1002,7 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	prefill := func(s string) (tea.Cmd, bool) {
 		m.info = nil
 		m.input.SetValue(s)
+		m.notePaste("goal: " + s) // the model may have written it
 		m.input.CursorEnd()
 		return nil, true
 	}

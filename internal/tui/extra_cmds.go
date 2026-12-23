@@ -38,7 +38,7 @@ func (m *model) planCommand(args string) tea.Cmd {
 	}
 	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, m.contentWidth())))
 	m.startTurn()
-	return tea.Batch(push, m.submit(args))
+	return tea.Batch(push, m.submitTyped(args))
 }
 
 // promptColors are /color's choices: the prompt bar's ANSI colour.

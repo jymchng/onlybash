@@ -165,6 +165,9 @@ type Config struct {
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
+	// NamedFiles are absolute paths the person wrote in this run's prompt.
+	// view_image may open these outside the workspace (PRD-073, section 2).
+	NamedFiles []string
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool

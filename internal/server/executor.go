@@ -514,6 +514,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Network:           network,
 		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
+		NamedFiles:        s.ext.namedFiles(task),
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	if depth == 0 && s.workflows != nil {

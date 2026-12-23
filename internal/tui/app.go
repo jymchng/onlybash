@@ -339,6 +339,8 @@ type model struct {
 	animScheduled bool
 	tip           string
 	tipStart      time.Time
+
+	*provenance // what in the prompt was not typed
 }
 
 // newModel builds the initial model.
@@ -355,6 +357,7 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
+		provenance:   &provenance{},
 		mentionCache: &mentionFileCache{n: -1},
 		notify:       &notifier{},
 		metrics:      &viewMetrics{},
@@ -414,6 +417,7 @@ func newModel(o Options) model {
 	}
 	if o.InitialPrompt != "" {
 		m.recordInput(o.InitialPrompt)
+		m.notePaste("argument: " + o.InitialPrompt) // a script may have written it
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else {
@@ -760,6 +764,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// A bracketed paste stays in the prompt, as in Claude Code: short
 		// text as typed (line breaks kept), long text as one
 		// "[Pasted text #N +K lines]" token; nothing is sent until Enter.
+		m.noteInput(msg, time.Now())
 		if msg.Paste && m.handlePaste(string(msg.Runes)) {
 			return m, nil
 		}
@@ -770,6 +775,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		switch msg.String() {
+		case "ctrl+v":
+			return m, pasteClipboard
 		case "ctrl+c":
 			if m.questionWaits() {
 				m.clearDraft() // the turn goes on: the question can be answered now
@@ -1133,7 +1140,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.startTurn()
 			// A message while the goal-max is paused resumes it after
 			// this turn (023 §5).
-			return m, tea.Batch(m.submit(text), m.resumeFlowAfterPrompt())
+			return m, tea.Batch(m.submitTyped(text), m.resumeFlowAfterPrompt())
 		}
 
 	case shellDoneMsg:
@@ -1737,6 +1744,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
 			m.input.SetValue(msg.prompt)
+			m.notePaste("restored: " + msg.prompt) // it may be a message from elsewhere
 			m.input.CursorEnd()
 		}
 		return m, nil
@@ -1814,6 +1822,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.reconnectOrFinish(msg.err)
 		}
 		return m, nil
+
+	case clipboardTextMsg:
+		m.notePaste(normalizePaste(string(msg)))
+		return m, m.typeText([]rune(msg))
 
 	case turnErrMsg:
 		m.running = false
@@ -2014,8 +2026,14 @@ func (m model) applyMode() tea.Cmd {
 	}
 }
 
-// submit starts a task.
-func (m model) submit(text string) tea.Cmd {
+// submit starts a task with a prompt this client made or was given.
+func (m model) submit(text string) tea.Cmd { return m.submitNaming(text, "") }
+
+// submitTyped starts a task with a prompt the person wrote here: view_image
+// may open the pictures it names.
+func (m model) submitTyped(text string) tea.Cmd { return m.submitNaming(text, m.namedFiles(text)) }
+
+func (m model) submitNaming(text, named string) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2026,6 +2044,9 @@ func (m model) submit(text string) tea.Cmd {
 	}
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
+	if named != "" {
+		metadata[core.MetaNamedFiles] = named
+	}
 	return func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: fmt.Errorf("no API client configured")}
