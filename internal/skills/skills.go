@@ -21,11 +21,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/frontmatter"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // FileName is the skill definition file inside a skill directory.
@@ -292,9 +292,9 @@ func Expand(body, args string) string {
 	})
 }
 
-var argIndexRE = regexp.MustCompile(`\$[0-9]+\b`)
+var argIndexRE = lazyregexp.New(`\$[0-9]+\b`)
 
-var nameRE = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
