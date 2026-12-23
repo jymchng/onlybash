@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
@@ -386,13 +385,12 @@ func TestModesCeilingOverride(t *testing.T) {
 // S68-4: no permission rule, mode or approval is weaker (or stronger) when
 // an MCP tool is reached through the on-demand mcp tool (PRD-068).
 func TestOnDemandMCPPermissionParity(t *testing.T) {
-	t.Parallel()
 	type outcome struct {
 		ran   int
 		asked string
 		gated string
 	}
-	play := func(t *testing.T, onDemand bool, mode core.PermissionMode, rules *runtime.PermissionRules, answer string, policy string) outcome {
+	play := func(onDemand bool, mode core.PermissionMode, rules *runtime.PermissionRules, answer string, policy string) outcome {
 		s := &mcpServer{}
 		var out outcome
 		c := func(id string) model.ToolCall {
@@ -429,49 +427,42 @@ func TestOnDemandMCPPermissionParity(t *testing.T) {
 	}
 	modes := []core.PermissionMode{core.PermAuto, core.PermManual, core.PermAcceptEdits, core.PermPlan, core.PermBypass, core.PermDontAsk}
 	patterns := []string{"mcp__github__create_issue", "mcp__github", "mcp__github__*", "mcp__other", "mcp"}
-	// 1,368 runs that each sync a transcript to disk: a mode and a kind of
-	// rule at a time, in parallel.
-	var prompted, ran, refused atomic.Int64
-	t.Run("cases", func(t *testing.T) {
-		for _, mode := range modes {
-			for _, kind := range []string{"none", "allow", "ask", "deny"} {
-				t.Run(string(mode)+" "+kind, func(t *testing.T) {
-					t.Parallel()
-					for _, p := range patterns {
-						rules := &runtime.PermissionRules{}
-						switch kind {
-						case "allow":
-							rules.Allow = []string{p}
-						case "ask":
-							rules.Ask = []string{p}
-						case "deny":
-							rules.Deny = []string{p}
+	prompted, ran, refused := 0, 0, 0
+	for _, mode := range modes {
+		for _, kind := range []string{"none", "allow", "ask", "deny"} {
+			for _, p := range patterns {
+				rules := &runtime.PermissionRules{}
+				switch kind {
+				case "allow":
+					rules.Allow = []string{p}
+				case "ask":
+					rules.Ask = []string{p}
+				case "deny":
+					rules.Deny = []string{p}
+				}
+				if kind == "deny" && p == "mcp" {
+					continue // takes the mcp tool itself away: stricter on purpose
+				}
+				for _, answer := range []string{"Yes, and don't ask again", "No", ""} {
+					for _, policy := range []string{core.ApprovalNever, core.ApprovalAlways} {
+						eager, lazy := play(false, mode, rules, answer, policy), play(true, mode, rules, answer, policy)
+						if eager != lazy {
+							t.Errorf("%s, %s %s, answer %q, policy %s: eager %+v, on demand %+v", mode, kind, p, answer, policy, eager, lazy)
 						}
-						if kind == "deny" && p == "mcp" {
-							continue // takes the mcp tool itself away: stricter on purpose
+						if lazy.asked != "" {
+							prompted++
 						}
-						for _, answer := range []string{"Yes, and don't ask again", "No", ""} {
-							for _, policy := range []string{core.ApprovalNever, core.ApprovalAlways} {
-								eager, lazy := play(t, false, mode, rules, answer, policy), play(t, true, mode, rules, answer, policy)
-								if eager != lazy {
-									t.Errorf("%s, %s %s, answer %q, policy %s: eager %+v, on demand %+v", mode, kind, p, answer, policy, eager, lazy)
-								}
-								if lazy.asked != "" {
-									prompted.Add(1)
-								}
-								if lazy.ran > 0 {
-									ran.Add(1)
-								} else {
-									refused.Add(1)
-								}
-							}
+						if lazy.ran > 0 {
+							ran++
+						} else {
+							refused++
 						}
 					}
-				})
+				}
 			}
 		}
-	})
-	if prompted.Load() == 0 || ran.Load() == 0 || refused.Load() == 0 {
-		t.Fatalf("matrix proves nothing: prompted %d, ran %d, refused %d", prompted.Load(), ran.Load(), refused.Load())
+	}
+	if prompted == 0 || ran == 0 || refused == 0 {
+		t.Fatalf("matrix proves nothing: prompted %d, ran %d, refused %d", prompted, ran, refused)
 	}
 }

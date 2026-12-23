@@ -131,7 +131,7 @@ func TestRoundTrip(t *testing.T) {
 func TestIgnoreFiles(t *testing.T) {
 	for _, own := range []bool{true, false} {
 		t.Run(fmt.Sprint("configured=", own), func(t *testing.T) {
-			e := ownHomeEnv(t)
+			e := newEnv(t)
 			e.repo(map[string]string{".gitignore": "*.log\n"})
 			if own {
 				global := filepath.Join(t.TempDir(), "my ignores")
@@ -339,7 +339,7 @@ func TestLimits(t *testing.T) {
 // while a restore may still try.
 func TestTimeout(t *testing.T) {
 	posixOnly(t)
-	e := ownHomeEnv(t)
+	e := newEnv(t)
 	e.repo(map[string]string{"a": "a"})
 	e.turn("ses_a", "tsk_1", func() { e.write("a", "b") })
 	real := e.m.git

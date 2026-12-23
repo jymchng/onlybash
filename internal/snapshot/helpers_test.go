@@ -27,56 +27,22 @@ type env struct {
 	gits []string // git commands started since the last reset
 }
 
-// gitHome is the environment that makes home git's.
-func gitHome(home string) map[string]string {
-	return map[string]string{
-		"HOME":                    home,
-		"XDG_CONFIG_HOME":         filepath.Join(home, "xdg"),
-		"GIT_CONFIG_GLOBAL":       filepath.Join(home, "gitconfig"),
-		"GIT_CONFIG_NOSYSTEM":     "1",
-		"GIT_CEILING_DIRECTORIES": "",
-	}
-}
-
-// TestMain gives all tests one empty home, which none may write to: they run
-// in parallel, because starting git takes most of their time on Windows.
-func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "snapshot-home-")
-	if err != nil {
-		panic(err)
-	}
-	for k, v := range gitHome(home) {
-		if err := os.Setenv(k, v); err != nil {
-			panic(err)
-		}
-	}
-	code := m.Run()
-	_ = os.RemoveAll(home)
-	os.Exit(code)
-}
-
-// newEnv is makeEnv for a test that runs in parallel with others.
-func newEnv(t *testing.T) *env {
+func isolate(t *testing.T) {
 	t.Helper()
-	t.Parallel()
-	return makeEnv(t)
-}
-
-// ownHomeEnv is makeEnv for a test that writes git's own settings or measures
-// time: it has a home of its own and runs alone.
-func ownHomeEnv(t *testing.T) *env {
-	t.Helper()
-	for k, v := range gitHome(t.TempDir()) {
-		t.Setenv(k, v)
-	}
-	return makeEnv(t)
-}
-
-func makeEnv(t *testing.T) *env {
-	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "xdg"))
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	t.Setenv("GIT_CEILING_DIRECTORIES", "")
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	isolate(t)
 	e := &env{t: t, dir: t.TempDir(), data: t.TempDir()}
 	e.m = e.manager(DefaultLimits())
 	return e
