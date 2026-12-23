@@ -181,8 +181,8 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
   |---|---|---|
   | `commondir` or `gitdir` of another linked worktree, from a worktree or the main checkout | `git status` there | closed |
   | a missing `config.worktree`, in the main folder or a worktree's; also before `git sparse-checkout` turns that file on | `git status` | closed: created empty |
-  | config or hooks of a checked-out submodule, or its `.git` file | `git status` in the outer repository | closed |
-  | the same of the main checkout's submodules, from a worktree | `git status` there | closed: all of `modules` is read-only |
+  | config of another checkout's submodule, from a worktree or the main checkout | `git status` there | closed: all of its `modules` is read-only |
+  | config or `.git` file of a submodule in the workspace | `git status` in the outer repository | open: `git submodule update` rewrites that config each time (`core.worktree`), and fails when it cannot |
   | `commondir` in the main `.git` or in a submodule's folder | `git status` | open: a missing name cannot be protected |
   | `rebase-merge`, in any of these folders | `git rebase --continue` | open: the same. Another worktree's folder cannot be read-only as a whole, because `git gc` locks its `HEAD` |
   | `rebase-apply` | `git am --skip` applies its patches to the checkout | open: the same |
@@ -192,7 +192,7 @@ so do servers on localhost and any use of `ssh-agent` or `gpg-agent`.
   | a new repository, added to the outer index | `git status` in the outer repository | open: the same |
   | config of a repository two folders below an `allowWrite` folder | Git in it | open: needs a walk before every command |
 
-  Submodules are found by the names in the repository's config, which commands cannot change, and not by searching. A worktree whose
+  A worktree whose
   checkout commands can write, or whose checkout is gone, is left alone, so that they can remove or prune it.
 - The workspace stays writable, so a command can still plant code that someone runs later (a Makefile, a test). The sandbox
   limits a command, not trust in its output.

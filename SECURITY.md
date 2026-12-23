@@ -63,13 +63,10 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   creates its lock files directly in `.git`, so all of it would have to be
   writable, which would open the gaps above. Start OnlyBash at the repository
   root instead.
-* In the sandbox, the hooks and config of a **submodule** that is checked out are
-  read-only, and so is its `.git` file; the gaps above apply to its Git folder
-  too. A submodule that is not checked out yet is not protected.
-* Other **nested repositories** in the workspace are not protected. A command can
-  also make one and add it to the index, and then a plain `git status` of the
-  outer repository runs what its config says. After untrusted work look for
-  repositories you did not make before you run Git there.
+* In the sandbox, **submodules and nested repositories** in the workspace are not
+  protected. A command can change the config of a submodule, or make a new
+  repository and add it to the index; a plain `git status` of the outer
+  repository then runs what that config says.
 * In the sandbox, files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.

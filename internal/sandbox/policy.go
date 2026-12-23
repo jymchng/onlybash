@@ -295,9 +295,6 @@ func (b *planner) protect(root string, create bool) error {
 		if err := b.protectGit(git); err != nil {
 			return err
 		}
-		if err := b.protectModules(git, git); err != nil {
-			return err
-		}
 		if err := b.protectSiblings(git, ""); err != nil {
 			return err
 		}
@@ -307,11 +304,7 @@ func (b *planner) protect(root string, create bool) error {
 		if err := b.protectPath(git); err != nil {
 			return err
 		}
-		common, admin, ok := trustedWorktree(root)
-		if !ok {
-			break
-		}
-		if b.c.ProtectGit != ProtectGitAll {
+		if common, admin, ok := trustedWorktree(root); ok && b.c.ProtectGit != ProtectGitAll {
 			b.set(common, AccessWrite)
 			b.roots = append(b.roots, common)
 			if err := b.protectGit(common); err != nil {
@@ -323,16 +316,14 @@ func (b *planner) protect(root string, create bool) error {
 			if err := b.protectParts(admin, worktreeParts...); err != nil {
 				return err
 			}
-			// The main checkout's submodules; this one has its own.
+			// The main checkout's submodules. This one has its own, which
+			// stay writable: git submodule update rewrites their config.
 			if err := b.protectParts(common, "modules"); err != nil {
 				return err
 			}
 			if err := b.protectSiblings(common, admin); err != nil {
 				return err
 			}
-		}
-		if err := b.protectModules(admin, common); err != nil {
-			return err
 		}
 	}
 	own := filepath.Join(root, ".onlybash")
@@ -440,91 +431,6 @@ func (b *planner) writable(path string) bool {
 		a = b.inherited(path)
 	}
 	return a == AccessWrite
-}
-
-// protectModules protects the submodules checked out from the repository
-// folder git: their hooks and config, and the file that leads from the
-// checkout to them. config is the folder whose config lists them, so nothing
-// has to be searched for. One without a checkout is left alone: git
-// submodule update has to write its config.
-func (b *planner) protectModules(git, config string) error {
-	modules := filepath.Join(git, "modules")
-	if _, err := os.Lstat(modules); err != nil {
-		return nil
-	}
-	names, _ := readModuleConfig(filepath.Join(config, "config"))
-	for _, name := range names {
-		if !filepath.IsLocal(name) {
-			continue
-		}
-		dir := filepath.Join(modules, name)
-		_, worktree := readModuleConfig(filepath.Join(dir, "config"))
-		if worktree == "" {
-			continue
-		}
-		if !filepath.IsAbs(worktree) {
-			worktree = filepath.Join(dir, worktree)
-		}
-		for _, path := range []string{dir, worktree} {
-			_, links, _, err := realPath(path)
-			if err != nil {
-				return fmt.Errorf("sandbox: submodule %s: %w", name, err)
-			}
-			if err := b.trustLinks(links); err != nil {
-				return err
-			}
-		}
-		pointer, _, exists, err := realPath(filepath.Join(worktree, ".git"))
-		if err != nil {
-			return fmt.Errorf("sandbox: submodule %s: %w", name, err)
-		}
-		if !exists {
-			continue
-		}
-		if err := b.protectPath(pointer); err != nil {
-			return err
-		}
-		if err := b.protectGit(dir); err != nil {
-			return err
-		}
-		if err := b.protectModules(dir, dir); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// readModuleConfig returns the submodules a Git config lists and its
-// core.worktree.
-func readModuleConfig(file string) (names []string, worktree string) {
-	fi, err := os.Lstat(file)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 1<<20 {
-		return nil, ""
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return nil, ""
-	}
-	unquote := func(s string) string {
-		s = strings.TrimSuffix(strings.TrimPrefix(s, `"`), `"`)
-		return strings.NewReplacer(`\\`, `\`, `\"`, `"`).Replace(s)
-	}
-	core := false
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "[") {
-			section, rest, _ := strings.Cut(strings.TrimSuffix(line[1:], "]"), " ")
-			core = strings.EqualFold(section, "core")
-			if name := unquote(strings.TrimSpace(rest)); strings.EqualFold(section, "submodule") && name != "" && !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-			continue
-		}
-		if key, value, ok := strings.Cut(line, "="); core && ok && strings.EqualFold(strings.TrimSpace(key), "worktree") {
-			worktree = unquote(strings.TrimSpace(value))
-		}
-	}
-	return names, worktree
 }
 
 // worktreeParts choose the config a linked worktree uses.

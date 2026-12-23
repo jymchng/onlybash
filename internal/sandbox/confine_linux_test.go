@@ -427,20 +427,6 @@ func TestConfinedSiblingWorktrees(t *testing.T) {
 	}
 }
 
-// A submodule's hooks, config and pointer are protected in the main checkout
-// and in a linked worktree.
-func TestConfinedSubmodule(t *testing.T) {
-	for ws, module := range map[string]string{"/main": "/main/.git/modules/sub", "/one": "/main/.git/worktrees/one/modules/sub"} {
-		t.Run(ws, func(t *testing.T) {
-			b := newBox(t, 0, func(r string, c *Confinement) { linkedRepos(t, r); c.Workspace = r + ws })
-			dir := b.root + module
-			b.fails("echo x > "+dir+"/hooks/post-checkout", "echo x >> "+dir+"/config", "git -C sub config core.fsmonitor ./evil",
-				"echo x > "+dir+"/config.worktree", "mv "+dir+" "+dir+"2", "mv "+dir+"/hooks "+dir+"/h",
-				"echo 'gitdir: /tmp' > sub/.git", "rm sub/.git", "mv sub sub2")
-		})
-	}
-}
-
 // What people do all day keeps working in every kind of checkout.
 func TestConfinedGitWork(t *testing.T) {
 	const file = "git -c protocol.file.allow=always "
