@@ -75,6 +75,22 @@ func calibrate(f func()) *timed {
 	}
 }
 
+// Within fails the test when f takes longer than limit in each of three tries.
+// It is for a wait that must end early, such as a stopped command: a pause of
+// the machine can make one try late, but not all of them.
+func Within(t testing.TB, what string, limit time.Duration, f func()) {
+	t.Helper()
+	best := time.Duration(math.MaxInt64)
+	for range 3 {
+		start := time.Now()
+		f()
+		if best = min(best, time.Since(start)); best <= limit {
+			return
+		}
+	}
+	t.Errorf("%s took %v at best, limit %v", what, best, limit)
+}
+
 // SeparateConnections keeps a parallel test's server from breaking the
 // requests of another test. It is for TestMain.
 //
