@@ -870,6 +870,18 @@ func (d *Driver) dropLocked(a *active) {
 	poke(a)
 }
 
+// Forget drops a deleted session's runs from memory; their loops stop.
+func (d *Driver) Forget(sessionID string) {
+	for _, a := range d.all() {
+		a.mu.Lock()
+		if a.run.SessionID == sessionID {
+			a.lost = true
+			d.dropLocked(a)
+		}
+		a.mu.Unlock()
+	}
+}
+
 func (d *Driver) all() []*active {
 	d.mu.Lock()
 	defer d.mu.Unlock()
