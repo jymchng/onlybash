@@ -19,11 +19,11 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/pin"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // FolderTrustFile holds the answers. It is in the user's OnlyBash folder,
@@ -251,7 +251,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	why := distrusted(path, risky)
 	q.Trusted, q.Refused = why == "", Dropped{why: why}.Refused()
 	for _, k := range slices.Sorted(maps.Keys(risky)) {
-		q.Lines = append(q.Lines, printable(k+" = "+shown(k, risky[k])))
+		q.Lines = append(q.Lines, termtext.Printable(k+" = "+shown(k, risky[k])))
 	}
 	return q, nil
 }
@@ -304,20 +304,6 @@ func shown(key string, v any) string {
 		return "(cannot be shown)"
 	}
 	return strings.TrimSpace(b.String())
-}
-
-// printable is s with every character that could disturb a terminal, or hide
-// what is there, written out.
-func printable(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if strconv.IsPrint(r) {
-			b.WriteRune(r)
-		} else {
-			fmt.Fprintf(&b, `\u%04x`, r)
-		}
-	}
-	return b.String()
 }
 
 // keepTrust is called before OnlyBash itself writes after to the file at
