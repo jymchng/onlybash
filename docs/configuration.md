@@ -101,6 +101,9 @@ onlybash config check     # in the project's folder: every file, and what is wro
   switches hold with `--bare`, with any `--setting-sources`, and in subagents
   and schedules. `--bare` reads permission rules from no other file, and
   `--setting-sources` leaves out the files it does not name.
+* **No hooks run with `--bare`, managed ones included.** What must hold in every
+  run belongs in the managed `deny` rules, not in a hook. `--require-hooks` with
+  `--bare` stops the run.
 * A file that is left out does not stop a turn (unless it may ask for the
   [command sandbox](#command-sandbox)), but the user's own may have turned a
   switch off. So while a file they are read from is broken, `webTools`,
@@ -125,7 +128,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
@@ -1101,7 +1104,7 @@ The `permissions` block is Claude Code's:
 * **Rules.** Deny wins over ask, ask over allow. A deny rule refuses in
   every mode, bypass included; an ask rule prompts in every mode but
   bypass; an allow rule runs without a prompt (plan mode still makes no
-  changes). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
+  changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)`, `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
@@ -1114,6 +1117,14 @@ The `permissions` block is Claude Code's:
   out. "Don't ask again" answers work the same way.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
+  **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
+  as `Bahs(rm *)`, `webfetch` or `Bash( )`, is named with its file and the likely
+  right spelling when a conversation starts, in `/permissions` and by
+  `onlybash config check` (which still succeeds). Names are exact: `Bash`,
+  `Read`, `Edit` and `Write` match in any case, `WebFetch`, `WebSearch`,
+  `TodoWrite` and `BashUnsandboxed` only as written here. Nothing is said about
+  `mcp__` names, whose server may not be connected, or about Claude Code's tools
+  that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
 * **`dontAsk`** refuses, instead of asking, whatever manual mode would ask
@@ -1124,6 +1135,46 @@ The `permissions` block is Claude Code's:
   settings to enforce them.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+### Dangerous removals
+
+`rm` or `rmdir` on your home folder, the disk or the folder you work in is never
+approved in advance (PRD-075, after Claude Code). No allow rule, "don't ask
+again" answer, hook or sandbox setting approves one. A deny rule still refuses,
+and a `PermissionRequest` hook may.
+
+| Mode | Such a command |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto`, `bypassPermissions` | asks you: `Yes, this once` or `No` |
+| `plan`, `dontAsk` | refused |
+| any, with nobody to ask: `-p`, `--bg`, a schedule, a background subagent | refused with the reason |
+
+With `-p --permission-prompt-tool` that tool answers, except in auto mode. API
+tasks with an approval queue put the request there.
+
+What counts:
+
+* `/` and every folder directly in it (`/usr`, `/tmp`), your home folder, the
+  working folder and the folders above it, on Windows `C:\` and `C:\Windows`;
+  `/*` after one of these too. For a folder from `--add-dir` only `DIR/*`.
+* A path that is one of these when a variable is empty: `rm -rf "$DIR"/*`,
+  `"$DIR/usr"`. Write `"${DIR:?}"/*`, which stops instead.
+* A path nobody can know beforehand: `rm -rf "$(cmd)"`, `D=$(pwd); rm -rf "$D"`,
+  `rm -rf logs/*/*`, `cd logs && rm -rf a/*`.
+* A mounted drive or a folder at its top: `/mnt/c`, `/Volumes/USB/build`,
+  `/media/you/disk`.
+
+Commands inside `( )`, `$( )`, `sh -c '…'`, `find -exec`, `xargs`, `sudo` and the
+like are read as well. `rm -rf node_modules`, `build/*` or `/tmp/x` are ordinary.
+**The check can miss a command**: a script file, `find -delete`, Python, a
+variable set elsewhere. It catches mistakes; the
+[command sandbox](#command-sandbox) is what confines.
+
+Two environment variables turn questions off. They count only in the environment
+`onlybash` is started in; the `env` block of a settings file cannot set them.
+`ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` runs these commands without a
+question in bypass mode, and only there (`--bg` sessions and schedules do not get
+it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
 ## Command sandbox
 
@@ -1213,12 +1264,13 @@ command asks again, and subagents and goal checks do not inherit it.
 * API tasks with an approval queue put the request there; `approval_policy:
   "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
 * **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
-  in every mode but plan. It covers one simple command: anything with
+  in every mode but plan, except [dangerous removals](#dangerous-removals). It covers one simple command: anything with
   `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
   "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
-  or `BashUnsandboxed` always refuses it, from an
+  or `BashUnsandboxed` always refuses it (without a pattern, the agent is not
+  offered the choice), from an
   [agent file](agents.md#fields)'s `disallowedTools` too. Avoid patterns for shells,
   interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
 * **What you approve** runs with all your rights, and may run files that a

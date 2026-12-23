@@ -7,7 +7,6 @@ import (
 	"runtime/debug"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/jymchng/onlybash/internal/crash"
 )
@@ -18,7 +17,6 @@ func newServer(deps Deps) *Server {
 
 	r := chi.NewRouter()
 	r.Use(s.recoverer)
-	r.Use(requestID)
 
 	r.Get("/healthz", s.handleHealth)
 
@@ -26,6 +24,7 @@ func newServer(deps Deps) *Server {
 		if deps.Config != nil && deps.Config.APIToken != "" {
 			r.Use(s.requireAuth)
 		}
+		r.Use(s.heardFrom)
 		r.Get("/runtime/info", s.handleRuntimeInfo)
 		r.Post("/runtime/handover", s.handleHandover)
 		r.Get("/events/stream", s.streamNotifications)
@@ -150,19 +149,9 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 			path := s.deps.Crashes.Panic("the request "+r.Method+pattern, v, debug.Stack())
 			slog.Error("a request panicked", "method", r.Method, "route", pattern, "reason", crash.Reason(v), "log", path)
 			if r.Header.Get("Connection") != "Upgrade" {
-				writeJSON(w, http.StatusInternalServerError, errorBody("internal_error", crash.Sentence("this request", path), middleware.GetReqID(r.Context())))
+				writeJSON(w, http.StatusInternalServerError, errorBody("internal_error", crash.Sentence("this request", path)))
 			}
 		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-func requestID(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := middleware.GetReqID(r.Context())
-		if id != "" {
-			w.Header().Set("X-Request-Id", id)
-		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -171,7 +160,7 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 	want := "Bearer " + s.deps.Config.APIToken
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != want {
-			writeJSON(w, http.StatusUnauthorized, errorBody("unauthorized", "missing or invalid bearer token", middleware.GetReqID(r.Context())))
+			writeJSON(w, http.StatusUnauthorized, errorBody("unauthorized", "missing or invalid bearer token"))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -184,10 +173,6 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func errorBody(code, msg, reqID string) map[string]any {
-	e := map[string]any{"code": code, "message": msg}
-	if reqID != "" {
-		e["request_id"] = reqID
-	}
-	return map[string]any{"error": e}
+func errorBody(code, msg string) map[string]any {
+	return map[string]any{"error": map[string]any{"code": code, "message": msg}}
 }

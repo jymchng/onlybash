@@ -12,13 +12,13 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -328,7 +328,7 @@ func lostNotice(calls []lostCall) string {
 	return b.String()
 }
 
-var noticeTagRE = regexp.MustCompile(`(?i)<(\s*/?\s*task-notification)`)
+var noticeTagRE = lazyregexp.New(`(?i)<(\s*/?\s*task-notification)`)
 
 // noticeText makes text a model or a tool wrote safe inside a notice: one
 // line, no control or invisible formatting characters, no notification tag,

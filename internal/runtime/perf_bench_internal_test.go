@@ -6,9 +6,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: transcript benchmarks and budgets (1,000 entries, evidence/158).
@@ -139,18 +139,26 @@ func TestPerformanceBudgetTranscript(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
 	}
-	tr := benchTranscript(t, 1000)
-	start := time.Now()
-	const runs = 1000
-	for i := 0; i < runs; i++ {
-		_ = tr.Size()
+	size := func(entries int) func() {
+		tr := benchTranscript(t, entries)
+		return func() { _ = tr.Size() }
 	}
-	if per := time.Since(start) / runs; per > 50*time.Microsecond*raceSlowdown {
-		t.Errorf("Transcript.Size (1,000 entries): %v/op, budget %v", per, 50*time.Microsecond*raceSlowdown)
+	// prune drops the older half, and then puts it back.
+	prune := func(entries int) func() {
+		tr := benchTranscript(t, entries)
+		half := tr.Size() / 2
+		all, encoded, total, entryBytes, messageBytes := tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes
+		return func() {
+			_ = tr.Prune(half)
+			tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes = all, encoded, total, entryBytes, messageBytes
+		}
 	}
-	start = time.Now()
-	_ = tr.Prune(tr.Size() / 2)
-	if d := time.Since(start); d > 100*time.Millisecond*raceSlowdown {
-		t.Errorf("Transcript.Prune (1,000 entries to half): %v, budget %v", d, 100*time.Millisecond*raceSlowdown)
+	for name, f := range map[string]func(){"Size": size(1000), "Prune": prune(1000)} {
+		if allocs := testing.AllocsPerRun(20, f); allocs > 0 { // encodes nothing
+			t.Errorf("Transcript.%s (1,000 entries): %.0f allocs/op, budget 0", name, allocs)
+		}
 	}
+	steadytest.Ratio(t, "Transcript.Size, 1,000 entries against 10", 3, size(1000), size(10))
+	// 4 when each entry costs the same, 16 when it is quadratic.
+	steadytest.Ratio(t, "Transcript.Prune, 4,000 entries against 1,000", 8, prune(4000), prune(1000))
 }

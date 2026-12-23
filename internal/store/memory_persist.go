@@ -25,12 +25,19 @@ import (
 
 const snapshotVersion = 1
 
-// encKey identifies a cached encoding: record kind, id, and its version (the
-// sequence number for events). A struct key allocates nothing.
+// encKey identifies a cached encoding by record kind and id. A struct key
+// allocates nothing.
 type encKey struct {
 	kind byte
 	id   string
-	ver  int64
+}
+
+// encoded is the JSON of one record. Records are replaced, never changed in
+// place, so it holds while the store has the same pointer; keeping the pointer
+// here also keeps its address from being used again.
+type encoded struct {
+	rec any
+	raw json.RawMessage
 }
 
 // memorySnapshot is the saved form of a Memory store.
@@ -267,7 +274,7 @@ func (m *Memory) restore(snap *memorySnapshot) {
 		}
 	}
 	m.rebuildIndexesLocked()
-	m.encodeCache = make(map[encKey]json.RawMessage)
+	m.encodeCache = make(map[encKey]encoded)
 	m.saved = m.fingerprintLocked()
 }
 
@@ -288,7 +295,6 @@ func (m *Memory) FinishInterrupted(why, log string) {
 		if why != "" {
 			t.Error = core.InterruptedText(why, log)
 			t.Version++
-			m.invalidateEncodeLocked('t', t.ID)
 		}
 		events = append(events, &core.Event{
 			// The crash may have lost the last events that a client has seen;
@@ -345,8 +351,8 @@ func (m *Memory) Save() error {
 	terminal := make(map[string]bool, len(m.tasks))
 	// Copy the record pointer sets under the lock; records are replaced, not
 	// mutated, so encoding them after the unlock is safe. Encoded JSON is
-	// cached per record version, so an autosave after a few event appends
-	// only marshals those events, not the whole store.
+	// cached per record, so a save marshals only what changed since the last
+	// one, not the whole store.
 	agents := make([]*core.Agent, 0, len(m.agents))
 	for _, a := range m.agents {
 		agents = append(agents, a)
@@ -397,35 +403,33 @@ func (m *Memory) Save() error {
 	}
 	m.mu.RUnlock()
 
-	m.encodeMu.Lock()
 	cache := m.encodeCache
 	if cache == nil {
-		cache = make(map[encKey]json.RawMessage)
+		cache = make(map[encKey]encoded)
 	}
 	next := m.encodeSpare
 	if next == nil {
-		next = make(map[encKey]json.RawMessage, len(cache)+16)
-	} else {
-		clear(next)
+		next = make(map[encKey]encoded, len(cache)+16)
 	}
 	m.encodeSpare = nil
+	m.encodes = 0
 	enc := func(key encKey, v any) (json.RawMessage, error) {
-		if raw, ok := cache[key]; ok {
-			next[key] = raw
-			return raw, nil
+		if hit, ok := cache[key]; ok && hit.rec == v {
+			next[key] = hit
+			return hit.raw, nil
 		}
 		raw, err := json.Marshal(v)
 		if err != nil {
 			return nil, err
 		}
-		next[key] = raw
+		m.encodes++
+		next[key] = encoded{v, raw}
 		return raw, nil
 	}
 	buf := bytes.NewBuffer(m.encBuf[:0])
 	buf.WriteString(`{"version":1,"saved_at":`)
 	savedAt, err := json.Marshal(time.Now().UTC())
 	if err != nil {
-		m.encodeMu.Unlock()
 		return err
 	}
 	buf.Write(savedAt)
@@ -443,9 +447,8 @@ func (m *Memory) Save() error {
 	}
 	raws := make([]json.RawMessage, 0, max(len(agents), len(sessions), len(tasks), len(events), len(artifacts), len(checkpoints), len(runs)))
 	for _, a := range agents {
-		raw, e := enc(encKey{'a', a.ID, a.Version}, a)
+		raw, e := enc(encKey{'a', a.ID}, a)
 		if e != nil {
-			m.encodeMu.Unlock()
 			return e
 		}
 		raws = append(raws, raw)
@@ -453,9 +456,8 @@ func (m *Memory) Save() error {
 	writeArray("agents", raws)
 	raws = raws[:0]
 	for _, se := range sessions {
-		raw, e := enc(encKey{'s', se.ID, se.Version}, se)
+		raw, e := enc(encKey{'s', se.ID}, se)
 		if e != nil {
-			m.encodeMu.Unlock()
 			return e
 		}
 		raws = append(raws, raw)
@@ -463,9 +465,8 @@ func (m *Memory) Save() error {
 	writeArray("sessions", raws)
 	raws = raws[:0]
 	for _, t := range tasks {
-		raw, e := enc(encKey{'t', t.ID, t.Version}, t)
+		raw, e := enc(encKey{'t', t.ID}, t)
 		if e != nil {
-			m.encodeMu.Unlock()
 			return e
 		}
 		raws = append(raws, raw)
@@ -473,9 +474,8 @@ func (m *Memory) Save() error {
 	writeArray("tasks", raws)
 	raws = raws[:0]
 	for _, e := range events {
-		raw, e2 := enc(encKey{'e', e.ID, e.Seq}, e)
+		raw, e2 := enc(encKey{'e', e.ID}, e)
 		if e2 != nil {
-			m.encodeMu.Unlock()
 			return e2
 		}
 		raws = append(raws, raw)
@@ -484,15 +484,13 @@ func (m *Memory) Save() error {
 	buf.WriteString(`,"event_seq":`)
 	seqJSON, err := json.Marshal(eventSeq)
 	if err != nil {
-		m.encodeMu.Unlock()
 		return err
 	}
 	buf.Write(seqJSON)
 	raws = raws[:0]
 	for _, a := range artifacts {
-		raw, e := json.Marshal(a)
+		raw, e := enc(encKey{'f', a.ID}, a)
 		if e != nil {
-			m.encodeMu.Unlock()
 			return e
 		}
 		raws = append(raws, raw)
@@ -500,9 +498,8 @@ func (m *Memory) Save() error {
 	writeArray("artifacts", raws)
 	raws = raws[:0]
 	for _, c := range checkpoints {
-		raw, e := json.Marshal(c)
+		raw, e := enc(encKey{'c', c.ID}, c)
 		if e != nil {
-			m.encodeMu.Unlock()
 			return e
 		}
 		raws = append(raws, raw)
@@ -511,9 +508,8 @@ func (m *Memory) Save() error {
 	if len(runs) > 0 {
 		raws = raws[:0]
 		for _, r := range runs {
-			raw, e := enc(encKey{'w', r.ID, r.Version}, r)
+			raw, e := enc(encKey{'w', r.ID}, r)
 			if e != nil {
-				m.encodeMu.Unlock()
 				return e
 			}
 			raws = append(raws, raw)
@@ -525,7 +521,6 @@ func (m *Memory) Save() error {
 		for _, s := range schedules {
 			raw, e := json.Marshal(s)
 			if e != nil {
-				m.encodeMu.Unlock()
 				return e
 			}
 			raws = append(raws, raw)
@@ -536,8 +531,8 @@ func (m *Memory) Save() error {
 	data := buf.Bytes()
 	m.encBuf = data
 	m.encodeCache = next
+	clear(cache) // lets go of the records replaced or deleted since
 	m.encodeSpare = cache
-	m.encodeMu.Unlock()
 	if err := writeFileAtomic(m.path, data); err != nil {
 		return err
 	}

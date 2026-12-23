@@ -18,10 +18,11 @@ The list routes share one query grammar. Unknown parameters are ignored
 - `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
   larger value is refused rather than silently truncated.
 - `after_seq` and `wait` are non-negative integers.
-- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
-  `on_host` are `true` or `false` only.
+- `alive`, `named`, `slim`, `count`, `roots`, `resumable`, `exact_dir`,
+  `latest_per_session`, `auto` and `on_host` are `true` or `false` only.
 - `order` is `asc` (the default) or `desc`.
-- `project_dir` matches the folder itself or anything below it.
+- `project_dir` matches the folder itself or anything below it; for tasks,
+  `exact_dir=true` keeps the folder itself only.
 - `label=k=v` may be repeated; a later value for the same key wins.
 
 Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
@@ -200,7 +201,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
@@ -212,7 +213,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -248,7 +249,7 @@ replaced by `[API key]`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&exact_dir=&roots=&resumable=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `exact_dir=true` leaves out the folders below; `roots=true` keeps top-level tasks only; `resumable=true` keeps what `onlybash --resume` lists: top-level tasks that belong to a session and were not run with `no_session_persistence`; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
@@ -578,6 +579,15 @@ or Claude Code's name (`default` is `manual`). Empty is the settings'
 | `dontAsk` | refused | refused unless read-only | refused |
 | `bypassPermissions` | run | run | run |
 
+An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
+about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
+rules allow, and refused in `plan` and `dontAsk` ([which commands](configuration.md#dangerous-removals)).
+The question has `action: "critical_removal"`, as has its approval in a task with
+a queue, and the options `Yes, this once` and `No, …`; only the exact first label
+approves. A task with metadata `unattended: "true"` (set by `--bg` and on background
+subagents) is refused instead; `skip_critical_rm: "true"` turns the question off in
+bypass mode.
+
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
@@ -739,8 +749,9 @@ the output limit; the call did not run". Whole calls in the same reply run.
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
-progress lines collapsed, sent at most every 250 ms and only when there is
-new output. Clients draw it under the running row; the result is unchanged.
+progress lines collapsed, sent at most every 250 ms and once more when the
+command ends if there is output not sent yet, before its `tool.end`. A command
+without new visible output sends none. Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
@@ -1004,6 +1015,21 @@ daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
 A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
 (`deleted` once it is removed).
+
+A terminal that names itself and the session it shows
+(`?terminal=<any id>&viewing=<session_id>`) is told how many **other**
+terminals show that session, at once and whenever it changes (`others` is
+absent for none):
+
+```
+data: {"type":"session.viewers","session_id":"ses_...","others":1,"at":"..."}
+```
+
+A terminal counts while its stream is open. Its other requests carry the same
+id in the header `X-OnlyBash-Terminal`; one that made none for 75 s (a
+connection that died unnoticed) stops counting within 15 s more, until it is
+heard of again. The count is per server process: several servers on one
+PostgreSQL store do not know each other's terminals.
 
 Notices are hints: clients still fetch the task/session/subagent state they
 need. Slow consumers may miss a notice and should keep a slow
