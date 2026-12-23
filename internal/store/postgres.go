@@ -32,6 +32,9 @@ var _ Store = (*Postgres)(nil)
 // And the optional batched event path (PRD-030).
 var _ EventBatchStore = (*Postgres)(nil)
 
+// Several servers may share the database.
+var _ TaskLeaseStore = (*Postgres)(nil)
+
 // schema is the idempotent DDL applied on open. It is intentionally portable to
 // plain PostgreSQL without extensions.
 const schema = `
@@ -90,6 +93,8 @@ CREATE INDEX IF NOT EXISTS tasks_created_idx ON tasks (created_at, id);
 CREATE INDEX IF NOT EXISTS sessions_created_idx ON sessions (created_at, id);
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS project_dir text GENERATED ALWAYS AS (data->'metadata'->>'project_dir') STORED;
 CREATE INDEX IF NOT EXISTS tasks_project_dir_idx ON tasks (project_dir text_pattern_ops);
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS lease_owner text;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS lease_expiry timestamptz;
 -- The newest task of each session, read from the index alone (the agents hub).
 -- It replaces tasks_session_created_idx, which has the same key.
 CREATE INDEX IF NOT EXISTS tasks_session_latest_idx ON tasks (session_id, created_at, id) INCLUDE (parent_task_id, project_dir);
@@ -750,6 +755,40 @@ func (p *Postgres) CompareAndSwapTask(ctx context.Context, t *core.Task, expecte
 	}
 	if rowsAffected(tag) == 0 {
 		return p.missingOrConflict(ctx, "tasks", t.ID)
+	}
+	return nil
+}
+
+// ClaimTask implements TaskLeaseStore. The lease is kept beside the record,
+// outside its version, so renewing it never conflicts with a state change. The
+// database's clock times it: the servers' own may differ.
+func (p *Postgres) ClaimTask(ctx context.Context, id, owner string, ttl time.Duration) error {
+	return p.leaseTask(ctx, id, owner, ttl, `(lease_expiry IS NULL OR lease_expiry <= now())`)
+}
+
+// RenewTask implements TaskLeaseStore. A lapsed lease nobody took is renewed.
+func (p *Postgres) RenewTask(ctx context.Context, id, owner string, ttl time.Duration) error {
+	return p.leaseTask(ctx, id, owner, ttl, `lease_owner = $2`)
+}
+
+// ReleaseTask implements TaskLeaseStore.
+func (p *Postgres) ReleaseTask(ctx context.Context, id, owner string) error {
+	if _, err := p.db.ExecContext(ctx,
+		`UPDATE tasks SET lease_owner=NULL, lease_expiry=NULL WHERE id=$1 AND lease_owner=$2`, id, owner); err != nil {
+		return fmt.Errorf("release task: %w", err)
+	}
+	return nil
+}
+
+func (p *Postgres) leaseTask(ctx context.Context, id, owner string, ttl time.Duration, where string) error {
+	tag, err := p.db.ExecContext(ctx,
+		`UPDATE tasks SET lease_owner=$2::text, lease_expiry=now() + $3::bigint * interval '1 microsecond'
+		 WHERE id=$1 AND `+where, id, owner, ttl.Microseconds())
+	if err != nil {
+		return fmt.Errorf("lease task: %w", err)
+	}
+	if rowsAffected(tag) == 0 {
+		return p.missingOrConflict(ctx, "tasks", id)
 	}
 	return nil
 }
