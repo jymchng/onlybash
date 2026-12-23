@@ -15,6 +15,8 @@ import (
 
 var assignment = lazyregexp.New(`^([A-Za-z_][A-Za-z0-9_]*\+?)=(.*)$`)
 
+var variableName = lazyregexp.New(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 // plainValue is a value every shell reads as itself.
 var plainValue = lazyregexp.New(`^[A-Za-z0-9_.,:/@%+-]*$`)
 
@@ -49,7 +51,7 @@ func safeAssignment(name, value string) bool {
 // change what it runs from the words of the command. Safe ones are left out.
 // clear is false when a value has quotes that may hold the next words too.
 func splitAssignments(seg string) (unsafe, words []string, clear bool) {
-	words, clear = strings.Fields(seg), true
+	words, clear = shellFields(seg), true
 	for len(words) > 0 {
 		m := assignment.FindStringSubmatch(words[0])
 		if m == nil {
@@ -77,7 +79,7 @@ func programWords(seg, root string) []string {
 
 // definesFunction reports "name () …", after which name is that function.
 func definesFunction(seg string) bool {
-	f := strings.Fields(strings.ReplaceAll(seg, "\\\n", ""))
+	f := shellFields(strings.ReplaceAll(seg, "\\\n", ""))
 	return len(f) > 0 && strings.Contains(f[0], "(") || len(f) > 1 && strings.HasPrefix(f[1], "(")
 }
 
@@ -161,6 +163,28 @@ func inFolder(file, folder string) bool {
 	return false
 }
 
+// shellFields splits at the blanks a shell splits at. To strings.Fields a
+// no-break space is one too, and to the shell it is a part of a name.
+func shellFields(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' })
+}
+
+// changesVariable reports a ${…} that is more than a name. Bash can set a
+// variable there and run what is in one: ${X:=…}, ${X@P}.
+func changesVariable(s string) bool {
+	for {
+		_, rest, ok := strings.Cut(s, "${")
+		if !ok {
+			return false
+		}
+		name, after, ok := strings.Cut(rest, "}")
+		if !ok || !variableName.MatchString(name) {
+			return true
+		}
+		s = after
+	}
+}
+
 // setsByName reports a printf that may set a variable (bash's -v), or a
 // redirection that does ({name}>file). Either could be PATH.
 func setsByName(f []string) bool {
@@ -190,7 +214,7 @@ var (
 func changesLookup(parts []commandPart) bool {
 	for _, p := range parts {
 		s := appendsPath.ReplaceAllString(p.text, "")
-		if f := strings.Fields(s); definesFunction(p.text) || lookupWords.MatchString(s) || len(f) > 0 && setsByName(f) {
+		if f := shellFields(s); definesFunction(p.text) || lookupWords.MatchString(s) || len(f) > 0 && setsByName(f) {
 			return true
 		}
 	}

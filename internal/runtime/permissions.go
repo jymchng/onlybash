@@ -512,18 +512,9 @@ var readOnlyPrograms = map[string]bool{
 	"uptime": true, "hostname": true, "awk": true, "sed": true, "find": true, "fd": true, "git": true, "go": true,
 }
 
-var readOnlyGit = map[string]bool{
-	"status": true, "log": true, "diff": true, "show": true, "rev-parse": true, "ls-files": true, "blame": true,
-	"grep": true, "describe": true, "shortlog": true, "reflog": true, "ls-tree": true, "cat-file": true,
-	"remote": true, "branch": true, "tag": true, "config": true, "worktree": true,
-}
-
-var readOnlyGo = map[string]bool{"doc": true, "list": true, "version": true, "env": true, "vet": true}
-
 // readOnlyCommand reports whether a command only reads: every part runs a
 // known read-only program from outside the project (root), nothing is
-// redirected into a file, and no part uses a writing flag (sed -i,
-// find -delete, git branch -D …).
+// redirected into a file, and no argument makes it do more (command_options.go).
 func readOnlyCommand(cmd, root string) bool {
 	segs := commandSegments(cmd)
 	if len(segs) == 0 {
@@ -538,7 +529,7 @@ func readOnlyCommand(cmd, root string) bool {
 }
 
 func readOnlySegment(seg, root string) bool {
-	if strings.ContainsAny(seg, "`") || strings.Contains(seg, "$(") {
+	if hasSubstitution(seg) || changesVariable(seg) {
 		return false
 	}
 	if redirectsToFile(seg) {
@@ -551,40 +542,9 @@ func readOnlySegment(seg, root string) bool {
 	if len(f) == 0 || !readOnlyPrograms[f[0]] || setsByName(f) {
 		return false
 	}
-	args := strings.Join(f[1:], " ")
-	switch f[0] {
-	case "sed":
-		return !strings.Contains(" "+args, " -i") && !strings.Contains(args, "--in-place")
-	case "find", "fd":
-		for _, bad := range []string{"-delete", "-exec", "-execdir", "-ok", "-fprint", "-fls", "-x ", "--exec"} {
-			if strings.Contains(args+" ", bad) {
-				return false
-			}
-		}
-	case "awk":
-		return !strings.Contains(args, "system(") && !strings.Contains(args, "print >") && !strings.Contains(args, "printf >")
-	case "env":
-		return len(f) == 1 // env CMD runs CMD
-	case "git":
-		if len(f) < 2 || !readOnlyGit[f[1]] {
-			return false
-		}
-		switch f[1] {
-		case "branch", "tag", "remote", "worktree":
-			for _, a := range f[2:] { // listing only
-				switch a {
-				case "-v", "-vv", "-a", "-r", "--list", "-l", "--show-current", "list", "--all":
-				default:
-					return false
-				}
-			}
-		case "config":
-			return strings.Contains(args, "--get") || strings.Contains(args, "--list") || args == "-l"
-		}
-	case "go":
-		return len(f) > 1 && readOnlyGo[f[1]]
-	}
-	return true
+	args, ok := readArguments(seg)
+	before := len(shellFields(seg)) - len(f) // variables
+	return ok && len(args) > before && readOnlyArguments(f[0], args[before+1:])
 }
 
 // redirectsToFile reports a > or >> into anything but /dev/null or a
