@@ -8,7 +8,9 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
@@ -35,15 +37,32 @@ func earlierRow(st *styles, n int) string {
 // EarlierWindow is how many earlier entries one scroll near the top loads.
 const EarlierWindow = 200
 
-// earlierState is a tail-first resume's entries: those drawn (oldest
-// first) and how many come before them, still on the server.
+// earlierState is a tail-first resume's entries: those drawn and how many
+// come before them, still on the server. Each load is a history entry of its
+// own, in a place kept empty for it, so a load draws only what it brought
+// and the history after it does not move (card #215).
 type earlierState struct {
-	left    int
-	entries []map[string]any
-	busy    bool
+	left  int
+	row   string         // the history's "earlier messages" row
+	parts []*earlierPart // from the newest to the oldest
+	// results are the drawn tool results by call id.
+	results map[string]map[string]any
+	// width and styles are what the parts were drawn with.
+	width  int
+	styles *styles
+	busy   bool
 	// search is set while a ctrl+f search waits for the rest to load.
 	search bool
 }
+
+// earlierPart is one load: its entries and where the history holds them.
+type earlierPart struct {
+	transcriptPart
+	at int
+}
+
+// earlierPlaces is how many loads bring left entries.
+func earlierPlaces(left int) int { return (left + EarlierWindow - 1) / EarlierWindow }
 
 // earlierLoadedMsg carries one window of earlier entries (or, from an
 // older server, the whole transcript: full).
@@ -55,12 +74,19 @@ type earlierLoadedMsg struct {
 	err     error
 }
 
-// startEarlier records the drawn tail of a resume with earlier entries.
+// startEarlier records the tail of a resume, drawn right after the
+// "earlier messages" row, and keeps the places for what comes before it.
 func (m *model) startEarlier(entries []map[string]any, earlier int) {
 	m.earlier = nil
-	if earlier > 0 && m.earlierAt > 0 {
-		m.earlier = &earlierState{left: earlier, entries: entries}
+	at := m.earlierAt
+	if earlier <= 0 || at <= 0 || at+1 >= len(m.history) {
+		return
 	}
+	places := earlierPlaces(earlier)
+	m.history = slices.Insert(m.history, at+1, make([]string, places)...)
+	e := &earlierState{left: earlier, row: m.history[at], results: map[string]map[string]any{}, width: m.contentWidth(), styles: m.styles}
+	e.parts = []*earlierPart{{transcriptPart{entries: entries}, at + 1 + places}}
+	m.earlier = e
 }
 
 // loadEarlier fetches the window before the drawn entries; all of them
@@ -105,7 +131,12 @@ func (m model) maybeLoadEarlier() tea.Cmd {
 // bottom, so the lines in view stay in view.
 func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 	at, e := m.earlierAt, m.earlier
-	if at == 0 || e == nil || msg.session != m.sessionID || at+1 >= len(m.history) {
+	if at == 0 || e == nil || msg.session != m.sessionID {
+		return nil
+	}
+	tail := e.parts[0]
+	if tail.at >= len(m.history) || m.history[at] != e.row {
+		m.earlierAt, m.earlier = 0, nil // the conversation was cleared
 		return nil
 	}
 	e.busy = false
@@ -114,19 +145,44 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 		m.history[at] = m.styles.dim.Render("  … earlier messages could not be loaded") + "\n\n"
 		return m.resumeSearch(e)
 	}
+	anchor := -1
+	first := e.parts[len(e.parts)-1].at
+	redraw := e.width != m.contentWidth() || e.styles != m.styles
+	if redraw {
+		anchor = m.anchor(first)
+		e.width, e.styles = m.contentWidth(), m.styles
+	}
 	if msg.full {
-		e.entries, e.left = msg.entries, 0
+		clear(m.history[at+1 : tail.at])
+		e.left, e.parts, e.results = 0, []*earlierPart{{transcriptPart{entries: msg.entries}, tail.at}}, map[string]map[string]any{}
+		e.parts[0].addResults(e.results)
+		m.history[tail.at] = e.parts[0].render(m.opts, e.results, e.width)
 	} else {
-		e.entries = append(append(make([]map[string]any, 0, len(msg.entries)+len(e.entries)), msg.entries...), e.entries...)
+		if tail.calls == nil { // drawn by who opened the conversation
+			tail.addResults(e.results)
+			tail.render(m.opts, e.results, e.width)
+		}
+		p := &earlierPart{transcriptPart{entries: msg.entries}, at + earlierPlaces(e.left)}
+		p.addResults(e.results)
+		m.history[p.at] = p.render(m.opts, e.results, e.width)
+		for _, q := range e.parts {
+			if q.follow(p.calls, e.results) || redraw {
+				m.history[q.at] = q.render(m.opts, e.results, e.width)
+			}
+		}
+		e.parts = append(e.parts, p)
 		e.left = msg.offset
 	}
 	if e.left == 0 {
 		m.history[at] = ""
 		m.earlierAt, m.earlier = 0, nil
 	} else {
-		m.history[at] = earlierRow(m.styles, e.left)
+		e.row = earlierRow(m.styles, e.left)
+		m.history[at] = e.row
 	}
-	m.history[at+1] = renderTranscriptEntries(m.opts, m.styles, e.entries, m.contentWidth())
+	if anchor >= 0 && !msg.full {
+		m.scrollToAnchor(first, anchor)
+	}
 	if m.earlier == nil {
 		return m.resumeSearch(e)
 	}
@@ -134,6 +190,49 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 		return m.loadEarlier(true)
 	}
 	return m.maybeLoadEarlier()
+}
+
+// anchor says where the top of a scrolled-up view is, as the characters
+// between it and history entry at: they stay when a new width moves the line
+// breaks. It is -1 when there is nothing to keep in place.
+func (m *model) anchor(at int) int {
+	if m.scroll == 0 || m.viewKey != "" {
+		return -1
+	}
+	lines, ok := m.conversationLines()
+	if !ok {
+		return -1
+	}
+	n := 0
+	for i := m.rc.flatStart[at]; i < len(lines)-m.scroll-m.viewportHeight(); i++ {
+		n += inkOf(lines[i])
+	}
+	return n
+}
+
+// scrollToAnchor scrolls to what anchor found.
+func (m *model) scrollToAnchor(at, n int) {
+	lines, ok := m.conversationLines()
+	if !ok {
+		return
+	}
+	top := m.rc.flatStart[at]
+	for top < len(lines) && n > 0 {
+		n -= inkOf(lines[top])
+		top++
+	}
+	m.scroll = max(1, min(len(lines)-m.viewportHeight()-top, m.maxScroll()))
+}
+
+// inkOf counts a line's characters that are not spaces.
+func inkOf(line string) int {
+	n := 0
+	for _, r := range stripANSI(line) {
+		if !unicode.IsSpace(r) {
+			n++
+		}
+	}
+	return n
 }
 
 // resumeSearch reruns the ctrl+f search that waited for the rest, if it
