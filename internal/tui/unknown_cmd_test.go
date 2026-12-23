@@ -194,7 +194,7 @@ func TestCommandNamesAgree(t *testing.T) {
 	}
 	var cases []string
 	ast.Inspect(file, func(n ast.Node) bool {
-		if fn, ok := n.(*ast.FuncDecl); ok && fn.Name.Name != "execCommandArgs" {
+		if fn, ok := n.(*ast.FuncDecl); ok && fn.Name.Name != "runCommand" {
 			return false
 		}
 		if c, ok := n.(*ast.CaseClause); ok {
@@ -207,7 +207,7 @@ func TestCommandNamesAgree(t *testing.T) {
 		}
 		return true
 	})
-	compareNames(t, "slashCommands", names, "execCommandArgs", cases)
+	compareNames(t, "slashCommands", names, "runCommand", cases)
 
 	raw, err := os.ReadFile("../../docs/reference.md")
 	if err != nil {

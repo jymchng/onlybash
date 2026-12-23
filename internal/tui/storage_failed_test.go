@@ -22,7 +22,7 @@ func TestStorageFailedWrapsInANarrowWindow(t *testing.T) {
 	m := newModel(Options{})
 	m.width, m.height = 60, 30
 	mm, _ := m.handleEvent(&core.Event{Type: "storage.failed", Data: map[string]any{"reason": "the disk is full", "remedy": "free some space"}})
-	text := stripANSI(mm.(model).history[len(mm.(model).history)-1])
+	text := stripANSI(layoutText(mm.(model).history[len(mm.(model).history)-1], 60))
 	for _, l := range strings.Split(text, "\n") {
 		if w := ansi.StringWidth(l); w > 60 {
 			t.Errorf("%d columns: %q", w, l)

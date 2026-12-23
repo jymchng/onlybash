@@ -51,12 +51,12 @@ func TestShellResultBlock(t *testing.T) {
 	m = mm.(model)
 	// Back to back, the two calls fold into one row naming them and the
 	// latest call; ctrl+o shows each with its output.
-	folded := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
+	folded := layoutText(m.expandToolGroups(strings.Join(m.history[1:], "")), m.contentWidth())
 	if !strings.Contains(folded, "● Listed 2 directories · 1 failed (ctrl+o to expand)\n  ⎿  Bash(ls /nope)\n") || strings.Contains(folded, "maxdepth") {
 		t.Fatalf("folded:\n%s", folded)
 	}
 	m = update(t, m, keyMsg("ctrl+o"))
-	out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
+	out := layoutText(m.expandToolGroups(strings.Join(m.history[1:], "")), m.contentWidth())
 	for _, want := range []string{
 		"● Bash(pwd && find . -maxdepth 2", "…)\n",
 		"  ⎿  1\n     2\n     3\n     … +9 lines\n",

@@ -37,7 +37,7 @@ func TestResumeDrawsAtTheTerminalsWidth(t *testing.T) {
 		entries := []map[string]any{{"role": "assistant", "content": strings.Repeat("word ", 100)}}
 		m := newModel(Options{Out: tty, History: entries})
 		longest := 0
-		for _, l := range strings.Split(stripANSI(strings.Join(m.history[1:], "")), "\n") {
+		for _, l := range strings.Split(stripANSI(layoutText(strings.Join(m.history[1:], ""), m.contentWidth())), "\n") {
 			longest = max(longest, len(strings.TrimSpace(l)))
 		}
 		if longest > int(width) || longest < int(width)-12 {

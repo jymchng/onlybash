@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -342,6 +343,8 @@ func TestVimQuestionOther(t *testing.T) {
 		if m.question == nil {
 			t.Fatal("no question")
 		}
+		m.settleQuestion()
+		m.question.pauseEnds = time.Time{} // the 0.7 s in which only esc counts are over (card #276)
 		return vimType(t, m, "<down><down>")
 	}
 	m := vimType(t, ask(), "good idea<esc>")

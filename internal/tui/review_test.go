@@ -42,6 +42,7 @@ func TestBundledSkillsInMenuNotInPanel(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height = 100, 40
 	list := skills.WithBundled([]skills.Skill{{Name: "hello", Scope: skills.ScopeUser, UserInvocable: true}}, nil)
+	m.skillsPanel = &skillsSheet{loading: true}
 	m.applySkills(skillsLoadedMsg{list: &client.SkillList{Skills: list}, show: true})
 	if len(m.skillCmds) != 4 {
 		t.Errorf("menu: %+v", m.skillCmds)
