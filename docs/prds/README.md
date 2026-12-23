@@ -393,7 +393,7 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
 | 071 interactive terminals (part 1: prompt line; part 2: tool, not recommended yet) | — | ⏳ | — | — | — | — |
-| 070 folder trust | — | 🔍 | card #120 | named in the PRD | ✅ | — |
+| 070 folder trust | — | 🔍 | cards #120, #146 | named in the PRD | ✅ | — |
 | 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
 | 073 images the model can see | — | 🔍 | card #142, card #162 | named in the PRD | ✅ | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: store benchmarks and budgets (workloads of evidence/158).
@@ -112,17 +112,10 @@ func BenchmarkMemorySave(b *testing.B) {
 	}
 }
 
-func timePer(runs int, f func()) time.Duration {
-	start := time.Now()
-	for i := 0; i < runs; i++ {
-		f()
-	}
-	return time.Since(start) / time.Duration(runs)
-}
-
 // TestPerformanceBudgetStore guards PRD-003: a windowed ListEvents over
 // 100k events uses the task index (was a ~25 ms scan) and an autosave after
-// one event does not re-encode 10k events.
+// one event does not re-encode 10k events. It counts allocations and compares
+// with work timed beside it: how fast the machine is does not matter.
 func TestPerformanceBudgetStore(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
@@ -130,9 +123,17 @@ func TestPerformanceBudgetStore(t *testing.T) {
 	ctx := context.Background()
 	m := NewMemory()
 	seedEvents(t, m, 100_000)
-	if per := timePer(200, func() { _, _ = m.ListEvents(ctx, "tsk_bench", 100_000-10, 0) }); per > 100*time.Microsecond*raceSlowdown {
-		t.Errorf("ListEvents(100k, window 10): %v/op, budget %v", per, 100*time.Microsecond*raceSlowdown)
+	list := func() { _, _ = m.ListEvents(ctx, "tsk_bench", 100_000-10, 0) }
+	window := m.eventsByTask["tsk_bench"][100_000-10:]
+	copies := func() { // the least a caller can be given
+		for _, e := range window {
+			_ = cloneEvent(e)
+		}
 	}
+	if got, least := testing.AllocsPerRun(200, list), testing.AllocsPerRun(200, copies); got > 3*least {
+		t.Errorf("ListEvents(100k, window 10): %.0f allocs/op, budget 3 times the %.0f of copying the window", got, least)
+	}
+	steadytest.Ratio(t, "ListEvents(100k, window 10) against copying the window", 3, list, copies)
 
 	f, err := OpenMemoryFile(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {
@@ -143,12 +144,12 @@ func TestPerformanceBudgetStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := 0
-	per := timePer(10, func() {
+	allocs := testing.AllocsPerRun(20, func() {
 		i++
 		_ = f.AppendEvent(ctx, &core.Event{ID: fmt.Sprintf("evt_t%d", i), TaskID: "tsk_bench", Type: "tool.start", At: core.Now()})
 		_ = f.Save()
 	})
-	if per > 100*time.Millisecond*raceSlowdown {
-		t.Errorf("Memory.Save (10k events, one new): %v/op, budget %v", per, 100*time.Millisecond*raceSlowdown)
+	if allocs > 80 { // 34 to 40 measured; encoding every event takes 40,000
+		t.Errorf("Memory.Save (10k events, one new): %.0f allocs/op, budget 80", allocs)
 	}
 }
