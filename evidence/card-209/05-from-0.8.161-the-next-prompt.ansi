@@ -1,0 +1,29 @@
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.161[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-209/a1/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: sleep 25; echo it finished > result.txt; echo it finished [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 25; echo it finished > result.txt; echo it finished)[39m
+  [38;5;241m⎿ [39m [38;5;203mError: command interrupted: context canceled[39m
+
+[38;5;214m■ cancelled[39m
+
+[38;5;205m[48;5;236m❯ [39mare you there [49m
+
+[38;5;203m✗ Post "http://127.0.0.1:34591/v1/agents/agt_my07fd7vbcb7cbebb9cb6c6a/tasks": dial tcp[39m
+[38;5;203m  127.0.0.1:34591: connect: connection refused[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [91m⏵⏵ bypass permissions on[38;5;241m (shift+tab to cycle) · ← for agents[39m

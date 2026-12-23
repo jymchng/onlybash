@@ -1,0 +1,29 @@
+
+❯ hello
+
+● Hello from the stand-in. You said: hello
+
+❯ run: sleep 25; echo it finished > result.txt; echo it fini
+
+● Bash(sleep 25; echo it finished > result.txt; echo it fini
+  ⎿  it finished
+
+● The command said:
+  {"duration_ms":25087,"exit_code":0,"ok":true,"output_trunc
+  finished\n","timed_out":false}
+
+❯ are you there
+
+● Hello from the stand-in. You said: are you there
+
+❯ and now
+
+Thought for 0s
+
+● Hello from the stand-in. You said: and now
+
+✻ Brewed for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents

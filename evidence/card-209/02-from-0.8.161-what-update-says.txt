@@ -1,0 +1,6 @@
+$ onlybash update
+Downloading onlybash_0.8.209_linux_amd64.tar.gz…
+✓ updated 0.8.161 → v0.8.209 (/data/workspace/wt/tmp-209/a1/bin/onlybash)
+onlybash: restart the daemon with `onlybash restart`: daemon (pid 545764) did not exit
+$
+

@@ -1,0 +1,6 @@
+$ onlybash update
+Downloading onlybash_0.8.210_linux_amd64.tar.gz…
+✓ updated 0.8.209 → v0.8.210 (/data/workspace/wt/tmp-209/a2/bin/onlybash)
+The daemon stays on 0.8.209 while 1 task and 0 background shells run, and switches to v0.8.210 after
+wards. `onlybash restart` switches now and stops them.
+$
