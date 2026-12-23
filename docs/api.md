@@ -467,7 +467,9 @@ reads it with `shell_output` (`shell_id`, optional `block` + `timeout_seconds`
 to wait for the end) and stops it with `kill_shell`. A foreground command can
 be moved to the background while the turn waits on it. When a background shell
 ends, the session's next turn starts with a `<task-notification>` naming it.
-Shells live in the server, per session, and stop when it does.
+Shells live in the server, per session, and stop when it does. A foreground
+command is listed only while it runs: when it ends, its result is in the turn
+and the server drops its log.
 
 | Method | Path | Description |
 | --- | --- | --- |
