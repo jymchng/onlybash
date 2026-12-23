@@ -66,7 +66,11 @@ saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.
 `/context` draws the context in use against the autocompact threshold, by
 category (estimated from sizes, scaled to the provider's total).
-`/effort [level]` sets the reasoning effort of the next turns (`--effort`),
+`/effort LEVEL` sets the reasoning effort of the next turns and saves it for the
+model in use, so new sessions start with it. `/effort LEVEL --session` and
+`/effort max` are for this session only, `/effort auto` removes the saved level,
+and `/effort` says the level and where it comes from
+([the order](configuration.md#reasoning-effort)).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
 clipboard tool and OSC 52.
@@ -507,7 +511,7 @@ Commands manage the active session, client settings or local project files:
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
-| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
+| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens. Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |

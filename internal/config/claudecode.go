@@ -37,7 +37,7 @@ func init() {
 	disableAutoMode disableBrowserExternalNavigation disableBundledSkills disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
-	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
+	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode
 	emojiCompletionEnabled enableArtifact enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext fallbackModel fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
@@ -45,7 +45,7 @@ func init() {
 	gatewayInternalNetworks gcpAuthRefresh httpHookAllowedEnvVars idleCompaction includeCoAuthoredBy
 	includeGitInstructions inputNeededNotifEnabled isolatePeerMachines keybindingFlavor language
 	leftArrowOpensAgents managedMcpServers managedSourcesBehavior maxEffortLevel maxProseWidth minimumVersion
-	modelOverrides modelPicker modelSettings otelHeadersHelper outputStyle parentSettingsBehavior
+	modelOverrides modelPicker otelHeadersHelper outputStyle parentSettingsBehavior
 	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled preferredNotifChannel prefersReducedMotion prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
@@ -118,6 +118,14 @@ func decodeKnown(data []byte, s *Settings) error {
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
+	for name, m := range s.ModelSettings {
+		if m.MaxEffortLevel != "" {
+			ignored = append(ignored, "modelSettings."+name+".maxEffortLevel")
+		}
+		if m.AutoCompactWindow != nil {
+			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
+		}
+	}
 	sort.Strings(ignored)
 	s.Ignored = ignored
 	return nil

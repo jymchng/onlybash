@@ -1180,6 +1180,9 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 	if h.Directory != "" {
 		o.Workspace = h.Directory
 	}
+	if h.Model != "" {
+		o.Model = h.Model
+	}
 	execution, meta := o.turnExecution(), taskMetadata(o)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

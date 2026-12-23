@@ -79,21 +79,15 @@ func (s ReplayStyle) Wire() Wire {
 // ReasoningConfig is a provider's "reasoning" setting.
 type ReasoningConfig struct {
 	Replay ReplayStyle
-	// Efforts are the levels sent unchanged; others go through OpenAIEffort.
+	// Efforts are the levels sent unchanged; others fall to the nearest
+	// below that is low, medium, high or listed.
 	Efforts []string
 	// Off is merged into the body to turn thinking off for one request.
 	Off map[string]any
 }
 
 // effort is the level to send for a requested one.
-func (c ReasoningConfig) effort(e string) string {
-	for _, ok := range c.Efforts {
-		if e == ok {
-			return e
-		}
-	}
-	return OpenAIEffort(e)
-}
+func (c ReasoningConfig) effort(e string) string { return TakenEffort(WireOpenAI, c.Efforts, "", e) }
 
 // contentReasoning is m's reasoning_content for provider, any model of it.
 func contentReasoning(m Message, provider string) (string, bool) {

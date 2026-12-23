@@ -586,6 +586,11 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	if e.Directory != "" {
 		o.Workspace = e.Directory
 	}
+	if m.findEntry(e.TaskID) >= 0 && !e.HubSession {
+		o.SavedEffort = nil // a subagent: its own level or the session's, not a saved one
+	} else if e.Model != "" {
+		o.Model = e.Model
+	}
 	c, meta := o.Client, taskMetadata(o)
 	if c == nil || e.AgentID == "" {
 		return nil

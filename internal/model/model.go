@@ -76,21 +76,9 @@ type Request struct {
 	// Cache controls prompt caching for this request (see PromptCache).
 	Cache PromptCache
 	// Effort is the reasoning effort: low, medium, high, xhigh or max; ""
-	// leaves the provider's default. Providers with fewer levels send the
-	// nearest (OpenAIEffort), unless their settings list the level.
+	// leaves the provider's default. A model with fewer levels gets the
+	// nearest below (TakenEffort).
 	Effort string
-}
-
-// OpenAIEffort maps an effort level onto the OpenAI and Responses API
-// levels (low, medium, high): xhigh and max become high.
-func OpenAIEffort(e string) string {
-	switch e {
-	case "low", "medium", "high":
-		return e
-	case "xhigh", "max":
-		return "high"
-	}
-	return ""
 }
 
 // Response is a completion response.

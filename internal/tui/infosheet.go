@@ -217,8 +217,10 @@ func (m model) statusTab() []string {
 	// The model the conversation on screen runs on: a viewed session keeps
 	// its own /model choice, which is not the launch default.
 	shownModel := o.Model
+	shownProvider := m.provider
 	if e := m.viewedEntry(); e != nil && e.Model != "" {
 		shownModel = e.Model
+		shownProvider = firstNonEmptyStr(e.Provider, shownProvider)
 	}
 	rows := [][2]string{
 		{"Version", versionLabel(o.Version)},
@@ -229,6 +231,7 @@ func (m model) statusTab() []string {
 		{"Control socket", m.controlSocketLabel(session)},
 		{"Agent", agentID},
 		{"Model", shownModel},
+		{"Effort", m.effortFor(shownProvider, shownModel).String()},
 		{"Mode", mode},
 		{"MCP servers", mcpSummary(m.mcpStatus)},
 		{"Skills", fmt.Sprintf("%d · /skills", len(m.skillList))},

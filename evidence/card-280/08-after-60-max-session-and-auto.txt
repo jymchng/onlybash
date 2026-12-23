@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-280/run/p…
+
+❯ /effort max
+  ⎿  Set effort level to max for this session only (max is
+     never saved): the hardest problems, when cost matters
+     least. In force now: max (chosen in this session),
+     which runs as high on this model.
+
+❯ /effort low --session
+  ⎿  Set effort level to low for this session only: quick
+     answers and simple edits; fewest tokens.
+
+❯ /effort auto
+  ⎿  Cleared the effort level of this session and the one
+     saved for standin-1. Effort level: auto (the provider's
+     default).
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

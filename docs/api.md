@@ -825,7 +825,8 @@ Task metadata `disable_skills: "true"` removes the `skill` tool
 (`--disable-slash-commands`).
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
-model call in the task.
+model call in the task. The server does not read `effortLevel` or
+`modelSettings`: the client that starts a conversation does, and sends the level.
 
 Task metadata `tools` limits the built-in tools offered: `none`, or tool
 names (Claude Code or OnlyBash names, comma or space separated). MCP tools,

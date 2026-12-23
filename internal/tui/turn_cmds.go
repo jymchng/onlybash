@@ -16,44 +16,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// effortLevels are the --effort levels, lowest first, with what each is for.
-var effortLevels = []struct{ name, about string }{
-	{"low", "quick answers and simple edits; fewest tokens"},
-	{"medium", "most everyday tasks"},
-	{"high", "careful work on harder problems"},
-	{"xhigh", "long, difficult coding and agent work"},
-	{"max", "the hardest problems, when cost matters least"},
-}
-
-// effortCommand runs /effort [level]: it sets the reasoning effort of the
-// next turns (as --effort does), or says the current one.
-func (m *model) effortCommand(args string) {
-	level := strings.ToLower(strings.TrimSpace(args))
-	command := strings.TrimSpace("/effort " + args)
-	var names []string
-	for _, l := range effortLevels {
-		names = append(names, l.name)
-		if l.name == level {
-			m.opts.Effort = level
-			m.sessionReply(command, fmt.Sprintf("Set effort level to %s for this session: %s", level, l.about), false)
-			return
-		}
-	}
-	switch level {
-	case "":
-		current := m.opts.Effort
-		if current == "" {
-			current = "the provider's default"
-		}
-		m.sessionReply(command, fmt.Sprintf("Effort level: %s. Usage: /effort %s", current, strings.Join(names, "|")), false)
-	case "auto", "default", "reset":
-		m.opts.Effort = ""
-		m.sessionReply(command, "Effort level reset to the provider's default.", false)
-	default:
-		m.sessionReply(command, fmt.Sprintf("Unknown effort level %q. Use one of: %s", level, strings.Join(names, ", ")), true)
-	}
-}
-
 // addDirCommand runs /add-dir <path>: the file tools may use the folder
 // from the next turn on (as --add-dir does).
 func (m *model) addDirCommand(args string) {

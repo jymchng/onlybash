@@ -51,7 +51,7 @@ your folders (`user`) or the project's (`project`).
 | `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse; `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
-| `effort` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `effort` | `low`, `medium`, `high`, `xhigh`, `max`; without it the provider's default, not the level saved with `/effort` |
 | `isolation` | `worktree` or `none`, when the call does not say |
 | `background`, `color` | accepted, no effect |
 | any other | accepted with a warning |

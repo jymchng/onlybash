@@ -22,6 +22,9 @@ const (
 	SkipMountedRm  = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
 )
 
+// EffortLevel is the reasoning effort that wins over every other choice.
+const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
+
 // Vars lists every variable OnlyBash reads, Claude Code's first.
 var Vars = []Var{
 	// Model providers and requests.
@@ -32,6 +35,7 @@ var Vars = []Var{
 	{"ANTHROPIC_BETAS", "ANTHROPIC_BETAS", "anthropic-beta header value for the anthropic provider"},
 	{"ANTHROPIC_MODEL", "ANTHROPIC_MODEL", "model for the anthropic provider (the default model when it is active)"},
 	{"ANTHROPIC_DEFAULT_MODEL", "ANTHROPIC_DEFAULT_MODEL", "same as ANTHROPIC_MODEL, which wins"},
+	{EffortLevel, "CLAUDE_CODE_EFFORT_LEVEL", "reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings"},
 	{"API_TIMEOUT_MS", "API_TIMEOUT_MS", "timeout of one model request in ms (default 300000)"},
 	{"ONLYBASH_MAX_RETRIES", "CLAUDE_CODE_MAX_RETRIES", "retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4)"},
 	{"ONLYBASH_DISABLE_GOAL_FLOW", "", "set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable)"},
@@ -220,8 +224,7 @@ var notApplicable = map[string]string{
 	"CLAUDE_BYTE_STREAM":                 "streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS)",
 	"API_FORCE_IDLE_TIMEOUT":             "streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS)",
 	"CLAUDE_CODE_CONNECT_TIMEOUT_MS":     "a no-op in Claude Code",
-	"CLAUDE_CODE_EFFORT_LEVEL":           "effort levels are Claude-specific",
-	"CLAUDE_CODE_ALWAYS_ENABLE_EFFORT":   "effort levels are Claude-specific",
+	"CLAUDE_CODE_ALWAYS_ENABLE_EFFORT":   "a model OnlyBash does not know gets the level as it is",
 	"CLAUDE_CODE_MAX_CONTEXT_TOKENS":     "the context bar measures against the auto-compact window (ONLYBASH_AUTO_COMPACT_WINDOW)",
 	"CLAUDE_CODE_MAX_WEB_SEARCHES":       "web searches are not capped per session",
 	"CLAUDE_CODE_WEB_SEARCH":             "web searches are not capped per session",
