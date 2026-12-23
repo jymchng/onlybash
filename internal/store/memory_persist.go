@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -82,6 +83,14 @@ const interruptedError = "the daemon stopped while this task ran (restart, updat
 // cannot continue in a new process) and their sessions stopped, so they can
 // be resumed. A damaged file is moved aside and an empty store returned.
 func OpenMemoryFile(path string) (*Memory, error) {
+	m, err := openMemoryFile(path)
+	if m != nil {
+		err = errors.Join(err, m.openSpending())
+	}
+	return m, err
+}
+
+func openMemoryFile(path string) (*Memory, error) {
 	m := NewMemory()
 	m.path = path
 	m.saved = m.fingerprintLocked() // nothing to save until something changes
@@ -111,7 +120,7 @@ func OpenMemoryFile(path string) (*Memory, error) {
 // record events are kept. Events already in the snapshot are migrated into
 // the logs once, de-duplicated by event id.
 func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*Memory, error) {
-	m, openErr := OpenMemoryFile(path)
+	m, openErr := openMemoryFile(path)
 	if m == nil {
 		m = NewMemory()
 		m.path = path
@@ -120,7 +129,7 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 	if err := m.hydrateSessionLogs(); err != nil {
 		return m, err
 	}
-	return m, openErr
+	return m, errors.Join(openErr, m.openSpending())
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs
@@ -188,6 +197,10 @@ func (m *Memory) hydrateSessionLogs() error {
 			m.streamBytes[e.TaskID] += eventLineLen(e)
 		}
 	}
+	// The commands ended with the process that ran them. This comes after
+	// their sequences were read.
+	m.events = slices.DeleteFunc(m.events, isOutputEvent)
+	m.rebuildIndexesLocked()
 	m.saved = "" // the snapshot no longer carries events: write it back
 	return nil
 }
@@ -307,8 +320,8 @@ func (m *Memory) Save() error {
 			continue // the per-session logs own the events
 		}
 		// A finished task's streamed text is in its result; the deltas
-		// only drew the live answer.
-		if core.EventIsStreamFrame(e) && terminal[e.TaskID] {
+		// only drew the live answer. Live output is in the transcript.
+		if (core.EventIsStreamFrame(e) || isOutputEvent(e)) && terminal[e.TaskID] {
 			continue
 		}
 		events = append(events, e)

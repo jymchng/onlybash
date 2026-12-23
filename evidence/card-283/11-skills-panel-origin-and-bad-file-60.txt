@@ -1,0 +1,30 @@
+Thought for 0s
+
+● I got the command's text:
+  <command-name>/frontend:component</command-name>
+  <command-args>Button</command-args>
+  The user invoked the "frontend:component" skill
+  (directory:
+  /data/workspace/wt/tmp-283/run1/proj/.claude/commands/fron
+  Its instructions:
+
+  Make the component Button in src/ui.
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  4 skills
+
+  ⌕ Search skills…
+
+    ✔ fixit                project · < 20 tokens
+    ✔ frontend:component   project · < 20 tokens
+  ❯ ✔ rootskill            project · < 20 tokens
+    ✔ standup              user · < 20 tokens
+
+  from ../../.claude/skills/rootskill/SKILL.md
+  ⚠ /data/workspace/wt/tmp-283/run1/proj/.claude/commands/
+  broken.md: unterminated YAML frontmatter
+
+  ↑/↓ to navigate · space to change · / to search · t to sor
+

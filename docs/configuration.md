@@ -181,6 +181,8 @@ onlybash trust --revoke             # forget the answer
 * The answer is kept in `~/.onlybash/folder-trust.json`: for a repository by its
   path, outside git for exactly these settings in this folder, so that changing one
   of them by hand asks again. Moving or copying the folder asks again too.
+* The same file keeps your answer about
+  [imports from outside the folder](#importing-files).
 * What OnlyBash writes for you (a saved permission rule, `config set --local`,
   `mcp add`) needs no question, unless the file already has settings you have
   not trusted: then nothing is written and you are told what to run.
@@ -208,7 +210,7 @@ onlybash trust --revoke             # forget the answer
   },
   "mode": "autonomous",               // TUI start mode: guided | adaptive | autonomous
   "env": {                            // exported to OnlyBash and every command its agents run
-    "HTTPS_PROXY": "http://proxy:3128"
+    "HTTPS_PROXY": "http://proxy:3128" // proxies and certificates: network.md
   },
   "providers": { /* see below */ },
   "server": "",                       // use this API instead of the per-user daemon
@@ -510,6 +512,24 @@ A run's cost counts every model call made for it: its turns, compactions and
 `--fallback-model` has its own). `/compact` and goal checks run between
 turns; the TUI adds them to the session's cost.
 
+#### What was spent
+
+`onlybash usage [--days N]` and `/usage` add up tokens and estimated cost per
+day, project and model, over all conversations of the server. The default is 7
+days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
+
+- Subagents, compactions, goal checks, and runs that failed or were cancelled
+  count, each once. A git worktree counts as its main checkout.
+- **Deleted conversations still count. Runs with `--no-session-persistence`, and
+  their subagents, are not counted.** What is kept is the day, the project's path,
+  the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
+  start again, stop the daemon and delete the file: it then starts from the
+  conversations still stored.
+- A model without a price is `unknown`, never 0. The price is the one in effect
+  when the request was sent: setting `modelPricing` later changes nothing before.
+- Days before you upgraded come from the finished runs still stored. They have no
+  cached tokens, and are listed under the model their conversation uses now.
+
 Some providers charge more at some hours. `peak` holds those rates; one left
 out keeps the normal rate. The ids and numbers below are placeholders: copy
 the current ones from your provider's pricing page.
@@ -564,9 +584,12 @@ onlybash auth                              # what is configured, from where (key
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)
-onlybash auth login openrouter --key sk-…  # or pass it / pipe it on stdin
+onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
+
+`--key KEY` exists for scripts, but other users of the machine and your shell's
+history can see a key on a command line.
 
 **ChatGPT sign-in** works as the Codex CLI's does. It uses OpenAI's Codex
 client and these endpoints:
@@ -771,6 +794,27 @@ or re-run the installer:
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
 
+`onlybash update` prints the titles of what changed, at most 40 lines. The
+first start of the terminal app after an update, by whatever way, says it once
+under the header:
+
+```text
+  Updated from 0.8.150: 3 features, 12 fixes, 1 security fix
+  /changelog for details
+```
+
+This is not said with `-p`, in a pipe, in the agents hub, after a new
+installation or after going back to an older version. As in Claude Code, there
+is no setting for it. `/changelog` (also `/release-notes`) lists the releases,
+marks where your last update started, searches while you type, and opens one
+with Enter. `onlybash changelog` prints the same in a shell: since the version
+you updated from, or `--since 0.8.120`, `--all`, or one version. All of it is
+the CHANGELOG.md of your build and needs no network.
+
+`~/.onlybash/last-version.json` holds the version whose terminal app ran last
+and the one before. Without it, or when it is damaged, nothing is said and it
+is written again.
+
 ## Project memory
 
 When you use the per-user daemon, OnlyBash loads Markdown instructions into
@@ -784,6 +828,49 @@ directory, or just the starting directory outside Git. OnlyBash looks for
 More specific instruction files have priority when space is limited. Each
 instruction file contributes up to 16 KiB, and all memory together
 contributes up to 48 KiB, subject to the runtime's input budget.
+
+A file that is there twice, as a link or a hard link, is loaded once. HTML
+comments that start a line (`<!-- for maintainers -->`) are left out, unless they
+are in a code block.
+
+### Importing files
+
+As in Claude Code, `@path` in an instruction file loads that file with it:
+
+```markdown
+See @README.md for an overview.
+- Git workflow: @docs/git.md
+- @Design\ Docs/api.md
+- @~/.claude/my-preferences.md
+```
+
+* The `@` stands at the start of a line or after a space. A relative path counts
+  from the file that has the import; `~/` and absolute paths work. Put a backslash
+  before a space. On Windows write forward slashes.
+* Imported files can import others, four deep. A file that is loaded already is not
+  loaded again, so a `CLAUDE.md` with `@AGENTS.md` costs nothing extra.
+* Code spans and fenced code blocks are left alone: write `` `@README.md` `` to
+  mention a file without loading it.
+* Each imported file counts as an instruction file for the size limits above and
+  has room after the file that imports it.
+* What cannot be loaded changes nothing in the prompt. `/memory` lists it with the
+  reason, such as `missing`; `/context` lists what the last task imported.
+
+**Files from outside the folder.** Someone who can change a project's `CLAUDE.md`
+could name any file you can read. So when a project's file imports one from outside
+the folder you start in, also through a link, you are asked once for that project,
+before the terminal client or `--bg` starts. The question lists the files. Starting in
+a subfolder, the rest of the repository is outside too. A yes also covers imports the
+project adds later. Without an answer, and after a no, they are left out; `-p` and
+the daemon never ask, and `-p` says on stderr what it left out. `onlybash trust` asks
+again after a no, `onlybash trust --revoke` forgets the answer. Your own files
+(`~/.claude`, `~/.onlybash`, `~/.codex`) import from anywhere without a question,
+except that a file of the project they import has the project's limits.
+
+Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
+covers, by the path or by the file a link leads to; those an ask rule covers, unless in
+bypass mode; those the command sandbox hides; and in OnlyBash's own folder everything
+but `.md` and `.txt`.
 
 ### Scoped instructions
 
@@ -1064,7 +1151,8 @@ The `permissions` block is Claude Code's:
     "deny":  ["Read(./.env)", "Read(./secrets/**)", "Edit(.github/**)", "Bash(rm -rf *)"],
     "additionalDirectories": ["~/notes"],
     "disableBypassPermissionsMode": "disable",
-    "disableAutoMode": "disable"
+    "disableAutoMode": "disable",
+    "denyInsteadOfPrompting": false
   }
 }
 ```
@@ -1073,7 +1161,7 @@ The `permissions` block is Claude Code's:
   every mode, bypass included; an ask rule prompts in every mode but
   bypass; an allow rule runs without a prompt (plan mode still makes no
   changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
-  `Read(path)`, `Edit(path)` (every file change) and `Write(path)`, with
+  `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
   (`*.host` for subdomains); `WebSearch`; `mcp__server`,
@@ -1098,13 +1186,29 @@ The `permissions` block is Claude Code's:
   `find . -name *.go`. Quote the pattern: `find . -name '*.go'`.
   `BashUnsandboxed(cmd)` is about commands outside the
   [command sandbox](#leaving-the-sandbox) only.
+  **Globs for tool names.** In `deny` and `ask`, `*` may stand anywhere in the
+  name: `*` is every tool, `Web*` both web tools, `mcp__*` every MCP tool,
+  `mcp__*__delete_*` such a tool of any server. A deny rule for a whole tool
+  (`Bash`, `Bash(*)`, `Web*`) takes it off the model's list; the tools that end
+  a run and those a workflow offers for one turn stay. An `allow` rule takes a glob
+  only after the server's name (`mcp__github__*`); `*` or `mcp__*` there allows
+  nothing.
+  **Commands inside others.** `deny` and `ask` rules for `Bash` also see the
+  commands in `$(…)`, backquotes, `(…)`, loops and conditions, and behind
+  assignments, `timeout`, `time`, `nice`, `nohup`, `stdbuf`, `command`,
+  `builtin`, `noglob` and `xargs` without options. `Bash(rm *)` is also `rm`
+  alone. Allow rules do not look that far, so such a command asks.
+  **Files in commands.** The agent works on files with `bash`, so `Read(path)`
+  and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
+  `Edit` here) also apply to a command that names the file: see
+  [below](#what-path-rules-see-in-a-command).
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
-  as `Bahs(rm *)`, `webfetch` or `Bash( )`, is named with its file and the likely
+  as `Bahs(rm *)` or `Bash( )`, is named with its file and the likely
   right spelling when a conversation starts, in `/permissions` and by
-  `onlybash config check` (which still succeeds). Names are exact: `Bash`,
-  `Read`, `Edit` and `Write` match in any case, `WebFetch`, `WebSearch`,
-  `TodoWrite` and `BashUnsandboxed` only as written here. Nothing is said about
-  `mcp__` names, whose server may not be connected, or about Claude Code's tools
+  `onlybash config check` (which still succeeds). Case does not matter in `deny` and
+  `ask`, and Claude Code's names work too (`Agent`, `BashOutput`, `KillShell`).
+  Nothing is said about globs and `mcp__` names, whose server may not be
+  connected, or about Claude Code's tools
   that OnlyBash lacks (`Grep`). A refusal names the file its rule is in.
 * **`defaultMode`** is the mode the TUI starts in (`--permission-mode`
   overrides it) and the mode of tasks that name none.
@@ -1114,8 +1218,74 @@ The `permissions` block is Claude Code's:
   `--dangerously-skip-permissions` and bypass mode;
   **`disableAutoMode: "disable"`** runs auto as manual. Put them in managed
   settings to enforce them.
+* **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
+  answer, and the turn goes on; the agent also has no `ask_user_question` and
+  no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
+  your user settings and in managed settings, not in a project's files.
 * **`additionalDirectories`** are folders outside the project the file
   tools may read and edit.
+
+### What auto mode blocks
+
+Auto mode refuses a command that its fixed rules find risky, and tells you
+(`bash blocked by auto mode · /permissions`). As in Claude Code, you can allow it:
+
+* **`/permissions`, Recently blocked**: select the command and read it, then
+  `r` lets the agent retry it, Enter approves it for later (or takes the
+  approval back), Esc applies and Ctrl+C twice discards. It runs once, exactly as
+  shown; no rule is saved.
+* **After the turn**: when the agent stops without the command, a note above the
+  prompt offers it: `ctrl+x o` allows it once, `ctrl+x y` for this session.
+* **Repeated blocks**: the third in a row, or the 20th in a session, is a question.
+  After three in a row you have two minutes; ↑ or ↓ stops the clock. Without an
+  answer the command is blocked and the agent goes on.
+
+Nobody is asked in `-p`, `--bg`, scheduled runs and background subagents: there
+the refusal stays, unless a `PermissionRequest` hook or
+`--permission-prompt-tool` allows the command past those counts. What a deny
+rule refuses is never offered, nor is a dangerous removal (below): it always
+has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
+approvals. To let a command through from now on, add an allow rule.
+
+### What path rules see in a command
+
+A `Read(path)` or `Edit(path)` rule in `deny` or `ask` applies to a `bash`
+command when one of these names the file:
+
+| Seen as | In |
+| --- | --- |
+| read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
+| changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
+
+Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
+the path as written and to the file it leads to. A bare `Read` or `Edit` is about
+the tool only.
+
+**This is not a wall.** It stops the commands a model usually writes. It does
+not see:
+
+* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
+  `$'…'`, the output of another command;
+* a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
+  `tar c .`, `git show HEAD:.env`, `git add -A`;
+* files named in an option (`--file=…`), or by a program not in the table: `python3
+  read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
+  `patch`;
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
+* the place a link leads to, when only the rule goes through the link.
+
+What a command must never reach belongs in the [command
+sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
+`denyWrite` protects it.
+
+**Different from Claude Code.** Not supported: rules for one parameter
+(`Bash(run_in_background:true)`, `Agent(model:opus)`; on an MCP tool such a deny
+rule refuses every call), rules for one subagent (`Agent(Explore)`), and `!` to
+take paths out of a rule. `/path` is always from the project, also in user
+settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
+`Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
+match as described in Claude Code's documentation of 2026-12-23; the full
+comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
 ### Dangerous removals
 
@@ -1278,7 +1448,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | Claude Code key | In OnlyBash |
 | --- | --- |
 | `model`, `env`, `apiKeyHelper`, `availableModels` | the same |
-| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`) | the same (above) |
+| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
@@ -1359,7 +1529,9 @@ still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
 **Running.** Hooks run on your machine, outside any sandbox, in the run's
 folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
 project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
-keys are not passed. Input is Claude Code's JSON on stdin. A hook that fails
+keys are not passed. Input is Claude Code's JSON on stdin, with its tool names:
+a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
+matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`.
 

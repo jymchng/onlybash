@@ -1,0 +1,30 @@
+──── onlybash skills
+warning: /data/workspace/wt/tmp-283/run1/proj/.claude/commands/broken.md: unterminated YAML frontmatter
+/fixit               project  Fix issue $0 and add a test. All: $ARGUMENTS
+/frontend:component  project  Make a component
+/rootskill           project  Skill of the top folder, without a header
+/standup             user     My own standup notes
+/usage               project  Show my usage in my own words
+──── onlybash skills path
+/data/workspace/wt/tmp-283/run1/home/.onlybash/skills	(user)
+/data/workspace/wt/tmp-283/run1/home/.claude/skills	(user)
+/data/workspace/wt/tmp-283/run1/proj/pkg/a/.onlybash/skills	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/a/.claude/skills	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/.onlybash/skills	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/.claude/skills	(project)
+/data/workspace/wt/tmp-283/run1/proj/.onlybash/skills	(project)
+/data/workspace/wt/tmp-283/run1/proj/.claude/skills	(project)
+/data/workspace/wt/tmp-283/run1/home/.onlybash/commands	(user)
+/data/workspace/wt/tmp-283/run1/home/.claude/commands	(user)
+/data/workspace/wt/tmp-283/run1/proj/pkg/a/.onlybash/commands	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/a/.claude/commands	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/.onlybash/commands	(project)
+/data/workspace/wt/tmp-283/run1/proj/pkg/.claude/commands	(project)
+/data/workspace/wt/tmp-283/run1/proj/.onlybash/commands	(project)
+/data/workspace/wt/tmp-283/run1/proj/.claude/commands	(project)
+──── -p /fixit 7
+I got the command's text: <command-name>/fixit</command-name>
+<command-args>7</command-args>
+The user invoked the "fixit" skill (directory: /data/workspace/wt/tmp-283/run1/proj/pkg/a/.claude/commands). Its instructions:
+
+Fix issue 7 and add a test. All: 7

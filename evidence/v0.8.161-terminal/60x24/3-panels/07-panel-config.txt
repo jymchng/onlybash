@@ -1,0 +1,24 @@
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 400k tokens · /autocompact to change
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Provider:                 standin
+  Model:                    provider default (defa…
+  Default permission mode:  autonomous (default)
+  Auto-compact:             on
+  Auto-compact at tokens:   auto (default)
+  Max output tokens:        128000 (default)
+  Prompt caching:           on
+  Prompt cache TTL:         5m (default)
+  Executor:                 local (default)
+  Sandbox:                  off
+  Network:                  not restricted (local …
+  Transport:                memory (default)
+  Daemon idle minutes:      30 (default)
+  Log level:                info (default)
+  ↓ 4 more
+
+  ←/→ to switch · esc to close
+

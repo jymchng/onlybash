@@ -1,0 +1,532 @@
+package runtime
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// This file reads a shell line for the deny and ask rules (card #150): which
+// commands it runs, also inside $(…), `…`, (…) and loops, and which files the
+// well-known ones and the redirections name. It only ever adds a refusal or a
+// question, so what it cannot tell (variables, globs, scripts, programs it
+// does not know) it leaves alone; the sandbox is the limit for those.
+
+// simpleCommand is one command of a line.
+type simpleCommand struct {
+	text   string // from its first word on, without wrappers
+	words  []shellWord
+	redirs []redirection
+}
+
+type shellWord struct {
+	text   string // without quotes
+	start  int    // offset in the line
+	quoted bool
+	// open is set when the shell puts something in the place of a part of
+	// the word: a variable, a substitution, a glob or braces.
+	open bool
+}
+
+type redirection struct {
+	read, write bool
+	target      shellWord
+}
+
+// maxNesting bounds the substitutions inside each other.
+const maxNesting = 50
+
+type commandReader struct {
+	s    string
+	cmds []simpleCommand
+}
+
+// readCommands are the simple commands of a line.
+func readCommands(line string) []simpleCommand {
+	r := &commandReader{s: line}
+	r.list(0, 0, 0)
+	return r.cmds
+}
+
+// hereDoc is a here-document whose body starts at the next line.
+type hereDoc struct {
+	end          string
+	tabs, quoted bool
+}
+
+// list reads commands from i up to the closing character of a substitution
+// (0 for none) and returns the offset after it.
+func (r *commandReader) list(i int, closing byte, depth int) int {
+	var cmd simpleCommand
+	var word *shellWord
+	var text []byte
+	var redir string // the operator whose target comes next
+	var docs []hereDoc
+	parens := 0
+
+	begin := func(at int) {
+		if word == nil {
+			word, text = &shellWord{start: at}, nil
+		}
+	}
+	endWord := func() {
+		if word == nil {
+			return
+		}
+		w := *word
+		w.text = string(text)
+		word = nil
+		switch op := redir; op {
+		case "":
+			cmd.words = append(cmd.words, w)
+		case "<<", "<<-":
+			if parens > 1 {
+				break // ((x << 2))
+			}
+			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted})
+		case "<<<":
+		case "<&", ">&":
+			if strings.Trim(w.text, "0123456789-") != "" { // not a descriptor
+				cmd.redirs = append(cmd.redirs, redirection{write: op == ">&", read: op == "<&", target: w})
+			}
+		default:
+			cmd.redirs = append(cmd.redirs, redirection{read: op[0] == '<', write: strings.Contains(op, ">"), target: w})
+		}
+		redir = ""
+	}
+	endCommand := func(at int) {
+		endWord()
+		redir = ""
+		if len(cmd.words)+len(cmd.redirs) > 0 {
+			if unwrap(&cmd); len(cmd.words) > 0 {
+				cmd.text = strings.TrimSpace(r.s[cmd.words[0].start:at])
+			}
+			r.cmds = append(r.cmds, cmd)
+		}
+		cmd = simpleCommand{}
+	}
+
+	for i < len(r.s) {
+		c := r.s[i]
+		var next byte
+		if i+1 < len(r.s) {
+			next = r.s[i+1]
+		}
+		switch {
+		case closing != 0 && c == closing && (c == '`' || parens == 0):
+			endCommand(i)
+			return i + 1
+		case c == '\\' && next == '\n':
+			i += 2
+		case c == '\\' && i+1 < len(r.s):
+			begin(i)
+			word.quoted = true
+			text = append(text, next)
+			i += 2
+		case c == '\'' || c == '$' && next == '\'':
+			begin(i)
+			word.quoted = true
+			if c == '$' { // $'…' has escapes
+				word.open = true
+				for i += 2; i < len(r.s) && r.s[i] != '\''; i++ {
+					if r.s[i] == '\\' {
+						i++
+					}
+				}
+				i++
+				continue
+			}
+			end := strings.IndexByte(r.s[i+1:], '\'')
+			if end < 0 {
+				end = len(r.s) - i - 1
+			}
+			text = append(text, r.s[i+1:i+1+end]...)
+			i += end + 2
+		case c == '"':
+			begin(i)
+			word.quoted = true
+			i = r.double(i+1, '"', depth, word, &text)
+		case (c == '$' || c == '<' || c == '>') && next == '(' && depth < maxNesting:
+			begin(i)
+			word.open = true
+			i = r.list(i+2, ')', depth+1)
+		case c == '`' && depth < maxNesting:
+			begin(i)
+			word.open = true
+			i = r.list(i+1, '`', depth+1)
+		case c == '#' && word == nil:
+			for i < len(r.s) && r.s[i] != '\n' {
+				i++
+			}
+		case c == ' ' || c == '\t' || c == '\r':
+			endWord()
+			i++
+		case c == '\n':
+			endCommand(i)
+			i = r.bodies(i+1, docs, depth)
+			docs = nil
+		case c == '<' || c == '>' || c == '&' && next == '>':
+			if word != nil && !word.quoted && strings.Trim(string(text), "0123456789") == "" {
+				word = nil // the descriptor in 2>file
+			}
+			endWord()
+			for _, op := range []string{"&>>", "<<<", "<<-", "&>", ">>", ">|", ">&", "<<", "<>", "<&", ">", "<"} {
+				if strings.HasPrefix(r.s[i:], op) {
+					redir = op
+					i += len(op)
+					break
+				}
+			}
+		case strings.IndexByte(";&|()", c) >= 0:
+			endCommand(i)
+			if c == '(' {
+				parens++
+			} else if c == ')' && parens > 0 {
+				parens--
+			}
+			i++
+		default:
+			begin(i)
+			if strings.IndexByte("$*?[{", c) >= 0 {
+				word.open = true
+			}
+			text = append(text, c)
+			i++
+		}
+	}
+	endCommand(len(r.s))
+	return i
+}
+
+// double reads text in which only $ ` and \ are special, up to closing, and
+// returns the offset after it. word may be nil.
+func (r *commandReader) double(i int, closing byte, depth int, word *shellWord, text *[]byte) int {
+	for i < len(r.s) {
+		c := r.s[i]
+		var next byte
+		if i+1 < len(r.s) {
+			next = r.s[i+1]
+		}
+		switch {
+		case closing != 0 && c == closing:
+			return i + 1
+		case c == '\\' && next != 0:
+			if strings.IndexByte("$`\"\\\n", next) < 0 {
+				*text = append(*text, c)
+			}
+			if next != '\n' {
+				*text = append(*text, next)
+			}
+			i += 2
+		case c == '$' && next == '(' && depth < maxNesting:
+			word.open = true
+			i = r.list(i+2, ')', depth+1)
+		case c == '`' && depth < maxNesting:
+			word.open = true
+			i = r.list(i+1, '`', depth+1)
+		default:
+			if c == '$' {
+				word.open = true
+			}
+			*text = append(*text, c)
+			i++
+		}
+	}
+	return i
+}
+
+// bodies skips the here-documents that start at i. The shell runs the
+// substitutions in one whose delimiter is not quoted.
+func (r *commandReader) bodies(i int, docs []hereDoc, depth int) int {
+	for _, d := range docs {
+		start := i
+		end := len(r.s)
+		for i < len(r.s) {
+			line, _, _ := strings.Cut(r.s[i:], "\n")
+			at := i
+			i = min(i+len(line)+1, len(r.s))
+			if d.tabs {
+				line = strings.TrimLeft(line, "\t")
+			}
+			if line == d.end {
+				end = at
+				break
+			}
+		}
+		if !d.quoted && depth < maxNesting {
+			sub := &commandReader{s: r.s[start:end]}
+			sub.double(0, 0, depth+1, &shellWord{}, new([]byte))
+			r.cmds = append(r.cmds, sub.cmds...)
+		}
+	}
+	return i
+}
+
+// shellWords come before a command without being one.
+var shellWords = []string{"if", "then", "elif", "else", "while", "until", "do", "!", "{"}
+
+// wrappers run the command that follows them, as in Claude Code's list. The
+// value is the short options that take a value.
+var wrappers = map[string]string{"timeout": "ks", "time": "fo", "nice": "n", "nohup": "", "stdbuf": "ioe", "command": "", "builtin": "", "noglob": "", "xargs": ""}
+
+// unwrap drops what stands before the program: words of the shell's grammar,
+// assignments and wrappers.
+func unwrap(c *simpleCommand) {
+	for len(c.words) > 0 {
+		w := c.words[0]
+		name, _, assign := strings.Cut(w.text, "=")
+		if slices.Contains(shellWords, w.text) || assign && isVarName(strings.TrimSuffix(name, "+")) {
+			c.words = c.words[1:]
+			continue
+		}
+		values, ok := wrappers[w.text]
+		if !ok {
+			return
+		}
+		rest := c.words[1:]
+		for len(rest) > 0 && strings.HasPrefix(rest[0].text, "-") {
+			opt := rest[0].text
+			if w.text == "xargs" || w.text == "command" && strings.ContainsAny(opt, "vV") {
+				return // with options it is matched as itself
+			}
+			rest = rest[1:]
+			if len(opt) == 2 && strings.Contains(values, opt[1:]) && len(rest) > 0 {
+				rest = rest[1:]
+			}
+		}
+		if w.text == "timeout" && len(rest) > 0 {
+			rest = rest[1:] // the duration
+		}
+		if len(rest) == 0 {
+			return
+		}
+		c.words = rest
+	}
+}
+
+func isVarName(s string) bool {
+	for i, r := range s {
+		if r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (i == 0 || r < '0' || r > '9') {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// How a program uses the files named in its arguments.
+const (
+	readsAll    = iota + 1 // every operand
+	readsRest              // every operand but the first, which is a pattern or a script
+	writesAll              // makes, changes or deletes every operand
+	copies                 // reads all but the last, which it writes
+	moves                  // changes them all
+	writesAfter            // changes every operand but the first (chmod)
+)
+
+var filePrograms = map[string]int{
+	"cat": readsAll, "head": readsAll, "tail": readsAll, "less": readsAll, "more": readsAll, "nl": readsAll, "tac": readsAll,
+	"wc": readsAll, "sort": readsAll, "uniq": readsAll, "cut": readsAll, "paste": readsAll, "column": readsAll, "fold": readsAll, "rev": readsAll,
+	"od": readsAll, "xxd": readsAll, "hexdump": readsAll, "strings": readsAll, "base64": readsAll,
+	"diff": readsAll, "cmp": readsAll, "comm": readsAll, "md5sum": readsAll, "sha1sum": readsAll, "sha256sum": readsAll,
+	"source": readsAll, ".": readsAll,
+	"grep": readsRest, "egrep": readsRest, "fgrep": readsRest, "rg": readsRest, "sed": readsRest, "awk": readsRest, "jq": readsRest,
+	"tee": writesAll, "rm": writesAll, "rmdir": writesAll, "unlink": writesAll, "touch": writesAll, "mkdir": writesAll, "truncate": writesAll, "shred": writesAll,
+	"cp": copies, "install": copies, "ln": copies, "mv": moves, "chmod": writesAfter, "chown": writesAfter,
+}
+
+// fileUse is a file that a line names.
+type fileUse struct {
+	paths       []string // absolute: as named, and where its links lead
+	read, write bool
+}
+
+// maxDirs bounds the folders that relative paths are looked up in.
+const maxDirs = 8
+
+// filesOf are the files the commands name. A relative path after a cd is
+// looked up in every folder the line may be in by then.
+func filesOf(cmds []simpleCommand, root string) []fileUse {
+	var out []fileUse
+	type use struct {
+		path        string
+		read, write bool
+	}
+	seen := map[use]bool{} // following links costs system calls
+	put := func(path string, read, write bool) {
+		if u := (use{path, read, write}); !seen[u] {
+			seen[u] = true
+			out = append(out, fileUse{paths: withTarget(root, path), read: read, write: write})
+		}
+	}
+	dirs := []string{root}
+	add := func(w shellWord, read, write bool) {
+		p := w.text
+		if p == "" || p == "-" || w.open {
+			return
+		}
+		if !w.quoted {
+			p = expandHome(p)
+		}
+		if filepath.IsAbs(p) {
+			put(p, read, write)
+			return
+		}
+		for _, d := range dirs {
+			// Not cleaned: after a link, .. is above the link's target.
+			put(d+string(filepath.Separator)+p, read, write)
+		}
+	}
+	for _, c := range cmds {
+		for _, r := range c.redirs {
+			add(r.target, r.read, r.write)
+		}
+		if len(c.words) == 0 {
+			continue
+		}
+		name := filepath.Base(c.words[0].text)
+		use := filePrograms[name]
+		if name == "cd" && len(c.words) == 2 && !c.words[1].open && len(dirs) < maxDirs {
+			to := c.words[1].text
+			if !c.words[1].quoted {
+				to = expandHome(to)
+			}
+			if !filepath.IsAbs(to) {
+				to = filepath.Join(dirs[len(dirs)-1], to)
+			}
+			dirs = append(dirs, to)
+		}
+		if name == "dd" {
+			for _, w := range c.words[1:] {
+				for prefix, read := range map[string]bool{"if=": true, "of=": false} {
+					if p, ok := strings.CutPrefix(w.text, prefix); ok {
+						w := w
+						w.text = p
+						add(w, read, !read)
+					}
+				}
+			}
+		}
+		if use == 0 {
+			continue
+		}
+		files, opts := operands(c.words[1:], use == readsRest)
+		if (use == readsRest && !opts.pattern || use == writesAfter) && len(files) > 0 {
+			files = files[1:]
+		}
+		for i, w := range files {
+			last := i == len(files)-1 && i > 0
+			switch use {
+			case readsAll, readsRest:
+				add(w, true, name == "sed" && opts.inPlace)
+			case writesAll, writesAfter:
+				add(w, false, true)
+			case moves:
+				add(w, !last, true)
+			case copies:
+				// With -t the last operand is one more source.
+				add(w, !last || opts.target, last || opts.target)
+			}
+			if last && (use == copies || use == moves) {
+				// The last operand may be a folder to put the others in.
+				for _, src := range files[:i] {
+					if !src.open {
+						in := w
+						in.text = filepath.Join(w.text, filepath.Base(src.text))
+						add(in, false, true)
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+type optionsSeen struct {
+	pattern bool // the pattern or script came with an option
+	inPlace bool
+	target  bool
+}
+
+// operands are the words that are not options. An option's separate value
+// counts as an operand, which can only add a file that is not there. script
+// says that -e and -f bring what is otherwise the first operand.
+func operands(words []shellWord, script bool) (files []shellWord, seen optionsSeen) {
+	for i := 0; i < len(words); i++ {
+		w := words[i]
+		if w.text == "--" {
+			return append(files, words[i+1:]...), seen
+		}
+		if len(w.text) < 2 || w.text[0] != '-' {
+			files = append(files, w)
+			continue
+		}
+		long := strings.HasPrefix(w.text, "--")
+		switch {
+		case !long && strings.Contains(w.text, "t") || strings.HasPrefix(w.text, "--target"):
+			seen.target = true
+		case !long && strings.Contains(w.text, "i") || strings.HasPrefix(w.text, "--in-place"):
+			seen.inPlace = true
+		}
+		if script {
+			switch {
+			case !long && strings.HasSuffix(w.text, "e"), w.text == "--regexp", w.text == "--expression":
+				seen.pattern = true
+				i++ // the pattern
+			case !long && strings.HasSuffix(w.text, "f"), strings.HasPrefix(w.text, "--file"), strings.HasPrefix(w.text, "--regexp="), strings.HasPrefix(w.text, "--expression="):
+				seen.pattern = true
+			}
+		}
+	}
+	return files, seen
+}
+
+// withTarget is path and, when it goes through a link, where that leads.
+func withTarget(root, path string) []string {
+	clean := filepath.Clean(path)
+	if to := linkTarget(root, path); to != clean {
+		return []string{clean, to}
+	}
+	return []string{clean}
+}
+
+// linkTarget is path with its links followed, written under root as the
+// rules are when it is inside.
+func linkTarget(root, path string) string {
+	real := followLinks(path, 0)
+	if r, err := filepath.EvalSymlinks(root); err == nil && within(r, real) {
+		if rel, err := filepath.Rel(r, real); err == nil {
+			return filepath.Join(root, rel)
+		}
+	}
+	return real
+}
+
+// followLinks is filepath.EvalSymlinks for a file that may not exist yet.
+func followLinks(path string, depth int) string {
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		return real
+	}
+	path = filepath.Clean(path)
+	dir := filepath.Dir(path)
+	if depth > 40 || dir == path {
+		return path
+	}
+	if to, err := os.Readlink(path); err == nil {
+		if !filepath.IsAbs(to) {
+			to = filepath.Join(dir, to)
+		}
+		return followLinks(to, depth+1)
+	}
+	return filepath.Join(followLinks(dir, depth+1), filepath.Base(path))
+}
+
+// expandHome replaces a leading ~.
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return home + p[1:]
+		}
+	}
+	return p
+}

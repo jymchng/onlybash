@@ -77,13 +77,41 @@ type anthropicPart struct {
 	Name      string          `json:"name,omitempty"`
 	Input     json.RawMessage `json:"input,omitempty"`
 	ToolUseID string          `json:"tool_use_id,omitempty"`
-	Content   string          `json:"content,omitempty"`
-	IsError   bool            `json:"is_error,omitempty"`
+	// Content is a tool result: a string, or []anthropicPart with images.
+	Content any             `json:"content,omitempty"`
+	Source  *anthropicImage `json:"source,omitempty"`
+	IsError bool            `json:"is_error,omitempty"`
 	// CacheControl marks a conversation cache breakpoint on this block.
 	CacheControl *cacheControl `json:"cache_control,omitempty"`
 	// native is the block as a reply held it, sent back unchanged (see
 	// MarshalJSON).
 	native json.RawMessage
+}
+
+// anthropicImage is the source of an image block.
+type anthropicImage struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
+}
+
+// toolResultContent is a tool result's text, in a list with its images when
+// it has any.
+func toolResultContent(m Message) any {
+	if len(m.Images) == 0 {
+		if m.Content == "" {
+			return nil
+		}
+		return m.Content
+	}
+	var parts []anthropicPart
+	if strings.TrimSpace(m.Content) != "" {
+		parts = append(parts, anthropicPart{Type: "text", Text: m.Content})
+	}
+	for _, img := range m.Images {
+		parts = append(parts, anthropicPart{Type: "image", Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
+	}
+	return parts
 }
 
 type anthropicTool struct {
@@ -117,7 +145,9 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 // CompleteStream performs one Messages API turn, passing each text_delta to
 // h.Text as it arrives.
 func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
-	return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+	return withoutRefusedImages(a.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+	})
 }
 
 func (a *Anthropic) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
@@ -156,7 +186,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		if ctx.Err() != nil {
 			return nil, err
 		}
-		return nil, fmt.Errorf("anthropic: request: %w", err)
+		return nil, connectionProblem(a.cfg, err)
 	}
 	defer resp.Body.Close()
 
@@ -172,12 +202,12 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		return nil, fmt.Errorf("anthropic: read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, withGaveUp(anthropicError(resp.StatusCode, raw), gaveUp)
+		return nil, withGaveUp(statusProblem(a.cfg, modelName, url, resp.StatusCode, raw), gaveUp)
 	}
 
 	var out anthropicResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("anthropic: decode response: %w", err)
+		return nil, notAPIProblem(a.cfg, url, raw, err)
 	}
 	if st.keepReasoning {
 		var body struct {
@@ -281,7 +311,7 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 			parts = []anthropicPart{{
 				Type:      "tool_result",
 				ToolUseID: m.ToolCallID,
-				Content:   m.Content,
+				Content:   toolResultContent(m),
 			}}
 		}
 		if m.Reminder != "" && role == RoleUser {
@@ -384,20 +414,6 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 	}
 }
 
-func anthropicError(status int, body []byte) error {
-	msg := strings.TrimSpace(string(body))
-	if status == http.StatusTooManyRequests {
-		return fmt.Errorf("anthropic: status %d: %w", status, ErrRateLimited)
-	}
-	if status == http.StatusBadRequest && isContextOverflow(msg) {
-		return fmt.Errorf("anthropic: status %d: %s: %w", status, truncateForError(msg), ErrContextOverflow)
-	}
-	if status >= 400 && status < 500 {
-		return fmt.Errorf("anthropic: status %d: %s: %w", status, truncateForError(msg), ErrInvalidRequest)
-	}
-	return fmt.Errorf("anthropic: status %d: %s", status, truncateForError(msg))
-}
-
 // sleepBackoff waits for d milliseconds or until ctx is done.
 func sleepBackoff(ctx context.Context, d int) {
 	t := time.NewTimer(time.Duration(d) * time.Millisecond)
@@ -413,6 +429,7 @@ func sleepBackoff(ctx context.Context, d int) {
 // the TUI folds it to a few rows and ctrl+o expands it.
 func truncateForError(s string) string {
 	const max = 8192
+	s = withoutData(s)
 	if len(s) > max {
 		return s[:max] + "..."
 	}

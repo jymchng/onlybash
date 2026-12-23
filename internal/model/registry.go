@@ -90,11 +90,12 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	}
 	resp, err := clientOr(cfg.HTTPClient).Do(req)
 	if err != nil {
-		return nil, err
+		return nil, connectionProblem(cfg, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: HTTP %d", url, resp.StatusCode)
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return nil, statusProblem(cfg, "", url, resp.StatusCode, raw)
 	}
 	var body struct {
 		Data []struct {
@@ -109,8 +110,12 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 			InputTokenLimit int    `json:"inputTokenLimit"`
 		} `json:"models"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&body); err != nil {
-		return nil, fmt.Errorf("%s: %w", url, err)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, connectionProblem(cfg, err)
+	}
+	if err := json.Unmarshal(raw, &body); err != nil {
+		return nil, notAPIProblem(cfg, url, raw, err)
 	}
 	var out []ModelInfo
 	seen := map[string]bool{}

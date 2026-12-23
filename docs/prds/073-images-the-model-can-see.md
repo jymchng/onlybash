@@ -1,6 +1,6 @@
 # PRD-073: Images the model can see
 
-Status: proposed · Wave: — · Depends on: — · Enables: —
+Status: implemented, except section 2 (a path the person named) · Wave: — · Depends on: — · Enables: —
 
 Research: [054, update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23);
 Claude Code [work with images](https://code.claude.com/docs/en/common-workflows) and
@@ -163,3 +163,43 @@ One PR; the largest of the three. If it grows too big, sections 1 and 3 to 6
 ship first and the path exception (section 2) follows. Docs: `tui.md`,
 `api.md`, `ARCHITECTURE.md` (the state folder). **Later:** paste from the
 clipboard, images from MCP servers, images in the task API, scaling down.
+
+## Implementation notes
+
+Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
+`internal/model/image.go`. Differences from the design:
+
+- **The tool is `view_image`, not `read`.** The Problem section missed that the
+  model has had no `read` since the owner took the file tools out
+  (`runtime.Options.FileTools` is off), and that stays so. A tool that shows
+  pictures and nothing else has its own name, as in Codex: one argument, and any
+  other file is refused with a pointer to `bash`. Where the text above says
+  `read`, read `view_image`. With the file tools on, `read` shows images and
+  `view_image` is not registered.
+- **It counts as Claude Code's `Read`.** `Read` and `Read(path)` rules apply to
+  it (a bare `Read` in deny takes it away), an agent file or `--tools` that
+  lists `Read` gets it, and hooks see it as `Read` with `file_path`.
+- **Left out: section 2 and S73-3.** Whether a person wrote a prompt depends on
+  where the task came from (subagent, spawned session, goal-max, schedule, wake,
+  message to a running turn), and a mistake there opens files. It gets a change
+  of its own, as Rollout allows. Until then a picture outside the project has to
+  be copied in, or its folder added to `permissions.additionalDirectories`; the
+  tool's description says so.
+- **A limit on bytes as well.** Twenty images of the largest size are 100 MB in
+  base64, more than a request may have. The images of one request are held to
+  15,000,000 bytes (20 MB in base64) too. When a limit is passed, the oldest go
+  until at most 11 and half of the bytes are left.
+- **Warm compaction keeps the images.** Its request must equal the turn's, or
+  the cached prefix is lost (PRD-057). The separate summary request is text, as
+  designed. After either, only the kept entries still have images.
+- **A picture the provider refuses** (too large, damaged) is not taken for a
+  model that cannot see: it is replaced for that request only. Refusals are also
+  recognised for servers that say "content must be a string" and for llama.cpp,
+  which answers with status 500, a status that is otherwise retried.
+- **Links.** `view_image` also checks deny rules against the file a link leads to.
+- Provider errors lose any run of 200 or more base64 characters, because some
+  servers repeat the request they refuse.
+- A copied conversation (`/branch`, `--fork-session`, `--bg`) names its source in
+  `images_from` when the transcript is stored, and the server copies the images.
+- Copies are removed with the session, not when compaction or `/rewind` drops
+  the entry.

@@ -1,0 +1,367 @@
+package store
+
+// What was spent (PRD-078), kept apart from tasks: a deleted conversation has
+// still been paid for. Rows are sums per day, project and model, so reading
+// them does not depend on how many tasks there are.
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+// SpendingStore adds up what model replies cost.
+type SpendingStore interface {
+	// AddSpending adds one reply to the sums of its day, project and model.
+	AddSpending(ctx context.Context, s core.Spending) error
+	// ListSpending returns the sums from day since on ("" = all), ordered by
+	// day, project and model.
+	ListSpending(ctx context.Context, since string) ([]core.Spending, error)
+}
+
+// SpendingFile is beside the file store's state file. One JSON object a line,
+// each added to the sums. Deleting it, with the daemon stopped, starts again
+// from the conversations that are still stored.
+const SpendingFile = "spending.jsonl"
+
+type spendingKey struct{ day, project, model string }
+
+// spendingBook is the file store's sums, and its file unless path is "".
+type spendingBook struct {
+	mu   sync.Mutex
+	path string
+	sums map[spendingKey]core.Spending
+	err  error // why the file could not be read
+}
+
+func (b *spendingBook) addLocked(s core.Spending) {
+	if b.sums == nil {
+		b.sums = map[spendingKey]core.Spending{}
+	}
+	k := spendingKey{s.Day, s.Project, s.Model}
+	sum, ok := b.sums[k]
+	if !ok {
+		sum = core.Spending{Day: s.Day, Project: s.Project, Model: s.Model}
+	}
+	sum.Add(s)
+	b.sums[k] = sum
+}
+
+func (b *spendingBook) listLocked(since string) []core.Spending {
+	out := []core.Spending{}
+	for _, s := range b.sums {
+		if s.Day >= since {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Day != b.Day {
+			return a.Day < b.Day
+		}
+		if a.Project != b.Project {
+			return a.Project < b.Project
+		}
+		return a.Model < b.Model
+	})
+	return out
+}
+
+// open reads the file. Without one it starts with earlier, what the stored
+// conversations say was spent.
+func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.path = path
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		for _, s := range earlier() {
+			b.addLocked(s)
+		}
+		return b.rewriteLocked()
+	}
+	if err != nil {
+		b.err = fmt.Errorf("spending: %w", err)
+		return b.err
+	}
+	lines := 0
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	sc.Buffer(nil, 1<<20)
+	for sc.Scan() {
+		lines++
+		var s core.Spending
+		if json.Unmarshal(sc.Bytes(), &s) == nil && s.Day != "" { // a crash can cut a line short
+			b.addLocked(s)
+		}
+	}
+	if sc.Err() != nil {
+		b.err = fmt.Errorf("spending: %s: %w", path, sc.Err())
+		return b.err
+	}
+	if lines > 1000+2*len(b.sums) || len(data) > 0 && data[len(data)-1] != '\n' {
+		return b.rewriteLocked()
+	}
+	return nil
+}
+
+// rewriteLocked replaces the file by one line per sum.
+func (b *spendingBook) rewriteLocked() error {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	for _, s := range b.listLocked("") {
+		if err := enc.Encode(s); err != nil {
+			return fmt.Errorf("spending: %w", err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(b.path), 0o700); err != nil {
+		return fmt.Errorf("spending: %w", err)
+	}
+	// On disk before the rename: a power cut must not leave an empty file,
+	// which open would read as "nothing was spent".
+	tmp := b.path + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err == nil {
+		_, err = f.Write(buf.Bytes())
+		err = errors.Join(err, f.Sync(), f.Close())
+	}
+	if err == nil {
+		err = os.Rename(tmp, b.path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("spending: %w", err)
+	}
+	return nil
+}
+
+// appendLine adds a line to a file, or leaves the file as it was. A line that
+// a crash cut short is ended first, so that it does not spoil this one.
+func appendLine(path string, line []byte) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	size := fi.Size()
+	data := append(line, '\n')
+	if last := []byte{'\n'}; size > 0 {
+		if _, err := f.ReadAt(last, size-1); err != nil {
+			return err
+		}
+		if last[0] != '\n' {
+			data = append([]byte{'\n'}, data...)
+		}
+	}
+	if _, err := f.Write(data); err != nil {
+		return errors.Join(err, os.Truncate(path, size))
+	}
+	return nil
+}
+
+// AddSpending implements SpendingStore.
+func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.Day == "" {
+		return fmt.Errorf("spending: day is required: %w", ErrInvalidArgument)
+	}
+	b := &m.spending
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.addLocked(s)
+	if b.path == "" {
+		return nil
+	}
+	line, err := json.Marshal(s)
+	if err == nil {
+		err = appendLine(b.path, line)
+	}
+	if err != nil {
+		return fmt.Errorf("spending: %w", err)
+	}
+	return nil
+}
+
+// ListSpending implements SpendingStore.
+func (m *Memory) ListSpending(ctx context.Context, since string) ([]core.Spending, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	b := &m.spending
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.err != nil {
+		return nil, b.err
+	}
+	return b.listLocked(since), nil
+}
+
+// openSpending reads the sums beside the state file.
+func (m *Memory) openSpending() error {
+	return m.spending.open(filepath.Join(filepath.Dir(m.path), SpendingFile), m.earlierSpending)
+}
+
+// earlierSpending is what the finished runs in the store cost, from the time
+// before spending was kept. Their events do not name the model, so it is the
+// one their conversation uses now, and a cost of 0 meant that no price was
+// known. Runs with --no-session-persistence and their subagents are left out.
+func (m *Memory) earlierSpending() []core.Spending {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	unsaved := func(t *core.Task) bool {
+		for depth := 0; t != nil && depth < 100; depth++ {
+			if t.Metadata["no_session_persistence"] == "true" {
+				return true
+			}
+			t = m.tasks[t.ParentTaskID]
+		}
+		return false
+	}
+	var out []core.Spending
+	for _, e := range m.events {
+		t := m.tasks[e.TaskID]
+		if e.Type != "task.completed" || t == nil || unsaved(t) {
+			continue
+		}
+		num := func(k string) float64 { v, _ := e.Data[k].(float64); return v }
+		s := core.Spending{
+			Day: e.At.Local().Format(time.DateOnly), Project: t.Metadata["settings_dir"],
+			InputTokens: int64(num("input_tokens")), OutputTokens: int64(num("output_tokens")), CostUSD: num("cost_usd"),
+		}
+		if s.Project == "" {
+			s.Project = t.Metadata["project_dir"]
+		}
+		if ses := m.sessions[t.SessionID]; ses != nil {
+			s.Model = ses.Model
+		}
+		if a := m.agents[t.AgentID]; a != nil && s.Model == "" {
+			s.Model = a.Model
+		}
+		if s.CostUSD == 0 {
+			s.UnpricedTokens = s.Tokens()
+		}
+		if s.Tokens() > 0 {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+const spendingSchema = `CREATE TABLE spending (
+	day         text NOT NULL,
+	project     text NOT NULL,
+	model       text NOT NULL,
+	input       bigint NOT NULL,
+	output      bigint NOT NULL,
+	cache_read  bigint NOT NULL,
+	cache_write bigint NOT NULL,
+	usd         double precision NOT NULL,
+	unpriced    bigint NOT NULL,
+	PRIMARY KEY (day, project, model)
+)`
+
+// earlierSpendingSQL is earlierSpending in SQL; $1 is the server's offset
+// from UTC in seconds.
+const earlierSpendingSQL = `INSERT INTO spending
+WITH RECURSIVE unsaved AS (
+	SELECT id FROM tasks WHERE data->'metadata'->>'no_session_persistence' = 'true'
+	UNION SELECT t.id FROM tasks t JOIN unsaved u ON t.parent_task_id = u.id)
+SELECT day, project, model, sum(input), sum(output), 0, 0, sum(usd), COALESCE(sum(input + output) FILTER (WHERE usd = 0), 0)
+FROM (SELECT
+	to_char((e.at AT TIME ZONE 'UTC') + $1 * interval '1 second', 'YYYY-MM-DD') AS day,
+	COALESCE(NULLIF(t.data->'metadata'->>'settings_dir', ''), t.data->'metadata'->>'project_dir', '') AS project,
+	COALESCE(NULLIF(s.data->>'model', ''), a.data->>'model', '') AS model,
+	COALESCE((e.data->'data'->>'input_tokens')::numeric::bigint, 0) AS input,
+	COALESCE((e.data->'data'->>'output_tokens')::numeric::bigint, 0) AS output,
+	COALESCE((e.data->'data'->>'cost_usd')::double precision, 0) AS usd
+	FROM events e JOIN tasks t ON t.id = e.task_id
+	LEFT JOIN sessions s ON s.id = t.session_id
+	LEFT JOIN agents a ON a.id = t.agent_id
+	WHERE e.data->>'type' = 'task.completed' AND t.id NOT IN (SELECT id FROM unsaved)) runs
+WHERE input + output > 0
+GROUP BY day, project, model`
+
+// migrateSpending creates the table once, with what the stored runs cost. The
+// lock serialises servers that open the same database.
+func (p *Postgres) migrateSpending(ctx context.Context) error {
+	exists := func(q interface {
+		QueryRowContext(context.Context, string, ...any) *sql.Row
+	}) (done bool, err error) {
+		err = q.QueryRowContext(ctx, `SELECT to_regclass('spending') IS NOT NULL`).Scan(&done)
+		return done, err
+	}
+	if done, err := exists(p.db); err != nil || done {
+		return err
+	}
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `LOCK TABLE events IN SHARE ROW EXCLUSIVE MODE`); err != nil {
+		return err
+	}
+	if done, err := exists(tx); err != nil || done {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, spendingSchema); err != nil {
+		return err
+	}
+	_, offset := time.Now().Zone()
+	if _, err := tx.ExecContext(ctx, earlierSpendingSQL, offset); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// AddSpending implements SpendingStore.
+func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
+	if s.Day == "" {
+		return fmt.Errorf("spending: day is required: %w", ErrInvalidArgument)
+	}
+	_, err := p.db.ExecContext(ctx, `INSERT INTO spending AS o VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		ON CONFLICT (day, project, model) DO UPDATE SET input = o.input + EXCLUDED.input, output = o.output + EXCLUDED.output,
+		cache_read = o.cache_read + EXCLUDED.cache_read, cache_write = o.cache_write + EXCLUDED.cache_write,
+		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`,
+		s.Day, s.Project, s.Model, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens)
+	if err != nil {
+		return fmt.Errorf("spending: %w", err)
+	}
+	return nil
+}
+
+// ListSpending implements SpendingStore.
+func (p *Postgres) ListSpending(ctx context.Context, since string) ([]core.Spending, error) {
+	rows, err := p.db.QueryContext(ctx, `SELECT day, project, model, input, output, cache_read, cache_write, usd, unpriced
+		FROM spending WHERE day >= $1 ORDER BY day COLLATE "C", project COLLATE "C", model COLLATE "C"`, since)
+	if err != nil {
+		return nil, fmt.Errorf("spending: %w", err)
+	}
+	defer rows.Close()
+	out := []core.Spending{}
+	for rows.Next() {
+		var s core.Spending
+		if err := rows.Scan(&s.Day, &s.Project, &s.Model, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
+			return nil, fmt.Errorf("spending: %w", err)
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}

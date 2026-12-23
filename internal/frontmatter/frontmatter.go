@@ -8,6 +8,9 @@ import (
 	"strings"
 )
 
+// ErrMissing is Split's error for a document that has no frontmatter.
+var ErrMissing = errors.New("missing YAML frontmatter (the file must start with ---)")
+
 // Split separates YAML frontmatter from the body. It understands the subset
 // SKILL.md files use: "key: value" lines, quoted values, folded (>) and
 // literal (|) block scalars, and "- item" lists (joined with ", "). An
@@ -16,7 +19,7 @@ func Split(doc string) (map[string]string, string, error) {
 	doc = strings.TrimPrefix(doc, "\ufeff")
 	doc = strings.ReplaceAll(doc, "\r\n", "\n")
 	if !strings.HasPrefix(doc, "---\n") {
-		return nil, "", errors.New("missing YAML frontmatter (the file must start with ---)")
+		return nil, "", ErrMissing
 	}
 	rest := doc[4:]
 	end := strings.Index(rest, "\n---")

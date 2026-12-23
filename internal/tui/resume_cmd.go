@@ -18,12 +18,15 @@ import (
 // resumeRow is one conversation /resume can switch to.
 type resumeRow struct {
 	id, title string
+	prompt    string // the newest one
 	when      time.Time
 }
 
-// resumeListMsg lists this project's conversations for /resume.
+// resumeListMsg lists this project's conversations for the /resume picker.
 type resumeListMsg struct {
 	command string
+	dir     string
+	query   string
 	rows    []resumeRow
 	err     error
 }
@@ -38,9 +41,10 @@ type resumedMsg struct {
 	err       error
 }
 
-// resumeCommand runs /resume [n|id|title]: with no argument it lists this
-// project's conversations, newest first; with one it switches to it and
-// shows its transcript, as `onlybash --resume` does at start.
+// resumeCommand runs /resume [n|id|title|text]: a number (1 is the newest),
+// an ID or an exact title switches to that conversation and shows its
+// transcript, as `onlybash --resume` does at start. Without one, or with
+// other text to search for, it opens the picker (PRD-077).
 func (m *model) resumeCommand(args string) tea.Cmd {
 	command := strings.TrimSpace("/resume " + args)
 	c := m.opts.Client
@@ -60,7 +64,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		defer cancel()
 		rows, err := projectConversations(ctx, c, ws, current)
 		if err != nil || sel == "" {
-			return resumeListMsg{command: command, rows: rows, err: err}
+			return resumeListMsg{command: command, dir: ws, rows: rows, err: err}
 		}
 		var pick *resumeRow
 		if n, err := strconv.Atoi(sel); err == nil && n >= 1 && n <= len(rows) {
@@ -75,7 +79,7 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 			pick = &resumeRow{id: sel}
 		}
 		if pick == nil {
-			return resumedMsg{command: command, err: fmt.Errorf("no conversation %q here; /resume lists them", sel)}
+			return resumeListMsg{command: command, dir: ws, query: sel, rows: rows}
 		}
 		entries, earlier, err := ResumeEntries(ctx, c, pick.id)
 		if err != nil && !client.IsNotFound(err) {
@@ -108,7 +112,7 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		if title == "" {
 			title = firstLine(t.Input)
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, prompt: t.Input, when: t.CreatedAt})
 	}
 	return rows, nil
 }
@@ -141,19 +145,35 @@ func agoLabel(t time.Time) string {
 	return unit(int(d.Hours()/24), "day")
 }
 
-// resumeListText numbers the conversations for /resume.
-func resumeListText(rows []resumeRow) string {
-	if len(rows) == 0 {
-		return "No other conversations in this project."
+// openResumePicker shows the conversations, or says that there are none.
+func (m *model) openResumePicker(msg resumeListMsg) tea.Cmd {
+	switch {
+	case msg.err != nil:
+		m.sessionReply(msg.command, msg.err.Error(), true)
+	case len(msg.rows) == 0:
+		m.sessionReply(msg.command, "No other conversations in this project.", false)
+	case m.running:
+		m.sessionReply(msg.command, "Wait for the turn to finish before switching conversations.", true)
+	default:
+		m.resumePanel, m.panelFocus = newResumePicker(m.opts.Client, msg.dir, msg.rows, m.styles), false
+		return m.resumePanel.SetQuery(safeLine(msg.query))
 	}
-	var b strings.Builder
-	b.WriteString("Conversations in this project (resume one with /resume <n>):")
-	for i, r := range rows {
-		if i == 15 {
-			fmt.Fprintf(&b, "\n… and %d more", len(rows)-15)
-			break
-		}
-		fmt.Fprintf(&b, "\n%2d. %s · %s · %s", i+1, firstNonEmptyStr(r.title, "(untitled)"), agoLabel(r.when), r.id)
+	return nil
+}
+
+// updateResumePicker hands the picker a key or a search result.
+func (m *model) updateResumePicker(msg tea.Msg) tea.Cmd {
+	p := m.resumePanel
+	if p == nil {
+		return nil
 	}
-	return b.String()
+	cmd, action := p.Update(msg)
+	switch action {
+	case ResumeChosen:
+		m.resumePanel = nil
+		return m.resumeCommand(p.Selected())
+	case ResumeClosed:
+		m.resumePanel = nil
+	}
+	return cmd
 }

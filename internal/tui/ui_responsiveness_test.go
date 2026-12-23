@@ -107,7 +107,7 @@ func TestStylesAreCached(t *testing.T) {
 	dark := newStyles(false)
 	SetTheme("light")
 	light := newStyles(false)
-	if dark == light || light.red.GetForeground() != lipgloss.Color("160") || dark.red.GetForeground() != lipgloss.Color("203") {
+	if dark == light || light.red.lipgloss().GetForeground() != lipgloss.Color("160") || dark.red.lipgloss().GetForeground() != lipgloss.Color("203") {
 		t.Fatal("the cache is not keyed by theme")
 	}
 	if newStyles(true).plain != true || newStyles(false).plain {

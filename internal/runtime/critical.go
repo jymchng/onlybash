@@ -23,7 +23,8 @@ const (
 	// SkipMountedRmKey ("true") leaves mounted drives out of the check.
 	SkipMountedRmKey = "skip_mounted_rm"
 	// UnattendedKey ("true") marks a task started in the background: these
-	// removals are refused, not left waiting for somebody to look.
+	// removals are refused, not left waiting for somebody to look, and auto
+	// mode does not ask about what it blocked (PRD-076).
 	UnattendedKey = "unattended"
 )
 

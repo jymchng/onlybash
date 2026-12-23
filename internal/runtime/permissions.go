@@ -52,7 +52,9 @@ type Modes struct {
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	override map[string]bool
-	unsaved  map[string]bool // Save failed: the next Set tries again
+	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	held     map[string]bool       // questions whose time limit was lifted
+	unsaved  map[string]bool       // Save failed: the next Set tries again
 }
 
 // NewModes returns an empty registry.
@@ -235,6 +237,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	if r != nil {
 		r.refused = true
 	}
+	e.endRefusedTurn(cfg, r)
 	return r
 }
 
@@ -305,9 +308,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	}
 	if sensitive && policy != core.ApprovalNever {
-		r := errorResult("Auto mode blocked this action because it could be destructive or reach outside the project: %s. Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can run it themselves or switch modes (shift+tab).", detail)
-		return &r
+		return e.autoBlocked(ctx, cfg, class, tool, detail)
 	}
+	cfg.Modes.autoRan(cfg, class, detail)
 	return nil
 }
 
@@ -630,8 +633,8 @@ func simpleFileCommand(cmd, root string) bool {
 
 // permitRead applies deny and ask rules to file reads (Read(…) rules);
 // reads are otherwise free in every mode.
-func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *toolResult {
-	d, rule := cfg.Rules.decide("read", path, cfg.Workspace)
+func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path string) *toolResult {
+	d, rule := cfg.Rules.decide(tool, path, cfg.Workspace)
 	switch hookedRule(ctx, d) {
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
@@ -639,7 +642,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 		return &r
 	case ruleAsk:
 		if effectiveMode(cfg) != core.PermBypass {
-			r := e.ask(ctx, cfg, permExternal, "read", path, true)
+			r := e.ask(ctx, cfg, permExternal, tool, path, true)
 			if r != nil {
 				r.refused = true
 			}
@@ -652,7 +655,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 // promptToolName is the MCP tool that answers permission prompts
 // (--permission-prompt-tool), or "".
 func promptToolName(cfg *Config) string {
-	if cfg.Task == nil {
+	if cfg.Task == nil || cfg.NoPrompts {
 		return ""
 	}
 	return strings.TrimSpace(cfg.Task.Metadata["permission_prompt_tool"])
@@ -715,7 +718,7 @@ func claudeToolName(tool string) string {
 		return "Edit"
 	case "write":
 		return "Write"
-	case "read":
+	case "read", viewImageName:
 		return "Read"
 	case "web_fetch":
 		return "WebFetch"

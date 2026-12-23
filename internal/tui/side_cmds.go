@@ -103,8 +103,15 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 	if err != nil {
 		return "", err
 	}
-	if entries, _ := tr["entries"].([]any); len(entries) > 0 {
-		if err := c.PutTranscript(ctx, created.ID, map[string]any{"entries": entries}); err != nil {
+	raw, _ := tr["entries"].([]any)
+	var entries []map[string]any
+	for _, v := range raw {
+		if e, ok := v.(map[string]any); ok {
+			entries = append(entries, e)
+		}
+	}
+	if len(entries) > 0 {
+		if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 			return "", err
 		}
 	}

@@ -133,6 +133,7 @@ type Store interface {
 	IdempotencyStore
 	WorkflowStore
 	ScheduleStore
+	SpendingStore
 	Ping(ctx context.Context) error
 	Close() error
 }
@@ -192,6 +193,22 @@ type TaskStore interface {
 	CompareAndSwapTask(ctx context.Context, t *core.Task, expectedState core.TaskState, expectedVersion int64) error
 	UpdateTask(ctx context.Context, t *core.Task, expectedVersion int64) error
 	ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, error)
+}
+
+// TaskLeaseStore is implemented by stores several servers share. The server
+// that runs a task holds a lease on it and renews it, so the others can tell a
+// running task from one whose server died. A store without it has one server.
+type TaskLeaseStore interface {
+	// ClaimTask gives owner the task for ttl. While any lease on it is live,
+	// the owner's own included, it returns ErrConflict: of callers at the
+	// same moment one wins.
+	ClaimTask(ctx context.Context, id, owner string, ttl time.Duration) error
+	// RenewTask extends owner's lease, or returns ErrConflict when it was
+	// released or another owner has claimed the task since.
+	RenewTask(ctx context.Context, id, owner string, ttl time.Duration) error
+	// ReleaseTask ends owner's lease, so the task can be claimed at once. It
+	// does nothing when owner no longer has it.
+	ReleaseTask(ctx context.Context, id, owner string) error
 }
 
 // EventNotifier is implemented by stores that can wake a waiter when a new

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -410,5 +411,38 @@ func TestTrustedRepositoryStillNarrows(t *testing.T) {
 	r.trust()
 	if r.allowed(r.project) {
 		t.Error("a committed allow rule counts")
+	}
+}
+
+// Skills and commands come from the folders the answer about the repository
+// covers: up to its top, not beyond, and not from a home folder kept in git.
+func TestProjectFolders(t *testing.T) {
+	base := t.TempDir()
+	if r, err := filepath.EvalSymlinks(base); err == nil {
+		base = r
+	}
+	home, repo := filepath.Join(base, "home"), filepath.Join(base, "x", "repo")
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	at := func(p ...string) string { return filepath.Join(append([]string{repo}, p...)...) }
+	for _, d := range []string{at(".git"), at("pkg", "a"), at("nested", ".git"), at("nested", "b"), filepath.Join(home, ".git"), filepath.Join(home, "p", "q"), filepath.Join(base, "plain", "c")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		dir  string
+		want []string
+	}{
+		{"", nil},
+		{repo, []string{repo}},
+		{at("pkg", "a"), []string{at("pkg", "a"), at("pkg"), repo}},
+		{at("nested", "b"), []string{at("nested", "b"), at("nested")}},
+		{filepath.Join(home, "p", "q"), []string{filepath.Join(home, "p", "q")}},
+		{filepath.Join(base, "plain", "c"), []string{filepath.Join(base, "plain", "c")}},
+	} {
+		if got := ProjectFolders(c.dir); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.dir, got, c.want)
+		}
 	}
 }

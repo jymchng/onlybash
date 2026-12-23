@@ -1,0 +1,358 @@
+package runtime
+
+// Images the model can see (PRD-073). view_image (and read,
+// where the file tools are on) recognises them by their first bytes, keeps a copy in images/ of the session's state folder and puts a
+// reference in the transcript; the data joins the messages only when a
+// request is built.
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+const (
+	// maxImageBytes is 5 MB in base64, the lowest limit Anthropic documents.
+	maxImageBytes = 3_750_000
+	maxImageSide  = 8000
+	// maxSentImages and maxSentBytes bound the images of one request. The
+	// second is 20 MB in base64: requests as a whole are limited too.
+	maxSentImages = 20
+	maxSentBytes  = 15_000_000
+	// keptImages is how many stay when the older ones are dropped. It is well
+	// below the limit, so the cached prefix changes seldom.
+	keptImages = 11
+)
+
+const (
+	imageDroppedText = "[image not sent again: open it again if you need it]"
+	imageGoneText    = "[image no longer available]"
+)
+
+// ImageRef is an image in the transcript: what it is, and the name of its
+// copy.
+type ImageRef struct {
+	SHA256    string `json:"sha256"`
+	MediaType string `json:"media_type"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Bytes     int    `json:"bytes"`
+}
+
+func (r ImageRef) String() string {
+	return fmt.Sprintf("%s, %d×%d, %s", r.MediaType, r.Width, r.Height, humanBytes(r.Bytes))
+}
+
+// tokens is Anthropic's formula and its highest value. The entry may come
+// from the model, so its numbers are not trusted.
+func (r ImageRef) tokens() int {
+	side := func(n int) int { return (min(max(n, 1), maxImageSide) + 27) / 28 }
+	return min(side(r.Width)*side(r.Height), 4784)
+}
+
+// imageKind is the media type data starts like, "" for none of the four.
+func imageKind(data []byte) string {
+	has := func(at int, s string) bool { return len(data) >= at+len(s) && string(data[at:at+len(s)]) == s }
+	switch {
+	case has(0, "\x89PNG\r\n\x1a\n"):
+		return "image/png"
+	case has(0, "\xff\xd8\xff"):
+		return "image/jpeg"
+	case has(0, "GIF87a"), has(0, "GIF89a"):
+		return "image/gif"
+	case has(0, "RIFF") && has(8, "WEBP"):
+		return "image/webp"
+	}
+	return ""
+}
+
+// imageSize reads width and height from an image's header, 0 when it has
+// none. The standard decoders have no WebP and add 160 KB to the binary.
+func imageSize(data []byte) (w, h int) {
+	be, le := binary.BigEndian, binary.LittleEndian
+	switch imageKind(data) {
+	case "image/png":
+		if len(data) >= 24 && string(data[12:16]) == "IHDR" {
+			return int(be.Uint32(data[16:])), int(be.Uint32(data[20:]))
+		}
+	case "image/gif":
+		if len(data) >= 10 {
+			return int(le.Uint16(data[6:])), int(le.Uint16(data[8:]))
+		}
+	case "image/jpeg":
+		for i := 2; i+9 <= len(data) && data[i] == 0xff; {
+			switch m := data[i+1]; {
+			case m == 0xff: // padding
+				i++
+			case m >= 0xc0 && m <= 0xcf && m != 0xc4 && m != 0xc8 && m != 0xcc:
+				return int(be.Uint16(data[i+7:])), int(be.Uint16(data[i+5:]))
+			default:
+				i += 2 + max(2, int(be.Uint16(data[i+2:])))
+			}
+		}
+	case "image/webp":
+		if len(data) < 30 {
+			return 0, 0
+		}
+		switch string(data[12:16]) {
+		case "VP8 ":
+			if string(data[23:26]) == "\x9d\x01\x2a" {
+				return int(le.Uint16(data[26:])) & 0x3fff, int(le.Uint16(data[28:])) & 0x3fff
+			}
+		case "VP8L":
+			if data[20] == 0x2f {
+				b := le.Uint32(data[21:])
+				return int(b&0x3fff) + 1, int(b>>14&0x3fff) + 1
+			}
+		case "VP8X":
+			u24 := func(at int) int { return int(data[at]) | int(data[at+1])<<8 | int(data[at+2])<<16 }
+			return u24(24) + 1, u24(27) + 1
+		}
+	}
+	return 0, 0
+}
+
+// describeImage checks an image against the limits.
+func describeImage(data []byte) (ImageRef, error) {
+	r := ImageRef{MediaType: imageKind(data), Bytes: len(data)}
+	r.Width, r.Height = imageSize(data)
+	const smaller = "make a smaller copy with bash and open that"
+	switch {
+	case r.Width <= 0 || r.Height <= 0:
+		return r, fmt.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
+	case r.Bytes > maxImageBytes:
+		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, maxImageBytes, smaller)
+	case r.Width > maxImageSide || r.Height > maxImageSide:
+		return r, fmt.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
+	}
+	sum := sha256.Sum256(data)
+	r.SHA256 = hex.EncodeToString(sum[:])
+	return r, nil
+}
+
+// imageResult is the answer to a call that opens an image.
+func imageResult(ws *Workspace, path string, data []byte) toolResult {
+	ref, err := describeImage(data)
+	if err != nil {
+		return errorResult("cannot show %q: %v", path, err)
+	}
+	if err := storeImage(imageDir(ws), ref, data); err != nil {
+		return errorResult("cannot keep a copy of %q: %v", path, err)
+	}
+	return toolResult{Data: map[string]any{"path": path, "image": ref.String()}, images: []ImageRef{ref}}
+}
+
+// imageDir is images/ in the session's state folder.
+func imageDir(ws *Workspace) string { return filepath.Join(filepath.Dir(ws.Memory), "images") }
+
+// storing keeps two calls for one image apart: Windows refuses to replace a
+// file that another call has open.
+var storing sync.Mutex
+
+func storeImage(dir string, ref ImageRef, data []byte) error {
+	storing.Lock()
+	defer storing.Unlock()
+	if _, _, ok := loadImage(dir, ref); ok {
+		return nil // read before
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".image-*.tmp") // mode 0600
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	if err = errors.Join(err, tmp.Close()); err == nil {
+		err = os.Rename(tmp.Name(), filepath.Join(dir, ref.SHA256))
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
+
+// loadImage reads the copy ref names. The model can edit its transcript, so
+// ref proves nothing: only a file in dir whose content has that hash and is
+// an image within the limits is returned.
+func loadImage(dir string, ref ImageRef) (data []byte, kind string, ok bool) {
+	if b, err := hex.DecodeString(ref.SHA256); err != nil || len(b) != sha256.Size {
+		return nil, "", false
+	}
+	path := filepath.Join(dir, ref.SHA256)
+	fi, err := os.Lstat(path)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > maxImageBytes {
+		return nil, "", false
+	}
+	if data, err = os.ReadFile(path); err != nil {
+		return nil, "", false
+	}
+	got, err := describeImage(data)
+	if err != nil || got.SHA256 != ref.SHA256 {
+		return nil, "", false
+	}
+	return data, got.MediaType, true
+}
+
+// CopyImages copies the images entries refer to from one session's state
+// folder to another's, for a branched conversation. What is missing or is
+// not what its entry says is left out.
+func CopyImages(from, to string, entries []map[string]any) error {
+	for _, e := range entries {
+		if e["images"] == nil {
+			continue
+		}
+		raw, err := json.Marshal(e["images"])
+		if err != nil {
+			return err
+		}
+		var refs []ImageRef
+		if json.Unmarshal(raw, &refs) != nil {
+			continue
+		}
+		for _, ref := range refs {
+			if data, _, ok := loadImage(filepath.Join(from, "images"), ref); ok {
+				if err := storeImage(filepath.Join(to, "images"), ref, data); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// entryImages are the images of an entry that go to the model.
+func entryImages(e TranscriptEntry) []ImageRef {
+	if e.Role != model.RoleTool {
+		return nil
+	}
+	return e.Images
+}
+
+// firstSentImage is how many of the oldest images are left out of a request.
+// It replays the conversation, so a request drops what the one before it did
+// until the limit is met again.
+func firstSentImage(refs []ImageRef) int {
+	first, sum := 0, 0
+	for i, r := range refs {
+		sum += r.Bytes
+		if i+1-first <= maxSentImages && sum <= maxSentBytes {
+			continue
+		}
+		for first < i && (i+1-first > keptImages || sum > maxSentBytes/2) {
+			sum -= refs[first].Bytes
+			first++
+		}
+	}
+	return first
+}
+
+// imageBytes is what the images of entries add to a size in bytes that
+// stands in for tokens (EstimateTokens).
+func imageBytes(entries []TranscriptEntry) int {
+	var refs []ImageRef
+	for _, e := range entries {
+		refs = append(refs, entryImages(e)...)
+	}
+	n := 0
+	for _, r := range refs[firstSentImage(refs):] {
+		n += 4 * r.tokens()
+	}
+	return n
+}
+
+// ImageBytes is imageBytes of the whole transcript.
+func (t *Transcript) ImageBytes() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return imageBytes(t.entries)
+}
+
+// attachImages adds to msgs, the transcript's messages, the images to send.
+func (st *runState) attachImages(msgs []model.Message) {
+	type placed struct {
+		at  int
+		ref ImageRef
+	}
+	var all []placed
+	var refs []ImageRef
+	st.tr.mu.Lock()
+	for i, e := range st.tr.entries[:min(len(msgs), len(st.tr.entries))] {
+		for _, r := range entryImages(e) {
+			all, refs = append(all, placed{i, r}), append(refs, r)
+		}
+	}
+	st.tr.mu.Unlock()
+	if len(all) == 0 {
+		return
+	}
+	first := firstSentImage(refs)
+	sent := make(map[string]model.Image, len(all)-first)
+	for i, p := range all {
+		m := &msgs[p.at]
+		if i < first {
+			m.Content = model.JoinLine(m.Content, imageDroppedText)
+			continue
+		}
+		img, ok := st.images[p.ref.SHA256]
+		if !ok {
+			var data []byte
+			if data, img.MediaType, ok = loadImage(imageDir(st.ws), p.ref); ok {
+				img.Data = base64.StdEncoding.EncodeToString(data)
+			}
+		}
+		if !ok {
+			m.Content = model.JoinLine(m.Content, imageGoneText)
+			continue
+		}
+		sent[p.ref.SHA256] = img
+		m.Images = append(m.Images, img)
+	}
+	st.images = sent
+}
+
+const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash, and copy an image from elsewhere into the workspace first.`
+
+// viewImageName is Codex's name for the tool.
+const viewImageName = "view_image"
+
+// imageTool shows pictures and nothing else. The agent works on files with
+// bash, which cannot show one. For permission rules, hooks and agent files it
+// is Claude Code's Read (ruleCovers, hooks.ToolName).
+func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
+	return tool{
+		schema: model.ToolSchema{
+			Name:        viewImageName,
+			Description: viewImageDescription,
+			Parameters: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root.")},
+				"required":   []string{"path"},
+			},
+		},
+		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
+			var args readArgs
+			if err := decodeArgs(raw, &args); err != nil {
+				return errorResult("%v", err)
+			}
+			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, maxImageBytes)
+			if refused != nil {
+				return *refused
+			}
+			if imageKind(data) == "" {
+				return errorResult("%q is not a PNG, JPEG, GIF or WebP image; read other files with bash", args.Path)
+			}
+			return imageResult(ws, args.Path, data)
+		},
+	}
+}

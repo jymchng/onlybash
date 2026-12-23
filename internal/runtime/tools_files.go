@@ -54,46 +54,18 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
 			}
-			if args.Path == "" {
-				return errorResult("path is required")
-			}
 			if args.Offset != nil && *args.Offset < 0 {
 				return errorResult("offset must not be negative")
 			}
 			if args.Limit != nil && *args.Limit < 0 {
 				return errorResult("limit must not be negative")
 			}
-			abs, err := resolveWorkspacePath(ws, cfg, args.Path)
-			if err != nil {
-				// Complete command output kept by the shell (PRD-046) is
-				// readable, though it lives outside the workspace; write and
-				// edit cannot reach it.
-				if p, ok := insideReadOnlyRoot(toolOutputDir(ws), args.Path); ok {
-					abs, err = p, nil
-				}
+			data, refused := e.openForRead(ctx, cfg, ws, "read", args.Path, 0)
+			if refused != nil {
+				return *refused
 			}
-			if err != nil {
-				return errorResult("cannot read %q: %v", args.Path, err)
-			}
-			if err := checkHostFile(cfg, abs, false); err != nil {
-				return errorResult("cannot read %q: %v", args.Path, err)
-			}
-			if r := e.permitRead(ctx, cfg, abs); r != nil {
-				return *r
-			}
-			info, err := os.Stat(abs)
-			if err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					return errorResult("file %q does not exist", args.Path)
-				}
-				return errorResult("cannot stat %q: %v", args.Path, err)
-			}
-			if info.IsDir() {
-				return errorResult("%q is a directory; list it with bash", args.Path)
-			}
-			data, err := readHostFile(cfg, abs)
-			if err != nil {
-				return errorResult("cannot read %q: %v", args.Path, err)
+			if imageKind(data) != "" && !utf8.Valid(data) {
+				return imageResult(ws, args.Path, data)
 			}
 			if !utf8.Valid(data) {
 				return errorResult("%q is not valid UTF-8 (%d bytes); use bash for binary content", args.Path, len(data))
@@ -139,6 +111,57 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			return toolResult{Data: data2}
 		},
 	}
+}
+
+// openForRead reads a file for read or view_image once its path, the sandbox and
+// the permission rules allow it. limit bounds the size; 0 is no limit.
+func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace, tool, path string, limit int64) ([]byte, *toolResult) {
+	fail := func(format string, args ...any) ([]byte, *toolResult) {
+		r := errorResult(format, args...)
+		return nil, &r
+	}
+	if path == "" {
+		return fail("path is required")
+	}
+	abs, err := resolveWorkspacePath(ws, cfg, path)
+	if err != nil {
+		// Complete command output kept by the shell (PRD-046) is
+		// readable, though it lives outside the workspace; write and
+		// edit cannot reach it.
+		if p, ok := insideReadOnlyRoot(toolOutputDir(ws), path); ok {
+			abs, err = p, nil
+		}
+	}
+	if err != nil {
+		return fail("cannot read %q: %v", path, err)
+	}
+	if err := checkHostFile(cfg, abs, false); err != nil {
+		return fail("cannot read %q: %v", path, err)
+	}
+	if r := e.permitRead(ctx, cfg, tool, abs); r != nil {
+		return nil, r
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fail("file %q does not exist", path)
+		}
+		return fail("cannot stat %q: %v", path, err)
+	}
+	if info.IsDir() {
+		return fail("%q is a directory; list it with bash", path)
+	}
+	if !info.Mode().IsRegular() {
+		return fail("%q is not a regular file", path)
+	}
+	if limit > 0 && info.Size() > limit {
+		return fail("%q has %d bytes and the limit is %d; if it is an image, make a smaller copy with bash and open that", path, info.Size(), limit)
+	}
+	data, err := readHostFile(cfg, abs)
+	if err != nil {
+		return fail("cannot read %q: %v", path, err)
+	}
+	return data, nil
 }
 
 func (e *EngineImpl) writeTool(cfg *Config, ws *Workspace) tool {

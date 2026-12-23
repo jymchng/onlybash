@@ -57,6 +57,9 @@ type Config struct {
 	// model costs what it costs. It is asked once per run and model. Nil:
 	// Pricing applies to every model.
 	PricingFor func(model string) model.Pricing
+	// Spent, when set, is told what each reply used and cost. priced is
+	// false when its model has no known price.
+	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
 	// RepeatNotice lists the counts of identical tool calls in a row at which
 	// the result says so (settings repeatCallNotice). Empty: never.
 	RepeatNotice []int
@@ -92,6 +95,8 @@ type Config struct {
 	Skills []skills.Skill
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
+	// MemoryImports says what those may import with @path.
+	MemoryImports memory.Imports
 	// MemoryIndex lists scoped instruction files that are not loaded.
 	MemoryIndex memory.Index
 	// AutoMemory is the project notes document. Nil disables learned memory.
@@ -154,6 +159,9 @@ type Config struct {
 	// NoBypass and NoAuto are permissions.disableBypassPermissionsMode and
 	// disableAutoMode: such a mode runs as manual instead.
 	NoBypass, NoAuto bool
+	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
+	// refused, and 20 refusals in a row end the turn.
+	NoPrompts bool
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string

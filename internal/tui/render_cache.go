@@ -54,6 +54,7 @@ type renderCache struct {
 	// body caches the joined flat lines; it is dropped whenever flat changes.
 	body      string
 	bodyValid bool
+	answer    answerLayout // the streamed answer's lines
 }
 
 // markerEntry reports whether raw needs view-time expansion.
@@ -358,6 +359,16 @@ func (m model) hasTail() bool {
 // appendTail appends the post-history blocks to body exactly as
 // conversationBody always has.
 func (m model) appendTail(body string) string {
+	body = m.appendLive(body)
+	if m.running && m.answer != "" {
+		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
+	}
+	return m.appendQueue(body)
+}
+
+// appendLive appends what stands before a streamed answer: the running
+// command.
+func (m model) appendLive(body string) string {
 	if m.running && m.fgShell != "" {
 		body += m.liveTailBlock()
 		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
@@ -365,9 +376,11 @@ func (m model) appendTail(body string) string {
 	if m.shellRunning {
 		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
 	}
-	if m.running && m.answer != "" {
-		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
-	}
+	return body
+}
+
+// appendQueue appends what stands after it: the prompts not yet read.
+func (m model) appendQueue(body string) string {
 	if len(m.queued) > 0 || len(m.posted) > 0 {
 		// The queue is one block after the transcript, set off by a blank
 		// line like every other block; its prompts share one hint.
@@ -404,30 +417,70 @@ func (m model) conversationLines() (lines []string, ok bool) {
 	if !m.hasTail() {
 		return trimTrailingBlank(flat), true
 	}
-	return m.withTail(flat, endsNL, m.appendTail), true
+	return m.withTail(flat, endsNL, false, ""), true
 }
 
-// withTail returns flat followed by the lines join puts after it. join gets
-// the end of the history's text, its last two lines, and returns it with the
-// tail: no tail looks further back, so a frame does not read the history. The
-// result may use flat's spare capacity: it holds until the next call.
-func (m model) withTail(flat []string, endsNL bool, join func(end string) string) []string {
-	from := max(0, len(flat)-2)
-	end := strings.Join(flat[from:], "\n")
+// withTail returns flat followed by the lines of the running command, the
+// streamed answer, the queue and extra; spaced puts them through spaceBlocks.
+// Nothing looks further back than the last two lines, so a frame does not
+// read the history. The result may use flat's spare capacity: it holds until
+// the next call.
+func (m model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
+	rc := m.rc
+	if rc == nil {
+		rc = &renderCache{}
+	}
+	join := func(end, tail string) string {
+		if spaced {
+			return spaceJoin(end, spaceBlocks(tail))
+		}
+		return end + tail
+	}
+	lines, nl := extendLines(flat, endsNL, func(end string) string {
+		return join(end, m.appendLive(""))
+	})
+	if m.running && m.answer != "" {
+		if width := m.contentWidth() - len(answerIndent); width > 0 && (nl || len(lines) == 0) {
+			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(m.opts), spaced), true
+		} else {
+			lines, nl = extendLines(lines, nl, func(end string) string {
+				return join(end, RenderAssistant(m.opts, m.answer, m.contentWidth()))
+			})
+		}
+	} else {
+		rc.answer = answerLayout{}
+	}
+	lines, _ = extendLines(lines, nl, func(end string) string {
+		return join(end, m.appendQueue(end)[len(end):]+extra)
+	})
+	if endsNL {
+		rc.flat = lines[:len(flat)] // keep the room for the next tail
+	}
+	return trimTrailingBlank(lines)
+}
+
+// extendLines appends to lines what join puts after them. join gets the end
+// of their text, the last two lines, and returns it with the addition. endsNL
+// says whether the last line is finished.
+func extendLines(lines []string, endsNL bool, join func(end string) string) ([]string, bool) {
+	from := max(0, len(lines)-2)
+	end := strings.Join(lines[from:], "\n")
 	if endsNL {
 		end += "\n"
 	}
-	lines := strings.Split(join(end), "\n")
-	if !endsNL && len(flat) > 0 {
-		// The tail goes on in the last line, which the cache keeps as it is.
-		n := len(flat) - 1
-		return trimTrailingBlank(append(flat[:n:n], lines[n-from:]...))
+	text := join(end)
+	if text == end {
+		return lines, endsNL
 	}
-	all := append(flat, lines[len(flat)-from:]...)
-	if m.rc != nil {
-		m.rc.flat = all[:len(flat)] // keep the room for the next tail
+	text, nl := strings.CutSuffix(text, "\n")
+	added := strings.Split(text, "\n")
+	if !endsNL && len(lines) > 0 {
+		// The addition goes on in the last line, which the cache keeps as
+		// it is.
+		n := len(lines) - 1
+		return append(lines[:n:n], added[n-from:]...), nl
 	}
-	return trimTrailingBlank(all)
+	return append(lines, added[len(lines)-from:]...), nl
 }
 
 // displayLines returns the body area's lines: the viewed agent's

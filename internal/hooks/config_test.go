@@ -154,3 +154,21 @@ func TestMain(m *testing.M) {
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
 }
+
+// A hook that guards Read also guards view_image, and is told Read.
+func TestViewImageIsRead(t *testing.T) {
+	for matcher, want := range map[string]bool{"Read": true, "Read|Edit": true, "view_image": true, "": true, "Bash": false, "Edit": false} {
+		m, err := compileMatcher(matcher)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := (Handler{match: m}).matchesTool("view_image"); got != want {
+			t.Errorf("matcher %q: %v", matcher, got)
+		}
+	}
+	in, _ := json.Marshal(claudeInput("view_image", json.RawMessage(`{"path":"a.png"}`)))
+	back, ok := ownInput("view_image", in)
+	if ToolName("view_image") != "Read" || string(in) != `{"file_path":"a.png"}` || !ok || string(back) != `{"path":"a.png"}` {
+		t.Errorf("%s %s %s", ToolName("view_image"), in, back)
+	}
+}
