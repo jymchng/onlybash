@@ -47,7 +47,7 @@ func (s *Server) mountTaskRoutes(r chi.Router) {
 }
 
 func (s *Server) submitTask(w http.ResponseWriter, r *http.Request) {
-	if s.refuseWhileDraining(w, r) {
+	if s.refuseWhileDraining(w, r) || s.refuseTurn(w, r) {
 		return
 	}
 	agentID := pathID(r, "agent_id")
@@ -403,7 +403,7 @@ func (s *Server) cancelTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {
-	if s.refuseWhileDraining(w, r) {
+	if s.refuseWhileDraining(w, r) || s.refuseTurn(w, r) {
 		return
 	}
 	id := pathID(r, "task_id")

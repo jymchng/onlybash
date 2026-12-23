@@ -307,7 +307,7 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := roundTrip(c.http, req)
 	if err != nil {
 		return nil, err
 	}
