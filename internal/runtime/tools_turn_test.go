@@ -213,8 +213,7 @@ func TestTurnToolCommandObeysPermissions(t *testing.T) {
 		"deny rule, chained":   {"true && make test", core.PermAuto, &runtime.PermissionRules{Deny: []string{"Bash(make *)"}}, core.ApprovalNever, "denied by the rule"},
 		"manual, nobody there": {"make test", core.PermManual, nil, core.ApprovalNever, "permission"},
 		"plan":                 {"make test", core.PermPlan, nil, core.ApprovalNever, "Plan mode"},
-		"auto, destructive":    {"rm -rf x", core.PermAuto, nil, "sensitive", "Auto mode blocked"},
-		"the disk":             {"rm -rf /", core.PermBypass, nil, "sensitive", "critical path: /"},
+		"auto, destructive":    {"rm -rf /", core.PermAuto, nil, "sensitive", "Auto mode blocked"},
 	} {
 		run := turn()
 		run.cfg.Rules = tc.rules

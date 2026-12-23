@@ -63,8 +63,6 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_SHELL` | `CLAUDE_CODE_SHELL` | shell that runs bash commands (default /bin/sh; Git Bash on Windows) |
 | `ONLYBASH_SHELL_PREFIX` | `CLAUDE_CODE_SHELL_PREFIX` | wrapper command each bash command is passed to, for auditing |
 | `ONLYBASH_ENV_FILE` | `CLAUDE_ENV_FILE` | shell script sourced before each bash command |
-| `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
-| `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
 | `ONLYBASH_DISABLE_BACKGROUND_TASKS` | `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` | bash never runs in the background |
 | `ONLYBASH_DISABLE_WEB_FETCH` | `CLAUDE_CODE_DISABLE_WEB_FETCH` | no web_fetch tool |
 | `ONLYBASH_WEBFETCH_CACHE_TTL_MS` | `CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS` | how long a fetched page is reused, in ms (default 900000) |
@@ -260,7 +258,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MCP_TASK_BACKGROUND` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | ✅ `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT`: do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file) |
+| `CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MOUSE` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MOUSE_CLICKS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_MTLS_RELOAD_ON_STALE_CONNECTION` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
@@ -306,7 +304,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ENABLE_TASKS` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_TELEMETRY` | — OnlyBash has no OpenTelemetry export |
 | `CLAUDE_CODE_ENABLE_TODO_TOOLS` | — a Claude Code feature OnlyBash does not have |
-| `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | ✅ `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS`: in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file) |
+| `CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS` | — bypass mode never asks |
 | `CLAUDE_CODE_EXIT_AFTER_STOP_DELAY` | — Agent SDK behaviour |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | — a Claude Code experiment |
 | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE` | — a Claude Code experiment |
@@ -544,4 +542,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-53 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+51 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

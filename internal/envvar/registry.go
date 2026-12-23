@@ -16,12 +16,6 @@ type Var struct {
 	Meaning string
 }
 
-// Two switches that a settings file cannot set (config.Settings.ApplyEnv).
-const (
-	SkipCriticalRm = "ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS"
-	SkipMountedRm  = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
-)
-
 // Vars lists every variable OnlyBash reads, Claude Code's first.
 var Vars = []Var{
 	// Model providers and requests.
@@ -72,8 +66,6 @@ var Vars = []Var{
 	{"ONLYBASH_SHELL", "CLAUDE_CODE_SHELL", "shell that runs bash commands (default /bin/sh; Git Bash on Windows)"},
 	{"ONLYBASH_SHELL_PREFIX", "CLAUDE_CODE_SHELL_PREFIX", "wrapper command each bash command is passed to, for auditing"},
 	{"ONLYBASH_ENV_FILE", "CLAUDE_ENV_FILE", "shell script sourced before each bash command"},
-	{SkipCriticalRm, "CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS", "in bypass mode, remove the home folder, the disk or the working folder without asking (only from the environment onlybash is started in, never a settings file)"},
-	{SkipMountedRm, "CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT", "do not ask before removing a mounted drive or a folder at its top (only from the environment onlybash is started in, never a settings file)"},
 	{"ONLYBASH_DISABLE_BACKGROUND_TASKS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "bash never runs in the background"},
 	{"ONLYBASH_DISABLE_WEB_FETCH", "CLAUDE_CODE_DISABLE_WEB_FETCH", "no web_fetch tool"},
 	{"ONLYBASH_WEBFETCH_CACHE_TTL_MS", "CLAUDE_CODE_WEBFETCH_CACHE_TTL_MS", "how long a fetched page is reused, in ms (default 900000)"},
@@ -279,6 +271,7 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_SEND_FEEDBACK":          "no feedback drafts",
 	"CLAUDE_CODE_SESSIONEND_HOOKS":       "no SessionEnd hooks",
 	"CLAUDE_CODE_STRICT_INLINE":          "auto mode uses OnlyBash's own risk checks",
+	"CLAUDE_CODE_EVEN_MORE_DANGEROUSLY":  "bypass mode never asks",
 	"CLAUDE_CODE_EXIT_AFTER_STOP":        "Agent SDK behaviour",
 	"CLAUDE_CODE_FULL_SIGN_IN":           "claude.ai sign-in is not used",
 	"CLAUDE_CODE_GIT_BASH_PATH":          "see ONLYBASH_SHELL",

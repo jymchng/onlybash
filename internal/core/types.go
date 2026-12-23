@@ -180,8 +180,7 @@ const (
 	// PermPlan is read-only: the agent researches and presents a plan
 	// (exit_plan_mode) before changing anything.
 	PermPlan PermissionMode = "plan"
-	// PermBypass asks only before removing the home folder, the disk or the
-	// working folder (PRD-075). Offered only when enabled at launch.
+	// PermBypass never asks. Offered only when enabled at launch.
 	PermBypass PermissionMode = "bypassPermissions"
 	// PermDontAsk is manual without prompts: what manual would ask about
 	// is refused unless an allow rule permits it (Claude Code's dontAsk).

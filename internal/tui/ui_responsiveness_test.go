@@ -132,8 +132,8 @@ func TestRenderHeaderEmptyWorkspace(t *testing.T) {
 // TestModelCopySize: the model is copied by value on every Update and View.
 func TestModelCopySize(t *testing.T) {
 	t.Parallel()
-	if n := unsafe.Sizeof(model{}); n > 9<<10 {
-		t.Fatalf("model is %d bytes, budget 9 KiB", n)
+	if n := unsafe.Sizeof(model{}); n > 8<<10 {
+		t.Fatalf("model is %d bytes, budget 8 KiB", n)
 	}
 }
 

@@ -40,7 +40,6 @@ type rewindFilesMsg struct {
 	session string
 	text    string
 	failed  bool
-	err     error // nothing was restored
 }
 
 const rewindUsage = "usage: /rewind [n] · /rewind n files · /rewind n both · /rewind undo"
@@ -80,11 +79,6 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	if m.running {
 		m.sessionReply(command, "Wait for the turn to finish before rewinding.", true)
 		return nil
-	}
-	// Snapshots of a large folder take a while; the answer clears this.
-	m.toast, m.toastUntil = "Reading the prompts…", time.Now().Add(rewindTimeout)
-	if sel == "undo" || scope != "conversation" {
-		m.toast = "Comparing the files…"
 	}
 	if sel == "undo" {
 		return undoRestore(c, command, id, m.restoredIn)
@@ -193,7 +187,7 @@ func countFiles(n int) string {
 // rewindListText numbers the prompts for /rewind.
 func rewindListText(list []string) string {
 	if len(list) == 0 {
-		return "No prompts to rewind to. Send one first."
+		return "No prompts to rewind to."
 	}
 	var b strings.Builder
 	b.WriteString("Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the files changed since, /rewind <n> both does both:")
@@ -211,7 +205,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), rewindTimeout)
 		defer cancel()
 		fail := func(err error) tea.Msg {
-			return rewindFilesMsg{command: command, err: err}
+			return rewindFilesMsg{command: command, text: rewindErrorText(err), failed: true}
 		}
 		n, err := strconv.Atoi(sel)
 		if err != nil || n < 1 {
@@ -269,7 +263,7 @@ func undoRestore(c *client.Client, command, id, restored string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), rewindTimeout)
 		defer cancel()
 		fail := func(err error) tea.Msg {
-			return rewindFilesMsg{command: command, err: err}
+			return rewindFilesMsg{command: command, text: rewindErrorText(err), failed: true}
 		}
 		if restored != "" && restored != id {
 			// The restore may have been in the conversation before this one.
@@ -288,4 +282,13 @@ func undoRestore(c *client.Client, command, id, restored string) tea.Cmd {
 		}
 		return s.apply(ctx, c, "refuse")
 	}
+}
+
+// rewindErrorText is an error without the API's code and status.
+func rewindErrorText(err error) string {
+	var apiErr *client.APIError
+	if errors.As(err, &apiErr) && apiErr.Message != "" {
+		return apiErr.Message
+	}
+	return err.Error()
 }

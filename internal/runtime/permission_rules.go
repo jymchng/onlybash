@@ -34,32 +34,6 @@ import (
 // PermissionRules are the merged allow/ask/deny lists.
 type PermissionRules struct {
 	Allow, Ask, Deny []string
-	// Source says where a deny rule comes from, after "in": a file, or
-	// "the agent file …". A rule without one is "in the settings".
-	Source map[string]string
-}
-
-// source is where a deny rule comes from, for a refusal.
-func (r *PermissionRules) source(rule string) string {
-	if s := r.Source[rule]; s != "" {
-		return s
-	}
-	return "the settings"
-}
-
-// deniesUnsandboxed reports whether a deny rule refuses every command
-// outside the sandbox.
-func (r *PermissionRules) deniesUnsandboxed() bool {
-	if r == nil {
-		return false
-	}
-	for _, rule := range r.Deny {
-		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
-		if spec = strings.TrimSuffix(spec, ")"); strings.TrimSpace(name) == ruleUnsandboxed && (spec == "" || spec == "*") {
-			return true
-		}
-	}
-	return false
 }
 
 // ruleDecision is what the rules say about one action.

@@ -73,7 +73,7 @@ func (m *model) applyHooks(msg hooksLoadedMsg) {
 	}
 	p.loading, p.err = false, ""
 	if msg.err != nil {
-		p.err = m.errText(msg.err, "/hooks")
+		p.err = "hooks: " + msg.err.Error()
 		return
 	}
 	p.list = msg.list
@@ -214,7 +214,7 @@ func (m model) renderHooksSheet(width int) string {
 			line(st.yellow.Render("This is another machine's file: decide there, with onlybash hooks approve."))
 		}
 		if p.err != "" {
-			b.WriteString(errorRows(st, p.err, width))
+			line(st.red.Render(p.err))
 		}
 		for i, a := range m.hookActions(p.page) {
 			if i == p.action {
@@ -230,7 +230,7 @@ func (m model) renderHooksSheet(width int) string {
 	line(st.bold.Render("Hooks"))
 	switch {
 	case p.err != "":
-		b.WriteString(errorRows(st, p.err, width))
+		line(st.red.Render(truncate(p.err, max(10, width-4))))
 	case p.list == nil:
 		line(st.dim.Render("Loading…"))
 	case len(p.list.Sources) == 0:

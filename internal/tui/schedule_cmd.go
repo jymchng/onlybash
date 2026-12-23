@@ -22,7 +22,6 @@ type scheduleMsg struct {
 	list    []*core.ScheduleView
 	ask     *core.ScheduleRequest // set with view: confirm it
 	view    *core.ScheduleView
-	saving  bool // the answer to a "y"
 	err     error
 }
 
@@ -65,11 +64,7 @@ func (m *model) scheduleCommand(args string) tea.Cmd {
 func (m *model) applySchedule(msg scheduleMsg) {
 	switch {
 	case msg.err != nil:
-		text, again := "", msg.command
-		if msg.saving {
-			text, again = "Not saved. ", "/schedule add …"
-		}
-		m.sessionReply(msg.command, text+m.errText(msg.err, again), true)
+		m.sessionReply(msg.command, msg.err.Error(), true)
 	case msg.ask != nil:
 		m.confirmSchedule = msg.ask
 		m.sessionReply(msg.command, schedule.Card(msg.view)+schedule.Reboot+"\nSave this schedule? (y/n)", false)
@@ -99,6 +94,6 @@ func (m *model) answerSchedule(text string) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		v, err := c.CreateSchedule(ctx, in, false)
-		return scheduleMsg{command: "/schedule add", view: v, saving: true, err: err}
+		return scheduleMsg{command: "/schedule add", view: v, err: err}
 	}
 }

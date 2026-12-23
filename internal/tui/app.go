@@ -1116,11 +1116,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case shellDetailMsg:
-		if msg.err != nil && m.bg != nil && msg.id == m.bg.detail {
-			m.bg.err = m.errText(msg.err, "")
-		}
 		if msg.err == nil && m.bg != nil && msg.shell != nil && msg.shell.ID == m.bg.detail {
-			m.bg.err = ""
 			if msg.appended {
 				m.bg.output = mergeShellOutput(m.bg.output, msg.shell)
 			} else {
@@ -1472,7 +1468,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 		}
 		o := m.overlay
-		o.err, o.loaded = msg.err, o.loaded || msg.err == nil
+		o.err = msg.err
 		if msg.err == nil {
 			for i := range msg.sessions {
 				// The fetch resolved the names it did not know; the cache
@@ -1585,11 +1581,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
-			m.mcpPanel.loading, m.mcpPanel.busy = false, ""
+			m.mcpPanel.loading = false
 			if msg.err != nil {
-				// Loading again would wipe the reason before it is read.
-				m.mcpPanel.err = mcpAuthErrText(msg)
-				return m, nil
+				m.mcpPanel.err = "mcp: " + msg.err.Error()
 			} else {
 				verb := "Signed out of"
 				if msg.signIn {
@@ -1621,28 +1615,23 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case rewindPreviewMsg:
 		if m.running {
-			m.toast = ""
 			m.sessionReply(msg.sheet.command, "Wait for the turn to finish before rewinding.", true)
 			return m, nil
 		}
-		m.rewindPanel, m.panelFocus, m.toast = msg.sheet, false, ""
+		m.rewindPanel, m.panelFocus = msg.sheet, false
 		return m, nil
 	case rewindFilesMsg:
-		m.rewindPanel, m.toast = nil, ""
-		if msg.err != nil {
-			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
-			return m, nil
-		}
+		m.rewindPanel = nil
 		if msg.session != "" {
 			m.restoredIn = msg.session
 		}
 		m.sessionReply(msg.command, msg.text, msg.failed)
 		return m, nil
 	case rewoundMsg:
-		m.rewindPanel, m.toast = nil, ""
+		m.rewindPanel = nil
 		switch {
 		case msg.err != nil:
-			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
+			m.sessionReply(msg.command, msg.err.Error(), true)
 		case msg.prompt == "":
 			text := rewindListText(msg.list)
 			if msg.filesNo != "" && len(msg.list) > 0 {

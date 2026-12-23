@@ -15,6 +15,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -33,7 +34,6 @@ type pluginSheet struct {
 	cursor  int
 	note    string // the last outcome
 	failed  bool
-	unread  bool // the list could not be read, so it is not known to be empty
 
 	// busy says what is being fetched; cancel stops it.
 	busy   string
@@ -61,7 +61,6 @@ type pluginDoneMsg struct {
 	markets map[string]string
 	note    string
 	err     error
-	listErr error // why the list could not be read
 }
 
 const pluginHelp = "Usage: /plugin [install SOURCE | enable NAME | disable NAME | update NAME | uninstall NAME]. Marketplaces: onlybash plugin marketplace"
@@ -110,7 +109,7 @@ func (m *model) pluginAction(s *pluginSheet, work func(context.Context) (string,
 	return func() tea.Msg {
 		note, err := work(context.Background())
 		list, markets, lerr := config.PluginList(dir)
-		return pluginDoneMsg{sheet: s, list: list, markets: markets, note: note, err: err, listErr: lerr}
+		return pluginDoneMsg{sheet: s, list: list, markets: markets, note: note, err: errors.Join(err, lerr)}
 	}
 }
 
@@ -178,17 +177,10 @@ func (m *model) applyPluginStaged(msg pluginStagedMsg) tea.Cmd {
 
 func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 	if s := m.pluginPanel; s == msg.sheet && s != nil {
-		s.busy, s.unread = "", msg.listErr != nil && len(msg.list) == 0
-		if msg.listErr == nil || len(msg.list) > 0 {
-			s.list, s.markets = msg.list, msg.markets
-		}
+		s.busy, s.list, s.markets = "", msg.list, msg.markets
 		s.note, s.failed = msg.note, msg.err != nil
 		if msg.err != nil {
 			s.note = msg.err.Error()
-		}
-		if msg.listErr != nil {
-			s.note = strings.TrimSpace(s.note + "\nCould not read every plugin setting: " + msg.listErr.Error() + ". Correct that file, then /plugin.")
-			s.failed = true
 		}
 		s.cursor = min(s.cursor, max(0, len(s.list)-1))
 	}
@@ -320,10 +312,8 @@ func (m model) renderPluginSheet(width int) string {
 		}
 	default:
 		b.WriteString("  " + st.bold.Render("Plugins") + "\n")
-		if !s.unread {
-			b.WriteString("  " + st.dim.Render(plural(len(s.list), "plugin", "plugins")) + "\n\n")
-		}
-		if len(s.list) == 0 && !s.unread {
+		b.WriteString("  " + st.dim.Render(plural(len(s.list), "plugin", "plugins")) + "\n\n")
+		if len(s.list) == 0 {
 			b.WriteString("  " + st.dim.Render("No plugins. /plugin install ./folder, owner/repo or name@marketplace") + "\n")
 		}
 		rows := m.pluginRows()
@@ -365,10 +355,8 @@ func (m model) renderPluginSheet(width int) string {
 			text = st.red.Render
 		}
 		b.WriteString("\n")
-		for _, part := range strings.Split(s.note, "\n") {
-			for _, l := range wrapText(part, max(20, width-4)) {
-				b.WriteString("  " + text(l) + "\n")
-			}
+		for _, l := range wrapText(s.note, max(20, width-4)) {
+			b.WriteString("  " + text(l) + "\n")
 		}
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")

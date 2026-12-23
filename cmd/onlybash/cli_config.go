@@ -17,7 +17,6 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
-	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func init() { subcommands["config"] = runConfig }
@@ -459,10 +458,6 @@ func configCheck(stdout, stderr io.Writer) int {
 		if !bad[p] {
 			fmt.Fprintf(stdout, "✓ %s\n", p)
 		}
-	}
-	wd, _ := os.Getwd()
-	for _, d := range tui.DeadRules(tui.RuleSources{Dir: wd}) {
-		fmt.Fprintf(stdout, "⚠ %s\n", d.Text)
 	}
 	cfg, err := config.Load()
 	if err == nil {

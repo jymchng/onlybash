@@ -28,13 +28,8 @@ import (
 // is how the recursion cap survives crossing goroutine boundaries.
 type delegator struct {
 	exec   *Executor
-	parent *core.Task // a copy: a subagent can outlive the parent's run
+	parent *core.Task
 	depth  int
-}
-
-func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
-	parent := *task
-	return &delegator{exec: e, parent: &parent, depth: depth}
 }
 
 // maxDelegationDepth bounds recursive subagent creation:
@@ -105,12 +100,6 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if opts.Background {
 		meta["background"] = "true"
-		meta[runtime.UnattendedKey] = "true"
-	}
-	for _, k := range []string{runtime.UnattendedKey, runtime.SkipCriticalRmKey, runtime.SkipMountedRmKey} {
-		if v := d.parent.Metadata[k]; v != "" {
-			meta[k] = v
-		}
 	}
 	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" {
 		meta[PromptUserKey] = "true" // its permission prompts reach the person

@@ -50,12 +50,6 @@ Before changing anything, read:
   `docs/tui.md`, …). `ANSWERS.md` is the dated record; the guide is what
   users read, so keep it up to date: when a fix changes an answer, update
   the guide too.
-* **Bypass mode asks in one case, and only in that one.** Before `rm` or `rmdir`
-  on the home folder, the disk or the working folder a person is asked, in every
-  mode that can ask; with nobody there it is refused, and no rule or hook approves
-  it (PRD-075, the owner's decision of 2026-12-23 to follow Claude Code). The check
-  reads the command's text and can miss a command. Do not present it as a boundary,
-  and never test it by running such a command.
 * **Respect budgets.** Every model call and tool call must update the resource
   meter and honour cancellation, deadline, token and cost limits.
 * **Record findings and discoveries about Claude Code.** Whenever you study

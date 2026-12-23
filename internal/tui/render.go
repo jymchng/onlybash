@@ -59,12 +59,9 @@ type Options struct {
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
-	// SkipCriticalRm and SkipMountedRm turn off questions about removals
-	// (PRD-075); they come from the environment onlybash was started in.
-	SkipCriticalRm, SkipMountedRm bool
-	StatusLineCommand             string // statusLine setting: its output shows under the footer
-	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
-	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
+	StatusLineCommand             string   // statusLine setting: its output shows under the footer
+	PromptColor                   string   // /color: the prompt bar's ANSI colour ("" dim)
+	ReplayUserMessages            bool     // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
 	JSONSchema                    string // with PrintResult: the result's JSON Schema (--json-schema)
 	MaxCost                       float64

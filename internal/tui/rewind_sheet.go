@@ -95,7 +95,7 @@ func (s *rewindSheet) apply(ctx context.Context, c *client.Client, onConflict st
 		}
 	}
 	if err != nil {
-		return rewindFilesMsg{command: s.command, err: err}
+		return rewindFilesMsg{command: s.command, text: rewindErrorText(err), failed: true}
 	}
 	text, failed := restoredText(res)
 	if res.Conversation != "cut" && res.Conversation != "new_session" {
@@ -107,7 +107,7 @@ func (s *rewindSheet) apply(ctx context.Context, c *client.Client, onConflict st
 	if !msg.fresh {
 		entries, _, err := transcriptPrompts(ctx, c, s.session)
 		if err != nil {
-			msg.note += " The conversation could not be drawn again; /resume opens it."
+			msg.note += " The conversation could not be drawn again: " + err.Error()
 		}
 		msg.entries = entries
 	}

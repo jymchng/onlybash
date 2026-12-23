@@ -5,15 +5,11 @@ import (
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
-// disallowedFromKey says which agent file a rule in disallowed_tools comes
-// from, for refusals: a line "path<tab>rule" each. It restricts nothing.
-const disallowedFromKey = "disallowed_tools_from"
-
 // restrictionKeys are the per-task settings that only take something away:
 // the deny rules of --disallowedTools, the tool list of --tools, --bare, and
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them.
-var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
+var restrictionKeys = []string{"disallowed_tools", "tools", "bare", "disable_skills",
 	"setting_sources", "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey}
 
 // inheritRestrictions copies a run's restrictions onto a task that acts for

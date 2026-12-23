@@ -21,8 +21,6 @@ package tui
 
 import (
 	"context"
-	"errors"
-	"net/url"
 	"time"
 
 	"strings"
@@ -36,7 +34,6 @@ import (
 
 type mcpSheet struct {
 	loading bool
-	busy    string // what loading waits for; "": the servers
 	err     string
 	cursor  int
 	page    string // server name whose page is open
@@ -157,13 +154,13 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 			case "Sign out":
 				return m.mcpSignOut(s)
 			case "Reconnect":
-				p.loading, p.busy, p.err = true, "Connecting again…", ""
+				p.loading = true
 				return m.loadMCP(true, false)
 			default:
 				approve := strings.HasPrefix(acts[p.action], "Approve")
 				dir := projectDir(m.opts)
 				if dir == "" {
-					p.err = "The current folder cannot be read. Start onlybash in the project, then decide."
+					p.err = "no project directory"
 					return nil
 				}
 				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
@@ -233,12 +230,12 @@ func (m model) renderMCPSheet(width int) string {
 	case p.loading && len(m.mcpStatus) == 0:
 		b.WriteString("  " + st.dim.Render("Checking servers…") + "\n")
 	case p.err != "":
-		b.WriteString(errorRows(st, p.err, width))
+		b.WriteString("  " + st.red.Render(p.err) + "\n")
 	default:
 		b.WriteString("  " + st.dim.Render(plural(len(m.mcpStatus), "server", "servers")) + "\n")
 	}
 	b.WriteString("\n")
-	if len(m.mcpStatus) == 0 && !p.loading && p.err == "" {
+	if len(m.mcpStatus) == 0 && !p.loading {
 		b.WriteString("  " + st.dim.Render("No MCP servers. Add one: onlybash mcp add NAME -- COMMAND, or a .mcp.json in the project.") + "\n")
 	}
 	nameW := 0
@@ -266,9 +263,6 @@ func (m model) renderMCPSheet(width int) string {
 			name = st.cyan.Render(name)
 		}
 		glyph, text := mcpStateCell(st, s)
-		if text == "failed" {
-			text += " · enter shows why"
-		}
 		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
@@ -320,19 +314,14 @@ func (m model) renderMCPPage(s mcp.Status, width int) string {
 	if note := mcp.UnpinnedNote(s.Unpinned); note != "" {
 		rows = append(rows, [2]string{"Warning", previewOneLine(note)})
 	}
+	if s.Error != "" {
+		rows = append(rows, [2]string{"Error", st.red.Render(previewOneLine(s.Error))})
+	}
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
 	}
-	if s.Error != "" {
-		b.WriteString("\n" + errorRows(st, "Error: "+s.Error, width))
-		if s.State == mcp.StateFailed && (!s.OAuth || s.SignedIn) {
-			b.WriteString("  " + st.dim.Render("Correct the server's entry or start what it needs, then Reconnect.") + "\n")
-		}
-	}
-	if p.loading {
-		b.WriteString("\n  " + st.dim.Render(firstNonEmptyStr(p.busy, "Checking servers…")) + "\n")
-	} else if p.err != "" {
-		b.WriteString("\n" + errorRows(st, p.err, width))
+	if p.err != "" {
+		b.WriteString("  " + st.red.Render(p.err) + "\n")
 	}
 	b.WriteString("\n")
 	for i, a := range mcpActions(s) {
@@ -360,7 +349,7 @@ type mcpAuthMsg struct {
 func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 	cfg, ok := config.MCPEntry(projectDir(m.opts), s.Name)
 	if !ok {
-		m.mcpPanel.err = "This project's settings here do not define " + s.Name + ". Sign in where it is defined: onlybash mcp login " + s.Name
+		m.mcpPanel.err = "server config not found"
 		return nil
 	}
 	home := config.Home()
@@ -368,12 +357,12 @@ func (m *model) mcpSignIn(s mcp.Status) tea.Cmd {
 	if cfg.OAuth != nil {
 		oauthCfg = *cfg.OAuth
 	}
-	serverURL := cfg.URL
-	m.mcpPanel.loading, m.mcpPanel.busy, m.mcpPanel.err = true, "Waiting for you to sign in in the browser…", ""
+	url := cfg.URL
+	m.mcpPanel.loading = true
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
-		tok, err := mcp.Login(ctx, home, s.Name, oauthCfg, serverURL, func(u string) { _ = openInBrowser(u) })
+		tok, err := mcp.Login(ctx, home, s.Name, oauthCfg, url, func(u string) { _ = openInBrowser(u) })
 		return mcpAuthMsg{name: s.Name, signIn: true, scope: tok.Scope, err: err}
 	}
 }
@@ -385,21 +374,4 @@ func (m *model) mcpSignOut(s mcp.Status) tea.Cmd {
 		_, err := mcp.Logout(home, s.Name)
 		return mcpAuthMsg{name: s.Name, signIn: false, err: err}
 	}
-}
-
-// mcpAuthErrText says why a sign-in or sign-out failed. The error is the MCP
-// server's or the browser flow's, not the daemon's.
-func mcpAuthErrText(msg mcpAuthMsg) string {
-	if !msg.signIn {
-		return "Could not sign out of " + msg.name + ": " + msg.err.Error()
-	}
-	why := msg.err.Error()
-	var ue *url.Error
-	switch {
-	case errors.As(msg.err, &ue):
-		why = "its server is not answering (" + rootCause(msg.err) + ")"
-	case errors.Is(msg.err, context.DeadlineExceeded):
-		why = "nobody finished it in the browser within 5 minutes"
-	}
-	return "Could not sign in to " + msg.name + ": " + why + ". Choose Sign in to try again."
 }
