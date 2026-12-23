@@ -176,7 +176,7 @@ func TestPrunedBlob(t *testing.T) {
 	e.want("b", "agent")
 
 	// An unchanged file whose blob is pruned is stored afresh.
-	e2 := newEnv(t)
+	e2 := makeEnv(t)
 	e2.repo(map[string]string{"a": "a"})
 	e2.turn("ses_a", "tsk_1", nil)
 	oid := e2.git("rev-parse", "HEAD:a")
