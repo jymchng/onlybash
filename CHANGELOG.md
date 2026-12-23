@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.152] - 2026-12-23
+
+### Fixed
+- **`allowWrite` no longer opens a repository's hooks and config.** With the command sandbox on, a `filesystem.allowWrite` entry that is a repository, its `.git`, a bare repository or a folder directly above one now keeps that repository's hooks and config read-only. To commit in a submodule of such a repository, also allow `<repo>/.git/modules/<name>`. When a command is denied in a subfolder of a repository, the agent is now told that commits cannot work there and to start OnlyBash at the repository's root. `SECURITY.md` explains why, and what a sandboxed command can still leave behind in `.git`.
+
 ## [0.8.151] - 2026-12-23
 
 ### Security
