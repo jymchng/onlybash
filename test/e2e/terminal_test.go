@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // These tests see what a person sees: the real program, in tmux, with a
@@ -78,6 +79,7 @@ func TestTerminalResize(t *testing.T) {
 	}
 
 	p.resize(60, ready)
+	p.waitGone("██╔═══██╗")
 	p.say("tell a story")
 	p.wait(prose, ready)
 	p.wholeWords()
@@ -115,7 +117,8 @@ func TestTerminalCommandQuestion(t *testing.T) {
 		p.resize(width, second, "3. No, and tell OnlyBash what to do differently (esc)")
 		p.wholeWords()
 	}
-	p.keys("Enter") // the first choice is yes
+	time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s (card #276)
+	p.keys("Enter")         // the first choice is yes
 	p.wait("The command is done.", ready)
 	if _, err := os.Stat(made); err != nil {
 		t.Fatalf("the command was allowed and did not run: %v", err)
@@ -175,6 +178,7 @@ func TestTerminalResume(t *testing.T) {
 	p.wait("about apples")
 	p.wholeWords()
 	p.keys("Escape")
+	p.waitGone("Resume conversation") // an escape and a / at once are Alt+/
 	p.say("/resume about apples")
 	p.wait("You said: about apples", ready)
 	p.waitGone("You said: about bananas")
