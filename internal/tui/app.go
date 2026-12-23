@@ -2104,6 +2104,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "settings.switches_off":
+		m.applySwitchesOff(ev)
 	case "hooks.withheld", "hook.finished":
 		m.applyHookEvent(ev)
 	case "model.delta":

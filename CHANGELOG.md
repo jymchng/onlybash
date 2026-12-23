@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.155] - 2026-12-23
+
+### Security
+- **A switch that is off stays off when a settings file is broken, and managed rules always apply.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` counted as on when the settings file that turns them off could not be read. Now they are off until the file is corrected, and the session says so once; where that would decide in which folder the agent works, the run stops instead. An administrator's permission settings now also hold with `--bare`, in subagents too. A skill that you switched off no longer comes back when a settings file cannot be read. `SECURITY.md` lists what each setting does when it cannot be read.
+
 ## [0.8.154] - 2026-12-23
 
 ### Security

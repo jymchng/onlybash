@@ -285,6 +285,17 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	}
 }
 
+// applySwitchesOff shows why switches are off that the person did not turn
+// off: a settings file cannot be read.
+func (m *model) applySwitchesOff(ev *core.Event) {
+	msg, _ := ev.Data["message"].(string)
+	if msg == "" {
+		return
+	}
+	m.flushAnswer()
+	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(termtext.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+}
+
 // withheldNote collects a print-mode run's hooks.withheld events into one
 // line for stderr.
 type withheldNote struct {
@@ -295,6 +306,14 @@ type withheldNote struct {
 // see takes the next event; the line is printed when the run goes on to
 // something else.
 func (w *withheldNote) see(o Options, ev *core.Event) {
+	if msg, _ := ev.Data["message"].(string); ev.Type == "settings.switches_off" && msg != "" {
+		out := o.Err
+		if out == nil {
+			out = os.Stderr
+		}
+		fmt.Fprintf(out, "onlybash: %s\n", termtext.Printable(msg))
+		return
+	}
 	if ev.Type == "hooks.withheld" {
 		n, _ := ev.Data["count"].(float64)
 		w.count += int(n)
