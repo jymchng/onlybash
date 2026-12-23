@@ -133,7 +133,7 @@ running shell to the background.
 
 Built in, always: `view_image` (shows the model a picture), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
-There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. So a permission rule such as `Edit(…)` matches nothing the model can call, and `Read(…)` matches only `view_image`; write `Bash(…)` rules for everything else. Their code is kept (`runtime.Options.FileTools`).
+There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. `Read(path)` and `Edit(path)` rules in `deny` and `ask` apply to `view_image` and to the `bash` commands that name the file ([what they see](../configuration.md#what-path-rules-see-in-a-command)); in `allow`, write `Bash(…)` rules. Their code is kept (`runtime.Options.FileTools`).
 
 ## How do I show the agent a picture?
 

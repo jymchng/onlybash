@@ -20,7 +20,7 @@ func reaches(list, rule string) bool {
 	if list == "deny" {
 		r = &PermissionRules{Deny: []string{rule}}
 		for name := range builtinNames {
-			if !strings.ContainsAny(rule, "(*") && (ruleCovers(rule, name) || rule == name) {
+			if r.removes(name) != "" {
 				return true
 			}
 		}
@@ -76,13 +76,13 @@ func TestDeadRulesAreDead(t *testing.T) {
 	}
 }
 
-// What rules match did not change with card #135.
+// Odd spellings, as card #150 left them.
 func TestWhatOddRulesMatch(t *testing.T) {
 	for rule, want := range map[string][2]bool{ // deny, ask
 		"Bahs": {}, "bash": {true, true}, "BASH": {true, true}, "Bash()": {true, true}, "Bash( )": {}, "Bash(:*)": {},
-		"Bash( rm *)": {}, "Bash(rm *": {true, true}, "Bash(": {true, true}, "Bash)": {}, "websearch": {}, "Web_Search": {true, true},
-		"todowrite": {}, "TodoWrite": {true, false}, "Task": {true, false}, "Agent": {}, "Task(x)": {}, "*": {}, "Web*": {},
-		"bashunsandboxed": {}, "bash_unsandboxed": {}, "BashUnsandboxed()": {true, true}, "mcp__gh": {true, true}, "mcp__hg": {},
+		"Bash( rm *)": {}, "Bash(rm *": {true, true}, "Bash(": {true, true}, "Bash)": {}, "websearch": {true, true}, "Web_Search": {true, true},
+		"todowrite": {true, false}, "TodoWrite": {true, false}, "Task": {true, false}, "Agent": {true, false}, "Task(x)": {}, "*": {true, true}, "Web*": {true, true}, "Wob*": {},
+		"bashunsandboxed": {true, true}, "bash_unsandboxed": {true, true}, "BashUnsandboxed()": {true, true}, "mcp__gh": {true, true}, "mcp__hg": {},
 	} {
 		if got := [2]bool{reaches("deny", rule), reaches("ask", rule)}; got != want {
 			t.Errorf("%s: %v, want %v", rule, got, want)

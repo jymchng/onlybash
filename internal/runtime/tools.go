@@ -320,18 +320,11 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.pin("finish")
 	}
 	// A deny rule naming a whole tool (Claude Code's --disallowedTools
-	// WebSearch, or permissions.deny ["WebSearch"]) takes the tool away
+	// WebSearch, or permissions.deny ["WebSearch"]), or a glob, takes the tool away
 	// instead of refusing every call to it.
-	if cfg.Rules != nil {
-		for _, rule := range cfg.Rules.Deny {
-			if strings.ContainsAny(rule, "(*") {
-				continue
-			}
-			for _, name := range append([]string(nil), r.order...) {
-				if name != "finish" && (ruleCovers(rule, name) || rule == name) {
-					r.remove(name)
-				}
-			}
+	for _, name := range append([]string(nil), r.order...) {
+		if cfg.Rules.removes(name) != "" {
+			r.remove(name)
 		}
 	}
 	// --disable-slash-commands also turns skills off.

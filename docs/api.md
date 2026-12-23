@@ -567,7 +567,7 @@ The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
-through). `Read(…)` rules apply to pictures (`view_image`); `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`), so `Bash(…)` rules are the ones that bite.
+through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
