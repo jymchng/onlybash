@@ -415,10 +415,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// cannot start in between (PRD-059).
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
-	s.shells.OpenInbox(session.ID)
+	s.shells.OpenInbox(session.ID, task.ID)
 	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
-	s.shells.DropInbox(session.ID) // when the run ended before it took over
+	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	s.snapshots.End(ctx, snap)
 	switch {
 	case err == nil:
