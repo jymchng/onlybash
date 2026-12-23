@@ -536,3 +536,51 @@ func TestStopInterruptsRun(t *testing.T) {
 		t.Fatalf("run %+v", run)
 	}
 }
+
+// timerHook is the clock under test, telling when a timer is set.
+type timerHook struct {
+	clock
+	set func()
+}
+
+func (c timerHook) AfterFunc(d time.Duration, f func()) func() {
+	c.set()
+	return c.clock.AfterFunc(d, f)
+}
+
+// A run is over for others only once the scheduler is due to look at it. In
+// between, a test that waited for the run moved the clock past that look.
+func TestRunEndsWithSchedulerTold(t *testing.T) {
+	block := make(chan struct{})
+	w := newWakeHarness(t, func(ctx context.Context, _ model.Request) (*model.Response, error) {
+		select {
+		case <-block:
+		case <-ctx.Done():
+		}
+		return say("ok")
+	})
+	var ending, told, early atomic.Bool
+	w.srv.schedules.clock = timerHook{w.clock, func() {
+		if !ending.Load() {
+			return
+		}
+		// Nobody can ask about the run while its end holds the lock.
+		if e := w.srv.executor; e.mu.TryLock() {
+			early.Store(len(e.inflight) == 0)
+			e.mu.Unlock()
+		}
+		told.Store(true)
+	}}
+	w.srv.schedules.start()
+	id := w.schedule(core.ScheduleRequest{EverySeconds: 3600})
+	w.clock.Advance(time.Hour)
+	ending.Store(true)
+	close(block)
+	eventually(t, "scheduler told", told.Load)
+	if early.Load() {
+		t.Fatal("the run counted as over before the scheduler was told")
+	}
+	if run := w.settled(id); run.Outcome != core.ScheduleRunCompleted {
+		t.Fatalf("run %+v", run)
+	}
+}

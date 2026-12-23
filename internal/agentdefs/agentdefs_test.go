@@ -90,6 +90,47 @@ func TestParseInvalid(t *testing.T) {
 	}
 }
 
+// A rule for commands outside the sandbox keeps the one spelling the
+// permission rules know, however the file writes it: another would deny
+// nothing. It is a restriction only, never a tool to ask for.
+func TestParseUnsandboxed(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"BashUnsandboxed":                        "BashUnsandboxed",
+		"BashUnsandboxed(git push *)":            "BashUnsandboxed(git push *)",
+		"bashunsandboxed(Make X)":                "BashUnsandboxed(Make X)",
+		"bash_unsandboxed":                       "BashUnsandboxed",
+		"Bash_Unsandboxed(a, b), Bash(rm *)":     "BashUnsandboxed(a, b)|bash(rm *)",
+		"[\"BashUnsandboxed(npm *)\", \"Bash\"]": "BashUnsandboxed(npm *)|bash",
+	} {
+		d, err := Parse(file("x", "disallowedTools: "+in+"\n"))
+		if got := strings.Join(d.DisallowedTools, "|"); err != nil || got != want || d.Tools != nil {
+			t.Errorf("%s: %q, tools %q, %v; want %q", in, got, d.Tools, err, want)
+		}
+	}
+	for _, front := range []string{
+		"disallowedTools: BashUnsandboxed*\n", "disallowedTools: BashUnsandboxed(\n", "disallowedTools: BashUnsandboxed()\n",
+		"tools: BashUnsandboxed(git push *)\n", "allowedTools: BashUnsandboxed\n",
+	} {
+		if d, err := Parse(file("x", front)); err == nil {
+			t.Errorf("%q was accepted: %+v", front, d)
+		}
+	}
+}
+
+// A misspelt tool is kept as written before, and said to match nothing.
+func TestParseDeadRules(t *testing.T) {
+	t.Parallel()
+	d, err := Parse(file("x", "disallowedTools: Bahs, webfetch, Agent, mcp__gh, Grep, Bash( ), Edit\n"))
+	if err != nil || strings.Join(d.DisallowedTools, "|") != "bahs|web_fetch|task|mcp__gh|grep|bash( )|edit|write" {
+		t.Fatalf("%q %v", d.DisallowedTools, err)
+	}
+	want := "Bahs matches no tool, so it refuses nothing. Did you mean Bash?|Bash( ) matches no command, so it refuses nothing. Did you mean Bash?"
+	if got := strings.Join(d.DeadRules(), "|"); got != want || len(d.Warnings) != 2 || !strings.HasPrefix(d.Warnings[0], "disallowedTools: Bahs ") {
+		t.Errorf("%q, warnings %q", got, d.Warnings)
+	}
+}
+
 func TestDiscover(t *testing.T) {
 	t.Parallel()
 	home, user, project := t.TempDir(), t.TempDir(), t.TempDir()

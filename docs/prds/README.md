@@ -336,7 +336,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 Planning documents from a study of DeepSeek Harness, Claude Code, Codex,
 Agnes Code, Kiro and Qoder. [054](054-other-harnesses-study.md) records the
 findings (F1–F14), the principles and what was rejected; `research/` holds
-the mechanics and sources.
+the mechanics and sources. Its
+[update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23) chose
+072–074.
 
 | PRD | Wave | Scope | Learned from | Depends on |
 | --- | --- | --- | --- | --- |
@@ -355,6 +357,10 @@ the mechanics and sources.
 | [066](066-agent-definition-files.md) | 3 | Subagents defined in Markdown files | Claude Code | 058 |
 | [067](067-scoped-instruction-index.md) | 4 | One line per nested instruction file, read on demand | Qoder | — |
 | [068](068-on-demand-mcp-tools.md) | 4 | Opt-in: MCP tool schemas fetched when needed | DeepSeek | — |
+| [071](071-interactive-terminals.md) | — | Interactive terminals for `bash`: design and costs; recommends one prompt line, not the tool yet | Codex | 046, 048, 060, 061 |
+| [072](072-tell-the-person-when-they-are-needed.md) | — | A terminal notification when a turn ends or a question waits while the person is away | Claude Code, Codex | — |
+| [073](073-images-the-model-can-see.md) | — | `read` shows PNG, JPEG, GIF and WebP files to the model | Claude Code, Codex | — |
+| [074](074-keep-an-approval-for-the-project.md) | — | The permission prompt can save its rule for the project | Claude Code, Qoder | 070 |
 
 **Waves**
 
@@ -386,3 +392,9 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 067 scoped instruction index | 4 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
+| 071 interactive terminals (part 1: prompt line; part 2: tool, not recommended yet) | — | ⏳ | — | — | — | — |
+| 070 folder trust | — | 🔍 | cards #120, #146 | named in the PRD | ✅ | — |
+| 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
+| 073 images the model can see | — | ⏳ | — | — | — | — |
+| 074 keep an approval for the project | — | ⏳ | — | — | — | — |
+| [075](075-critical-removals.md) dangerous removals are always asked | — | 🔍 | #290 | named in the PRD | ✅ | — |

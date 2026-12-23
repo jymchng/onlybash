@@ -1,30 +1,27 @@
 name: CI
 
+# A push to dev is not tested by itself: its commit was tested in the pull
+# request that brought it, and again in the release's pull request to main.
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   pull_request:
     branches: [dev, main]
+
+# A new push to a pull request ends the run of the one before it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Verify (go ${{ matrix.go }})
+  # The parts of Verify run at the same time; the verify job below reports for
+  # them. A new part must be added to its `needs`.
+  checks:
+    name: Checks, benchmarks and e2e
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        go: ['1.26.x']
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: onlybash
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +29,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go }}
+          go-version: '1.26.x'
           cache: true
 
       - name: gofmt
@@ -53,12 +50,6 @@ jobs:
           key=kernel.apparmor_restrict_unprivileged_userns
           if [ -e "/proc/sys/${key//.//}" ]; then sudo sysctl -w "$key=0"; fi
 
-      - name: unit + integration tests
-        env:
-          ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
-          ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
-        run: go test -race -count=1 ./...
-
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
         run: go test -run '^$' -bench 'Benchmark(View1000|ListEvents|TranscriptSize|MemorySave|AnthropicStreamParse)$' -benchtime=1x -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model
 
@@ -68,6 +59,51 @@ jobs:
       - name: build binary
         run: make build && ./bin/onlybash version
 
+  test:
+    name: Test (linux, race, Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: onlybash
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      # The runner's AppArmor setting may forbid unprivileged user namespaces.
+      # The tests below then fail instead of skipping the sandbox (PRD-060).
+      - name: allow the command sandbox
+        run: |
+          key=kernel.apparmor_restrict_unprivileged_userns
+          if [ -e "/proc/sys/${key//.//}" ]; then sudo sysctl -w "$key=0"; fi
+
+      - name: unit + integration tests
+        env:
+          ONLYBASH_TEST_REQUIRE_SANDBOX: "1"
+          ONLYBASH_TEST_DB_URL: postgres://postgres:onlybash@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race -count=1 ./...
+
+  cross:
+    name: Cross-compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: true
+
       - name: cross-compile (release targets)
         run: |
           set -euo pipefail
@@ -76,6 +112,21 @@ jobs:
             echo "building $GOOS/$GOARCH"
             CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /dev/null ./cmd/onlybash
           done
+
+  # Merging waits for this name, and so does the release. It runs even when a
+  # part failed: a skipped job would not count as a failure.
+  verify:
+    name: Verify (go 1.26.x)
+    needs: [checks, test, cross]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: every part passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success")' >/dev/null
 
   platforms:
     name: Test (${{ matrix.os }})
@@ -92,6 +143,25 @@ jobs:
     steps:
       # Line endings as committed: tests compare files byte for byte.
       - run: git config --global core.autocrlf false
+
+      # The tests save with a sync, like OnlyBash itself. On the runner's C: that
+      # takes 6 ms and one waits for the other; on the drive of the work folder
+      # it takes 1 ms. The folder is given by its short name, as C:'s TEMP is
+      # (C:\Users\RUNNER~1): a path that is not the resolved one has to work.
+      - name: put the temporary folder and Go's caches on the fast drive
+        if: runner.os == 'Windows'
+        run: |
+          drive="${RUNNER_TEMP%%:*}:"
+          fsutil 8dot3name set "$drive" 0
+          mkdir "$drive\\onlybash-temporary"
+          short=$(cygpath -d "$drive\\onlybash-temporary")
+          case "$short" in *~*) ;; *) echo "::error::no short name: $short"; exit 1 ;; esac
+          {
+            echo "TMP=$short"
+            echo "TEMP=$short"
+            echo "GOCACHE=$drive\\go-build"
+            echo "GOMODCACHE=$drive\\go-mod"
+          } | tee -a "$GITHUB_ENV"
 
       - uses: actions/checkout@v4
 

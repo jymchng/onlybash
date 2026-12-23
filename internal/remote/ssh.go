@@ -100,6 +100,18 @@ func ValidateSSH(target string, options []string) error {
 	return nil
 }
 
+// ErrSSHOnWindows says why SSH hosts do not work from Windows, and what does.
+var ErrSSHOnWindows = errors.New("hosts reached over ssh do not work from Windows: its ssh cannot share a connection (ControlMaster), " +
+	"which OnlyBash needs; use a host with a url instead: onlybash remote add <name> --url https://…")
+
+// SSHSupported is nil when SSH hosts work from goos.
+func SSHSupported(goos string) error {
+	if goos == "windows" {
+		return ErrSSHOnWindows
+	}
+	return nil
+}
+
 // sshTunnel is one host's forwarded API.
 type sshTunnel struct {
 	cfg     config.RemoteHost
@@ -458,6 +470,9 @@ func (t *sshTunnel) close() {
 // ensureSSH returns a host's live tunnel, bootstrapping it when there is
 // none, it died, the host's settings changed, or force is set.
 func (r *Registry) ensureSSH(ctx context.Context, name string, h config.RemoteHost, force bool) (*sshTunnel, []Step, error) {
+	if err := SSHSupported(r.GOOS); err != nil {
+		return nil, nil, err
+	}
 	l := r.hostLock(name)
 	l.Lock()
 	defer l.Unlock()

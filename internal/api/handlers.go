@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -47,6 +48,8 @@ type apiError struct {
 	Status  int    `json:"-"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Usage is what a failed compaction used, if anything.
+	Usage *runtime.CompactUsage `json:"usage,omitempty"`
 }
 
 func (e *apiError) Error() string { return e.Message }
@@ -73,7 +76,11 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *apiError
 	switch {
 	case errors.As(err, &ae):
-		writeJSON(w, ae.Status, errorBody(ae.Code, ae.Message, reqID))
+		body := errorBody(ae.Code, ae.Message, reqID)
+		if ae.Usage != nil {
+			body["error"].(map[string]any)["usage"] = ae.Usage
+		}
+		writeJSON(w, ae.Status, body)
 	case errors.Is(err, store.ErrNotFound):
 		writeJSON(w, http.StatusNotFound, errorBody("not_found", err.Error(), reqID))
 	case errors.Is(err, store.ErrConflict):

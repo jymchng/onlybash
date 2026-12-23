@@ -35,7 +35,7 @@ func SkillOverrides(projectDir string) (map[string]string, error) {
 	}
 	paths = append(paths, ManagedSettingsPath())
 	for _, p := range paths {
-		s, err := readLayer(p)
+		s, err := readKnownLayer(p)
 		if err != nil {
 			return nil, err
 		}

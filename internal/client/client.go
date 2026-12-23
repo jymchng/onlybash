@@ -27,6 +27,9 @@ type APIError struct {
 	RequestID string `json:"request_id,omitempty"`
 	// RetryAfterMS is a refusal's suggested wait (daemon_handover).
 	RetryAfterMS int `json:"retry_after_ms,omitempty"`
+	// Usage is what a failed compaction had already used; nil when nothing,
+	// or when the server is too old to say.
+	Usage *CompactUsage `json:"usage,omitempty"`
 }
 
 // IsDaemonHandover reports a refusal from a daemon that is switching to a
@@ -83,6 +86,22 @@ type Client struct {
 	token     string
 	http      *http.Client
 	reconnect func(ctx context.Context) (string, error)
+	terminal  string
+}
+
+// AsTerminal is a copy of the client whose requests name the terminal they
+// come from, which tells the server that it is still there: see
+// StreamNotifications' "terminal" and "viewing".
+func (c *Client) AsTerminal(id string) *Client {
+	cp := *c
+	cp.terminal = id
+	return &cp
+}
+
+func (c *Client) setTerminal(req *http.Request) {
+	if c.terminal != "" {
+		req.Header.Set("X-OnlyBash-Terminal", c.terminal)
+	}
 }
 
 // baseLoc is the server's address, shared by a client and its Rebase
@@ -177,6 +196,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
+	c.setTerminal(req)
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -209,6 +229,8 @@ func decodeError(resp *http.Response) error {
 			Message      string `json:"message"`
 			RequestID    string `json:"request_id"`
 			RetryAfterMS int    `json:"retry_after_ms"`
+
+			Usage *CompactUsage `json:"usage"`
 		} `json:"error"`
 	}
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -219,6 +241,7 @@ func decodeError(resp *http.Response) error {
 		e.Message = envelope.Error.Message
 		e.RequestID = envelope.Error.RequestID
 		e.RetryAfterMS = envelope.Error.RetryAfterMS
+		e.Usage = envelope.Error.Usage
 	} else {
 		e.Code = http.StatusText(resp.StatusCode)
 		e.Message = strings.TrimSpace(string(body))
