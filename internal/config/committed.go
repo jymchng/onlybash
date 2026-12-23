@@ -198,7 +198,7 @@ func (s *Settings) narrowed() *Settings {
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
-		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens,
+		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
 		// LoadSettings takes only what is lower than the person's.

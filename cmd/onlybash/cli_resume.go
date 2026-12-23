@@ -38,28 +38,31 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 	if len(args) == 1 && strings.HasPrefix(args[0], "ses_") {
 		id = args[0]
 	} else {
-		tasks, err := c.ListTasks(ctx, nil)
+		var err error
+		if ws, err = filepath.Abs(ws); err != nil {
+			return nil, nil, 0, err
+		}
+		here := func(dir string) bool { return dir == ws }
+		var rows []*core.Task
+		var titles map[string]string
+		if latest {
+			err = c.RecentConversationTasks(ctx, ws, func(tasks []*core.Task) bool {
+				rows = conversationTasks(tasks, here)
+				return len(rows) == 0
+			})
+		} else {
+			var tasks []*core.Task
+			tasks, titles, err = c.Conversations(ctx, ws)
+			rows = conversationTasks(tasks, here)
+		}
 		if err != nil {
 			return nil, nil, 0, err
 		}
-		ws, err = filepath.Abs(ws)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		rows := conversationTasks(tasks, func(dir string) bool { return dir == ws })
 		if len(rows) == 0 {
 			return nil, nil, 0, fmt.Errorf("no conversations in %s", ws)
 		}
 		id = rows[0].SessionID
 		if !latest {
-			sessions, err := c.ListSessions(ctx, nil)
-			if err != nil {
-				return nil, nil, 0, err
-			}
-			titles := map[string]string{}
-			for _, session := range sessions {
-				titles[session.ID] = session.Title
-			}
 			picker := &conversationPicker{rows: rows, titles: titles}
 			if len(args) == 1 {
 				picker.query = args[0]

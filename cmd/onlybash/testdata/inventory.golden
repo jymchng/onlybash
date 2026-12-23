@@ -164,6 +164,7 @@ settings:
   permissions.deny[].
   permissions.disableAutoMode
   permissions.disableBypassPermissionsMode
+  preferredNotifChannel
   projectWorkspace
   promptCacheTTL
   promptCaching

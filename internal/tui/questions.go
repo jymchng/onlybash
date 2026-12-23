@@ -337,6 +337,7 @@ func (m *model) declineQuestions() tea.Cmd {
 	if m.running {
 		m.closeStream()
 		m.running = false
+		m.notify.turnEnd = turnStopped
 	}
 	if c == nil {
 		return nil

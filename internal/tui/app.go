@@ -291,6 +291,7 @@ type model struct {
 	ctxLimit     int                // the autocompact threshold it is measured against
 	ctxParts     map[string]int     // estimated tokens by category, for /context
 	statusText   string             // the statusLine command's last output
+	notify       *notifier          // terminal notifications (PRD-072)
 	outChars     int                // model output this turn, for the working line's ↓ tokens
 	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
 	backgrounded *BackgroundedError // set by /background; Run returns it
@@ -349,6 +350,7 @@ func newModel(o Options) model {
 	}
 	m := model{
 		mentionCache: &mentionFileCache{n: -1},
+		notify:       &notifier{},
 		metrics:      &viewMetrics{},
 		rc:           &renderCache{},
 		launched:     time.Now(),
@@ -367,6 +369,10 @@ func newModel(o Options) model {
 		errTexts:      map[int]string{},
 		expandedErrs:  map[int]bool{},
 		provider:      o.Provider,
+	}
+	if isTTY(o.Out) {
+		n := newNotifier(o.NotifChannel, os.Getenv)
+		m.notify = &n
 	}
 	// Animation state: seed the verb and tip so the working view is complete
 	// from the first frame.
@@ -511,6 +517,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.metrics != nil {
 		m.metrics.updates++
 	}
+	if cmd, done := m.presence(msg); done {
+		return m, cmd
+	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
 		// Unbracketed multiline paste arrives as one rune burst on some
@@ -590,6 +599,9 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 		if search := updated.syncSearch(); search != nil {
 			cmd = tea.Batch(cmd, search)
 		}
+	}
+	if due := updated.noticeDue(m); due != nil {
+		cmd = tea.Batch(cmd, due)
 	}
 	return updated, cmd
 }
@@ -1776,6 +1788,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case turnErrMsg:
 		m.running = false
+		m.notify.turnEnd = turnFailed
 		m.err = msg.err
 		m.history = append(m.history, m.errorLine(msg.err.Error()))
 		m.pauseGoalAfterFailure(msg.err.Error())
@@ -1875,6 +1888,7 @@ func (m *model) syncMenus() {
 // startTurn resets per-turn counters.
 func (m *model) startTurn() {
 	m.running = true
+	m.notify.turnEnd = turnEndedWell
 	if m.goal != nil {
 		m.goal.checking = false
 		m.goal.rateLimited = false
@@ -1923,6 +1937,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
 	m.running = false
+	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
@@ -2255,7 +2270,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
-	case "model.reasoning_off", "budget.unpriced":
+	case "model.reasoning_off", "budget.unpriced", "snapshot.waiting", "snapshot.failed":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
@@ -2269,6 +2284,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if strings.TrimSpace(msg) == "" {
 			msg = "Task failed without an error message; inspect the task events for details."
 		}
+		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
 		m.pauseGoalAfterFailure(msg)
 		return m, m.readEvent()
@@ -2276,6 +2292,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.pauseGoal()
 		m.flushNotices()
 		m.running = false
+		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
 		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
@@ -2350,6 +2367,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.clearReconnect()
 	m.closeStream()
 	if err != nil {
+		m.notify.turnEnd = turnFailed
 		m.flushAnswer()
 		m.history = append(m.history, m.errorLine(err.Error()))
 		return
@@ -2843,7 +2861,11 @@ func Run(ctx context.Context, opts Options) error {
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
-	p := tea.NewProgram(newModel(opts), programOpts...)
+	m := newModel(opts)
+	if m.notify.channel != "" {
+		programOpts = append(programOpts, tea.WithReportFocus())
+	}
+	p := tea.NewProgram(m, programOpts...)
 	final, err := p.Run()
 	if err == nil {
 		if fm, ok := final.(model); ok {

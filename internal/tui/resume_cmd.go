@@ -96,17 +96,9 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 // projectConversations lists the conversations started in ws, newest first,
 // leaving out the current one.
 func projectConversations(ctx context.Context, c *client.Client, ws, current string) ([]resumeRow, error) {
-	tasks, err := c.ListTasks(ctx, nil)
+	tasks, titles, err := c.Conversations(ctx, ws)
 	if err != nil {
 		return nil, err
-	}
-	sessions, err := c.ListSessions(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	titles := map[string]string{}
-	for _, s := range sessions {
-		titles[s.ID] = s.Title
 	}
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.After(tasks[j].CreatedAt) })
 	var rows []resumeRow

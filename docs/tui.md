@@ -426,6 +426,32 @@ fallback, no box drawing).
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 
+## Notifications
+
+When you are in another window, your terminal tells you once that OnlyBash
+finished, stopped with an error, or needs an answer (a permission prompt, a
+question or a plan). The text names the project folder and nothing of the
+conversation. A goal or goal-max counts as finished when all of it is done or
+paused, not after each turn.
+
+`preferredNotifChannel` in `settings.json` says how:
+
+| Value | What happens |
+| --- | --- |
+| `auto` (default) | a desktop notification in iTerm2, Ghostty and Kitty, nothing in other terminals |
+| `terminal_bell` | the terminal's bell, anywhere |
+| `iterm2`, `iterm2_with_bell`, `ghostty`, `kitty` | that terminal's notification, even if it was not recognised |
+| `notifications_disabled` | nothing |
+
+The terminal reports whether its window has the focus. One that does not (tmux
+needs `set -g focus-events on`) counts as left after 30 seconds without a key.
+
+**tmux** drops desktop notifications unless `set -g allow-passthrough on` is
+set. `terminal_bell` needs no setting there: tmux marks the window. GNU screen
+only knows the bell.
+
+A setting changed while the client runs counts from its next start.
+
 ## Searching the transcript
 
 `ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall.
@@ -591,6 +617,10 @@ Measured in tmux with Claude Code 2.1.346:
 * A dollar budget on a model without a price (`budget.unpriced`) gives one
   yellow line per run: `⚠ the $5.00 budget cannot be enforced: no price for
   MODEL (set modelPricing)`. `onlybash run` and `-p` print it on stderr.
+* A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
+  shows `✻ Saving the project's files for /rewind…`; one that could not be
+  taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
+  back: REASON` once per project and reason.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page
