@@ -4,7 +4,8 @@ package server
 // daemon's mirrors of that host's sessions current. It follows the host's
 // change stream (GET /v1/events/stream?session_id=a,b,…), reads the tasks
 // of a mirrored session when it changes, and turns every finished
-// top-level turn into the 010 notice for the local spawner, once: the
+// top-level turn into the 010 notice for the session that asked (the local
+// spawner, or who sent the message that started it), once: the
 // mirror records the remote task ids already announced, so a reconnect
 // that catches up never sends a notice twice. When the host cannot be
 // reached the mirrors read "unreachable"; the remote sessions keep
@@ -132,7 +133,7 @@ func (f *follower) run(ctx context.Context) {
 		}
 		// Catch up on whatever happened while nobody was watching.
 		for _, m := range mirrors {
-			f.refresh(ctx, c, m.ID)
+			f.refreshWith(ctx, c, m.ID, true)
 		}
 		f.watch(ctx, c, ids, byRemote)
 	}
@@ -157,7 +158,7 @@ func (f *follower) watch(ctx context.Context, c *client.Client, ids []string, by
 	defer tick.Stop()
 	refreshAll := func() {
 		for _, id := range byRemote {
-			f.refresh(ctx, c, id)
+			f.refreshWith(ctx, c, id, true)
 		}
 	}
 	for {
@@ -177,7 +178,7 @@ func (f *follower) watch(ctx context.Context, c *client.Client, ids []string, by
 				continue
 			}
 			if id := byRemote[n.SessionID]; id != "" {
-				f.refresh(ctx, c, id)
+				f.refreshWith(ctx, c, id, n.Type == sessionMessageEvent)
 			}
 		}
 	}
@@ -226,6 +227,13 @@ func mirrorStatus(tasks []*core.Task) string {
 // and delivers a notice for each top-level turn that finished and was not
 // announced yet.
 func (f *follower) refresh(ctx context.Context, c *client.Client, mirrorID string) {
+	f.refreshWith(ctx, c, mirrorID, false)
+}
+
+// refreshWith is refresh; with messages it also fetches what running turns
+// wrote to sessions here (an ended turn's messages always come before its
+// answer).
+func (f *follower) refreshWith(ctx context.Context, c *client.Client, mirrorID string, messages bool) {
 	m, err := f.hub.srv.Store.GetSession(ctx, mirrorID)
 	if err != nil || m.Remote == nil {
 		return
@@ -264,34 +272,33 @@ func (f *follower) refresh(ctx context.Context, c *client.Client, mirrorID strin
 		return
 	}
 	for _, t := range top {
-		if !t.State.Terminal() || contains(m.Remote.Notified, t.ID) {
+		if contains(m.Remote.Notified, t.ID) || !messages && !t.State.Terminal() {
 			continue
 		}
-		// Record first, deliver second: a notice is never sent twice, even
-		// if two refreshes race.
-		claimed := false
-		m, err = f.hub.updateMirror(ctx, mirrorID, func(s *core.Session) bool {
-			if contains(s.Remote.Notified, t.ID) {
-				return false
-			}
-			s.Remote.Notified = append(s.Remote.Notified, t.ID)
-			if n := len(s.Remote.Notified); n > maxNotified {
-				s.Remote.Notified = s.Remote.Notified[n-maxNotified:]
-			}
-			claimed = true
-			return true
-		})
-		if err != nil || !claimed {
+		if err := f.fetchMessages(rctx, c, m, t, top); err != nil || !t.State.Terminal() {
 			continue
 		}
+		// Read first: when the connection drops here, the turn stays untold
+		// and the next refresh tells it.
 		text := t.Error
 		if t.State == core.TaskCompleted {
-			if res, rerr := c.Result(rctx, t.ID); rerr == nil {
+			res, err := c.Result(rctx, t.ID)
+			if unreachable(err) {
+				continue
+			}
+			if err == nil {
 				text = res.Output
 			}
 		}
-		outcome := strings.ToLower(string(t.State))
-		f.hub.srv.executor.notifySpawner(ctx, &core.Task{ID: f.host + ":" + t.ID, SessionID: m.ID}, m, outcome, text)
+		// Record first, deliver second: a notice is never sent twice, even
+		// if two refreshes race.
+		cur, joined, ok := f.hub.claim(ctx, mirrorID, t.ID, top)
+		if !ok {
+			continue
+		}
+		m = cur
+		_, asker, _ := splitAddress(t.Metadata["message_from"])
+		f.hub.srv.executor.tellTurn(ctx, m, f.host+":"+t.ID, asker, joined, strings.ToLower(string(t.State)), text)
 	}
 }
 

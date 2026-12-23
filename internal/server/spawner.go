@@ -719,14 +719,12 @@ func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *
 	if task.ParentTaskID != "" || session == nil || session.SpawnedBy == nil || !session.SpawnedBy.Notify {
 		return
 	}
-	s := e.srv
-	origin := session.SpawnedBy
-	ctx = context.WithoutCancel(ctx)
-	spawnerSession, err := s.Store.GetSession(ctx, origin.SessionID)
-	if err != nil {
-		slog.Info("spawner gone; notice dropped", "session_id", session.ID, "spawner", origin.SessionID)
-		return
-	}
+	e.tellTurnEnded(ctx, session.SpawnedBy.SessionID, session.SpawnedBy.TaskID, task.ID, session, outcome, text)
+}
+
+// tellTurnEnded tells the session to that a turn of session ended. fallback
+// is the task that shows it when to runs none ("" is its newest).
+func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID string, session *core.Session, outcome, text string) {
 	name := session.Title
 	if name == "" {
 		name = session.ID
@@ -740,9 +738,28 @@ func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *
 	// Information, not a request: a notice that asks for a reply makes the
 	// spawner message the session, which ends another turn and sends
 	// another notice.
-	fmt.Fprintf(&b, "This is a status update; no reply is needed. Only if you want more from it: send_message to=%q continues it, session_status follows or stops it.", session.ID)
-	notice := b.String()
+	fmt.Fprintf(&b, "This is a status update; no reply is needed. Only if you want more from it: send_message to=%q continues it", session.ID)
+	if by := session.SpawnedBy; by != nil && by.SessionID == to {
+		b.WriteString(", session_status follows or stops it")
+	}
+	b.WriteString(".")
+	e.deliverNotice(ctx, to, fallback, session, b.String(), map[string]any{
+		"session_id": session.ID, "name": session.Title, "task_id": taskID, "outcome": outcome, "summary": firstLine(text, 200),
+	})
+}
 
+// deliverNotice puts a notice about or from session before the session to:
+// queued for its next model call, or as a turn (settings notifySpawner
+// "turn") when it is idle. data is the event that shows it. It reports false
+// when the session to is gone.
+func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, session *core.Session, notice string, data map[string]any) bool {
+	s := e.srv
+	ctx = context.WithoutCancel(ctx)
+	spawnerSession, err := s.Store.GetSession(ctx, to)
+	if err != nil {
+		slog.Info("nobody to tell; notice dropped", "session_id", session.ID, "to", to)
+		return false
+	}
 	delivery := "queued"
 	if config.NotifySpawnerMode() == "turn" && !sessionBusy(ctx, s.Store, spawnerSession.ID) {
 		r := &recipient{Recipient: runtime.Recipient{Name: spawnerSession.Title, SessionID: spawnerSession.ID}}
@@ -769,18 +786,17 @@ func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *
 	// On the spawner's running turn when it has one, so a terminal
 	// following that turn shows the notice row; else on the turn that
 	// spawned the session.
-	eventTask := origin.TaskID
+	eventTask := fallback
 	if ts := (&spawner{exec: e}).topTasks(ctx, spawnerSession.ID); len(ts) > 0 {
-		if last := ts[len(ts)-1]; !last.State.Terminal() {
+		if last := ts[len(ts)-1]; eventTask == "" || !last.State.Terminal() {
 			eventTask = last.ID
 		}
 	}
 	if spawnerTask, terr := s.Store.GetTask(ctx, eventTask); terr == nil {
-		e.recordEvent(ctx, spawnerTask, spawnerSession, core.Event{Type: "session.notice_delivered", Data: map[string]any{
-			"session_id": session.ID, "name": session.Title, "task_id": task.ID,
-			"outcome": outcome, "delivery": delivery, "summary": firstLine(text, 200),
-		}})
+		data["delivery"] = delivery
+		e.recordEvent(ctx, spawnerTask, spawnerSession, core.Event{Type: "session.notice_delivered", Data: data})
 	}
+	return true
 }
 
 // sessionBusy reports whether a session has a top-level task still running.

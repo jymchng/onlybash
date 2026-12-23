@@ -1,0 +1,39 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-319/w/proj
+
+❯ call: send_message {"to":"box:scout","message":"say: The box has 4 cores."}
+
+● SendMessage(box:scout)
+  ⎿  Message sent to box:scout
+Thought for 0s, used 1 tool
+
+● Done. The tool said:
+  {"ok":true,"session_id":"box:ses_my0bnn2zc45e5937c8472ff8","status":"started","task_id":"box:tsk_m
+
+✻ Brewed for 0s · 240 tokens
+
+❯ Session "scout" (box:ses_my0bnn2zc45e5937c8472ff8) finished its turn: completed.
+  The box has 4 cores.
+  This is a status update; no reply is needed. Only if you want more from it: send_message
+  to="box:ses_my0bnn2zc45e5937c8472ff8" continues it.
+
+● Session "scout" finished: completed
+  ⎿  The box has 4 cores.
+Thought for 0s
+
+● I have read it.
+
+✻ Pondered for 0s · 120 tokens
+─────────────────────────────────────────────────────────────────────────────────────────── helper ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

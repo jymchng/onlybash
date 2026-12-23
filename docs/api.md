@@ -1116,8 +1116,19 @@ A session on a **remote host** (a mirror, `kind: "remote"`, named
 API: a message to a busy session is posted to it (`queued`); an idle one gets
 a new task there with metadata `message_from=<machine>:<session>`
 (`started`, `task_id` is `<host>:<task id>`). The framed text says the
-answer comes back by itself, and it does: the follower turns the finished
-turn into the usual notice. The sender's API token and keys never go to the
+answer comes back by itself, and it does: the follower gives the finished
+turn to the session that sent the message, not to the one that started the
+remote session. The answer of a turn a message **joined** goes to the session
+whose turn it was and to the one that wrote. A host's data never chooses the
+reader: only sessions this daemon recorded as having written (the mirror's
+`remote.askers`) or as the spawner can be one. A `<host>` with the capability
+`messages.back` is also told the sender's address `<machine>:<session>`: its
+session can write there with `send_message` at any time, as it can to its
+spawner. The message is kept as the event `session.message` (`to`,
+`message`; at most 8 KiB) of the running turn, `status` is `sent`, and the
+origin fetches it, also after a dropped connection. It arrives as a notice
+that says it comes from an agent elsewhere, not from the user, and that it
+gives no permission. The sender's API token and keys never go to the
 host; only the host's own token does.
 
 ## Spawned sessions (`spawn_session`, `session_status`)
@@ -1173,7 +1184,8 @@ before the spawner's next model call, or prepended to its next turn when
 it is idle; `"turn"` starts a turn in an idle spawner instead. The
 spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
-`delivery`: `queued|turn`, `summary`). Queued notices live in the daemon's
+`delivery`: `queued|turn`, `summary`; `kind: "message"` and no `outcome` for a
+message from a session on another machine). Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.
 
 `session_status {session_id?, action?: status|output|stop|list|hosts, limit?}`
@@ -1200,7 +1212,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,
@@ -1236,9 +1248,10 @@ unreachable, last_task_id, last_task_state, last_brief, project_dir,
 reason?, notified[], updated_at}`. One follower per host keeps them current
 from the host's change stream (with a 30 s reconcile, and backoff to 30 s
 while the host is down, when the mirrors read `unreachable`). Each finished
-top-level turn on the host becomes the spawner's notice exactly once: its
-task id is added to `notified` before the notice is sent, so a reconnect
-that catches up never repeats one. `GET /v1/sessions` lists mirrors with the
+top-level turn on the host becomes one notice for the session that asked (the
+spawner, or who sent the message that started the turn): its answer is read
+first, then its task id is added to `notified`, then the notice is sent, so a
+dropped connection neither loses nor repeats one. `GET /v1/sessions` lists mirrors with the
 rest; `DELETE /v1/sessions/<host>:<id>` forgets the mirror (the session
 keeps running on the host) and `?on_host=true` deletes it there first.
 
