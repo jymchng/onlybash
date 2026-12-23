@@ -322,6 +322,8 @@ type model struct {
 	confirmSchedule *core.ScheduleRequest
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
+	// vim is vim mode, nil while it is off (vim_prompt.go).
+	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 
@@ -423,6 +425,7 @@ func newModel(o Options) model {
 	}
 	m.animScheduled = m.animationVisible()
 	m.clientID = newClientID()
+	m.setEditorMode(o.EditorMode)
 	if o.Client != nil {
 		m.opts.Client = o.Client.AsTerminal(m.clientID)
 	}
@@ -563,7 +566,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
-	return m.finishUpdate(next.(model), cmd, before)
+	updated := next.(model)
+	if updated.vim != nil {
+		updated.vimSettle(msg)
+	}
+	return m.finishUpdate(updated, cmd, before)
 }
 
 // finishUpdate is Update's common tail: it keeps a scrolled-up view in
@@ -654,11 +661,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			mapped, ok := m.remapKey(msg)
 			if !ok {
 				return m, nil
 			}
+			_, bound = m.keymap[msg.String()]
 			msg = mapped
 		}
 		key := msg.String()
@@ -766,6 +775,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if cmd, ok := m.handlePanelKey(key); ok {
 				return m, cmd
 			}
+		}
+		if m.vim != nil && !msg.Paste && !bound {
+			next, cmd, done := m.vimKey(msg)
+			if done {
+				return m, cmd
+			}
+			msg, key = next, next.String()
 		}
 		// A bracketed paste stays in the prompt, as in Claude Code: short
 		// text as typed (line breaks kept), long text as one
@@ -1861,6 +1877,9 @@ func (m model) burstIsText(runes []rune) bool {
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
 		return false
 	}
+	if m.vim != nil && !m.vimTakesText(runes) {
+		return false
+	}
 	// Only the first rune meets an empty prompt: every printable rune is
 	// inserted, so the prompt is not empty for the ones after it.
 	if (runes[0] == '!' || runes[0] == '?') && m.input.Value() == "" && len(m.pasteHead) == 0 && len(m.pasteTail) == 0 {
@@ -2555,7 +2574,7 @@ func (m model) layout() (string, []footerSpan) {
 			inputRows = []string{m.renderSearchPrompt(width)}
 		} else {
 			// Stack completed paste rows above the live input line.
-			inputRows = append(inputRows, m.pasteHead...)
+			inputRows = append(inputRows, m.vimPaintLines(m.pasteHead, 0)...)
 			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
 					m.input.Placeholder = "Send a message to resume"
@@ -2609,7 +2628,7 @@ func (m model) layout() (string, []footerSpan) {
 				inputRows[0] = prompt + inputRows[0]
 				input.Prompt, input.Placeholder = "", ""
 			}
-			if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
+			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
 				inputRows = append(inputRows, input.View())
 			} else {
 				prompt := input.Prompt
@@ -2617,6 +2636,9 @@ func (m model) layout() (string, []footerSpan) {
 					prompt = input.PromptStyle.Render(prompt)
 				}
 				rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+				if m.vimSelecting() {
+					rows, cursorRow = m.vimWrap(prompt, input.Width)
+				}
 				rows = appendHint(rows)
 				// Cap the wrapped rows to what the terminal height leaves after
 				// the fixed chrome: two rules, the footer (and the status line),
@@ -2668,6 +2690,7 @@ func (m model) layout() (string, []footerSpan) {
 			Shells:     len(m.backgroundShells()),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusText,
+			Vim:        m.vimIndicator(),
 		}
 		// Claude Code's passing notice, then the goal, flush right above
 		// the prompt.
@@ -2720,7 +2743,7 @@ func (m model) layout() (string, []footerSpan) {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
 		if m.find == nil || !m.find.active {
-			inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
+			inputRows = append(inputRows, m.vimPaintLines(m.pasteTail, len(m.pasteHead)+1)...) // prompt rows below the edited one
 		}
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")

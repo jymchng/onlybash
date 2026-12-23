@@ -86,6 +86,7 @@ settings:
   disableAllHooks
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
+  editorMode
   enableAllProjectMcpServers
   enableHooks
   enabledMcpjsonServers[]
@@ -252,11 +253,14 @@ settings:
   skillOverrides{}.
   spawnSessions
   statusLine.command
+  statusLine.hideVimModeIndicator
   statusLine.padding
   statusLine.type
   subagentWorktrees
   theme
   transport
+  vimInsertModeRemaps{}
+  vimInsertModeRemaps{}.
   webTools
 usage:
   onlybash — autonomous agent infrastructure

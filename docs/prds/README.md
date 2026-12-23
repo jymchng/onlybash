@@ -400,3 +400,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | [075](075-critical-removals.md) dangerous removals are always asked | — | 🔍 | #290 | named in the PRD | ✅ | — |
 | [076](076-allow-what-auto-mode-blocked.md) allowing what auto mode blocked | — | 🔍 | #293 | named in the PRD | ✅ | — |
 | 077 find a conversation by what was said | — | 🔍 | card #165 | named in the PRD | ✅ | — |
+| [079](079-vim-keys-in-the-prompt.md) vim keys in the prompt | — | 🔍 | card #213 | named in the PRD | ✅ | — |

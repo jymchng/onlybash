@@ -126,15 +126,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	defPerm, noBypass := "auto", false
-	statusLine, notifChannel := "", ""
+	statusLine, hideVim, notifChannel := "", false, ""
+	editorMode, vimRemaps := "", map[string]string(nil)
 	if st, err := config.LoadSettings(); err == nil {
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
-			statusLine = st.StatusLine.Command
+			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
+		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
 			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
 			if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
@@ -774,6 +776,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
+		EditorMode:           editorMode,
+		VimRemaps:            vimRemaps,
+		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
