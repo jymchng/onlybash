@@ -5,7 +5,8 @@ package store
 // research/claude-code-agent-ux/session-storage.md): each OnlyBash session
 // owns <root>/<sessionID>/events.jsonl. Stream frames (model.delta,
 // model.restart) are kept only as a bounded tail per task, enough to repaint
-// a reconnecting client; record events are kept. A reader whose cursor is
+// a reconnecting client; of live output (tool.output) only the newest event of
+// a running call is kept; record events are kept. A reader whose cursor is
 // below the retained window is told once with an events.gap event (PRD-029).
 
 import (
@@ -16,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -50,6 +52,16 @@ type sessionLog struct {
 	firstSeq map[string]int64
 	// frameBytes is the retained stream-frame bytes per task.
 	frameBytes map[string]int
+	// outputs are the output events at the end of the file, which later ones
+	// replace in place; they start at outputsAt and the file ends at size.
+	outputs   []outputLine
+	outputsAt int64
+	size      int64
+}
+
+type outputLine struct {
+	call string
+	line []byte
 }
 
 // NewSessionLogs returns the event logs below root, keeping at most
@@ -108,7 +120,19 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 	if err := f.loadLocked(); err != nil {
 		return err
 	}
-	var buf []byte
+	file, base, err := f.openLocked()
+	if err != nil {
+		return err
+	}
+	defer file.Close() // a second Close after a write is harmless
+	var buf []byte     // the file's content from base on
+	outputs := slices.Clone(f.outputs)
+	flush := func() {
+		for _, o := range outputs {
+			buf = append(buf, o.line...)
+		}
+		outputs = nil
+	}
 	touched := map[string]bool{}
 	for _, ev := range evs {
 		if ev == nil {
@@ -119,7 +143,16 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 			return fmt.Errorf("session log: encode event: %w", err)
 		}
 		line = append(line, '\n')
-		buf = append(buf, line...)
+		if isOutputEvent(ev) || ev.Type == "tool.end" {
+			call := eventCall(ev)
+			outputs = slices.DeleteFunc(outputs, func(o outputLine) bool { return o.call == call })
+		}
+		if isOutputEvent(ev) {
+			outputs = append(outputs, outputLine{call: eventCall(ev), line: line})
+		} else {
+			flush()
+			buf = append(buf, line...)
+		}
 		if ev.TaskID != "" {
 			if f.firstSeq[ev.TaskID] == 0 || ev.Seq < f.firstSeq[ev.TaskID] {
 				f.firstSeq[ev.TaskID] = ev.Seq
@@ -130,12 +163,22 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 			}
 		}
 	}
-	if len(buf) == 0 {
-		return nil
-	}
-	if err := appendFile(f.path, buf); err != nil {
+	outputsAt, kept := base+int64(len(buf)), outputs
+	flush()
+	f.outputs = nil // unknown until the write succeeds
+	if _, err := file.WriteAt(buf, base); err != nil {
 		return err
 	}
+	size := base + int64(len(buf))
+	if size < f.size {
+		if err := file.Truncate(size); err != nil {
+			return err
+		}
+	}
+	if err := file.Close(); err != nil { // before a compaction renames over it
+		return err
+	}
+	f.outputs, f.outputsAt, f.size = kept, outputsAt, size
 	for task := range touched {
 		if f.frameBytes[task] > f.deltaBytes {
 			if err := f.compactLocked(task); err != nil {
@@ -146,19 +189,26 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 	return nil
 }
 
-func appendFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+// openLocked opens the file for writing and returns where to write: at the
+// output events that end it, else at its end. Hold f.mu.
+func (f *sessionLog) openLocked() (*os.File, int64, error) {
+	if err := os.MkdirAll(filepath.Dir(f.path), 0o700); err != nil {
+		return nil, 0, err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	file, err := os.OpenFile(f.path, os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
+	fi, err := file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, 0, err
 	}
-	return f.Close()
+	if len(f.outputs) == 0 || fi.Size() != f.size {
+		f.outputs, f.size = nil, fi.Size()
+		return file, fi.Size(), nil
+	}
+	return file, f.outputsAt, nil
 }
 
 // loadLocked scans the file once to learn what is retained. Hold f.mu.
@@ -202,6 +252,7 @@ func (f *sessionLog) compactLocked(task string) error {
 	// Newest first: decide which frames to keep.
 	keep := make([]bool, len(events))
 	kept := 0
+	done := map[string]bool{} // calls with a newer output event, or an end
 	for i := len(events) - 1; i >= 0; i-- {
 		ev := events[i]
 		if ev.TaskID == task && core.EventIsStreamFrame(ev) {
@@ -210,6 +261,13 @@ func (f *sessionLog) compactLocked(task string) error {
 				continue
 			}
 			kept += n
+		}
+		if isOutputEvent(ev) || ev.Type == "tool.end" {
+			call := eventCall(ev)
+			if isOutputEvent(ev) && done[call] {
+				continue
+			}
+			done[call] = true
 		}
 		keep[i] = true
 	}
@@ -229,6 +287,7 @@ func (f *sessionLog) compactLocked(task string) error {
 		buf = append(buf, line...)
 		buf = append(buf, '\n')
 	}
+	f.outputs = nil // the lines move
 	if err := writeFileAtomic(f.path, buf); err != nil {
 		return err
 	}

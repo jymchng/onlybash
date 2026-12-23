@@ -182,7 +182,12 @@ the data directory come from the same point in time.
 
 **Event retention.** In the per-user daemon, stream frames (`model.delta`,
 `model.restart`) are kept only as a 64 KiB tail per task in each session log;
-record events are kept. A reader asking below the retained window gets one
+record events are kept. Of live command output (`tool.output`) only the newest
+event of a running call is kept, outside that tail, and none in the log once
+the call ended; PostgreSQL keeps the last one of each task's 8 last finished
+calls. When calls run side by side, a session log can keep one older line for
+each other event stored in between, until the log is next compacted. Logs and
+rows written before this rule are not cleaned up. A reader asking below the retained window gets one
 `events.gap` event with `requested_after` and `oldest_seq`. Purging a session
 removes its log. There is no setting yet; the bound is `store.DefaultDeltaBytes`.
 

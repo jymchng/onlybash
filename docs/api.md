@@ -722,7 +722,11 @@ the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
 progress lines collapsed, sent at most every 250 ms and once more when the
 command ends if there is output not sent yet, before its `tool.end`. A command
-without new visible output sends none. Clients draw it under the running row; the result is unchanged.
+without new visible output sends none. It is not kept: a new event of a call
+replaces the one before it, so a client that connects or reconnects gets the
+newest one of a running command and `seq` has gaps where the others were. The
+last one of a finished call goes too, a few calls later (in the per-user
+daemon's session log, with its `tool.end`). Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
