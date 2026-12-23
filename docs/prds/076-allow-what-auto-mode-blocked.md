@@ -48,7 +48,8 @@ person's own approvals.
 4. A foreground subagent of a conversation asks its person, as its other permission prompts do. Its blocks are its own
    session's and are not in the main conversation's list.
 5. API tasks with an approval queue are unchanged: a risky action goes to the queue.
-6. Bypass mode never asks. This PRD touches auto mode only.
+6. This PRD touches auto mode only. A dangerous removal (PRD-075) is decided before it: it is never listed here, no
+   approval of this PRD lets one through, and with `denyInsteadOfPrompting` it is refused in every mode.
 
 ## Design
 

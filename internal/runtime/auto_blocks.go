@@ -270,7 +270,7 @@ func (e *EngineImpl) askBlocked(ctx context.Context, cfg *Config, class permClas
 		return allow(false)
 	}
 	ask := permissionPrompt(cfg)
-	if ask == nil || cfg.Unattended {
+	if ask == nil || taskFlag(cfg, UnattendedKey) {
 		return nil, false
 	}
 	q := core.Question{

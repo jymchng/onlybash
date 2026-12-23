@@ -82,7 +82,11 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 	mode := effectiveMode(cfg)
 	decision, _ := cfg.Rules.decide(tool, detail, cfg.Workspace)
 	switch {
-	case decision == ruleDeny, mode == core.PermBypass:
+	case decision == ruleDeny:
+		return false
+	case class == permExec && criticalRemoval(cfg, detail) != "":
+		return true
+	case mode == core.PermBypass:
 		return false
 	case decision == ruleAsk:
 		return true

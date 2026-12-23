@@ -194,7 +194,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if err != nil {
 		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}
-	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", UnattendedKey: "true"}
+	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}

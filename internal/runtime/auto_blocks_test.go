@@ -150,7 +150,7 @@ func TestNobodyIsAskedAboutBlocks(t *testing.T) {
 	for name, set := range map[string]func(*runtime.Config){
 		"no person": nil,
 		"unattended": func(c *runtime.Config) {
-			c.Unattended = true
+			c.Task.Metadata = map[string]string{runtime.UnattendedKey: "true"}
 			c.Ask = func(context.Context, []core.Question) (map[string]string, error) {
 				t.Error("asked")
 				return nil, runtime.ErrDeclined

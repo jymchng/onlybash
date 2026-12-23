@@ -6,6 +6,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
 	"github.com/jymchng/onlybash/internal/workflow/goalflow"
@@ -56,7 +57,7 @@ type workflowHost struct{ s *Server }
 // from the session's newest task, as a typed prompt would send them.
 var carriedKeys = []string{ProjectDirKey, SettingsDirKey, "add_dirs", "setting_sources", "worktree", "worktree_branch",
 	"mcp_config", "strict_mcp_config", "plugin_dirs", "settings", "tools", "disable_skills", "bare",
-	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, UnattendedKey}
+	"allowed_tools", "disallowed_tools", disallowedFromKey, RequireHooksKey, runtime.UnattendedKey, runtime.SkipMountedRmKey}
 
 func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, spec workflow.PhaseSpec, meta map[string]string) error {
 	s := h.s

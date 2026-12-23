@@ -321,7 +321,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Skills:            runSkills,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
-		Unattended:        task.Metadata[UnattendedKey] == "true",
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session),
 		ControlSocket:     s.ctl.ensure(session.ID),
@@ -992,11 +991,6 @@ const InteractiveKey = "interactive"
 // to the person, who sees them in the TUI (its subagent poll), instead of
 // waiting in an approval queue nobody watches.
 const PromptUserKey = "prompt_user"
-
-// UnattendedKey marks a task nobody watches ("true"): --bg sets it, and so do
-// a session started by an agent and a background subagent. Its questions can
-// still wait in the hub, but auto mode does not turn a blocked action into one.
-const UnattendedKey = "unattended"
 
 // NoApprovalQueueKey marks a task whose client never decides queued
 // approvals ("true"; the onlybash TUI and print mode set it, and children

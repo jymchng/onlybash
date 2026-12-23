@@ -157,9 +157,6 @@ type Config struct {
 	// NoPrompts is permissions.denyInsteadOfPrompting: what would ask is
 	// refused, and 20 refusals in a row end the turn.
 	NoPrompts bool
-	// Unattended marks a run nobody watches (--bg, a background subagent):
-	// auto mode then never turns a blocked action into a question.
-	Unattended bool
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
