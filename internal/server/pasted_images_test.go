@@ -47,14 +47,11 @@ func TestPastedPictureGoesWithThePrompt(t *testing.T) {
 		}
 	}
 	project := t.TempDir()
-	run := func(session, names string, more ...string) *core.Task {
+	run := func(session, names string) *core.Task {
 		t.Helper()
 		meta := map[string]string{InteractiveKey: "true", ProjectDirKey: project}
 		if names != "" {
 			meta[core.MetaPastedImages] = names
-		}
-		for _, k := range more {
-			meta[k] = "x"
 		}
 		task := waitTask(t, w.srv, w.mustSubmit(session, "what is [Image #1]?", meta))
 		w.quiet(task.SessionID)
@@ -89,11 +86,16 @@ func TestPastedPictureGoesWithThePrompt(t *testing.T) {
 		}
 	}
 	put(filepath.Join(dir, name), pic.Bytes())
-	for _, k := range []string{core.MetaSchedule} {
-		if got := run("", name, k); got.Result != "" || gone(filepath.Join(dir, name)) {
-			t.Errorf("a task with %s: %q", k, got.Result)
+	take := func(x *extensions, k string) {
+		task := &core.Task{Metadata: map[string]string{core.MetaPastedImages: name, k: "x"}}
+		if refs, _ := x.pastedImages(task, t.TempDir()); refs != nil || gone(filepath.Join(dir, name)) {
+			t.Errorf("a task with %q (shared server: %v) took the picture", k, x != w.srv.ext)
 		}
 	}
+	for _, k := range notTyped {
+		take(w.srv.ext, k)
+	}
+	take(&extensions{}, "")
 
 	old := time.Now().Add(-25 * time.Hour)
 	if err := os.Chtimes(filepath.Join(dir, name), old, old); err != nil {

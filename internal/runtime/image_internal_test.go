@@ -150,7 +150,8 @@ func TestForgedImageReference(t *testing.T) {
 		}
 	}
 	st.tr.Append(TranscriptEntry{Role: model.RoleTool, Content: "x", Images: []ImageRef{{SHA256: "../secret", Bytes: size, Width: -5, Height: 1 << 60}}})
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "y", Images: []ImageRef{good}})
+	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: "y", Images: []ImageRef{good}})
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "z", Images: []ImageRef{good}})
 	msgs := st.messages()
 	if len(msgs[0].Images) != 1 || msgs[0].Images[0].Data != base64.StdEncoding.EncodeToString(data) || msgs[0].Images[0].MediaType != "image/png" {
 		t.Errorf("the real image: %v", msgs[0])
@@ -158,8 +159,8 @@ func TestForgedImageReference(t *testing.T) {
 	if len(msgs[1].Images) != 0 || msgs[1].Content != "x\n"+ImageGoneText {
 		t.Errorf("a forged one: %+v", msgs[1])
 	}
-	if len(msgs[2].Images) != 0 {
-		t.Error("only tool results carry images")
+	if len(msgs[2].Images) != 0 || len(msgs[3].Images) != 1 {
+		t.Error("only tool results and prompts carry images")
 	}
 }
 
