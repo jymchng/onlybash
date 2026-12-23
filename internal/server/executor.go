@@ -44,6 +44,16 @@ type Executor struct {
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
 	checked map[string]bool
+
+	// stateMu guards the State of the tasks that run: only the run changes
+	// it, but what works beside it reports events with it.
+	stateMu sync.Mutex
+}
+
+func (e *Executor) setState(task *core.Task, state core.TaskState) {
+	e.stateMu.Lock()
+	defer e.stateMu.Unlock()
+	task.State = state
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -312,13 +322,16 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// Memory lives in the session folder, outside it, so shell commands
 	// cannot rewrite the transcript; only the transcript tool can.
 	hold := &completionHold{}
+	// The runtime ends the task it is given when the run ends, before the
+	// executor has saved that. It gets its own, so that nobody sees it early.
+	runTask := *task
 	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
 		slog.Warn(d.String(), "task_id", task.ID)
 	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
-		Task:           task,
+		Task:           &runTask,
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
@@ -391,17 +404,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	engine := runtime.NewEngine(e.engineOpts)
 	// Give this run the ability to create subagents. Depth bounds recursion;
 	// the delegator spawns scoped child agents and runs them in child sessions.
-	engine.SetDelegator(&delegator{exec: e, parent: task, depth: depth})
+	engine.SetDelegator(e.delegatorFor(task, depth))
 
 	// The runtime owns strategy but not persistence: it annotates the task
 	// cursor, and the executor alone decides the terminal transition. Reset to
 	// the persisted RUNNING state in case an earlier failure in this attempt
 	// left a local terminal state behind.
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	if stored, serr := s.Store.GetTask(ctx, task.ID); serr == nil {
 		task.Version = stored.Version
 		if stored.State != core.TaskRunning {
-			task.State = stored.State
+			e.setState(task, stored.State)
 		}
 	}
 	// The run's model requests carry the main conversation's id: a
@@ -427,8 +440,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
-		task.Error = "cancelled"
-		task.State = core.TaskRunning
+		now := core.Now()
+		task.Error, task.FinishedAt = "cancelled", &now
+		e.setState(task, core.TaskRunning)
 		e.flushEvents(task.ID)
 		_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 		e.recordEvent(ctx, task, session, core.Event{
@@ -469,7 +483,7 @@ func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 
 func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Session, res *runtime.Result, started time.Time, runtimeData map[string]any) {
 	now := core.Now()
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	task.Result = res.Output
 	task.FinishedAt = &now
 	e.flushEvents(task.ID)
@@ -505,14 +519,14 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	task.FinishedAt = &now
 	// A task that never reached RUNNING (e.g. session creation failed) is
 	// still ACCEPTED; both edges are legal.
-	task.State = core.TaskRunning
+	e.setState(task, core.TaskRunning)
 	if stored, serr := e.srv.Store.GetTask(context.WithoutCancel(ctx), task.ID); serr == nil {
 		task.Version = stored.Version
 		if stored.State.Terminal() {
 			return
 		}
 		if stored.State == core.TaskAccepted || stored.State == core.TaskCreated {
-			task.State = stored.State
+			e.setState(task, stored.State)
 		}
 	}
 	e.flushEvents(task.ID)
@@ -530,7 +544,7 @@ func (e *Executor) transition(ctx context.Context, task *core.Task, next core.Ta
 	}
 	prevVersion := task.Version
 	prevState := task.State
-	task.State = next
+	e.setState(task, next)
 	if next == core.TaskRunning && task.StartedAt == nil {
 		now := core.Now()
 		task.StartedAt = &now
@@ -558,7 +572,9 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 	// The notification is published after the write, from the writer's
 	// goroutine, with the sequence the store assigned (PRD-030). Capture what
 	// it reports now: the task may have moved on by the time it is stored.
+	e.stateMu.Lock()
 	agentID, state := task.AgentID, string(task.State)
+	e.stateMu.Unlock()
 	onChange := e.onChange
 	notify := func(stored *core.Event) {
 		if onChange == nil {
