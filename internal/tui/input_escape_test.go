@@ -235,6 +235,9 @@ func TestEscapeLenOSC(t *testing.T) {
 // A focus report split across reads is handed over whole (PRD-072, S72-6), so
 // its tail is never typed into the composer.
 func TestEscapeReaderFocusReports(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("waitReadable does not wait there: the console sends whole events")
+	}
 	for _, report := range []string{"\x1b[I", "\x1b[O"} {
 		r, w, err := os.Pipe()
 		if err != nil {
