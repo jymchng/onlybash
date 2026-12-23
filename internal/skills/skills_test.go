@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,7 +26,7 @@ func TestDiscoverPrecedenceAndParsing(t *testing.T) {
 	writeSkill(t, filepath.Join(home, "skills"), "pdf", "---\nname: pdf\ndescription: \"Fill PDF forms: use for any .pdf\"\nallowed-tools: Bash, Read\n---\n# PDF\nRun scripts/fill.py\n")
 	writeSkill(t, filepath.Join(proj, ".claude", "skills"), "pdf", "---\nname: pdf\ndescription: project copy\n---\nbody\n")
 	writeSkill(t, filepath.Join(proj, ".claude", "skills"), "deploy", "---\nname: deploy\ndescription: >\n  Deploy the app\n  to staging.\ndisable-model-invocation: true\nargument-hint: \"[env]\"\n---\nDeploy to $ARGUMENTS now.\n")
-	writeSkill(t, filepath.Join(user, ".claude", "skills"), "bad", "no frontmatter")
+	writeSkill(t, filepath.Join(user, ".claude", "skills"), "bad", "---\nname: bad\ndisable-model-invocation: true\n")
 	writeSkill(t, filepath.Join(user, ".claude", "skills"), "Bad_Name", "---\nname: Bad_Name\ndescription: x\n---\n")
 
 	got, problems := Discover(Roots(home, user, proj))
@@ -126,5 +127,97 @@ func TestOverrides(t *testing.T) {
 	}
 	if TokensLabel(5) != "< 20 tokens" || TokensLabel(283) != "~280 tokens" {
 		t.Fatal(TokensLabel(5), TokensLabel(283))
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Commands are found beside skills, in every folder of the project; the
+// first of a name wins: a skill, then the person's, then the nearest.
+func TestDiscoverCommands(t *testing.T) {
+	t.Parallel()
+	home, user, top := t.TempDir(), t.TempDir(), t.TempDir()
+	sub := filepath.Join(top, "pkg", "a")
+	cmd := func(dir, file, body string) {
+		writeFile(t, filepath.Join(dir, "commands", filepath.FromSlash(file)), body)
+	}
+	cmd(filepath.Join(sub, ".claude"), "fixit.md", "# Fix $1 in $0\n\nAll: $ARGUMENTS\n")
+	cmd(filepath.Join(top, ".claude"), "fixit.md", "far")
+	cmd(filepath.Join(top, ".claude"), "frontend/component.md", "---\nname: ignored\ndescription: Make a component\nargument-hint: \"[name]\"\ndisable-model-invocation: true\n---\nMake $ARGUMENTS\n")
+	cmd(filepath.Join(top, ".onlybash"), "both.md", "the command")
+	cmd(filepath.Join(top, ".claude"), "mine.md", "the project's")
+	cmd(filepath.Join(user, ".claude"), "mine.md", "the person's")
+	cmd(home, "own.md", "own")
+	cmd(home, "bad name.md", "x")
+	cmd(home, "empty.md", "\n")
+	cmd(home, "open.md", "---\ndisable-model-invocation: true\n")
+	cmd(home, "notes.txt", "x")
+	cmd(home, ".hidden/x.md", "x")
+	writeSkill(t, filepath.Join(top, ".claude", "skills"), "both", "The skill\n\nmore")
+	writeSkill(t, filepath.Join(filepath.Dir(top), ".claude", "skills"), "above", "above the project")
+
+	got, problems := Discover(Roots(home, user, sub, filepath.Join(top, "pkg"), top))
+	var lines []string
+	for _, s := range got {
+		lines = append(lines, s.Name+"|"+s.Description+"|"+string(s.Scope))
+	}
+	want := "both|The skill|project\nfixit|Fix $1 in $0|project\nfrontend:component|Make a component|project\nmine|the person's|user\nown|own|user"
+	if g := strings.Join(lines, "\n"); g != want {
+		t.Errorf("found:\n%s\nwant:\n%s", g, want)
+	}
+	if len(problems) != 3 {
+		t.Errorf("problems %v", problems)
+	}
+	for _, name := range []string{"bad name.md", "empty.md", "open.md"} {
+		if !strings.Contains(errors.Join(problems...).Error(), name) {
+			t.Errorf("%s is not named in %v", name, problems)
+		}
+	}
+	fix, _ := Find(got, "fixit")
+	body, err := fix.Body()
+	if g := Expand(body, "main.go 42"); err != nil || g != "# Fix 42 in main.go\n\nAll: main.go 42" {
+		t.Errorf("%q %v", g, err)
+	}
+	if len(fix.Files()) != 0 {
+		t.Errorf("other commands are listed as its files: %v", fix.Files())
+	}
+	comp, _ := Find(got, "frontend:component")
+	if comp.ModelInvocable || comp.ArgumentHint != "[name]" {
+		t.Errorf("%+v", comp)
+	}
+}
+
+// The first line of a file outside the project does not reach the model
+// because a link in the project names it.
+func TestLinkOutOfTheProject(t *testing.T) {
+	t.Parallel()
+	user, top, out := t.TempDir(), t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(out, "secret"), "password=1")
+	writeFile(t, filepath.Join(out, "fine"), "---\ndescription: Meant to be one\n---\nx")
+	dir := filepath.Join(top, ".claude", "commands")
+	writeFile(t, filepath.Join(dir, "in.md"), "inside")
+	for name, to := range map[string]string{"leak.md": filepath.Join(out, "secret"), "fine.md": filepath.Join(out, "fine"), "same.md": "in.md"} {
+		if err := os.Symlink(to, filepath.Join(dir, name)); err != nil {
+			t.Skip(err)
+		}
+	}
+	// The person's own folder may be a link, and anything in it.
+	if err := os.Symlink(dir, filepath.Join(user, "commands")); err != nil {
+		t.Fatal(err)
+	}
+	got, problems := Discover(Roots("", "", top))
+	if len(got) != 3 || got[0].Name != "fine" || got[1].Name != "in" || got[2].Name != "same" || len(problems) != 1 || !strings.Contains(problems[0].Error(), "leak.md") {
+		t.Errorf("%+v %v", got, problems)
+	}
+	if got, problems := Discover(Roots(user, "")); len(got) != 4 || len(problems) != 0 {
+		t.Errorf("own: %+v %v", got, problems)
 	}
 }

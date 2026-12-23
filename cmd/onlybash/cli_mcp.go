@@ -13,6 +13,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() {
@@ -425,14 +426,16 @@ A skill is a directory with a SKILL.md file:
 
 Put it in ~/.onlybash/skills/ (you, every project) or ./.onlybash/skills/
 (this project). Claude Code's ~/.claude/skills/ and ./.claude/skills/ are read
-too. Agents load a skill when they judge it relevant; type /<name> [args] in
-the TUI to run one yourself.`
+too, and in a git repository those of every folder up to its top. A command is
+one Markdown file in a commands/ folder beside skills/: fix.md is /fix,
+frontend/component.md is /frontend:component. Agents load a skill or command
+when they judge it relevant; type /<name> [args] in the TUI to run one yourself.`
 
 // runSkills implements `onlybash skills`.
 func runSkills(args []string, stdout, stderr io.Writer) int {
 	wd, _ := os.Getwd()
 	home, _ := os.UserHomeDir()
-	roots := skills.Roots(config.Home(), home, wd)
+	roots := skills.Roots(config.Home(), home, config.ProjectFolders(wd)...)
 	if len(args) > 0 {
 		switch args[0] {
 		case "help", "-h", "--help":
@@ -453,7 +456,7 @@ func runSkills(args []string, stdout, stderr io.Writer) int {
 	on, bad := config.Plugins(wd)
 	found, problems = append(found, config.PluginSkills(on)...), append(problems, bad...)
 	for _, p := range problems {
-		fmt.Fprintln(stderr, "warning:", p)
+		fmt.Fprintln(stderr, "warning:", termtext.Printable(p.Error())) // it has file names of the project
 	}
 	if len(found) == 0 {
 		fmt.Fprintln(stdout, "No skills found. See: onlybash skills help")

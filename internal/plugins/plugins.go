@@ -22,7 +22,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Limits on one plugin.
@@ -43,13 +43,11 @@ const (
 	InlineMarketplace = "inline"
 )
 
-var nameRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
-
 // ValidName reports whether s can name a plugin, a marketplace or a
 // component: it becomes a path element, a settings key and part of a tool
 // name (where "__" separates server and tool).
 func ValidName(s string) bool {
-	return nameRE.MatchString(s) && !strings.Contains(s, "..") && !strings.Contains(s, "__") && !strings.HasSuffix(s, ".")
+	return !strings.Contains(s, ":") && skills.ValidCommandName(s)
 }
 
 // ID is a plugin's identity: "name@marketplace".

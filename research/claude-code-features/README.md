@@ -213,6 +213,19 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
 - **Classifier** (DOC/permission-modes): rules first, read-only actions and project edits pass, the rest goes to a model. Broad
   allow rules such as `Bash(*)` are suspended while auto mode is on.
 
+### 3.8 Where skills and commands come from (DOC/skills, read 2026-12-23)
+
+- `~/.claude/skills`, and `.claude/skills` of the start folder and every folder above it up to the repository root (in a
+  worktree: up to its own root).
+- `.claude/commands/deploy.md` is `/deploy`, `.claude/commands/frontend/component.md` is `/frontend:component`. Same
+  frontmatter as a skill, except `name` and `paths`. The model may run them too, unless `disable-model-invocation`.
+- All fields are optional. Without `description` the first non-empty line of the text is used. A header that cannot be read
+  leaves the text with no fields set.
+- Same name: managed, then personal, then project. A skill goes before a command file. A skill replaces the built-in command
+  of its name in a local terminal session, but not the built-in's aliases. Skills of one name in two folders of a repository
+  both load, the nested one as `/apps/web:deploy`.
+- OnlyBash follows this since card #283. What it does differently is listed in `docs/skills-and-mcp.md`. [P]
+
 ## 4. Gap table
 
 | Feature | OnlyBash today | Verdict |

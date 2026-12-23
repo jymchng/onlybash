@@ -1,0 +1,30 @@
+
+  Fix issue 42 and add a test. All: 42 now
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /frontend:component Button
+
+Thought for 0s
+
+● I got the command's text: <command-name>/frontend:component</command-name>
+  <command-args>Button</command-args>
+  The user invoked the "frontend:component" skill (directory:
+  /data/workspace/wt/tmp-283/run1/proj/.claude/commands/frontend). Its instructions:
+
+  Make the component Button in src/ui.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /skills
+
+  ⎿  No changes
+
+❯ /reload-skills
+  ⎿  Reloaded skills: 5 skills available (added usage).
+❯ /usage  Show my usage in my own words (project)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /usage
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -400,6 +400,7 @@ func TestWorkflowAPIPauseResumeCancel(t *testing.T) {
 	if !resp.OK || resp.Workflow == nil || resp.Workflow.Phase != "clarify" || resp.Workflow.State != "running" {
 		t.Fatalf("ctlsock %+v", resp)
 	}
+	runEvents(t, c, run.ID, "workflow.phase") // a pause may come before it
 	p, err := c.PauseWorkflowRun(ctx, run.ID, "")
 	if err != nil || p.State != core.WorkflowPaused || p.PauseReason != "person" {
 		t.Fatalf("pause %+v %v", p, err)

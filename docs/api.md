@@ -154,7 +154,7 @@ compactions and `web_fetch` answers included.
 --daemon`); a shared server ignores it and reports user-level skills and
 servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
 (`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
-plugin's name, and a single-file command `"file"`. The per-user daemon also reads
+plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
 ```json
@@ -162,7 +162,7 @@ GET /v1/skills?project_dir=/home/me/app
 → 200 {"skills":[{"name":"release-notes","description":"Write release notes…","dir":"/home/me/app/.claude/skills/release-notes",
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
-       "problems":["…/bad/SKILL.md: description is required"]}
+       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
 
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
