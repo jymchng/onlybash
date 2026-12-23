@@ -294,7 +294,7 @@ func (m *model) hookNote(note string) {
 	if m.running { // else what is left is an earlier turn's, shown already
 		m.flushAnswer()
 	}
-	m.history = append(m.history, m.styles.dim.Render(wrapPrompt("  "+hooks.Printable(note), m.contentWidth()))+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("  "+wrapPrompt(hooks.Printable(note), m.contentWidth()-2))+"\n\n")
 }
 
 // applySwitchesOff shows why switches are off that the person did not turn

@@ -186,27 +186,27 @@ func TestSessionEndNeverTwice(t *testing.T) {
 
 // A terminal closed while a turn works: the hooks come after the turn.
 func TestSessionEndWaitsForTheTurn(t *testing.T) {
-	log := filepath.Join(t.TempDir(), "log") // in the project the hook would pin it
-	h := newHookHarness(t, bashTurns("while [ ! -e go ]; do sleep 0.05; done; echo turn >> "+log))
-	h.logging("echo end >> "+log, hooks.SessionEnd)
+	files := filepath.Join(t.TempDir(), "files")
+	h := newHookHarness(t, bashTurns("while [ ! -e go ]; do sleep 0.05; done; touch turn-over"))
+	h.logging("ls > "+files, hooks.SessionEnd)
 	now := core.Now()
 	if err := h.srv.Store.CreateSession(context.Background(), &core.Session{ID: "ses_long", AgentID: "agt_spawner",
 		Status: core.SessionRunning, CreatedAt: now, UpdatedAt: now, Version: 1}); err != nil {
 		t.Fatal(err)
 	}
 	id := h.submit("ses_long", "one", nil)
-	if body := h.end("ses_long", "other"); !strings.Contains(body, `"later":true`) || fileExists(log) {
+	if body := h.end("ses_long", "other"); !strings.Contains(body, `"later":true`) || fileExists(files) {
 		t.Fatalf("said %s", body)
 	}
 	h.write(filepath.Join(h.project, "go"), "")
 	waitTask(t, h.srv, id)
 	var got string
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && !strings.Contains(got, "end"); time.Sleep(20 * time.Millisecond) {
-		data, _ := os.ReadFile(log)
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && got == ""; time.Sleep(20 * time.Millisecond) {
+		data, _ := os.ReadFile(files)
 		got = string(data)
 	}
-	if got != "turn\nend\n" {
-		t.Errorf("order %q", got)
+	if !strings.Contains(got, "turn-over") {
+		t.Errorf("ran before the turn was over; it saw %q", got)
 	}
 	h.end("ses_long", "other")
 	if got := h.logged(); got != "SessionEnd other" {

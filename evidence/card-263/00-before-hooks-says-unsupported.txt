@@ -1,0 +1,24 @@
+/data/workspace/wt/tmp-263/tm/proj
+
+  4 user hooks need approval · /hooks
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Hooks in ~/.onlybash/settings.json
+
+  /data/workspace/wt/tmp-263/tm/home/.onlybash/settings.json
+  Status: needs approval
+
+  1. Notification
+     unsupported, does not run: OnlyBash has no Notification event
+     runs: "$HOME"/hook.sh Notification
+
+  2. PreCompact
+     unsupported, does not run: OnlyBash has no PreCompact event
+     runs: "$HOME"/hook.sh PreCompact
+  lines 1-10 of 25 · pgup/pgdn
+
+    Approve
+    Deny
+  ❯ Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
