@@ -11,6 +11,34 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.158] - 2026-12-23
+
+### Fixed
+- **Two terminals can use one conversation without losing messages.** When both sent prompts at the same time, the turn that finished last removed what the other had said. Both are now kept. A message typed while the agent works goes to the turn of the terminal you typed it in. (card #196)
+
+### Added
+- **OnlyBash says when a conversation is open in another terminal too.** Both terminals show it above the prompt, and say when it no longer is. (card #196)
+
+## [0.8.157] - 2026-12-23
+
+### Fixed
+- **A finished goal check is always reported.** The event for a finished check was lost when a check passed in the same instant as the failure before it. The run itself was right. (card #152)
+
+## [0.8.156] - 2026-12-23
+
+### Fixed
+- **A project can turn off web tools and other switches for its own runs.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` set to `false` in a project's settings file had no effect. Now they hold for the runs in that project. A project's file still cannot turn on what your own or the managed settings turn off.
+
+## [0.8.155] - 2026-12-23
+
+### Security
+- **A switch that is off stays off when a settings file is broken, and managed rules always apply.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` counted as on when the settings file that turns them off could not be read. Now they are off until the file is corrected, and the session says so once; where that would decide in which folder the agent works, the run stops instead. An administrator's permission settings now also hold with `--bare`, in subagents too. A skill that you switched off no longer comes back when a settings file cannot be read. `SECURITY.md` lists what each setting does when it cannot be read.
+
+## [0.8.154] - 2026-12-23
+
+### Security
+- **A settings file that cannot be read no longer switches its rules off.** After a typo in a `settings.json`, or when the file could not be opened, its `deny` and `ask` rules silently stopped applying. Now no turn starts until the file is corrected, in bypass mode too, and the message names the file and the reason. Schedules, subagents and goal-max do the same. An agent that breaks a settings file is told in its next tool result. `onlybash config` and `onlybash config check` show what is wrong. An unknown key does not stop a turn: it is reported, with the likely right name, and the rest of the file applies. Before, a project's file with such a key was ignored as a whole, its deny rules too.
+
 ## [0.8.153] - 2026-12-23
 
 ### Fixed

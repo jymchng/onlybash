@@ -345,6 +345,10 @@ func TestAttemptsIdleWorkingAndGiveUp(t *testing.T) {
 	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskCancelled}); v.Pause != "cancelled" || o.Attempt() != 1 {
 		t.Fatalf("cancel %v", v)
 	}
+	// The text is the executor's (server.taskPermissionSettings).
+	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "nothing was run, because the permission rules of a settings file cannot be read: x"}); v.Pause != "settings_unreadable" || o.Attempt() != 1 {
+		t.Errorf("unreadable settings: %+v", v)
+	}
 	if v, _ := o.After(workflow.PhaseOutcome{State: core.TaskFailed, Error: "provider: 429 rate limit"}); v.Pause != "rate_limited" || o.Attempt() != 1 {
 		t.Fatalf("rate limit %v", v)
 	}

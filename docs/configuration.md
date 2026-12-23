@@ -60,10 +60,57 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* **Managed settings always apply**: their permission rules, sandbox and
+  switches hold with `--bare`, with any `--setting-sources`, and in subagents
+  and schedules. `--bare` reads permission rules from no other file, and
+  `--setting-sources` leaves out the files it does not name.
+* **No hooks run with `--bare`, managed ones included.** What must hold in every
+  run belongs in the managed `deny` rules, not in a hook. `--require-hooks` with
+  `--bare` stops the run.
+* A file that is left out does not stop a turn (unless it may ask for the
+  [command sandbox](#command-sandbox)), but the user's own may have turned a
+  switch off. So while a file they are read from is broken, `webTools`,
+  `spawnSessions`, `acceptRemoteSpawn` and `subagentWorktrees` count as off, and
+  the session says so once. When it cannot be told whether `projectWorkspace` is
+  off, a run for a project stops and names the file, since it might otherwise
+  work in a folder you do not expect.
+
+[SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
+other setting does then.
 
 ### What a committed file may set
 
@@ -78,7 +125,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |

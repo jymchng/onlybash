@@ -87,9 +87,13 @@ func (st *runState) readReply(resp *model.Response) replyFacts {
 	return f
 }
 
-// withRepeatNotice adds the notice to a result, which is a JSON object. It is
-// added after the output cap, so a long result does not lose it.
 func withRepeatNotice(payload string, count int) string {
+	return withField(payload, "repeat_notice", fmt.Sprintf("identical call %d in a row", count))
+}
+
+// withField adds a text to a result, which is a JSON object. It is added
+// after the output cap, so a long result does not lose it.
+func withField(payload, key, text string) string {
 	body := strings.TrimSuffix(payload, "}")
 	if body == payload {
 		return payload
@@ -97,5 +101,9 @@ func withRepeatNotice(payload string, count int) string {
 	if body != "{" {
 		body += ","
 	}
-	return fmt.Sprintf(`%s"repeat_notice":"identical call %d in a row"}`, body, count)
+	value, err := json.Marshal(text)
+	if err != nil {
+		return payload
+	}
+	return fmt.Sprintf(`%s%q:%s}`, body, key, value)
 }
