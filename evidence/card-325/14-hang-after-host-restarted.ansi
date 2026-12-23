@@ -1,0 +1,42 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.164[0m[38;5;241m · gpt-6-luna[39m
+[38;5;241m/data/workspace/wt/rt/proj[39m
+
+  Updated from 0.8.163: 2 fixes, 2 security fixes, 1 other change
+[38;5;241m  /changelog for details[39m
+
+[38;5;205m[48;5;236m❯ [39mStart two sessions, both with this project (git from_local), without effort or model: "octo" on codespace and   [49m
+[48;5;236m  "scout" on box. The job of each: run hostname and nproc, find the secret word in README.md, and answer with all [49m
+[48;5;236m  three. Then end your turn.                                                                                      [49m
+
+[38;5;205m● [39mUsed 2 tools · 2 failed[38;5;241m (ctrl+o to expand)[39m
+  [38;5;241m⎿  Session(scout · @box)[39m
+[38;5;241mThought for 19s, used 2 tools · [38;5;203m2 failed[39m
+
+[38;5;205m● [39mBoth session starts were refused because neither the Codespace nor the box host has a model provider configured. No
+  sessions were started.
+
+[38;5;241m✻ Brewed for 19s · 18.4k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mThe model is set up there now. Try again: "octo" on codespace and "scout" on box, both with this project (git     [49m
+[48;5;236m  from_local), without effort or model. The job of each: run hostname and nproc, find the secret word in README.md, [49m
+[48;5;236m  and answer with all three. Then end your turn.                                                                    [49m
+
+[38;5;205m● [39mSession[38;5;241m(octo · @codespace)[39m
+
+
+[38;5;205m*[38;5;241m Spelunking… (2m 56s)[39m
+[38;5;241m  ⎿  Tip: Ask for a plan first in guided mode to steer smaller models[39m
+[38;5;241m─────────────────────────────────────────────────────────────────────────────────────────────────────────────── boss ─
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · esc to interrupt · ← for agents[39m
+

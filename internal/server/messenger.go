@@ -170,7 +170,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	hub := m.exec.srv.remote
 	mirror := r.mirror
 	host := mirror.Remote.Host
-	c, _, err := hub.reg.Usable(ctx, host, false)
+	c, _, err := hub.reg.Usable(ctx, host, true)
 	if err != nil {
 		return nil, err
 	}

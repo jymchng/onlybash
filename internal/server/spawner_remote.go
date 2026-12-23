@@ -65,7 +65,7 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 			return prev, nil
 		}
 	}
-	c, _, err := hub.reg.Usable(ctx, host, false)
+	c, _, err := hub.reg.Usable(ctx, host, true) // fresh: a daemon that has restarted since is found now, not by a failure half way
 	if err != nil {
 		return nil, err
 	}
