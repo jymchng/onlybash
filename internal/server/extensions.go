@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -57,7 +58,8 @@ func (x *extensions) skills(projectDir string) ([]skills.Skill, []error) {
 	// The user's /skills choices (skillOverrides) shape what runs see.
 	overrides, err := config.SkillOverrides(projectDir)
 	if err != nil {
-		problems = append(problems, err)
+		// Which of them are switched off is not known.
+		return nil, append(problems, fmt.Errorf("no skills are offered: %w", err))
 	}
 	return skills.ApplyOverrides(found, overrides), problems
 }

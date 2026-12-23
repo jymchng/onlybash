@@ -974,17 +974,6 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// switchOn reads a switch that is on by default, for a run. An unknown key
-// in a file does not stop a run, so the rest of that file counts here too.
-func switchOn(get func(*Settings) *bool) bool {
-	st, err := loadSettings(readKnownLayer)
-	if err != nil {
-		return true
-	}
-	v := get(st)
-	return v == nil || *v
-}
-
 // WebToolsEnabled reports whether runs get web_fetch and web_search
 // (settings "webTools", default on).
 func WebToolsEnabled() bool {

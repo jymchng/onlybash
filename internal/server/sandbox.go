@@ -104,8 +104,9 @@ func (e *Executor) sandboxNetwork(agent *core.Agent) bool {
 }
 
 // taskExtraDirs are the folders a task may use besides its own: the
-// settings' permissions.additionalDirectories (not with --bare) and Claude
-// Code's --add-dir (absolute paths, one per line in the metadata add_dirs).
+// settings' permissions.additionalDirectories (with --bare the managed ones)
+// and Claude Code's --add-dir (absolute paths, one per line in the metadata
+// add_dirs).
 func taskExtraDirs(task *core.Task, p *config.PermissionSettings) []string {
 	var dirs []string
 	add := func(d string) {

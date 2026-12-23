@@ -94,9 +94,19 @@ onlybash config check     # in the project's folder: every file, and what is wro
   stops turns, since it may have been a restriction.
 * A missing file is fine. So is one that is just being saved: OnlyBash looks
   again for a quarter of a second first.
-* `--bare` reads no permission rules from any settings file, so only a file that
-  may ask for the [command sandbox](#command-sandbox) stops it. With
-  `--setting-sources`, the files left out do not count, managed settings always do.
+* **Managed settings always apply**: their permission rules, sandbox and
+  switches hold with `--bare`, with any `--setting-sources`, and in subagents
+  and schedules. `--bare` reads permission rules from no other file, and
+  `--setting-sources` leaves out the files it does not name.
+* A file that is left out does not stop a turn (unless it may ask for the
+  [command sandbox](#command-sandbox)), but the user's own may have turned a
+  switch off. So `webTools`, `spawnSessions`, `acceptRemoteSpawn`,
+  `projectWorkspace` and `subagentWorktrees` count as off while a file they are
+  read from is broken, and the session says so once. With `projectWorkspace` off
+  the agent works in the session's own folder, not in your project.
+
+[SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
+other setting does then.
 
 ### What a committed file may set
 
