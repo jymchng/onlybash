@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/rulecheck"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -275,13 +276,8 @@ func (m *model) permissionsCommand(args string) {
 	}
 	// The rules the daemon will apply to this project's tasks.
 	dir, _ := os.Getwd()
-	var sources []string
-	for _, s := range strings.Split(m.opts.SettingSources, ",") {
-		if s = strings.TrimSpace(s); s != "" {
-			sources = append(sources, s)
-		}
-	}
-	p := config.TaskPermissions(dir, sources)
+	sources := m.ruleSources()
+	p, unread := config.ReadTaskPermissions(dir, sources)
 	allow, ask, deny := p.Allow, p.Ask, p.Deny
 	allow = append(append([]string{}, allow...), m.opts.AllowedTools...)
 	deny = append(append([]string{}, deny...), m.opts.DisallowedTools...)
@@ -305,6 +301,15 @@ func (m *model) permissionsCommand(args string) {
 	mode += " (shift+tab to cycle: " + strings.Join(modes, " → ") + ")"
 	text := fmt.Sprintf("Mode: %s\nAllow (runs without asking): %s\nAsk (always asks): %s\nDeny (refused): %s\nChange: /permissions (dialog) · /permissions allow|ask|deny <rule> [--user] · /permissions remove <rule> [--user]",
 		mode, list(allow), list(ask), list(deny))
+	for _, l := range DeadRuleLines(m.deadRules("")) {
+		text += "\n⚠ " + l
+	}
+	if unread != nil {
+		text += "\nRules are missing here, and no turn runs until this is corrected (onlybash config check): " + unread.Error()
+	}
+	for _, d := range config.UnknownSettings(dir) {
+		text += "\n" + d.String()
+	}
 	if len(m.opts.AddDirs) > 0 {
 		text += "\nWorking directories added: " + strings.Join(m.opts.AddDirs, ", ")
 	}
@@ -343,6 +348,10 @@ func (m *model) editPermission(args string) {
 	case !changed:
 		m.sessionReply(command, fmt.Sprintf("%s is already a %s rule in %s.", rule, verb, where), false)
 	default:
-		m.sessionReply(command, fmt.Sprintf("Added %s rule %s to %s. It applies from the next turn.", verb, rule, where), false)
+		text := fmt.Sprintf("Added %s rule %s to %s. It applies from the next turn.", verb, rule, where)
+		if why := rulecheck.Check(verb, rule); why != "" {
+			text = fmt.Sprintf("Added %s rule %s to %s, but it %s", verb, rule, where, why)
+		}
+		m.sessionReply(command, text, false)
 	}
 }

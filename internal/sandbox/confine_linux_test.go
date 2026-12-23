@@ -329,6 +329,34 @@ func TestConfinedGit(t *testing.T) {
 	all.fails("git add f", "touch .git/commondir")
 }
 
+// allowWrite of a repository's folder lets commands commit there, not plant
+// hooks or config, whether it is a .git or a bare repository, and also not by
+// making the folder look like something else for the next command.
+func TestConfinedAllowWriteGit(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		for _, d := range []string{"/src/repo/sub", "/bare"} {
+			if err := os.MkdirAll(r+d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gitRepo(t, r+"/src/repo")
+		git(t, r+"/bare", "init", "-q", "--bare")
+		c.Workspace = r + "/src/repo/sub"
+		c.AllowWrite = []string{r + "/src/repo/.git", r + "/bare"}
+	})
+	b.works("echo a > f && git add f && git commit -qm second", "git push -q "+b.root+"/bare HEAD:refs/heads/x")
+	for _, dir := range []string{b.root + "/src/repo/.git", b.root + "/bare"} {
+		b.fails("echo x > "+dir+"/hooks/pre-commit", "echo x >> "+dir+"/config", "mv "+dir+" "+dir+"2",
+			"mv "+dir+"/hooks "+dir+"/h", "rm "+dir+"/config")
+		b.works("mv " + dir + "/HEAD " + dir + "/H && mv " + dir + "/refs " + dir + "/r")
+		b.fails("echo x > "+dir+"/hooks/pre-commit", "echo x >> "+dir+"/config")
+		b.works("mv " + dir + "/H " + dir + "/HEAD && mv " + dir + "/r " + dir + "/refs")
+	}
+	if err := b.WriteHostFile(b.root+"/bare/hooks/post-update", []byte("x")); !errors.Is(err, ErrDenied) {
+		t.Errorf("the write tool wrote a hook: %v", err)
+	}
+}
+
 // A repository made by one command is protected from the next one.
 func TestConfinedGitInit(t *testing.T) {
 	b := newBox(t, 0, nil)

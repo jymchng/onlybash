@@ -17,6 +17,7 @@ package tui
 // mode" tab is left out: OnlyBash has no auto-mode classifier rules.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -57,6 +58,11 @@ type permSheet struct {
 	form    *permForm
 	confirm *permConfirm
 	changes []string // written to the transcript on close
+	failed  string   // the last change that could not be saved
+	// unread names the settings files whose rules are missing from the
+	// lists, and why.
+	unread []string
+	dead   []DeadRule // rules that can never match
 }
 
 // permForm adds a rule (then asks where to save it) or a directory.
@@ -78,8 +84,27 @@ type permConfirm struct {
 
 // openPermissions opens the dialog on the Allow tab.
 func (m *model) openPermissions() {
-	m.permPanel = &permSheet{tab: permTabAllow}
+	m.permPanel = &permSheet{tab: permTabAllow, unread: unreadSettings(), dead: m.deadRules("")}
 	m.menuOpen, m.mentionOpen = false, false
+}
+
+// unreadSettings is one line for each settings file that cannot be read: its
+// rules are missing from the lists, which must not look like "no rules".
+func unreadSettings() []string {
+	var out []string
+	for _, p := range config.SettingsPaths() {
+		data, err := os.ReadFile(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err == nil {
+			err = config.CheckSettings(data)
+		}
+		if err != nil {
+			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then /permissions.", p, rootCause(err)))
+		}
+	}
+	return out
 }
 
 func permList(tab int) string {
@@ -94,16 +119,26 @@ func permList(tab int) string {
 	return ""
 }
 
-// permRules lists the rules of one list that apply here: the settings
-// files', then this conversation's flags.
-func (m model) permRules(list string) []config.PermissionRule {
-	dir, _ := os.Getwd()
+// ruleSources are the settings files whose rules apply here besides the
+// managed ones, as the server's ruleSources.
+func (m model) ruleSources() []string {
+	if m.opts.Bare {
+		return []string{"none"}
+	}
 	var sources []string
 	for _, s := range strings.Split(m.opts.SettingSources, ",") {
 		if s = strings.TrimSpace(s); s != "" {
 			sources = append(sources, s)
 		}
 	}
+	return sources
+}
+
+// permRules lists the rules of one list that apply here: the settings
+// files', then this conversation's flags.
+func (m model) permRules(list string) []config.PermissionRule {
+	dir, _ := os.Getwd()
+	sources := m.ruleSources()
 	var out []config.PermissionRule
 	seen := map[string]bool{}
 	for _, r := range config.PermissionRules(dir, sources) {
@@ -186,7 +221,7 @@ func (m *model) handlePermissionsKey(msg tea.KeyMsg) tea.Cmd {
 			d = len(permTabs) - 1
 		}
 		s.tab = (s.tab + d) % len(permTabs)
-		s.sel, s.focus, s.search = 0, false, ""
+		s.sel, s.focus, s.search, s.failed = 0, false, "", ""
 		return nil
 	case "down":
 		if n == 0 {
@@ -350,6 +385,7 @@ func (m *model) permSave() {
 	}
 	if changed {
 		s.changes = append(s.changes, fmt.Sprintf("Added %s rule %s", f.list, f.rule))
+		s.dead = m.deadRules("")
 	}
 	s.form = nil
 }
@@ -380,8 +416,10 @@ func (m *model) permConfirmKey(key string) {
 		} else {
 			changed, err := config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false)
 			if err != nil {
-				s.changes = append(s.changes, "Could not delete "+c.rule.Rule+": "+err.Error())
+				s.failed = "Could not delete " + c.rule.Rule + ": " + err.Error()
 			} else if changed {
+				s.failed = ""
+				s.dead = m.deadRules("")
 				s.changes = append(s.changes, fmt.Sprintf("Deleted %s rule %s", c.rule.List, c.rule.Rule))
 			}
 		}
@@ -585,6 +623,21 @@ func (m model) renderPermissionsSheet(width int) string {
 		permTabDeny:  "OnlyBash will always reject requests to use denied tools.",
 	}[s.tab]
 	line(st.dim.Render(desc))
+	for _, u := range s.unread {
+		b.WriteString(errorRows(st, u, width))
+	}
+	if s.failed != "" {
+		b.WriteString(errorRows(st, s.failed, width))
+	}
+	var dead []DeadRule
+	for _, d := range s.dead {
+		if d.List == permList(s.tab) {
+			dead = append(dead, d)
+		}
+	}
+	for _, l := range DeadRuleLines(dead) {
+		b.WriteString(warningRows(st, l, width))
+	}
 	if s.search == "" {
 		line(st.dim.Render("⌕ type to search"))
 	} else {

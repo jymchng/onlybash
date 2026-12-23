@@ -19,6 +19,9 @@ func conversationTasks(tasks []*core.Task, inScope func(string) bool) []*core.Ta
 	seen := map[string]bool{}
 	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].CreatedAt.After(tasks[j].CreatedAt) })
 	for _, t := range tasks {
+		if t.Metadata["no_session_persistence"] == "true" {
+			continue // its session is gone, or was there before this task
+		}
 		if t.ParentTaskID != "" || t.SessionID == "" || seen[t.SessionID] || !inScope(t.Metadata["project_dir"]) {
 			continue
 		}

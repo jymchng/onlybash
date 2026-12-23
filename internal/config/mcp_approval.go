@@ -109,37 +109,45 @@ func changeMCPApprovals(edit func(*mcpApprovals)) error {
 	if err != nil {
 		return err
 	}
-	fail := func(err error) error { return fmt.Errorf("MCP approvals: %w", err) }
+	return updateStore(path, func() (any, error) {
+		s, _, err := readMCPApprovals()
+		if err != nil {
+			return nil, err
+		}
+		edit(&s)
+		return s, nil
+	})
+}
+
+// updateStore replaces the file at path, one of the person's decisions, with
+// what edit returns. edit reads the file, under its lock.
+func updateStore(path string, edit func() (any, error)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fail(err)
+		return err
 	}
 	unlock, err := lockedfile.MutexAt(path + ".lock").Lock()
 	if err != nil {
-		return fail(err)
+		return err
 	}
 	defer unlock()
-	s, _, err := readMCPApprovals()
+	v, err := edit()
 	if err != nil {
 		return err
 	}
-	edit(&s)
-	data, err := json.MarshalIndent(s, "", "  ")
+	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		return fail(err)
+		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".mcp-approvals-*.tmp") // mode 0600
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp") // mode 0600
 	if err != nil {
-		return fail(err)
+		return err
 	}
 	defer os.Remove(tmp.Name())
 	_, werr := tmp.Write(append(data, '\n'))
 	if err := errors.Join(werr, tmp.Close()); err != nil {
-		return fail(err)
+		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return fail(err)
-	}
-	return nil
+	return os.Rename(tmp.Name(), path)
 }
 
 func approvalProject(projectDir string) string { return pin.MainCheckout(pin.Resolved(projectDir)) }
