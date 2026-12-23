@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
+	goruntime "runtime"
 	"strings"
 	"time"
 
@@ -36,11 +37,14 @@ const remoteUsage = `usage: onlybash remote <command>
                        define a host in user settings
   add <name> --ssh user@host [--ssh-option Port=2222 …] [--install] [--binary PATH] [--allow-spawn] …
                        a host reached over SSH: OnlyBash starts its daemon there and tunnels the API
-                       (no port opened there, no token to type)
+                       (no port opened there, no token to type); not from Windows
 
 Session commands take <host>:<name|id> for a session on a host:
   onlybash attach box:demo · onlybash logs box:demo · onlybash stop box:demo
   onlybash rm box:demo (forgets it here) · onlybash rm --on-host box:demo (deletes it there too)`
+
+// remoteGOOS is the system SSH hosts are judged for; tests replace it.
+var remoteGOOS = goruntime.GOOS
 
 var hostNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
@@ -129,7 +133,7 @@ func remoteTest(args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "usage: onlybash remote test <name>")
 	}
 	reg := remote.FromSettings()
-	reg.Version = version
+	reg.Version, reg.GOOS = version, remoteGOOS
 	defer reg.Close()
 	name := rest[0]
 	cfg, ok := reg.Config(name)
@@ -275,6 +279,12 @@ func remoteAdd(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "Added remote host %s to %s\n", name, config.SettingsPath())
+	if *sshTarget != "" {
+		if err := remote.SSHSupported(remoteGOOS); err != nil {
+			fmt.Fprintf(stderr, "warning: %v\n", err)
+			return exitOK
+		}
+	}
 	if *tokenEnv == "" && *tokenHelper == "" && *sshTarget == "" {
 		fmt.Fprintf(stdout, "  next: onlybash remote login %s\n", name)
 	}

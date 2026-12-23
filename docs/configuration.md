@@ -598,6 +598,12 @@ onlybash remote test gpu
 #   handshake ok     ready · gpu-01
 ```
 
+**Not from Windows.** Windows' `ssh` lacks the shared connections
+(`ControlMaster`) this needs. There,
+`onlybash remote test` and every use of an SSH host stop with that reason
+before `ssh` is started, and `remote add --ssh` saves the host with a
+warning. Use a host with a `url` instead. Linux and macOS are not affected.
+
 No port is opened on the host and no token is typed. On first use the
 daemon runs the system `ssh` (always `BatchMode=yes`, so a host that wants a
 password fails with a clear message instead of prompting). It shares one
@@ -1137,7 +1143,8 @@ command asks again, and subagents and goal checks do not inherit it.
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,
   "don't ask again" answers and hooks never approve it; a `deny` rule for `Bash`
-  or `BashUnsandboxed` always refuses it. Avoid patterns for shells,
+  or `BashUnsandboxed` always refuses it, from an
+  [agent file](agents.md#fields)'s `disallowedTools` too. Avoid patterns for shells,
   interpreters and wrappers (`BashUnsandboxed(python *)`): they allow anything.
 * **What you approve** runs with all your rights, and may run files that a
   sandboxed command wrote before: `make install` runs the workspace's Makefile.
