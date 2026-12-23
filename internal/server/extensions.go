@@ -61,7 +61,7 @@ func (x *extensions) skills(projectDir string) ([]skills.Skill, []error) {
 		// Which of them are switched off is not known.
 		return nil, append(problems, fmt.Errorf("no skills are offered: %w", err))
 	}
-	return skills.ApplyOverrides(found, overrides), problems
+	return skills.WithBundled(skills.ApplyOverrides(found, overrides), overrides), problems
 }
 
 // serverDir is where stdio MCP servers run: the project, else home.

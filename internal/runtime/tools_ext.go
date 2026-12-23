@@ -172,23 +172,14 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 // a skill command; anything else is passed through unchanged.
 func userPrompt(cfg *Config) string {
 	p := cfg.Prompt
-	line := strings.TrimSpace(p)
-	if !strings.HasPrefix(line, "/") || len(cfg.Skills) == 0 {
-		return p
-	}
-	name, args, _ := strings.Cut(line[1:], " ")
-	if i := strings.IndexByte(name, '\n'); i >= 0 {
-		name, args = name[:i], name[i+1:]+" "+args
-	}
-	sk, ok := skills.Find(cfg.Skills, name)
-	if !ok || !sk.UserInvocable || !sk.Enabled() {
+	sk, args, ok := invokedSkill(cfg)
+	if !ok {
 		return p
 	}
 	body, err := sk.Body()
 	if err != nil {
 		return p
 	}
-	args = strings.TrimSpace(args)
 	var b strings.Builder
 	fmt.Fprintf(&b, "<command-name>/%s</command-name>\n", sk.Name)
 	if args != "" {
@@ -217,4 +208,15 @@ func unknownCommandNote(cfg *Config) string {
 		return ""
 	}
 	return fmt.Sprintf("\n\n<system-reminder>\nThe message above starts with /%s, which is not a command or skill that can run in this session. Nothing was run for it.\n</system-reminder>", name)
+}
+
+// invokedSkill is the skill a "/<skill> [args]" prompt names.
+func invokedSkill(cfg *Config) (sk skills.Skill, args string, ok bool) {
+	word, args := skills.CutCommand(cfg.Prompt)
+	name, ok := strings.CutPrefix(word, "/")
+	if !ok {
+		return sk, "", false
+	}
+	sk, ok = skills.Find(cfg.Skills, name)
+	return sk, args, ok && sk.UserInvocable && sk.Enabled()
 }

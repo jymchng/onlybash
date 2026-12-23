@@ -65,6 +65,8 @@ type Config struct {
 	RepeatNotice []int
 	// complete makes a metered model call for this run (set by Run).
 	complete CompleteFunc
+	// effort replaces the task's for this run (/code-review high).
+	effort string
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 

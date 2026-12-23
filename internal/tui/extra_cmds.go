@@ -130,7 +130,7 @@ func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	}
 	sort.Strings(added)
 	sort.Strings(removed)
-	text := "Reloaded skills: " + plural(len(msg.list.Skills), "skill", "skills") + " available"
+	text := "Reloaded skills: " + plural(len(ownSkills(msg.list.Skills)), "skill", "skills") + " available"
 	switch {
 	case len(added) == 0 && len(removed) == 0:
 		text += " (none added or removed)."

@@ -234,6 +234,8 @@ note that nothing was run for it.
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |
+| `/code-review [level] [--fix] [target]` (`/review`) | Review the branch's changes, a branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/security-review [target]` | The same for security holes |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |

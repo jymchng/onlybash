@@ -257,7 +257,7 @@ func (m model) statusTab() []string {
 		{"Model", shownModel},
 		{"Mode", mode},
 		{"MCP servers", mcpSummary(m.mcpStatus)},
-		{"Skills", fmt.Sprintf("%d · /skills", len(m.skillList))},
+		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
 	if g, remote := m.shownGoal(); g != nil {

@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/snapshot"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -186,7 +187,7 @@ func (r *rewinder) RewindInfo(ctx context.Context, sessionID string) (*api.Rewin
 		if !isPrompt(e) {
 			continue
 		}
-		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(e.Content, 200)}
+		p := api.RewindPrompt{N: len(out.Prompts) + 1, TaskID: e.TaskID, Text: clipRunes(skills.Typed(e.Content), 200)}
 		if e.TaskID == "" {
 			p.Reason = "the prompt was sent during a turn, or before file snapshots, /branch or /compact"
 		} else {

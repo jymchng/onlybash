@@ -171,6 +171,10 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			text.Reset()
 		case "budget.unpriced", "storage.failed":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+		case "review.scope":
+			if cut := ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
+			}
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

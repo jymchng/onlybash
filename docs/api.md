@@ -155,7 +155,7 @@ compactions and `web_fetch` answers included.
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
 servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
-(`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
+(`docs/plugins.md`) have `"scope":"plugin"`, those that come with OnlyBash `"scope":"bundled"` and no `dir`; a skill also has `"plugin"`, its
 plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
@@ -668,7 +668,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `storage.failed`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
@@ -762,6 +762,13 @@ reasoning back and `missing` assistant messages have none (they were written
 by an older version, by another provider or through the `transcript` tool),
 so thinking is turned off for these requests (a provider's `reasoning.off`
 setting). It is sent once per run. Reasoning itself is never in an event.
+
+`review.scope` says what a `/code-review` or `/security-review` looks at, before
+the model is asked: `command`, `what` (words for a person), `files` (in the
+diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
+`left_out` with up to five `left_out_names` for the files that did not fit. A
+review without changes sends no such event: the task completes with a sentence
+as its output and no model call.
 
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot

@@ -985,6 +985,52 @@ func StorageFailed(ev *core.Event) string {
 		"Until then, do not stop OnlyBash or this computer.", reason, remedy)
 }
 
+// reviewScope says what a review looks at, from the review.scope event.
+func reviewScope(d map[string]any) string {
+	what, _ := d["what"].(string)
+	files, _ := d["files"].(float64)
+	untracked, _ := d["untracked"].(float64)
+	return "Reviewing " + stripANSI(what) + " · " + plural(int(files+untracked), "file", "files")
+}
+
+// ReviewCut says what of a large diff the review.scope event left out; "" for
+// nothing.
+func ReviewCut(d map[string]any) string {
+	left, _ := d["left_out"].(float64)
+	if left == 0 {
+		return ""
+	}
+	limit, _ := d["limit_bytes"].(float64)
+	names, _ := d["left_out_names"].([]any)
+	var list []string
+	for _, n := range names {
+		if s, ok := n.(string); ok {
+			list = append(list, stripANSI(s))
+		}
+	}
+	if more := int(left) - len(list); more > 0 {
+		list = append(list, fmt.Sprintf("%d more", more))
+	}
+	return fmt.Sprintf("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
+}
+
+// reviewNotice is the transcript's lines for a review.scope event.
+func (m *model) reviewNotice(d map[string]any) string {
+	lines := func(style lipgloss.Style, sign, text string) string {
+		var rows []string
+		width := max(m.width-3, 10)
+		for _, l := range strings.Split(wrap(text, width), "\n") {
+			rows = append(rows, hardWrap(l, width)...)
+		}
+		return style.Render(sign+strings.Join(rows, "\n  ")) + "\n"
+	}
+	out := lines(m.styles.dim, "✻ ", reviewScope(d))
+	if cut := ReviewCut(d); cut != "" {
+		out += lines(m.styles.yellow, "⚠ ", cut)
+	}
+	return out
+}
+
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
 // stop the run.
 func UnpricedBudget(name string, limit float64) string {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Agent view
@@ -327,7 +328,7 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 			continue
 		case "user":
 			if strings.TrimSpace(content) != "" {
-				b.WriteString(RenderUserTurn(o, wrapPrompt(content, width)))
+				b.WriteString(RenderUserTurn(o, wrapPrompt(skills.Typed(content), width)))
 			}
 		case "tool":
 			id, _ := en["tool_call_id"].(string)

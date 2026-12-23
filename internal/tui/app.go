@@ -2429,6 +2429,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "review.scope":
+		m.history = append(m.history, m.reviewNotice(ev.Data))
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
@@ -3146,6 +3148,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 		case "budget.unpriced", "storage.failed":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+		case "review.scope":
+			if cut := ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
+			}
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)

@@ -283,7 +283,23 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		hookAdd = add
 	}
-	prompt := userPrompt(&cfg) + hookAdd
+	var prompt string
+	if name, args, ok := invokedReview(&cfg); ok {
+		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: now().Sub(startedAt)}, err
+		}
+		if said != "" {
+			return e.answerAlone(st, said)
+		}
+		prompt = text + hookAdd
+	} else {
+		prompt = userPrompt(&cfg) + hookAdd
+	}
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
@@ -981,6 +997,24 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn})
 }
 
+// answerAlone completes a run with an answer that needed no model.
+func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
+	cfg, taskID := st.cfg, ""
+	if cfg.Task != nil {
+		taskID = cfg.Task.ID
+	}
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt, Timestamp: st.clock(), TaskID: taskID})
+	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: st.clock()})
+	if err := st.tr.Save(); err != nil {
+		return nil, fmt.Errorf("runtime: save transcript: %w", err)
+	}
+	e.emitDeltas(cfg, text, 0)
+	_ = e.checkpoint(context.WithoutCancel(st.callerCtx), st, "completed")
+	e.transitionTask(cfg, core.TaskCompleted, text, "")
+	e.emit(cfg, "task.completed", completionPayload(st, text))
+	return &Result{Output: text, Elapsed: st.clock().Sub(st.startedAt)}, nil
+}
+
 // budgetBreach reports an exhausted budget before a turn starts.
 func budgetBreach(m *BudgetMeter, now time.Time) error {
 	snap := m.Snapshot(now)
@@ -1608,6 +1642,9 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 
 // taskEffort is the task's reasoning effort (metadata effort, --effort).
 func taskEffort(cfg *Config) string {
+	if cfg.effort != "" {
+		return cfg.effort
+	}
 	if cfg.Task == nil {
 		return ""
 	}
