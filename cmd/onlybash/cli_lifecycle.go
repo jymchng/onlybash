@@ -277,6 +277,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	fmt.Fprintf(stdout, "✓ updated %s → %s (%s)\n", version, rel.Tag, exe)
+	printUpdateNotes(ctx, exe, version, stdout)
 	m := daemonManager()
 	m.Exe = exe
 	if st := m.Status(ctx); st.Lock != nil {

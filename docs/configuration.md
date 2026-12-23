@@ -775,6 +775,27 @@ or re-run the installer:
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
 
+`onlybash update` prints the titles of what changed, at most 40 lines. The
+first start of the terminal app after an update, by whatever way, says it once
+under the header:
+
+```text
+  Updated from 0.8.150: 3 features, 12 fixes, 1 security fix
+  /changelog for details
+```
+
+This is not said with `-p`, in a pipe, in the agents hub, after a new
+installation or after going back to an older version. As in Claude Code, there
+is no setting for it. `/changelog` (also `/release-notes`) lists the releases,
+marks where your last update started, searches while you type, and opens one
+with Enter. `onlybash changelog` prints the same in a shell: since the version
+you updated from, or `--since 0.8.120`, `--all`, or one version. All of it is
+the CHANGELOG.md of your build and needs no network.
+
+`~/.onlybash/last-version.json` holds the version whose terminal app ran last
+and the one before. Without it, or when it is damaged, nothing is said and it
+is written again.
+
 ## Project memory
 
 When you use the per-user daemon, OnlyBash loads Markdown instructions into
