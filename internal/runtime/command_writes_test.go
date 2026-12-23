@@ -152,10 +152,14 @@ func TestHomeRulesBehindLinks(t *testing.T) {
 	link(filepath.Join(top, "keys"), filepath.Join(home, ".keys"))
 	homes := []string{home, filepath.Join(top, "var", "001"), filepath.Join(top, "r", "001"), filepath.Join(top, "r", "002", "ann")}
 
-	decide := func(r *PermissionRules, p string) ruleDecision {
-		d, _ := r.decide("write", p, filepath.Join(top, "project"))
+	decide := func(r *PermissionRules, p, root string) ruleDecision {
+		d, _ := r.decide("write", p, root)
 		return d
 	}
+	if err := os.Mkdir(filepath.Join(home, "logs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link("logs", filepath.Join(home, "in"))
 	for _, h := range homes {
 		for file, runs := range map[string]bool{"logs/x": true, "other": false, ".bashrc": false, "out/x": false} {
 			cfg, _, _ := writing(t, core.PermManual, "No", "Bash(go test:*)", "Edit(~/logs/**)", "Edit(~/out/**)", "Edit(~/.bashrc)")
@@ -174,19 +178,31 @@ func TestHomeRulesBehindLinks(t *testing.T) {
 		abs := "//" + strings.TrimPrefix(filepath.ToSlash(h), "/")
 		for _, rule := range []string{"Edit(~/.ssh/**)", "Edit(~/.ssh/id)", "Edit(~/.ssh)", "Edit(~/.s*/id)", "Edit(" + abs + "/.ssh/**)", "Edit(" + abs + "/.ssh/id)"} {
 			for _, other := range homes {
-				if decide(&PermissionRules{Deny: []string{rule}}, filepath.Join(other, ".ssh", "id")) != ruleDeny {
-					t.Errorf("%s does not deny %s", rule, other)
+				for _, root := range append(homes, filepath.Join(top, "project")) {
+					if decide(&PermissionRules{Deny: []string{rule}}, filepath.Join(other, ".ssh", "id"), root) != ruleDeny {
+						t.Errorf("in %s: %s does not deny %s", root, rule, other)
+					}
 				}
 			}
 		}
-		if decide(&PermissionRules{Deny: []string{"Edit(~/.ssh/**)"}}, filepath.Join(h, "x")) == ruleDeny {
-			t.Errorf("another file of %s is denied", h)
+		for _, other := range homes { // h is the project
+			for _, rule := range []string{"Edit(./in/**)", "Edit(/in/x)", "Edit(logs/**)", "Edit(~/in/**)"} {
+				if decide(&PermissionRules{Deny: []string{rule}}, filepath.Join(other, "logs", "x"), h) != ruleDeny {
+					t.Errorf("in %s: %s does not deny %s", h, rule, other)
+				}
+			}
+			if decide(&PermissionRules{Allow: []string{"Edit(~/logs/**)"}}, filepath.Join(other, "logs", "x"), h) != ruleAllow {
+				t.Errorf("in %s: ~/logs is not allowed as %s", h, other)
+			}
+			if decide(&PermissionRules{Deny: []string{"Edit(~/.ssh/**)"}}, filepath.Join(other, "x"), h) == ruleDeny {
+				t.Errorf("another file of %s is denied", other)
+			}
 		}
 	}
 	// A deny rule follows a link in its own path; an allow rule does not, as
 	// the agent may have made it.
 	key := filepath.Join(top, "keys", "id")
-	if decide(&PermissionRules{Deny: []string{"Edit(~/.keys/**)"}}, key) != ruleDeny || decide(&PermissionRules{Allow: []string{"Edit(~/.keys/**)"}}, key) == ruleAllow {
+	if decide(&PermissionRules{Deny: []string{"Edit(~/.keys/**)"}}, key, home) != ruleDeny || decide(&PermissionRules{Allow: []string{"Edit(~/.keys/**)"}}, key, home) == ruleAllow {
 		t.Error("a link in the rule's path")
 	}
 }
