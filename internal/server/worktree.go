@@ -19,7 +19,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -49,12 +48,12 @@ func findProjectWorkdir(task *core.Task) (string, error) {
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 		return "", nil
 	}
-	on, err := config.ProjectWorkspace()
+	on, err := taskSwitches(task)
 	if err != nil {
 		return "", fmt.Errorf("nothing was run, because a settings file cannot be read that may keep runs out of the project folder (projectWorkspace): %w. "+
 			"Correct the file, then try again; `onlybash config check` shows what is wrong", err)
 	}
-	if !on {
+	if !on.ProjectWorkspace {
 		return "", nil
 	}
 	return filepath.Clean(dir), nil

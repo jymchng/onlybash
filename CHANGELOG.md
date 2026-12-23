@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.156] - 2026-12-23
+
+### Fixed
+- **A project can turn off web tools and other switches for its own runs.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` set to `false` in a project's settings file had no effect. Now they hold for the runs in that project. A project's file still cannot turn on what your own or the managed settings turn off.
+
 ## [0.8.155] - 2026-12-23
 
 ### Security
