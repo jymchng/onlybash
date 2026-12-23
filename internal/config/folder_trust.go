@@ -46,6 +46,8 @@ type folderTrust struct {
 	At      time.Time `json:"at"`
 
 	Repository bool `json:"repository,omitempty"` // trusted as a git repository, whatever its settings
+
+	OutsideImports *bool `json:"outside_imports,omitempty"` // whether its instruction files may import files from outside
 }
 
 type folderTrusts struct {
@@ -103,7 +105,9 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 			}
 			edit(f)
 			f.At = time.Now().UTC().Truncate(time.Second)
-			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool { return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository })
+			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool {
+				return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository && f.OutsideImports == nil
+			})
 			return s, nil
 		})
 	}
@@ -398,7 +402,7 @@ func TrustedRepository(dir string) bool {
 
 // ForgetFolder removes the answers about a folder and the repository it is in.
 func ForgetFolder(projectDir string) error {
-	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository = nil, "", false }
+	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository, f.OutsideImports = nil, "", false, nil }
 	folder := folderOf(LocalProjectSettingsPath(projectDir))
 	if r := repositoryOf(projectDir); r.folder != "" && r.folder != folder {
 		if err := changeFolderTrust(r.folder, forget); err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -400,6 +401,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		if err != nil {
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
+		cfg.MemoryImports = config.InstructionImports(dir)
 		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer)
 		if err != nil {
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
@@ -1051,6 +1053,15 @@ func (e *Executor) eventSink(ctx context.Context, task *core.Task, session *core
 			hold.put(ev.Data) // finish records it, after the state is saved
 		} else {
 			e.recordEvent(ctx, task, session, ev)
+		}
+		if ev.Type == "instructions.imports" {
+			files, _ := ev.Data["files"].([]map[string]any)
+			for _, f := range files {
+				if f["not_loaded"] == memory.ImportOutside {
+					slog.Warn("instruction import left out: nobody has agreed to files from outside the folder; run onlybash trust there",
+						"task_id", task.ID, "import", f["named"], "in", f["from"])
+				}
+			}
 		}
 		if observe != nil {
 			observe(ev)

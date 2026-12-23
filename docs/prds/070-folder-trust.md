@@ -68,6 +68,13 @@ invisible characters written out and secrets hidden. It needs a terminal on stdi
 Everything else but `--bg` (`-p`, `--json`, pipes) gets the warning, and the daemon logs one for each turn in
 such a folder.
 
+**Imports from outside** (card #278). Instruction files can load others with `@path`. For a project's file
+that leads outside the start folder, links resolved, there is a second question after this one, once per
+project, kept as `outside_imports` under the same folder as the trust in a repository. A yes covers later
+imports too, as in Claude Code. A no or no answer leaves them out and the session starts. Deny rules, the
+sandbox's hidden files and OnlyBash's own files hold whatever the answer
+([configuration.md](../configuration.md#importing-files)).
+
 **`onlybash trust [FOLDER]`** shows the same and asks. Without a terminal it needs `--hash`, as
 `onlybash hooks approve` does. `--revoke` forgets the answer.
 

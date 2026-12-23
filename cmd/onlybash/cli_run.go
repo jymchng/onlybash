@@ -72,6 +72,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 	err = c.FollowEvents(ctx, ref.TaskID, 0, func(ev *core.Event) {
 		live.See(ev)
 		switch ev.Type {
+		case "instructions.imports":
+			fmt.Fprint(stderr, tui.ImportsLeftOut(ev.Data))
 		case "tool.start":
 			tool, _ := ev.Data["tool"].(string)
 			cmd, _ := ev.Data["command"].(string)

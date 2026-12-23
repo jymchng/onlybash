@@ -17,7 +17,7 @@ func init() { subcommands["trust"] = runTrust }
 const trustUsage = `Usage:
   onlybash trust [FOLDER]            Show what a folder's own settings set, and ask whether to trust it
   onlybash trust --hash HASH [FOLDER]  Trust it without a prompt, only if the settings still have this hash
-  onlybash trust --revoke [FOLDER]   Forget the answer
+  onlybash trust --revoke [FOLDER]   Forget the answers
 
 Without FOLDER, it is about this folder. In a git checkout the answer is about the
 whole repository, with its worktrees and without repositories nested in it, and is
@@ -25,7 +25,10 @@ asked for once: until then no session starts there in the terminal client or wit
 --bg. Outside git it is about .onlybash/settings.local.json, which may have come out
 of an archive. Until you trust the folder, OnlyBash ignores what that file could do
 harm with, such as commands, MCP servers, environment variables and allow rules. If
-those settings change, you are asked again. Answers are kept in
+those settings change, you are asked again.
+
+If CLAUDE.md or another instruction file imports files from outside the folder with
+@path, you are then asked once whether to load them for this project. Answers are kept in
 ~/.onlybash/folder-trust.json; about your home folder none is kept.`
 
 // runTrust implements `onlybash trust` (PRD-070).
@@ -40,9 +43,24 @@ func runTrust(args []string, stdout, stderr io.Writer) int {
 // trustCommand is runTrust with the person's answer from in; nil when there
 // is no terminal to ask on.
 func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
+	var lines *bufio.Reader
+	if in != nil {
+		lines = bufio.NewReader(in)
+		in = lines
+	}
+	dir, code := trustFolder(args, in, stdout, stderr)
+	if dir != "" && code == exitOK && lines != nil {
+		askAboutImports(dir, true, lines, stdout, stderr)
+	}
+	return code
+}
+
+// trustFolder is trustCommand without the question about imports, which
+// comes next when dir is returned.
+func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder string, code int) {
 	if wantsHelp(args) {
 		fmt.Fprintln(stdout, trustUsage)
-		return exitOK
+		return "", exitOK
 	}
 	fs := flag.NewFlagSet("trust", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -54,65 +72,65 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "onlybash trust: %v\n\n%s\n", err, trustUsage)
-		return exitUsage
+		return "", exitUsage
 	}
 	dir := fs.Arg(0)
 	if dir == "" {
 		dir = "."
 	}
 	if st, err := os.Stat(dir); err != nil {
-		return fail(stderr, err)
+		return "", fail(stderr, err)
 	} else if !st.IsDir() {
-		return fail(stderr, fmt.Errorf("%s is not a folder", dir))
+		return "", fail(stderr, fmt.Errorf("%s is not a folder", dir))
 	}
 	if *revoke {
 		if err := config.ForgetFolder(dir); err != nil {
-			return fail(stderr, err)
+			return "", fail(stderr, err)
 		}
 		fmt.Fprintln(stdout, "Forgot the answer about this folder.")
-		return exitOK
+		return "", exitOK
 	}
 	q, err := config.AskAboutFolder(dir)
 	if err != nil {
-		return fail(stderr, err)
+		return "", fail(stderr, err)
 	}
 	if q == nil {
 		if config.TrustedRepository(dir) {
 			fmt.Fprintln(stdout, "You trust this git repository already.")
-			return exitOK
+			return dir, exitOK
 		}
 		fmt.Fprintln(stdout, "Nothing to decide: this folder has no settings.local.json that needs your trust.")
-		return exitOK
+		return dir, exitOK
 	}
 	if q.Session && !q.Trusted {
 		fmt.Fprintln(stderr, "onlybash trust: nothing to keep.", howToTrust(q))
-		return exitError
+		return "", exitError
 	}
 	showFolder(q, stdout)
 	switch {
 	case *hash != "":
 		if *hash != q.Hash {
 			fmt.Fprintf(stderr, "onlybash trust: not trusted: the hash of these settings is %s\n", q.Hash)
-			return exitError
+			return "", exitError
 		}
 	case q.Trusted:
 		fmt.Fprintln(stdout, "You trust this folder already.")
-		return exitOK
+		return dir, exitOK
 	case in == nil:
 		fmt.Fprintf(stderr, "onlybash trust: not trusted: there is no terminal to ask on; to trust exactly these settings, add --hash %s\n", q.Hash)
-		return exitError
+		return "", exitError
 	default:
 		if !askFolder(q, in, stdout, stderr) {
-			return exitError
+			return "", exitError
 		}
 		fmt.Fprintln(stdout, "A daemon that is already running takes them over with: onlybash restart")
-		return exitOK
+		return dir, exitOK
 	}
 	if err := q.Answer(true); err != nil {
-		return fail(stderr, err)
+		return "", fail(stderr, err)
 	}
 	fmt.Fprintln(stdout, "Trusted.")
-	return exitOK
+	return "", exitOK
 }
 
 func showFolder(q *config.FolderQuestion, w io.Writer) {
@@ -243,6 +261,18 @@ func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, d
 // mayStart is askAbout with the person's answer from in; nil when nobody can
 // be asked.
 func mayStart(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
+	if in == nil {
+		return mayStartIn(dir, background, nil, w)
+	}
+	lines := bufio.NewReader(in)
+	if ok, done = mayStartIn(dir, background, lines, w); ok {
+		askAboutImports(dir, false, lines, w, w)
+	}
+	return ok, done
+}
+
+// mayStartIn is mayStart without the question about imports.
+func mayStartIn(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
 	done = func() {}
 	q, err := config.AskAboutFolder(dir)
 	switch {

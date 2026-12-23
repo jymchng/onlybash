@@ -92,6 +92,8 @@ type Config struct {
 	Skills []skills.Skill
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
+	// MemoryImports says what those may import with @path.
+	MemoryImports memory.Imports
 	// MemoryIndex lists scoped instruction files that are not loaded.
 	MemoryIndex memory.Index
 	// AutoMemory is the project notes document. Nil disables learned memory.
