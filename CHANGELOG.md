@@ -11,6 +11,21 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.152] - 2026-12-23
+
+### Fixed
+- **`allowWrite` no longer opens a repository's hooks and config.** With the command sandbox on, a `filesystem.allowWrite` entry that is a repository, its `.git`, a bare repository or a folder directly above one now keeps that repository's hooks and config read-only. To commit in a submodule of such a repository, also allow `<repo>/.git/modules/<name>`. When a command is denied in a subfolder of a repository, the agent is now told that commits cannot work there and to start OnlyBash at the repository's root. `SECURITY.md` explains why, and what a sandboxed command can still leave behind in `.git`.
+
+## [0.8.151] - 2026-12-23
+
+### Security
+- **OnlyBash asks before it uses an unpacked folder's own settings.** Outside git, a folder's `.onlybash/settings.local.json` may have come with an archive, and it could name a command that ran at the start. OnlyBash now shows what the file sets and asks once whether you trust the folder. In `-p` runs, scripts and the daemon, commands, MCP servers, environment variables, allow rules and the like in it are ignored, with a warning. If you wrote such a file yourself, answer yes at the next start or run `onlybash trust`. An archive that contains a `.git` folder is not asked about.
+
+## [0.8.150] - 2026-12-23
+
+### Added
+- **Agent files can forbid commands outside the sandbox.** `disallowedTools: BashUnsandboxed` keeps all of an agent's commands in the sandbox, and `BashUnsandboxed(git push *)` only those that match; they still run inside. This holds in every mode, bypass included, and for the agent's own subagents. `Bash(…)` still refuses a command both inside and outside. Before, `BashUnsandboxed` without a pattern was accepted in an agent file but had no effect, and with a pattern it made the file invalid.
+
 ## [0.8.149] - 2026-12-23
 
 ### Added

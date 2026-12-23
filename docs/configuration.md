@@ -46,10 +46,10 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
 3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
-   when git tracks this file it counts as a committed one).
+   when git tracks this file it counts as a committed one, and outside git
+   OnlyBash [asks once](#trusting-a-folder) before it uses the file in full).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
-   OnlyBash does not ask whether you trust a folder, so a committed project
-   file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
+   A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
 5. `~/.onlybash/settings.json`: user settings.
 6. **Built-in provider definitions**:
@@ -83,12 +83,46 @@ your user settings instead.
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
 
-`settings.local.json` is yours, and applies in full, when the folder is not
-under version control or git lists the file as untracked. When git tracks it,
-is missing or fails, or the folder is under another version control system,
-the file is treated as committed. `git rm --cached .onlybash/settings.local.json`
-makes a tracked one yours. A folder unpacked from an archive has no such
-record: look at its `.onlybash` before you start OnlyBash there.
+`settings.local.json` is yours, and applies in full, in a git checkout that
+lists the file as untracked. When git tracks it, is missing or fails, or the
+folder is under another version control system, the file is treated as
+committed. `git rm --cached .onlybash/settings.local.json` makes a tracked one
+yours.
+
+### Trusting a folder
+
+Outside git nothing says who wrote a folder's `.onlybash/settings.local.json`:
+it may have come out of an archive. The same goes for a folder of which the
+repository around it tracks no file, such as one inside a home folder kept in
+git. So OnlyBash asks once per folder.
+
+* **In the terminal client** you see what the file sets and answer
+  `Do you trust this folder?` before the client opens. Yes uses the file in
+  full. No ignores what a committed file could not set either, and also its
+  `mcpServers`. Enter alone decides nothing, and you are asked next time.
+* **With nobody to ask** (`-p`, `--bg`, the daemon, scripts) those keys are
+  ignored, the rest applies, and a warning names them and the command to run.
+
+```sh
+onlybash trust                      # this folder: shows the settings, then asks
+onlybash trust ~/work/app           # another folder
+onlybash trust --hash sha256:…      # scripts: only if the settings still have this hash
+onlybash trust --revoke             # forget the answer
+```
+
+* The answer is kept in `~/.onlybash/folder-trust.json` for exactly these
+  settings in this folder. Changing one of them by hand asks again; so does
+  moving or copying the folder.
+* What OnlyBash writes for you (a saved permission rule, `config set --local`,
+  `mcp add`) needs no question, unless the file already has settings you have
+  not trusted: then nothing is written and you are told what to run.
+* A file with nothing risky in it is never asked about. Hooks and plugins keep
+  their own approval.
+* A running daemon takes environment variables and provider settings over with
+  `onlybash restart`.
+* The answer covers the settings, not the scripts they name.
+* **An archive can contain a `.git` folder.** It then looks like a checkout of
+  yours, and OnlyBash does not ask. Look at `.onlybash` in such a folder first.
 
 ```jsonc
 {
@@ -1072,6 +1106,16 @@ executor writes and reaches (PRD-060). It is off by default.
 
 * The most specific path wins. `.onlybash`, `.git/hooks` and `.git/config` are
   created empty when missing, because a missing path cannot be protected.
+* **`allowWrite` and Git.** If an entry is a repository, its `.git`, a bare
+  repository or a path inside one, that repository's hooks and config stay
+  read-only, and so do `modules` (its submodules' Git folders) and the
+  `commondir` and `gitdir` of its linked worktrees. The same goes for
+  repositories in the entry's direct subfolders; deeper ones are **not** looked
+  for, so name them. To commit in a submodule, name its folder
+  (`<repo>/.git/modules/<name>`). An entry for hooks or config itself has no
+  effect. With `protectGit: "all"` these Git folders are read-only as a whole.
+  Commands can still create `commondir` and `rebase-merge` there: see
+  [SECURITY.md](../SECURITY.md#known-limitations).
 * **Network** is off unless `sandboxNetwork` or the agent's `sandbox.network` is
   on. Off means none at all, including localhost. On hides the Unix sockets
   that exist when a command starts, and needs Linux 6.12 (Landlock ABI 6).
@@ -1095,7 +1139,8 @@ executor writes and reaches (PRD-060). It is off by default.
 Expect some friction: build caches need `allowWrite`; `git config` and `git push
 -u` fail because they write `.git/config`; with `protectGit: "all"` so do `git
 add` and `git commit`; a workspace that is a subfolder of a repository cannot
-commit; symbolic links inside a writable folder cannot be used as rule paths.
+commit (start OnlyBash at the repository's root instead; allowing its `.git` works
+too, with the risk above); symbolic links inside a writable folder cannot be used as rule paths.
 
 ```sh
 onlybash sandbox -- sh -c 'touch ~/x'       # try it: runs one command here, returns its exit code
@@ -1141,7 +1186,9 @@ ignored with `"backend": "landlock"`. `"protectGit": "all"` is recommended with 
 
 A command that fails in the sandbox tells the agent so:
 `"sandbox": {"mode": "workspace-write", "network": false, "likely_denied": true}`.
-`likely_denied` is a guess from the error text.
+`likely_denied` is a guess from the error text. When it is true and the workspace
+is a subfolder of a repository whose `.git` is read-only, `git` says so and where
+to start OnlyBash instead.
 
 ## Claude Code parity
 

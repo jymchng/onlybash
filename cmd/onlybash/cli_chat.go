@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/pin"
 	"io"
 	"math"
 	"os"
@@ -352,6 +353,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if !printResult {
 		// What runCLI printed is behind the TUI's screen.
 		for _, d := range config.DroppedSettings() {
+			if d.Refused() {
+				continue // the person said no: it was said once
+			}
 			if warning != "" {
 				warning += "\n\n⚠ "
 			}
@@ -373,6 +377,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		ws = path
+	}
+	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
+		// The permissions and MCP servers are this folder's.
+		if d, ok := config.UntrustedSettings(ws); ok {
+			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			if !printResult {
+				warning = strings.TrimPrefix(warning+"\n\n⚠ "+d.String(), "\n\n⚠ ")
+			}
+		}
 	}
 
 	if cwd != "" {
