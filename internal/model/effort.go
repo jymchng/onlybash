@@ -1,10 +1,11 @@
 package model
 
 import (
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // EffortLevels are the reasoning effort levels, lowest first.
@@ -51,9 +52,9 @@ func claudeEfforts(id string) []string {
 }
 
 var (
-	claudeName = regexp.MustCompile(`(?i)claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:[-.](\d{1,2}))?(?:\D|$)`)
-	oldClaude  = regexp.MustCompile(`(?i)claude-(\d|instant|v\d)`)
-	nameSuffix = regexp.MustCompile(`(?i)(-\d{8})?(\[1m\])?$`)
+	claudeName = lazyregexp.New(`(?i)claude-(opus|sonnet|haiku|fable)-(\d{1,2})(?:[-.](\d{1,2}))?(?:\D|$)`)
+	oldClaude  = lazyregexp.New(`(?i)claude-(\d|instant|v\d)`)
+	nameSuffix = lazyregexp.New(`(?i)(-\d{8})?(\[1m\])?$`)
 )
 
 // ClaudeVersion is the family of a Claude model and its version as major*100
