@@ -232,7 +232,7 @@ them in a panel:
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
-| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists |
+| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
 | `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
@@ -353,7 +353,8 @@ on the row and column it occupies.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → `⏵⏵ bypass permissions on` (nothing asks; deny rules still refuse) →
+on` → `⏵⏵ bypass permissions on` (nothing asks, except
+[removing the home folder or the disk](configuration.md#dangerous-removals); deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
 `--dangerously-skip-permissions` starts in it. `/permissions list` names the
@@ -366,7 +367,9 @@ also cycles the mode while a settings or Goals sheet is open.
 ``2. Yes, and don't ask again for `touch` commands this session``,
 `3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. Plan approval (`exit_plan_mode`) uses the same box, titled
+turn ends. A [dangerous removal](configuration.md#dangerous-removals) has the title
+`Dangerous removal`, says why it is asked and offers only `Yes, this once` and
+`No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also

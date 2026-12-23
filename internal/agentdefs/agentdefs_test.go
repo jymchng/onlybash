@@ -118,6 +118,19 @@ func TestParseUnsandboxed(t *testing.T) {
 	}
 }
 
+// A misspelt tool is kept as written before, and said to match nothing.
+func TestParseDeadRules(t *testing.T) {
+	t.Parallel()
+	d, err := Parse(file("x", "disallowedTools: Bahs, webfetch, Agent, mcp__gh, Grep, Bash( ), Edit\n"))
+	if err != nil || strings.Join(d.DisallowedTools, "|") != "bahs|web_fetch|task|mcp__gh|grep|bash( )|edit|write" {
+		t.Fatalf("%q %v", d.DisallowedTools, err)
+	}
+	want := "Bahs matches no tool, so it refuses nothing. Did you mean Bash?|Bash( ) matches no command, so it refuses nothing. Did you mean Bash?"
+	if got := strings.Join(d.DeadRules(), "|"); got != want || len(d.Warnings) != 2 || !strings.HasPrefix(d.Warnings[0], "disallowedTools: Bahs ") {
+		t.Errorf("%q, warnings %q", got, d.Warnings)
+	}
+}
+
 func TestDiscover(t *testing.T) {
 	t.Parallel()
 	home, user, project := t.TempDir(), t.TempDir(), t.TempDir()

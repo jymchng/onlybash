@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 func configHome(t *testing.T) (home, project string) {
@@ -75,6 +77,41 @@ func TestCLIConfigCheck(t *testing.T) {
 	os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"provider":"gw","providers":{"gw":{"api":"anthropic","baseUrl":"http://localhost:4000","auth":"none"}}}`), 0o600)
 	if code, out, _ := run("config", "check"); code != exitOK || !strings.Contains(out, "✓ provider gw") || !strings.Contains(out, "ready") {
 		t.Fatalf("check ok:\n%s", out)
+	}
+}
+
+// Rules that can never match are named with their file, by config check and
+// at the start; a rule that works is not mentioned.
+func TestCLIDeadRules(t *testing.T) {
+	home, project := configHome(t)
+	t.Setenv("HOME", t.TempDir())
+	settings := filepath.Join(home, "settings.json")
+	os.WriteFile(settings, []byte(`{"provider":"gw","providers":{"gw":{"api":"anthropic","baseUrl":"http://localhost:4000","auth":"none"}},
+		"permissions":{"deny":["Bahs(rm *)","Bash(rm *)","mcp__gh","Grep"],"ask":["webfetch"],"allow":["Raed"]}}`), 0o600)
+	agent := filepath.Join(project, ".claude", "agents", "a.md")
+	os.MkdirAll(filepath.Dir(agent), 0o755)
+	os.WriteFile(agent, []byte("---\nname: a\ndescription: d\ndisallowedTools: Wirte, Bash\n---\nx\n"), 0o600)
+	wd, _ := os.Getwd()
+	code, out, _ := run("config", "check")
+	for _, want := range []string{
+		"⚠ Deny rule Bahs(rm *) in " + settings + " matches no tool, so it refuses nothing. Did you mean Bash(rm *)?\n",
+		"⚠ Ask rule webfetch in " + settings + " matches no tool, so it never asks. Did you mean WebFetch?\n",
+		"⚠ In the agent file " + filepath.Join(wd, ".claude", "agents", "a.md") + ", disallowedTools Wirte matches no tool, so it refuses nothing. Did you mean Write?\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+	if code != exitOK || strings.Count(out, "⚠") != 3 {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+
+	// A server reads its own files, so only the flag is judged here.
+	_, url, _ := goalFlowServer(t, model.NewScript())
+	code, out, e := run("--bg", "--name", "n", "--model", "m", "--server", url, "--disallowedTools", "Bahs Bash")
+	if code != exitOK || strings.Contains(out, "⚠") || strings.Count(e, "⚠") != 1 ||
+		!strings.Contains(e, "⚠ Deny rule Bahs in --disallowedTools or --settings matches no tool, so it refuses nothing. Did you mean Bash?\n") {
+		t.Errorf("start: %d %q %q", code, out, e)
 	}
 }
 
