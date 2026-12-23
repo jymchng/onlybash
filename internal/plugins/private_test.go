@@ -80,6 +80,14 @@ func TestPrivateHTTPSRepository(t *testing.T) {
 	if _, err := loaded(t, s, g.ID); err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS != "windows" { // there git's own configuration decides
+		t.Setenv("GIT_SSL_CAINFO", "")
+		if _, err := newStore(t).Prepare(context.Background(), url, ""); err == nil || !strings.Contains(err.Error(), "NODE_EXTRA_CA_CERTS") {
+			t.Errorf("an unknown authority: %v", err)
+		}
+		t.Setenv("NODE_EXTRA_CA_CERTS", ca)
+		install(t, newStore(t), url)
+	}
 	_ = filepath.WalkDir(s.Root, func(p string, d os.DirEntry, _ error) error {
 		if d != nil && d.Type().IsRegular() {
 			if data, _ := os.ReadFile(p); strings.Contains(string(data), "s3cret-token") {

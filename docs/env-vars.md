@@ -520,6 +520,7 @@ OnlyBash does with it.
 | `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms |
 | `NO_PROXY` | ✅ read as is: hosts that are reached without the proxy, separated by commas or spaces; * for all |
+| `NODE_EXTRA_CA_CERTS` | ✅ read as is: PEM file with certificate authorities to trust besides the system's |
 | `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_LOG_ASSISTANT_RESPONSES` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_LOG_MANAGED_SETTINGS` | — OnlyBash has no OpenTelemetry export |
@@ -548,4 +549,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-54 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+55 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

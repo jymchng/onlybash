@@ -391,6 +391,10 @@ func classify(err error) (string, string) {
 	if errors.As(err, &ce) {
 		return StatusUnreachable, "TLS: " + ce.Err.Error()
 	}
+	var known *netenv.Error
+	if errors.As(err, &known) {
+		return StatusUnreachable, known.What
+	}
 	return StatusUnreachable, netReason(err)
 }
 

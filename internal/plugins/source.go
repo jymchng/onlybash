@@ -274,7 +274,7 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 		}
 		text := strings.Join(lines, "; ")
 		if hint := netenv.GitHint(text); hint != "" {
-			text += ". " + hint
+			text = strings.TrimRight(text, ".") + ". " + hint
 		}
 		return "", fmt.Errorf("git %s: %s", args[0], text)
 	}

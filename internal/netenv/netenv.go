@@ -163,7 +163,11 @@ func Default() http.RoundTripper { return shared }
 // New is a transport of its own with tune applied on top.
 func New(tune func(*http.Transport)) *Transport { return &Transport{tune: tune} }
 
-func (t *Transport) current() *http.Transport {
+func (t *Transport) current() http.RoundTripper {
+	std, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return http.DefaultTransport // a test's
+	}
 	path := envvar.Get(extraCA)
 	key := path
 	if st, err := os.Stat(path); path != "" && err == nil {
@@ -181,7 +185,7 @@ func (t *Transport) current() *http.Transport {
 	if t.base != nil {
 		t.base.CloseIdleConnections()
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr := std.Clone()
 	tr.Proxy = func(r *http.Request) (*url.URL, error) { return proxyFor(r.URL) }
 	tr.OnProxyConnectResponse = connectAnswer
 	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}

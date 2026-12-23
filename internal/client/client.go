@@ -112,7 +112,11 @@ func New(baseURL string, opts ...Option) *Client {
 // local reaches this computer itself: no proxy and no client certificate,
 // whatever the environment says.
 var local = sync.OnceValue(func() http.RoundTripper {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	std, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return http.DefaultTransport // a test's
+	}
+	tr := std.Clone()
 	tr.Proxy = nil
 	return tr
 })
