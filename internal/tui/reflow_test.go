@@ -409,3 +409,13 @@ func TestResizeBehindAnAgentView(t *testing.T) {
 		t.Errorf("%d entries laid out on the way back", n)
 	}
 }
+
+// What can be clicked stays clickable under a line that wraps.
+func TestClickableRowsUnderAWrappedLine(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 20, 30
+	text, spans := m.wrapBottom(words("note", 10)+"\nclick me\n", []footerSpan{{Line: 1, Col: 0, End: 5}})
+	if got := strings.Split(text, "\n")[spans[0].Line]; got != "click me" {
+		t.Fatalf("the span is on %q", got)
+	}
+}
