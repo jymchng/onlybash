@@ -27,8 +27,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
-	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type skillsSheet struct {
@@ -231,7 +231,7 @@ func (m model) renderSkillsSheet(width int) string {
 		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	for _, p := range s.problems {
-		for _, l := range wrapText("⚠ "+hooks.Printable(p), max(20, width-4)) {
+		for _, l := range wrapText("⚠ "+termtext.Printable(p), max(20, width-4)) {
 			b.WriteString("  " + st.yellow.Render(l) + "\n")
 		}
 	}

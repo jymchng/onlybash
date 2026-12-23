@@ -15,7 +15,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
-	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // errText is a failed API call or file for the person: no request line,
@@ -113,7 +113,7 @@ func rootCause(err error) string {
 // other rows. What another program said may hold escapes: they are shown.
 func errorRows(st *styles, text string, width int) string {
 	var b strings.Builder
-	text = hooks.Printable(strings.Join(strings.Fields(text), " "))
+	text = termtext.Printable(strings.Join(strings.Fields(text), " "))
 	for _, l := range wrapText(text, max(20, width-4)) {
 		b.WriteString("  " + st.red.Render(l) + "\n")
 	}
