@@ -261,3 +261,121 @@ func TestUnenforced(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 }
+
+// allowWrite may name a repository's folder, or one inside or above it. What
+// makes Git run commands stays read-only there.
+func TestPlanAllowWriteGit(t *testing.T) {
+	repo := func(git string) []string {
+		return []string{git + "/HEAD=x", git + "/objects/", git + "/refs/", git + "/hooks/", git + "/config=[core]"}
+	}
+	var entries []string
+	for _, git := range []string{"src/repo/.git", "src/repo/.git/modules/lib/deep", "src/bare.git", "src/far/down/.git"} {
+		entries = append(entries, repo(git)...)
+	}
+	r := tree(t, append(entries, "ws/",
+		"src/repo/.git/config.worktree=", "src/repo/.git/worktrees/a/commondir=../..", "src/repo/.git/worktrees/a/gitdir=ROOT/src/wt/.git",
+		"src/wt/.git=gitdir: ROOT/src/repo/.git/worktrees/a", "src/plain/config=x", "src/plain/hooks/")...)
+	git, sub, bare := r+"/src/repo/.git", r+"/src/repo/.git/modules/lib/deep", r+"/src/bare.git"
+	repoKept := map[string]Access{
+		git + "/index": AccessWrite, git + "/objects/x": AccessWrite, git + "/worktrees/a/index": AccessWrite,
+		git + "/hooks/x": AccessRead, git + "/config": AccessRead, git + "/config.worktree": AccessRead,
+		git + "/worktrees/a/commondir": AccessRead, git + "/worktrees/a/gitdir": AccessRead,
+		sub + "/config": AccessRead, sub + "/hooks/x": AccessRead,
+	}
+	above := map[string]Access{
+		bare + "/hooks/x": AccessRead, bare + "/config": AccessRead, bare + "/refs/x": AccessWrite,
+		r + "/src/wt/.git": AccessRead, r + "/src/wt/f": AccessWrite,
+		r + "/src/plain/config": AccessWrite, r + "/src/plain/hooks/x": AccessWrite,
+		r + "/src/far/down/.git/config": AccessWrite, // the bound: direct subfolders only
+	}
+	for path, a := range repoKept {
+		above[path] = a
+	}
+	for name, tc := range map[string]struct {
+		allow string
+		want  map[string]Access
+	}{
+		"the .git folder":        {git, repoKept},
+		"the repository":         {r + "/src/repo", repoKept},
+		"above":                  {r + "/src", above},
+		"bare":                   {bare, map[string]Access{bare + "/hooks/x": AccessRead, bare + "/config": AccessRead, bare + "/HEAD": AccessWrite}},
+		"hooks":                  {git + "/hooks", map[string]Access{git + "/hooks/x": AccessRead}},
+		"config":                 {git + "/config", map[string]Access{git + "/config": AccessRead}},
+		"objects":                {git + "/objects", map[string]Access{git + "/objects/x": AccessWrite, git + "/index": AccessRead}},
+		"all modules":            {git + "/modules", map[string]Access{sub + "/config": AccessRead, sub + "/HEAD": AccessRead}},
+		"above a module":         {git + "/modules/lib", map[string]Access{sub + "/config": AccessRead}},
+		"a submodule":            {sub, map[string]Access{sub + "/config": AccessRead, sub + "/hooks/x": AccessRead, sub + "/index": AccessWrite, git + "/index": AccessRead}},
+		"a submodule's hooks":    {sub + "/hooks", map[string]Access{sub + "/hooks/x": AccessRead}},
+		"a worktree's folder":    {git + "/worktrees/a", map[string]Access{git + "/worktrees/a/commondir": AccessRead, git + "/worktrees/a/index": AccessWrite}},
+		"a worktree's commondir": {git + "/worktrees/a/commondir", map[string]Access{git + "/worktrees/a/commondir": AccessRead}},
+		"a pointer file":         {r + "/src/wt/.git", map[string]Access{r + "/src/wt/.git": AccessRead}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := write(r + "/ws")
+			c.AllowWrite = []string{tc.allow}
+			wantAccess(t, mustPlan(t, c), tc.want)
+			if name != "above" && name != "the repository" { // an added folder is a project, not searched for others
+				c.AllowWrite, c.ExtraDirs = nil, []string{tc.allow}
+				wantAccess(t, mustPlan(t, c), tc.want)
+			}
+		})
+	}
+
+	// A pointer in an allowed folder protects itself and opens nothing.
+	c := write(r + "/ws")
+	c.AllowWrite = []string{r + "/src/plain"}
+	if err := os.WriteFile(r+"/src/plain/.git", []byte("gitdir: "+git+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wantAccess(t, mustPlan(t, c), map[string]Access{git + "/index": AccessRead, r + "/src/plain/.git": AccessRead})
+
+	c = write(r + "/ws")
+	c.ProtectGit, c.AllowWrite = ProtectGitAll, []string{r + "/src", git + "/objects"}
+	wantAccess(t, mustPlan(t, c), map[string]Access{git + "/index": AccessRead, git + "/objects/x": AccessRead, bare + "/HEAD": AccessRead, r + "/src/repo/f": AccessWrite})
+}
+
+// Parts that lie outside the allowed path need no protection, so links there
+// refuse nothing; inside it they do.
+func TestPlanAllowWriteGitLinks(t *testing.T) {
+	r := tree(t, "ws/", "repo/.git/HEAD=x", "repo/.git/objects/", "repo/.git/refs/", "shared/")
+	symlink(t, r+"/shared", r+"/repo/.git/hooks")
+	c := write(r + "/ws")
+	c.AllowWrite = []string{r + "/repo/.git/objects"}
+	wantAccess(t, mustPlan(t, c), map[string]Access{r + "/repo/.git/objects/x": AccessWrite})
+	c.AllowWrite = []string{r + "/repo/.git"}
+	if _, err := c.Plan(); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Errorf("hooks is a replaceable link: %v", err)
+	}
+}
+
+func TestReadOnlyRepository(t *testing.T) {
+	r := tree(t, "repo/.git/HEAD=x", "repo/.git/objects/", "repo/.git/refs/", "repo/.git/config=", "repo/sub/deep/",
+		"repo/.git/worktrees/a/gitdir=ROOT/wt/.git", "wt/.git=gitdir: ROOT/repo/.git/worktrees/a", "wt/sub/",
+		"fake/.git=gitdir: ROOT/repo/.git/worktrees/a", "fake/sub/", "none/")
+	for _, tc := range []struct {
+		ws, want string
+		change   func(*Confinement)
+	}{
+		{"/repo/sub/deep", "/repo", nil},
+		{"/wt/sub", "/wt", nil},
+		{"/repo", "", nil},
+		{"/wt", "", nil},
+		{"/fake/sub", "", nil},
+		{"/none", "", nil},
+		{"/repo/sub", "", func(c *Confinement) { c.Mode = ModeReadOnly }},
+		{"/repo/sub", "", func(c *Confinement) { c.ProtectGit = ProtectGitAll }},
+		{"/repo/sub", "", func(c *Confinement) { c.AllowWrite = []string{r + "/repo/.git"} }},
+	} {
+		c := write(r + tc.ws)
+		if tc.change != nil {
+			tc.change(&c)
+		}
+		want := tc.want
+		if want != "" {
+			want = r + want
+		}
+		if got := c.ReadOnlyRepository(); got != want {
+			t.Errorf("%s: %q, want %q", tc.ws, got, want)
+		}
+	}
+}
