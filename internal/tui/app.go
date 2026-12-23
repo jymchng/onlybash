@@ -3047,12 +3047,19 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	run, signalled, hungUp, stop := watchSignals(ctx)
 	defer stop()
-	programOpts = append(programOpts, tea.WithContext(run))
+	// Not Bubble Tea's own signal handler: it waits for ever to say that a
+	// SIGTERM came when the context, which the same signal or a hangup ends,
+	// has stopped the program first.
+	programOpts = append(programOpts, tea.WithContext(run), tea.WithoutSignalHandler())
 	p := tea.NewProgram(m, programOpts...)
 	final, err := p.Run()
 	fm, ok := final.(model)
-	if ok && err == nil {
-		pauseGoalsOnExit(fm)
+	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
+	if ended {
+		ctx = client.WithoutRecovery(ctx)
+	}
+	if ok && (err == nil || ended && !hungUp.Load()) {
+		pauseGoalsOnExit(ctx, fm)
 	}
 	if ok {
 		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())

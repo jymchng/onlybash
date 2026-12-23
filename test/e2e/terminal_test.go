@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -205,6 +208,38 @@ func TestBrokenWords(t *testing.T) {
 	} {
 		if got := strings.Join(brokenWords(screen, words), " "); got != want {
 			t.Errorf("%q: got %q, want %q", screen, got, want)
+		}
+	}
+}
+
+// A closed terminal (SIGHUP) and a SIGTERM right with it, as at a logout, end
+// the program at once, and it does not start the daemon again (card #263).
+func TestTerminalEnds(t *testing.T) {
+	t.Parallel()
+	for range 6 {
+		w := newWalk(t)
+		p := w.open(100)
+		p.wait(ready)
+		p.say("tell a story")
+		p.wait(prose, ready)
+		for _, line := range w.processes() {
+			pid, name, _ := strings.Cut(line, " ")
+			if n, err := strconv.Atoi(pid); err == nil && strings.HasPrefix(name, w.exe) {
+				_ = syscall.Kill(n, syscall.SIGTERM)
+				if !strings.Contains(name, " server ") {
+					_ = syscall.Kill(n, syscall.SIGHUP)
+				}
+			}
+		}
+		p.wait("[exit ")
+		for end := time.Now().Add(5 * time.Second); ; time.Sleep(pollEvery) {
+			left := slices.DeleteFunc(w.processes(), func(s string) bool { return !strings.Contains(s, " "+w.exe+" ") || strings.Contains(s, "sh -c") })
+			if len(left) == 0 {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatalf("still running: %q", left)
+			}
 		}
 	}
 }

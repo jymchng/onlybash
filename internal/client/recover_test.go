@@ -67,3 +67,15 @@ func TestTurnThatTheNextServerDoesNotKnowIsSaidAtOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A client that is being ended does not start the daemon again (card #263).
+func TestRequestWithoutRecovery(t *testing.T) {
+	gone := httptest.NewServer(nil)
+	gone.Close()
+	tries := 0
+	c := New(gone.URL, WithRecover(func(context.Context) (string, error) { tries++; return gone.URL, nil }))
+	err := c.do(WithoutRecovery(context.Background()), "POST", "/x", map[string]string{"a": "b"}, nil)
+	if err == nil || err.Error() != errStopped.Error() || tries != 0 {
+		t.Fatalf("%v, %d recoveries", err, tries)
+	}
+}

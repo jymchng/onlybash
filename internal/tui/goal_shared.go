@@ -349,7 +349,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // pauseGoalsOnExit marks the goals this terminal drives paused, so other
 // terminals do not show them as running once nothing drives them.
-func pauseGoalsOnExit(fm model) {
+func pauseGoalsOnExit(ctx context.Context, fm model) {
 	c := fm.opts.Client
 	if c == nil {
 		return
@@ -361,8 +361,8 @@ func pauseGoalsOnExit(fm model) {
 		if d.g == nil || d.sid == "" || !d.g.acked {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = c.UpdateSessionGoal(ctx, d.sid, core.SessionGoal{Condition: d.g.cond, Status: core.GoalPaused,
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		_ = c.UpdateSessionGoal(pctx, d.sid, core.SessionGoal{Condition: d.g.cond, Status: core.GoalPaused,
 			Driver: fm.clientID, Turns: d.g.turns, Tokens: d.g.tokens, SetAt: d.g.set})
 		cancel()
 	}
