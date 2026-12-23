@@ -638,10 +638,10 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
-`approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
+`approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `permission.saved`,
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
