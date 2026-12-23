@@ -247,3 +247,7 @@ back.
 | Not linked | Came with | Instead | Saved (linux/amd64) |
 | --- | --- | --- | ---: |
 | `net/http/pprof`, `expvar`, with `runtime/pprof`, `internal/profile`, `text/tabwriter` | `chi/v5/middleware`, of which one function was used | `recoverer` in `internal/api/routes.go` | 512,000 B |
+| `archive/zip` | `internal/update`, which reads a `.zip` only on Windows | `unpack_windows.go`, `unpack_other.go` | 86,016 B |
+| copies of `lipgloss.Style` (about 700 B each) at every `Render` call | the TUI's style set | `style` in `internal/tui/render.go`, a pointer to it | 147,456 B |
+
+The second and third row were measured on the branch with all queued changes.

@@ -3,11 +3,8 @@
 package update
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bufio"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -110,11 +107,7 @@ func parse(v string) ([3]int, bool) {
 
 // ArchiveName is the release archive for this platform.
 func ArchiveName(tag string) string {
-	ext := "tar.gz"
-	if runtime.GOOS == "windows" {
-		ext = "zip"
-	}
-	return fmt.Sprintf("onlybash_%s_%s_%s.%s", strings.TrimPrefix(tag, "v"), runtime.GOOS, runtime.GOARCH, ext)
+	return fmt.Sprintf("onlybash_%s_%s_%s.%s", strings.TrimPrefix(tag, "v"), runtime.GOOS, runtime.GOARCH, archiveExt)
 }
 
 // Install downloads rel for this platform, verifies it and replaces exe.
@@ -155,7 +148,7 @@ func Install(ctx context.Context, rel *Release, exe string) error {
 	if want == "" || !strings.EqualFold(want, hex.EncodeToString(got[:])) {
 		return fmt.Errorf("checksum mismatch for %s; not installing", name)
 	}
-	bin, err := extract(archive, strings.HasSuffix(name, ".zip"))
+	bin, err := unpack(archive)
 	if err != nil {
 		return err
 	}
@@ -178,46 +171,8 @@ func download(ctx context.Context, url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(resp.Body, 256<<20))
 }
 
-func extract(archive []byte, isZip bool) ([]byte, error) {
-	want := "onlybash"
-	if runtime.GOOS == "windows" {
-		want = "onlybash.exe"
-	}
-	if isZip {
-		zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range zr.File {
-			if filepath.Base(f.Name) == want {
-				rc, err := f.Open()
-				if err != nil {
-					return nil, err
-				}
-				defer func() { _ = rc.Close() }()
-				return io.ReadAll(rc)
-			}
-		}
-		return nil, fmt.Errorf("%s not in archive", want)
-	}
-	gz, err := gzip.NewReader(bytes.NewReader(archive))
-	if err != nil {
-		return nil, err
-	}
-	tr := tar.NewReader(gz)
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%s not in archive", want)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if h.Typeflag == tar.TypeReg && filepath.Base(h.Name) == want {
-			return io.ReadAll(tr)
-		}
-	}
-}
+// errNoBinary: unpack found no onlybash in a release archive.
+var errNoBinary = errors.New("onlybash is not in the archive")
 
 // replace swaps exe for bin atomically. The old binary is moved aside first
 // (Windows cannot overwrite a running executable).
