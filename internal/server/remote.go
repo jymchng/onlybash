@@ -31,6 +31,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -301,7 +302,7 @@ func (h *remoteHub) findAccepted(ctx context.Context, o core.SpawnOrigin) *runti
 	return nil
 }
 
-var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+var unsafeName = lazyregexp.New(`[^A-Za-z0-9._-]+`)
 
 // prepareWorkspace is the folder a session for another host works in: an
 // existing folder, a fresh clone of a URL, or a clone of a bundle the

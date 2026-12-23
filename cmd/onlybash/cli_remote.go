@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 )
 
@@ -42,7 +42,7 @@ Session commands take <host>:<name|id> for a session on a host:
   onlybash attach box:demo · onlybash logs box:demo · onlybash stop box:demo
   onlybash rm box:demo (forgets it here) · onlybash rm --on-host box:demo (deletes it there too)`
 
-var hostNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+var hostNameRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 func runRemote(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {

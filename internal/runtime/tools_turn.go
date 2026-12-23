@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -235,4 +235,4 @@ func plainText(s string) string {
 // through the CLI or the API. Checks are the person's to change, so such a
 // command counts as sensitive. It is a guard against the obvious route, not
 // a boundary: a shell that may reach the API can reach all of it.
-var goalCheckChange = regexp.MustCompile(`(?i)goal-(max|flow)["']?\s+["']?check\b|/goals/[^\s/]+/check\b`)
+var goalCheckChange = lazyregexp.New(`(?i)goal-(max|flow)["']?\s+["']?check\b|/goals/[^\s/]+/check\b`)

@@ -9,11 +9,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // What to do with conflicts.
@@ -262,7 +263,7 @@ type step struct {
 	canForce bool
 }
 
-var treeRE = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+var treeRE = lazyregexp.New(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
 
 func (m *Manager) restore(ctx context.Context, req Request, p *project, recs []*Record) (*Result, error) {
 	rec := &Record{ID: "rst_" + randomHex(8), Kind: KindRestore, At: time.Now().UTC(), Project: p.Dir, Root: p.Root, Store: p.Key}

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -552,5 +553,63 @@ func TestAgentSettingsAreUserScope(t *testing.T) {
 	}
 	if s.AgentDefinitions == nil || *s.AgentDefinitions || len(s.AgentModels) != 1 || s.AgentModels["a"] != "mine" {
 		t.Errorf("%v %v", s.AgentDefinitions, s.AgentModels)
+	}
+}
+
+// The built-in layer is decoded once and shared, so a caller's copy must
+// share no map, slice or pointer with it.
+func TestBuiltinSettingsAreCopies(t *testing.T) {
+	var fresh Settings
+	if err := decodeSettings(builtinProviders, &fresh); err != nil {
+		t.Fatal(err)
+	}
+	s := BuiltinSettings()
+	if !reflect.DeepEqual(s, &fresh) {
+		t.Error("the copy differs from the decoded file")
+	}
+	noneShared(t, "settings", reflect.ValueOf(decodedBuiltins()), reflect.ValueOf(s))
+}
+
+func noneShared(t *testing.T, at string, a, b reflect.Value) {
+	t.Helper()
+	switch a.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice:
+		if a.IsNil() || (a.Kind() == reflect.Slice && a.Len() == 0) {
+			return
+		}
+		if a.Pointer() == b.Pointer() {
+			t.Errorf("%s is shared: copy it in BuiltinSettings", at)
+			return
+		}
+	}
+	switch a.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if !a.IsNil() {
+			noneShared(t, at, a.Elem(), b.Elem())
+		}
+	case reflect.Map:
+		for _, k := range a.MapKeys() {
+			noneShared(t, at+"."+k.String(), a.MapIndex(k), b.MapIndex(k))
+		}
+	case reflect.Slice:
+		for i := range a.Len() {
+			noneShared(t, at, a.Index(i), b.Index(i))
+		}
+	case reflect.Struct:
+		for i := range a.NumField() {
+			noneShared(t, at+"."+a.Type().Field(i).Name, a.Field(i), b.Field(i))
+		}
+	}
+}
+
+// Loading the settings again must not decode the embedded providers again.
+func TestBuiltinSettingsDecodedOnce(t *testing.T) {
+	BuiltinSettings()
+	decode := testing.AllocsPerRun(20, func() {
+		var s Settings
+		_ = decodeSettings(builtinProviders, &s)
+	})
+	if again := testing.AllocsPerRun(20, func() { BuiltinSettings() }); again > decode/2 {
+		t.Errorf("BuiltinSettings makes %.0f allocations, decoding the file %.0f", again, decode)
 	}
 }

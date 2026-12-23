@@ -12,13 +12,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -321,7 +321,7 @@ func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool
 }
 
 // approvesHooks matches a command that changes what a person approved.
-var approvesHooks = regexp.MustCompile(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b`)
+var approvesHooks = lazyregexp.New(`\b(hooks|mcp)['"\\\s]+(approve|deny|revoke)\b`)
 
 // touchesApprovals reports whether a command or an edited path concerns the
 // hook and MCP approvals, which are the person's to change. A heuristic: the limit

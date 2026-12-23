@@ -17,7 +17,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +24,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Dropped names the keys of one committed settings file that are not used.
@@ -286,8 +286,8 @@ func init() {
 
 var (
 	// harmlessEnvPrefixes are names projects give their own variables.
-	harmlessEnvPrefixes = regexp.MustCompile(`^(APP|PROJECT|VITE|NEXT_PUBLIC|REACT_APP)_[A-Z0-9_]+$`)
-	localeEnv           = regexp.MustCompile(`^LC_[A-Z]+$`)
+	harmlessEnvPrefixes = lazyregexp.New(`^(APP|PROJECT|VITE|NEXT_PUBLIC|REACT_APP)_[A-Z0-9_]+$`)
+	localeEnv           = lazyregexp.New(`^LC_[A-Z]+$`)
 )
 
 func harmlessEnv(name, value string) bool {
