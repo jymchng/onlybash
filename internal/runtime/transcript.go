@@ -73,6 +73,13 @@ type Transcript struct {
 	saveErr        error
 	writtenVersion uint64     // guarded by saveQ: version last put on disk
 	writeMu        sync.Mutex // serialises writes for this transcript
+
+	// Other turns of the same conversation (transcript_shared.go), guarded
+	// by mu.
+	onDisk os.FileInfo     // the file as last read or written here
+	own    map[string]bool // tasks whose prompt was appended here
+	known  map[string]bool // tasks in the file when it was loaded
+	others []turnPart      // what other turns wrote since
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -93,6 +100,9 @@ func (t *Transcript) Load() error {
 	if t.path == "" {
 		return nil
 	}
+	defer lockTranscript(t.path)()
+	info, _ := os.Stat(t.path)
+	defer func() { t.loadedLocked(info) }()
 	data, err := os.ReadFile(t.path)
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)
@@ -106,6 +116,10 @@ func (t *Transcript) Load() error {
 		// Keep the damaged file for inspection and start clean.
 		_ = os.WriteFile(t.path+".bak", data, 0o600)
 		t.resetCacheLocked(nil)
+		return nil
+	}
+	if enc := splitEntries(data, len(entries)); enc != nil {
+		t.setEntriesLocked(entries, enc)
 		return nil
 	}
 	t.resetCacheLocked(entries)
@@ -124,6 +138,40 @@ func decodeTranscript(data []byte) ([]TranscriptEntry, error) {
 	return arr, nil
 }
 
+// splitEntries cuts a transcript file the runtime wrote into its n encoded
+// entries, so that loading a long conversation does not encode it again. data
+// must be valid JSON. It returns nil for a file in another layout (one the
+// model wrote by hand), which is then encoded entry by entry.
+func splitEntries(data []byte, n int) [][]byte {
+	const start = "    {\n      \"role\": \""
+	body, ok := bytes.CutPrefix(data, []byte(transcriptHead+transcriptOpen))
+	if !ok || n == 0 {
+		return nil
+	}
+	if body, ok = bytes.CutSuffix(body, []byte(transcriptClose)); !ok {
+		return nil
+	}
+	// A JSON string holds no raw line break, and what is nested in an entry
+	// is indented deeper, so only the end of an entry matches.
+	enc := bytes.Split(body, []byte("\n    }"+transcriptComma))
+	if len(enc) != n {
+		return nil
+	}
+	at := 0
+	for i, e := range enc {
+		if !bytes.HasPrefix(e, []byte(start)) {
+			return nil
+		}
+		end := at + len(e)
+		if i < n-1 {
+			end += len("\n    }")
+		}
+		enc[i] = body[at:end:end]
+		at = end + len(transcriptComma)
+	}
+	return enc
+}
+
 // Append adds an entry. A zero timestamp is stamped with the current UTC time.
 // Append does not write to disk; call Save (or Replace) when persistence is
 // wanted.
@@ -135,6 +183,12 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	defer t.mu.Unlock()
 	e = cloneEntry(e)
 	t.entries = append(t.entries, e)
+	if e.TaskID != "" {
+		if t.own == nil {
+			t.own = map[string]bool{}
+		}
+		t.own[e.TaskID] = true
+	}
 	enc := encodeEntry(e)
 	t.entryJSON = append(t.entryJSON, enc)
 	t.entryBytes += len(enc)
@@ -225,6 +279,13 @@ func (t *Transcript) Save() error {
 	}
 	t.recordWritten(v)
 	return nil
+}
+
+// saveIfChanged is Save, except that it leaves the file alone when the newest
+// state is already on disk.
+func (t *Transcript) saveIfChanged() error {
+	t.SaveAsync()
+	return t.waitSaves()
 }
 
 // SaveAsync schedules a background write of the newest transcript state. It
@@ -346,14 +407,21 @@ func (t *Transcript) waitSaves() error {
 
 // resetCacheLocked rebuilds the encoded-entry cache for a new entry slice.
 func (t *Transcript) resetCacheLocked(entries []TranscriptEntry) {
+	enc := make([][]byte, len(entries))
+	for i, e := range entries {
+		enc[i] = encodeEntry(e)
+	}
+	t.setEntriesLocked(entries, enc)
+}
+
+// setEntriesLocked replaces the entries; enc is the encoding of each.
+func (t *Transcript) setEntriesLocked(entries []TranscriptEntry, enc [][]byte) {
 	t.entries = entries
-	t.entryJSON = make([][]byte, len(entries))
+	t.entryJSON = enc
 	t.entryBytes = 0
 	t.messageBytes = 0
 	for i, e := range entries {
-		enc := encodeEntry(e)
-		t.entryJSON[i] = enc
-		t.entryBytes += len(enc)
+		t.entryBytes += len(enc[i])
 		t.messageBytes += encodeMessageBytes(e)
 	}
 	t.sized = false
@@ -397,7 +465,22 @@ func (t *Transcript) writePayload(payload []byte) error {
 	t.mu.Lock()
 	path := t.path
 	t.mu.Unlock()
-	return writeTranscriptFile(path, payload)
+	if path == "" {
+		return nil
+	}
+	defer lockTranscript(path)()
+	payload, err := t.sharedPayload(path, payload)
+	if err != nil {
+		return err
+	}
+	if err := writeTranscriptFile(path, payload); err != nil {
+		return err
+	}
+	info, _ := os.Stat(path)
+	t.mu.Lock()
+	t.onDisk = info
+	t.mu.Unlock()
+	return nil
 }
 
 // transcriptWrites counts writeTranscriptFile calls. Tests use it to prove a

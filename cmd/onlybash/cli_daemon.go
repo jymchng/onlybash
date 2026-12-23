@@ -11,6 +11,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() {
@@ -50,7 +52,7 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "daemon %s (pid %d, %s)\n", lock.URL, lock.PID, lock.Version)
 		return exitOK
 	case "key":
-		if isTerminal(os.Stdout) && stdout == os.Stdout {
+		if isTerminal(os.Stdout) && isStdout(stdout) {
 			return usageError(stderr, "onlybash daemon key prints the control key only into a pipe (an SSH host reads it); it is in %s", daemonManager().KeyPath())
 		}
 		key, err := daemonManager().ControlKey()
@@ -61,6 +63,12 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	return usageError(stderr, "unknown daemon command %q%s\n\n%s", args[0], didYouMean("daemon", args[0]), daemonUsage)
+}
+
+// isStdout reports whether w is this process's own standard output.
+func isStdout(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && f == os.Stdout
 }
 
 func isTerminal(f *os.File) bool {

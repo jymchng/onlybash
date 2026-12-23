@@ -69,11 +69,8 @@ func TestUnknownKeysKeepTheSwitches(t *testing.T) {
 		project, paths := settledFiles(t)
 		t.Chdir(project)
 		save(t, paths[scope], `{"futureKey":1,"webTools":false,"spawnSessions":false,"acceptRemoteSpawn":false,"projectWorkspace":false,"subagentWorktrees":false}`)
-		for name, on := range map[string]func() bool{
-			"webTools": WebToolsEnabled, "spawnSessions": SpawnSessionsEnabled, "acceptRemoteSpawn": AcceptRemoteSpawnEnabled,
-			"projectWorkspace": ProjectWorkspaceEnabled, "subagentWorktrees": SubagentWorktreesEnabled,
-		} {
-			if on() {
+		for name := range switches {
+			if isOn(name) {
 				t.Errorf("%s: %s is on", scope, name)
 			}
 		}

@@ -21,11 +21,18 @@ func TestStale(t *testing.T) {
 		{Lock{Version: "dev"}, "dev", "bbb", false},
 	}
 	for i, c := range cases {
-		if got := Stale(&c.lock, c.version, c.build); got != c.want {
+		hashed := false
+		id := func() string { hashed = true; return c.build }
+		if got := Stale(&c.lock, c.version, id); got != c.want {
 			t.Errorf("case %d: got %v", i, got)
 		}
+		// The id is a hash of the whole binary, on every command: only a
+		// comparison of two development builds is worth it.
+		if need := c.version == "dev" && c.lock.BuildID != ""; hashed != need {
+			t.Errorf("case %d: build id computed: %v, needed: %v", i, hashed, need)
+		}
 	}
-	if Stale(nil, "x", "y") {
+	if Stale(nil, "x", func() string { t.Error("build id computed without a lock"); return "y" }) {
 		t.Error("nil lock stale")
 	}
 }
