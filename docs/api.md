@@ -213,7 +213,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -995,6 +995,21 @@ daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
 A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
 (`deleted` once it is removed).
+
+A terminal that names itself and the session it shows
+(`?terminal=<any id>&viewing=<session_id>`) is told how many **other**
+terminals show that session, at once and whenever it changes (`others` is
+absent for none):
+
+```
+data: {"type":"session.viewers","session_id":"ses_...","others":1,"at":"..."}
+```
+
+A terminal counts while its stream is open. Its other requests carry the same
+id in the header `X-OnlyBash-Terminal`; one that made none for 75 s (a
+connection that died unnoticed) stops counting within 15 s more, until it is
+heard of again. The count is per server process: several servers on one
+PostgreSQL store do not know each other's terminals.
 
 Notices are hints: clients still fetch the task/session/subagent state they
 need. Slow consumers may miss a notice and should keep a slow

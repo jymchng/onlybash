@@ -598,11 +598,10 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := s.deps.Unsaved.Replace(path, func() error { return os.Rename(tmp, path) }); err != nil {
 		respondError(w, r, err)
 		return
 	}
-	s.deps.Unsaved.Forget(path)
 	sess.MemoryRef = "file://" + path
 	sess.UpdatedAt = core.Now()
 	_ = s.deps.Store.UpdateSession(r.Context(), sess, sess.Version)

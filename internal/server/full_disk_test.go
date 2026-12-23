@@ -111,6 +111,56 @@ func TestConversationOutlivesAFullDisk(t *testing.T) {
 	}
 }
 
+// Two turns run at once in one conversation while the disk is full. Both are
+// in the file once there is room.
+func TestTwoTurnsAtOnceOutliveAFullDisk(t *testing.T) {
+	started := make(chan struct{}, 2)
+	free := map[string]chan struct{}{"first": make(chan struct{}), "second": make(chan struct{})}
+	w := newHarnessWith(t, func(ctx context.Context, req model.Request) (*model.Response, error) {
+		last := lastMessage(req)
+		if ch := free[last]; ch != nil {
+			started <- struct{}{}
+			select {
+			case <-ch:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		return say("answer " + last)
+	}, Options{StatePath: filepath.Join(t.TempDir(), "state.json")})
+	sid := w.session(interactive)
+	waitTask(t, w.srv, w.mustSubmit(sid, "zero", interactive))
+	w.quiet(sid)
+	path := filepath.Join(w.srv.Config.DataDir, "sessions", sid, "memory", "transcript.json")
+	unblock := blockFile(t, path)
+	ids := map[string]string{}
+	for _, name := range []string{"first", "second"} {
+		ids[name] = w.mustSubmit(sid, name, interactive)
+		<-started
+	}
+	for _, name := range []string{"second", "first"} {
+		close(free[name])
+		if k := waitTask(t, w.srv, ids[name]); k.State != core.TaskCompleted {
+			t.Fatalf("%s: %s %s", name, k.State, k.Error)
+		}
+	}
+	w.quiet(sid)
+	unblock()
+	saveNow(w.srv)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := -1
+	for _, want := range []string{`"zero"`, `"answer zero"`, `"first"`, `"answer first"`, `"second"`, `"answer second"`} {
+		i := strings.Index(string(b), want)
+		if i <= at || strings.Count(string(b), want) != 1 {
+			t.Fatalf("%s missing, twice or out of order in:\n%s", want, b)
+		}
+		at = i
+	}
+}
+
 // saveNow is one round of what happens every few seconds.
 func saveNow(s *Server) {
 	var err error

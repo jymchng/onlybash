@@ -76,6 +76,14 @@ type Transcript struct {
 	writeMu        sync.Mutex // serialises writes for this transcript
 
 	unsaved *Unsaved // takes what cannot be written; may be nil
+
+	// Other turns of the same conversation (transcript_shared.go), guarded
+	// by mu.
+	onDisk os.FileInfo     // the file as last read or written here
+	kept   []byte          // or what unsaved had, when it was ahead of the file
+	own    map[string]bool // tasks whose prompt was appended here
+	known  map[string]bool // tasks in the file when it was loaded
+	others []turnPart      // what other turns wrote since
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -91,12 +99,22 @@ func (t *Transcript) Path() string { return t.path }
 // empty. A corrupt file is preserved as "<path>.bak" and the transcript starts
 // empty, so a bad edit by the model cannot wedge the next run.
 func (t *Transcript) Load() error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	if t.path == "" {
 		return nil
 	}
-	data, err := t.unsaved.read(t.path)
+	defer lockTranscript(t.path)() // before mu, as when it is written
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	kept, ok := t.unsaved.Get(t.path)
+	info, _ := os.Stat(t.path)
+	if ok {
+		info = nil // the file is behind
+	}
+	defer func() { t.loadedLocked(info, kept) }()
+	data, err := kept, error(nil)
+	if !ok {
+		data, err = os.ReadFile(t.path)
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)
 		return nil
@@ -140,6 +158,12 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	defer t.mu.Unlock()
 	e = cloneEntry(e)
 	t.entries = append(t.entries, e)
+	if e.TaskID != "" {
+		if t.own == nil {
+			t.own = map[string]bool{}
+		}
+		t.own[e.TaskID] = true
+	}
 	enc := encodeEntry(e)
 	t.entryJSON = append(t.entryJSON, enc)
 	t.entryBytes += len(enc)
@@ -402,7 +426,36 @@ func (t *Transcript) writePayload(payload []byte) error {
 	t.mu.Lock()
 	path := t.path
 	t.mu.Unlock()
-	return t.unsaved.write(path, payload)
+	if path == "" {
+		return nil
+	}
+	failed, err := t.writeShared(path, payload)
+	if failed != nil && t.unsaved.Report != nil {
+		t.unsaved.Report(failed)
+	}
+	return err
+}
+
+// writeShared writes payload with what other turns wrote since. failed says
+// why the result is in unsaved and not in the file.
+func (t *Transcript) writeShared(path string, payload []byte) (failed, err error) {
+	defer lockTranscript(path)()
+	payload, err = t.sharedPayload(path, payload)
+	if err != nil {
+		return nil, err
+	}
+	if failed, err = t.unsaved.write(path, payload); err != nil {
+		return nil, err
+	}
+	var info os.FileInfo
+	if failed == nil {
+		info, _ = os.Stat(path)
+		payload = nil
+	}
+	t.mu.Lock()
+	t.onDisk, t.kept = info, payload
+	t.mu.Unlock()
+	return failed, nil
 }
 
 // transcriptWrites counts writeTranscriptFile calls. Tests use it to prove a

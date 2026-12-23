@@ -268,7 +268,6 @@ func transcriptRef(path string) string {
 	return "file://" + path
 }
 
-// loadOrCreateTranscript loads the transcript at path, tolerating corruption.
 // ensureTranscriptFile persists an empty transcript so external readers always
 // find the file.
 func ensureTranscriptFile(tr *Transcript) error {

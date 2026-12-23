@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -16,11 +18,8 @@ type Unsaved struct {
 	// saves, so it must not save itself.
 	Report func(error)
 
-	// writing is shared by the savers and held alone by Retry, so that Retry
-	// never puts an older transcript over a newer one.
-	writing sync.RWMutex
-	mu      sync.Mutex
-	files   map[string][]byte // path: what belongs there
+	mu    sync.Mutex
+	files map[string][]byte // path: what belongs there
 }
 
 // Open is NewTranscript and Load, of the unsaved state when there is one.
@@ -48,73 +47,84 @@ func (u *Unsaved) Len() int {
 	return len(u.files)
 }
 
-// Forget drops what waits for path, or for the files below it: it was
-// replaced, or its session deleted.
-func (u *Unsaved) Forget(path string) {
-	if u == nil {
-		return
-	}
-	u.writing.RLock() // not in the middle of Retry, which would write it again
-	defer u.writing.RUnlock()
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	for p := range u.files {
-		if p == path || strings.HasPrefix(p, path+string(filepath.Separator)) {
-			delete(u.files, p)
+// Forget drops what waits for the files below dir: its session was deleted.
+func (u *Unsaved) Forget(dir string) {
+	for _, p := range u.paths() {
+		if strings.HasPrefix(p, dir+string(filepath.Separator)) {
+			_ = u.Replace(p, func() error { return nil })
 		}
 	}
+}
+
+// Replace runs write, which puts something else at path, and drops what
+// waited for it. No transcript of the file is read or written meanwhile.
+func (u *Unsaved) Replace(path string, write func() error) error {
+	defer lockTranscript(path)()
+	if err := write(); err != nil {
+		return err
+	}
+	u.drop(path)
+	return nil
 }
 
 // Retry writes what waits. It returns the last error, or nil when nothing
 // is left.
 func (u *Unsaved) Retry() error {
-	if u.Len() == 0 {
-		return nil
-	}
-	u.writing.Lock()
-	defer u.writing.Unlock()
-	u.mu.Lock()
-	defer u.mu.Unlock()
 	var last error
-	for path, payload := range u.files {
-		if err := writeTranscriptFile(path, payload); err != nil {
+	for _, path := range u.paths() {
+		if err := u.retry(path); err != nil {
 			last = err
-			continue
 		}
-		delete(u.files, path)
 	}
 	return last
 }
 
-func (u *Unsaved) write(path string, payload []byte) error {
-	if u == nil || path == "" {
-		return writeTranscriptFile(path, payload)
+func (u *Unsaved) retry(path string) error {
+	defer lockTranscript(path)()
+	payload, ok := u.Get(path) // under the lock: a turn may have saved since
+	if !ok {
+		return nil
 	}
-	u.writing.RLock()
-	err := writeTranscriptFile(path, payload)
-	u.mu.Lock()
-	if err == nil {
-		delete(u.files, path)
-	} else {
-		if u.files == nil {
-			u.files = map[string][]byte{}
-		}
-		u.files[path] = payload
+	if err := writeTranscriptFile(path, payload); err != nil {
+		return err
 	}
-	u.mu.Unlock()
-	u.writing.RUnlock()
-	if err != nil && u.Report != nil {
-		u.Report(err)
-	}
+	u.drop(path)
 	return nil
 }
 
-// read is the transcript at path, from here when it could not be saved.
-func (u *Unsaved) read(path string) ([]byte, error) {
-	if b, ok := u.Get(path); ok {
-		return b, nil
+func (u *Unsaved) paths() []string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return slices.Collect(maps.Keys(u.files))
+}
+
+func (u *Unsaved) drop(path string) {
+	if u == nil {
+		return
 	}
-	return os.ReadFile(path)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	delete(u.files, path)
+}
+
+// write writes the file or, when that fails, keeps payload and says why in
+// failed. The path's lock is held.
+func (u *Unsaved) write(path string, payload []byte) (failed, err error) {
+	err = writeTranscriptFile(path, payload)
+	if u == nil {
+		return nil, err
+	}
+	if err == nil {
+		u.drop(path)
+		return nil, nil
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.files == nil {
+		u.files = map[string][]byte{}
+	}
+	u.files[path] = payload
+	return err, nil
 }
 
 // exists reports whether there is a transcript for path.
