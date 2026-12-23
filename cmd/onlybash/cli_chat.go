@@ -571,10 +571,31 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID = newSessionID
 	}
-	if forkSession && sessionID != "" && command != "attach" {
+	// --no-session-persistence deletes the run's session: a conversation that
+	// was there before is copied, and only the copy goes.
+	copied := printResult && noPersistence && sessionID != "" && newSessionID == ""
+	if (forkSession || copied) && sessionID != "" && command != "attach" {
 		created, err := c.CreateProjectSession(ctx, agentID, ws)
 		if err != nil {
 			return fail(stderr, err)
+		}
+		if copied {
+			resumedBackground = false // the copy is not in the background
+			defer func() {
+				// The daemon deletes the copy after its run; without a run
+				// (an error before it) nothing else would.
+				cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if tasks, err := c.ListTasks(cctx, map[string]string{"session_id": created.ID}); err == nil && len(tasks) == 0 {
+					_ = c.DeleteSession(cctx, created.ID)
+				}
+			}()
+		}
+		if src, err := c.GetSession(ctx, sessionID); err == nil && (src.Model != "" || src.Provider != "") {
+			// Its /model choice comes along, as with /branch.
+			if err := c.SetSessionModel(ctx, created.ID, src.Model, src.Provider); err != nil {
+				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+			}
 		}
 		if earlier > 0 {
 			if entries, err = fullTranscript(ctx, c, sessionID); err != nil {
@@ -761,6 +782,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if perm != "" {
 				if err := c.SetPermissionMode(ctx, sid, string(perm)); err != nil {
+					if opts.NoPersistence && newSessionID == "" {
+						forgetGoalFlow(c, sid, "", stderr)
+					}
 					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 				}
 			}
@@ -769,7 +793,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md = map[string]string{}
 			}
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			return runGoalFlowPrint(ctx, c, sid, startRequest(goalStart, md), outputFormat, stdout, stderr)
+			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
 	}

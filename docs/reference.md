@@ -69,7 +69,11 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
   and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
-  ctrl+c (the run is cancelled).
+  ctrl+c (the run is cancelled). With `--no-session-persistence` the session
+  is deleted before the command returns, however the run ended: its phases,
+  transcript, goal list and background shells go with it, so `goal-max show`
+  no longer finds the run, and no shells are reported. Such a run cannot be
+  paused, only cancelled.
 - `--bg`: starts the run in a background session and prints its id, the run
   id and `onlybash attach <id>` (`--json`: `{"session_id","workflow_run_id"}`).
 
@@ -159,7 +163,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
-| `--no-session-persistence` | With `-p`: the daemon deletes the session and its folder after the run, so it can't be resumed, and stops the session's background shells |
+| `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
 | `--fallback-model MODELS` | Models to try in order (comma separated) when a turn's model is rate limited or failing |
