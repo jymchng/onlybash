@@ -119,7 +119,7 @@ func runConfig(args []string, stdout, stderr io.Writer) int {
 func configShow(stdout, stderr io.Writer) int {
 	cfg, err := config.Load()
 	if err != nil {
-		return fail(stderr, err)
+		return configCheck(stdout, stderr) // which file, and what is wrong
 	}
 	r := cfg.Redacted()
 	tw := tabwriter.NewWriter(stdout, 0, 2, 2, ' ', 0)

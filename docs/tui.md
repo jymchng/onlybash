@@ -515,6 +515,10 @@ Measured in tmux with Claude Code 2.1.346:
   line per conversation says what is not saved and what to do: `⚠ this
   conversation cannot be saved: the disk is full. It goes on in memory. …`.
   `onlybash run` and `-p` print it on stderr.
+* A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
+  shows `✻ Saving the project's files for /rewind…`; one that could not be
+  taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
+  back: REASON` once per project and reason.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

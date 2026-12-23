@@ -27,6 +27,11 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* A settings file that cannot be read never counts as one without rules: no turn
+  starts until it is corrected, in bypass mode too. A project's committed file can
+  therefore stop turns in that project, but not loosen them. An unknown key is only
+  reported, and the rest of the file applies. See "A settings file
+  that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The
@@ -34,6 +39,31 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
+
+### Settings that cannot be read
+
+What each reader of the settings does when a file has a syntax error or a wrong
+type, or cannot be opened. A command or the daemon does not start with such a
+file; this is about a daemon that is already running.
+
+| Setting | When it cannot be read |
+| --- | --- |
+| `permissions` | No turn, subagent or schedule starts. |
+| `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
+| `sandboxNetwork` (with the sandbox on) | No network. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `projectWorkspace` | A run for a project folder does not start. |
+| `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
+| `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |
+| `hooks` | Those of the file do not run, and the run says so. A broken managed file turns all hooks off. `--require-hooks` stops the run. |
+| `mcpServers` and the approvals | No configured server starts. |
+| `enabledPlugins` | A project's choices do not count; with a broken user or managed file no plugin is on. |
+| `skillOverrides` | No skills are offered. |
+| `agentModels`, `availableModels` for a subagent | The subagent keeps its parent's model. |
+| `remoteHosts` | None is known. |
+| `fabric.acceptSpawn` | Off, as by default. |
+| `providers`, `model`, `modelPricing`, `env` | The daemon keeps what it read when it started. |
+| `autoCompact…`, `compact…`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `notifySpawner`, `theme`, `statusLine` | The default. They restrict nothing. |
 
 ### Known limitations
 

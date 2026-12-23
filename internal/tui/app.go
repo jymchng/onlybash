@@ -2162,6 +2162,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "settings.switches_off":
+		m.applySwitchesOff(ev)
 	case "hooks.withheld", "hook.finished":
 		m.applyHookEvent(ev)
 	case "model.delta":
@@ -2198,7 +2200,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
-	case "model.reasoning_off", "budget.unpriced", "storage.failed":
+	case "model.reasoning_off", "budget.unpriced", "storage.failed", "snapshot.waiting", "snapshot.failed":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()

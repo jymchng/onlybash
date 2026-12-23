@@ -215,6 +215,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		return nil, err
 	}
 	s.snapshots = snaps
+	s.closers = append(s.closers, func() error { snaps.Close(); return nil })
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so

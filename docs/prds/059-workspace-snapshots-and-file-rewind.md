@@ -259,3 +259,13 @@ snapshot 1.3-1.5 s with a 5.7 MB store; 100 files changed 220-264 ms and restore
 **Not done or not verified:** macOS and Windows are only cross-compiled; cold caches and network disks were
 not measured; an empty folder a turn put its first file in is removed with that file; `.gitignore` files
 above a subfolder project are honoured, but a `.gitignore` that is itself a symlink is not.
+
+**Changed later (card #139), after measuring large projects**
+
+- An unchanged project is walked once per snapshot, not twice: `update-index --refresh` runs only when
+  more than 200 files or an unknown large file look changed. A large file that stays edited is not read again.
+- The clean-up packs with `pack-objects --missing=allow-any` instead of `git gc`, which refuses to run once
+  the project pruned a borrowed blob. The size limit had also dropped every turn, because `gc` kept what was
+  dropped for an hour; now the oldest eighth goes at a time and its space is freed at once.
+- All stores together are held under 5 GB. A project whose snapshot took over 5 s gets one in the background
+  instead of going off at once. The events `snapshot.waiting` and `snapshot.failed` tell the person.

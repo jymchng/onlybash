@@ -623,7 +623,8 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `storage.failed`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
-`hook.started`, `hook.finished`, `hooks.withheld`.
+`snapshot.waiting`, `snapshot.failed`,
+`hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -672,6 +673,10 @@ too often. The rest of a hook's output is not in the events.
 not run: one per file as a run starts, and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
 
+`settings.switches_off` (`message`) says that switches such as `webTools` are off
+because a settings file cannot be read. It comes once in a session for each
+problem.
+
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
@@ -717,6 +722,12 @@ restart. It is sent once per session while that lasts, to a top-level run.
 Until all is saved the per-user daemon counts one more in `running_tasks` and
 does not exit by itself, and `GET /v1/sessions/{id}/transcript` answers from
 memory, without an `ETag`.
+
+`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
+for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
+project's files could not be saved, so `/rewind` cannot put this turn's files
+back; the turn goes on. It is sent once per project and reason while the
+server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
 (tool and arguments) `count` times in a row. It is only sent at the counts in
@@ -794,7 +805,8 @@ servers for the task, scope `dynamic`, replacing same-named ones;
 `strict_mcp_config: "true"` drops every configured server first.
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
-`local`) limits which settings files supply the task's permission settings.
+`local`) limits which settings files supply the task's permission settings;
+`bare: "true"` leaves out all three. Managed settings always apply.
 The daemon reads project settings from the task's `settings_dir`, else its
 `project_dir`, never from its own working directory. The server sets
 `settings_dir` when it makes a worktree: the run works in the worktree under
@@ -848,7 +860,7 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,

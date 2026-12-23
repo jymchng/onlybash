@@ -60,10 +60,54 @@ Scalars in a higher layer replace lower ones; maps (`env`, `providers`,
 `headers`, `modelPricing`) merge key by key, and lists (`permissions.allow`
 … , `availableModels`) are combined, so a project file can override one
 provider field without restating the rest. Claude Code keys that OnlyBash
-has no use for are accepted and listed by `onlybash config`; any other
-unknown key is rejected with the file's name, so typos do not pass silently.
+has no use for are accepted and listed by `onlybash config`. Any other
+unknown key is reported with the file's name and, for a typo, the likely right
+one: in your own or the managed file as an error when a command starts, in a
+[committed file](#what-a-committed-file-may-set) as a warning, since that file
+may be meant for a newer OnlyBash.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
+
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, no read permission, or a
+link that leads nowhere may hold `deny` rules nobody can see. So **no turn
+starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* An unknown key does not stop a turn: the rest of the file applies, its `deny`
+  rules included. `config check`, the warning when a command starts and
+  `/permissions list` name the key. A misspelled `"dney"` is such a key, so its
+  rules do not apply; look at the warning. Only an unknown key inside `sandbox`
+  stops turns, since it may have been a restriction.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* **Managed settings always apply**: their permission rules, sandbox and
+  switches hold with `--bare`, with any `--setting-sources`, and in subagents
+  and schedules. `--bare` reads permission rules from no other file, and
+  `--setting-sources` leaves out the files it does not name.
+* A file that is left out does not stop a turn (unless it may ask for the
+  [command sandbox](#command-sandbox)), but the user's own may have turned a
+  switch off. So while a file they are read from is broken, `webTools`,
+  `spawnSessions`, `acceptRemoteSpawn` and `subagentWorktrees` count as off, and
+  the session says so once. When it cannot be told whether `projectWorkspace` is
+  off, a run for a project stops and names the file, since it might otherwise
+  work in a folder you do not expect.
+
+[SECURITY.md](../SECURITY.md#settings-that-cannot-be-read) lists what every
+other setting does then.
 
 ### What a committed file may set
 
@@ -800,16 +844,24 @@ settings files count, so a repository can opt out.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
-  of a folder without git counts all of its files). One that takes longer than
-  5 s turns snapshots of that project off until the daemon restarts. The turn
-  always goes on, and `/rewind` gives the reason.
+  of a folder without git counts all of its files). When one takes longer than
+  5 s, as the first of a very large project can, the turn goes on without it,
+  and one is taken in the background (up to 2 minutes); later turns have
+  snapshots again once that worked. After that failed, or happened more than
+  three times, snapshots of the project are off until the daemon restarts.
+- **A turn never fails because of a snapshot**, not even on a full disk. You
+  are told once per project and reason, and `/rewind` gives the reason.
 - **They hold copies of your files**, untracked ones that are not ignored
   included, such as a forgotten `.env`. The folder is private to you.
   Deleting a session drops its snapshots; their contents leave the disk with
   the store when it was the project's last session, else at the next clean-up
   while the daemon is idle.
-- The newest 100 turns of a session are kept, and a project's store is held
-  under 1 GB by dropping the oldest turns.
+- **Old snapshots are removed by number and size, never by age:** the newest
+  100 turns of a session are kept; a project over 1 GB loses its oldest turns,
+  an eighth at a time, until it fits (its newest turn stays); all projects
+  together over 5 GB lose the oldest turns of any. Sizes are checked every 10
+  minutes while nothing runs, and before an idle daemon exits. `/rewind` says
+  when a prompt's snapshot is gone; the conversation can still be rewound.
 
 Unchanged files are borrowed from your repository's object store instead of
 copied. If you rewrite history and run `git gc --prune=now`, the old content
