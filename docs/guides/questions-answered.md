@@ -138,7 +138,7 @@ There is no `read`, `write` or `edit` tool: they were taken out of the model's t
 
 ## How do I show the agent a picture?
 
-Copy it and press `Ctrl+V` in the prompt (`Alt+V` on Windows and WSL if the terminal keeps `Ctrl+V`): `[Image #1]` appears at the cursor, and the picture goes with the prompt when you press Enter. Backspace right after the token takes the picture out again. If the model is known not to see pictures (its provider's model list says so, or it refused one since the daemon started), nothing is sent and OnlyBash says so; choose another with `/model`, press `↑` and send again. On Linux this needs `wl-clipboard` or `xclip`; over SSH the clipboard is on the other computer, so copy the file over and paste its path.
+Copy it and press `Ctrl+V` in the prompt (`Alt+V` on Windows and WSL if the terminal keeps `Ctrl+V`): `[Image #1]` appears at the cursor, and the picture goes with the prompt when you press Enter. Backspace right after the token takes the picture out again. If the model is known not to see pictures (its provider's model list says so, or it refused one since the daemon started), nothing is sent and OnlyBash says so; choose another with `/model`, bring the prompt back with `↑` and send it again. On Linux this needs `wl-clipboard` or `xclip`; over SSH the clipboard is on the other computer, so copy the file over and paste its path.
 
 Or put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included.
 

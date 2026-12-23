@@ -266,6 +266,16 @@ func (m *model) pasteClipboard() tea.Cmd {
 	}
 }
 
+// pictureNotice shows why above the prompt, or in the conversation when one
+// row would cut it: its end says what to do.
+func (m *model) pictureNotice(why string) {
+	if m.width > 0 && utf8.RuneCountInString(why) > m.width-2 {
+		m.history = append(m.history, m.errorLine(why))
+		return
+	}
+	m.toast, m.toastUntil = why, time.Now().Add(8*time.Second)
+}
+
 func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 	m.pasting = false
 	m.toast = ""
@@ -277,7 +287,7 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 		msg.why = "A shell command takes no picture."
 		fallthrough
 	case msg.picture == nil:
-		m.toast, m.toastUntil = msg.why, time.Now().Add(8*time.Second)
+		m.pictureNotice(msg.why)
 		return nil
 	}
 	if m.pictures == nil {

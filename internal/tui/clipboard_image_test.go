@@ -251,6 +251,11 @@ func TestPasteWithoutPicture(t *testing.T) {
 	if m = pressPaste(t, m, withPicture(testPNG(t, 8001)), ""); !strings.Contains(m.toast, "8001×1") || m.input.Value() != "some text" {
 		t.Errorf("notice %q", m.toast)
 	}
+	m.width, m.height, m.toast = 60, 30, ""
+	m = pressPaste(t, m, fakeClipboard("linux", "", map[string]string{"SSH_TTY": "x"}, nil), "")
+	if view := strings.Join(strings.Fields(m.View()), " "); m.toast != "" || !strings.Contains(view, "paste its full path") {
+		t.Errorf("a notice wider than the window: %q, %s", m.toast, view)
+	}
 	o := plainOpts()
 	o.RemoteServer = true
 	if m = pressPaste(t, newModel(o), withPicture(testPNG(t, 9)), ""); m.input.Value() != "" || !strings.Contains(m.toast, "daemon runs on this computer") {

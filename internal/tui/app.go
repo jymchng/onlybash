@@ -1037,7 +1037,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
 				if len(m.picturesIn(text)) > 0 {
-					m.toast, m.toastUntil = "A pasted picture goes to the main conversation only; esc returns to it", time.Now().Add(6*time.Second)
+					m.pictureNotice("A pasted picture goes to the main conversation only; esc returns to it")
 					return m, nil
 				}
 				m.input.Reset()
