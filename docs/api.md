@@ -202,7 +202,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
-| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
+| `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
@@ -582,7 +582,12 @@ action stays blocked.
 or Claude Code's name (`default` is `manual`). Empty is the settings'
 `permissions.defaultMode`, else `auto`; anything else is `400`.
 `GET /v1/sessions/{id}` reports the session's current mode as
-`permission_mode`, so a terminal that attaches keeps it.
+`permission_mode`, so a terminal that attaches keeps it. The mode is stored with
+the session: a daemon that restarts, or is killed, runs the session in the same
+one. Versions that did not store it leave the last turn's mode, and that one
+counts, except `bypassPermissions`: it may have been left since, so such a
+session continues in `manual`. While the mode cannot be read, `manual` applies.
+A change sends `session.changed` on `GET /v1/events/stream`.
 
 | Mode | File edits | Commands | Web / MCP |
 | --- | --- | --- | --- |

@@ -84,3 +84,23 @@ From [Manage sessions](https://code.claude.com/docs/en/sessions.md):
 
 OnlyBash's picker follows this for opening, typing and esc, and searches the
 messages too (PRD-077).
+
+## Permission mode of a resumed session (read 2026-12-23)
+
+From the public documentation, [Permission mode on
+resume](https://code.claude.com/docs/en/sessions.md#permission-mode-on-resume):
+
+* `--continue`, `--resume <id>`, or a name that matches one session: the mode
+  the session was in. `bypassPermissions` becomes the mode a new session would
+  start in. Manual becomes `defaultMode` when a settings file sets one.
+* From the picker: the mode of a new session; only plan mode is restored.
+* `/resume` in a session: the current session's mode; only plan is restored.
+* `claude -p`: the mode of a new run; plan under conditions.
+* A background session that still runs keeps its mode, and so does one whose
+  process the supervisor restarts
+  ([agent view](https://code.claude.com/docs/en/agent-view.md#permission-mode-model-and-effort)).
+
+OnlyBash does the same with one exception (card #262): where a rule would give
+a conversation a wider mode than its own, it keeps its own. So manual stays
+manual under a wider `defaultMode`, and accept edits stays accept edits when
+`/resume` is typed in a terminal in bypass mode.

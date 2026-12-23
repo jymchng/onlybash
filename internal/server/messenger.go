@@ -371,6 +371,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			exec = r.last.Execution
 		}
 	}
+	if e.hasMode(r.SessionID) {
+		exec.PermissionMode = "" // the session's current one, not the last turn's
+	}
 	for k, v := range extra {
 		meta[k] = v
 	}

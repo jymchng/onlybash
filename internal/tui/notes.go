@@ -32,6 +32,9 @@ func (m *model) handleNote(n client.Notification) tea.Cmd {
 	case "session.viewers":
 		return m.applyViewers(n)
 	case "task.changed", "session.changed":
+		if n.Type == "session.changed" && n.SessionID == m.permissionSession() {
+			m.notePerm = true // perhaps its mode, changed in another terminal
+		}
 		if m.noteDirtyTasks {
 			m.noteDirtyTasks = false
 			m.noteDirtySessions = true
@@ -59,6 +62,10 @@ func (m *model) applyDebouncedNote() tea.Cmd {
 	var cmds []tea.Cmd
 	if m.notes == nil && !m.notesOff && m.opts.Client != nil {
 		cmds = append(cmds, m.openNotes())
+	}
+	if m.notePerm {
+		m.notePerm = false
+		cmds = append(cmds, m.refreshPermission())
 	}
 	if !dirty {
 		return tea.Batch(cmds...)

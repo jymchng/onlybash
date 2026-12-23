@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // resumeRow is one conversation /resume can switch to.
@@ -35,7 +36,8 @@ type resumedMsg struct {
 	command   string
 	id, title string
 	entries   []map[string]any
-	earlier   int // entries before these, loaded after (PRD-049)
+	earlier   int                 // entries before these, loaded after (PRD-049)
+	mode      core.PermissionMode // the one it was in
 	err       error
 }
 
@@ -83,15 +85,11 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if err != nil && !client.IsNotFound(err) {
 			return resumedMsg{command: command, err: err}
 		}
-		title := pick.title
-		if title == "" {
-			if s, err := c.GetSession(ctx, pick.id); err == nil {
-				title = s.Title
-			} else {
-				return resumedMsg{command: command, err: err}
-			}
+		s, err := c.GetSession(ctx, pick.id)
+		if err != nil {
+			return resumedMsg{command: command, err: err}
 		}
-		return resumedMsg{command: command, id: pick.id, title: title, entries: entries, earlier: earlier}
+		return resumedMsg{command: command, id: pick.id, title: firstNonEmptyStr(pick.title, s.Title), entries: entries, earlier: earlier, mode: s.PermissionMode}
 	}
 }
 
