@@ -305,11 +305,16 @@ func (m model) configTab() []string {
 		}
 		return fmt.Sprint(n)
 	}
+	perm := ""
+	if s.Permissions != nil {
+		perm = s.Permissions.DefaultMode
+	}
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
-		{"Default permission mode", orDefault(s.Mode, "autonomous")},
+		{"Default permission mode", orDefault(perm, "auto")},
+		{"Autonomy mode", orDefault(s.Mode, "autonomous")},
 		{"Auto-compact", onOff(s.AutoCompact, true)},
 		{"Auto-compact at tokens", num(s.AutoCompactTokens, "auto")},
 		{"Max output tokens", num(s.MaxOutputTokens, "128000")},
