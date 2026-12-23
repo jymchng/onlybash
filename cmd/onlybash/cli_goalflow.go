@@ -209,9 +209,9 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 // run is ended first and its phase waited for, so that nothing is written
 // after the deletion. The person's ctrl+c does not stop it.
 func forgetGoalFlow(c *client.Client, sessionID, runID string, stderr io.Writer) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
 	if runID != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
 		_, _ = c.CancelWorkflowRun(ctx, runID) // refused when it has ended
 		for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
 			if run, err := c.GetWorkflowRun(ctx, runID); err != nil || run.PhaseTaskID == "" {
@@ -219,9 +219,7 @@ func forgetGoalFlow(c *client.Client, sessionID, runID string, stderr io.Writer)
 			}
 		}
 	}
-	if err := c.DeleteSession(ctx, sessionID); err != nil && !client.IsNotFound(err) {
-		fmt.Fprintf(stderr, "warning: --no-session-persistence: session %s was not deleted: %v\n", sessionID, err)
-	}
+	tui.ForgetSession(c, sessionID, stderr)
 }
 
 // followGoalFlow long-polls the run's events until it completes, fails or
