@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -146,8 +147,15 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		raw = b
 	}
 	deadline := time.Now().Add(HandoverRetryLimit)
-	for {
+	for try := 0; ; try++ {
 		err := c.doOnce(ctx, method, path, raw, body != nil, out)
+		// The daemon was restarted, by an update for example: find it, and
+		// send what never left. Not for a GET: a poll must not start the
+		// daemon again after `onlybash stop`.
+		var op *net.OpError
+		if try == 0 && c.reconnect != nil && method != http.MethodGet && errors.As(err, &op) && op.Op == "dial" && c.Reconnect(ctx) == nil {
+			continue
+		}
 		if c.reconnect == nil || !IsDaemonHandover(err) || time.Now().After(deadline) {
 			return err
 		}

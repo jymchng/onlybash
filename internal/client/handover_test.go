@@ -48,3 +48,33 @@ func TestHandoverRetryRebinds(t *testing.T) {
 		t.Fatalf("without reconnect: %v", err)
 	}
 }
+
+// Card #209: a terminal left open while `onlybash update` or `restart`
+// replaced an idle daemon sends what is typed next to the new one. A poll does
+// not look for it: that would start the daemon again after `onlybash stop`.
+func TestRestartedDaemonIsFoundAgain(t *testing.T) {
+	var hits atomic.Int64
+	next := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		fmt.Fprint(w, `{"task_id":"tsk_1"}`)
+	}))
+	defer next.Close()
+	old := httptest.NewServer(http.NotFoundHandler())
+	old.Close()
+	reconnects := 0
+	c := New(old.URL, WithReconnect(func(context.Context) (string, error) {
+		reconnects++
+		return next.URL, nil
+	}))
+	if _, err := c.RuntimeInfo(context.Background()); err == nil || reconnects != 0 {
+		t.Fatalf("a poll: %v, %d reconnects", err, reconnects)
+	}
+	ref, err := c.SubmitTask(context.Background(), "agt_1", TaskSubmit{Input: "hi"}, "")
+	if err != nil || ref.TaskID != "tsk_1" || hits.Load() != 1 || reconnects != 1 {
+		t.Fatalf("%+v %v, %d requests, %d reconnects", ref, err, hits.Load(), reconnects)
+	}
+	next.Close() // still nobody there: the error, after one more try
+	if err := c.CancelTask(context.Background(), "tsk_1"); err == nil || reconnects != 2 {
+		t.Fatalf("%v, %d reconnects", err, reconnects)
+	}
+}
