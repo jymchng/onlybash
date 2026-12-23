@@ -92,7 +92,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.Var(&worktree, "w", "short for --worktree")
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
 		fs.BoolVar(&strictMCP, "strict-mcp-config", false, "use only the --mcp-config servers, ignoring every other MCP configuration")
-		fs.BoolVar(&bare, "bare", false, "minimal mode: no skills, project instruction files, auto-memory, configured MCP servers, settings permission rules, or web tools unless --tools names them")
+		fs.BoolVar(&bare, "bare", false, "minimal mode: no skills, project instruction files, auto-memory, configured MCP servers, permission rules except managed ones, or web tools unless --tools names them")
 		fs.BoolVar(&requireHooks, "require-hooks", false, "fail before the first model call if a configured hook would not run (not approved, changed, denied or invalid)")
 		fs.BoolVar(&noSlash, "disable-slash-commands", false, "turn off slash commands and skills: text starting with / goes to the model")
 		fs.StringVar(&effort, "effort", "", "reasoning effort for the conversation: low, medium, high, xhigh or max")
@@ -339,7 +339,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if cf.server == "" && command != "attach" && !(command == "agents" && cf.json) {
 		cfg, err := config.Load()
 		if err != nil {
-			return fail(stderr, err)
+			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
@@ -379,6 +379,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
+		if background || !printResult && !cf.json && onTerminal(stdout) {
+			ok, done := askAbout(ws, background, stdout, stderr)
+			defer done()
+			if !ok {
+				return exitError
+			}
+		}
 		if d, ok := config.UntrustedSettings(ws); ok {
 			fmt.Fprintf(stderr, "⚠ %s\n", d)
 			if !printResult {
@@ -506,6 +513,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if selected.Workspace != "" {
 				ws = selected.Workspace
+				ok, done := askAbout(ws, true, stdout, stderr)
+				defer done()
+				if !ok {
+					return exitError
+				}
 			}
 		}
 		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
@@ -572,10 +584,31 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID = newSessionID
 	}
-	if forkSession && sessionID != "" && command != "attach" {
+	// --no-session-persistence deletes the run's session: a conversation that
+	// was there before is copied, and only the copy goes.
+	copied := printResult && noPersistence && sessionID != "" && newSessionID == ""
+	if (forkSession || copied) && sessionID != "" && command != "attach" {
 		created, err := c.CreateProjectSession(ctx, agentID, ws)
 		if err != nil {
 			return fail(stderr, err)
+		}
+		if copied {
+			resumedBackground = false // the copy is not in the background
+			defer func() {
+				// The daemon deletes the copy after its run; without a run
+				// (an error before it) nothing else would.
+				cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if tasks, err := c.ListTasks(cctx, map[string]string{"session_id": created.ID}); err == nil && len(tasks) == 0 {
+					_ = c.DeleteSession(cctx, created.ID)
+				}
+			}()
+		}
+		if src, err := c.GetSession(ctx, sessionID); err == nil && (src.Model != "" || src.Provider != "") {
+			// Its /model choice comes along, as with /branch.
+			if err := c.SetSessionModel(ctx, created.ID, src.Model, src.Provider); err != nil {
+				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+			}
 		}
 		if earlier > 0 {
 			if entries, err = fullTranscript(ctx, c, sessionID); err != nil {
@@ -762,6 +795,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if perm != "" {
 				if err := c.SetPermissionMode(ctx, sid, string(perm)); err != nil {
+					if opts.NoPersistence && newSessionID == "" {
+						forgetGoalFlow(c, sid, "", stderr)
+					}
 					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 				}
 			}
@@ -770,7 +806,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md = map[string]string{}
 			}
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			return runGoalFlowPrint(ctx, c, sid, startRequest(goalStart, md), outputFormat, stdout, stderr)
+			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
 	}
@@ -846,6 +882,12 @@ func conversationArgs(fs *flag.FlagSet, args []string) (opts []string, prompt, s
 
 func terminalFile(file *os.File) bool {
 	return term.IsTerminal(file.Fd())
+}
+
+// onTerminal reports whether w is a terminal, wrapped (termtext) or not.
+func onTerminal(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && terminalFile(f)
 }
 
 // toolRuleList collects --allowedTools / --disallowedTools values. As in

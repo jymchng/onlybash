@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
@@ -16,10 +17,21 @@ import (
 //   - bypass/auto are downgraded to manual where the settings forbid them
 //     (disableBypassPermissionsMode / disableAutoMode) — this applies to every
 //     resolved mode, as effectiveMode does;
-//   - under --bare the settings files are ignored (no defaultMode, no
-//     disable flags), matching applyPermissionSettings' `if !bare` skip.
+//   - under --bare only the managed settings count (ruleSources).
+//
+// When the settings cannot be read no run starts; the answer is then the
+// narrowest mode.
 func runPermissionMode(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
-	m := basePermissionModeFor(e, task, session)
+	p, err := taskPermissionSettings(task)
+	if err != nil {
+		return core.PermPlan
+	}
+	return permissionModeWith(e, task, session, p)
+}
+
+// permissionModeWith is runPermissionMode for settings already read.
+func permissionModeWith(e *Executor, task *core.Task, session *core.Session, p *config.PermissionSettings) core.PermissionMode {
+	m := basePermissionModeFor(e, task, session, p)
 	if task != nil && !sessionOverridesCeiling(e, session) {
 		m = core.NarrowPermissionMode(m, core.PermissionMode(task.Metadata[metaModeCeiling]))
 	}
@@ -33,7 +45,7 @@ func sessionOverridesCeiling(e *Executor, session *core.Session) bool {
 	return e.srv.modes.OverridesCeiling(session.ID)
 }
 
-func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session) core.PermissionMode {
+func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session, p *config.PermissionSettings) core.PermissionMode {
 	m := core.PermAuto
 	set := false
 	if session != nil && e != nil && e.srv != nil {
@@ -47,16 +59,11 @@ func basePermissionModeFor(e *Executor, task *core.Task, session *core.Session) 
 		if !set && task.Execution.PermissionMode != "" {
 			m, set = task.Execution.PermissionMode, true
 		}
-		if task.Metadata["bare"] != "true" {
-			// applyPermissionSettings runs only without --bare; otherwise the
-			// default mode is auto and nothing is forbidden.
-			p := taskPermissionSettings(task)
-			if dm, ok := core.ParsePermissionMode(p.DefaultMode); ok && dm != "" {
-				defaultMode = dm
-			}
-			noBypass = p.DisableBypassPermissionsMode == "disable"
-			noAuto = p.DisableAutoMode == "disable"
+		if dm, ok := core.ParsePermissionMode(p.DefaultMode); ok && dm != "" {
+			defaultMode = dm
 		}
+		noBypass = p.DisableBypassPermissionsMode == "disable"
+		noAuto = p.DisableAutoMode == "disable"
 	}
 	if !set && defaultMode != "" {
 		m = defaultMode

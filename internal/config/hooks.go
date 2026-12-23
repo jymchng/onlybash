@@ -2,9 +2,7 @@ package config
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
 	"strings"
 )
 
@@ -21,22 +19,31 @@ type HookSettings struct {
 // check the rest of the file, so a mistake elsewhere does not silently drop
 // a person's guard. A missing file has none.
 func ReadHookSettings(path string) (HookSettings, error) {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return HookSettings{}, nil
+	var h HookSettings
+	err := readSettled(path, settleTries, func(data []byte) (err error) {
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return err
+		}
+		h, err = takeHookSettings(raw)
+		return err
+	})
+	return h, err
+}
+
+// takeMisspelledHooks removes keys that differ from a hook key only in case,
+// and lists them as unknown.
+func takeMisspelledHooks(raw map[string]json.RawMessage) []unknownKey {
+	var out []unknownKey
+	for _, key := range []string{"hooks", "disableAllHooks", "allowManagedHooksOnly", "enableHooks"} {
+		for k := range raw {
+			if k != key && strings.EqualFold(k, key) {
+				out = append(out, unknownKey{path: k, near: key})
+				delete(raw, k)
+			}
+		}
 	}
-	if err != nil {
-		return HookSettings{}, fmt.Errorf("settings: %w", err)
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return HookSettings{}, fmt.Errorf("settings %s: %w", path, err)
-	}
-	h, err := takeHookSettings(raw)
-	if err != nil {
-		return HookSettings{}, fmt.Errorf("settings %s: %w", path, err)
-	}
-	return h, nil
+	return out
 }
 
 // takeHookSettings removes the hook keys from a settings document. Another
