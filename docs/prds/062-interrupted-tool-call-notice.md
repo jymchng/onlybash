@@ -191,6 +191,7 @@ Nothing is executed or approved because of it.
 | S62-9 | Unreadable log: the turn runs and a warning is logged | same |
 | S62-10 | `forgetSession` kills the session's shells and no other session's | `internal/server/executor_test.go` |
 | S62-11 | `-p` text and JSON with a running shell; output unchanged without one | `internal/tui/print_json_test.go`, `internal/tui/app_test.go` |
+| S62-12 | The same for `-p --goal-max` | `cmd/onlybash/cli_goalflow_test.go` |
 
 ## Acceptance
 
@@ -232,6 +233,9 @@ and the `forgetSession` fix. Differences and additions:
   next turn. That behaviour is older than this PRD and unchanged.
 - With `--no-session-persistence` print mode reports no shells, since the
   daemon is stopping them.
+- **`-p --goal-max`** gives the same report (card #107), with
+  `background_shells` in its own result object. It reports with
+  `--no-session-persistence` too: goal-max keeps its session, so the shells
+  keep running. As with plain `-p`, a run stopped by ctrl+c reports none.
 
-Not done: the shell report for `-p --goal-max`, and the hand check with a real
-model.
+Not done: the hand check with a real model.

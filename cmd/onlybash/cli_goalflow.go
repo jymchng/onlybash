@@ -125,6 +125,8 @@ type goalFlowResult struct {
 	Goals         []goalFlowResultGoal `json:"goals"`
 	Usage         map[string]any       `json:"usage"`
 	DurationMS    int64                `json:"duration_ms"`
+	// BackgroundShells are the shells still running, as in plain -p (PRD-062).
+	BackgroundShells []tui.PrintShell `json:"background_shells,omitempty"`
 }
 
 type goalFlowResultGoal struct {
@@ -142,6 +144,12 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, r
 	run, err := c.StartWorkflow(ctx, sessionID, req)
 	if err != nil {
 		return fail(stderr, fmt.Errorf("start goal-max: %w", err))
+	}
+	// NoPersistence stays unset: goal-max keeps its session, and its shells,
+	// under --no-session-persistence too.
+	shellOpts := tui.Options{Client: c, Err: stderr}
+	if outputFormat != "json" && outputFormat != "stream-json" {
+		defer tui.ReportShells(ctx, shellOpts, sessionID)
 	}
 	enc := json.NewEncoder(stdout)
 	if outputFormat == "stream-json" {
@@ -171,6 +179,7 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, r
 	res.SessionID, res.DurationMS = sessionID, time.Since(started).Milliseconds()
 	switch outputFormat {
 	case "json", "stream-json":
+		res.BackgroundShells = tui.RunningShells(ctx, shellOpts, sessionID)
 		_ = enc.Encode(res)
 	default:
 		if res.Summary != "" {

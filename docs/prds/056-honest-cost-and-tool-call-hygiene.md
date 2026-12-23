@@ -214,7 +214,10 @@ Details the design left open, and deviations:
   send `{}`.
 - `cmd/onlybash/testdata/inventory.golden` gained the new settings keys.
 
-Not done: the cost of a manual `/compact` that fails (an empty summary) is
-not reported, because the error response has no place for it; a goal driven on
-a viewed session is not added to the main session's cost; usage of a stream
-that breaks midway is not known and not counted.
+Added later (card #113): a manual `/compact` that fails after the model
+replied reports `usage` (`tokens`, `cost_usd`) in the error object, and the
+TUI counts it.
+
+Not done: a goal driven on a viewed session is not added to the main
+session's cost; usage of a stream that breaks midway is not known and not
+counted.
