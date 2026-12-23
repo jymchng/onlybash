@@ -303,7 +303,7 @@ func TestHooksEndpointIsReadOnly(t *testing.T) {
 	}
 	rec := do(http.MethodGet)
 	var out api.HookList
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.Pending != 5 || len(out.Sources) != 1 || out.Sources[0].ApprovalHash == "" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.Pending != 9 || len(out.Sources) != 1 || out.Sources[0].ApprovalHash == "" {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
 	for _, m := range []string{http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete} {
