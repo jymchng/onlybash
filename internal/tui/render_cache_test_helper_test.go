@@ -7,7 +7,7 @@ import "strings"
 func legacyConversationBody(m model) string {
 	body := legacyHistoryBody(m)
 	if m.running && m.fgShell != "" {
-		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
+		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}
 	if m.shellRunning {
 		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
@@ -22,7 +22,7 @@ func legacyConversationBody(m model) string {
 		for _, text := range m.queuedTexts() {
 			body += strings.TrimRight(m.userTurn(text), "\n") + "\n"
 		}
-		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"
+		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
 	}
 	return body
 }

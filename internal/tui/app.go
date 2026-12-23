@@ -2532,12 +2532,10 @@ func (m model) layout() (string, []footerSpan) {
 					live = s
 				}
 				if live != "" {
-					overhead += strings.Count(live, "\n")
+					overhead += rowsOf(live, width)
 				}
 				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" || m.others > 0 {
-					overhead++ // the notes line above the prompt
-				}
+				overhead += rowsOf(m.notesLine(width), width)
 				maxRows := max(1, m.height-overhead)
 				if len(rows) > maxRows {
 					rows = windowRows(rows, cursorRow, maxRows)
@@ -2562,29 +2560,7 @@ func (m model) layout() (string, []footerSpan) {
 			BgFocus:    m.bgFocus,
 			Status:     m.statusText,
 		}
-		// Claude Code's passing notice, then the goal, flush right above
-		// the prompt.
-		var notes []string
-		if m.stashedDraft != nil {
-			notes = append(notes, m.styles.dim.Render("draft stashed"))
-		}
-		if time.Now().Before(m.toastUntil) && m.toast != "" {
-			notes = append(notes, m.styles.dim.Render(m.toast))
-		}
-		if g := m.goalIndicator(); g != "" {
-			notes = append(notes, m.styles.goal.Render(g))
-		}
-		if m.others > 0 {
-			room := width
-			if len(notes) > 0 {
-				room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
-			}
-			notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
-		}
-		if len(notes) > 0 {
-			t := strings.Join(notes, m.styles.dim.Render(" · "))
-			bottom.WriteString(strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n")
-		}
+		bottom.WriteString(m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
@@ -2657,13 +2633,56 @@ func (m *model) addPrompt(text string) {
 	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
 }
 
+// notesLine is what stands above the prompt, flush right: Claude Code's
+// passing notice, then the goal. "" for nothing; layoutBottom wraps it in a
+// narrow window.
+func (m model) notesLine(width int) string {
+	var notes []string
+	if m.stashedDraft != nil {
+		notes = append(notes, m.styles.dim.Render("draft stashed"))
+	}
+	if time.Now().Before(m.toastUntil) && m.toast != "" {
+		notes = append(notes, m.styles.dim.Render(m.toast))
+	}
+	if g := m.goalIndicator(); g != "" {
+		notes = append(notes, m.styles.goal.Render(g))
+	}
+	if m.others > 0 {
+		room := width
+		if len(notes) > 0 {
+			room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
+		}
+		if room < 20 {
+			room = width // a row of its own
+		}
+		notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
+	}
+	if len(notes) == 0 {
+		return ""
+	}
+	t := strings.Join(notes, m.styles.dim.Render(" · "))
+	return strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n"
+}
+
+// rowsOf is how many rows text takes in the window.
+func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
+
 func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
 	if width := m.contentWidth(); textWidth(bottomText) > width {
 		// Panels and notes wrap too; the clickable spans move with them.
+		// Where the window is too short for that, their lines are cut.
+		lay := layoutText
+		if rowsOf(bottomText, width) >= m.height {
+			lay = clipTo
+		}
 		var b strings.Builder
 		rows := []int{0}
 		for _, line := range strings.SplitAfter(bottomText, "\n") {
-			line = layoutText(line, width)
+			text, nl := strings.CutSuffix(line, "\n")
+			line = lay(text, width)
+			if nl {
+				line += "\n"
+			}
 			b.WriteString(line)
 			rows = append(rows, rows[len(rows)-1]+strings.Count(line, "\n"))
 		}
@@ -2714,7 +2733,7 @@ func (m model) bodyView(avail int, _ string) string {
 		// Replace the last visible line in place rather than copying the
 		// whole transcript slice.
 		below := len(lines) - end
-		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines")))
+		notice := clipTo(m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines"))), m.contentWidth())
 		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
 	} else {
 		visible = strings.Join(shown, "\n")

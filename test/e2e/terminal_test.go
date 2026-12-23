@@ -85,7 +85,6 @@ func TestTerminalResize(t *testing.T) {
 
 // What is on the screen already wraps again in a narrower window.
 func TestTerminalRewrap(t *testing.T) {
-	t.Skip("lines drawn at 100 columns are cut at 60: card #252 mends that and takes this line out")
 	p := newWalk(t).open(100)
 	p.learn(prose)
 	p.wait(ready)

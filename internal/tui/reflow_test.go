@@ -34,7 +34,7 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	t.Helper()
 	var keep []string
 	text := func(name string) string {
-		s := words(name, 40)
+		s := words(name, 25)
 		keep = append(keep, s)
 		return s
 	}
@@ -43,7 +43,7 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	o.History = []map[string]any{
 		{"role": "user", "content": text("oldprompt") + "\n\n" + text("oldpromptsecond")},
 		{"role": "assistant", "content": text("oldanswer"), "tool_calls": []any{map[string]any{"id": "c1", "name": "bash", "arguments": `{"command":"` + words("oldcall", 40) + `"}`}}},
-		{"role": "tool", "tool_call_id": "c1", "content": `{"stdout":"` + text("oldoutput") + `\n` + text("oldoutputsecond") + `","exit_code":0}`},
+		{"role": "tool", "tool_call_id": "c1", "content": `{"stdout":"` + text("oldoutput") + `\n` + text("oldtwo") + `","exit_code":0}`},
 	}
 	m := newModel(o)
 	m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 40})
@@ -59,12 +59,13 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	event("model.delta", map[string]any{"text": "ok"})
 	event("tool.start", map[string]any{"tool": "write", "tool_call_id": "w", "path": "/tmp/" + strings.Repeat("deep/", 30)})
 	event("tool.end", map[string]any{"tool": "write", "tool_call_id": "w", "summary": "Error: " + text("blocked"), "is_error": true})
+	event("model.delta", map[string]any{"text": "ok"})
 	event("tool.start", map[string]any{"tool": "read", "tool_call_id": "r", "path": words("folded", 40)})
 	event("tool.end", map[string]any{"tool": "read", "tool_call_id": "r", "summary": "Read 3 lines"})
 	event("tool.start", map[string]any{"tool": "task", "tool_call_id": "g", "arguments": `{"description":"` + words("agent", 40) + `"}`})
-	event("subagent.finished", map[string]any{"tool_call_id": "g", "elapsed_ms": 9000.0, "state": "FAILED", "error": text("agenterror")})
+	event("subagent.finished", map[string]any{"tool_call_id": "g", "elapsed_ms": 9000.0, "state": "FAILED", "error": text("agterr")})
 	event("context.compact_failed", map[string]any{"error": text("compact")})
-	event("budget.unpriced", map[string]any{"model": strings.ReplaceAll(text("model"), " ", "-"), "max_cost": 1.0})
+	event("budget.unpriced", map[string]any{"model": text("model"), "max_cost": 1.0})
 	event("session.notice_delivered", map[string]any{"name": "demo", "outcome": "completed", "summary": text("notice")})
 	m.finishTurn(nil, &client.TaskResult{Output: text("answer") + "\n\n" + strings.Repeat("longword", 30) + "\n\n日本語の長い文章です。" + strings.Repeat("幅が広い文字", 20)}, nil)
 	keep = append(keep, strings.Repeat("longword", 30), strings.Repeat("幅が広い文字", 20))
@@ -79,6 +80,7 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	m.history = append(m.history, m.flowRow(&core.Event{Type: "workflow.phase", Data: map[string]any{"phase": "implement_goal", "goal_index": 0.0, "goal_count": 2.0, "goal_text": text("goal")}}))
 	m.flow = nil
 	m.queued = []string{text("queued")}
+	m.running, m.verb, m.answer = true, "Working", text("streamed")+"\n\n"+text("streamedsecond")
 	return m, keep
 }
 
@@ -150,7 +152,14 @@ func TestEveryKindFitsEveryWidth(t *testing.T) {
 				}
 			}
 			if got := strings.Join(m.displayLines(), "\n"); got != start {
-				t.Errorf("back at %d the conversation is not what it was", first)
+				a, b := strings.Split(start, "\n"), strings.Split(got, "\n")
+				for i := range min(len(a), len(b)) {
+					if a[i] != b[i] {
+						t.Errorf("back at %d line %d of the conversation is not what it was:\n%q\n%q", first, i, a[i], b[i])
+						break
+					}
+				}
+				t.Errorf("back at %d: %d lines, there were %d", first, len(b), len(a))
 			}
 		}
 	}
@@ -230,6 +239,9 @@ func TestResizeKeepsTheView(t *testing.T) {
 	want := entry()
 	for _, width := range []int{60, 40, 100, 33, 120} {
 		m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 30})
+		if row := m.bodyView(m.viewportHeight(), ""); tooWide(strings.Split(row, "\n"), width) != "" {
+			t.Fatalf("width %d: %s", width, tooWide(strings.Split(row, "\n"), width))
+		}
 		if got := entry(); got != want {
 			t.Fatalf("width %d: the view went from entry %d to %d", width, want, got)
 		}
@@ -343,6 +355,35 @@ func TestLowerPartFitsTheWidth(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A prompt as tall as the window leaves room for a note that wraps.
+func TestLongPromptUnderAWrappedNote(t *testing.T) {
+	m := newModel(plainOpts())
+	m = update(t, m, tea.WindowSizeMsg{Width: 40, Height: 20})
+	m.input.SetValue(words("draft", 200))
+	m.toast, m.toastUntil = words("toast", 20), time.Now().Add(time.Hour)
+	if n := strings.Count(strings.TrimRight(m.View(), "\n"), "\n") + 1; n > 20 {
+		t.Fatalf("%d rows in a window of 20", n)
+	}
+}
+
+// The track of the auto-compact window stays with its labels.
+func TestAutocompactTrackInANarrowWindow(t *testing.T) {
+	m := newModel(plainOpts())
+	m.openAutocompactSheet()
+	m.autocompact.sel = len(autocompactStops) - 1
+	rows := strings.Split(m.renderAutocompactSheet(40), "\n")
+	for i, row := range rows {
+		if n := strings.Index(row, "▲"); n >= 0 {
+			label := rows[i+1]
+			if at := ansi.StringWidth(row[:n]); at >= len(label) || !strings.HasPrefix(label[at-1:], stopLabel(autocompactStops[m.autocompact.sel])) {
+				t.Fatalf("the mark is at %d over %q", at, label)
+			}
+			return
+		}
+	}
+	t.Fatal("no mark")
 }
 
 // The main conversation behind a viewed agent's is laid out in pieces too.

@@ -172,26 +172,31 @@ func (m model) renderAutocompactSheet(width int) string {
 	}
 	b.WriteString("  Window: " + pick.Render(value) + "\n")
 
-	// The track: ▲ under the second cell of the selected label.
-	labels := make([]string, len(autocompactStops))
-	plainLen := 0
-	markAt := 0
-	for i, v := range autocompactStops {
-		if i == s.sel {
-			markAt = plainLen + 1
+	// The track: ▲ under the second cell of the selected label. In a narrow
+	// window it goes on in a second row.
+	for i := 0; i < len(autocompactStops); {
+		var labels []string
+		cells, markAt := 0, -1
+		for ; i < len(autocompactStops); i++ {
+			l := stopLabel(autocompactStops[i])
+			if len(labels) > 0 && 2+cells+len(l) > width {
+				break
+			}
+			if i == s.sel {
+				markAt = cells + 1
+				labels = append(labels, pick.Render(l))
+			} else {
+				labels = append(labels, st.dim.Render(l))
+			}
+			cells += len(l) + 2
 		}
-		l := stopLabel(v)
-		plainLen += len(l) + 2
-		if i == s.sel {
-			labels[i] = pick.Render(l)
-		} else {
-			labels[i] = st.dim.Render(l)
+		track := st.dim.Render(strings.Repeat("─", max(0, cells-3)))
+		if markAt >= 0 {
+			track = st.dim.Render(strings.Repeat("─", markAt)) + st.bold.Render("▲") +
+				st.dim.Render(strings.Repeat("─", max(0, cells-3-markAt-1)))
 		}
+		b.WriteString("  " + track + "\n  " + strings.Join(labels, "  ") + "\n")
 	}
-	trackLen := plainLen - 3
-	b.WriteString("  " + st.dim.Render(strings.Repeat("─", markAt)) + st.bold.Render("▲") +
-		st.dim.Render(strings.Repeat("─", max(0, trackLen-markAt-1))) + "\n")
-	b.WriteString("  " + strings.Join(labels, "  ") + "\n")
 	b.WriteString("\n")
 	if s.status != "" {
 		b.WriteString("  " + st.red.Render(s.status) + "\n")
