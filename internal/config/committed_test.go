@@ -147,6 +147,8 @@ func TestOwnLocalFileKeepsItsHelper(t *testing.T) {
 			r.git("init", "-q")
 			r.write(".gitignore", "settings.local.json\n")
 			r.git("add", ".")
+		} else {
+			r.trust()
 		}
 		t.Cleanup(func() { os.Unsetenv("TRUSTFIX_X") })
 		cfg := r.load()
@@ -372,6 +374,7 @@ func TestCommittedProviderByName(t *testing.T) {
 	}
 	// What the warning advises: define it in the person's own file.
 	r.local(`{"providers":{"gw":{"api":"openai","baseUrl":"http://127.0.0.1:2/v1","auth":"none"}}}`)
+	r.trust()
 	if cfg := r.load(); cfg.Provider != "gw" || cfg.Model != "theirs" || cfg.BaseURL != "http://127.0.0.1:2/v1" {
 		t.Errorf("%s %s %s", cfg.Provider, cfg.Model, cfg.BaseURL)
 	}
@@ -411,6 +414,7 @@ func TestTrackedLocalFile(t *testing.T) {
 	t.Run("no repository", func(t *testing.T) {
 		r := newRepo(t)
 		r.local(evil)
+		r.trust()
 		check(t, r, false)
 	})
 	t.Run("untracked", func(t *testing.T) {

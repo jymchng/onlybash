@@ -51,6 +51,24 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 * `go test -race -count=1 ./...`.
 * `go test -tags e2e -count=1 ./test/e2e/...` (fake provider; no network).
 
+`.github/workflows/arm-mac.yml` runs `go vet` and the tests on an ARM Mac
+(`macos-latest`), every day at 04:23 UTC and by hand. `ci.yml` tests macOS on
+Intel only, because jobs for the ARM Macs waited until they expired.
+
+* **It takes effect once it is on `main`.** GitHub runs schedules, and offers
+  the manual start, only for workflows on the default branch, which is `main`.
+  Merging into `dev` alone starts nothing; the next `dev` → `main` merge does.
+* The schedule tests `main`. To test `dev`, start it by hand:
+  `gh workflow run arm-mac.yml --ref dev`.
+* **It does not block a pull request or a release.** It never runs on a push
+  or a pull request, and no job in `ci.yml` or `release.yml` waits for it. Do
+  not make it a required check. A run started by hand on a branch shows its
+  result on that commit, so also in an open pull request from that branch; it
+  is for information only.
+* It can only read the repository (`contents: read`) and uses no secrets.
+* A failed or expired run needs a look, not a hold on other work. A newer run
+  for the same branch cancels one that is still waiting.
+
 `.github/workflows/release.yml` runs on `v*` tags:
 
 * Builds linux/darwin/windows for amd64 and arm64.
