@@ -216,7 +216,7 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		}
 	}
 	if len(ids) == 0 && cfg.Model == "" && len(ps.Models) == 0 {
-		issues = append(issues, cfg.Provider+" lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID, then onlybash restart")
+		issues = append(issues, cfg.Provider+" lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID")
 	}
 	fmt.Fprintln(stdout, "- not tested: credit and limits. Only a real request shows them: onlybash -p hi")
 	return issues

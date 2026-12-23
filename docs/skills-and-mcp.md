@@ -337,9 +337,7 @@ In the TUI, `/mcp` shows the same list, and a start-up line such as
 
 There is no restart step: each run reads the current config, and connections
 are keyed by the server's config, so an added server or an edited entry is
-used on the next run (a changed entry gets a fresh connection). `onlybash
-restart` is only needed to pick up a *provider/model* settings change, not an
-MCP entry.
+used on the next run (a changed entry gets a fresh connection).
 
 ## How a run gets them
 

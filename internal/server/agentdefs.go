@@ -267,7 +267,7 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	skip := func(why string) (string, string, string) {
 		return next, provider, fmt.Sprintf("model %q %s; using %s", def.Model, why, firstNonEmpty(next, "the default model"))
 	}
-	cfg := d.exec.srv.Config
+	cfg := d.exec.srv.settings()
 	if cfg == nil {
 		return skip("cannot be looked up")
 	}

@@ -113,7 +113,9 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 // CompleteStream performs one Responses API turn, passing each output text
 // delta to h.Text as it arrives.
 func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
-	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedEffort(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+	})
 }
 
 func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
@@ -511,7 +513,7 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 	}
 	lower := strings.ToLower(code + " " + msg)
 	switch {
-	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && strings.Contains(lower, "image"):
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):

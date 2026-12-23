@@ -89,7 +89,7 @@ those:
 onlybash config set provider gw            # an Anthropic-API gateway
 onlybash -p "Remember the word PELICAN."   # conversation A, on gw
 onlybash auth login codex
-onlybash config set provider chatgpt && onlybash restart
+onlybash config set provider chatgpt
 onlybash -p --resume <A's id> "Which word?"
 #  PELICAN                                 # still answered by gw
 ```
@@ -254,15 +254,16 @@ The message says what is wrong and which command gets further;
 | --- | --- |
 | `No model provider is set up` | `onlybash auth login codex` for a ChatGPT plan, `onlybash auth login anthropic` (or another name from `onlybash config providers`) for an API key |
 | `Several providers have a key` | `onlybash config set provider NAME` |
-| `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable or a settings file then needs `onlybash restart` |
+| `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable then needs `onlybash restart` |
 | `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |
 | `… does not have the model` | `/model`, or `onlybash --model ID` |
-| `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`), then `onlybash restart` |
+| `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`) |
 | `The certificate of … is not trusted` | Behind a company proxy: set `NODE_EXTRA_CA_CERTS` to its CA file, then `onlybash restart`. See [Company network](../network.md) |
 | `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart`. See [Company network](../network.md) |
 
-The daemon reads the environment and the settings when it starts, so a
-variable set later needs `onlybash restart` from that shell.
+The daemon reads the environment when it starts, so a variable set later needs
+`onlybash restart` from that shell. A provider in the settings counts from the
+next turn on.
 
 ## Why does a turn look stuck when the provider has failed?
 

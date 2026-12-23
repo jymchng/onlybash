@@ -2476,6 +2476,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.reviewNotice(ev.Data))
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
+	case "model.effort_off":
+		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "budget.unpriced", "storage.failed":
@@ -3162,7 +3164,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced", "storage.failed":
+		case "budget.unpriced", "storage.failed", "model.effort_off":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
@@ -3275,6 +3277,17 @@ func (m *model) errorLine(text string) string {
 	return errMarker(m.errNext)
 }
 
+// noticeLine is errorLine for a warning: it is wrapped at the window's
+// current width too, because its end says what to do.
+func (m *model) noticeLine(text string) string {
+	m.errNext++
+	m.errTexts[m.errNext] = noticeMark + strings.TrimSpace(text)
+	return errMarker(m.errNext)
+}
+
+// noticeMark starts the text of a notice among the error texts.
+const noticeMark = "⚠ "
+
 // errMarker stands in the transcript for an error row drawn at view time.
 func errMarker(id int) string { return "\x00err:" + strconv.Itoa(id) + "\x00" }
 
@@ -3297,6 +3310,10 @@ const errorFoldLines = 10
 // indent, the shortest messages whole, longer ones folded to errorFoldLines
 // rows with a "…" and the expand hint until expanded.
 func (m model) renderError(id int, text string) string {
+	mark, style := "✗ ", m.styles.red
+	if strings.HasPrefix(text, noticeMark) {
+		mark, style = noticeMark, m.styles.yellow
+	}
 	lines := m.foldedErrorLines(text)
 	expanded := m.expandedErrs[id]
 	shown := lines
@@ -3304,12 +3321,12 @@ func (m model) renderError(id int, text string) string {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
 	var b strings.Builder
-	b.WriteString(m.styles.red.Render("✗ "))
+	b.WriteString(style.Render(mark))
 	for i, l := range shown {
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		b.WriteString(m.styles.red.Render(l))
+		b.WriteString(style.Render(l))
 	}
 	if len(lines) > errorFoldLines && !expanded {
 		b.WriteString("\n" + m.styles.dim.Render("  (ctrl+o to expand)"))
@@ -3347,6 +3364,7 @@ func (m model) expandErrors(body string) (string, bool) {
 
 // foldedErrorLines is an error's wrapped rows at the window's width.
 func (m model) foldedErrorLines(text string) []string {
+	text = strings.TrimPrefix(text, noticeMark)
 	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.contentWidth())
 	return strings.Split(strings.TrimPrefix(rows, "✗ "), "\n")
 }

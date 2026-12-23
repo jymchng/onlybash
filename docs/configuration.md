@@ -191,8 +191,7 @@ onlybash trust --revoke             # forget the answer
   not trusted: then nothing is written and you are told what to run.
 * Outside git a file with nothing risky in it is never asked about. Hooks and plugins keep
   their own approval.
-* A running daemon takes environment variables and provider settings over with
-  `onlybash restart`.
+* A running daemon takes environment variables over with `onlybash restart`.
 * The answer covers the settings, not the scripts they name.
 * **An archive can contain a `.git` folder.** It then looks like a checkout of
   yours, and OnlyBash does not ask. Look at `.onlybash` in such a folder first.
@@ -464,12 +463,21 @@ and requests carry no reasoning:
 | Field | Meaning |
 | --- | --- |
 | `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
-| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
 | `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
 
 The built-in `deepseek` provider has the block above. Every other provider
 starts with none, `anthropic` included. Settings files merge the block field by
-field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+field; `"off": {}` clears a lower layer's value.
+
+**A gateway that takes no effort level** answers HTTP 400 and names the field
+(`output_config` on `api` `anthropic`, `reasoning_effort` on `api` `openai`).
+OnlyBash then sends the request again once without it, says so once, and sends
+that provider and model none until the daemon starts again. To never send one:
+
+```sh
+onlybash config set providers.my-gateway.reasoning.efforts '[]'
+```
 
 ### Reasoning effort
 
@@ -500,7 +508,9 @@ an entry; other models are matched by their full name. As in Claude Code,
 Haiku 5.5, Fable 5.2 and newer: save a level for those with `/effort`.
 
 A level the model does not take falls to the nearest one below: `xhigh` runs as
-`high` on Opus 4.6. Older Claude models that take no level are sent none.
+`high` on Opus 4.6. Older Claude models that take no level are sent none, and
+neither is a provider that refused one (see above): your level stays saved and
+goes to the other models.
 
 New sessions, `-p`, `--bg` and `onlybash agents` follow this order; they read the
 settings of the folder they start in, once, at the start. What does not:
@@ -672,7 +682,7 @@ onlybash server --addr …`) behind https, or on loopback reached through
 onlybash remote add box --url https://box.example.com:8443 --allow-spawn --max-sessions 3 \
   --description "build box (x86_64, 32 cores)"
 onlybash remote login box        # the host's API token → ~/.onlybash/auth.json (0600)
-onlybash remote test box         # ✓ box: ready · version · machine · api 1
+onlybash remote test box         # ✓ box: ready · version · machine · api 1, and whether a provider is ready there
 onlybash remote list             # NAME URL STATUS VERSION MACHINE SPAWN RUNNING
 ```
 
@@ -813,8 +823,15 @@ onlybash stop
 onlybash logs
 ```
 
-Settings and keys are read when the daemon starts, so run `onlybash restart`
-after changing them. A ChatGPT session and `auth.json` keys are re-read on use.
+The daemon reads the settings files again for each turn: a provider added,
+changed or removed there counts from the next turn on, and a running turn keeps
+the one it has. While a file cannot be read, the last good settings go on.
+Environment variables, `env`, and the settings the daemon itself runs with
+(`dataDir`, `transport`, `natsUrl`, `dbUrl`, `executor`, `sandboxImage`,
+`sandboxNetwork`, `logLevel`, `logFormat`, `daemonIdleMinutes`,
+`agentRetentionDays`, `goalFlow`) it reads when it starts: run `onlybash
+restart` after changing one of them (`config set` says so). A ChatGPT session
+and `auth.json` keys are re-read on use.
 The daemon keeps its conversations (agents with their provider and model,
 sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,

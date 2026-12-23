@@ -93,7 +93,13 @@ type Response struct {
 	// back when that made the provider turn thinking off for this request
 	// (PRD-055); 0 when it did not.
 	ReasoningOff int `json:"reasoning_off,omitempty"`
+	// EffortRefused is set when the provider does not take the effort the
+	// request asked for, so that it went without one (card #321).
+	EffortRefused *EffortRefusal `json:"-"`
 }
+
+// EffortRefusal is an effort a provider does not take for a model.
+type EffortRefusal struct{ Provider, Model, Effort string }
 
 // Provider is implemented by model backends (Anthropic, OpenAI-compatible,
 // scripted fake).

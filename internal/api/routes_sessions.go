@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -675,9 +676,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Provider != nil {
 		*in.Provider = strings.TrimSpace(*in.Provider)
-		if *in.Provider != "" && s.deps.Config != nil {
-			if _, _, ok := s.deps.Config.LookupProvider(*in.Provider); !ok {
-				respondError(w, r, errBadRequest("provider "+*in.Provider+" is not defined; see `onlybash config providers`"))
+		if cfg := s.providers(); *in.Provider != "" && cfg != nil {
+			if _, _, ok := cfg.LookupProvider(*in.Provider); !ok {
+				respondError(w, r, errBadRequest(config.NotDefined(*in.Provider)))
 				return
 			}
 		}
