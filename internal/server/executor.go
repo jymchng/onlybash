@@ -243,7 +243,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
 	}
-	if task.State == core.TaskRunning {
+	takenUp := task.State == core.TaskRunning
+	if takenUp {
 		// Resumed after the process that ran it died; Run refuses a task that
 		// runs in this one.
 		if err := e.transition(context.WithoutCancel(ctx), task, core.TaskRecovering); err != nil {
@@ -314,6 +315,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
+	}
+	if !takenUp || !e.hasMode(session.ID) {
+		e.adoptTurnMode(task, session)
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
@@ -395,8 +399,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
 	}
-	// Generated phases inherit a fallback mode, not a new user choice.
-	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
+	cfg.InheritPermissionMode = true // adoptTurnMode did it
 	if depth == 0 && s.workflows != nil {
 		cfg.TurnTools = s.workflows.TurnTools(task)
 	}

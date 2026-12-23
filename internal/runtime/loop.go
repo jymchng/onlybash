@@ -284,7 +284,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	prompt := userPrompt(&cfg) + hookAdd
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
-		cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:

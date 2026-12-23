@@ -127,9 +127,15 @@ type model struct {
 	// viewPermSaved is the main conversation's permission mode while a
 	// hub session (with its own mode) is on screen; see view_permission.go.
 	viewPermSaved core.PermissionMode
-	viewPermSet   bool
-	stream        *client.EventStream
-	cancel        context.CancelFunc
+	// permOut are the mode changes the server has not confirmed (the first is
+	// on its way); permGen counts the changes seen here, so that an answer
+	// from before one is not shown after it (view_permission.go).
+	permOut     []permissionPush
+	permWas     core.PermissionMode // before the first of permOut
+	permGen     int
+	viewPermSet bool
+	stream      *client.EventStream
+	cancel      context.CancelFunc
 	// streamSeq is the last stored event sequence rendered in this turn;
 	// a reconnect resumes after it.
 	streamSeq int64
@@ -144,6 +150,7 @@ type model struct {
 	notesOff          bool
 	noteStart         time.Time
 	notePending       bool
+	notePerm          bool // the mode of the session on screen may have changed
 	noteDirtyTasks    bool
 	noteDirtySessions bool
 	noteDebounceArmed bool
@@ -1194,7 +1201,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.notesFor = msg.session
 		m.notes = msg.stream
 		m.noteStart = time.Now()
-		return m, m.readNote()
+		return m, tea.Batch(m.readNote(), m.refreshPermission())
 
 	case notifyEventMsg:
 		return m, tea.Batch(m.handleNote(msg.note), m.readNote())
@@ -1557,9 +1564,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.applyPostResult(msg.results[i])
 		}
 		return m, nil
-	case permissionFailMsg:
-		m.history = append(m.history, m.errorLine("could not change permission mode: "+msg.err.Error()))
-		return m, nil
+	case permissionPushedMsg:
+		return m, m.permissionPushed(msg)
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
@@ -1706,7 +1712,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
-		return m, m.maybeLoadEarlier()
+		// It continues in this terminal's mode, as in Claude Code, or in its
+		// own when that one allows less (plan stays plan).
+		mode := m.opts.Permission
+		if msg.mode != "" {
+			mode = core.NarrowPermissionMode(mode, msg.mode)
+		}
+		return m, tea.Batch(m.choosePermission(mode), m.maybeLoadEarlier())
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
@@ -2076,6 +2088,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// session: the footer follows.
 		if p, _ := ev.Data["mode"].(string); p != "" {
 			m.opts.Permission = core.PermissionMode(p)
+			m.permGen++
 		}
 		return m, m.readEvent()
 	case "question.asked":
@@ -3106,33 +3119,10 @@ type exitDisarmMsg struct{ at time.Time }
 // rendered at view time.
 const headerMarker = "\x00onlybash-header\x00"
 
-type permissionFailMsg struct{ err error }
-
 // cyclePermission advances shift+tab's permission cycle and tells the
 // server, so a running turn or workflow phase follows at its next tool call.
 func (m *model) cyclePermission() tea.Cmd {
-	m.opts.Permission = nextPerm(m.opts.Permission, m.opts.AllowBypass)
-	return m.pushPermission()
-}
-
-// pushPermission tells the server the session's new permission mode, so a
-// running turn follows it at its next tool call.
-func (m model) pushPermission() tea.Cmd {
-	c, sid, p := m.opts.Client, m.sessionID, m.opts.Permission
-	if v := m.viewedSessionID(); v != "" {
-		sid = v // a session opened from the hub keeps its own mode
-	}
-	if c == nil || sid == "" {
-		return nil
-	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := c.SetPermissionMode(ctx, sid, string(p)); err != nil {
-			return permissionFailMsg{err: err}
-		}
-		return nil
-	}
+	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass))
 }
 
 // addNotice appends a transcript notice (an agent finished, …), or holds

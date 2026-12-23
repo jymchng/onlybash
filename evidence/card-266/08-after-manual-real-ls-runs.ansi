@@ -1,0 +1,30 @@
+[38;5;205m● [39mStopped: you declined a permission prompt. What should OnlyBash do instead?
+
+[38;5;241m✻ Brewed for 5s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: PATH=. ls [49m
+
+[38;5;205m● [39mBash[38;5;241m(PATH=. ls)[39m
+  [38;5;241m⎿ [39m [38;5;203mInterrupted · What should OnlyBash do instead?[39m
+[38;5;241mThought for 5s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped: you declined a permission prompt. What should OnlyBash do instead?
+
+[38;5;241m✻ Pondered for 5s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: ls [49m
+
+[38;5;205m● [39mBash[38;5;241m(ls)[39m
+  [38;5;241m⎿ [39m [38;5;241mls[39m
+     [38;5;241mmain.go[39m
+[38;5;241mThought for 0s, listed 1 directory[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":87,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ls\nmain.
+
+[38;5;241m✻ Noodled for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

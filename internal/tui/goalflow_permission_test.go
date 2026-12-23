@@ -102,8 +102,8 @@ func TestShiftTabCyclesPermissionWithInfoSheetOpen(t *testing.T) {
 				t.Fatal("shift+tab did not push a permission change")
 			}
 			if msg := cmd(); msg != nil {
-				if _, ok := msg.(permissionFailMsg); ok {
-					t.Fatalf("permission update failed: %+v", msg)
+				if p, ok := msg.(permissionPushedMsg); !ok || p.err != nil {
+					t.Fatalf("permission update: %+v", msg)
 				}
 			}
 			if m.opts.Permission != core.PermManual {

@@ -1,0 +1,30 @@
+
+● Bash(sed -n '1p;3p' f && [ -f f ] && echo yes)
+  ⎿  a
+     c
+     yes
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":15,"exit_code":0,"ok":true,"output_truncate
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: test -v 'a[$''(touch MADE)]'
+
+● Bash(test -v 'a[$''(touch MADE)]')
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────
+  Bash command
+
+  test -v 'a[$''(touch MADE)]'
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `test` commands this
+       session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

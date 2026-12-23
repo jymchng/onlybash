@@ -118,7 +118,7 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 			return commandMatches(spec, detail)
 		}
 		if d == ruleAllow {
-			return allowRuleCovers(spec, detail)
+			return allowRuleCovers(spec, detail, root)
 		}
 		segs := commandSegments(detail)
 		if len(segs) == 0 {

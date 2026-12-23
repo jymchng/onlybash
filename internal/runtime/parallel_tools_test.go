@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,7 +97,20 @@ func TestWritesAreBarriers(t *testing.T) {
 		toolTurn(bashCall("1", "cat a"), bashCall("2", "touch b"), bashCall("3", "cat c"), bashCall("4", "cat d")),
 		textTurn("done", model.Usage{}),
 	)
-	ex := &slowExecutor{delay: 60 * time.Millisecond}
+	// The two reads at the end wait for each other, however slow the machine.
+	var calls atomic.Int32
+	both := make(chan struct{})
+	ex := &slowExecutor{delay: 60 * time.Millisecond, started: func() {
+		switch calls.Add(1) {
+		case 3:
+			select {
+			case <-both:
+			case <-time.After(20 * time.Second): // they do not run together
+			}
+		case 4:
+			close(both)
+		}
+	}}
 	run.cfg.Executor = ex
 	if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
 		t.Fatal(err)
