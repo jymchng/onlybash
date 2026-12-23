@@ -873,6 +873,10 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		AutoCompactTokens: config.AutoCompactThreshold(),
 	})
 	if err != nil {
+		var failed *runtime.CompactError
+		if errors.As(err, &failed) {
+			failed.Usage.CostUSD = cost()
+		}
 		return nil, err
 	}
 	res.CostUSD = cost()
