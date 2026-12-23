@@ -77,6 +77,7 @@ func TestTerminalResize(t *testing.T) {
 	p.waitGone("██╔═══██╗") // the wide header: the new size is drawn
 	p.wholeWords()
 	p.resize(100, prose, ready)
+	p.wait("██╔═══██╗") // the wide header again: the narrow screen had all the texts too
 	if after := p.settled(); after != before {
 		p.fail("after 100, 60 and 100 columns the screen is not what it was:\n"+before, after)
 	}
