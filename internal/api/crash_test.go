@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -32,4 +33,14 @@ func TestPanicInARequestIsAnsweredAndLogged(t *testing.T) {
 	if strings.Contains(string(b)+w.Body.String(), "sk-fake") || !strings.Contains(string(b), "/v1/tasks/{task_id}") {
 		t.Fatalf("%s\n%s", w.Body, b)
 	}
+}
+
+func TestAbortedResponseStaysAborted(t *testing.T) {
+	defer func() {
+		if v := recover(); v != http.ErrAbortHandler {
+			t.Errorf("recovered %v", v)
+		}
+	}()
+	h := (&Server{}).recoverer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/", nil))
 }
