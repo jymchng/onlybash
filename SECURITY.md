@@ -40,6 +40,14 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
 
+### What holds in every run
+
+With `--bare`, with any `--setting-sources`, in subagents and in schedules, the
+managed permission rules, mode limits, sandbox and switches apply. Hooks do not
+run with `--bare`, managed ones included: a hook is a guardrail, not a limit, so
+put what must always hold in the managed `deny` rules. Every run goes through a
+server that applies them; the command line has no way to run a task without one.
+
 ### Settings that cannot be read
 
 What each reader of the settings does when a file has a syntax error or a wrong
