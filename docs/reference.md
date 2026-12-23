@@ -155,7 +155,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--plugin-dir DIR` | Load a plugin from this folder for this conversation, without installing it (repeatable) |
 | `--setting-sources LIST` | Comma-separated settings files whose permissions apply: `user`, `project`, `local` (managed settings always apply) |
 | `--permission-prompt-tool TOOL` | An MCP tool (`mcp__server__tool`) answers permission prompts instead of the user: it gets `{"tool_name", "input"}` and returns JSON `{"behavior": "allow"}` or `{"behavior": "deny", "message": …}` |
-| `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files, or web tools unless `--tools` names them |
+| `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
 | `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max) |

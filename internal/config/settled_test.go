@@ -97,19 +97,28 @@ func TestSettingsBeingSaved(t *testing.T) {
 		},
 	} {
 		for scope, path := range paths {
-			save(t, path, denyLs)
-			TaskPermissions(project, nil)
-			start(path)
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				time.Sleep(settlePause * 3 / 2)
+			// On a busy machine the save may come after the reader has given up:
+			// that is not what this is about, so it is done again.
+			for try := 1; ; try++ {
 				save(t, path, denyLs)
-			}()
-			if p, err := ReadTaskPermissions(project, nil); err != nil || len(p.Deny) != 1 {
-				t.Errorf("%s, %s: %+v %v", name, scope, p, err)
+				TaskPermissions(project, nil)
+				began := time.Now()
+				start(path)
+				saved := make(chan time.Duration)
+				go func() {
+					time.Sleep(settlePause * 3 / 2)
+					save(t, path, denyLs)
+					saved <- time.Since(began)
+				}()
+				p, err := ReadTaskPermissions(project, nil)
+				if late := <-saved > settlePause*(settleTries-2); late && try < 20 {
+					continue
+				}
+				if err != nil || len(p.Deny) != 1 {
+					t.Errorf("%s, %s: %+v %v", name, scope, p, err)
+				}
+				break
 			}
-			<-done
 			if err := os.Remove(path); err != nil {
 				t.Fatal(err)
 			}

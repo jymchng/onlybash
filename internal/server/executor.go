@@ -45,6 +45,8 @@ type Executor struct {
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
 	checked map[string]bool
+	// toldSwitches is what reportSwitches last said, by session.
+	toldSwitches map[string]string
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -54,6 +56,8 @@ func (s *Server) NewExecutor() *Executor {
 		inflight:   make(map[string]context.CancelFunc),
 		children:   make(map[string]context.CancelFunc),
 		engineOpts: runtime.Options{},
+
+		toldSwitches: map[string]string{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -242,6 +246,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	perms, err := taskPermissionSettings(task)
+	workdir := ""
+	if err == nil {
+		workdir, err = findProjectWorkdir(task)
+	}
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.notifySpawner(ctx, task, session, "failed", err.Error())
@@ -287,7 +295,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
-	workdir := projectWorkdir(task)
+	if depth == 0 { // a subagent's are its parent's
+		e.reportSwitches(ctx, task, session)
+	}
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
 	}
@@ -325,6 +335,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
 		slog.Warn(d.String(), "task_id", task.ID)
 	}
+	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -342,7 +353,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
 		CompactKeepTokens: config.CompactKeepTokens(),
-		NoWeb:             !config.WebToolsEnabled(),
+		NoWeb:             !on.WebTools,
 		MaxOutputTokens:   config.MaxOutputTokens(),
 		PromptCache:       promptCachePolicy(),
 		Prompt:            task.Input,
@@ -352,7 +363,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
-		Spawner:           e.spawnerFor(task, session),
+		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
@@ -460,8 +471,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 // spawnerFor gives a run spawn_session and session_status when the daemon
 // allows them (nil otherwise, so neither tool is offered).
-func (e *Executor) spawnerFor(task *core.Task, session *core.Session) runtime.SessionSpawner {
-	if !e.srv.spawnEnabled() || task.Metadata[agentDefinitionKey] != "" {
+func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.Switches) runtime.SessionSpawner {
+	if !e.srv.spawnEnabled(on) || task.Metadata[agentDefinitionKey] != "" {
 		// A spawned session runs with its own permissions, so it would be a
 		// way around an agent file's restrictions.
 		return nil
@@ -1190,17 +1201,14 @@ func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.Per
 // taskPermissionSettings reads the permission settings for the task's own
 // settings folder (see settingsDir; not the daemon's working directory), limited to the
 // sources in metadata setting_sources (--setting-sources). A run reads them
-// once, when it starts, so an edit applies from the next turn. --bare
-// ignores the settings files. An error means that rules are missing, and
-// then the run may not start.
+// once, when it starts, so an edit applies from the next turn. Managed
+// settings always apply; with --bare they are the only ones. An error means
+// that rules are missing, and then the run may not start.
 func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error) {
 	if task == nil {
 		task = &core.Task{}
 	}
-	if task.Metadata["bare"] == "true" {
-		return &config.PermissionSettings{}, nil
-	}
-	p, err := config.ReadTaskPermissions(settingsDir(task), settingSources(task))
+	p, err := config.ReadTaskPermissions(settingsDir(task), ruleSources(task))
 	if err != nil {
 		return nil, fmt.Errorf("nothing was run, because the permission rules of a settings file cannot be read: %w. "+
 			"Correct the file, then try again; `onlybash config check` in the project's folder shows what is wrong", err)
@@ -1208,14 +1216,44 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 	return p, nil
 }
 
+// ruleSources are the settings files whose permission rules apply to a task
+// besides the managed ones.
+func ruleSources(task *core.Task) []string {
+	if task.Metadata["bare"] == "true" {
+		return []string{"none"}
+	}
+	return settingSources(task)
+}
+
+// taskSwitches reads the switches for a task, from the settings files its
+// permission rules come from (see config.ReadSwitches).
+func taskSwitches(task *core.Task) (config.Switches, error) {
+	return config.ReadSwitches(settingsDir(task), ruleSources(task))
+}
+
+// reportSwitches says once in a session that the switches are off because a
+// settings file cannot be read.
+func (e *Executor) reportSwitches(ctx context.Context, task *core.Task, session *core.Session) {
+	problem := config.SwitchProblem()
+	e.mu.Lock()
+	news := problem != e.toldSwitches[session.ID]
+	if problem == "" {
+		delete(e.toldSwitches, session.ID)
+	} else {
+		e.toldSwitches[session.ID] = problem
+	}
+	e.mu.Unlock()
+	if problem != "" && news {
+		e.srv.Logger.Warn(problem, "task_id", task.ID)
+		e.recordEvent(ctx, task, session, core.Event{Type: "settings.switches_off", Data: map[string]any{"message": problem}})
+	}
+}
+
 // settingsWatch tells a run, once each time, that a settings file can no
 // longer be read: often it was the agent's own edit, and the next turn would
 // not start.
 func settingsWatch(task *core.Task) func() string {
-	if task.Metadata["bare"] == "true" {
-		return nil
-	}
-	dir, sources := settingsDir(task), settingSources(task)
+	dir, sources := settingsDir(task), ruleSources(task)
 	var mu sync.Mutex
 	last := ""
 	return func() string {
