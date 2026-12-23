@@ -27,6 +27,10 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* A settings file that cannot be read never counts as one without rules: no turn
+  starts until it is corrected, in bypass mode too. A project's committed file can
+  therefore stop turns in that project, but not loosen them. See "A settings file
+  that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The

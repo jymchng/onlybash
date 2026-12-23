@@ -1074,7 +1074,7 @@ const (
 	SourceLocal   = "local"
 )
 
-// TaskPermissions merges the permission settings that apply to a task in
+// taskPermissions merges the permission settings that apply to a task in
 // projectDir, from the given sources (all when empty): the user's settings,
 // the project's committed .onlybash/settings.json and its uncommitted
 // settings.local.json, then managed settings, which always apply.
@@ -1084,7 +1084,7 @@ const (
 // its deny and ask rules apply, its allow rules, defaultMode and
 // additionalDirectories do not. settings.local.json is the user's own and
 // applies in full, unless git tracks it (see readLayer).
-func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
+func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
 			return true
@@ -1114,13 +1114,6 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 		if p.DisableAutoMode != "" {
 			out.DisableAutoMode = p.DisableAutoMode
 		}
-	}
-	read := func(path string) *PermissionSettings {
-		s, err := readLayer(path)
-		if err != nil || s == nil {
-			return nil
-		}
-		return s.Permissions
 	}
 	if use(SourceUser) {
 		full(read(SettingsPath()))

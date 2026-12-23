@@ -65,6 +65,31 @@ unknown key is rejected with the file's name, so typos do not pass silently.
 `"$comment"` (a string or a list of strings) may appear at the top level, in
 a provider and in `permissions`: it is ignored.
 
+### A settings file that cannot be read
+
+A file with a syntax error, a value of the wrong type, an unknown key, no read
+permission, or a link that leads nowhere may hold `deny` rules nobody can see.
+So **no turn starts** while one of the files that apply to it is in that state,
+in any permission mode, bypass included, and nobody is asked. The error names
+the file and the reason. Correct the file, then send the message again:
+
+```sh
+onlybash config check     # in the project's folder: every file, and what is wrong with it
+```
+
+* `onlybash config` and `config check` work with a broken file, and a TUI that is
+  open stays open. A new `onlybash` or `onlybash -p` stops with the same reason.
+* A turn that is running keeps the rules it started with. If the agent breaks a
+  file, the result of that tool call says so (`settings_notice`), so that it can
+  correct it. Subagents do not start meanwhile.
+* A schedule's run is recorded as failed with the reason. A goal-max run pauses
+  (`settings_unreadable`) and can be resumed.
+* A missing file is fine. So is one that is just being saved: OnlyBash looks
+  again for a quarter of a second first.
+* `--bare` reads no permission rules from any settings file, so only a file that
+  may ask for the [command sandbox](#command-sandbox) stops it. With
+  `--setting-sources`, the files left out do not count, managed settings always do.
+
 ### What a committed file may set
 
 Anyone who can push to a repository can write its `.onlybash/settings.json`,
