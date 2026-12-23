@@ -344,6 +344,7 @@ func TestTaskPermissionsTrustAndSources(t *testing.T) {
 	write(filepath.Join(home, "settings.json"), `{"permissions":{"allow":["Read"]}}`)
 	write(filepath.Join(proj, ".onlybash", "settings.json"), `{"permissions":{"allow":["Bash(*)"],"deny":["WebFetch"],"defaultMode":"bypassPermissions","additionalDirectories":["/"]}}`)
 	write(filepath.Join(proj, ".onlybash", "settings.local.json"), `{"permissions":{"allow":["Edit"]}}`)
+	trustFolder(t, proj)
 	p := TaskPermissions(proj, nil)
 	if strings.Join(p.Allow, ",") != "Read,Edit" || strings.Join(p.Deny, ",") != "WebFetch" || p.DefaultMode != "" || len(p.AdditionalDirectories) != 0 {
 		t.Fatalf("committed project settings must only narrow: %+v", p)
