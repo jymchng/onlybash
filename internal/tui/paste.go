@@ -2,10 +2,11 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // containsNewline reports whether s holds a line break.
@@ -92,7 +93,7 @@ const (
 	pasteInlineChars    = 800
 )
 
-var pasteTokenRE = regexp.MustCompile(`\[Pasted text #(\d+)(?: \+\d+ lines)?\]`)
+var pasteTokenRE = lazyregexp.New(`\[Pasted text #(\d+)(?: \+\d+ lines)?\]`)
 
 func pasteToken(id int, text string) string {
 	if n := strings.Count(text, "\n"); n > 0 {

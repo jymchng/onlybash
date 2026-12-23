@@ -1072,7 +1072,7 @@ The `permissions` block is Claude Code's:
 * **Rules.** Deny wins over ask, ask over allow. A deny rule refuses in
   every mode, bypass included; an ask rule prompts in every mode but
   bypass; an allow rule runs without a prompt (plan mode still makes no
-  changes). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
+  changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
@@ -1108,6 +1108,46 @@ The `permissions` block is Claude Code's:
   keep pictures of a folder closed even then, deny it from the root or your home:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
+
+### Dangerous removals
+
+`rm` or `rmdir` on your home folder, the disk or the folder you work in is never
+approved in advance (PRD-075, after Claude Code). No allow rule, "don't ask
+again" answer, hook or sandbox setting approves one. A deny rule still refuses,
+and a `PermissionRequest` hook may.
+
+| Mode | Such a command |
+| --- | --- |
+| `manual`, `acceptEdits`, `auto`, `bypassPermissions` | asks you: `Yes, this once` or `No` |
+| `plan`, `dontAsk` | refused |
+| any, with nobody to ask: `-p`, `--bg`, a schedule, a background subagent | refused with the reason |
+
+With `-p --permission-prompt-tool` that tool answers, except in auto mode. API
+tasks with an approval queue put the request there.
+
+What counts:
+
+* `/` and every folder directly in it (`/usr`, `/tmp`), your home folder, the
+  working folder and the folders above it, on Windows `C:\` and `C:\Windows`;
+  `/*` after one of these too. For a folder from `--add-dir` only `DIR/*`.
+* A path that is one of these when a variable is empty: `rm -rf "$DIR"/*`,
+  `"$DIR/usr"`. Write `"${DIR:?}"/*`, which stops instead.
+* A path nobody can know beforehand: `rm -rf "$(cmd)"`, `D=$(pwd); rm -rf "$D"`,
+  `rm -rf logs/*/*`, `cd logs && rm -rf a/*`.
+* A mounted drive or a folder at its top: `/mnt/c`, `/Volumes/USB/build`,
+  `/media/you/disk`.
+
+Commands inside `( )`, `$( )`, `sh -c '…'`, `find -exec`, `xargs`, `sudo` and the
+like are read as well. `rm -rf node_modules`, `build/*` or `/tmp/x` are ordinary.
+**The check can miss a command**: a script file, `find -delete`, Python, a
+variable set elsewhere. It catches mistakes; the
+[command sandbox](#command-sandbox) is what confines.
+
+Two environment variables turn questions off. They count only in the environment
+`onlybash` is started in; the `env` block of a settings file cannot set them.
+`ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` runs these commands without a
+question in bypass mode, and only there (`--bg` sessions and schedules do not get
+it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
 
 ## Command sandbox
 
@@ -1197,7 +1237,7 @@ command asks again, and subagents and goal checks do not inherit it.
 * API tasks with an approval queue put the request there; `approval_policy:
   "never"` refuses. `--permission-prompt-tool` is not asked: it is not a person.
 * **Rules.** `"allow": ["BashUnsandboxed(git push *)"]` approves without asking,
-  in every mode but plan. It covers one simple command: anything with
+  in every mode but plan, except [dangerous removals](#dangerous-removals). It covers one simple command: anything with
   `; & | < > ( ) $`, a backquote, a backslash or a newline outside single quotes
   (a newline anywhere) asks instead. It counts in your own settings, managed
   settings and `--allowedTools`, not in a project's files. `Bash(…)` allow rules,

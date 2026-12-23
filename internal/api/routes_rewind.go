@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5/middleware"
-
 	"github.com/jymchng/onlybash/internal/snapshot"
 )
 
@@ -146,7 +144,7 @@ func respondRewindError(w http.ResponseWriter, r *http.Request, err error) {
 	code := ""
 	switch {
 	case errors.As(err, &conflict):
-		body := errorBody("rewind_conflict", err.Error(), middleware.GetReqID(r.Context()))
+		body := errorBody("rewind_conflict", err.Error())
 		e := body["error"].(map[string]any)
 		e["conflicts"], e["tree"] = conflict.Result.Conflicts, conflict.Result.Tree
 		writeJSON(w, http.StatusConflict, body)

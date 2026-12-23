@@ -568,6 +568,15 @@ or Claude Code's name (`default` is `manual`). Empty is the settings'
 | `dontAsk` | refused | refused unless read-only | refused |
 | `bypassPermissions` | run | run | run |
 
+An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
+about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
+rules allow, and refused in `plan` and `dontAsk` ([which commands](configuration.md#dangerous-removals)).
+The question has `action: "critical_removal"`, as has its approval in a task with
+a queue, and the options `Yes, this once` and `No, …`; only the exact first label
+approves. A task with metadata `unattended: "true"` (set by `--bg` and on background
+subagents) is refused instead; `skip_critical_rm: "true"` turns the question off in
+bypass mode.
+
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
@@ -729,8 +738,9 @@ the output limit; the call did not run". Whole calls in the same reply run.
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
-progress lines collapsed, sent at most every 250 ms and only when there is
-new output. Clients draw it under the running row; the result is unchanged.
+progress lines collapsed, sent at most every 250 ms and once more when the
+command ends if there is output not sent yet, before its `tool.end`. A command
+without new visible output sends none. Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the

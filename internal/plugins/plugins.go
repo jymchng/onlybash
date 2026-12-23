@@ -19,9 +19,10 @@ package plugins
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Limits on one plugin.
@@ -42,7 +43,7 @@ const (
 	InlineMarketplace = "inline"
 )
 
-var nameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+var nameRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 // ValidName reports whether s can name a plugin, a marketplace or a
 // component: it becomes a path element, a settings key and part of a tool

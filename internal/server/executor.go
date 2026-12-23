@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -106,9 +106,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 		defer func() {
 			e.mu.Lock()
 			delete(e.inflight, taskID)
+			// In the same step: whoever sees that the run is over can rely on
+			// the scheduler looking at it.
+			e.srv.schedules.taskEnded(task)
 			e.mu.Unlock()
 			cancel()
-			e.srv.schedules.taskEnded(task)
 		}()
 		// A turn the daemon started runs to its end first (PRD-065).
 		e.srv.turns.wait(runCtx, after)
@@ -1331,7 +1333,7 @@ func validSessionID(id string) bool {
 	return uuidRE.MatchString(id)
 }
 
-var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var uuidRE = lazyregexp.New(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // namesWebTool reports whether a --tools list names a web tool.
 func namesWebTool(spec string) bool {

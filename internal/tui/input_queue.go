@@ -10,7 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func (m *model) enqueue(text string) {
@@ -259,7 +259,7 @@ func (m *model) applyUserMessage(ev *core.Event) {
 	// A UserPromptSubmit hook refused them: the model never saw them.
 	if blocked, _ := ev.Data["blocked"].(bool); blocked {
 		reason, _ := ev.Data["reason"].(string)
-		m.history = append(m.history, m.errorLine("a hook blocked this message: "+hooks.Printable(reason)))
+		m.history = append(m.history, m.errorLine("a hook blocked this message: "+termtext.Printable(reason)))
 	}
 	m.queuePlaceholder()
 }

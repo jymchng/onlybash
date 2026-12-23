@@ -4,17 +4,17 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // pastedName is a name the TUI gives; nothing else is looked for, so no
 // other file can be read or deleted.
-var pastedName = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var pastedName = lazyregexp.New(`^[0-9a-f]{32}$`)
 
 // pastedImages moves the pictures of a prompt to the session's folder state.
 // lost counts those that are not there, as when the turn runs a second time

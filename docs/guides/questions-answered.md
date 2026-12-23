@@ -205,7 +205,7 @@ What limits it:
 - The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
 - The model never sees a host's URL or token.
 
-**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks.
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only [dangerous removals](../configuration.md#dangerous-removals) do).
 
 ## Can I use a machine I can only reach by SSH?
 

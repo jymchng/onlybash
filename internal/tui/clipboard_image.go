@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	goruntime "runtime"
 	"slices"
 	"strconv"
@@ -27,6 +26,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -309,7 +309,7 @@ func (m *model) applyClipboard(msg clipboardMsg) tea.Cmd {
 	return nil
 }
 
-var imageTokenRE = regexp.MustCompile(`\[Image #(\d+)\]`)
+var imageTokenRE = lazyregexp.New(`\[Image #(\d+)\]`)
 
 func imageToken(id int) string { return fmt.Sprintf("[Image #%d]", id) }
 

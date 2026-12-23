@@ -353,7 +353,8 @@ on the row and column it occupies.
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
 connected agents. shift+tab cycles Claude Code's permission modes: auto →
 `⏸ manual mode on · ? for shortcuts` → `⏵⏵ accept edits on` → `⏸ plan mode
-on` → `⏵⏵ bypass permissions on` (nothing asks; deny rules still refuse) →
+on` → `⏵⏵ bypass permissions on` (nothing asks, except
+[removing the home folder or the disk](configuration.md#dangerous-removals); deny rules still refuse) →
 auto. Bypass is left out of the cycle only when the settings set
 `permissions.disableBypassPermissionsMode: "disable"`;
 `--dangerously-skip-permissions` starts in it. `/permissions list` names the
@@ -366,7 +367,9 @@ also cycles the mode while a settings or Goals sheet is open.
 ``2. Yes, and don't ask again for `touch` commands this session``,
 `3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. Plan approval (`exit_plan_mode`) uses the same box, titled
+turn ends. A [dangerous removal](configuration.md#dangerous-removals) has the title
+`Dangerous removal`, says why it is asked and offers only `Yes, this once` and
+`No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
 `ctrl+c again to exit` for two seconds; a second ctrl+c in that time exits.
 As in Claude Code, if the idle prompt holds text, that first ctrl+c also
@@ -377,6 +380,18 @@ attached session (`onlybash attach`, or `-c`/`--resume` on a background session)
 ctrl+c detaches instead: the first shows `Press Ctrl-C again to detach (the
 session keeps running) · esc to interrupt`, the second returns to the shell and
 the turn keeps running in the daemon. Esc still stops it.
+
+A permission prompt or question never takes what you are typing. While the
+prompt line has text in it (typed, pasted or recalled), the prompt is shown
+above your draft without a selected row, and every key goes on into the draft.
+Its last line says how to answer: `Send, clear or stash your draft (ctrl+s) to
+answer`. Enter sends the draft as at any time, which queues it while a turn
+runs; Ctrl+C clears it without stopping the turn (↑ brings it back); Ctrl+S
+stashes it. Esc on a draft still stops the turn, which closes its prompt, and
+the draft stays. For the first 0.7 seconds that a prompt takes keys, only Esc
+counts, so a key already on its way answers nothing. Typed text that is no
+answer starts that pause again, and pasted text never picks a row. All of this
+holds for subagents' and goals' questions too.
 
 ## Colour
 
@@ -545,8 +560,8 @@ Measured in tmux with Claude Code 2.1.346:
   and removed when the result row is drawn. The Background dialog's shell page
   follows a running shell by offset instead of re-reading its whole log.
   `onlybash run --verbose` and `-p --verbose` (text output) append the new
-  lines to stderr as `  ⎿ line`: at most 8 per update, `…` where lines went
-  by in between. A progress bar is printed again every 5 s and at its end.
+  lines to stderr as `  ⎿ line`: at most 8 per update, `…` where lines were
+  left out. A progress bar is printed again every 5 s and at its end.
 * `/usage` shows `Prompt cache`: the share of this session's prompt tokens
   read from the provider's cache, with tokens read and written.
 * The footer gains `· esc to interrupt` while a turn runs.
@@ -637,7 +652,7 @@ them. Use `--fork-session` to continue in a copy instead.
 
 Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` above it. Press Ctrl+S with an empty composer to restore the draft. Stashing another draft replaces the first.
 
-A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main; answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
+A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main (with a draft in the prompt line it waits, like any prompt); answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
