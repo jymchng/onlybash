@@ -53,6 +53,22 @@ func TestUnsandboxedRuleMatchesOneCommand(t *testing.T) {
 	if got, _ := deny.decide(unsandboxedAction, "ls; rm x", "/p"); got != ruleDeny {
 		t.Error("deny must see every command")
 	}
+	for _, c := range []struct {
+		rule, tool, cmd string
+		want            ruleDecision
+	}{
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "cd x && git push o", ruleDeny},
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "echo 'a' | git push o; ls", ruleDeny},
+		{"BashUnsandboxed(git push *)", unsandboxedAction, "git status", ruleNone},
+		{"BashUnsandboxed(git push *)", "bash", "git push o", ruleNone},
+		{"BashUnsandboxed", unsandboxedAction, "a; b", ruleDeny},
+		{"BashUnsandboxed", "bash", "a", ruleNone},
+		{"BashUnsandboxed", "read", "a", ruleNone},
+	} {
+		if got, _ := (&PermissionRules{Deny: []string{c.rule}}).decide(c.tool, c.cmd, "/p"); got != c.want {
+			t.Errorf("deny %s, %s %q = %v, want %v", c.rule, c.tool, c.cmd, got, c.want)
+		}
+	}
 }
 
 // S61-9: the agent's words cannot imitate the prompt, and the command cannot

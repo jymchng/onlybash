@@ -869,10 +869,12 @@ func SetModelSelection(provider, model string) error {
 
 func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	raw := map[string]any{}
+	var before Settings
 	if data, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(data, &raw); err != nil {
 			return fmt.Errorf("settings %s: %w", path, err)
 		}
+		_ = decodeSettings(data, &before) // a key it does not know is reported below
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -897,6 +899,9 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 				return fmt.Errorf("%w (nothing written)", e)
 			}
 		}
+	}
+	if err := keepTrust(path, &before, &check); err != nil {
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -1084,10 +1089,11 @@ const (
 // settings.local.json, then managed settings, which always apply.
 //
 // A committed project file can come from anyone who can push to the
-// repository, and OnlyBash has no folder-trust prompt, so it only narrows:
+// repository, so it only narrows:
 // its deny and ask rules apply, its allow rules, defaultMode and
 // additionalDirectories do not. settings.local.json is the user's own and
-// applies in full, unless git tracks it (see readLayer).
+// applies in full, unless git tracks it or nobody trusted its folder (see
+// readLayer).
 func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
