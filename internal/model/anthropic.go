@@ -248,8 +248,8 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		Temperature: req.Temperature,
 		StopSeqs:    req.Stop,
 	}
-	if req.Effort != "" {
-		out.OutputConfig = map[string]any{"effort": req.Effort}
+	if e := TakenEffort(WireAnthropic, nil, modelName, req.Effort); e != "" {
+		out.OutputConfig = map[string]any{"effort": e}
 	}
 	// Breakpoints follow Claude Code: the system prompt and the tool block
 	// are stable for a conversation, and the newest messages move the

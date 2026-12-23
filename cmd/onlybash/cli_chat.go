@@ -90,7 +90,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
 		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
-		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation: model, provider and permissions (allow, deny, defaultMode, additionalDirectories)")
+		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation: model, provider, effortLevel, modelSettings and permissions (allow, deny, defaultMode, additionalDirectories)")
 		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional")
 		fs.Var(&worktree, "w", "short for --worktree")
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
@@ -225,6 +225,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		b, _ := json.Marshal(merged)
 		mcpConfig = string(b)
 	}
+	switch strings.ToLower(envvar.Get(envvar.EffortLevel)) {
+	case "", "auto", "unset", "low", "medium", "high", "xhigh", "max":
+	default:
+		return usageError(stderr, "%s must be low, medium, high, xhigh or max, or auto to send no level", envvar.EffortLevel)
+	}
 	switch effort {
 	case "", "low", "medium", "high", "xhigh", "max":
 	default:
@@ -288,11 +293,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	var flagSettings *config.Settings
 	if settingsArg != "" {
 		extra, err := config.ParseSettingsArg(settingsArg)
 		if err != nil {
 			return fail(stderr, err)
 		}
+		flagSettings = extra
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
@@ -678,6 +685,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	savedEffort, err := config.LoadEffort(flagSettings)
+	if err != nil {
+		return fail(stderr, err)
+	}
 	if name != "" || background {
 		originalID := sessionID
 		copyActive := background && activeTask != ""
@@ -715,6 +726,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		if background {
 			var taskID string
+			md := backgroundMetadata(ws)
+			if level := (tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).EffortLevel(); level != "" {
+				md["effort"] = level
+			}
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
 				// --bg --goal-max: the daemon drives the run (PRD-026).
@@ -723,7 +738,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(backgroundMetadata(ws), startSource)))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(md, startSource)))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -735,7 +750,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(backgroundMetadata(ws), startSource)}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}
@@ -803,6 +818,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		PluginDirs:           pluginDirs,
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
+		SavedEffort:          savedEffort,
 		DisableSlashCommands: noSlash,
 		MCPConfig:            mcpConfig,
 		Bare:                 bare,

@@ -128,7 +128,7 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
+| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -231,6 +231,8 @@ onlybash trust --revoke             # forget the answer
   "autoCompactTokens": 400000,        // context size that triggers it
   "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
+  "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
+  "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
@@ -459,12 +461,52 @@ and requests carry no reasoning:
 | Field | Meaning |
 | --- | --- |
 | `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
-| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). |
 | `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
 
 The built-in `deepseek` provider has the block above. Every other provider
 starts with none, `anthropic` included. Settings files merge the block field by
 field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+
+### Reasoning effort
+
+`/effort high` sets how much the model thinks and keeps it for the model in
+use, in your user settings. The level of a turn is the first of:
+
+1. `ONLYBASH_EFFORT_LEVEL` (`auto` or `unset`: no level is sent, whatever the
+   rest says);
+2. the level chosen with `/effort` in this session;
+3. `--effort`;
+4. the settings: the highest file that has a level for the model decides, in
+   the order at the top of this page, with `--settings` right below managed
+   settings. In one file, `modelSettings.MODEL.effortLevel` comes before
+   `effortLevel`;
+5. none: the provider's default.
+
+`/effort` and `/status` say the level and where it comes from.
+
+```json
+{"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
+```
+
+The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
+session: choose it with `/effort max`, `--effort max` or the variable. All
+spellings of one Claude model (with a date, `[1m]` or a provider's prefix) share
+an entry; other models are matched by their full name. As in Claude Code,
+`effortLevel` in your **user** settings is not used for Opus, Sonnet and
+Haiku 5.5, Fable 5.2 and newer: save a level for those with `/effort`.
+
+A level the model does not take falls to the nearest one below: `xhigh` runs as
+`high` on Opus 4.6. Older Claude models that take no level are sent none.
+
+New sessions, `-p`, `--bg` and `onlybash agents` follow this order; they read the
+settings of the folder they start in, once, at the start. What does not:
+
+* **schedules** and sessions an agent starts (`spawn_session`) run at their own
+  `--effort` or `effort`, else at the provider's default;
+* **subagents** run at the `effort` of their [definition](agents.md), else at the
+  provider's default. A message you send to one carries the variable's level,
+  or the one from `/effort` or `--effort`, never a saved one.
 
 The reasoning is stored with its reply in the session's `transcript.json` and
 goes only to the provider that wrote it. It counts as context (`/context`).
@@ -1543,6 +1585,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |

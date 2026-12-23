@@ -88,6 +88,7 @@ settings:
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
   editorMode
+  effortLevel
   enableAllProjectMcpServers
   enableHooks
   enabledMcpjsonServers[]
@@ -151,6 +152,12 @@ settings:
   modelPricing{}..peak.windows[]..days
   modelPricing{}..peak.windows[]..from
   modelPricing{}..peak.windows[]..to
+  modelSettings{}
+  modelSettings{}..$comment[]
+  modelSettings{}..$comment[].
+  modelSettings{}..autoCompactWindow
+  modelSettings{}..effortLevel
+  modelSettings{}..maxEffortLevel
   natsUrl
   notifySpawner
   permissions.$comment[]

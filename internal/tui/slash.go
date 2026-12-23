@@ -49,7 +49,7 @@ var slashCommands = []slashCommand{
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
 	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
 	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal (also /bg)", Aliases: []string{"/bg"}},
-	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto]"},
+	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto|status] [--session]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},
 	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
 	{Name: "/recap", Description: "Recap Where This Conversation Stands"},

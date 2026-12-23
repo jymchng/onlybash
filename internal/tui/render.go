@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -50,7 +51,7 @@ type Options struct {
 	Tools                         string   // --tools: "" all, "none", or the built-in tools to offer
 	PartialMessages               bool     // stream-json: also print text deltas (--include-partial-messages)
 	NoPersistence                 bool     // --no-session-persistence: the daemon deletes the session after the run
-	Effort                        string   // --effort: reasoning effort for each turn
+	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	DisableSlashCommands          bool     // --disable-slash-commands: no commands or skills
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
@@ -59,6 +60,10 @@ type Options struct {
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
+	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
+	// are the levels in the settings files.
+	EffortPicked bool
+	SavedEffort  *config.EffortSettings
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool

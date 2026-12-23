@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -47,6 +49,10 @@ func (s *Settings) Check() []error {
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
 	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)
+	oneOf("effortLevel", s.EffortLevel, false, savedEfforts...)
+	for _, name := range slices.Sorted(maps.Keys(s.ModelSettings)) {
+		oneOf("modelSettings."+name+".effortLevel", s.ModelSettings[name].EffortLevel, false, savedEfforts...)
+	}
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
 	}

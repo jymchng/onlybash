@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -146,6 +147,10 @@ type Settings struct {
 	// CompactKeepTokens keeps about this many tokens of the newest messages
 	// word for word when a conversation is compacted (default 0).
 	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
+	// EffortLevel is the reasoning effort of models with no level of their
+	// own in ModelSettings, which /effort writes: low, medium, high or xhigh.
+	EffortLevel   string                  `json:"effortLevel,omitempty"`
+	ModelSettings map[string]ModelSetting `json:"modelSettings,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
@@ -247,7 +252,8 @@ type Settings struct {
 	Ignored []string `json:"-"`
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
-	Dropped []Dropped `json:"-"`
+	Dropped []Dropped     `json:"-"`
+	efforts []effortLayer // what each file says about effort, lowest first
 	// unknown are the keys of this one file that nothing here knows.
 	unknown []unknownKey
 	// committed marks one file's settings as narrowed; why says why a file
@@ -557,6 +563,7 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
+		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
 	if chosen.providerFile != "" {
@@ -676,6 +683,13 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
 	str(&s.CompactMethod, o.CompactMethod)
+	str(&s.EffortLevel, o.EffortLevel)
+	for k, v := range o.ModelSettings {
+		if s.ModelSettings == nil {
+			s.ModelSettings = map[string]ModelSetting{}
+		}
+		s.ModelSettings[k] = v
+	}
 	if o.CompactKeepTokens != nil {
 		s.CompactKeepTokens = o.CompactKeepTokens
 	}
@@ -967,7 +981,9 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	raw := map[string]any{}
 	var before Settings
 	if data, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(data, &raw); err != nil {
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.UseNumber() // numbers go back as they were written
+		if err := dec.Decode(&raw); err != nil {
 			return fmt.Errorf("settings %s: %w", path, err)
 		}
 		_ = decodeSettings(data, &before) // a key it does not know is reported below
@@ -979,10 +995,14 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	}
 	edit(raw)
 
-	data, err := json.MarshalIndent(raw, "", "  ")
-	if err != nil {
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false) // a command keeps its && and >
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(raw); err != nil {
 		return err
 	}
+	data := out.Bytes()
 	var check Settings
 	if err := decodeSettings(data, &check); err != nil {
 		return fmt.Errorf("%s: %w (see `onlybash config help` for keys)", key, err)
@@ -1005,9 +1025,9 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	if path != SettingsPath() {
 		// A link in a project is the repository's: it does not say where
 		// this person's settings are written.
-		return disk.Replace(path, append(data, '\n'), 0o600)
+		return disk.Replace(path, data, 0o600)
 	}
-	if err := disk.Overwrite(path, append(data, '\n'), 0o600); err != nil {
+	if err := disk.Overwrite(path, data, 0o600); err != nil {
 		return err
 	}
 	_ = os.Chmod(path, 0o600) // it may hold keys

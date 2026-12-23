@@ -101,8 +101,8 @@ func taskMetadata(o Options) map[string]string {
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
-	if o.Effort != "" {
-		md["effort"] = o.Effort
+	if level := o.EffortLevel(); level != "" {
+		md["effort"] = level
 	}
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
