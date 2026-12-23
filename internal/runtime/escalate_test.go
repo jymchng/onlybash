@@ -3,10 +3,12 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
@@ -171,6 +173,68 @@ func TestEscalationDecisions(t *testing.T) {
 	}
 }
 
+// An agent file's disallowedTools become deny rules. BashUnsandboxed there
+// refuses only what would leave the sandbox, Bash both, and neither the
+// user's allow rule, bypass mode nor a person's yes gets past them.
+func TestAgentFileForbidsEscalation(t *testing.T) {
+	const other = "npm publish"
+	for _, c := range []struct {
+		disallowed      string
+		outside, inside bool // pushCmd is refused there
+		other           bool // and so is another command, outside
+	}{
+		{"BashUnsandboxed", true, false, true},
+		{"BashUnsandboxed(git push *)", true, false, false},
+		{"bash_unsandboxed(git push:*)", true, false, false},
+		{"BashUnsandboxed(npm *)", false, false, true},
+		{"Bash(git push *)", true, true, false},
+		{"WebSearch", false, false, false},
+	} {
+		def, err := agentdefs.Parse("---\nname: x\ndescription: d\ndisallowedTools: " + c.disallowed + "\n---\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []core.PermissionMode{core.PermBypass, core.PermAuto, core.PermManual, core.PermDontAsk} {
+			for _, allow := range [][]string{{"Bash", "BashUnsandboxed"}, {"Bash"}} {
+				asks := mode == core.PermAuto || mode == core.PermManual
+				approved := len(allow) == 2 || asks
+				tr, asked := escalateRun(t, "Yes, this once", func(cfg *runtime.Config) {
+					cfg.Execution.PermissionMode = mode
+					cfg.Rules = &runtime.PermissionRules{Allow: allow, Deny: def.DisallowedTools}
+				}, outside("c1", pushCmd), call("c2", "bash", map[string]any{"command": pushCmd}), outside("c3", other))
+				var want, got []string
+				if approved && !c.outside {
+					want = append(want, "outside "+pushCmd)
+				}
+				if !c.inside {
+					want = append(want, "inside "+pushCmd)
+				}
+				if approved && !c.other {
+					want = append(want, "outside "+other)
+				}
+				for _, r := range requests(tr) {
+					where := "inside "
+					if r.Unsandboxed {
+						where = "outside "
+					}
+					got = append(got, where+r.Command)
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s, %s, allow %v: ran %q, want %q", c.disallowed, mode, allow, got, want)
+				}
+				for _, q := range *asked {
+					if c.outside && strings.Contains(q.Question, pushCmd) || c.other && strings.Contains(q.Question, other) {
+						t.Errorf("%s, %s: asked about a denied command: %s", c.disallowed, mode, q.Question)
+					}
+				}
+				if ev := escalations(tr); len(ev) != 2 || (ev[0] == "refused by rule") != c.outside || (ev[1] == "refused by rule") != c.other {
+					t.Errorf("%s, %s, allow %v: events %v", c.disallowed, mode, allow, ev)
+				}
+			}
+		}
+	}
+}
+
 // No hook lets a command out, and one that rewrites it does not carry an
 // approval over.
 func TestHooksCannotApproveEscalation(t *testing.T) {
@@ -283,6 +347,47 @@ func TestEscalationSchema(t *testing.T) {
 }
 
 // S61-6, S61-7: the sandbox stands in for prompts only when asked to.
+func TestEscalationSchemaUnderBlanketDeny(t *testing.T) {
+	for rule, offered := range map[string]bool{
+		"BashUnsandboxed": false, "BashUnsandboxed(*)": false, "BashUnsandboxed()": false,
+		"BashUnsandboxed(git push *)": true, "Bash(git push *)": true, "bashunsandboxed": true, "WebSearch": true,
+	} {
+		tr, _ := escalateRun(t, "", func(c *runtime.Config) { c.Rules = &runtime.PermissionRules{Deny: []string{rule}} }, bashCall("c1", "ls"))
+		if got := strings.Contains(bashSchema(t, tr.script.requests[0]), `"unsandboxed"`); got != offered {
+			t.Errorf("deny %s: offered %v", rule, got)
+		}
+	}
+	// As an allow or ask rule it takes nothing away.
+	tr, _ := escalateRun(t, "", func(c *runtime.Config) {
+		c.Rules = &runtime.PermissionRules{Allow: []string{"BashUnsandboxed"}, Ask: []string{"BashUnsandboxed"}}
+	}, bashCall("c1", "ls"))
+	if !strings.Contains(bashSchema(t, tr.script.requests[0]), `"unsandboxed"`) {
+		t.Error("not offered under an allow rule")
+	}
+}
+
+// A refusal says where its rule is.
+func TestRefusalNamesTheSource(t *testing.T) {
+	rules := &runtime.PermissionRules{Deny: []string{"BashUnsandboxed", "Bash(rm *)", "Bash(mv *)"},
+		Source: map[string]string{"BashUnsandboxed": "the agent file /p/x.md", "Bash(rm *)": "/h/settings.json"}}
+	tr, _ := escalateRun(t, "", func(c *runtime.Config) { c.Rules = rules },
+		outside("c1", pushCmd), outside("c2", "rm x"), bashCall("c3", "rm x"), bashCall("c4", "mv x y"))
+	last := tr.script.requests[len(tr.script.requests)-1]
+	var all strings.Builder
+	for _, m := range last.Messages {
+		all.WriteString(m.Content + "\n")
+	}
+	got := strings.ReplaceAll(all.String(), `\"`, `"`)
+	for _, want := range []string{
+		`the rule "BashUnsandboxed" in the agent file /p/x.md denies it`, `the rule "Bash(rm *)" in /h/settings.json denies it`,
+		`denied by the rule "Bash(rm *)" in /h/settings.json.`, `denied by the rule "Bash(mv *)" in the settings.`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+}
+
 func TestSandboxAutoAllow(t *testing.T) {
 	for _, c := range []struct {
 		name     string
