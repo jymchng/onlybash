@@ -63,6 +63,7 @@ type Options struct {
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
+	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
