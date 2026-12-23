@@ -2381,9 +2381,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
-	case "model.reasoning_off", "snapshot.waiting":
+	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(m.opts, ev))
-	case "budget.unpriced", "storage.failed", "snapshot.failed":
+	case "budget.unpriced", "storage.failed":
 		// Wrapped: what to do about it stands at the end.
 		text := ansi.Wrap(strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev))), max(20, m.contentWidth()-2), "")
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")

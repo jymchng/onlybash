@@ -44,7 +44,9 @@ Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. See "File snapshots" in
+undo` brings back what the last restore replaced. When a restore stops half way
+(a full disk), the answer names the files that are back and those that are not;
+the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text

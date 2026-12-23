@@ -988,7 +988,16 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return disk.Explain(err)
 	}
-	return disk.Replace(path, append(data, '\n'), 0o600)
+	if path != SettingsPath() {
+		// A link in a project is the repository's: it does not say where
+		// this person's settings are written.
+		return disk.Replace(path, append(data, '\n'), 0o600)
+	}
+	if err := disk.Overwrite(path, append(data, '\n'), 0o600); err != nil {
+		return err
+	}
+	_ = os.Chmod(path, 0o600) // it may hold keys
+	return nil
 }
 
 // splitKey splits on dots, keeping the name after env. or headers. whole

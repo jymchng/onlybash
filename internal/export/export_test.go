@@ -240,6 +240,29 @@ func TestSave(t *testing.T) {
 	content("two")
 }
 
+// A replaced file stays the same file for its other names (card #224).
+func TestSaveKeepsHardLinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("internal/disk tests the ways of each system")
+	}
+	dir := t.TempDir()
+	path, other := filepath.Join(dir, "x.txt"), filepath.Join(dir, "other.txt")
+	if err := os.WriteFile(path, []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(path, other); err != nil {
+		t.Skip(err)
+	}
+	if _, err := Save(path, true, func(w io.Writer) error { _, err := io.WriteString(w, "two"); return err }); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(other)
+	fi, _ := os.Stat(path)
+	if l, _ := os.ReadDir(dir); string(b) != "two" || fi.Mode().Perm() != 0o600 || len(l) != 2 {
+		t.Errorf("the other name has %q, mode %v, %d files", b, fi.Mode(), len(l))
+	}
+}
+
 // 10,000 entries of 4 KB: what stays in memory half way is far less than one
 // copy of the 40 MB, on the server's side of this test as well.
 func TestMemoryStaysSmall(t *testing.T) {
