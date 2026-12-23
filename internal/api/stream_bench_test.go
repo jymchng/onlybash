@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: deliver 1,000 appended events to one SSE subscriber.
@@ -91,7 +92,7 @@ func BenchmarkStreamReconnect(b *testing.B) {
 }
 
 // TestPerformanceBudgetStreamLatency: an appended event reaches an SSE
-// subscriber within 200 ms (PRD-002 push; the old poll was 250 ms).
+// subscriber well within the old poll interval of 250 ms (PRD-002 push).
 func TestPerformanceBudgetStreamLatency(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
@@ -100,34 +101,33 @@ func TestPerformanceBudgetStreamLatency(t *testing.T) {
 	_ = mem.CreateTask(context.Background(), &core.Task{ID: "tsk_lat", State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1})
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
-	resp, err := http.Get(ts.URL + "/v1/tasks/tsk_lat/events/stream")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/v1/tasks/tsk_lat/events/stream", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	time.Sleep(50 * time.Millisecond)
-	got := make(chan time.Time, 1)
-	go func() {
-		sc := bufio.NewScanner(resp.Body)
+	sc := bufio.NewScanner(resp.Body)
+	n := 0
+	deliver := func() {
+		n++
+		if err := mem.AppendEvent(context.Background(), &core.Event{ID: fmt.Sprintf("e%d", n), TaskID: "tsk_lat", Type: "note", At: core.Now()}); err != nil {
+			t.Fatal(err)
+		}
 		for sc.Scan() {
 			if strings.HasPrefix(sc.Text(), "data: ") {
-				got <- time.Now()
 				return
 			}
 		}
-	}()
-	start := time.Now()
-	_ = mem.AppendEvent(context.Background(), &core.Event{ID: "e1", TaskID: "tsk_lat", Type: "note", At: core.Now()})
-	budget := 200 * time.Millisecond
-	if raceSlowdown > 1 {
-		budget = 400 * time.Millisecond // the race detector slows the handler
+		t.Fatalf("event %d not delivered: %v", n, sc.Err())
 	}
-	select {
-	case at := <-got:
-		if d := at.Sub(start); d > budget {
-			t.Errorf("event delivered after %v, budget %v", d, budget)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("event not delivered")
-	}
+	// A stream that polls has just looked when an event arrives, so each of
+	// the following events would take it the whole interval.
+	deliver()
+	steadytest.Within(t, "an event", ssePollInterval/3, deliver)
 }

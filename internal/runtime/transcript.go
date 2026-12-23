@@ -73,6 +73,13 @@ type Transcript struct {
 	saveErr        error
 	writtenVersion uint64     // guarded by saveQ: version last put on disk
 	writeMu        sync.Mutex // serialises writes for this transcript
+
+	// Other turns of the same conversation (transcript_shared.go), guarded
+	// by mu.
+	onDisk os.FileInfo     // the file as last read or written here
+	own    map[string]bool // tasks whose prompt was appended here
+	known  map[string]bool // tasks in the file when it was loaded
+	others []turnPart      // what other turns wrote since
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -93,6 +100,9 @@ func (t *Transcript) Load() error {
 	if t.path == "" {
 		return nil
 	}
+	defer lockTranscript(t.path)()
+	info, _ := os.Stat(t.path)
+	defer func() { t.loadedLocked(info) }()
 	data, err := os.ReadFile(t.path)
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)
@@ -135,6 +145,12 @@ func (t *Transcript) Append(e TranscriptEntry) {
 	defer t.mu.Unlock()
 	e = cloneEntry(e)
 	t.entries = append(t.entries, e)
+	if e.TaskID != "" {
+		if t.own == nil {
+			t.own = map[string]bool{}
+		}
+		t.own[e.TaskID] = true
+	}
 	enc := encodeEntry(e)
 	t.entryJSON = append(t.entryJSON, enc)
 	t.entryBytes += len(enc)
@@ -397,7 +413,22 @@ func (t *Transcript) writePayload(payload []byte) error {
 	t.mu.Lock()
 	path := t.path
 	t.mu.Unlock()
-	return writeTranscriptFile(path, payload)
+	if path == "" {
+		return nil
+	}
+	defer lockTranscript(path)()
+	payload, err := t.sharedPayload(path, payload)
+	if err != nil {
+		return err
+	}
+	if err := writeTranscriptFile(path, payload); err != nil {
+		return err
+	}
+	info, _ := os.Stat(path)
+	t.mu.Lock()
+	t.onDisk = info
+	t.mu.Unlock()
+	return nil
 }
 
 // transcriptWrites counts writeTranscriptFile calls. Tests use it to prove a
