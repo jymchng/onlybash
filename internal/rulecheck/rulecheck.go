@@ -1,0 +1,183 @@
+// Package rulecheck finds permission rules that can never match (card #135):
+// a deny rule for a misspelt tool looks like protection and gives none.
+//
+// It only reads rules; what they match is decided in internal/runtime. A
+// complaint about a rule that works would be worse than a missed one, so
+// whatever is not certain is passed over.
+package rulecheck
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// ruleNames are the names that permission rules match in any case, each
+// with the spelling to recommend. Names not here that match in any case are
+// other built-in tools.
+var ruleNames = map[string]string{
+	"bash": "Bash", "read": "Read", "edit": "Edit", "write": "Write",
+	"web_fetch": "WebFetch", "web_search": "WebSearch", "todo_write": "TodoWrite",
+	"task": "Task", "skill": "Skill", "transcript": "transcript", "auto_memory": "auto_memory",
+	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
+	"exit_plan_mode": "exit_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
+	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
+	"mcp": "mcp",
+}
+
+// exact are the names that match in this spelling only.
+var exact = []string{"WebFetch", "WebSearch", "TodoWrite", "BashUnsandboxed"}
+
+// checked are the tools whose calls are compared with the rules. A deny rule
+// without a pattern takes any other tool away; an ask rule or a pattern for
+// one does nothing.
+var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "auto_memory", "BashUnsandboxed"}
+
+// claudeNames are Claude Code's names for tools that OnlyBash calls
+// something else, in lower case.
+var claudeNames = map[string]string{
+	"agent": "Task", "multiedit": "Edit", "bashoutput": "shell_output", "taskoutput": "shell_output",
+	"killshell": "kill_shell", "killbash": "kill_shell", "taskstop": "kill_shell",
+	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode",
+}
+
+// claudeOnly are Claude Code's tools that OnlyBash lacks, in lower case. A
+// rule for one is right there and harmless here.
+var claudeOnly = []string{
+	"grep", "glob", "ls", "notebookedit", "notebookread", "slashcommand", "toolsearch", "lsp", "monitor",
+	"enterplanmode", "enterworktree", "exitworktree", "taskcreate", "taskget", "tasklist", "taskupdate",
+	"croncreate", "crondelete", "cronlist", "teamcreate", "teamdelete", "powershell",
+	"listmcpresources", "readmcpresource", "listmcpresourcestool", "readmcpresourcetool", "mcpsearch",
+	"structuredoutput", "schedulewakeup", "pushnotification", "remotetrigger", "sendusermessage", "sendfile",
+	"computer", "workflow", "artifact", "todoread", "brief", "config", "repl", "sleep",
+}
+
+// Check says why rule, from the deny or the ask list, can never match, and
+// the likely right spelling where there is one: "matches no tool, so it
+// refuses nothing. Did you mean Bash?". "" means that it can, or
+// that this is not certain. Allow rules are not judged: a dead one only
+// means another question.
+func Check(list, rule string) string {
+	effect := "it refuses nothing"
+	switch list {
+	case "deny":
+	case "ask":
+		effect = "it never asks"
+	default:
+		return ""
+	}
+	name, spec, hasSpec := strings.Cut(strings.TrimSpace(rule), "(")
+	if hasSpec {
+		spec = strings.TrimSuffix(spec, ")")
+	}
+	name = strings.TrimSpace(name)
+	lower := strings.ToLower(name)
+	if strings.HasPrefix(lower, "mcp__") {
+		return "" // its server may only not be connected
+	}
+	say := func(why, instead string) string {
+		s := why + ", so " + effect + "."
+		if instead != "" {
+			s += " Did you mean " + instead + "?"
+		}
+		return s
+	}
+
+	tool := ruleNames[lower]
+	if slices.Contains(exact, name) {
+		tool = name
+	}
+	if tool == "" {
+		if slices.Contains(claudeOnly, lower) {
+			return ""
+		}
+		likely, claude := likelyName(name)
+		if likely != "" && !slices.Contains(checked, likely) && (list == "ask" || hasSpec) {
+			if claude {
+				return ""
+			}
+			likely = "" // that would do nothing either
+		}
+		if spec = strings.TrimSpace(spec); likely != "" && spec != "" && spec != ":*" && len(spec) <= 80 {
+			likely += "(" + spec + ")"
+		}
+		return say("matches no tool", likely)
+	}
+	if tool == "Bash" || tool == "BashUnsandboxed" {
+		// Commands are compared without the spaces around them.
+		switch trimmed := strings.TrimSpace(spec); {
+		case spec == "": // every command
+		case trimmed == "" || trimmed == ":*":
+			return say("matches no command", tool)
+		case strings.TrimLeftFunc(spec, unicode.IsSpace) != spec:
+			return say("matches no command", tool+"("+trimmed+")")
+		}
+	}
+	return ""
+}
+
+// likelyName is the name that name was probably meant to be, or "". claude
+// says that it is right in Claude Code.
+func likelyName(name string) (likely string, claude bool) {
+	plain := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+				return -1
+			}
+			return unicode.ToLower(r)
+		}, s)
+	}
+	n := plain(name)
+	if to := claudeNames[n]; to != "" {
+		return to, true
+	}
+	limit := 1
+	if utf8.RuneCountInString(n) > 5 {
+		limit = 2
+	}
+	best := limit + 1
+	add := func(as, to string) {
+		switch d := distance(n, plain(as)); {
+		case d < best:
+			best, likely = d, to
+		case d == best && d <= limit && likely != to:
+			likely = "" // two are as near: name neither
+		}
+	}
+	for lower, to := range ruleNames {
+		if to != "mcp" && to != "finish" && to != "structured_output" { // not a person's to refuse
+			add(lower, to)
+		}
+	}
+	add("BashUnsandboxed", "BashUnsandboxed")
+	return likely, false
+}
+
+// distance is the number of letters to insert, delete, replace or swap with
+// the next to make b of a.
+func distance(a, b string) int {
+	x, y := []rune(a), []rune(b)
+	rows := make([][]int, len(x)+1)
+	for i := range rows {
+		rows[i] = make([]int, len(y)+1)
+		rows[i][0] = i
+	}
+	for j := range rows[0] {
+		rows[0][j] = j
+	}
+	for i := 1; i <= len(x); i++ {
+		for j := 1; j <= len(y); j++ {
+			cost := 1
+			if x[i-1] == y[j-1] {
+				cost = 0
+			}
+			d := min(rows[i-1][j]+1, rows[i][j-1]+1, rows[i-1][j-1]+cost)
+			if i > 1 && j > 1 && x[i-1] == y[j-2] && x[i-2] == y[j-1] {
+				d = min(d, rows[i-2][j-2]+1)
+			}
+			rows[i][j] = d
+		}
+	}
+	return rows[len(x)][len(y)]
+}

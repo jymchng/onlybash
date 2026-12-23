@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
 // defsHarness is a server with an empty home, a project folder and a parent
@@ -204,6 +206,96 @@ func TestDefinitionOnlyNarrows(t *testing.T) {
 	inheritRestrictions(meta, strict)
 	if meta[runtime.AgentToolsKey] == "" || meta["disallowed_tools"] != strict.Metadata["disallowed_tools"] {
 		t.Errorf("message turn: %v", meta)
+	}
+}
+
+// An agent file that forbids leaving the sandbox does so for the agent and
+// its own subagents, in bypass mode and against the user's allow rule, and
+// leaves commands inside alone. No file lets a command out.
+func TestDefinitionForbidsLeavingTheSandbox(t *testing.T) {
+	outside := filepath.ToSlash(t.TempDir())
+	touch := func(name string) model.FakeTurn {
+		c := bashOutside("touch '" + outside + "/" + name + "'")
+		c.ID = "c1"
+		return model.FakeTurn{ToolCalls: []model.ToolCall{c}}
+	}
+	done := model.FakeTurn{Text: "done"}
+	h := newDefsHarness(t,
+		touch("free"), done,
+		touch("kept"), bashTurn("touch inside"), done,
+		touch("grandchild"), done,
+		touch("asked"), done)
+	h.srv.sandboxProber = sandbox.NewProber(sandbox.HelperCommand())
+	const box = `"sandbox":{"mode":"workspace-write","filesystem":{"denyWrite":["OUT"]}}`
+	settings := func(allow string) {
+		h.settings(`{` + strings.Replace(box, "OUT", outside, 1) + `,"permissions":{"allow":[` + allow + `]}}`)
+	}
+	settings(`"BashUnsandboxed(touch *)"`)
+	st, err := config.SandboxSetting()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, err := ConfinedExecutor(context.Background(), st, sandbox.Policy{Workspace: h.project}, nil, h.home, h.srv.sandboxProber)
+	if err != nil {
+		if os.Getenv("ONLYBASH_TEST_REQUIRE_SANDBOX") == "1" {
+			t.Fatal(err)
+		}
+		t.Skip(err)
+	}
+	_ = ex.Close()
+
+	h.agent("free", "")
+	h.agent("kept", "disallowedTools: BashUnsandboxed(touch *)\n")
+	h.agent("wide", "tools: Bash, BashUnsandboxed\npermissionMode: bypassPermissions\n")
+	h.parent.Execution.PermissionMode = core.PermBypass
+	h.run(h.parent, "free")
+	kept, _, _ := h.run(h.parent, "kept")
+	h.run(kept, "wide")
+	settings("") // without the user's rule a file that names it grants nothing
+	h.run(h.parent, "wide")
+
+	files, _ := os.ReadDir(outside)
+	if len(files) != 1 || files[0].Name() != "free" {
+		t.Errorf("files outside: %v", files)
+	}
+	if _, err := os.Stat(filepath.Join(h.project, "inside")); err != nil {
+		t.Errorf("the command inside the sandbox: %v", err)
+	}
+	if n := len(h.fake.Requests()); n != 9 {
+		t.Errorf("%d requests, want 9", n)
+	}
+}
+
+// A refusal can say which file a rule is in, for the agent, its subagents
+// and later turns; the person's own rule of the same text comes first.
+func TestRuleSources(t *testing.T) {
+	h := newDefsHarness(t)
+	h.settings(`{"permissions":{"deny":["Bash(rm *)","bash(mv *)"]}}`)
+	h.parent.Metadata["disallowed_tools"] = "Write\nbash(cp *)"
+	h.agent("one", "disallowedTools: Bash(git push *), Bash(mv *), Bash(cp *), BashUnsandboxed\n")
+	h.agent("two", "disallowedTools: WebSearch, BashUnsandboxed\n")
+	one, _, _ := h.run(h.parent, "one")
+	two, _, _ := h.run(one, "two")
+	settings := filepath.Join(h.home, "settings.json")
+	const flag = "this conversation's own rules (--disallowedTools or --settings)"
+	file := func(name string) string {
+		return "the agent file " + filepath.Join(h.project, ".claude", "agents", name+".md")
+	}
+	want := map[string]string{"Bash(rm *)": settings, "bash(mv *)": settings, "Write": flag, "bash(cp *)": flag,
+		"bash(git push *)": file("one"), "BashUnsandboxed": file("one"), "web_search": file("two")}
+	rules := taskPermissionRules(two)
+	if !maps.Equal(rules.Source, want) {
+		t.Errorf("sources %q\nwant %q", rules.Source, want)
+	}
+	for _, r := range rules.Deny {
+		if rules.Source[r] == "" {
+			t.Errorf("%s has no source", r)
+		}
+	}
+	meta := map[string]string{}
+	inheritRestrictions(meta, two)
+	if got := taskPermissionRules(&core.Task{Metadata: meta}); got.Source["web_search"] != file("two") {
+		t.Errorf("a later turn: %q", got.Source)
 	}
 }
 
