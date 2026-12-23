@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Agent hub (← N agents)
@@ -1046,9 +1047,9 @@ func filepathBase(p string) string {
 func hubDisplayName(h hubSession) string {
 	switch {
 	case h.Title != "":
-		return h.Title
+		return termtext.Printable(h.Title)
 	case h.Name != "":
-		return h.Name
+		return termtext.Printable(h.Name)
 	case h.Current:
 		return "current session"
 	}

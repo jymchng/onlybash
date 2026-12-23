@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Plain is true when output must be free of ANSI styling.
@@ -222,6 +223,7 @@ func RenderHeader(o Options, width int) string {
 		ws, _ = os.Getwd()
 	}
 
+	ws, meta = termtext.Printable(ws), termtext.Printable(meta)
 	rows := []string{product, meta, ws}
 	// Wide enough: the full banner, the tagline, then the facts beneath.
 	if width <= 0 || width >= bannerWidth+2 {

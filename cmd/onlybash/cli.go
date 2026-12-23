@@ -12,7 +12,7 @@ import (
 // runCLI is the CLI dispatcher. It returns a process exit code:
 // 0 success, 1 runtime error, 2 usage error.
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	if opensTUI(args) && isTerminal(os.Stdin) && isTerminal(os.Stderr) && stdout == io.Writer(os.Stdout) && isTerminal(os.Stdout) {
+	if opensTUI(args) && isTerminal(os.Stdin) && isTerminal(os.Stderr) && isStdout(stdout) && isTerminal(os.Stdout) {
 		askOnceAboutFolder(os.Stdin, stderr)
 	}
 	// Only explicit management commands enter the command dispatcher.
