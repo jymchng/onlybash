@@ -46,34 +46,42 @@ func TestSpendingIsRecorded(t *testing.T) {
 	if err := srv.Store.UpdateTask(ctx, task, task.Version); err != nil {
 		t.Fatal(err)
 	}
-	// counted compares the sums with the requests the provider answered.
+	// counted compares the sums with the requests the provider answered. A
+	// request is known a moment before its reply is recorded.
 	counted := func(atLeast int) (requests int) {
 		t.Helper()
-		rows, err := srv.Store.ListSpending(ctx, time.Now().AddDate(0, 0, -1).Format(time.DateOnly))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var sum core.Spending
-		for _, r := range rows {
-			if r.Project != project || r.Model != "fake-1" {
-				t.Errorf("row %+v", r)
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+			requests = len(fake.Requests())
+			rows, err := srv.Store.ListSpending(ctx, time.Now().AddDate(0, 0, -1).Format(time.DateOnly))
+			if err != nil {
+				t.Fatal(err)
 			}
-			sum.Add(r)
+			var sum core.Spending
+			for _, r := range rows {
+				if r.Project != project || r.Model != "fake-1" {
+					t.Errorf("row %+v", r)
+				}
+				sum.Add(r)
+			}
+			want := core.Spending{InputTokens: int64(requests) * 1_000_000, CostUSD: float64(requests) * 2}
+			if requests >= atLeast && sum == want {
+				return requests
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d requests, counted %+v", requests, sum)
+			}
 		}
-		requests = len(fake.Requests())
-		if want := (core.Spending{InputTokens: int64(requests) * 1_000_000, CostUSD: float64(requests) * 2}); requests < atLeast || sum != want {
-			t.Fatalf("%d requests, counted %+v", requests, sum)
-		}
-		return requests
 	}
 	if err := exec.Run(ctx, task.ID); err != nil {
 		t.Fatal(err)
 	}
 	sid := waitTask(t, srv, task.ID).SessionID
-	n := counted(3) // the run's two and the subagent's
-	if tasks, err := srv.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: task.ID}); err != nil || len(tasks) != 1 {
+	tasks, err := srv.Store.ListTasks(ctx, store.TaskFilter{ParentTaskID: task.ID})
+	if err != nil || len(tasks) != 1 {
 		t.Fatalf("subagents: %v %v", tasks, err)
 	}
+	waitTask(t, srv, tasks[0].ID)
+	n := counted(3) // the run's two and the subagent's
 	if _, err := exec.CheckGoal(ctx, sid, "it works"); err != nil {
 		t.Fatal(err)
 	}

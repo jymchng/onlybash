@@ -63,7 +63,8 @@ of 0 is taken as unknown, and failed, cancelled and deleted runs are missing.
 
 **HTTP.** `GET /v1/spending?days=7`. **Screen.** `/usage` shows it below the session's figures: `d` today,
 `w` 7 days (the default), `m` 30 days, `r` reload, with a line for loading, for nothing spent, and for an
-error. `onlybash usage` prints the same.
+error. `onlybash usage` prints the same. The command and the route are the two new lines in the CLI and
+route inventories (PRD-036).
 
 ## Privacy
 
