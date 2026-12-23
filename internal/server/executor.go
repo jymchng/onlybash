@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -1167,6 +1168,23 @@ func waitForAnswers(ctx context.Context, st store.Store, id string) (map[string]
 	}
 }
 
+// permissionRules are the settings' rules p, each deny rule with its file.
+func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
+	if len(p.Allow)+len(p.Ask)+len(p.Deny) == 0 {
+		return nil
+	}
+	rules := &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
+	if len(p.Deny) > 0 {
+		rules.Source = map[string]string{}
+		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task)) {
+			if r.List == "deny" && rules.Source[r.Rule] == "" {
+				rules.Source[r.Rule] = r.Path
+			}
+		}
+	}
+	return rules
+}
+
 // taskPermissionSettings reads the permission settings for the task's own
 // settings folder (see settingsDir; not the daemon's working directory), limited to the
 // sources in metadata setting_sources (--setting-sources). A run reads them
@@ -1248,10 +1266,7 @@ func settingsWatch(task *core.Task) func() string {
 // and --disallowedTools, sent as the metadata allowed_tools and
 // disallowed_tools, one rule per line) to the settings' rules p.
 func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime.PermissionRules {
-	var rules *runtime.PermissionRules
-	if len(p.Allow)+len(p.Ask)+len(p.Deny) > 0 {
-		rules = &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
-	}
+	rules := permissionRules(task, p)
 	lines := func(key string) []string {
 		var out []string
 		for _, l := range strings.Split(task.Metadata[key], "\n") {
@@ -1273,6 +1288,23 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 	}
 	merged.Allow = append(merged.Allow, allow...)
 	merged.Deny = append(merged.Deny, deny...)
+	merged.Source = map[string]string{}
+	if rules != nil {
+		maps.Copy(merged.Source, rules.Source)
+	}
+	source := func(rule, where string) {
+		if merged.Source[rule] == "" {
+			merged.Source[rule] = where
+		}
+	}
+	for _, l := range lines(disallowedFromKey) {
+		if path, rule, ok := strings.Cut(l, "\t"); ok {
+			source(rule, "the agent file "+path)
+		}
+	}
+	for _, rule := range deny {
+		source(rule, "this conversation's own rules (--disallowedTools or --settings)")
+	}
 	return merged
 }
 
