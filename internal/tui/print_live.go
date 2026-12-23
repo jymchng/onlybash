@@ -15,6 +15,9 @@ import (
 // progress bar) is printed again; its last state is always printed.
 const liveRedrawEvery = 5 * time.Second
 
+// liveTailMax is the most lines one tool.output event carries.
+const liveTailMax = 8
+
 // LiveOutput prints the new output lines of running commands for the text
 // output of `run --verbose` and `-p --verbose` (PRD-048). Each tool.output
 // event carries only the newest lines, so a line is printed when it was not
@@ -66,6 +69,9 @@ func (l *LiveOutput) See(ev *core.Event) {
 		if c == nil {
 			c = &liveCall{}
 			l.calls[id] = c
+			if len(tail) >= liveTailMax && total > float64(len(text)+2) {
+				fmt.Fprintln(l.w, "  ⎿ …") // printed more than the event carries
+			}
 		}
 		seen := tailOverlap(c.tail, tail)
 		switch {

@@ -6,13 +6,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -134,13 +134,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = st.StatusLine.Command
 		}
-	}
-	if st, err := config.LoadSettings(); err == nil && st.Permissions != nil {
-		// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
-		if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
-			defPerm = string(m)
+		if st.Permissions != nil {
+			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
+			if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
+				defPerm = string(m)
+			}
+			noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 		}
-		noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 	}
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
 	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
@@ -797,6 +797,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,
+		Err:         stderr,
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
@@ -985,7 +986,7 @@ func (l *dirList) Set(v string) error {
 }
 
 // uuidPattern is a UUID in its canonical text form (--session-id).
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var uuidPattern = lazyregexp.New(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // optionalString is a flag whose empty value differs from leaving it out.
 type optionalString struct {

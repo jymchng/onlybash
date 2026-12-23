@@ -314,7 +314,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		cfg.Shells.OpenInbox(cfg.Session.ID, taskID)
 	}
 	finalize := func(err error) (*Result, error) {
-		if serr := tr.Save(); serr != nil && err == nil {
+		if serr := tr.saveIfChanged(); serr != nil && err == nil {
 			err = fmt.Errorf("runtime: save transcript: %w", serr)
 		}
 		if cfg.Shells != nil && cfg.Session != nil {
