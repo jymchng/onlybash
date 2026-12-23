@@ -413,7 +413,7 @@ func (t *turnGates) try(ctx context.Context, sessionID string) time.Duration {
 	if t.srv.executor.onChange != nil {
 		t.srv.executor.onChange(api.Notification{Type: "task.changed", TaskID: task.ID, SessionID: sessionID, AgentID: task.AgentID, State: string(task.State)})
 	}
-	if err := t.srv.executor.Run(ctx, task.ID); err != nil {
+	if err := t.srv.executor.start(ctx, task); err != nil {
 		slog.Warn("wake: start the task", "task_id", task.ID, "err", err)
 		t.ended(sessionID, task.ID)
 	}

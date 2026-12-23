@@ -17,7 +17,7 @@ import (
 // with the spelling to recommend. Names not here that match in any case are
 // other built-in tools.
 var ruleNames = map[string]string{
-	"bash": "Bash", "read": "Read", "edit": "Edit", "write": "Write",
+	"bash": "Bash", "read": "Read", "view_image": "view_image", "edit": "Edit", "write": "Write",
 	"web_fetch": "WebFetch", "web_search": "WebSearch", "todo_write": "TodoWrite",
 	"task": "Task", "skill": "Skill", "transcript": "transcript", "auto_memory": "auto_memory",
 	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
@@ -32,7 +32,7 @@ var exact = []string{"WebFetch", "WebSearch", "TodoWrite", "BashUnsandboxed"}
 // checked are the tools whose calls are compared with the rules. A deny rule
 // without a pattern takes any other tool away; an ask rule or a pattern for
 // one does nothing.
-var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "auto_memory", "BashUnsandboxed"}
+var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "view_image", "auto_memory", "BashUnsandboxed"}
 
 // claudeNames are Claude Code's names for tools that OnlyBash calls
 // something else, in lower case.

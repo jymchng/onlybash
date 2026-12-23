@@ -36,7 +36,7 @@ func TurnSummary(acts []toolAct) string {
 			failed++
 		}
 		switch strings.ToLower(a.Name) {
-		case "read", "read_file", "view", "cat":
+		case "read", "read_file", "view", "view_image", "cat":
 			read++
 		case "write", "write_file":
 			wrote++

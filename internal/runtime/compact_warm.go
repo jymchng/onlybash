@@ -117,7 +117,7 @@ func (o CompactOptions) keepTokens() int {
 func keepFrom(entries []TranscriptEntry, tokens int) int {
 	from, size := len(entries), 0
 	for from > 0 {
-		size += len(encodeEntry(entries[from-1])) + len(transcriptComma)
+		size += len(encodeEntry(entries[from-1])) + len(transcriptComma) + imageBytes(entries[from-1:from])
 		if EstimateTokens(size) > tokens {
 			break
 		}

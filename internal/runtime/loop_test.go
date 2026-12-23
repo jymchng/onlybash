@@ -1408,6 +1408,7 @@ func TestRunAwaitsBackgroundAgents(t *testing.T) {
 
 // read, write and edit are not offered to the model (the owner removed them
 // from its toolset); the engine option brings them back, so their code stays.
+// read shows images too, so view_image (PRD-073) is there only without it.
 func TestFileToolsHiddenFromModel(t *testing.T) {
 	t.Parallel()
 	for _, on := range []bool{false, true} {
@@ -1424,7 +1425,7 @@ func TestFileToolsHiddenFromModel(t *testing.T) {
 				t.Fatalf("%s's description still mentions read/edit: %s", s.Name, s.Description)
 			}
 		}
-		if names["read"] != on || names["edit"] != on || names["write"] != on || !names["bash"] {
+		if names["read"] != on || names["view_image"] == on || names["edit"] != on || names["write"] != on || !names["bash"] {
 			t.Fatalf("FileTools=%v: tools %v", on, names)
 		}
 		if !on && (strings.Contains(req.System, "read over cat") || strings.Contains(req.System, "edit over sed") || strings.Contains(req.System, "Use write")) {

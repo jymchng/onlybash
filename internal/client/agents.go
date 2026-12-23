@@ -347,6 +347,25 @@ func (c *Client) AnswerQuestions(ctx context.Context, id string, answers map[str
 	}, nil)
 }
 
+// HoldQuestion lifts the time limit of a question that has one.
+func (c *Client) HoldQuestion(ctx context.Context, id string) error {
+	return c.do(ctx, "POST", "/v1/approvals/"+id+"/hold", map[string]any{}, nil)
+}
+
+// AutoBlocks lists what auto mode blocked in a session, newest first.
+func (c *Client) AutoBlocks(ctx context.Context, sessionID string) ([]core.AutoBlock, error) {
+	var out struct {
+		Blocks []core.AutoBlock `json:"blocks"`
+	}
+	err := c.do(ctx, "GET", "/v1/sessions/"+sessionID+"/blocks", nil, &out)
+	return out.Blocks, err
+}
+
+// ApproveBlock lets a blocked action run once, or for the session.
+func (c *Client) ApproveBlock(ctx context.Context, sessionID, blockID string, always bool) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/blocks/"+blockID+"/approve", map[string]any{"always": always}, nil)
+}
+
 // ListApprovals lists approvals, optionally filtered by task or state.
 func (c *Client) ListApprovals(ctx context.Context, taskID, state string) ([]*core.Approval, error) {
 	var out struct {
@@ -503,6 +522,20 @@ func (c *Client) TranscriptWindow(ctx context.Context, id string, offset, limit 
 // PutTranscript replaces the transcript.
 func (c *Client) PutTranscript(ctx context.Context, id string, t map[string]any) error {
 	return c.do(ctx, "PUT", "/v1/sessions/"+id+"/transcript", t, nil)
+}
+
+// CopyTranscript gives session to the entries of session from, with the
+// images they show.
+func (c *Client) CopyTranscript(ctx context.Context, from, to string, entries []map[string]any) error {
+	body := map[string]any{"entries": entries}
+	for _, e := range entries {
+		// Named only when needed: an older server does not know the field.
+		if e["images"] != nil {
+			body["images_from"] = from
+			break
+		}
+	}
+	return c.PutTranscript(ctx, to, body)
 }
 
 // Checkpoints lists infrastructure checkpoints for a session.
