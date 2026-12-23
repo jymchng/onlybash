@@ -393,6 +393,28 @@ fallback, no box drawing).
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 
+## Vim keys
+
+`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default),
+as in Claude Code. Your draft stays. The prompt starts in INSERT mode, shown as `-- INSERT --` in the footer, and
+works as always; `Esc` goes to NORMAL mode, and `Esc` there interrupts a running turn. Enter sends in every mode.
+
+| NORMAL mode | Keys |
+| --- | --- |
+| Insert | `i` `I` `a` `A` `o` `O` |
+| Move | `h` `j` `k` `l` `Space` `w` `W` `e` `E` `b` `B` `0` `^` `$` `gg` `G` `f` `F` `t` `T` `;` `,` `%`, the arrow keys |
+| Change | `x` `r` `~` `s` `S` `D` `C` `J` `>>` `<<`; `d`, `c` or `y` with a motion, a text object or doubled; `Y` `p` `P` |
+| Text objects | `i` or `a` with `w` `W` `"` `'` `(` `[` `{` |
+| Again, back | `.` repeats the last change, `u` undoes; a number before a command repeats it |
+| Select | `v` characters, `V` lines; then motions, text objects, `o`, and `d` `x` `y` `c` `s` `p` `P` `r` `~` `u` `U` `>` `<` `J` |
+
+At the first or last line `k` and `j` go through your earlier prompts. `/` searches them, as `ctrl+r` does; to open the
+command menu press `Esc`, `i`, `/`. `?` shows the shortcuts. A `[Pasted text #1]` placeholder counts as one character.
+Keys with Ctrl and `keybindings.json` work as before; vim keys cannot be rebound there. To leave INSERT mode with two
+keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the free-text row of a question the first
+`Esc` goes to NORMAL mode and the next one cancels. The status line command gets `vim.mode`;
+`statusLine.hideVimModeIndicator` hides the footer's text.
+
 ## Searching the transcript
 
 `ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall.

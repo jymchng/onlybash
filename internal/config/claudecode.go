@@ -37,7 +37,7 @@ func init() {
 	disableAutoMode disableBrowserExternalNavigation disableBundledSkills disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
-	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows editorMode effortLevel
+	disableSkillShellExecution disableWindowsBashCommandSplit disableWorkflows effortLevel
 	emojiCompletionEnabled enableArtifact enableWorkflows enforceAnthropicSignIn
 	enforceAvailableModels externalEditorContext fallbackModel fastMode
 	fastModePerSessionOptIn feedbackDrafts feedbackSurveyRate fileSuggestion
@@ -56,7 +56,7 @@ func init() {
 	strictKnownMarketplaces strictPluginOnlyCustomization subagentPromptCacheTtl switchModelsOnFlag
 	syncClaudeAiPlugins syncClaudeAiSkills syntaxHighlightingDisabled taskOutputMaxChars teammateDefaultModel
 	teammateMode terminalProgressBarEnabled terminalTitleFromRename timeFormat timeZone tui ultracode
-	useAutoModeDuringPlan verbose viewMode vimInsertModeRemaps voice voiceEnabled wheelScrollAccelerationEnabled
+	useAutoModeDuringPlan verbose viewMode voice voiceEnabled wheelScrollAccelerationEnabled
 	workflowKeywordTriggerEnabled workflowSizeGuideline worktree wslInheritsWindowsSettings`) {
 		claudeCodeOnlyKeys[k] = true
 	}

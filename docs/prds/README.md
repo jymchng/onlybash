@@ -397,3 +397,4 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
 | 073 images the model can see | — | ⏳ | — | — | — | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |
+| [079](079-vim-keys-in-the-prompt.md) vim keys in the prompt | — | 🔍 | card #213 | named in the PRD | ✅ | — |

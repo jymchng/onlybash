@@ -147,6 +147,12 @@ type Settings struct {
 	// StatusLine runs a command whose first output line shows under the
 	// TUI's footer, as Claude Code's statusLine does (/statusline).
 	StatusLine *StatusLine `json:"statusLine,omitempty"`
+	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
+	// normal (default) or vim (/config, PRD-079).
+	EditorMode string `json:"editorMode,omitempty"`
+	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
+	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
+	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -485,6 +491,7 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
 			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.VimInsertModeRemaps = nil // a repository cannot remap keys
 			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
@@ -521,6 +528,13 @@ func (s *Settings) merge(o *Settings) {
 	}
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
+	str(&s.EditorMode, o.EditorMode)
+	for keys, to := range o.VimInsertModeRemaps {
+		if s.VimInsertModeRemaps == nil {
+			s.VimInsertModeRemaps = map[string]string{}
+		}
+		s.VimInsertModeRemaps[keys] = to
+	}
 	str(&s.Model, o.Model)
 	str(&s.Mode, o.Mode)
 	str(&s.Server, o.Server)
@@ -1218,6 +1232,9 @@ type StatusLine struct {
 	Type    string `json:"type,omitempty"`
 	Command string `json:"command"`
 	Padding int    `json:"padding,omitempty"`
+	// HideVimModeIndicator leaves "-- INSERT --" out of the footer, for a
+	// command that shows vim.mode itself.
+	HideVimModeIndicator bool `json:"hideVimModeIndicator,omitempty"`
 }
 
 // RemoteHost is one entry of settings "remoteHosts" (PRD-011): another
