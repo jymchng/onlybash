@@ -22,6 +22,10 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	if hasCommand(m.skillCmds, name) { // before the builtins and their aliases
 		return m.runSkill(name, args)
 	}
+	if err := m.takesPictures(name, args); err != nil {
+		m.history = append(m.history, m.errorLine(err.Error()))
+		return nil
+	}
 	switch name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}

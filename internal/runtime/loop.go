@@ -304,7 +304,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)

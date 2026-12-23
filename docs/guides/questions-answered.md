@@ -139,7 +139,9 @@ There is no `read`, `write` or `edit` tool: they were taken out of the model's t
 
 ## How do I show the agent a picture?
 
-Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included.
+Copy it and press `Ctrl+V` in the prompt (`Alt+V` on Windows and WSL if the terminal keeps `Ctrl+V`): `[Image #1]` appears at the cursor, and the picture goes with the prompt when you press Enter. Backspace right after the token takes the picture out again. If the model is known not to see pictures (its provider's model list says so, or it refused one since the daemon started), nothing is sent and OnlyBash says so; choose another with `/model`, bring the prompt back with `↑` and send it again. On Linux this needs `wl-clipboard` or `xclip`; over SSH the clipboard is on the other computer, so copy the file over and paste its path.
+
+Or put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included.
 
 A picture elsewhere, such as a screenshot on the desktop, opens when you write its full path in the prompt, or drop the file on the terminal: `what is wrong in ~/Desktop/shot.png?`. That holds for:
 
@@ -149,7 +151,7 @@ A picture elsewhere, such as a screenshot on the desktop, opens when you write i
 
 Deny rules and the sandbox still apply. In every other case (`onlybash -p`, `onlybash run`, the prompt given on the command line when you start OnlyBash, a message sent into a turn that is running), start with `--add-dir DIR`, add the folder to `permissions.additionalDirectories`, or have the file copied into the project.
 
-A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that cannot, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
+A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that turns out not to, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
 
 ### What does ctrl+x ctrl+s do while a tool is running?
 

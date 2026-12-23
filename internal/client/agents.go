@@ -637,6 +637,9 @@ type ProviderModels struct {
 	Models       []string `json:"models"`
 	Source       string   `json:"source,omitempty"`
 	Error        string   `json:"error,omitempty"`
+	// NoVision are the models known to take no images: the provider's list
+	// says so, or one refused an image since the daemon started.
+	NoVision []string `json:"no_vision,omitempty"`
 }
 
 // ListModels returns the server's model catalog.

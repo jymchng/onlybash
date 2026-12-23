@@ -211,6 +211,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
+	config.SweepPastedImages()
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	reg := opts.Remote

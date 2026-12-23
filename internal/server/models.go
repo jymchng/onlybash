@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -141,6 +142,17 @@ func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels
 	}
 	if e.DefaultModel != "" && !contains(e.Models, e.DefaultModel) {
 		e.Models = append([]string{e.DefaultModel}, e.Models...)
+	}
+	if pc, err := cfg.ProviderConfigFor(key, ""); err == nil {
+		e.NoVision = model.RefusedImages(pc)
+		p.mu.Lock()
+		infos := p.lists[key].infos
+		p.mu.Unlock()
+		for _, m := range infos {
+			if m.NoVision && !slices.Contains(e.NoVision, m.ID) {
+				e.NoVision = append(e.NoVision, m.ID)
+			}
+		}
 	}
 	e.Models = allowedModels(cfg.Settings().AvailableModels, e.Models)
 	if e.Models == nil {

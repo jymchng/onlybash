@@ -132,6 +132,8 @@ are cached for 10 minutes; `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS`
 bounds each request (default 4000). `error` explains a failed discovery.
 `default_model` appears only when settings name one: otherwise a new agent
 gets the first model of `models`, and top-level `"model"` is that model.
+`no_vision` lists the provider's models known to take no images: its list says
+so, or one refused an image since the daemon started; most lists say nothing.
 The settings' `availableModels` filters every list (exact ids, or prefixes
 ending in `*`).
 
@@ -804,7 +806,8 @@ them. When the command's output outgrew the result, the complete output
 in `tool-output/<shell id>.log` in the session's state folder and the result
 names it in `output_path`; the `view_image` tool may open that folder, read-only.
 
-The `view_image` tool shows the model a picture. Its transcript entry has
+The `view_image` tool shows the model a picture. Its transcript entry, like that
+of a prompt with pasted pictures, has
 `images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.
@@ -898,6 +901,13 @@ against it. The TUI sends it. A client should send only what a person typed or
 dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
+
+Task metadata `pasted_images` (one name per line) lists pictures a person pasted
+into this prompt. A name is 32 lower-case hex digits, of a file that the client
+wrote to `~/.onlybash/pasted/` (mode 0600). The daemon sends the pictures with
+the prompt, keeps them as `images` of the prompt's transcript entry, and deletes
+the files. A picture that is missing or over the limits becomes
+`[image no longer available]`. Ignored where `named_files` is.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 tries, in order, when a turn's model call is rate limited or fails with a

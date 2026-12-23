@@ -122,7 +122,7 @@ func (m *model) takeSteerable() []postedMsg {
 	var posts []postedMsg
 	keep := make([]string, 0, len(m.queued))
 	for _, text := range m.queued {
-		if strings.HasPrefix(text, "!") {
+		if strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 			keep = append(keep, text)
 			continue
 		}
@@ -193,10 +193,11 @@ type postResultsMsg struct {
 
 // postToTurn hands the prompt just queued to the running turn, which reads
 // it at its next tool boundary, as Claude Code. Commands, shell lines and
-// prompts while compacting stay in the local queue and go after the turn.
+// prompts while compacting stay in the local queue and go after the turn, and
+// so do prompts with pictures: a message to a running turn is text.
 func (m *model) postToTurn(text string) tea.Cmd {
 	c, sid, taskID := m.opts.Client, m.sessionID, m.taskID
-	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") {
+	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
 	if _, _, ok := m.slashLine(text); ok {

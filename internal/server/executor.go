@@ -517,6 +517,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NamedFiles:        s.ext.namedFiles(task),
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
+	images, lost := s.ext.pastedImages(task, ws)
+	cfg.Images = images
+	for range lost {
+		cfg.Prompt += "\n" + runtime.ImageGoneText
+	}
 	if depth == 0 && s.workflows != nil {
 		cfg.TurnTools = s.workflows.TurnTools(task)
 	}

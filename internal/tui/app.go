@@ -774,9 +774,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if cmd, ok := m.handleShellKey(key); ok {
 			return m, cmd
 		}
+		if systemClipboard.pasteKey(key) {
+			return m, m.pasteClipboard()
+		}
+		if key == "enter" && m.pasting {
+			return m, nil // the picture belongs to this prompt
+		}
 		switch msg.String() {
-		case "ctrl+v":
-			return m, pasteClipboard
 		case "ctrl+c":
 			if m.questionWaits() {
 				m.clearDraft() // the turn goes on: the question can be answered now
@@ -1111,6 +1115,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
+				if len(m.picturesIn(text)) > 0 {
+					m.pictureNotice("A pasted picture goes to the main conversation only; esc returns to it")
+					return m, nil
+				}
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				if g := m.viewDrive; g != nil && g.session == e.SessionID {
@@ -1823,9 +1831,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case clipboardTextMsg:
-		m.notePaste(normalizePaste(string(msg)))
-		return m, m.typeText([]rune(msg))
+	case clipboardMsg:
+		return m, m.applyClipboard(msg)
 
 	case turnErrMsg:
 		m.running = false
@@ -2027,13 +2034,15 @@ func (m model) applyMode() tea.Cmd {
 }
 
 // submit starts a task with a prompt this client made or was given.
-func (m model) submit(text string) tea.Cmd { return m.submitNaming(text, "") }
+func (m model) submit(text string) tea.Cmd { return m.submitWith(text, "", nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
-// may open the pictures it names.
-func (m model) submitTyped(text string) tea.Cmd { return m.submitNaming(text, m.namedFiles(text)) }
+// may open the pictures it names, and it carries those pasted into it.
+func (m model) submitTyped(text string) tea.Cmd {
+	return m.submitWith(text, m.namedFiles(text), m.picturesIn(text))
+}
 
-func (m model) submitNaming(text, named string) tea.Cmd {
+func (m model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2047,12 +2056,25 @@ func (m model) submitNaming(text, named string) tea.Cmd {
 	if named != "" {
 		metadata[core.MetaNamedFiles] = named
 	}
+	var pictures [][]byte
+	for _, id := range pictureIDs {
+		pictures = append(pictures, m.pictures[id])
+	}
 	return func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: fmt.Errorf("no API client configured")}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
+		undo := func() {}
+		if len(pictures) > 0 {
+			var names string
+			var err error
+			if names, undo, err = handOver(ctx, c, sessionID, agentID, pictureIDs, pictures); err != nil {
+				return turnErrMsg{err: err}
+			}
+			metadata[core.MetaPastedImages] = names
+		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
 			Input:     text,
 			Execution: &execution,
@@ -2063,6 +2085,7 @@ func (m model) submitNaming(text, named string) tea.Cmd {
 			Metadata: metadata,
 		}, "")
 		if err != nil {
+			undo()
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID}

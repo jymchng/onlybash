@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -381,6 +382,21 @@ func Home() string {
 		return filepath.Join(home, ".onlybash")
 	}
 	return ".onlybash"
+}
+
+// PastedImagesDir is where a terminal leaves the pictures of a prompt for the
+// daemon to take.
+func PastedImagesDir() string { return filepath.Join(Home(), "pasted") }
+
+// SweepPastedImages deletes the pictures nobody took within a day: those of a
+// cancelled prompt or of a crash.
+func SweepPastedImages() {
+	entries, _ := os.ReadDir(PastedImagesDir())
+	for _, e := range entries {
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+			_ = os.Remove(filepath.Join(PastedImagesDir(), e.Name()))
+		}
+	}
 }
 
 // SettingsPath is the user settings file, the one `onlybash config set`

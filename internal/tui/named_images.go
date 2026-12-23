@@ -26,6 +26,11 @@ type provenance struct {
 	dropped    []string // paths pasted by themselves
 	burst      string   // keys that came faster than a person types
 	lastKey    time.Time
+
+	// Pasted pictures by the N of their [Image #N] (clipboard_image.go).
+	pictures   map[int][]byte
+	pictureSeq int
+	pasting    bool // ctrl+v is reading the clipboard
 }
 
 // Windows and some terminals send a paste as single keys. Keys closer together
@@ -64,17 +69,6 @@ func (m *provenance) endBurst() {
 
 // readClipboard is the text ctrl+v pastes.
 var readClipboard = clipboard.ReadAll
-
-// clipboardTextMsg is that text on its way to the prompt.
-type clipboardTextMsg string
-
-func pasteClipboard() tea.Msg {
-	text, err := readClipboard()
-	if err != nil {
-		return nil
-	}
-	return clipboardTextMsg(text)
-}
 
 // notePaste remembers text that came into the prompt without being typed. A
 // path in it is not one the person named (PRD-073, section 2), unless the
