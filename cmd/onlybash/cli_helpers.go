@@ -215,7 +215,7 @@ var ownBuildID = sync.OnceValue(func() string {
 // upgradeDaemon replaces a daemon that runs another build, as daemonClient
 // describes, and returns the client to use.
 func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lock *daemon.Lock, w io.Writer) *client.Client {
-	if !daemon.Stale(lock, version, ownBuildID()) {
+	if !daemon.Stale(lock, version, ownBuildID) {
 		return c
 	}
 	quiet := os.Getenv("ONLYBASH_QUIET") != ""

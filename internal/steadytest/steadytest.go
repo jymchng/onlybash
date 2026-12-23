@@ -10,8 +10,7 @@ import (
 )
 
 const (
-	// tryTime is the least one try takes: Windows counts processor time in
-	// steps of 16 ms.
+	// tryTime is the least one try takes: far more than a step of cpuTime.
 	tryTime = 60 * time.Millisecond
 	// minTries are always timed; up to maxRounds follow while the ratio is
 	// over the limit.
@@ -73,6 +72,22 @@ func calibrate(f func()) *timed {
 			return t
 		}
 	}
+}
+
+// Within fails the test when f takes longer than limit in each of three tries.
+// It is for a wait that must end early, such as a stopped command: a pause of
+// the machine can make one try late, but not all of them.
+func Within(t testing.TB, what string, limit time.Duration, f func()) {
+	t.Helper()
+	best := time.Duration(math.MaxInt64)
+	for range 3 {
+		start := time.Now()
+		f()
+		if best = min(best, time.Since(start)); best <= limit {
+			return
+		}
+	}
+	t.Errorf("%s took %v at best, limit %v", what, best, limit)
 }
 
 // SeparateConnections keeps a parallel test's server from breaking the

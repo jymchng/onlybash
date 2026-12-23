@@ -214,7 +214,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
-| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
+| `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
@@ -567,6 +567,15 @@ or Claude Code's name (`default` is `manual`). Empty is the settings'
 | `dontAsk` | refused | refused unless read-only | refused |
 | `bypassPermissions` | run | run | run |
 
+An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
+about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
+rules allow, and refused in `plan` and `dontAsk` ([which commands](configuration.md#dangerous-removals)).
+The question has `action: "critical_removal"`, as has its approval in a task with
+a queue, and the options `Yes, this once` and `No, …`; only the exact first label
+approves. A task with metadata `unattended: "true"` (set by `--bg` and on background
+subagents) is refused instead; `skip_critical_rm: "true"` turns the question off in
+bypass mode.
+
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
@@ -728,8 +737,9 @@ the output limit; the call did not run". Whole calls in the same reply run.
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
-progress lines collapsed, sent at most every 250 ms and only when there is
-new output. Clients draw it under the running row; the result is unchanged.
+progress lines collapsed, sent at most every 250 ms and once more when the
+command ends if there is output not sent yet, before its `tool.end`. A command
+without new visible output sends none. Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
@@ -993,6 +1003,21 @@ daemon) and `"state":"abandoned"` when the drain gave up (PRD-052).
 A schedule that was added, removed, claimed a slot or finished a run sends
 `{"type":"schedule.changed","schedule_id":"sch_...","state":"active"}`
 (`deleted` once it is removed).
+
+A terminal that names itself and the session it shows
+(`?terminal=<any id>&viewing=<session_id>`) is told how many **other**
+terminals show that session, at once and whenever it changes (`others` is
+absent for none):
+
+```
+data: {"type":"session.viewers","session_id":"ses_...","others":1,"at":"..."}
+```
+
+A terminal counts while its stream is open. Its other requests carry the same
+id in the header `X-OnlyBash-Terminal`; one that made none for 75 s (a
+connection that died unnoticed) stops counting within 15 s more, until it is
+heard of again. The count is per server process: several servers on one
+PostgreSQL store do not know each other's terminals.
 
 Notices are hints: clients still fetch the task/session/subagent state they
 need. Slow consumers may miss a notice and should keep a slow
