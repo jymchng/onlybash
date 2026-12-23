@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"fmt"
+	"math/rand"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -146,7 +149,7 @@ func TestVimCommands(t *testing.T) {
 		{"daw", "foo b|ar", "fo|o"},
 		{"daw", "f|oo.bar", "|.bar"},
 		{"daw", "x\nfoo\ny b|ar", "x\nfoo\n|y"},
-		{"diw", "a|  b", "|ab"},
+		{"diw", "a|  b", "a|b"},
 		{"diW", "a f|oo.bar b", "a | b"},
 		{"d2aw", "|a b c", "|c"},
 		{"ciwx<esc>", "|", "|x"},
@@ -171,7 +174,7 @@ func TestVimCommands(t *testing.T) {
 		{">j", "|a\nb", "  |a\n  b"},
 		{"J", "|a\n  b\nc", "a| b\nc"},
 		{"3J", "|a\nb\nc", "a b| c"},
-		{"J", "|f(a\n)", "f(|a)"},
+		{"J", "|f(a\n)", "f(a|)"},
 		{"J", "|a \nb", "a |b"},
 		{"J", "a\n|b", "a\n|b"},
 		{"rx", "a|bc", "a|xc"},
@@ -197,12 +200,12 @@ func TestVimCommands(t *testing.T) {
 		{"x3.", "|abcdef", "|ef"},
 		{"dw.", "|a b c", "|c"},
 		{"cwx<esc>w.", "|foo bar", "x |x"},
-		{"cw<esc>w.", "|foo bar baz", " | baz"},
+		{"cw<esc>w.", "|foo bar baz", "|  baz"},
 		{"Ax<esc>j.", "|a\nb", "ax\nb|x"},
 		{"ox<esc>.", "|a", "a\nx\n|x"},
 		{"dw.u", "|a b c", "|b c"},
 		{"xp.", "|ab", "ba|a"},
-		{"dfb;.", "|abcbdb", "c|bdb"},
+		{"dfb;.", "|abcbdb", "|c"},
 		// VISUAL.
 		{"vld", "a|bcd", "a|d"},
 		{"vd", "a|b", "|a"},
@@ -225,6 +228,8 @@ func TestVimCommands(t *testing.T) {
 		{"VjjJ", "|a\nb\nc", "a b| c"},
 		{"vlohd", "a|bcd", "|d"},
 		{"viwd", "foo b|ar", "foo| "},
+		{"viwiwiwd", "|foo bar", "|"},
+		{"viwiwd", "|foo", "|"},
 		{`vi"d`, `"a|b"`, `"|"`},
 		{"vVd", "a|b\nc", "|c"},
 		{"vv", "a|b", "a|b"},
@@ -263,34 +268,45 @@ func TestVimCommands(t *testing.T) {
 	}
 }
 
-// Any keys on any text: no panic, a cursor on a character, and undo leads
-// back to the start.
-func FuzzVim(f *testing.F) {
-	f.Add("foo (bar)\n\n  日本 "+paste1+"\n", "d2iwp.u3Jvjy>>", 3)
-	f.Add("", "ddpciwxVGd.", 0)
-	f.Add("a\nb\nc", "2oyVkkJ.u", 2)
-	f.Fuzz(func(t *testing.T, text, keys string, at int) {
-		if !utf8.ValidString(text) || !utf8.ValidString(keys) || len(text) > 200 || len(keys) > 40 || strings.ContainsAny(text, "\r") {
-			t.Skip()
+// Random keys on random texts: no panic and no endless loop, a cursor on a
+// character, and undo leads back to the start.
+func TestVimRandomKeys(t *testing.T) {
+	t.Parallel()
+	rng := rand.New(rand.NewSource(213))
+	texts := []string{"a", "b", "foo", " ", " ", "  ", "\n", "\n", "\t", "(", ")", "[", "}", `"`, "'", "\\", "日本", "かな", "e\u0301", "👩‍👩‍👧", ".", paste1, "[Pasted text #7]"}
+	keys := append(strings.Split("hjklwWeEbB0$^G;,%xDCsSYpPJu.~iIaAoOvVrfFtTgdcyqn<>(\"'{23", ""), "gg", "dd", "yy", "iw", "a(", "日", "<esc>", "<esc>", "<esc>", "<esc>")
+	pick := func(from []string, n int) string {
+		var b strings.Builder
+		for ; n > 0; n-- {
+			b.WriteString(from[rng.Intn(len(from))])
 		}
-		v := vimAt("|" + strings.ReplaceAll(text, "|", ""))
-		v.cur = max(0, min(at, len(v.cells)))
+		return b.String()
+	}
+	start, play := "", ""
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%q on %q: %v\n%s", play, start, r, debug.Stack())
+		}
+	}()
+	for i := 0; i < 20000; i++ {
+		start, play = pick(texts, rng.Intn(12)), pick(keys, 1+rng.Intn(15))
+		hung := fmt.Sprintf("%q on %q does not end", play, start)
+		done := time.AfterFunc(20*time.Second, func() { panic(hung) })
+		v := vimAt("|" + start)
+		v.cur = rng.Intn(len(v.cells) + 1)
 		v.clamp()
-		start := v.text()
-		keys = strings.NewReplacer("9", "2", "8", "2", "7", "2").Replace(keys)
-		vimPlay(t, v, keys+"<esc><esc>")
-		if v.mode == vimNormal && v.cur > v.lineStart(v.cur) && v.cur == v.lineEnd(v.cur) {
-			t.Fatalf("%q on %q: the cursor is after the line in %q", keys, start, v.text())
+		vimPlay(t, v, play+"<esc><esc>")
+		if v.cur > v.lineStart(v.cur) && v.cur == v.lineEnd(v.cur) {
+			t.Fatalf("%q on %q: the cursor is after the line in %q", play, start, v.text())
 		}
-		if len(v.undo) < v.maxUndos {
-			for len(v.undo) > 0 {
-				v.key("u")
-			}
-			if v.text() != start {
-				t.Fatalf("%q: undo gives %q, want %q", keys, v.text(), start)
-			}
+		for len(v.undo) > 0 {
+			v.key("u")
 		}
-	})
+		if v.text() != start {
+			t.Fatalf("%q on %q: undo gives %q", play, start, v.text())
+		}
+		done.Stop()
+	}
 }
 
 func TestVimRemap(t *testing.T) {

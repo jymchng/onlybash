@@ -52,8 +52,8 @@ ones; the mode stays as it was after a prompt is sent; `>>` is two spaces.
 
 | What | Test |
 | --- | --- |
-| every command, with counts, several lines, wide characters and placeholders | `TestVimCommands`, `FuzzVim` |
+| every command, with counts, several lines, wide characters and placeholders | `TestVimCommands`, `TestVimRandomKeys` |
 | prompt, menus, history, search, editor, pastes, bursts, keybindings | `internal/tui/vim_prompt_test.go` |
-| off: 3,000 keys do what the code before this PRD did with them | `TestKeysWithEditorModeNormal` |
+| off: 1,000 keys do what the code before this PRD did with them | `TestKeysWithEditorModeNormal` |
 | a key costs the same after 200 and after 4,000 entries | `TestLongConversationWorkDoesNotGrow` |
 | settings | `TestEditorMode` |

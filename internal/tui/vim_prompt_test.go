@@ -78,7 +78,7 @@ func TestVimInThePrompt(t *testing.T) {
 		{"foo<esc>dfd<left>x", "f|o"},             // an arrow is no character for f
 		{"foo<esc>d<enter>", "fo|o"},              // enter ends a command and does not send
 		{"a<esc>!?:<esc>", "|a"},                  // no shell mode
-		{"hi /st<esc>hhx", "hi |st"},              // nor a menu, in NORMAL mode
+		{"hi /st<esc><esc>hhx", "hi |st"},         // nor a menu, in NORMAL mode
 		{"x<esc>0Dihello<esc>0v<esc>x", "|ello"},  // esc leaves VISUAL
 		{"one two<esc><c-s>", "|"},                // the stash works
 		{"one two<esc>0<c-s><c-s>x", "|ne two"},   // and gives the cursor back
@@ -305,8 +305,8 @@ func TestVimSwitch(t *testing.T) {
 
 // A sent prompt is not what u brings back.
 func TestVimForgetsWhatWasSent(t *testing.T) {
-	m := vimType(t, vimModel(t, nil), "/status<esc>x<esc>")
-	m = vimType(t, m, "as<esc><enter>")
+	m := vimType(t, vimModel(t, nil), "/status<esc><esc>x")
+	m = vimType(t, m, "as<esc><esc><enter>")
 	if m.info == nil {
 		t.Fatalf("not run: %q", shown(m))
 	}

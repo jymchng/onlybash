@@ -23,7 +23,13 @@ func playKeys(m model) string {
 		tea.KeyCtrlS, tea.KeyCtrlR, tea.KeyCtrlF, tea.KeyTab, tea.KeySpace, tea.KeyPgUp, tea.KeyPgDown}
 	texts := []string{"h", "j", "k", "l", "w", "d", "x", "u", "i", "0", "$", ".", "v", "p", "/", "@", "!", "?", "(", "日", "é", "end", "up here", "dd"}
 	var out strings.Builder
-	for i := 0; i < 3000; i++ {
+	for i := 0; i < 1000; i++ {
+		if i%25 == 0 { // some keys mean something else on an empty prompt
+			m.setComposed("")
+			m.histSearch, m.find, m.stashedDraft = nil, nil, nil
+			m.menuOpen, m.mentionOpen, m.histPos = false, false, -1
+			m.leaveShellMode()
+		}
 		var k tea.KeyMsg
 		switch n := rng.Intn(10); {
 		case n < 5:

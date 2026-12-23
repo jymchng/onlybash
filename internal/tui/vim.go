@@ -785,7 +785,7 @@ func (v *vimEditor) object(name string, count int) (from, to int, ok bool) {
 func (v *vimEditor) wordObject(around, big bool, count int) (from, to int) {
 	start, end := v.lineStart(v.cur), v.lineEnd(v.cur)
 	from, to = v.cur, v.cur
-	if start == end {
+	if v.cur == end { // an empty line, or a selection that has no next word
 		return from, to
 	}
 	run := func() bool { // takes the run of one kind that begins at to

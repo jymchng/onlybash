@@ -1,0 +1,1000 @@
+"delete" "" 0
+"ctrl+r" "" 0 history
+"?" "" 0 history
+"k" "" 0 history
+"i" "" 0 history
+" " "" 0 history
+"up here" "up here" 7 history
+"pgup" "up here" 7 history
+"p" "up here" 7 history
+"end" "" 0
+"j" "j" 1
+"ctrl+u" "" 0
+"u" "u" 1
+"ctrl+e" "u" 1
+"ctrl+f" "u" 1 search
+"ctrl+f" "u" 1 search
+"ctrl+s" "" 0 stash
+"p" "p" 1 stash
+"h" "ph" 2 stash
+"@" "ph@" 3 stash
+"ctrl+u" "" 0 stash
+"end" "end" 3 stash
+"up" "two\nlines" 5 stash
+"[1\n2\n3\n4\n5]" "two\nlines[Pasted text #1 +4 lines]" 30 stash
+"0" "two\nlines[Pasted text #1 +4 lines]0" 31 stash
+"p" "p" 1
+"pgup" "p" 1
+"[one]" "pone" 4
+"delete" "pone" 4
+"left" "pone" 3
+"i" "ponie" 4
+"h" "ponihe" 5
+"ctrl+k" "ponih" 5
+"up here" "ponihup here" 12
+"up here" "ponihup hereup here" 19
+"ctrl+f" "ponihup hereup here" 19 search
+"(" "ponihup hereup here" 19 search
+"up" "ponihup hereup here" 19 search
+"l" "ponihup hereup here" 19 search
+"x" "ponihup hereup here" 19 search
+"." "ponihup hereup here" 19 search
+"?" "ponihup hereup here" 19 search
+"ctrl+e" "ponihup hereup here" 19 search
+"ctrl+e" "ponihup hereup here" 19 search
+"w" "ponihup hereup here" 19 search
+"delete" "ponihup hereup here" 19 search
+"[1\n2\n3\n4\n5]" "ponihup hereup here" 19 search
+"esc" "ponihup hereup here" 19
+"日" "ponihup hereup here日" 20
+"[one]" "ponihup hereup here日one" 23
+"h" "h" 1
+"i" "hi" 2
+"down" "hi" 2
+"ctrl+k" "hi" 2
+"v" "hiv" 3
+"$" "hiv$" 4
+"d" "hiv$d" 5
+"ctrl+w" "" 0
+"ctrl+f" "" 0 search
+"end" "" 0 search
+"[1\n2\n3\n4\n5]" "" 0 search
+"j" "" 0 search
+"[a\nb]" "" 0 search
+"[a\nb]" "" 0 search
+"d" "" 0 search
+"ctrl+r" "" 0 search
+"ctrl+f" "" 0 search
+"ctrl+j" "\n" 0
+"l" "\nl" 1
+"?" "\nl?" 2
+"right" "\nl?" 2
+"[1\n2\n3\n4\n5]" "\nl?[Pasted text #2 +4 lines]" 27
+"[a\nb]" "\nl?[Pasted text #2 +4 lines]a\nb" 1
+"." "\nl?[Pasted text #2 +4 lines]a\nb." 2
+"i" "\nl?[Pasted text #2 +4 lines]a\nb.i" 3
+"ctrl+w" "" 0
+"dd" "dd" 2
+"h" "ddh" 3
+"up here" "ddhup here" 10
+"!" "ddhup here!" 11
+"!" "ddhup here!!" 12
+"k" "ddhup here!!k" 13
+"$" "ddhup here!!k$" 14
+"ctrl+e" "ddhup here!!k$" 14
+"ctrl+u" "" 0
+"." "." 1
+"home" "." 0
+"u" "u." 1
+"end" "uend." 4
+" " "uend ." 5
+"[a\nb]" "uend a\nb." 1
+"up" "uend a\nb." 1
+"ctrl+a" "uend a\nb." 0
+"i" "iuend a\nb." 1
+"left" "iuend a\nb." 0
+"p" "piuend a\nb." 1
+"ctrl+e" "piuend a\nb." 8
+"dd" "piuend add\nb." 10
+"up here" "piuend addup here\nb." 17
+"ctrl+k" "piuend addup here\nb." 17
+"up" "two\nlines" 5
+"pgdown" "two\nlines" 5
+"h" "two\nlinesh" 6
+"[one]" "two\nlineshone" 9
+"é" "two\nlineshoneé" 10
+"ctrl+u" "two\n" 0
+"pgup" "two\n" 0
+"ctrl+f" "two\n" 0 search
+"[1\n2\n3\n4\n5]" "two\n" 0 search
+"?" "two\n" 0 search
+"日" "two\n" 0 search
+" " "two\n" 0 search
+"ctrl+u" "two\n" 0 search
+"i" "two\n" 0 search
+"p" "two\n" 0 search
+"ctrl+f" "two\n" 0 search
+"!" "two\n!" 1
+"[1\n2\n3\n4\n5]" "two\n![Pasted text #3 +4 lines]" 26
+" " "two\n![Pasted text #3 +4 lines] " 27
+"i" "two\n![Pasted text #3 +4 lines] i" 28
+"ctrl+s" "" 0 stash
+"delete" "" 0 stash
+"d" "d" 1 stash
+"up here" "dup here" 8 stash
+"l" "dup herel" 9 stash
+"w" "w" 1
+"p" "wp" 2
+"0" "wp0" 3
+"[a\nb]" "wp0a\nb" 1
+"down" "wp0a\nb" 1
+"?" "wp0a\nb?" 2
+"pgup" "wp0a\nb?" 2
+"home" "wp0a\nb?" 0
+"h" "wp0a\nhb?" 1
+" " "wp0a\nh b?" 2
+"u" "wp0a\nh ub?" 3
+"é" "wp0a\nh uéb?" 4
+"ctrl+k" "wp0a\nh ué" 4
+"!" "wp0a\nh ué!" 5
+"up here" "wp0a\nh ué!up here" 12
+"ctrl+f" "wp0a\nh ué!up here" 12 search
+"tab" "wp0a\nh ué!up here" 12 search
+"j" "wp0a\nh ué!up here" 12 search
+"[a\nb]" "wp0a\nh ué!up here" 12 search
+"日" "wp0a\nh ué!up here" 12 search
+"end" "wp0a\nh ué!up here" 12 search
+"dd" "wp0a\nh ué!up here" 12 search
+"u" "wp0a\nh ué!up here" 12 search
+"i" "wp0a\nh ué!up here" 12 search
+"l" "wp0a\nh ué!up here" 12 search
+"i" "i" 1
+"v" "iv" 2
+"[a\nb]" "iva\nb" 1
+"$" "iva\nb$" 2
+"ctrl+j" "iva\nb$\n" 0
+" " "iva\nb$\n " 1
+"w" "iva\nb$\n w" 2
+"i" "iva\nb$\n wi" 3
+"right" "iva\nb$\n wi" 3
+"h" "iva\nb$\n wih" 4
+"w" "iva\nb$\n wihw" 5
+"@" "iva\nb$\n wihw@" 6
+"end" "iva\nb$\n wihw@end" 9
+"left" "iva\nb$\n wihw@end" 8
+"k" "iva\nb$\n wihw@enkd" 9
+"ctrl+w" "iva\nb$\nd" 0
+"ctrl+u" "iva\nb$\nd" 0
+"x" "iva\nb$\nxd" 1
+"日" "iva\nb$\nx日d" 2
+"w" "iva\nb$\nx日wd" 3
+"(" "iva\nb$\nx日w(d" 4
+"down" "iva\nb$\nx日w(d" 4
+"p" "iva\nb$\nx日w(pd" 5
+"l" "iva\nb$\nx日w(pld" 6
+"down" "iva\nb$\nx日w(pld" 6
+"ctrl+w" "" 0
+"ctrl+e" "" 0
+"tab" "" 0
+"ctrl+f" "" 0 search
+"up here" "" 0 search
+"[1\n2\n3\n4\n5]" "" 0 search
+"backspace" "" 0 search
+"0" "" 0 search
+"i" "" 0 search
+"esc" "" 0
+"é" "é" 1
+"0" "é0" 2
+"x" "é0x" 3
+"ctrl+e" "é0x" 3
+"ctrl+j" "é0x\n" 0
+"$" "é0x\n$" 1
+"backspace" "é0x\n" 0
+"u" "é0x\nu" 1
+"é" "é0x\nué" 2
+" " "é0x\nué " 3
+"日" "é0x\nué 日" 4
+" " "é0x\nué 日 " 5
+"/" "é0x\nué 日 /" 6 menu
+"h" "é0x\nué 日 /h" 7 menu
+"x" "é0x\nué 日 /hx" 8 menu
+"[1\n2\n3\n4\n5]" "[Pasted text #4 +4 lines]" 25
+"(" "[Pasted text #4 +4 lines](" 26
+"[a\nb]" "[Pasted text #4 +4 lines](a\nb" 1
+"k" "[Pasted text #4 +4 lines](a\nbk" 2
+"日" "[Pasted text #4 +4 lines](a\nbk日" 3
+"esc" "[Pasted text #4 +4 lines](a\nbk日" 3
+"right" "[Pasted text #4 +4 lines](a\nbk日" 3
+"[one]" "[Pasted text #4 +4 lines](a\nbk日one" 6
+"(" "[Pasted text #4 +4 lines](a\nbk日one(" 7
+"!" "[Pasted text #4 +4 lines](a\nbk日one(!" 8
+"@" "[Pasted text #4 +4 lines](a\nbk日one(!@" 9
+"backspace" "[Pasted text #4 +4 lines](a\nbk日one(!" 8
+"x" "[Pasted text #4 +4 lines](a\nbk日one(!x" 9
+"k" "[Pasted text #4 +4 lines](a\nbk日one(!xk" 10
+"d" "[Pasted text #4 +4 lines](a\nbk日one(!xkd" 11
+"日" "[Pasted text #4 +4 lines](a\nbk日one(!xkd日" 12
+"x" "[Pasted text #4 +4 lines](a\nbk日one(!xkd日x" 13
+"@" "[Pasted text #4 +4 lines](a\nbk日one(!xkd日x@" 14
+"w" "[Pasted text #4 +4 lines](a\nbk日one(!xkd日x@w" 15
+"ctrl+w" "[Pasted text #4 +4 lines](a\n" 0
+"v" "[Pasted text #4 +4 lines](a\nv" 1
+"v" "[Pasted text #4 +4 lines](a\nvv" 2
+"w" "[Pasted text #4 +4 lines](a\nvvw" 3
+"end" "[Pasted text #4 +4 lines](a\nvvw" 3
+"!" "[Pasted text #4 +4 lines](a\nvvw!" 4
+"home" "" 0
+"ctrl+r" "" 0 history
+"tab" "" 0 history
+"left" "" 0 history
+"/" "" 0 history
+"down" "" 0 history
+"$" "" 0 history
+"end" "" 0
+"[a\nb]" "a\nb" 1
+"up" "a\nb" 1
+"l" "al\nb" 2
+"l" "all\nb" 3
+" " "all \nb" 4
+"j" "all j\nb" 5
+"i" "all ji\nb" 6
+"!" "all ji!\nb" 7
+"tab" "all ji!\nb" 7
+"pgup" "all ji!\nb" 7
+"!" "all ji!!\nb" 8
+"0" "all ji!!0\nb" 9
+"j" "all ji!!0j\nb" 10
+"[1\n2\n3\n4\n5]" "all ji!!0j[Pasted text #5 +4 lines]\nb" 35
+"[1\n2\n3\n4\n5]" "all ji!!0j1\n2\n3\n4\n5\nb" 1
+"ctrl+f" "all ji!!0j1\n2\n3\n4\n5\nb" 1 search
+"ctrl+f" "all ji!!0j1\n2\n3\n4\n5\nb" 1 search
+"u" "u" 1
+"pgdown" "u" 1
+"backspace" "" 0
+"k" "k" 1
+"ctrl+w" "" 0
+"[a\nb]" "a\nb" 1
+"$" "a\nb$" 2
+"home" "a\nb$" 0
+"l" "a\nlb$" 1
+"tab" "a\nlb$" 1
+"w" "a\nlwb$" 2
+"." "a\nlw.b$" 3
+"esc" "a\nlw.b$" 3
+"i" "a\nlw.ib$" 4
+"ctrl+r" "a\nlw.ib$" 4 history
+"pgdown" "a\nlw.ib$" 4 history
+"ctrl+w" "a\nlw.ib$" 4 history
+"p" "a\nlw.ib$" 4 history
+"backspace" "a\nlw.ib$" 4 history
+"dd" "a\nlw.iddb$" 6 history
+"dd" "a\nlw.iddddb$" 8 history
+"dd" "a\nlw.iddddddb$" 10 history
+"k" "a\nlw.iddddddb$" 10 history
+"?" "a\nlw.iddddddb$" 10 history
+"ctrl+a" "a\nlw.iddddddb$" 10 history
+"j" "j" 1
+"d" "jd" 2
+"ctrl+s" "" 0 stash
+"[1\n2\n3\n4\n5]" "[Pasted text #6 +4 lines]" 25 stash
+"ctrl+f" "[Pasted text #6 +4 lines]" 25 search stash
+"0" "[Pasted text #6 +4 lines]" 25 search stash
+"p" "[Pasted text #6 +4 lines]" 25 search stash
+"." "[Pasted text #6 +4 lines]" 25 search stash
+"end" "[Pasted text #6 +4 lines]" 25 search stash
+"$" "[Pasted text #6 +4 lines]" 25 search stash
+"end" "[Pasted text #6 +4 lines]" 25 search stash
+"[1\n2\n3\n4\n5]" "[Pasted text #6 +4 lines]" 25 search stash
+"u" "[Pasted text #6 +4 lines]" 25 search stash
+"x" "[Pasted text #6 +4 lines]" 25 search stash
+"d" "[Pasted text #6 +4 lines]" 25 search stash
+"end" "[Pasted text #6 +4 lines]" 25 search stash
+"p" "[Pasted text #6 +4 lines]" 25 search stash
+"$" "[Pasted text #6 +4 lines]" 25 search stash
+"backspace" "[Pasted text #6 +4 lines]" 25 search stash
+"[a\nb]" "[Pasted text #6 +4 lines]" 25 search stash
+"pgup" "[Pasted text #6 +4 lines]" 25 search stash
+"0" "[Pasted text #6 +4 lines]" 25 search stash
+"[1\n2\n3\n4\n5]" "[Pasted text #6 +4 lines]" 25 search stash
+"é" "[Pasted text #6 +4 lines]" 25 search stash
+"end" "[Pasted text #6 +4 lines]" 25 search stash
+"ctrl+s" "" 0
+" " " " 1
+"up here" " up here" 8
+"p" " up herep" 9
+"pgup" " up herep" 9
+"ctrl+j" " up herep\n" 0
+"!" " up herep\n!" 1
+"d" " up herep\n!d" 2
+"日" " up herep\n!d日" 3
+"[one]" " up herep\n!d日one" 6
+"[a\nb]" " up herep\n!d日onea\nb" 1
+"end" " up herep\n!d日onea\nb" 1
+"w" " up herep\n!d日onea\nbw" 2
+"h" " up herep\n!d日onea\nbwh" 3
+"dd" " up herep\n!d日onea\nbwhdd" 5
+"d" " up herep\n!d日onea\nbwhddd" 6
+"backspace" " up herep\n!d日onea\nbwhdd" 5
+"l" " up herep\n!d日onea\nbwhddl" 6
+"right" " up herep\n!d日onea\nbwhddl" 6
+"j" " up herep\n!d日onea\nbwhddlj" 7
+"tab" " up herep\n!d日onea\nbwhddlj" 7
+"h" " up herep\n!d日onea\nbwhddljh" 8
+"ctrl+j" " up herep\n!d日onea\nbwhddljh\n" 0
+"pgdown" " up herep\n!d日onea\nbwhddljh\n" 0
+"/" " up herep\n!d日onea\nbwhddljh\n/" 1 menu
+"left" "" 0
+"i" "i" 1
+"0" "i0" 2
+"end" "i0end" 5
+"delete" "i0end" 5
+"d" "i0endd" 6
+"ctrl+e" "i0endd" 6
+"[one]" "i0enddone" 9
+"pgdown" "i0enddone" 9
+"ctrl+f" "i0enddone" 9 search
+"@" "i0enddone" 9 search
+"pgdown" "i0enddone" 9 search
+"/" "i0enddone" 9 search
+"[a\nb]" "i0enddone" 9 search
+"ctrl+e" "i0enddone" 9 search
+"right" "i0enddone" 9 search
+"d" "i0enddone" 9 search
+"ctrl+w" "i0enddone" 9 search
+"w" "i0enddone" 9 search
+"[1\n2\n3\n4\n5]" "i0enddone" 9 search
+"down" "i0enddone" 9 search
+"$" "i0enddone" 9 search
+"ctrl+r" "i0enddone" 9 search
+"right" "i0enddone" 9 search
+"ctrl+j" "i0enddone" 9 search
+"x" "x" 1
+"backspace" "" 0
+"backspace" "" 0
+"(" "(" 1
+"down" "(" 1
+"." "(." 2
+"backspace" "(" 1
+"u" "(u" 2
+"delete" "(u" 2
+"ctrl+s" "" 0 stash
+"[one]" "one" 3 stash
+"j" "onej" 4 stash
+"j" "onejj" 5 stash
+"ctrl+a" "onejj" 0 stash
+"end" "endonejj" 3 stash
+"日" "end日onejj" 4 stash
+" " "end日 onejj" 5 stash
+"down" "end日 onejj" 5 stash
+"i" "end日 ionejj" 6 stash
+"?" "end日 i?onejj" 7 stash
+"up here" "end日 i?up hereonejj" 14 stash
+"down" "end日 i?up hereonejj" 14 stash
+"$" "end日 i?up here$onejj" 15 stash
+"end" "end日 i?up here$endonejj" 18 stash
+"ctrl+k" "end日 i?up here$end" 18 stash
+"日" "日" 1
+"pgup" "日" 1
+"up" "two\nlines" 5
+"[a\nb]" "two\nlinesa\nb" 1
+"[one]" "two\nlinesa\nbone" 4
+"0" "two\nlinesa\nbone0" 5
+"ctrl+j" "two\nlinesa\nbone0\n" 0
+"日" "two\nlinesa\nbone0\n日" 1
+"u" "two\nlinesa\nbone0\n日u" 2
+"p" "two\nlinesa\nbone0\n日up" 3
+"pgdown" "two\nlinesa\nbone0\n日up" 3
+"[one]" "two\nlinesa\nbone0\n日upone" 6
+"[one]" "two\nlinesa\nbone0\n日uponeone" 9
+"u" "two\nlinesa\nbone0\n日uponeoneu" 10
+"dd" "two\nlinesa\nbone0\n日uponeoneudd" 12
+"w" "two\nlinesa\nbone0\n日uponeoneuddw" 13
+"ctrl+e" "two\nlinesa\nbone0\n日uponeoneuddw" 13
+"ctrl+f" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"$" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"[one]" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"left" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"tab" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"!" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"@" "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+" " "two\nlinesa\nbone0\n日uponeoneuddw" 13 search
+"backspace" "" 0
+"l" "l" 1
+"(" "l(" 2
+"ctrl+j" "l(\n" 0
+"tab" "l(\n" 0
+"delete" "l(\n" 0
+"(" "l(\n(" 1
+"ctrl+s" "" 0 stash
+"ctrl+a" "" 0 stash
+"?" "" 0 help stash
+" " " " 1 stash
+"u" " u" 2 stash
+"." " u." 3 stash
+"p" " u.p" 4 stash
+"right" " u.p" 4 stash
+"/" " u.p/" 5 stash
+"p" " u.p/p" 6 stash
+"up" "two\nlines" 5 stash
+"p" "two\nlinesp" 6 stash
+"tab" "two\nlinesp" 6 stash
+"j" "two\nlinespj" 7 stash
+"日" "two\nlinespj日" 8 stash
+"日" "two\nlinespj日日" 9 stash
+"x" "two\nlinespj日日x" 10 stash
+"esc" "two\nlinespj日日x" 10 stash
+"ctrl+r" "" 0 history
+"pgup" "" 0 history
+"p" "" 0 history
+"end" "end" 3 history
+"ctrl+j" "end" 3 history
+"v" "end" 3 history
+"v" "end" 3 history
+"ctrl+r" "end" 3 history
+"." "end" 3 history
+"ctrl+k" "end" 3 history
+"p" "end" 3 history
+"end" "endend" 6 history
+"ctrl+e" "endend" 6 history
+"ctrl+k" "endend" 6 history
+"[one]" "endend" 6 history
+"d" "endend" 6 history
+"/" "endend" 6 history
+"[one]" "endend" 6 history
+"[a\nb]" "endend" 6 history
+"ctrl+a" "endend" 6 history
+"x" "endend" 6 history
+"h" "endend" 6 history
+"/" "endend" 6 history
+"[1\n2\n3\n4\n5]" "endend" 6 history
+"(" "endend" 6 history
+"i" "i" 1
+"ctrl+r" "i" 1 history
+"[a\nb]" "i" 1 history
+"@" "i" 1 history
+"/" "i" 1 history
+"backspace" "i" 1 history
+"u" "i" 1 history
+"k" "i" 1 history
+"ctrl+s" "i" 1 history
+"tab" "i" 1 history
+"[1\n2\n3\n4\n5]" "i" 1 history
+"backspace" "i" 1 history
+"w" "i" 1 history
+"pgup" "i" 1 history
+"(" "i" 1 history
+"0" "i" 1 history
+"down" "i" 1 history
+"h" "i" 1 history
+"h" "i" 1 history
+"w" "i" 1 history
+"tab" "i" 1 history
+"日" "i" 1 history
+"x" "i" 1 history
+"end" "iend" 4 history
+"ctrl+j" "iend" 4 history
+"ctrl+u" "" 0
+"[one]" "one" 3
+"dd" "onedd" 5
+"i" "oneddi" 6
+"w" "oneddiw" 7
+"left" "oneddiw" 6
+" " "oneddi w" 7
+"pgup" "oneddi w" 7
+"h" "oneddi hw" 8
+"/" "oneddi h/w" 9
+"home" "oneddi h/w" 0
+"/" "/oneddi h/w" 1 menu
+"ctrl+e" "/oneddi h/w" 11
+"dd" "/oneddi h/wdd" 13
+"j" "/oneddi h/wddj" 14
+"[a\nb]" "/oneddi h/wddja\nb" 1
+"d" "/oneddi h/wddja\nbd" 2
+"0" "/oneddi h/wddja\nbd0" 3
+"@" "/oneddi h/wddja\nbd0@" 4
+"delete" "/oneddi h/wddja\nbd0@" 4
+"v" "/oneddi h/wddja\nbd0@v" 5
+"$" "/oneddi h/wddja\nbd0@v$" 6
+"ctrl+s" "" 0 stash
+"[a\nb]" "a\nb" 1 stash
+"/" "a\nb/" 2 stash
+"w" "w" 1
+"delete" "w" 1
+"x" "wx" 2
+"ctrl+u" "" 0
+"right" "" 0
+"k" "k" 1
+"v" "kv" 2
+"esc" "kv" 2
+"[one]" "kvone" 5
+"(" "kvone(" 6
+"@" "kvone(@" 7
+"[a\nb]" "kvone(@a\nb" 1
+"(" "kvone(@a\nb(" 2
+"i" "kvone(@a\nb(i" 3
+"p" "kvone(@a\nb(ip" 4
+"@" "kvone(@a\nb(ip@" 5
+"ctrl+w" "kvone(@a\n" 0
+"ctrl+u" "kvone(@a\n" 0
+"home" "kvone(@a\n" 0
+"right" "kvone(@a\n" 0
+"日" "kvone(@a\n日" 1
+"i" "kvone(@a\n日i" 2
+"[1\n2\n3\n4\n5]" "kvone(@a\n日i[Pasted text #7 +4 lines]" 27
+"l" "kvone(@a\n日i[Pasted text #7 +4 lines]l" 28
+"é" "kvone(@a\n日i[Pasted text #7 +4 lines]lé" 29
+"j" "j" 1
+"!" "j!" 2
+"pgup" "j!" 2
+"[one]" "j!one" 5
+"v" "j!onev" 6
+"$" "j!onev$" 7
+"delete" "j!onev$" 7
+"up" "two\nlines" 5
+"l" "two\nlinesl" 6
+"i" "two\nlinesli" 7
+"$" "two\nlinesli$" 8
+"ctrl+u" "two\n" 0
+"home" "two\n" 0
+"é" "two\né" 1
+"up here" "two\néup here" 8
+"[a\nb]" "two\néup herea\nb" 1
+"[one]" "two\néup herea\nbone" 4
+"/" "two\néup herea\nbone/" 5
+"backspace" "two\néup herea\nbone" 4
+"(" "two\néup herea\nbone(" 5
+"p" "two\néup herea\nbone(p" 6
+"i" "two\néup herea\nbone(pi" 7
+"j" "two\néup herea\nbone(pij" 8
+"p" "two\néup herea\nbone(pijp" 9
+"[one]" "two\néup herea\nbone(pijpone" 12
+"end" "end" 3
+"." "end." 4
+"down" "end." 4
+"h" "end.h" 5
+"home" "end.h" 0
+"ctrl+j" "\nend.h" 0
+"/" "\n/end.h" 1 menu
+"ctrl+r" "\n/end.h" 1 menu
+"." "\n/.end.h" 2 menu
+"/" "\n/./end.h" 3
+"up here" "\n/./up hereend.h" 10
+"h" "\n/./up herehend.h" 11
+"ctrl+s" "" 0 stash
+"ctrl+k" "" 0 stash
+"esc" "" 0 stash
+"日" "日" 1 stash
+"ctrl+e" "日" 1 stash
+"@" "日@" 2 stash
+"backspace" "日" 1 stash
+"k" "日k" 2 stash
+"i" "日ki" 3 stash
+"end" "日kiend" 6 stash
+"é" "日kiendé" 7 stash
+"ctrl+w" "" 0 stash
+"ctrl+s" "\n/./up herehend.h" 11
+"delete" "" 0
+"[one]" "one" 3
+"ctrl+j" "one\n" 0
+"dd" "one\ndd" 2
+"ctrl+f" "one\ndd" 2 search
+"j" "one\ndd" 2 search
+"w" "one\ndd" 2 search
+"é" "one\ndd" 2 search
+"[1\n2\n3\n4\n5]" "one\ndd" 2 search
+"ctrl+e" "one\ndd" 2 search
+"ctrl+f" "one\ndd" 2 search
+"w" "one\nddw" 3
+"$" "one\nddw$" 4
+"[one]" "one\nddw$one" 7
+" " "one\nddw$one " 8
+"/" "one\nddw$one /" 9 menu
+"@" "one\nddw$one /@" 10 menu
+"right" "one\nddw$one /@" 10 menu
+"down" "one\nddw$one /@" 10 menu
+"delete" "one\nddw$one /@" 10 menu
+"ctrl+u" "one\n" 0
+"日" "one\n日" 1
+"[1\n2\n3\n4\n5]" "one\n日[Pasted text #8 +4 lines]" 26
+"ctrl+a" "one\n日[Pasted text #8 +4 lines]" 0
+"日" "one\n日日[Pasted text #8 +4 lines]" 1
+"ctrl+w" "" 0
+"ctrl+s" "" 0
+"@" "@" 1 mention
+"x" "@x" 2 mention
+"0" "@x0" 3 mention
+"." "@x0." 4 mention
+"l" "@x0.l" 5 mention
+"l" "@x0.ll" 6 mention
+"left" "@x0.ll" 5 mention
+"$" "@x0.l$l" 6 mention
+"ctrl+f" "@x0.l$l" 6 mention search
+"end" "@x0.l$l" 6 mention search
+"?" "@x0.l$l" 6 mention search
+"ctrl+u" "@x0.l$l" 6 mention search
+"ctrl+k" "@x0.l$l" 6 mention search
+"pgdown" "@x0.l$l" 6 mention search
+"0" "@x0.l$l" 6 mention search
+"right" "@x0.l$l" 6 mention search
+"p" "@x0.l$l" 6 mention search
+"up" "@x0.l$l" 6 mention search
+"[1\n2\n3\n4\n5]" "@x0.l$l" 6 mention search
+"esc" "@x0.l$l" 6 mention
+"l" "@x0.l$ll" 7 mention
+"ctrl+f" "@x0.l$ll" 7 mention search
+"[one]" "@x0.l$ll" 7 mention search
+"ctrl+k" "" 0
+"ctrl+a" "" 0
+"!" "" 0 shell
+"right" "" 0 shell
+"p" "p" 1 shell
+"left" "p" 0 shell
+"pgdown" "p" 0 shell
+"end" "endp" 3 shell
+"[a\nb]" "enda\nbp" 1 shell
+"up here" "enda\nbup herep" 8 shell
+"(" "enda\nbup here(p" 9 shell
+"?" "enda\nbup here(?p" 10 shell
+"[one]" "enda\nbup here(?onep" 13 shell
+"w" "enda\nbup here(?onewp" 14 shell
+"tab" "enda\nbup here(?onewp" 14 shell
+"é" "enda\nbup here(?onewép" 15 shell
+"pgup" "enda\nbup here(?onewép" 15 shell
+"left" "enda\nbup here(?onewép" 14 shell
+" " "enda\nbup here(?onew ép" 15 shell
+"ctrl+s" "" 0 stash
+"ctrl+r" "" 0 history stash
+"!" "" 0 history stash
+"pgup" "" 0 history stash
+"$" "" 0 history stash
+"up here" "up here" 7 history stash
+"ctrl+k" "" 0
+"end" "end" 3
+"l" "endl" 4
+"日" "endl日" 5
+"!" "endl日!" 6
+"[a\nb]" "endl日!a\nb" 1
+"x" "endl日!a\nbx" 2
+"down" "endl日!a\nbx" 2
+"backspace" "endl日!a\nb" 1
+"l" "endl日!a\nbl" 2
+"é" "endl日!a\nblé" 3
+"tab" "endl日!a\nblé" 3
+"[1\n2\n3\n4\n5]" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"delete" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"down" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"pgup" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"ctrl+k" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"tab" "endl日!a\nblé[Pasted text #9 +4 lines]" 28
+"ctrl+w" "endl日!a\nblé[Pasted text #9 +4 " 22
+"." "endl日!a\nblé[Pasted text #9 +4 ." 23
+"0" "endl日!a\nblé[Pasted text #9 +4 .0" 24
+"end" "endl日!a\nblé[Pasted text #9 +4 .0" 24
+"d" "endl日!a\nblé[Pasted text #9 +4 .0d" 25
+"up" "endl日!a\nblé[Pasted text #9 +4 .0d" 7
+"[a\nb]" "endl日!aa\nb\nblé[Pasted text #9 +4 .0d" 1
+"ctrl+e" "" 0
+"j" "j" 1
+"é" "jé" 2
+"!" "jé!" 3
+"right" "jé!" 3
+"é" "jé!é" 4
+"[a\nb]" "jé!éa\nb" 1
+" " "jé!éa\nb " 2
+"end" "jé!éa\nb end" 5
+"." "jé!éa\nb end." 6
+"right" "jé!éa\nb end." 6
+"right" "jé!éa\nb end." 6
+"l" "jé!éa\nb end.l" 7
+"[1\n2\n3\n4\n5]" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33
+"ctrl+r" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"backspace" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"0" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"$" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"v" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"[one]" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"0" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"v" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"w" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"home" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"up" "jé!éa\nb end.l[Pasted text #10 +4 lines]" 33 history
+"ctrl+w" "" 0
+"l" "l" 1
+"j" "lj" 2
+"end" "lj" 2
+"." "lj." 3
+"end" "lj." 3
+"ctrl+j" "lj.\n" 0
+"!" "lj.\n!" 1
+"[1\n2\n3\n4\n5]" "lj.\n![Pasted text #11 +4 lines]" 27
+"v" "lj.\n![Pasted text #11 +4 lines]v" 28
+"home" "lj.\n![Pasted text #11 +4 lines]v" 0
+"k" "lj.\nk![Pasted text #11 +4 lines]v" 1
+"w" "lj.\nkw![Pasted text #11 +4 lines]v" 2
+"ctrl+s" "" 0 stash
+"日" "日" 1 stash
+"ctrl+f" "日" 1 search stash
+"0" "日" 1 search stash
+"l" "日" 1 search stash
+"?" "日" 1 search stash
+"x" "日" 1 search stash
+"ctrl+e" "日" 1 search stash
+" " "日" 1 search stash
+"[1\n2\n3\n4\n5]" "日" 1 search stash
+"!" "日" 1 search stash
+"up here" "日" 1 search stash
+"p" "p" 1
+"ctrl+f" "p" 1 search
+"(" "p" 1 search
+"ctrl+k" "p" 1 search
+"u" "p" 1 search
+"[one]" "p" 1 search
+"ctrl+j" "p" 1 search
+"d" "p" 1 search
+"日" "p" 1 search
+"!" "p" 1 search
+"x" "p" 1 search
+"esc" "p" 1
+"pgdown" "p" 1
+"p" "pp" 2
+"[a\nb]" "ppa\nb" 1
+"." "ppa\nb." 2
+"[1\n2\n3\n4\n5]" "ppa\nb.[Pasted text #12 +4 lines]" 28
+"!" "ppa\nb.[Pasted text #12 +4 lines]!" 29
+"é" "ppa\nb.[Pasted text #12 +4 lines]!é" 30
+"é" "ppa\nb.[Pasted text #12 +4 lines]!éé" 31
+"end" "ppa\nb.[Pasted text #12 +4 lines]!ééend" 34
+"p" "ppa\nb.[Pasted text #12 +4 lines]!ééendp" 35
+"w" "ppa\nb.[Pasted text #12 +4 lines]!ééendpw" 36
+"[one]" "ppa\nb.[Pasted text #12 +4 lines]!ééendpwone" 39
+"v" "ppa\nb.[Pasted text #12 +4 lines]!ééendpwonev" 40
+"é" "é" 1
+"down" "é" 1
+"ctrl+s" "" 0 stash
+"ctrl+f" "" 0 search stash
+"é" "" 0 search stash
+"ctrl+j" "" 0 search stash
+"d" "" 0 search stash
+"ctrl+w" "" 0 search stash
+"x" "" 0 search stash
+"esc" "" 0 stash
+"left" "" 0 stash
+"u" "u" 1 stash
+"x" "ux" 2 stash
+"[a\nb]" "uxa\nb" 1 stash
+"$" "uxa\nb$" 2 stash
+"home" "uxa\nb$" 0 stash
+"dd" "uxa\nddb$" 2 stash
+"(" "uxa\ndd(b$" 3 stash
+"ctrl+u" "uxa\nb$" 0 stash
+"pgdown" "uxa\nb$" 0 stash
+" " "uxa\n b$" 1 stash
+"ctrl+u" "uxa\nb$" 0 stash
+"p" "uxa\npb$" 1 stash
+"[one]" "uxa\nponeb$" 4 stash
+"[a\nb]" "uxa\nponea\nbb$" 1 stash
+"h" "h" 1
+"right" "h" 1
+"ctrl+j" "h\n" 0
+"k" "h\nk" 1
+"$" "h\nk$" 2
+"!" "h\nk$!" 3
+"end" "h\nk$!" 3
+"ctrl+a" "h\nk$!" 0
+"!" "h\n!k$!" 1
+"up" "h\n!k$!" 1
+"dd" "hdd\n!k$!" 3
+"é" "hddé\n!k$!" 4
+"end" "hddé\n!k$!" 4
+"home" "hddé\n!k$!" 0
+"pgdown" "hddé\n!k$!" 0
+"delete" "ddé\n!k$!" 0
+" " " ddé\n!k$!" 1
+"dd" " ddddé\n!k$!" 3
+"home" " ddddé\n!k$!" 0
+"up here" "up here ddddé\n!k$!" 7
+"[1\n2\n3\n4\n5]" "up here[Pasted text #13 +4 lines] ddddé\n!k$!" 33
+"ctrl+j" "up here[Pasted text #13 +4 lines]\n ddddé\n!k$!" 0
+"[one]" "up here[Pasted text #13 +4 lines]\none ddddé\n!k$!" 3
+"pgdown" "up here[Pasted text #13 +4 lines]\none ddddé\n!k$!" 3
+"right" "up here[Pasted text #13 +4 lines]\none ddddé\n!k$!" 4
+"[1\n2\n3\n4\n5]" "[Pasted text #14 +4 lines]" 26
+"ctrl+f" "[Pasted text #14 +4 lines]" 26 search
+" " "[Pasted text #14 +4 lines]" 26 search
+"ctrl+r" "[Pasted text #14 +4 lines]" 26 search
+"pgdown" "[Pasted text #14 +4 lines]" 26 search
+"down" "[Pasted text #14 +4 lines]" 26 search
+"ctrl+j" "[Pasted text #14 +4 lines]" 26 search
+"ctrl+k" "[Pasted text #14 +4 lines]" 26 search
+"[1\n2\n3\n4\n5]" "[Pasted text #14 +4 lines]" 26 search
+"ctrl+r" "[Pasted text #14 +4 lines]" 26 search
+"dd" "[Pasted text #14 +4 lines]" 26 search
+"$" "[Pasted text #14 +4 lines]" 26 search
+"v" "[Pasted text #14 +4 lines]" 26 search
+"(" "[Pasted text #14 +4 lines]" 26 search
+"p" "[Pasted text #14 +4 lines]" 26 search
+"i" "[Pasted text #14 +4 lines]" 26 search
+"up here" "[Pasted text #14 +4 lines]" 26 search
+"@" "[Pasted text #14 +4 lines]" 26 search
+"up here" "[Pasted text #14 +4 lines]" 26 search
+"x" "[Pasted text #14 +4 lines]" 26 search
+"up" "[Pasted text #14 +4 lines]" 26 search
+"delete" "[Pasted text #14 +4 lines]" 26 search
+"?" "[Pasted text #14 +4 lines]" 26 search
+"k" "[Pasted text #14 +4 lines]" 26 search
+"[1\n2\n3\n4\n5]" "[Pasted text #14 +4 lines]" 26 search
+"[one]" "one" 3
+"end" "oneend" 6
+"@" "oneend@" 7
+"end" "oneend@" 7
+"[1\n2\n3\n4\n5]" "oneend@[Pasted text #15 +4 lines]" 33
+"ctrl+j" "oneend@[Pasted text #15 +4 lines]\n" 0
+"(" "oneend@[Pasted text #15 +4 lines]\n(" 1
+"right" "oneend@[Pasted text #15 +4 lines]\n(" 1
+"[one]" "oneend@[Pasted text #15 +4 lines]\n(one" 4
+"$" "oneend@[Pasted text #15 +4 lines]\n(one$" 5
+"@" "oneend@[Pasted text #15 +4 lines]\n(one$@" 6
+"v" "oneend@[Pasted text #15 +4 lines]\n(one$@v" 7
+"x" "oneend@[Pasted text #15 +4 lines]\n(one$@vx" 8
+"up" "oneend@[Pasted text #15 +4 lines]\n(one$@vx" 8
+"[a\nb]" "oneend@[a\nbPasted text #15 +4 lines]\n(one$@vx" 1
+"[1\n2\n3\n4\n5]" "oneend@[a\nb[Pasted text #16 +4 lines]Pasted text #15 +4 lines]\n(one$@vx" 27
+"backspace" "oneend@[a\nbPasted text #15 +4 lines]\n(one$@vx" 1
+"[one]" "oneend@[a\nbonePasted text #15 +4 lines]\n(one$@vx" 4
+"ctrl+j" "oneend@[a\nbone\nPasted text #15 +4 lines]\n(one$@vx" 0
+"esc" "oneend@[a\nbone\nPasted text #15 +4 lines]\n(one$@vx" 0
+"u" "oneend@[a\nbone\nuPasted text #15 +4 lines]\n(one$@vx" 1
+"ctrl+j" "oneend@[a\nbone\nu\nPasted text #15 +4 lines]\n(one$@vx" 0
+"d" "oneend@[a\nbone\nu\ndPasted text #15 +4 lines]\n(one$@vx" 1
+"?" "oneend@[a\nbone\nu\nd?Pasted text #15 +4 lines]\n(one$@vx" 2
+"ctrl+r" "oneend@[a\nbone\nu\nd?Pasted text #15 +4 lines]\n(one$@vx" 2 history
+"ctrl+a" "" 0
+"dd" "dd" 2
+"x" "ddx" 3
+"d" "ddxd" 4
+"[a\nb]" "ddxda\nb" 1
+"/" "ddxda\nb/" 2
+"v" "ddxda\nb/v" 3
+"x" "ddxda\nb/vx" 4
+"[a\nb]" "ddxda\nb/vxa\nb" 1
+"ctrl+w" "ddxda\nb/vxa\n" 0
+"up" "ddxda\nb/vxa\n" 0
+"@" "ddxda\n@b/vxa\n" 1 mention
+"up" "ddxda\n@b/vxa\n" 1 mention
+"d" "ddxda\n@db/vxa\n" 2 mention
+"ctrl+k" "ddxda\n@d\n" 2 mention
+"@" "ddxda\n@d@\n" 3
+"ctrl+s" "" 0 stash
+"h" "h" 1 stash
+"0" "h0" 2 stash
+"backspace" "h" 1 stash
+"pgup" "h" 1 stash
+"k" "hk" 2 stash
+"pgdown" "hk" 2 stash
+"x" "hkx" 3 stash
+"!" "hkx!" 4 stash
+"backspace" "" 0
+"i" "i" 1
+"ctrl+r" "i" 1 history
+"dd" "idd" 3 history
+"ctrl+e" "idd" 3 history
+"end" "two\nlines" 5
+"pgdown" "two\nlines" 5
+"[a\nb]" "two\nlinesa\nb" 1
+"x" "two\nlinesa\nbx" 2
+"[one]" "two\nlinesa\nbxone" 5
+"ctrl+r" "two\nlinesa\nbxone" 5 history
+"h" "two\nlinesa\nbxone" 5 history
+"0" "two\nlinesa\nbxone" 5 history
+"ctrl+w" "two\nlinesa\nbxone" 5 history
+"$" "two\nlinesa\nbxone" 5 history
+"$" "two\nlinesa\nbxone" 5 history
+"?" "two\nlinesa\nbxone" 5 history
+"right" "two\nlinesa\nbxone" 5
+"?" "two\nlinesa\nbxone?" 6
+"x" "two\nlinesa\nbxone?x" 7
+"ctrl+k" "two\nlinesa\nbxone?x" 7
+"up here" "two\nlinesa\nbxone?xup here" 14
+"$" "two\nlinesa\nbxone?xup here$" 15
+"ctrl+j" "two\nlinesa\nbxone?xup here$\n" 0
+"[one]" "two\nlinesa\nbxone?xup here$\none" 3
+"w" "w" 1
+"k" "wk" 2
+"up" "two\nlines" 5
+"é" "two\nlinesé" 6
+"k" "two\nlinesék" 7
+"v" "two\nlinesékv" 8
+"pgdown" "two\nlinesékv" 8
+"left" "two\nlinesékv" 7
+"[1\n2\n3\n4\n5]" "two\nlinesék[Pasted text #17 +4 lines]v" 33
+"!" "two\nlinesék[Pasted text #17 +4 lines]!v" 34
+"ctrl+f" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"up here" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"w" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"[one]" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"up" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"ctrl+f" "two\nlinesék[Pasted text #17 +4 lines]!v" 34 search
+"k" "two\nlinesék[Pasted text #17 +4 lines]!kv" 35
+"left" "two\nlinesék[Pasted text #17 +4 lines]!kv" 34
+"?" "two\nlinesék[Pasted text #17 +4 lines]!?kv" 35
+"end" "two\nlinesék[Pasted text #17 +4 lines]!?endkv" 38
+"é" "two\nlinesék[Pasted text #17 +4 lines]!?endékv" 39
+"end" "two\nlinesék[Pasted text #17 +4 lines]!?endékv" 41
+"dd" "two\nlinesék[Pasted text #17 +4 lines]!?endékvdd" 43
+"esc" "two\nlinesék[Pasted text #17 +4 lines]!?endékvdd" 43
+"v" "two\nlinesék[Pasted text #17 +4 lines]!?endékvddv" 44
+"ctrl+a" "" 0
+"0" "0" 1
+"ctrl+u" "" 0
+"w" "w" 1
+"delete" "w" 1
+"ctrl+a" "w" 0
+"delete" "" 0
+"esc" "" 0
+"k" "k" 1
+"(" "k(" 2
+"ctrl+w" "" 0
+"ctrl+e" "" 0
+"pgup" "" 0
+"ctrl+f" "" 0 search
+"esc" "" 0
+"end" "end" 3
+"d" "endd" 4
+"dd" "endddd" 6
+"ctrl+f" "endddd" 6 search
+"." "endddd" 6 search
+"[1\n2\n3\n4\n5]" "endddd" 6 search
+"h" "endddd" 6 search
+"up" "endddd" 6 search
+"." "endddd" 6 search
+"h" "endddd" 6 search
+"h" "h" 1
+"end" "h" 1
+"[a\nb]" "ha\nb" 1
+" " "ha\nb " 2
+"right" "ha\nb " 2
+"日" "ha\nb 日" 3
+"ctrl+k" "ha\nb 日" 3
+"end" "ha\nb 日end" 6
+"d" "ha\nb 日endd" 7
+"ctrl+f" "ha\nb 日endd" 7 search
+"pgdown" "ha\nb 日endd" 7 search
+"j" "ha\nb 日endd" 7 search
+"up" "ha\nb 日endd" 7 search
+"ctrl+w" "ha\nb 日endd" 7 search
+"(" "ha\nb 日endd" 7 search
+"ctrl+r" "ha\nb 日endd" 7 search
+"ctrl+s" "ha\nb 日endd" 7 search
+"v" "ha\nb 日endd" 7 search
+"ctrl+s" "ha\nb 日endd" 7 search
+"dd" "ha\nb 日endd" 7 search
+"ctrl+r" "ha\nb 日endd" 7 search
+"." "ha\nb 日endd" 7 search
+"l" "ha\nb 日endd" 7 search
+"(" "ha\nb 日endd" 7 search
+"delete" "ha\nb 日endd" 7 search
+"ctrl+w" "" 0
+"[a\nb]" "a\nb" 1
+"ctrl+a" "a\nb" 0
+"@" "a\n@b" 1 mention
+"d" "a\n@db" 2 mention
+"ctrl+s" "" 0 stash
+"[one]" "one" 3 stash
+"[a\nb]" "onea\nb" 1 stash
+"ctrl+u" "onea\n" 0 stash
+"j" "onea\nj" 1 stash
+"ctrl+w" "onea\n" 0 stash
+"." "onea\n." 1 stash
+"ctrl+f" "onea\n." 1 search stash
+"j" "onea\n." 1 search stash
+"日" "onea\n." 1 search stash
+"p" "onea\n." 1 search stash
+" " "onea\n." 1 search stash
+"backspace" "onea\n." 1 search stash
+"ctrl+r" "onea\n." 1 search stash
+"down" "onea\n." 1 search stash
+"j" "onea\n." 1 search stash
+"p" "onea\n." 1 search stash
+"tab" "onea\n." 1 search stash
+"[a\nb]" "onea\n." 1 search stash
+"[1\n2\n3\n4\n5]" "onea\n." 1 search stash
