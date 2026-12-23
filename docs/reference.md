@@ -24,6 +24,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash agent create\|list\|get\|delete` | Manage agents | [api.md](api.md) |
 | `onlybash task submit\|get\|list\|watch\|cancel\|result` | Manage tasks | [api.md](api.md) |
 | `onlybash session create\|list\|get\|close\|transcript` | Manage sessions | [api.md](api.md) |
+| `onlybash session export [--all] [--force] ID\|NAME [FILE]` | Save a stored conversation: Markdown in a `.md` file, else plain text; on stdout without a file. Long tool inputs and results are shortened unless `--all`; a file that is there is kept unless `--force` | [tui.md](tui.md#exporting-a-conversation) |
 | `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
@@ -194,7 +195,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
-| `/export [file]` | Save the conversation as plain text in the current folder |
+| `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |

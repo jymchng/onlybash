@@ -3,8 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
@@ -93,43 +91,6 @@ func (m *model) saveTitle(sessionID, title string) tea.Cmd {
 		}
 		return nil
 	}
-}
-
-// exportCommand runs /export [file]: the conversation as plain text, saved
-// in the current folder (conversation-<date>-<time>.txt by default).
-func (m *model) exportCommand(args string) tea.Cmd {
-	command := strings.TrimSpace("/export " + args)
-	name := strings.TrimSpace(args)
-	if name == "" {
-		name = "conversation-" + time.Now().Format("2006-01-02-150405") + ".txt"
-	} else if filepath.Ext(name) == "" {
-		name += ".txt"
-	}
-	path := name
-	if !filepath.IsAbs(path) {
-		if dir, err := os.Getwd(); err == nil {
-			path = filepath.Join(dir, name)
-		}
-	}
-	text := m.exportText()
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		m.sessionReply(command, "Failed to export conversation: "+err.Error(), true)
-		return nil
-	}
-	m.sessionReply(command, "Conversation exported to "+path, false)
-	return nil
-}
-
-// exportText is the main conversation as shown, without colour codes or
-// trailing spaces.
-func (m *model) exportText() string {
-	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
-	body, _ = m.expandErrors(body)
-	lines := strings.Split(stripANSI(body), "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimRightFunc(l, unicode.IsSpace)
-	}
-	return strings.TrimSpace(strings.Join(lines, "\n")) + "\n"
 }
 
 // backgroundCommand runs /background: the session is kept in the agents

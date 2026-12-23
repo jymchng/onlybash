@@ -426,11 +426,14 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
+	// One buffer of the right size: growing one would hold several copies.
+	var buf bytes.Buffer
+	buf.Grow(int(fi.Size()) + bytes.MinRead)
+	if _, err := buf.ReadFrom(f); err != nil {
 		respondError(w, r, err)
 		return
 	}
+	data := buf.Bytes()
 	if !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
 		respondError(w, r, errBadRequest("transcript is not valid JSON"))
 		return

@@ -199,6 +199,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil
 	}
+	if read, ok := out.(func(io.Reader) error); ok {
+		if err := read(resp.Body); err != nil {
+			return fmt.Errorf("decode %s %s: %w", method, path, err)
+		}
+		return nil
+	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && !errors.Is(err, io.EOF) {
 		return fmt.Errorf("decode %s %s: %w", method, path, err)
 	}

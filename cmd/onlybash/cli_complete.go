@@ -25,7 +25,7 @@ import (
 // step with the dispatchers by TestCommandWordsDispatch.
 var commandWords = map[string][]string{
 	"agent":     {"create", "list", "get", "delete"},
-	"session":   {"create", "list", "get", "close", "transcript"},
+	"session":   {"create", "list", "get", "close", "transcript", "export"},
 	"task":      {"submit", "get", "list", "watch", "cancel", "result"},
 	"auth":      {"status", "login", "logout"},
 	"config":    {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
