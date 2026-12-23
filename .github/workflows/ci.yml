@@ -169,15 +169,6 @@ jobs:
       - name: unit + integration tests
         run: go test -count=1 ./...
 
-      - name: same tests on both drives (temporary)
-        if: runner.os == 'Windows'
-        run: |
-          list() { go test -count=1 -json ./... | jq -r 'select(.Test != null and (.Action=="pass" or .Action=="skip" or .Action=="fail")) | "\(.Action) \(.Package) \(.Test)"' | sort; }
-          list > "$RUNNER_TEMP/new.txt"
-          TMP='C:\Users\RUNNER~1\AppData\Local\Temp' TEMP='C:\Users\RUNNER~1\AppData\Local\Temp' list > "$RUNNER_TEMP/old.txt"
-          echo "SAME $(cut -d' ' -f1 "$RUNNER_TEMP/new.txt" | uniq -c | xargs) / old $(cut -d' ' -f1 "$RUNNER_TEMP/old.txt" | uniq -c | xargs)"
-          diff "$RUNNER_TEMP/old.txt" "$RUNNER_TEMP/new.txt" | sed 's/^/DIFF /' || true
-
   size:
     name: Binary size
     runs-on: ubuntu-latest
