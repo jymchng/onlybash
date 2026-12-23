@@ -10,8 +10,7 @@ import (
 )
 
 const (
-	// tryTime is the least one try takes: Windows counts processor time in
-	// steps of 16 ms.
+	// tryTime is the least one try takes: far more than a step of cpuTime.
 	tryTime = 60 * time.Millisecond
 	// minTries are always timed; up to maxRounds follow while the ratio is
 	// over the limit.
