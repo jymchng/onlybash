@@ -68,7 +68,11 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
   and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
-  ctrl+c (the run is cancelled).
+  ctrl+c (the run is cancelled). With `--no-session-persistence` the session
+  is deleted before the command returns, however the run ended: its phases,
+  transcript, goal list and background shells go with it, so `goal-max show`
+  no longer finds the run, and no shells are reported. This includes a
+  session named with `--resume`. Such a run cannot be paused, only cancelled.
 - `--bg`: starts the run in a background session and prints its id, the run
   id and `onlybash attach <id>` (`--json`: `{"session_id","workflow_run_id"}`).
 

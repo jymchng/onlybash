@@ -747,6 +747,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if perm != "" {
 				if err := c.SetPermissionMode(ctx, sid, string(perm)); err != nil {
+					if opts.NoPersistence && sessionID == "" {
+						forgetGoalFlow(c, sid, "", stderr)
+					}
 					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 				}
 			}
@@ -755,7 +758,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md = map[string]string{}
 			}
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			return runGoalFlowPrint(ctx, c, sid, startRequest(goalStart, md), outputFormat, stdout, stderr)
+			return runGoalFlowPrint(ctx, c, sid, sessionID == "", startRequest(goalStart, md), outputFormat, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
 	}

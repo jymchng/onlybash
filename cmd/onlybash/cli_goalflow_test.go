@@ -74,7 +74,7 @@ func TestGoalFlowPrintJSONAndSubcommands(t *testing.T) {
 	c, url, sid := goalFlowServer(t, script)
 	var out, errb bytes.Buffer
 	req := client.StartWorkflowRequest{Intent: "two things", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
-	code := runGoalFlowPrint(context.Background(), c, sid, req, "json", &out, &errb)
+	code := runGoalFlowPrint(context.Background(), c, sid, false, req, "json", &out, &errb)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 	}
@@ -116,7 +116,7 @@ func TestGoalFlowPrintGiveUpExitsOne(t *testing.T) {
 	req := client.StartWorkflowRequest{Intent: "impossible", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	code := runGoalFlowPrint(ctx, c, sid, req, "text", &out, &errb)
+	code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb)
 	if code != exitError {
 		t.Fatalf("exit %d: %q %q", code, out.String(), errb.String())
 	}
@@ -150,7 +150,7 @@ func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
 			}
 			var out, errb bytes.Buffer
 			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
-			if code := runGoalFlowPrint(ctx, c, sid, req, tc.format, &out, &errb); code != exitOK {
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, tc.format, &out, &errb); code != exitOK {
 				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 			}
 			shells, err := c.ListShells(ctx, sid)
@@ -177,6 +177,90 @@ func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
 				t.Fatalf("result %s\nstderr %q", lines[len(lines)-1], errb.String())
 			}
 		})
+	}
+}
+
+// Card #126: with --no-session-persistence nothing of a -p --goal-max run is
+// left when the command returns, however it ended; without it all stays.
+func TestGoalFlowPrintNoPersistence(t *testing.T) {
+	shell := gfStep("implement_goal", gfCall("bash", map[string]any{"command": "sleep 60", "run_in_background": true}))
+	for _, tc := range []struct {
+		name   string
+		steps  []model.ScriptStep
+		keep   bool
+		cancel bool
+		code   int
+	}{
+		{"completed", []model.ScriptStep{shell,
+			gfStep("implement_goal", gfCall("goal_implemented", map[string]any{"summary": "a", "files": []string{"a.go"}})),
+			gfStep("verify_goal", gfCall("verify_goal", map[string]any{"satisfied": true, "evidence": "ok"})),
+			gfStep("summarize", gfCall("complete_workflow", map[string]any{"summary": "all done", "files": []string{"a.go"}}))}, false, false, exitOK},
+		{"failed", []model.ScriptStep{shell}, false, false, exitError},
+		{"failed, kept", []model.ScriptStep{shell}, true, false, exitError},
+		{"ctrl+c", []model.ScriptStep{shell, {Phase: "implement_goal", Block: true}}, false, true, exitInterrupted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, sid := goalFlowServer(t, model.NewScript(tc.steps...))
+			ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+			defer cancel()
+			if err := c.SetPermissionMode(ctx, sid, "bypassPermissions"); err != nil {
+				t.Fatal(err)
+			}
+			var shells []client.Shell
+			watched := make(chan struct{})
+			go func() { // ctrl+c once the shell runs
+				defer close(watched)
+				for ctx.Err() == nil && len(shells) == 0 {
+					shells, _ = c.ListShells(ctx, sid)
+					time.Sleep(5 * time.Millisecond)
+				}
+				if tc.cancel {
+					cancel()
+				}
+			}()
+			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
+			if !tc.keep {
+				req.Settings["no_session_persistence"] = "true"
+			}
+			var out, errb bytes.Buffer
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb); code != tc.code {
+				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
+			}
+			<-watched
+			bg := context.Background()
+			_, serr := c.GetSession(bg, sid)
+			tasks, _ := c.ListTasks(bg, map[string]string{"session_id": sid})
+			runs, _ := c.ListWorkflowRuns(bg, "", "")
+			_, derr := os.Stat(filepath.Join(os.Getenv("HOME"), "data", "sessions", sid))
+			if len(shells) != 1 {
+				t.Fatalf("shells %+v", shells)
+			}
+			sh, err := c.GetShell(bg, shells[0].ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := fmt.Sprintf("session %v, tasks %v, runs %v, folder %v, shell running %v", serr == nil, len(tasks) > 0, len(runs) > 0, derr == nil, sh.State == "running")
+			want := fmt.Sprintf("session %[1]v, tasks %[1]v, runs %[1]v, folder %[1]v, shell running %[1]v", tc.keep)
+			if got != want || strings.Contains(errb.String(), "still running") != tc.keep {
+				t.Fatalf("left behind: %s\nwant: %s\nstderr %q", got, want, errb.String())
+			}
+		})
+	}
+}
+
+// A run that does not start takes the session made for it along, never one
+// that was there before.
+func TestGoalFlowPrintNoPersistenceStartFails(t *testing.T) {
+	for _, fresh := range []bool{true, false} {
+		c, _, sid := goalFlowServer(t, model.NewScript())
+		req := client.StartWorkflowRequest{Workflow: "no_such", Intent: "x", Settings: map[string]string{"no_session_persistence": "true"}}
+		var out, errb bytes.Buffer
+		if code := runGoalFlowPrint(context.Background(), c, sid, fresh, req, "text", &out, &errb); code != exitError {
+			t.Fatalf("exit %d: %s", code, errb.String())
+		}
+		if _, err := c.GetSession(context.Background(), sid); client.IsNotFound(err) != fresh {
+			t.Fatalf("fresh %v: session: %v; stderr %q", fresh, err, errb.String())
+		}
 	}
 }
 
