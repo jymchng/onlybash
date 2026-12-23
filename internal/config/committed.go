@@ -27,6 +27,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Dropped names the keys of one committed settings file that are not used.
@@ -73,7 +74,7 @@ func (d Dropped) String() string {
 	}
 	if d.Untrusted() {
 		return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s",
-			plain(d.Path), strings.Join(keys, ", "), printable(d.why), TrustCommand(folderOf(d.Path)))
+			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(d.why), TrustCommand(folderOf(d.Path)))
 	}
 	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
 	why := "a repository cannot set them"
@@ -409,6 +410,17 @@ func notOwn(path string) string {
 	return why
 }
 
+// isThere reports whether p exists, or that this cannot be told.
+func isThere(p string) bool {
+	_, err := os.Lstat(p)
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// bareRepository reports whether git would take dir for a bare repository.
+func bareRepository(dir string) bool {
+	return isThere(filepath.Join(dir, "HEAD")) && isThere(filepath.Join(dir, "objects")) && isThere(filepath.Join(dir, "refs"))
+}
+
 // askOwn decides it. Outside version control, and in a folder of which the
 // repository around it tracks nothing (a home folder kept in git), nothing
 // says whose the file is: the person is asked (untrusted). In a Git work tree
@@ -425,22 +437,18 @@ func askOwn(path string) string {
 	if err != nil {
 		return unsure
 	}
-	exists := func(p string) bool { // or cannot be told
-		_, err := os.Lstat(p)
-		return !errors.Is(err, fs.ErrNotExist)
-	}
 	root := project
 	for d := project; ; d = filepath.Dir(d) {
-		if exists(filepath.Join(d, ".git")) {
+		if isThere(filepath.Join(d, ".git")) {
 			root = d
 			break
 		}
 		for _, other := range []string{".hg", ".svn", ".jj"} {
-			if exists(filepath.Join(d, other)) {
+			if isThere(filepath.Join(d, other)) {
 				return unsure + " (only git can be asked)"
 			}
 		}
-		if exists(filepath.Join(d, "HEAD")) && exists(filepath.Join(d, "objects")) && exists(filepath.Join(d, "refs")) {
+		if bareRepository(d) {
 			// A bare repository, perhaps committed inside another one: git
 			// would take its word, and its configuration.
 			return unsure

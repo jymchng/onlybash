@@ -30,6 +30,7 @@ type toolGroupAct struct {
 
 type toolGroup struct {
 	acts []*toolGroupAct
+	rev  int // counts the changes, for the render cache
 }
 
 // toolRun tracks the calls that can still fold together: the last
@@ -61,6 +62,7 @@ func (m *model) startToolRow(callID, name, command, preview string) {
 		g := m.toolGroups[r.group]
 		act.group = r.group
 		g.acts = append(g.acts, act)
+		g.rev++
 	case contiguous && r.last != nil && r.lastStart < len(m.history) && m.history[r.lastStart] == r.last.head:
 		if m.toolGroups == nil {
 			m.toolGroups = map[string]*toolGroup{}
@@ -92,6 +94,9 @@ func (m *model) endToolRow(callID, block string, failed bool) {
 	}
 	delete(m.toolActsByCall, callID)
 	act.block, act.failed, act.done = block, failed, true
+	if g := m.toolGroups[act.group]; g != nil {
+		g.rev++
+	}
 	if act.group != "" || block == "" {
 		return
 	}

@@ -836,6 +836,8 @@ func (s *Settings) ProviderNames() []string {
 var pathEnv = map[string]bool{
 	"ONLYBASH_HOME": true, "ONLYBASH_CONFIG_DIR": true, "ONLYBASH_MANAGED_SETTINGS": true,
 	"HOME": true, "USERPROFILE": true,
+	// Only the person starting OnlyBash turns these questions off (PRD-075).
+	envvar.SkipCriticalRm: true, envvar.SkipMountedRm: true,
 }
 
 // ApplyEnv exports s.Env into the process environment, skipping variables
