@@ -288,6 +288,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// no "present your plan" reminder.
 		prompt = planReminder + "\n\n" + prompt
 	}
+	prompt += unknownCommandNote(&cfg)
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.

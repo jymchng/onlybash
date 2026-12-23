@@ -19,7 +19,8 @@ func (m *model) execCommand(name string) tea.Cmd { return m.execCommandArgs(name
 
 // execCommandArgs runs a slash command with the text typed after its name.
 func (m *model) execCommandArgs(name, args string) tea.Cmd {
-	switch name {
+	// Aliases are named in slashCommands only.
+	switch name = fullCommandName(name); name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
 		return nil
@@ -41,7 +42,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/config":
 		m.openInfo("Config")
 		return m.fetchControlSocket()
-	case "/usage", "/cost":
+	case "/usage":
 		m.openInfo("Usage")
 		return m.fetchControlSocket()
 	case "/autocompact":
@@ -58,7 +59,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/memory":
 		m.openMemory()
 		return nil
-	case "/plugin", "/plugins":
+	case "/plugin":
 		return m.pluginCommand(args)
 	case "/skills":
 		return m.loadSkills(true)
@@ -70,7 +71,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.renameCommand(args)
 	case "/export":
 		return m.exportCommand(args)
-	case "/background", "/bg":
+	case "/background":
 		return m.backgroundCommand()
 	case "/effort":
 		m.effortCommand(args)
@@ -107,7 +108,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return nil
 	case "/doctor":
 		return m.doctorCommand()
-	case "/changelog", "/release-notes":
+	case "/changelog":
 		m.openChangelog()
 		return nil
 	case "/keybindings":
@@ -118,11 +119,11 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/theme":
 		m.themeCommand(args)
 		return nil
-	case "/rewind", "/checkpoint", "/undo":
+	case "/rewind":
 		return m.rewindCommand(args)
-	case "/resume", "/continue":
+	case "/resume":
 		return m.resumeCommand(args)
-	case "/branch", "/fork":
+	case "/branch":
 		return m.branchCommand(args)
 	case "/diff":
 		m.diffCommand()
@@ -135,7 +136,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", m.contentWidth())))
 		m.startTurn()
 		return m.submit(initPrompt)
-	case "/permissions", "/allowed-tools":
+	case "/permissions":
 		m.permissionsCommand(args)
 		return nil
 	case "/quit", "/exit":
@@ -146,7 +147,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 				return m.runSkill(name, args)
 			}
 		}
-		m.history = append(m.history, m.styles.red.Render("  unknown command "+name)+"\n\n")
+		m.reportUnknownCommand(strings.TrimSpace(name + " " + args))
 		return nil
 	}
 }

@@ -1,6 +1,8 @@
 // Package editdist measures how alike two words are, for "did you mean".
 package editdist
 
+import "strings"
+
 // Distance is the optimal-string-alignment (Damerau–Levenshtein)
 // distance between a and b.
 func Distance(a, b string) int {
@@ -26,4 +28,34 @@ func Distance(a, b string) int {
 		}
 	}
 	return d[len(ra)][len(rb)]
+}
+
+// Closest returns the known word closest to word: a unique prefix match,
+// else the nearest within distance 2 (ties: none).
+func Closest(word string, known []string) string {
+	if word == "" {
+		return ""
+	}
+	var prefix []string
+	for _, k := range known {
+		if strings.HasPrefix(k, word) {
+			prefix = append(prefix, k)
+		}
+	}
+	if len(prefix) == 1 {
+		return prefix[0]
+	}
+	best, bestD, tie := "", 3, false
+	for _, k := range known {
+		switch dist := Distance(word, k); {
+		case dist < bestD:
+			best, bestD, tie = k, dist, false
+		case dist == bestD:
+			tie = true
+		}
+	}
+	if tie || len([]rune(word)) <= bestD {
+		return ""
+	}
+	return best
 }

@@ -393,3 +393,10 @@ Output lines are untrusted text.
 | `prompt` and `agent` hooks | Hidden model spending; `/goal` covers the main use. Reconsider after hooks ship |
 | LSP tool | The agent can run compilers and linters in the shell |
 | Agent teams, cloud schedules, artifacts | Overlap with existing messaging, or depend on vendor services |
+
+### Names that are no command (read 2026-12-23)
+
+From the public pages `errors.md` ("Unknown command") and `commands.md`: in a terminal session Claude Code answers
+`Unknown command: /hepl. Did you mean /help?` and sends nothing; elsewhere (`-p`, the SDK) the text goes to the model with a
+note that the command did not run. A first word that is a path or starts with punctuation is an ordinary prompt. OnlyBash does
+the same. Its `/fork` differs: here it is `/branch`; Claude Code's copies the conversation into a background session.

@@ -177,7 +177,11 @@ Accepted by `onlybash` and `onlybash chat`:
 ## Slash commands
 
 Type `/` in the TUI to filter them; skills appear in the same menu as
-`/<skill-name> [args]`.
+`/<skill-name> [args]`. A name that is neither a command nor a skill is not sent
+to the model: `Unknown command: /hepl. Did you mean /help?` (`↑` brings the line
+back). A path such as `/var/log/syslog` at the start is ordinary text. With `-p`,
+stream-json input and background sessions the text goes to the model with a
+note that nothing was run for it.
 
 | Command | What it does |
 |---|---|
@@ -186,24 +190,26 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/compact [instructions]` | Summarise the conversation to free context |
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
+| `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
 | `/usage` (`/cost`) | Context and session usage |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools, approve, reconnect |
 | `/memory` | View and edit project and user memory; toggle auto memory |
-| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
+| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
-| `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
+| `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/tasks` | This session's background shells and subagents, running and earlier |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/doctor` | Run `onlybash doctor` and show its report |
+| `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
@@ -212,9 +218,10 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced |
-| `/resume [n\|id\|title]` | List this project's other conversations, or switch to one and show its transcript |
-| `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays |
+| `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
+| `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
+| `/search [text]` | Search the conversation |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |

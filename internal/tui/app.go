@@ -406,7 +406,7 @@ func newModel(o Options) model {
 		m.recordInput(o.InitialPrompt)
 		if m.running {
 			m.enqueue(o.InitialPrompt)
-		} else {
+		} else if !m.isCommand(o.InitialPrompt) { // a command: Init
 			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, m.contentWidth())))
 			m.startTurn()
 		}
@@ -427,6 +427,8 @@ func (m model) Init() tea.Cmd {
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
+	} else if m.isCommand(m.opts.InitialPrompt) {
+		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submit(m.opts.InitialPrompt)
 	}
@@ -996,8 +998,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.menuOpen = false
 					return m, nil
 				}
-				m.menuOpen = false
-				return m, nil
+				m.menuOpen = false // nothing matches: Enter submits the text
 			}
 			// History keeps the paste tokens, as Claude Code's does; what
 			// is sent has them swapped for the pasted text.
@@ -1037,6 +1038,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.menuOpen = false
 					return m, m.execCommandArgs(name, args)
 				}
+			}
+			if !m.shellMode && m.unknownCommand(text) {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.lookUpCommand(text)
 			}
 			if (m.running || m.compacting) && m.viewKey == "" && text != "" {
 				if m.shellMode {
@@ -1598,6 +1604,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pluginDoneMsg:
 		return m, m.applyPluginDone(msg)
 
+	case launchCommand:
+		return m, m.runCommandLine(m.opts.InitialPrompt)
+	case commandLookedUpMsg:
+		return m, m.applyLookedUp(msg)
 	case skillsLoadedMsg:
 		m.applySkills(msg)
 		return m, nil

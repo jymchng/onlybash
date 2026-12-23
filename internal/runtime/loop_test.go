@@ -1530,3 +1530,28 @@ func TestMeterAccumulatesCacheWrites(t *testing.T) {
 		t.Fatalf("cost = %v, want %v", got, want)
 	}
 }
+
+// A "/name" that nothing here answers to reaches the model with a note that
+// it did not run; text, skills and --disable-slash-commands get none.
+func TestUnknownCommandNote(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		prompt, disable string
+		note            bool
+	}{
+		{"/hepl me", "", true}, {"/var/log/syslog is full", "", false}, {"hello", "", false},
+		{"/hepl me", "true", false}, {"/" + testSkills(t)[0].Name + " x", "", false},
+	} {
+		run := newTestRun(t, textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}))
+		run.cfg.Skills = testSkills(t)
+		run.cfg.Prompt = tc.prompt
+		run.cfg.Task.Metadata = map[string]string{"disable_skills": tc.disable}
+		if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+			t.Fatal(err)
+		}
+		sent := fmt.Sprint(run.script.requests[0].Messages)
+		if got := strings.Contains(sent, "Nothing was run for it."); got != tc.note {
+			t.Errorf("%q disable=%q: note %v, want %v", tc.prompt, tc.disable, got, tc.note)
+		}
+	}
+}
