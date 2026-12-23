@@ -1,0 +1,30 @@
+
+● Bash(git config core.fsmonitor "./x --get" && git status)
+  ⎿  On branch master
+
+     No commits yet
+
+     Changes to be committed:
+       (use "git rm --cached <file>..." to unstage)
+         new file:   main.go
+
+     Untracked files:
+       (use "git add <file>..." to include in what will be committed)
+         MADE
+         big
+         go.mod
+     warning: Empty last update token.
+     … +1 lines
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":95,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"warning: Empty last
+  update token.\n","stdout":"On branch master\n\nNo commits yet\n\nChanges to be committed:\n (use
+  \"git
+
+✻ Simmering for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

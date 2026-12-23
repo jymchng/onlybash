@@ -28,15 +28,65 @@ Summarise the commits since the last tag for version $ARGUMENTS.
 See template.md for the format.
 ```
 
-**Where skills live** (highest precedence first; a name found twice keeps the
+Every field is optional. Without `description` the first line of the text is
+used; without a header the whole file is the instructions.
+
+**Commands** are the older, one-file form, as in Claude Code. `fix.md` in a
+`commands` folder is `/fix`, and `frontend/component.md` is
+`/frontend:component`. The header takes the same fields, except `name`; the
+rest works as for a skill, only without files of its own. The model may run a
+command too, unless it says `disable-model-invocation: true`.
+
+```markdown
+---
+description: Fix an issue
+argument-hint: "[number]"
+---
+Fix issue $ARGUMENTS and add a test.
+```
+
+**Where they live** (highest precedence first; a name found twice keeps the
 first):
 
 | Directory | Scope |
 | --- | --- |
 | `~/.onlybash/skills/<name>/SKILL.md` | you, every project |
 | `~/.claude/skills/<name>/SKILL.md` | you, shared with Claude Code |
-| `<project>/.onlybash/skills/<name>/SKILL.md` | the project (commit it) |
-| `<project>/.claude/skills/<name>/SKILL.md` | the project, shared with Claude Code |
+| `<folder>/.onlybash/skills/<name>/SKILL.md` | the project (commit it) |
+| `<folder>/.claude/skills/<name>/SKILL.md` | the project, shared with Claude Code |
+| the same four with `commands/<name>.md` | commands: a skill of the same name wins |
+
+`<folder>` is the folder you start in and, in a git repository, every folder
+above it up to the top of the repository; the nearest wins. Folders further
+down are not searched. Starting in a repository asks once whether you trust it
+([PRD-070](prds/070-folder-trust.md)), and the answer covers its skills and
+commands in all these folders; there is no question about each of them, and
+`-p` does not ask. If your home folder is itself a git repository, a project in
+it gets only the folder you start in.
+
+A file that cannot be used hides no other: `/skills` and `onlybash skills` name
+it and say why. That is a header that does not end, an empty file, a name with
+other characters than letters, digits, `.`, `_` and `-` (skills: lowercase
+letters, digits and hyphens), or a link that leads out of the project to a file
+without a `description`.
+
+**Names of built-in commands.** As in Claude Code, a skill or command of yours
+replaces the built-in one of the same name in the TUI: with
+`.claude/commands/usage.md`, `/usage` runs yours. Set it to `off` in `/skills`
+to get the built-in one back.
+
+**Differences from Claude Code:**
+
+- A name that is only another name of a built-in command, such as `/undo` for
+  `/rewind`, runs yours too. In Claude Code it still runs the built-in one.
+- With the same skill in two folders of a repository, only the nearest is
+  offered. Claude Code also offers the others, as `/apps/web:deploy`.
+- Skills in folders below the one you start in are not picked up later, and a
+  worktree does not fall back to the main checkout's skills.
+- A header that does not end is an error. Claude Code loads the text without
+  the fields, so a `disable-model-invocation` in it would be lost.
+- New and changed files are found by the next prompt, but the menu shows them
+  only after `/reload-skills`.
 
 **How the model uses them.** The `skill` tool's description lists every
 skill's name and description, which is all that costs context. When the model
@@ -47,10 +97,11 @@ skill's directory and the list of files beside `SKILL.md`; `skill {"name": …,
 directory.
 
 **How you use them.** Type `/<name> [arguments]` in the TUI; every
-user-invocable skill is in the `/` menu. The runtime replaces the line with the
+user-invocable skill and command is in the `/` menu. The runtime replaces the line with the
 skill's instructions (tagged `<command-name>/<name></command-name>`) before the
-model sees it. `/skills` opens a panel to search, sort and switch them; `onlybash
-skills` lists them.
+model sees it. `/skills` opens a panel to search, sort and switch them, and
+shows the file each comes from; `onlybash skills` lists them, and `onlybash
+skills path` the folders searched.
 
 **Turning skills down.** As in Claude Code, `skillOverrides` maps a skill name
 to `"name-only"` (listed to the model by name alone, saving context),

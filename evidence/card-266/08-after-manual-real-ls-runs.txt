@@ -1,0 +1,30 @@
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 5s · 120 tokens
+
+❯ run: PATH=. ls
+
+● Bash(PATH=. ls)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 5s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Pondered for 5s · 120 tokens
+
+❯ run: ls
+
+● Bash(ls)
+  ⎿  ls
+     main.go
+Thought for 0s, listed 1 directory
+
+● The command said:
+  {"duration_ms":87,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ls\nmain.
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

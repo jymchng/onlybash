@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
 )
@@ -141,6 +142,10 @@ func runDaemon() error {
 		Origin:       "transient",
 		SpawnedBy:    daemon.SpawnerFromEnv(),
 		LaunchTarget: exe,
+		Network:      map[string]string{},
+	}
+	for _, s := range netenv.InUse() {
+		lock.Network[s.Name] = s.Shown
 	}
 	if err := m.WriteLock(lock); err != nil {
 		_ = ln.Close()

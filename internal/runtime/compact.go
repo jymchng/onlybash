@@ -41,6 +41,10 @@ Write only the analysis and the summary; call no tools.`
 // continuationPreamble opens the message that replaces the transcript.
 const continuationPreamble = "This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\n"
 
+// IsSummary reports whether a transcript entry's text is the summary that
+// took the place of earlier entries.
+func IsSummary(content string) bool { return strings.HasPrefix(content, continuationPreamble) }
+
 // continueDirective follows the summary when compaction happens in the
 // middle of a run, so the model carries on with the task it was doing.
 const continueDirective = "\n\nContinue the conversation from where it left off without asking the user any further questions. Continue with the last task you were asked to work on."
@@ -136,7 +140,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if len(older) == 0 || (len(older) == 1 && strings.HasPrefix(older[0].Content, continuationPreamble) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
 	}
-	sizeBefore := tr.Size()
+	sizeBefore := tr.Size() + imageBytes(entries)
 	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
 	defer func() {
 		if err != nil && res.Tokens > 0 {
@@ -175,7 +179,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content += continueDirective
 	}
 	compacted := append([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}, kept...)
-	if encodedSize(compacted) >= sizeBefore {
+	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, fmt.Errorf("compact: %w", ErrNotSmaller)
 	}
 	if err := tr.Replace(compacted); err != nil {
@@ -185,7 +189,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if p := turnNotesPath(tr); p != "" {
 		_ = os.Remove(p)
 	}
-	res.TokensAfter = EstimateTokens(tr.Size())
+	res.TokensAfter = EstimateTokens(tr.Size() + tr.ImageBytes())
 	return res, nil
 }
 

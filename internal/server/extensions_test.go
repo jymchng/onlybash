@@ -53,6 +53,23 @@ func TestExtensionsEndpoints(t *testing.T) {
 	if len(sk.Skills) != 1 || sk.Skills[0].Name != "review" || sk.Skills[0].Scope != "project" {
 		t.Fatalf("skills %+v", sk)
 	}
+
+	// Started below the top of a repository: its skills and commands count.
+	top := proj
+	proj = filepath.Join(top, "pkg", "a")
+	for _, d := range []string{filepath.Join(top, ".git"), filepath.Join(top, ".claude", "commands", "api"), proj} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(top, ".claude", "commands", "api", "check.md"), []byte("Check $ARGUMENTS\n"), 0o644)
+	sk = api.SkillList{}
+	get(t, true, "/v1/skills", &sk)
+	if len(sk.Skills) != 2 || sk.Skills[0].Name != "api:check" || sk.Skills[0].Description != "Check $ARGUMENTS" || sk.Skills[1].Name != "review" || len(sk.Problems) != 0 {
+		t.Fatalf("from pkg/a: %+v", sk)
+	}
+	proj = top
+
 	var servers api.MCPList
 	get(t, true, "/v1/mcp", &servers)
 	if len(servers.Servers) != 1 || servers.Servers[0].State != mcp.StateNeedsApproval {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/fabric"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -34,11 +35,15 @@ type sessionCreate struct {
 type transcriptBody struct {
 	Entries []map[string]any `json:"entries"`
 	Content string           `json:"content"`
+	// ImagesFrom is the session the entries were copied from: its copies of
+	// the images they name are copied too (PRD-073).
+	ImagesFrom string `json:"images_from"`
 }
 
 func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/agents/{agent_id}/sessions", s.createSession)
 	r.Get("/sessions", s.listSessions)
+	r.Post("/sessions/search", s.searchSessions)
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
@@ -206,23 +211,41 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sess)
 }
 
-// sessionPermissionMode is the mode a session runs with: the live mode set
-// with PATCH (shift+tab in a terminal), else the latest top-level turn's
-// execution mode; empty when neither is known.
+// sessionPermissionMode is the mode a session runs with: the one set with
+// PATCH (shift+tab in a terminal) or by a turn, else the one of a turn that
+// has not started yet; empty when neither is known.
 func (s *Server) sessionPermissionMode(ctx context.Context, id string) core.PermissionMode {
 	if m, ok := s.modes.Get(id); ok && m != "" {
 		return m
 	}
-	tasks, err := s.deps.Store.ListTasks(ctx, store.TaskFilter{SessionID: id})
-	if err != nil {
-		return ""
-	}
-	for i := len(tasks) - 1; i >= 0; i-- {
-		if t := tasks[i]; t.ParentTaskID == "" && t.Execution.PermissionMode != "" {
-			return t.Execution.PermissionMode
-		}
+	if t, err := LastModeTask(ctx, s.deps.Store, id); err == nil && t != nil {
+		return t.Execution.PermissionMode
 	}
 	return ""
+}
+
+// LastModeTask is the session's latest task that names a permission mode, a
+// subagent's own only when no other does; nil when none does. A workflow
+// phase's mode is the phase's, not the session's.
+func LastModeTask(ctx context.Context, st store.Store, sessionID string) (*core.Task, error) {
+	tasks, err := st.ListTasks(ctx, store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		return nil, err
+	}
+	var sub *core.Task
+	for i := len(tasks) - 1; i >= 0; i-- {
+		t := tasks[i]
+		if t.Execution.PermissionMode == "" || t.Metadata[core.MetaWorkflowRunID] != "" {
+			continue
+		}
+		if t.ParentTaskID == "" {
+			return t, nil
+		}
+		if sub == nil {
+			sub = t
+		}
+	}
+	return sub, nil
 }
 
 func (s *Server) heartbeatSession(w http.ResponseWriter, r *http.Request) {
@@ -432,11 +455,14 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
+	// One buffer of the right size: growing one would hold several copies.
+	var buf bytes.Buffer
+	buf.Grow(int(fi.Size()) + bytes.MinRead)
+	if _, err := buf.ReadFrom(f); err != nil {
 		respondError(w, r, err)
 		return
 	}
+	data := buf.Bytes()
 	if !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
 		respondError(w, r, errBadRequest("transcript is not valid JSON"))
 		return
@@ -568,6 +594,20 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	if in.ImagesFrom != "" {
+		if _, err := s.deps.Store.GetSession(r.Context(), in.ImagesFrom); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		from, err := s.transcriptDir(in.ImagesFrom)
+		if err == nil {
+			err = runtime.CopyImages(filepath.Dir(from), filepath.Dir(dir), in.Entries)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+	}
 	payload := map[string]any{
 		"session_id": id,
 		"updated_at": core.Now(),
@@ -655,7 +695,14 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if in.Title == nil && in.Background == nil && in.Model == nil && in.Provider == nil {
-			s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode)
+			if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
+				respondError(w, r, err)
+				return
+			}
+			if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
+				respondError(w, r, err)
+				return
+			}
 			writeJSON(w, http.StatusOK, sess)
 			return
 		}
@@ -675,7 +722,14 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			sess.Version++
 			if in.PermissionMode != nil {
-				s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode)
+				if err := s.setSessionPermissionMode(r.Context(), id, *in.PermissionMode); err != nil {
+					respondError(w, r, err)
+					return
+				}
+				if sess, err = s.deps.Store.GetSession(r.Context(), id); err != nil {
+					respondError(w, r, err)
+					return
+				}
 			}
 			writeJSON(w, http.StatusOK, sess)
 			return
@@ -687,15 +741,18 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// setSessionPermissionMode stores a live session mode. A change made while
+// setSessionPermissionMode changes and stores a session's mode. A change made while
 // a workflow is active overrides that run's phase permission ceilings; a
 // mode set before the run starts still respects them.
-func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core.PermissionMode) {
+func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core.PermissionMode) error {
+	set := s.modes.Set
 	if s.workflowActive(ctx, id) {
-		s.modes.SetDuringWorkflow(id, m)
-		return
+		set = s.modes.SetDuringWorkflow
 	}
-	s.modes.Set(id, m)
+	if err := set(id, m); err != nil {
+		return fmt.Errorf("%s applies now but could not be stored, so a restart may lose it: %w", m, err)
+	}
+	return nil
 }
 
 func (s *Server) workflowActive(ctx context.Context, sessionID string) bool {

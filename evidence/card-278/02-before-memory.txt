@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-278/tm/proj
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ns, unlimited spend, unlimited wall time.
+  </system-reminder>
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+  ❯ User · ONLYBASH.md
+    /data/workspace/wt/tmp-278/tm/home/.onlybash/ONLYBASH.md
+    Project · AGENTS.md
+    /data/workspace/wt/tmp-278/tm/proj/AGENTS.md
+    Project · CLAUDE.md
+    /data/workspace/wt/tmp-278/tm/proj/CLAUDE.md
+    Project · ONLYBASH.md
+    /data/workspace/wt/tmp-278/tm/proj/ONLYBASH.md
+    Auto memory · MEMORY.md
+    /data/workspace/wt/tmp-278/tm/home/.onlybash/projects/a1231fdabe7d7ebd573e83a158f623e1599eeacfa6
+    Open learned notes folder
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

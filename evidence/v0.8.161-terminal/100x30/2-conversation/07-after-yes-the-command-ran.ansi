@@ -1,0 +1,30 @@
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.161[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo one; echo two > notes.txt [49m
+
+[38;5;205m● [39mBash[38;5;241m(echo one; echo two > notes.txt)[39m
+  [38;5;241m⎿ [39m [38;5;241mone[39m
+[38;5;241mThought for 1s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"one\n","ti
+
+[38;5;241m✻ Pondered for 1s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

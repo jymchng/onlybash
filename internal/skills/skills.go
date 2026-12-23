@@ -9,10 +9,14 @@
 //
 //	~/.onlybash/skills/<name>/SKILL.md     personal
 //	~/.claude/skills/<name>/SKILL.md       personal, shared with Claude Code
-//	<project>/.onlybash/skills/<name>/SKILL.md   project (commit it)
-//	<project>/.claude/skills/<name>/SKILL.md     project, shared with Claude Code
+//	<folder>/.onlybash/skills/<name>/SKILL.md   project (commit it)
+//	<folder>/.claude/skills/<name>/SKILL.md     project, shared with Claude Code
 //
-// A name found twice keeps its first, higher-precedence definition.
+// where <folder> is the project directory and every folder above it up to
+// the top of its repository, the nearest first. A command is the older form,
+// one Markdown file: commands/<name>.md in the same places, or
+// commands/<folder>/<name>.md for /<folder>:<name>. A name found twice keeps
+// its first, higher-precedence definition; a skill goes before a command.
 package skills
 
 import (
@@ -26,6 +30,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // FileName is the skill definition file inside a skill directory.
@@ -37,6 +42,8 @@ const (
 	MaxDescriptionLen = 1024
 	// MaxBodyBytes bounds a skill body loaded into context.
 	MaxBodyBytes = 256 << 10
+	// maxDocument bounds a SKILL.md or command file.
+	maxDocument = 1 << 20
 	// maxFiles bounds the supporting files listed for one skill.
 	maxFiles = 200
 )
@@ -75,136 +82,210 @@ type Skill struct {
 	// ModeNameOnly, ModeUserOnly or ModeOff.
 	Mode string `json:"mode,omitempty"`
 	// Plugin names the plugin a skill came from; File is its Markdown file
-	// when that is not Dir/SKILL.md (a plugin's command). See plugin.go.
+	// when that is not Dir/SKILL.md (a command). See plugin.go, command.go.
 	Plugin string `json:"plugin,omitempty"`
 	File   string `json:"file,omitempty"`
 
 	source pluginSource
 }
 
-// Root is one directory searched for skills.
+// Root is one directory searched for skills, or for commands.
 type Root struct {
-	Dir   string
-	Scope Scope
+	Dir      string
+	Scope    Scope
+	Commands bool
+	// Top is the top of the project a root belongs to; "" for the person's
+	// own. A link that leads out of it needs a description of its own.
+	Top string
 }
 
-// Roots returns the directories searched for a home and an optional
-// project directory, highest precedence first.
-func Roots(onlybashHome, userHome, projectDir string) []Root {
+// Roots returns the directories searched for a home and the folders of a
+// project (the nearest first, see config.ProjectFolders), highest precedence
+// first.
+func Roots(onlybashHome, userHome string, project ...string) []Root {
 	var roots []Root
-	add := func(dir string, sc Scope) {
-		if dir == "" {
-			return
+	seen := map[string]bool{}
+	for _, commands := range []bool{false, true} {
+		kind := "skills"
+		if commands {
+			kind = "commands"
 		}
-		for _, r := range roots {
-			if filepath.Clean(r.Dir) == filepath.Clean(dir) {
-				return
+		add := func(sc Scope, top string, dir ...string) {
+			d := filepath.Join(append(dir, kind)...)
+			if dir[0] != "" && !seen[d] {
+				seen[d] = true
+				roots = append(roots, Root{Dir: d, Scope: sc, Commands: commands, Top: top})
 			}
 		}
-		roots = append(roots, Root{Dir: dir, Scope: sc})
-	}
-	if onlybashHome != "" {
-		add(filepath.Join(onlybashHome, "skills"), ScopeUser)
-	}
-	if userHome != "" {
-		add(filepath.Join(userHome, ".claude", "skills"), ScopeUser)
-	}
-	if projectDir != "" {
-		add(filepath.Join(projectDir, ".onlybash", "skills"), ScopeProject)
-		add(filepath.Join(projectDir, ".claude", "skills"), ScopeProject)
+		add(ScopeUser, "", onlybashHome)
+		add(ScopeUser, "", userHome, ".claude")
+		for _, f := range project {
+			add(ScopeProject, project[len(project)-1], f, ".onlybash")
+			add(ScopeProject, project[len(project)-1], f, ".claude")
+		}
 	}
 	return roots
 }
 
-// Discover loads every skill under roots. A malformed skill is skipped and
-// reported in problems, so one bad file never hides the rest.
+// Discover loads every skill and command under roots. A malformed one is
+// skipped and reported in problems, so one bad file never hides the rest.
 func Discover(roots []Root) (found []Skill, problems []error) {
 	seen := map[string]bool{}
 	for _, root := range roots {
-		entries, err := os.ReadDir(root.Dir)
-		if err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
-				problems = append(problems, err)
-			}
-			continue
+		load := root.skills
+		if root.Commands {
+			load = root.commands
 		}
-		for _, e := range entries {
-			dir := filepath.Join(root.Dir, e.Name())
-			if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-				continue
+		list, bad := load()
+		problems = append(problems, bad...)
+		for _, sk := range list {
+			if !seen[sk.Name] {
+				seen[sk.Name] = true
+				sk.Scope, sk.Source = root.Scope, root.Dir
+				found = append(found, sk)
 			}
-			sk, err := Load(dir)
-			if err != nil {
-				if !errors.Is(err, fs.ErrNotExist) {
-					problems = append(problems, err)
-				}
-				continue
-			}
-			if seen[sk.Name] {
-				continue
-			}
-			seen[sk.Name] = true
-			sk.Scope, sk.Source = root.Scope, root.Dir
-			found = append(found, *sk)
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].Name < found[j].Name })
 	return found, problems
 }
 
-// Load reads one skill directory's SKILL.md frontmatter.
-func Load(dir string) (*Skill, error) {
+func (r Root) skills() (found []Skill, problems []error) {
+	entries, err := os.ReadDir(r.Dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, []error{err}
+	}
+	for _, e := range entries {
+		dir := filepath.Join(r.Dir, e.Name())
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			continue
+		}
+		switch sk, err := load(dir, r.Top); {
+		case err == nil:
+			found = append(found, *sk)
+		case !errors.Is(err, fs.ErrNotExist):
+			problems = append(problems, err)
+		}
+	}
+	return found, problems
+}
+
+// Load reads one skill directory's SKILL.md.
+func Load(dir string) (*Skill, error) { return load(dir, "") }
+
+func load(dir, top string) (*Skill, error) {
 	path := filepath.Join(dir, FileName)
-	data, err := os.ReadFile(path)
+	sk, err := readSkill(path, top)
 	if err != nil {
 		return nil, err
 	}
-	meta, _, err := frontmatter.Split(string(data))
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	sk := &Skill{
-		Name:           meta["name"],
-		Description:    meta["description"],
-		Dir:            dir,
-		ArgumentHint:   meta["argument-hint"],
-		UserInvocable:  !isFalse(meta["user-invocable"]),
-		ModelInvocable: !isTrue(meta["disable-model-invocation"]),
-	}
+	sk.Dir = dir
 	if sk.Name == "" {
 		sk.Name = filepath.Base(dir)
 	}
 	if !validName(sk.Name) {
 		return nil, fmt.Errorf("%s: invalid skill name %q (lowercase letters, digits and hyphens, at most %d)", path, sk.Name, MaxNameLen)
 	}
-	if sk.Description == "" {
-		return nil, fmt.Errorf("%s: description is required", path)
-	}
-	if len(sk.Description) > MaxDescriptionLen {
-		sk.Description = sk.Description[:MaxDescriptionLen]
-	}
-	if t := meta["allowed-tools"]; t != "" {
-		for _, f := range strings.FieldsFunc(t, func(r rune) bool { return r == ',' || r == ' ' }) {
-			if f = strings.Trim(f, `"'[]`); f != "" {
-				sk.AllowedTools = append(sk.AllowedTools, f)
-			}
-		}
-	}
 	return sk, nil
 }
 
-// Body returns the skill's instructions: SKILL.md without its frontmatter.
+// readSkill reads the document of a skill or a command. As in Claude Code
+// the frontmatter is optional and the description falls back to the first
+// line, but not for a link that leads out of the project: that line would go
+// to the model, from a file nobody meant to be a skill. A header that does
+// not end is an error, as what it forbids would be lost.
+func readSkill(path, top string) (*Skill, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() || fi.Size() > maxDocument {
+		return nil, fmt.Errorf("%s: not a file of at most %d KiB", path, maxDocument>>10)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	sk, meta, _, err := parse(string(data))
+	if err != nil && !errors.Is(err, frontmatter.ErrMissing) {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if sk.Description == "" {
+		return nil, fmt.Errorf("%s: nothing in it", path)
+	}
+	if meta["description"] == "" && top != "" && !inside(top, path) {
+		return nil, fmt.Errorf("%s: description is required, as this is a link out of the project", path)
+	}
+	return &sk, nil
+}
+
+// inside reports whether path, links resolved, is in the folder top.
+func inside(top, path string) bool {
+	t, err := filepath.EvalSymlinks(top)
+	if err != nil {
+		return false
+	}
+	p, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(t, p)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// parse reads a document's metadata and its body. Without a readable header
+// the whole document is the body, and err says why.
+func parse(doc string) (sk Skill, meta map[string]string, body string, err error) {
+	meta, body, err = frontmatter.Split(doc)
+	if err != nil {
+		meta, body = map[string]string{}, doc
+	}
+	sk = Skill{
+		Name:           meta["name"],
+		Description:    meta["description"],
+		ArgumentHint:   termtext.Printable(meta["argument-hint"]),
+		UserInvocable:  !isFalse(meta["user-invocable"]),
+		ModelInvocable: !isTrue(meta["disable-model-invocation"]),
+	}
+	if sk.Description == "" { // as Claude Code: the first line of the prompt
+		for _, l := range strings.Split(strings.TrimPrefix(body, "\ufeff"), "\n") {
+			if l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#")); l != "" {
+				sk.Description = l
+				break
+			}
+		}
+	}
+	sk.Description = termtext.Printable(strings.Join(strings.Fields(sk.Description), " "))
+	if r := []rune(sk.Description); len(r) > MaxDescriptionLen {
+		sk.Description = string(r[:MaxDescriptionLen])
+	}
+	for _, f := range strings.FieldsFunc(meta["allowed-tools"], func(r rune) bool { return r == ',' || r == ' ' }) {
+		if f = strings.Trim(f, `"'[]`); f != "" {
+			sk.AllowedTools = append(sk.AllowedTools, f)
+		}
+	}
+	return sk, meta, body, err
+}
+
+// Body returns the skill's instructions: its document without the
+// frontmatter, a plugin's variables filled in.
 func (s Skill) Body() (string, error) {
-	if s.Plugin != "" {
-		return s.pluginBody()
+	var body string
+	if s.source.inline != nil {
+		body = *s.source.inline
+	} else {
+		path := s.File
+		if path == "" {
+			path = filepath.Join(s.Dir, FileName)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", err
+		}
+		_, _, body, _ = parse(string(data))
 	}
-	data, err := os.ReadFile(filepath.Join(s.Dir, FileName))
-	if err != nil {
-		return "", err
-	}
-	_, body, err := frontmatter.Split(string(data))
-	if err != nil {
-		return "", err
+	if s.source.vars != nil {
+		body = s.source.vars.Replace(body)
 	}
 	if len(body) > MaxBodyBytes {
 		body = body[:MaxBodyBytes] + "\n… (truncated)"
@@ -216,7 +297,7 @@ func (s Skill) Body() (string, error) {
 // excluded), so the model knows what it can load next.
 func (s Skill) Files() []string {
 	if s.File != "" {
-		return nil // a plugin's command is one file; its neighbours are other commands
+		return nil // a command is one file; its neighbours are other commands
 	}
 	var out []string
 	_ = filepath.WalkDir(s.Dir, func(p string, d fs.DirEntry, err error) error {

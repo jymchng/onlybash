@@ -50,6 +50,9 @@ type questionSheet struct {
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
 	reviewSel int
+	deadline  time.Time // the answer is due by then; zero: no limit
+	ready     bool      // it takes keys (question_wait.go)
+	pauseEnds time.Time // until then only esc counts
 }
 
 // questionAnsweredMsg reports the server's reply to an answer or decline.
@@ -71,12 +74,22 @@ func (m *model) openQuestions(ev *core.Event) {
 	for i := range qs {
 		s.picked[i] = map[int]bool{}
 	}
+	if n := qs[0].TimeoutSeconds; n > 0 {
+		// The daemon keeps the time; this only shows it.
+		asked := ev.At
+		if asked.IsZero() {
+			asked = time.Now()
+		}
+		s.deadline = asked.Add(time.Duration(n) * time.Second)
+	}
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan {
 		plan := strings.TrimPrefix(qs[0].Question, "Here is OnlyBash's plan:\n\n")
 		m.lastPlan = strings.TrimSuffix(plan, "\n\nWould you like to proceed?")
 	}
 	m.question = s
-	m.menuOpen, m.mentionOpen = false, false
+	if !m.questionWaits() {
+		m.menuOpen, m.mentionOpen = false, false
+	}
 }
 
 func (s *questionSheet) single() bool { return len(s.questions) == 1 }
@@ -146,6 +159,9 @@ func (s *questionSheet) advance() (done bool) {
 func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 	s := m.question
 	key := msg.String()
+	if s.counting() && (key == "up" || key == "down") {
+		return tea.Batch(m.holdQuestion(), m.handleQuestionKey(msg))
+	}
 	if key == "shift+tab" {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
@@ -303,6 +319,9 @@ func (m *model) submitAnswers() tea.Cmd {
 	m.question = nil
 	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), m.contentWidth()))
 	m.markAnswered(s)
+	if s.questions[0].Action == actionAutoBlock {
+		m.turnBlocked = false // they have just decided: do not offer it again
+	}
 	c, id, answers := m.opts.Client, s.approvalID, s.answers()
 	if c == nil {
 		return nil
@@ -362,6 +381,7 @@ func shownText(s string) string {
 // renderQuestionSheet draws the dialog in the prompt box's place.
 func (m model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
+	waits := m.questionWaits()
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
@@ -394,7 +414,7 @@ func (m model) renderQuestionSheet(width int) string {
 		return text
 	}
 	cursor := func(on bool) string {
-		if on {
+		if on && !waits {
 			return "  " + st.cyan.Render("❯") + " "
 		}
 		return "    "
@@ -416,13 +436,20 @@ func (m model) renderQuestionSheet(width int) string {
 		for i, l := range []string{"Submit answers", "Cancel"} {
 			b.WriteString(cursor(s.reviewSel == i) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + selected(s.reviewSel == i, l) + "\n")
 		}
-		b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel") + "\n")
+		b.WriteString("\n" + m.questionHint("↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"))
 		return b.String()
 	}
 	q := s.questions[s.tab]
 	cur := s.cursor[s.tab]
 	var text []string
 	for _, para := range strings.Split(q.Question, "\n") {
+		if q.Action == actionAutoBlock {
+			// Every space of a command counts.
+			for _, line := range commandLines(para, width-4) {
+				text = append(text, "  "+line)
+			}
+			continue
+		}
 		if strings.TrimSpace(para) == "" {
 			text = append(text, "")
 			continue
@@ -431,7 +458,11 @@ func (m model) renderQuestionSheet(width int) string {
 			text = append(text, "  "+line)
 		}
 	}
-	if room := max(12, m.height-12); q.Action != "" && m.height > 0 && len(text) > room {
+	room := max(12, m.height-12)
+	if waits {
+		room = max(12, room-4) // the prompt line is drawn too
+	}
+	if q.Action != "" && m.height > 0 && len(text) > room {
 		// What does not fit would scroll away unseen: say so (PRD-061).
 		cut := len(text) - room + 1
 		note := "  " + st.red.Render(fmt.Sprintf("… %d lines NOT SHOWN: enlarge the window to read all of it …", cut))
@@ -458,7 +489,11 @@ func (m model) renderQuestionSheet(width int) string {
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
-		b.WriteString(cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i) + selected(on, label) + "\n")
+		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
+		for _, line := range wrapText(label, max(10, width-lipgloss.Width(head))) {
+			b.WriteString(head + selected(on, line) + "\n")
+			head = strings.Repeat(" ", lipgloss.Width(head))
+		}
 		if o.Description != "" {
 			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
 		}
@@ -483,6 +518,9 @@ func (m model) renderQuestionSheet(width int) string {
 	if q.MultiSelect {
 		b.WriteString(cursor(cur == otherRow+1) + "   " + selected(cur == otherRow+1, "Next") + "\n")
 	}
+	if s.counting() {
+		b.WriteString("\n  " + st.yellow.Render(s.countdown(time.Now())) + "\n")
+	}
 	hint := "↑/↓ to navigate · "
 	if !s.single() {
 		hint += "←/→ to switch · "
@@ -495,8 +533,20 @@ func (m model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	b.WriteString("\n  " + st.dim.Render(hint+"esc to cancel") + "\n")
+	b.WriteString("\n" + m.questionHint(hint+"esc to cancel"))
 	return b.String()
+}
+
+// questionHint is the sheet's last line: its keys, or how to get to them
+// while the person is writing something else.
+func (m model) questionHint(keys string) string {
+	switch {
+	case !m.questionWaits():
+		return "  " + m.styles.dim.Render(keys) + "\n"
+	case m.searchTyping():
+		return "  " + m.styles.yellow.Render("Close the search to answer") + "\n"
+	}
+	return "  " + m.styles.yellow.Render("Send, clear or stash your draft (ctrl+s) to answer") + "\n"
 }
 
 func tabLabel(st *styles, label string, active bool) string {
@@ -588,6 +638,13 @@ func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 // person (the server records the question on the agent's own task); the
 // subagent poll finds it, and this puts it in front of the user.
 func (m *model) openAgentQuestion() {
+	if q := m.question; q != nil && q.agent != "" {
+		for _, e := range m.subagents {
+			if (e.TaskID == q.taskID || e.activeTask() == q.taskID) && e.Asking == nil && q.counting() {
+				m.question = nil // its time ran out
+			}
+		}
+	}
 	if m.question != nil || m.overlay != nil {
 		return
 	}

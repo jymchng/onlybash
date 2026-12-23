@@ -43,10 +43,10 @@ the `BREAKING CHANGE:` footer explicitly when you mean it.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `dev`/`main` and on pull requests.
-Three jobs run at the same time: the checks with the benchmarks and e2e tests,
-the tests with `-race` and Postgres, and the cross-compile of the release
-targets. The `Verify` job then fails unless all three succeeded; wait for that
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests.
+Three jobs run at the same time: the checks with the benchmarks, the model gate
+and the e2e tests; the tests with `-race` and Postgres; and the binary's size
+with the cross-compile of the release targets. The `Verify` job then fails unless all three succeeded; wait for that
 one before merging. The release job on `main` waits for it too. A new part goes
 into the `needs` of `verify`. Together they check:
 
@@ -54,7 +54,16 @@ into the `needs` of `verify`. Together they check:
 * `go vet ./...`.
 * `go build ./...`.
 * `go test -race -count=1 ./...`.
-* `go test -tags e2e -count=1 ./test/e2e/...` (fake provider; no network).
+* `go test -tags e2e -count=1 ./test/e2e/...` (fake provider; no network), with
+  the [walk through the real program](#the-walk-through-the-real-program).
+
+**A pull request to `dev` with documents only** (`evidence/`, `research/`,
+`docs/prds/`, no Go file) does not start `ci.yml`; `documents.yml` gives it its
+`Verify`. Other Markdown counts as code: tests read some of it, and
+`CHANGELOG.md` becomes the release notes. `ci.yml` deletes the three folders
+before the Linux tests, so a test that starts to read one fails there. GitHub
+looks at the first 300 files of a pull request only: a larger one may get no
+`Verify` at all, never a wrong one.
 
 `.github/workflows/arm-mac.yml` runs `go vet` and the tests on an ARM Mac
 (`macos-latest`), every day at 04:23 UTC and by hand. `ci.yml` tests macOS on
@@ -89,7 +98,45 @@ make lint test e2e gate
 `make gate` (`scripts/model-gate.sh`) is the `/model` end-to-end gate: it runs
 the `TestModelGate*` tests (real server, stub model endpoint, the TUI's own
 key handling) and fails unless every one of them ran and passed. CI runs it
-in the `Model gate` job.
+with the other checks.
+
+## The walk through the real program
+
+The `TestTerminal*` tests in `test/e2e/terminal_test.go` build `onlybash`, start
+it in tmux with a home folder and a stand-in model of their own, press keys and
+read the screen, at 100 and 60 columns. They find what tests of the TUI's model
+cannot: lines the terminal breaks inside a word, a screen that is wrong after a
+resize, a process that stays behind. They need Linux and tmux and are skipped
+without it; in CI, `ONLYBASH_TEST_REQUIRE_TMUX=1` makes that a failure.
+
+```sh
+go test -tags e2e -count=1 -v -run TestTerminal ./test/e2e
+# with a program that is built already, one case, ten times:
+ONLYBASH_E2E_BINARY=$PWD/bin/onlybash go test -tags e2e -count=10 -run TestTerminalScroll ./test/e2e
+```
+
+To add a case, write a `TestTerminal…` function:
+
+```go
+func TestTerminalHelp(t *testing.T) {
+	t.Parallel()
+	p := newWalk(t).open(60) // a terminal of 60 columns; more arguments go to onlybash
+	p.wait(ready)            // the prompt takes keys
+	p.say("/help ")          // the space closes the slash menu, where Enter only completes
+	p.wait("a text that must show")
+	p.wholeWords()           // no line breaks inside a word
+}
+```
+
+* Wait for what you expect (`wait`, `waitGone`, `resize`); never sleep. A wait
+  gives up after 20 seconds and prints the screen and the end of the daemon's log.
+* `wholeWords` knows the words the terminal itself had to break. For lines that
+  the program breaks, tell it the text first with `learn`.
+* The prompt picks the stand-in's answer: `run: COMMAND` calls bash, `count to N`
+  gives N lines, `tell a story` a paragraph; anything else is said back. More
+  answers go into `standIn` in `terminal_harness_test.go`.
+* At the end of a test, passed or failed, every process of the walk is stopped;
+  one that has to be killed fails the test.
 
 ## Agent orchestration notes
 

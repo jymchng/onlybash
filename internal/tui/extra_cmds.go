@@ -30,10 +30,9 @@ func (m *model) planCommand(args string) tea.Cmd {
 			return nil
 		}
 	} else {
-		m.opts.Permission = core.PermPlan
 		m.sessionReply("/plan", "Turned on plan mode", false)
 	}
-	push := m.pushPermission()
+	push := m.choosePermission(core.PermPlan)
 	if args == "" || m.running {
 		return push
 	}

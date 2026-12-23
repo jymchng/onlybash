@@ -1,0 +1,135 @@
+package model
+
+import (
+	"errors"
+	"strings"
+	"sync"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
+)
+
+// Image is a picture sent with a tool result (PRD-073). Data is base64. It is
+// kept out of JSON and of printed values, so that no log or event holds it.
+type Image struct {
+	MediaType string `json:"media_type"`
+	Data      string `json:"-"`
+}
+
+// String describes the image without its data.
+func (i Image) String() string { return "[" + i.MediaType + "]" }
+
+// GoString is String, for %#v.
+func (i Image) GoString() string { return i.String() }
+
+func (i Image) dataURL() string { return "data:" + i.MediaType + ";base64," + i.Data }
+
+// What a request says in the place of an image that is left out.
+const (
+	noVisionText     = "[image: this model cannot see images]"
+	imageRefusedText = "[image: the provider refused it]"
+)
+
+// noVision remembers the endpoints and models that take no images, as
+// noTemperature does for temperatures: no list of models is kept.
+var noVision sync.Map
+
+// withoutRefusedImages runs call with req, and once more with text in the
+// place of its images when the server refuses the request because of them. A
+// refusal comes before any text, so nothing is streamed twice.
+func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*Response, error)) (*Response, error) {
+	if !hasImages(req.Messages) {
+		return call(req)
+	}
+	name := req.Model
+	if name == "" {
+		name = cfg.Model
+	}
+	key := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
+	if _, blind := noVision.Load(key); blind {
+		req.Messages = imagesAsText(req.Messages, noVisionText)
+		return call(req)
+	}
+	resp, err := call(req)
+	refused, blind := imageRefusal(err)
+	if !refused {
+		return resp, err
+	}
+	text := imageRefusedText
+	if blind {
+		text = noVisionText
+	}
+	req.Messages = imagesAsText(req.Messages, text)
+	resp, err = call(req)
+	if err == nil && blind {
+		noVision.Store(key, true)
+	}
+	return resp, err
+}
+
+// imageRefusal reports whether err refuses a request for its images, and
+// whether the model takes none at all (blind) rather than not these ones.
+func imageRefusal(err error) (refused, blind bool) {
+	if err == nil {
+		return false, false
+	}
+	msg := strings.ToLower(err.Error())
+	if !errors.Is(err, ErrInvalidRequest) && !unsupportedImageInput(msg) {
+		return false, false
+	}
+	switch {
+	case strings.Contains(msg, "image"):
+	case strings.Contains(msg, "must be a string"), strings.Contains(msg, "expected a string"):
+		// A server that knows text only, refusing the list an image is in.
+		return true, true
+	default:
+		return false, false
+	}
+	for _, s := range []string{"exceed", "too large", "too many", "too small", "dimension", "size", "process", "corrupt", "decode", "invalid image", "invalid base64"} {
+		if strings.Contains(msg, s) {
+			return true, false
+		}
+	}
+	return true, true
+}
+
+// unsupportedImageInput recognises llama.cpp's answer for a model without
+// vision, which comes with status 500.
+func unsupportedImageInput(body string) bool {
+	return strings.Contains(strings.ToLower(body), "image input is not supported")
+}
+
+func hasImages(msgs []Message) bool {
+	for _, m := range msgs {
+		if len(m.Images) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// imagesAsText is msgs with text for each image.
+func imagesAsText(msgs []Message, text string) []Message {
+	out := append([]Message(nil), msgs...)
+	for i := range out {
+		for range out[i].Images {
+			out[i].Content = JoinLine(out[i].Content, text)
+		}
+		out[i].Images = nil
+	}
+	return out
+}
+
+// JoinLine adds line to content on a line of its own.
+func JoinLine(content, line string) string {
+	if content == "" {
+		return line
+	}
+	return content + "\n" + line
+}
+
+// base64Run is a stretch of text no message has, but an echoed image does.
+var base64Run = lazyregexp.New(`[A-Za-z0-9+/=]{200,}`)
+
+// withoutData cuts file data out of a provider's error text: some servers
+// repeat the request they refuse.
+func withoutData(s string) string { return base64Run.ReplaceAllString(s, "[data]") }

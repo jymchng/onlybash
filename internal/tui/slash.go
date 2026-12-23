@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -42,7 +43,7 @@ var slashCommands = []slashCommand{
 	{Name: "/clear", Description: "Clear the Visible Transcript"},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
-	{Name: "/export", Description: "Save the Conversation to a Text File", Hint: "[filename]"},
+	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
 	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal"},
 	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},
@@ -55,6 +56,7 @@ var slashCommands = []slashCommand{
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
+	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)"},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
 	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer", Hint: "[command]"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
@@ -75,16 +77,24 @@ var slashCommands = []slashCommand{
 // "/model  Switch model (currently Opus 5.5)".
 func slashCommandsWith(current string, extra ...slashCommand) []slashCommand {
 	all := make([]slashCommand, 0, len(slashCommands)+len(extra))
-	all = append(all, slashCommands...)
+	for _, c := range slashCommands { // one of the person's own replaces it, as in Claude Code
+		if !hasCommand(extra, c.Name) {
+			all = append(all, c)
+		}
+	}
 	all = append(all, extra...)
 	if current != "" {
 		for i := range all {
-			if all[i].Name == "/model" {
+			if all[i].Name == "/model" && !all[i].Skill {
 				all[i].Description += " (currently " + current + ")"
 			}
 		}
 	}
 	return all
+}
+
+func hasCommand(list []slashCommand, name string) bool {
+	return slices.ContainsFunc(list, func(c slashCommand) bool { return c.Name == name })
 }
 
 // slashMenu renders the filtered command list above the input rule, matching

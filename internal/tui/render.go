@@ -91,6 +91,10 @@ type Options struct {
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
 	Version     string
+	// UpdatedFrom is the version before the last update ("" when not known);
+	// JustUpdated is true at the first start since.
+	UpdatedFrom string
+	JustUpdated bool
 	// Workspace is shown in the header block.
 	Workspace string
 	// HistoryFile keeps the input history ↑ recalls (HistoryPath());
@@ -419,20 +423,22 @@ func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary 
 
 // RenderAssistant renders the assistant message body with a hanging indent.
 func RenderAssistant(o Options, text string, width int) string {
-	st := stylesFor(o)
-	indent := "  "
-	body := wrap(text, width-len(indent))
+	body := wrap(text, width-len(answerIndent))
 	var b strings.Builder
 	lines := strings.Split(body, "\n")
-	if o.Plain {
-		b.WriteString("● " + lines[0] + "\n")
-	} else {
-		b.WriteString(st.accent.Render("● ") + lines[0] + "\n")
-	}
+	b.WriteString(answerMark(o) + lines[0] + "\n")
 	for _, l := range lines[1:] {
-		b.WriteString(indent + l + "\n")
+		b.WriteString(answerIndent + l + "\n")
 	}
 	return b.String()
+}
+
+// answerMark starts an answer's first line.
+func answerMark(o Options) string {
+	if o.Plain {
+		return "● "
+	}
+	return stylesFor(o).accent.Render("● ")
 }
 
 // toolPreview extracts a short argument preview from a tool.start event so the
@@ -479,6 +485,7 @@ var previewKeys = map[string][]string{
 	"write":          {"path", "command"},
 	"edit":           {"path", "command"},
 	"read":           {"path", "command"},
+	"view_image":     {"path", "command"},
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
 	"mcp":            {"command"},
@@ -538,6 +545,8 @@ func toolDisplayName(name string) string {
 		return "Transcript"
 	case "shell_output":
 		return "BashOutput"
+	case "view_image":
+		return "View Image"
 	case "web_fetch":
 		return "Fetch"
 	case "send_message":

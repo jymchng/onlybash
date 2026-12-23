@@ -87,7 +87,7 @@ func TestCLIDeadRules(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	settings := filepath.Join(home, "settings.json")
 	os.WriteFile(settings, []byte(`{"provider":"gw","providers":{"gw":{"api":"anthropic","baseUrl":"http://localhost:4000","auth":"none"}},
-		"permissions":{"deny":["Bahs(rm *)","Bash(rm *)","mcp__gh","Grep"],"ask":["webfetch"],"allow":["Raed"]}}`), 0o600)
+		"permissions":{"deny":["Bahs(rm *)","Bash(rm *)","mcp__gh","Grep"],"ask":["Web-Search"],"allow":["Raed"]}}`), 0o600)
 	agent := filepath.Join(project, ".claude", "agents", "a.md")
 	os.MkdirAll(filepath.Dir(agent), 0o755)
 	os.WriteFile(agent, []byte("---\nname: a\ndescription: d\ndisallowedTools: Wirte, Bash\n---\nx\n"), 0o600)
@@ -95,7 +95,7 @@ func TestCLIDeadRules(t *testing.T) {
 	code, out, _ := run("config", "check")
 	for _, want := range []string{
 		"⚠ Deny rule Bahs(rm *) in " + settings + " matches no tool, so it refuses nothing. Did you mean Bash(rm *)?\n",
-		"⚠ Ask rule webfetch in " + settings + " matches no tool, so it never asks. Did you mean WebFetch?\n",
+		"⚠ Ask rule Web-Search in " + settings + " matches no tool, so it never asks. Did you mean WebSearch?\n",
 		"⚠ In the agent file " + filepath.Join(wd, ".claude", "agents", "a.md") + ", disallowedTools Wirte matches no tool, so it refuses nothing. Did you mean Write?\n",
 	} {
 		if !strings.Contains(out, want) {

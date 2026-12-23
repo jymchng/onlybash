@@ -8,19 +8,22 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	goruntime "runtime"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/memory"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 type memorySheet struct {
 	files         []memory.File  // loaded files, notes, then indexed files
 	indexed       []memory.Entry // the last len(indexed) files
 	shown         int            // how many of indexed the model sees
+	about         map[int]string // for an import, by its place in files: who imports it, or why it is not loaded
 	notes         *memory.Notes
 	selected      int // 1-based file row, followed by the optional folder action
 	toggleFocused bool
@@ -35,9 +38,13 @@ func (m *model) openMemory() {
 	dir := projectDir(m.opts)
 	files, notes, err := config.ProjectMemory(dir)
 	base, _ := filepath.EvalSymlinks(dir)
-	p := &memorySheet{notes: notes, selected: 1}
+	p := &memorySheet{notes: notes, selected: 1, about: map[int]string{}}
 	if err != nil {
 		p.problem = err.Error()
+	}
+	loaded, loadErr := runtime.ProjectInstructions(context.Background(), dir, m.ruleSources())
+	if loadErr != nil && p.problem == "" {
+		p.problem = loadErr.Error()
 	}
 	for _, f := range files {
 		info, err := os.Stat(f.Path())
@@ -47,6 +54,7 @@ func (m *model) openMemory() {
 			(f.Scope == "User" || f.Root == base) {
 			p.files = append(p.files, f)
 		}
+		p.addImports(loaded, f)
 	}
 	if notes != nil {
 		p.files = append(p.files, notes.File())
@@ -63,6 +71,26 @@ func (m *model) openMemory() {
 		p.files = append(p.files, e.File)
 	}
 	m.memoryPanel = p
+}
+
+// addImports lists what f and the files it imports name, below f.
+func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
+	i := slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+	if i < 0 {
+		return
+	}
+	for _, l := range loaded[i+1:] {
+		if l.From == "" {
+			return
+		}
+		about := "from " + filepath.Base(l.From)
+		if l.Why != "" {
+			about = "not loaded: " + l.Why + " · " + about
+		}
+		p.about[len(p.files)] = about
+		l.File.Scope = "Import"
+		p.files = append(p.files, l.File)
+	}
 }
 
 func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
@@ -105,7 +133,7 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 					return memoryEditorMsg{err: err}
 				}
 				opener := "xdg-open"
-				switch runtime.GOOS {
+				switch goruntime.GOOS {
 				case "darwin":
 					opener = "open"
 				case "windows":
@@ -115,6 +143,10 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 			}
 		}
 		f := p.files[p.selected-1]
+		if _, err := os.Stat(f.Path()); err != nil && p.about[p.selected-1] != "" {
+			p.problem = "This file is " + memory.ImportMissing + "."
+			return nil
+		}
 		cmd, err := editMemoryFile(f, p.notes)
 		if err != nil {
 			p.problem = err.Error()
@@ -139,7 +171,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 	}
 	if len(editor) == 0 {
 		editor = []string{"vi"}
-		if runtime.GOOS == "windows" {
+		if goruntime.GOOS == "windows" {
 			editor[0] = "notepad"
 		}
 	}
@@ -239,7 +271,11 @@ func (m model) renderMemorySheet(width int) string {
 			continue
 		}
 		row(i+1, f.Scope+" · "+stripANSI(filepath.Base(f.Name)))
-		b.WriteString("    " + st.dim.Render(truncate(stripANSI(f.Path()), max(1, width-4))) + "\n")
+		detail := f.Path()
+		if about := p.about[i]; about != "" {
+			detail = about + " · " + detail
+		}
+		b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
 	}
 	if p.problem != "" {
 		b.WriteString("  " + st.yellow.Render(truncate(stripANSI(p.problem), max(1, width-2))) + "\n")

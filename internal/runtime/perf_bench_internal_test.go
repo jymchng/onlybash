@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/model"
-	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: transcript benchmarks and budgets (1,000 entries, evidence/158).
@@ -134,31 +134,43 @@ func BenchmarkContextBreakdown(b *testing.B) {
 }
 
 // TestPerformanceBudgetTranscript guards PRD-004: Size is O(1) (was a full
-// marshal, ~100 ms at 1,000 entries) and Prune is not quadratic.
+// marshal, ~100 ms at 1,000 entries) and Prune is not quadratic. Adding up the
+// entries allocates nothing, so entries are emptied behind the transcript's
+// back: whoever looks at them again gets another sum.
 func TestPerformanceBudgetTranscript(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
 	}
-	size := func(entries int) func() {
-		tr := benchTranscript(t, entries)
-		return func() { _ = tr.Size() }
+	const entries = 1000
+	tr := benchTranscript(t, entries)
+	size := tr.Size()
+	if allocs := testing.AllocsPerRun(20, func() { _ = tr.Size() }); allocs > 0 { // encodes nothing
+		t.Errorf("Transcript.Size (1,000 entries): %.0f allocs/op, budget 0", allocs)
 	}
-	// prune drops the older half, and then puts it back.
-	prune := func(entries int) func() {
-		tr := benchTranscript(t, entries)
-		half := tr.Size() / 2
-		all, encoded, total, entryBytes, messageBytes := tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes
-		return func() {
-			_ = tr.Prune(half)
-			tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes = all, encoded, total, entryBytes, messageBytes
-		}
+	all, encoded, total, entryBytes, messageBytes := tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes
+	restore := func() {
+		tr.entries, tr.entryJSON, tr.size, tr.entryBytes, tr.messageBytes = all, encoded, total, entryBytes, messageBytes
 	}
-	for name, f := range map[string]func(){"Size": size(1000), "Prune": prune(1000)} {
-		if allocs := testing.AllocsPerRun(20, f); allocs > 0 { // encodes nothing
-			t.Errorf("Transcript.%s (1,000 entries): %.0f allocs/op, budget 0", name, allocs)
-		}
+	if allocs := testing.AllocsPerRun(20, func() { _ = tr.Prune(size / 2); restore() }); allocs > 0 {
+		t.Errorf("Transcript.Prune (1,000 entries): %.0f allocs/op, budget 0", allocs)
 	}
-	steadytest.Ratio(t, "Transcript.Size, 1,000 entries against 10", 3, size(1000), size(10))
-	// 4 when each entry costs the same, 16 when it is quadratic.
-	steadytest.Ratio(t, "Transcript.Prune, 4,000 entries against 1,000", 8, prune(4000), prune(1000))
+
+	// Prune drops the older half. Without the newer half it still does: it
+	// looks only at what it drops.
+	_ = tr.Prune(size / 2)
+	left := len(tr.entries)
+	restore()
+	tr.entries, tr.entryJSON = slices.Clone(all), slices.Clone(encoded)
+	for i := entries - left; i < entries; i++ {
+		tr.entries[i], tr.entryJSON[i] = TranscriptEntry{}, nil
+	}
+	if got := tr.Size(); got != size {
+		t.Errorf("Transcript.Size adds up the entries again: %d, want %d", got, size)
+	}
+	was := tr.entries
+	if _ = tr.Prune(size / 2); len(tr.entries) != left {
+		t.Errorf("Transcript.Prune looks at entries it keeps: %d left, want %d", len(tr.entries), left)
+	} else if &tr.entries[0] != &was[entries-left] {
+		t.Error("Transcript.Prune moves the entries it keeps")
+	}
 }

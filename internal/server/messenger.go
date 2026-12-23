@@ -194,7 +194,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if err != nil {
 		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}
-	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true"}
+	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}
@@ -371,6 +371,9 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 			exec = r.last.Execution
 		}
 	}
+	if e.hasMode(r.SessionID) {
+		exec.PermissionMode = "" // the session's current one, not the last turn's
+	}
 	for k, v := range extra {
 		meta[k] = v
 	}
@@ -403,7 +406,7 @@ func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from s
 	if err := e.srv.turns.create(ctx, t, how.admit); err != nil {
 		return "", err
 	}
-	if err := e.Run(context.WithoutCancel(ctx), t.ID); err != nil {
+	if err := e.start(context.WithoutCancel(ctx), t); err != nil {
 		return "", err
 	}
 	return t.ID, nil

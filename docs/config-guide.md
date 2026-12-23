@@ -99,9 +99,13 @@ you want it to stay.
 
 ```sh
 onlybash auth login codex         # opens the browser (or a device code); the token goes to ~/.onlybash/auth.json
-onlybash config set provider chatgpt
-onlybash restart
+onlybash
 ```
+
+With no `provider` in the settings, OnlyBash uses `anthropic` if it has a key,
+else the only provider that `auth login` stored, else the only one whose key
+variable is set. When another one is chosen already, `auth login` prints the
+command that switches: `onlybash config set provider chatgpt`.
 
 The models offered depend on your plan; `/model` lists them.
 
@@ -111,8 +115,8 @@ The built-in providers (anthropic, openai, openrouter, groq, …) only need
 their key:
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...   # or: onlybash auth login anthropic
-onlybash config set provider anthropic
+onlybash auth login anthropic         # asks for the key; or set ANTHROPIC_API_KEY
+onlybash config set provider anthropic   # only when several have a key
 ```
 
 A provider that is not built in:
@@ -211,6 +215,8 @@ and the key.
 | You see | Do |
 |---|---|
 | `provider "x" is not ready` (a launch warning, not a blocker) | `onlybash config check`: it says what is missing (key, base URL). Or pick another provider with `/model`. |
+| `No model provider is set up` | `onlybash auth login codex` (ChatGPT) or `onlybash auth login anthropic` (an API key). |
+| `… got no API key` though you have just set it | `onlybash restart` from the shell that has the variable: the daemon reads variables when it starts. A key stored with `auth login` counts at once.  |
 | `no model provider configured: …` | The daemon started without a usable provider; the message says why. Fix it, then `onlybash restart`. |
 | `this conversation runs on provider "x", which the daemon cannot use…` | Save that provider (`onlybash config add-provider x …`) and `onlybash restart`. |
 | Settings changes have no effect | `onlybash restart`. `config set` tells you when the daemon is running. |

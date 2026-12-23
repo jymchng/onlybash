@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -345,17 +346,23 @@ func TestTimeout(t *testing.T) {
 	real := e.m.git
 	slow := filepath.Join(t.TempDir(), "git")
 	script := `#!/bin/sh
-case "$*" in *update-index*--refresh*) for a; do case "$a" in --git-dir=*) : > "${a#--git-dir=}/index.lock";; esac; done; exec sleep 20;; esac
+case "$*" in *update-index*--refresh*) for a; do case "$a" in --git-dir=*) : > "${a#--git-dir=}/index.lock";; esac; done; sleep 20 & echo $! > "$0.sleep"; wait; : > "$0.waited";; esac
 exec ` + real + ` "$@"
 `
 	if err := os.WriteFile(slow, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	e.m.git, e.m.limits.Time = slow, 300*time.Millisecond
-	start := time.Now()
 	rec := e.turn("ses_a", "tsk_2", nil)
-	if !strings.Contains(rec.Error, "too long") || time.Since(start) > 5*time.Second {
-		t.Fatalf("after %s: %+v", time.Since(start), rec)
+	if b, err := os.ReadFile(slow + ".sleep"); err != nil {
+		t.Error(err)
+	} else if pid, _ := strconv.Atoi(strings.TrimSpace(string(b))); pid > 0 {
+		if p, err := os.FindProcess(pid); err == nil {
+			_ = p.Kill() // only git itself was killed
+		}
+	}
+	if _, err := os.Stat(slow + ".waited"); !strings.Contains(rec.Error, "too long") || err == nil {
+		t.Fatalf("git ran to its end: %v, %+v", err == nil, rec)
 	}
 	if l, _ := filepath.Glob(filepath.Join(e.data, "snapshots", "*", "*.lock")); len(l) > 0 {
 		t.Fatalf("locks left: %v", l)

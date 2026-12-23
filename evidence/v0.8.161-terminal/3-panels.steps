@@ -1,0 +1,6 @@
+wait_for "Do you trust"; t send-keys y Enter; wait_for "❯"; sleep 1
+t send-keys "hello there" Enter; wait_for "You said"; sleep .5
+t send-keys "/"; sleep 1; see "command menu"; t send-keys C-u; sleep .4
+slash(){ t send-keys "$1"; sleep .5; t send-keys Enter; sleep .5; t capture-pane -p | tail -8 | grep -qF "❯ $1" && t send-keys Enter; sleep 1.6; see "panel $1"; t send-keys Escape; sleep .5; t send-keys C-u; sleep .4; }
+for c in /help /permissions /usage /context /status /config /schedule /model /resume; do slash $c; done
+t send-keys "/changelog" Enter; sleep .6; t send-keys Enter; sleep 2; see "fault unknown command goes to the model"
