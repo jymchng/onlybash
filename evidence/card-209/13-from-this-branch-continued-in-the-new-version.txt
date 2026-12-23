@@ -9,7 +9,7 @@
   ⎿  it finished
 
 ● The command said:
-  {"duration_ms":25087,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
+  {"duration_ms":25011,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
   finished\n","timed_out":false}
 
 ❯ are you there

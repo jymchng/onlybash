@@ -21,7 +21,7 @@ Thought for 0s
 ● Bash(sleep 25; echo it finished > result.txt; echo it finished)
      (ctrl+b to run in background)
 
-✻ Brewing…
+✢ Simmering…
   ⎿  Tip: Say "fan out subagents" to run work in parallel
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"

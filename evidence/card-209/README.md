@@ -17,7 +17,7 @@ is closed, `onlybash --continue` is started and `and now` typed.
 | 15, 16 | from 0.8.161 with the program replaced as this branch's `install.sh` does it, and a second terminal opened while the turn runs: the turn finishes, then both terminals are on the new daemon |
 | 17 | a damaged `daemon/state.json` (cut in half): `onlybash`, `onlybash daemon new-state`, `onlybash -p "hello again"` |
 | 18 | a state file of a newer format, 60 columns: neither command changes it |
-| 19 | `/restart-daemon` typed in the terminal that started the daemon, then `first after it`. In v0.8.162: `did not exit` after about 14 s, then `connection refused` |
+| 19 | `/restart-daemon` typed in the terminal that started the daemon, then `first after it`. The two `19-before-…` files show it without this branch: `did not exit` after about 14 s, then `connection refused` |
 | 20 | `onlybash restart` in another shell with that terminal open, then `second after it` |
 | 21 | the daemon ended with `kill -9`, then `third after it` |
 | 22 | `fourth meanwhile` typed while another shell restarts the daemon; then a restart during `run: sleep 40; …`, which stops the turn, and `fifth after it`. 60 columns |

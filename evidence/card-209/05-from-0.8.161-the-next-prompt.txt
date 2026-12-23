@@ -21,8 +21,8 @@ Thought for 0s
 
 ❯ are you there
 
-✗ Post "http://127.0.0.1:34591/v1/agents/agt_my07fd7vbcb7cbebb9cb6c6a/tasks": dial tcp
-  127.0.0.1:34591: connect: connection refused
+✗ Post "http://127.0.0.1:37827/v1/agents/agt_my09d9hj8b12e35eb8ba9285/tasks": dial tcp
+  127.0.0.1:37827: connect: connection refused
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────

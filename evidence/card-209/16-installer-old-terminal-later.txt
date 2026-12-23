@@ -15,14 +15,14 @@ Thought for 0s
 Thought for 25s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":25095,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
+  {"duration_ms":25025,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
   finished\n","timed_out":false}
 
 ✻ Pondered for 25s · 240 tokens
 
   ↻ the daemon is switching to the newer build…
 
-  ↻ daemon switched to the newer build · http://127.0.0.1:44375
+  ↻ daemon switched to the newer build · http://127.0.0.1:42491
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
 ────────────────────────────────────────────────────────────────────────────────────────────────────

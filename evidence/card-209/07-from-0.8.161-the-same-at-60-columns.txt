@@ -10,7 +10,8 @@
 
 ● Bash(sleep 25; echo it finished > result.txt; echo it fini
   ⎿  Error: command interrupted: context canceled
-⚠ An older version ran this conversation last and did not
+⚠ An older version ran this conversation last and did
+  not
   store its permission mode. It continues in manual mode
   (shift+tab changes it).
 
@@ -21,7 +22,6 @@ Thought for 0s
 ● Hello from the stand-in. You said: and now
 
 ✻ Brewed for 0s · 120 tokens
-
 
 ────────────────────────────────────────────────────────────
 ❯ Try "how does <filepath> work?"
