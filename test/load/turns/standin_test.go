@@ -126,11 +126,8 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		send(`{}`, `"stop"`)
 	}
-	fmt.Fprint(w, "data: [DONE]\n\n")
-	_ = flush.Flush()
 	done := time.Now()
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	s := m.turns[id]
 	if s == nil {
 		s = &spans{asked: arrived}
@@ -138,4 +135,7 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.firstText, s.done = first, done
 	s.busy += done.Sub(arrived)
+	m.mu.Unlock() // before the end is sent: the turn may be over at once
+	fmt.Fprint(w, "data: [DONE]\n\n")
+	_ = flush.Flush()
 }

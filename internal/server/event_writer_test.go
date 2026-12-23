@@ -334,3 +334,24 @@ func TestEventWriterForgetsSettledTasks(t *testing.T) {
 		t.Errorf("%d entries kept for tasks whose events are all written", n)
 	}
 }
+
+// Text and other events of a turn can arrive in another order than the
+// runtime counted them; the stored numbers have no gap all the same.
+func TestEventNumbersHaveNoGap(t *testing.T) {
+	srv, exec := executorHarness(t, nil)
+	_, task := seedAgentAndTask(t, srv, "hi")
+	ctx := context.Background()
+	for _, seq := range []int64{1, 3, 2, 4} {
+		exec.recordEvent(ctx, task, nil, core.Event{Type: "model.delta", Seq: seq})
+	}
+	exec.flushEvents(task.ID)
+	evs, err := srv.Store.ListEvents(ctx, task.ID, 0, 0)
+	if err != nil || len(evs) != 4 {
+		t.Fatalf("%d events, %v", len(evs), err)
+	}
+	for i, ev := range evs {
+		if ev.Seq != int64(i+1) {
+			t.Errorf("event %d has the number %d", i+1, ev.Seq)
+		}
+	}
+}

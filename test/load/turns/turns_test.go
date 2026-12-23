@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -42,6 +43,7 @@ var (
 	flagWatch    = flag.Bool("load.watch", false, "a client follows the events of each turn")
 	flagChunks   = flag.Int("load.chunks", 40, "pieces of an answer")
 	flagEvery    = flag.Duration("load.every", 50*time.Millisecond, "time between two pieces")
+	flagCancel   = flag.Bool("load.cancel", false, "also cancel every other turn half way, while the rest go on")
 	flagSettle   = flag.Bool("load.settle", false, "wait at the end until the unused connections to the model are closed (90 s), and say what is left")
 	flagProfiles = flag.String("load.profiles", "", "folder for the daemon's profiles")
 	flagName     = flag.String("load.name", "", "first column of the table, to tell builds apart")
@@ -73,6 +75,7 @@ type daemon struct {
 	pid    int
 	home   string
 	client *http.Client
+	dumped sync.Once
 }
 
 func startDaemon(t *testing.T, m *standin) *daemon {
@@ -159,6 +162,9 @@ func (d *daemon) call(method, url string, in, out any) error {
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("%s %s: %s %s", method, url, resp.Status, raw)
 	}
+	if out == nil {
+		return nil
+	}
 	return json.Unmarshal(raw, out)
 }
 
@@ -208,6 +214,21 @@ func (d *daemon) profile(name, query string) {
 	}
 }
 
+// stuck says once what the daemon's goroutines wait for, and ends it.
+func (d *daemon) stuck() {
+	d.dumped.Do(func() {
+		resp, err := http.Get(d.Info + "/debug/pprof/goroutine?debug=1")
+		if err != nil {
+			d.t.Error(err)
+			return
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		d.t.Errorf("a turn does not end; the daemon's goroutines:\n%.20000s", raw)
+		_ = syscall.Kill(d.pid, syscall.SIGKILL)
+	})
+}
+
 // added is what one turn took beyond the model's own time.
 type added struct {
 	start time.Duration // from the prompt to the first request at the model
@@ -252,7 +273,10 @@ func (s *session) turn() (added, error) {
 	// does: not before it can be.
 	time.Sleep(time.Until(sent.Add(time.Duration(s.m.chunks) * s.m.every)))
 	var task core.Task
-	if err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task); err != nil {
+	stuck := time.AfterFunc(100*time.Second, s.d.stuck)
+	err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task)
+	stuck.Stop()
+	if err != nil {
 		return added{}, err
 	}
 	s.id = task.SessionID
@@ -286,7 +310,65 @@ func (s *session) turn() (added, error) {
 	if seen.IsZero() || ended.IsZero() {
 		return added{}, fmt.Errorf("%s: %d events, without the text or the end", id, len(page.Events))
 	}
+	if err := inOrder(page.Events, task.Result); err != nil {
+		return added{}, fmt.Errorf("%s: %w", id, err)
+	}
 	return added{start: at.asked.Sub(sent), first: seen.Sub(at.firstText), end: ended.Sub(at.done), whole: ended.Sub(sent) - at.busy}, nil
+}
+
+// inOrder checks that no event of a turn is missing or out of place, however
+// many turns were stored beside it.
+func inOrder(events []core.Event, answer string) error {
+	var text strings.Builder
+	ended := false
+	for i, ev := range events {
+		if ev.Seq != int64(i+1) {
+			var all []string
+			for _, ev := range events {
+				all = append(all, fmt.Sprint(ev.Seq, " ", ev.Type, " ", ev.At.Format("05.000")))
+			}
+			return fmt.Errorf("event %d has the number %d: %s", i+1, ev.Seq, strings.Join(all, ", "))
+		}
+		switch ev.Type {
+		case "model.delta":
+			part, _ := ev.Data["text"].(string)
+			text.WriteString(part)
+			if ended {
+				return errors.New("text after the end")
+			}
+		case "task.completed":
+			ended = true
+		}
+	}
+	if text.String() != answer {
+		return fmt.Errorf("the events say %q", text.String())
+	}
+	return nil
+}
+
+// cancel stops a turn half way and says how long that took.
+func (s *session) cancel() (time.Duration, error) {
+	s.n++
+	var ref struct {
+		TaskID string `json:"task_id"`
+	}
+	in := map[string]any{"input": fmt.Sprintf("%s%s-%d go on.", mark, s.name, s.n), "session_id": s.id}
+	if err := s.d.call("POST", s.d.API+"/v1/agents/"+s.agent+"/tasks", in, &ref); err != nil {
+		return 0, err
+	}
+	time.Sleep(time.Duration(s.m.chunks) * s.m.every / 2)
+	asked := time.Now()
+	if err := s.d.call("POST", s.d.API+"/v1/tasks/"+ref.TaskID+"/cancel", nil, nil); err != nil {
+		return 0, err
+	}
+	var task core.Task
+	if err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task); err != nil {
+		return 0, err
+	}
+	if task.State != core.TaskCancelled {
+		return 0, fmt.Errorf("a cancelled turn ended %s", task.State)
+	}
+	return time.Since(asked), nil
 }
 
 // watch follows a turn's events to its end, as the terminal does.
@@ -440,6 +522,33 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 	round(1)
 	m.hold.Store(nil)
 	busy := <-held
+	if *flagCancel {
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		var took []time.Duration
+		for i, s := range sessions {
+			wg.Go(func() {
+				if i%2 == 0 {
+					if _, err := s.turn(); err != nil {
+						t.Errorf("beside cancelled turns: %v", err)
+					}
+					return
+				}
+				d, err := s.cancel()
+				if err != nil {
+					t.Error(err)
+				}
+				mu.Lock()
+				took = append(took, d)
+				mu.Unlock()
+			})
+		}
+		wg.Wait()
+		slices.Sort(took)
+		if len(took) > 0 {
+			fmt.Printf("  %d turns cancelled, p95 after %s\n", len(took), took[len(took)*95/100].Round(time.Millisecond))
+		}
+	}
 	if *flagProfiles != "" {
 		d.profile(label+"-heap", "heap")
 	}
