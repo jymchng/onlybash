@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // TestMain doubles as a fake stdio MCP server when re-executed with
@@ -24,6 +26,7 @@ func TestMain(m *testing.M) {
 		fakeStdioServer(os.Stdin, os.Stdout)
 		os.Exit(0)
 	}
+	steadytest.SeparateConnections()
 	os.Exit(m.Run())
 }
 
