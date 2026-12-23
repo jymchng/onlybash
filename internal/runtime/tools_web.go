@@ -24,6 +24,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // WebConfig points the web tools at their services; the zero value uses the
@@ -53,7 +54,8 @@ func (w *WebConfig) client() *http.Client {
 		return w.Client
 	}
 	return &http.Client{
-		Timeout: 30 * time.Second,
+		Transport: netenv.Default(),
+		Timeout:   30 * time.Second,
 		// Redirects to another host are reported to the model, as Claude
 		// Code does, rather than followed silently.
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {

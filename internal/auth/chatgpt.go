@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // ChatGPT sign-in, as the Codex CLI performs it. Endpoints, client id and
@@ -37,7 +39,7 @@ const (
 // endpoints may be redirected in tests.
 var chatgptOrigin = chatgptAuthOrigin
 
-var httpClient = &http.Client{Timeout: 30 * time.Second}
+var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 30 * time.Second}
 
 // DeviceCode is a pending device-code sign-in.
 type DeviceCode struct {

@@ -8,7 +8,6 @@ package remote
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -28,6 +27,7 @@ import (
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // Supported API versions of a remote host.
@@ -266,7 +266,7 @@ func (r *Registry) HTTPTransport(name string) (http.RoundTripper, error) {
 }
 
 func httpClient(h config.RemoteHost) (*http.Client, error) {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	var pool *x509.CertPool // nil: the usual authorities
 	if h.CAFile != "" {
 		path := h.CAFile
 		if strings.HasPrefix(path, "~/") {
@@ -277,12 +277,16 @@ func httpClient(h config.RemoteHost) (*http.Client, error) {
 		if err != nil {
 			return nil, fmt.Errorf("caFile: %w", err)
 		}
-		pool := x509.NewCertPool()
+		pool = x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(pem) {
 			return nil, fmt.Errorf("caFile %s holds no PEM certificate", path)
 		}
-		tr.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 	}
+	tr := netenv.New(func(tr *http.Transport) {
+		if pool != nil {
+			tr.TLSClientConfig.RootCAs = pool
+		}
+	})
 	return &http.Client{Transport: tr, Timeout: requestTimeout}, nil
 }
 

@@ -2,7 +2,6 @@ package model
 
 import (
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,8 +10,9 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"runtime"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // Problem is a provider's refusal, or a connection that failed, in words for
@@ -166,9 +166,6 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 	case status == http.StatusForbidden:
 		p.What = who + " does not allow this with your key" + h
 		p.Do = "Check what the key may use. " + anotherModel
-	case status == http.StatusProxyAuthRequired:
-		p.What = "The proxy wants a user name and password" + h
-		p.Do = "Put them in HTTP_PROXY" + thenRestart
 	case status == http.StatusTooManyRequests:
 		p.What = who + " accepts no more requests for now" + h
 		p.Do = "Wait a little and send it again, or pick another model with /model."
@@ -244,6 +241,10 @@ func connectionProblem(cfg ProviderConfig, err error) error {
 		return err
 	}
 	who := cfg.displayName()
+	var known *netenv.Error
+	if errors.As(err, &known) { // a proxy or a certificate
+		return &Problem{who: who, cause: err, What: known.What, Do: known.Do}
+	}
 	u, perr := url.Parse(ue.URL)
 	if perr != nil {
 		return err
@@ -251,26 +252,8 @@ func connectionProblem(cfg ProviderConfig, err error) error {
 	host, local := u.Host, isLoopback(u.Hostname())
 	root := rootCause(ue.Err)
 	p := &Problem{who: who, cause: err}
-	proxy := ""
-	if pu, err := http.ProxyFromEnvironment(&http.Request{URL: u}); err == nil && pu != nil {
-		proxy = pu.Host
-	}
-	proxyVar := strings.ToUpper(u.Scheme) + "_PROXY"
-	var op *net.OpError
 	var dns *net.DNSError
-	var cert *tls.CertificateVerificationError
 	switch {
-	case errors.As(err, &op) && op.Op == "proxyconnect":
-		p.What = "The proxy " + proxy + " does not answer (" + root + ")"
-		p.Do = "Correct " + proxyVar + thenRestart
-	case root == http.StatusText(http.StatusProxyAuthRequired):
-		p.What = "The proxy " + proxy + " wants a user name and password (HTTP 407)"
-		p.Do = "Put them in " + proxyVar + thenRestart
-	case proxy != "" && isStatusText(root):
-		p.What = "The proxy " + proxy + " does not let " + host + " through (" + root + ")"
-		p.Do = "Ask who runs it to allow that host, or correct " + proxyVar + thenRestart
-	case errors.As(err, &cert):
-		p.What, p.Do = certificateProblem(host, cert)
 	case strings.Contains(root, "server gave HTTP response to HTTPS client"):
 		p.What = host + " speaks http, not https"
 		p.Do = checkBaseURL(who)
@@ -290,41 +273,16 @@ func connectionProblem(cfg ProviderConfig, err error) error {
 	return p
 }
 
-func certificateProblem(host string, err *tls.CertificateVerificationError) (what, do string) {
-	what = "The certificate of " + host + " is not trusted (" + rootCause(err) + ")"
-	var invalid x509.CertificateInvalidError
-	var name x509.HostnameError
-	switch {
-	case errors.As(err, &invalid) && invalid.Reason == x509.Expired:
-		return what, "Check the clock of this machine; otherwise the server needs a new certificate."
-	case errors.As(err, &name):
-		return what, "Check the host in the base URL, and that no proxy answers in its place."
-	case runtime.GOOS == "windows" || runtime.GOOS == "darwin":
-		return what, "If your company's proxy replaces certificates, add its CA certificate to the system's trusted ones" + thenRestart
-	}
-	return what, "If your company's proxy replaces certificates, set SSL_CERT_FILE to its CA file" + thenRestart
-}
-
-// isCertificateError reports a failure that sending again cannot end.
-func isCertificateError(err error) bool {
+// staysBroken reports a failure that sending again cannot end.
+func staysBroken(err error) bool {
+	var known *netenv.Error
 	var cert *tls.CertificateVerificationError
-	return errors.As(err, &cert)
+	return errors.As(err, &known) && !known.Passes() || errors.As(err, &cert)
 }
 
 func isLoopback(host string) bool {
 	ip := net.ParseIP(host)
 	return host == "localhost" || (ip != nil && ip.IsLoopback())
-}
-
-// isStatusText reports the text of an HTTP status: all that net/http keeps of
-// a proxy's refusal to connect.
-func isStatusText(s string) bool {
-	for code := 400; code < 600; code++ {
-		if t := http.StatusText(code); t != "" && t == s {
-			return true
-		}
-	}
-	return false
 }
 
 // lastPart is "network is unreachable" of "dial udp …: connect: network is

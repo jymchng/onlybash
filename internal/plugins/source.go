@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // Source says where a plugin or marketplace comes from.
@@ -211,8 +213,9 @@ func fetch(ctx context.Context, s Source, dst string, only ...string) (commit st
 // git runs git with the user's hooks, filters, prompts and unusual
 // transports out of the picture.
 type git struct {
-	dir   string // the scratch repository
-	local bool   // allow the file transport
+	dir   string   // the scratch repository
+	local bool     // allow the file transport
+	net   []string // the company network's variables, see netenv.Git
 }
 
 func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
@@ -238,6 +241,7 @@ func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
 		switch {
 		case k == "GIT_SSH_COMMAND" && v != "":
 			ssh = v
+		case strings.HasSuffix(k, "_CLIENT_KEY_PASSPHRASE"): // git has no use for it
 		case k == "SSH_ASKPASS", strings.HasPrefix(k, "GIT_") && !strings.HasPrefix(k, "GIT_SSL_"):
 		default:
 			cmd.Env = append(cmd.Env, kv)
@@ -245,6 +249,7 @@ func (g git) command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "SSH_ASKPASS_REQUIRE=never",
 		"GIT_SSH_COMMAND="+ssh+" -oBatchMode=yes", "LC_ALL=C")
+	cmd.Env = append(cmd.Env, g.net...)
 	return cmd
 }
 
@@ -267,7 +272,11 @@ func (g git) run(ctx context.Context, args ...string) (string, error) {
 		for i := range lines {
 			lines[i] = Clean(lines[i])
 		}
-		return "", fmt.Errorf("git %s: %s", args[0], strings.Join(lines, "; "))
+		text := strings.Join(lines, "; ")
+		if hint := netenv.GitHint(text); hint != "" {
+			text += ". " + hint
+		}
+		return "", fmt.Errorf("git %s: %s", args[0], text)
 	}
 	return strings.TrimSpace(out.String()), nil
 }
@@ -302,6 +311,14 @@ func fetchGit(ctx context.Context, s Source, dst string, only []string) (string,
 	g := git{dir: scratch, local: filepath.IsAbs(s.Location)}
 	if _, err := g.run(ctx, "init", "--quiet", "--bare", "--template=", "."); err != nil {
 		return "", nil, err
+	}
+	if !g.local {
+		ownCA := false
+		if netenv.ExtraCA() {
+			_, err := g.run(ctx, "config", "--get-regexp", `^http\..*sslca(info|path)$`)
+			ownCA = err == nil
+		}
+		g.net = netenv.Git(scratch, ownCA)
 	}
 	want := s.SHA
 	if want == "" {

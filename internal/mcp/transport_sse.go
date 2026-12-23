@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 type sseTransport struct {
@@ -48,7 +50,7 @@ func newSSE(cfg ServerConfig) (*sseTransport, error) {
 	t := &sseTransport{
 		baseURL:  cfg.URL,
 		headers:  cfg.Headers,
-		client:   &http.Client{},
+		client:   &http.Client{Transport: netenv.Default()},
 		pending:  map[string]chan message{},
 		ready:    make(chan struct{}),
 		done:     make(chan struct{}),

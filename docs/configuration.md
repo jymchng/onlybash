@@ -208,7 +208,7 @@ onlybash trust --revoke             # forget the answer
   },
   "mode": "autonomous",               // TUI start mode: guided | adaptive | autonomous
   "env": {                            // exported to OnlyBash and every command its agents run
-    "HTTPS_PROXY": "http://proxy:3128"
+    "HTTPS_PROXY": "http://proxy:3128" // proxies and certificates: network.md
   },
   "providers": { /* see below */ },
   "server": "",                       // use this API instead of the per-user daemon

@@ -10,7 +10,9 @@ same feature. The naming rule:
 
 The `CLAUDE_CODE_*` names themselves are not read: Claude Code exports some
 of them to the commands it runs, and they would leak into an OnlyBash
-started from inside Claude Code.
+started from inside Claude Code. The exception is the client certificate
+(`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`), which a company
+sets itself; see [Company network](network.md).
 
 The environment wins over every settings file. Settings' `env` block sets
 variables too (for OnlyBash and every command its agents run), as in
@@ -44,9 +46,13 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_ENABLE_GATEWAY_MODEL_DISCOVERY` | `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` | turn on discoverModels for the active provider: /model lists <baseUrl>/models |
 | `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | `CLAUDE_CODE_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS` | timeout of a <baseUrl>/models request in ms (default 4000) |
 | `ONLYBASH_API_KEY_HELPER_TTL_MS` | `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` | how long an apiKeyHelper result is reused, in ms (default 300000) |
-| `HTTP_PROXY` | same name | proxy for HTTP requests |
-| `HTTPS_PROXY` | same name | proxy for HTTPS requests |
-| `NO_PROXY` | same name | hosts that bypass the proxy |
+| `HTTP_PROXY` | same name | proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
+| `HTTPS_PROXY` | same name | proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
+| `NO_PROXY` | same name | hosts that are reached without the proxy, separated by commas or spaces; * for all |
+| `NODE_EXTRA_CA_CERTS` | same name | PEM file with certificate authorities to trust besides the system's |
+| `ONLYBASH_CLIENT_CERT` | `CLAUDE_CODE_CLIENT_CERT` | PEM file with the client certificate for servers that ask for one; Claude Code's own name is read too |
+| `ONLYBASH_CLIENT_KEY` | `CLAUDE_CODE_CLIENT_KEY` | PEM file with that certificate's private key; Claude Code's own name is read too |
+| `ONLYBASH_CLIENT_KEY_PASSPHRASE` | `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` | passphrase of an encrypted client key; Claude Code's own name is read too |
 | `DISABLE_PROMPT_CACHING` | same name | send no prompt-caching hints |
 | `ENABLE_PROMPT_CACHING_1H` | same name | ask for a 1-hour cache lifetime |
 | `FORCE_PROMPT_CACHING_5M` | same name | force the 5-minute cache lifetime (wins over the others) |
@@ -216,9 +222,9 @@ OnlyBash does with it.
 | `CLAUDE_CODE_BS_AS_CTRL_BACKSPACE` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_CERT_STORE` | — Go uses the system certificate store |
 | `CLAUDE_CODE_CHILD_SESSION` | — set by Claude Code for its own commands |
-| `CLAUDE_CODE_CLIENT_CERT` | — mutual TLS is not offered |
-| `CLAUDE_CODE_CLIENT_KEY` | — mutual TLS is not offered |
-| `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` | — mutual TLS is not offered |
+| `CLAUDE_CODE_CLIENT_CERT` | ✅ `ONLYBASH_CLIENT_CERT`: PEM file with the client certificate for servers that ask for one; Claude Code's own name is read too |
+| `CLAUDE_CODE_CLIENT_KEY` | ✅ `ONLYBASH_CLIENT_KEY`: PEM file with that certificate's private key; Claude Code's own name is read too |
+| `CLAUDE_CODE_CLIENT_KEY_PASSPHRASE` | ✅ `ONLYBASH_CLIENT_KEY_PASSPHRASE`: passphrase of an encrypted client key; Claude Code's own name is read too |
 | `CLAUDE_CODE_CONFIG_LOCK_WAIT_MS` | — Claude Code internals |
 | `CLAUDE_CODE_CONNECT_TIMEOUT_MS` | — a no-op in Claude Code |
 | `CLAUDE_CODE_CUSTOM_HEADERS_HELPER_TTL_MS` | — headers are static (providers.NAME.headers) |
@@ -493,8 +499,8 @@ OnlyBash does with it.
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
 | `FORCE_HYPERLINK` | — terminal behaviour of Claude Code's own UI |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
-| `HTTP_PROXY` | ✅ read as is: proxy for HTTP requests |
-| `HTTPS_PROXY` | ✅ read as is: proxy for HTTPS requests |
+| `HTTP_PROXY` | ✅ read as is: proxy for requests to http:// addresses, and to https:// ones when HTTPS_PROXY is not set (docs/network.md) |
+| `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `IS_DEMO` | — no demo mode |
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
 | `MAX_STRUCTURED_OUTPUT_RETRIES` | — no --json-schema output |
@@ -513,7 +519,7 @@ OnlyBash does with it.
 | `MCP_SERVER_CONNECTION_BATCH_SIZE` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_TIMEOUT` | ✅ read as is: MCP server startup timeout in ms (default 30000) |
 | `MCP_TOOL_TIMEOUT` | ✅ read as is: MCP tool call timeout in ms |
-| `NO_PROXY` | ✅ read as is: hosts that bypass the proxy |
+| `NO_PROXY` | ✅ read as is: hosts that are reached without the proxy, separated by commas or spaces; * for all |
 | `OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_LOG_ASSISTANT_RESPONSES` | — OnlyBash has no OpenTelemetry export |
 | `OTEL_LOG_MANAGED_SETTINGS` | — OnlyBash has no OpenTelemetry export |
@@ -542,4 +548,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-51 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+54 of Claude Code's 418 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

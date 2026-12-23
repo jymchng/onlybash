@@ -225,8 +225,8 @@ The message says what is wrong and which command gets further;
 | `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |
 | `… does not have the model` | `/model`, or `onlybash --model ID` |
 | `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`), then `onlybash restart` |
-| `The certificate of … is not trusted` | Behind a company proxy on Linux: set `SSL_CERT_FILE` to its CA file, then `onlybash restart`. On macOS and Windows add the CA to the system's certificates |
-| `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart` |
+| `The certificate of … is not trusted` | Behind a company proxy: set `NODE_EXTRA_CA_CERTS` to its CA file, then `onlybash restart`. See [Company network](../network.md) |
+| `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart`. See [Company network](../network.md) |
 
 The daemon reads the environment and the settings when it starts, so a
 variable set later needs `onlybash restart` from that shell.

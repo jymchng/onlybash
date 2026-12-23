@@ -10,7 +10,8 @@ Collected 2026-12-11 from Claude Code's documentation:
 mapping of each one (implemented, renamed, or not applicable and why) is in
 `docs/configuration.md` and `onlybash config env`.
 
-[workspace-trust.md](workspace-trust.md) has the question about trusting a folder.
+[workspace-trust.md](workspace-trust.md) has the question about trusting a folder,
+[network.md](network.md) proxies and certificates.
 
 ## Files and precedence (highest first)
 

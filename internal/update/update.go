@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // Repo is the GitHub repository releases come from.
@@ -30,7 +32,7 @@ const Repo = "jymchng/onlybash"
 // apiBase may be redirected in tests.
 var apiBase = "https://api.github.com"
 
-var httpClient = &http.Client{Timeout: 5 * time.Minute}
+var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 5 * time.Minute}
 
 // Release is the part of a GitHub release this package uses.
 type Release struct {

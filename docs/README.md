@@ -4,6 +4,7 @@
 | --- | --- |
 | [Quick start](../README.md#quick-start) | You want to start a conversation or pipe input to a model. |
 | [configuration.md](configuration.md) | You are signing in, selecting a model or connecting a gateway. |
+| [network.md](network.md) | You are behind a company proxy, or your company has its own certificates. |
 | [reference.md](reference.md) | You want the list of every command, slash command and tool. |
 | [tui.md](tui.md) | You want to resume a session, follow a goal or navigate the agents hub. |
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |

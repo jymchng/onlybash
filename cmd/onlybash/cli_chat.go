@@ -367,6 +367,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	c := newAPIClient(cf)
+	if !printResult && cf.server == "" {
+		for _, m := range networkWarnings() {
+			warning = strings.TrimPrefix(warning+"\n\n⚠ "+m, "\n\n⚠ ")
+		}
+	}
 
 	ws := *workspace
 	if ws == "" {
