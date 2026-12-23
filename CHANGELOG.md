@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.148] - 2026-12-23
+
+### Fixed
+- **A failed `/compact` counts in the session's cost.** When the model answered but the summary could not be used (it was empty, or not smaller than the conversation), the tokens and money it took were left out of the session's totals. They are now included, and the API's error reports them as `usage`. The tokens of a successful `/compact` now count in the session's usage too.
+
 ## [0.8.147] - 2026-12-23
 
 ### Fixed
