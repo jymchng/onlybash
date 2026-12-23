@@ -16,14 +16,17 @@ import (
 	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
+	"slices"
 	"strconv"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/server"
+	"github.com/jymchng/onlybash/internal/store"
 )
 
 // daemonEnv makes this test binary the daemon under load, assembled as
@@ -85,6 +88,31 @@ func readStats() (s stats) {
 	return s
 }
 
+type waiting struct {
+	task string
+	done chan *core.Task
+}
+
+func waitForTasks(st store.Store, asked <-chan waiting) {
+	var all []waiting
+	tick := time.NewTicker(100 * time.Millisecond)
+	for {
+		select {
+		case one := <-asked:
+			all = append(all, one)
+		case <-tick.C:
+			all = slices.DeleteFunc(all, func(one waiting) bool {
+				t, err := st.GetTask(context.Background(), one.task)
+				if err == nil && !t.State.Terminal() {
+					return false
+				}
+				one.done <- t
+				return true
+			})
+		}
+	}
+}
+
 func runDaemon() error {
 	if n, _ := strconv.Atoi(os.Getenv("OB_LOAD_LOCKS")); n > 0 {
 		runtime.SetMutexProfileFraction(n)
@@ -114,20 +142,18 @@ func runDaemon() error {
 		s.Turns, _ = srv.Activity()
 		_ = json.NewEncoder(w).Encode(s)
 	})
-	// Ends when the task has: asking the API again and again would be load of
-	// its own.
+	// Ends when the task has. One goroutine looks for all: when each request
+	// looked for itself, hundreds of them stood in line for the processor
+	// with the turns, and with the one writer of events all turns wait for.
+	waits := make(chan waiting)
+	go waitForTasks(srv.Store, waits)
 	http.HandleFunc("/wait", func(w http.ResponseWriter, r *http.Request) {
-		for r.Context().Err() == nil {
-			t, err := srv.Store.GetTask(r.Context(), r.URL.Query().Get("task"))
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
-			if t.State.Terminal() {
-				_ = json.NewEncoder(w).Encode(t)
-				return
-			}
-			time.Sleep(250 * time.Millisecond) // rarely: hundreds ask, and the store is what the turns wait for
+		one := waiting{task: r.URL.Query().Get("task"), done: make(chan *core.Task, 1)}
+		waits <- one
+		select {
+		case <-r.Context().Done():
+		case t := <-one.done:
+			_ = json.NewEncoder(w).Encode(t) // null: there is no such task
 		}
 	})
 	info, err := net.Listen("tcp", "127.0.0.1:0")

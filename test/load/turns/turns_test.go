@@ -23,11 +23,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/pprof"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -45,6 +45,8 @@ var (
 	flagChunks   = flag.Int("load.chunks", 40, "pieces of an answer")
 	flagEvery    = flag.Duration("load.every", 50*time.Millisecond, "time between two pieces")
 	flagCancel   = flag.Bool("load.cancel", false, "also cancel every other turn half way, while the rest go on")
+	flagStall    = flag.Duration("load.stall", 20*time.Second, "stop, with every goroutine's stack, when no turn makes progress for this long")
+	flagStacks   = flag.String("load.stacks", "", "folder for the stacks of a stall (default: the system's for temporary files)")
 	flagSettle   = flag.Bool("load.settle", false, "wait at the end until the unused connections to the model are closed (90 s), and say what is left")
 	flagProfiles = flag.String("load.profiles", "", "folder for the daemon's profiles")
 	flagName     = flag.String("load.name", "", "first column of the table, to tell builds apart")
@@ -73,11 +75,10 @@ func TestTurns(t *testing.T) {
 type daemon struct {
 	t *testing.T
 	addresses
-	pid     int
-	home    string
-	client  *http.Client
-	dumped  sync.Once
-	refused atomic.Int64 // cancels answered 409
+	pid    int
+	home   string
+	client *http.Client
+	late   sync.Once // the stacks of a turn whose end came late are saved
 }
 
 func startDaemon(t *testing.T, m *standin) *daemon {
@@ -216,19 +217,72 @@ func (d *daemon) profile(name, query string) {
 	}
 }
 
-// stuck says once what the daemon's goroutines wait for, and ends it.
-func (d *daemon) stuck() {
-	d.dumped.Do(func() {
-		resp, err := http.Get(d.Info + "/debug/pprof/goroutine?debug=1")
-		if err != nil {
-			d.t.Error(err)
-			return
+// guard ends the daemon when no turn has made progress for as long as
+// -load.stall, and says what the goroutines of both sides wait for. The full
+// stacks go to files in -load.stacks. The result stops it.
+func (d *daemon) guard(m *standin) (stop func()) {
+	end, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		last, since, longest := int64(-1), time.Now(), time.Duration(0)
+		defer func() { fmt.Printf("  longest time without progress of any turn: %s\n", longest.Round(time.Second)) }()
+		for {
+			select {
+			case <-end:
+				return
+			case <-time.After(time.Second):
+			}
+			longest = max(longest, time.Since(since))
+			if now := m.progress.Load(); now != last {
+				last, since = now, time.Now()
+			} else if time.Since(since) > *flagStall {
+				d.stalled(m)
+				return
+			}
 		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(resp.Body)
-		d.t.Errorf("a turn does not end; the daemon's goroutines:\n%.20000s", raw)
-		_ = syscall.Kill(d.pid, syscall.SIGKILL)
-	})
+	}()
+	return func() {
+		close(end)
+		<-ended // the stacks are saved before the daemon's folder goes
+	}
+}
+
+func (d *daemon) stalled(m *standin) {
+	var own bytes.Buffer
+	_ = pprof.Lookup("goroutine").WriteTo(&own, 1)
+	grouped := d.grouped()
+	d.t.Errorf("no turn made progress for %s (%d requests, %d connections open, %d answers held). The daemon's goroutines:\n%.15000s\nThe load's own:\n%.6000s",
+		*flagStall, m.requests.Load(), m.open.Load(), m.held.Load(), grouped, own.Bytes())
+	_ = syscall.Kill(d.pid, syscall.SIGQUIT) // every stack goes to its log
+	time.Sleep(5 * time.Second)
+	log, _ := os.ReadFile(filepath.Join(d.home, "log"))
+	d.saveStacks("stall-log", log)
+	d.saveStacks("stall-grouped", grouped)
+	d.saveStacks("stall-load", own.Bytes())
+}
+
+// grouped is what the daemon's goroutines wait for, equal ones together.
+func (d *daemon) grouped() []byte {
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(d.Info + "/debug/pprof/goroutine?debug=1")
+	if err != nil {
+		return []byte(err.Error())
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	return raw
+}
+
+func (d *daemon) saveStacks(name string, data []byte) {
+	dir := *flagStacks
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	path := filepath.Join(dir, fmt.Sprintf("turns-%d-%s.txt", d.pid, name))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+	fmt.Fprintln(os.Stderr, "stacks:", path)
 }
 
 // added is what one turn took beyond the model's own time.
@@ -275,12 +329,11 @@ func (s *session) turn() (added, error) {
 	// does: not before it can be.
 	time.Sleep(time.Until(sent.Add(time.Duration(s.m.chunks) * s.m.every)))
 	var task core.Task
-	stuck := time.AfterFunc(100*time.Second, s.d.stuck)
 	err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task)
-	stuck.Stop()
 	if err != nil {
 		return added{}, err
 	}
+	s.m.progress.Add(1)
 	s.id = task.SessionID
 	at, ok := s.m.take(id)
 	if task.State != core.TaskCompleted || !ok {
@@ -293,7 +346,10 @@ func (s *session) turn() (added, error) {
 		Events []core.Event `json:"events"`
 	}
 	var ended time.Time // the state is saved and clients are told
-	for deadline := time.Now().Add(10 * time.Second); ended.IsZero() && time.Now().Before(deadline); {
+	late := time.AfterFunc(10*time.Second, func() {
+		s.d.late.Do(func() { s.d.saveStacks("late", s.d.grouped()) })
+	})
+	for deadline := time.Now().Add(time.Minute); ended.IsZero() && time.Now().Before(deadline); {
 		if err := s.d.call("GET", s.d.API+"/v1/tasks/"+ref.TaskID+"/events?limit=1000", nil, &page); err != nil {
 			return added{}, err
 		}
@@ -309,8 +365,15 @@ func (s *session) turn() (added, error) {
 			time.Sleep(20 * time.Millisecond)
 		}
 	}
+	if !late.Stop() {
+		fmt.Printf("  the end of %s (%s) was told more than 10 s after its state: %s\n", id, ref.TaskID, ended.Format("15:04:05.000"))
+	}
 	if seen.IsZero() || ended.IsZero() {
-		return added{}, fmt.Errorf("%s: %d events, without the text or the end", id, len(page.Events))
+		var types []string
+		for _, ev := range page.Events {
+			types = append(types, ev.Type)
+		}
+		return added{}, fmt.Errorf("%s: the events have no text or no end: %s", id, strings.Join(types, ", "))
 	}
 	if err := inOrder(page.Events, task.Result); err != nil {
 		return added{}, fmt.Errorf("%s: %w", id, err)
@@ -360,15 +423,8 @@ func (s *session) cancel() (time.Duration, error) {
 	}
 	time.Sleep(time.Duration(s.m.chunks) * s.m.every / 2)
 	asked := time.Now()
-	for {
-		err := s.d.call("POST", s.d.API+"/v1/tasks/"+ref.TaskID+"/cancel", nil, nil)
-		if err == nil {
-			break
-		}
-		if !strings.Contains(err.Error(), "409") || time.Since(asked) > 10*time.Second {
-			return 0, err
-		}
-		s.d.refused.Add(1) // the turn began at that moment; ask again
+	if err := s.d.call("POST", s.d.API+"/v1/tasks/"+ref.TaskID+"/cancel", nil, nil); err != nil {
+		return 0, err
 	}
 	var task core.Task
 	if err := s.d.call("GET", s.d.Info+"/wait?task="+url.QueryEscape(ref.TaskID), nil, &task); err != nil {
@@ -446,6 +502,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		failed := 0
+		defer d.guard(m)()
 		for i, s := range sessions {
 			wg.Go(func() {
 				// Spread over one gap between pieces: people and scripts do
@@ -535,6 +592,7 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		var took []time.Duration
+		stop := d.guard(m)
 		for i, s := range sessions {
 			wg.Go(func() {
 				if i%2 == 0 {
@@ -553,10 +611,10 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 			})
 		}
 		wg.Wait()
+		stop()
 		slices.Sort(took)
 		if len(took) > 0 {
-			fmt.Printf("  %d turns cancelled, p95 after %s; %d requests to cancel refused because the turn was just starting\n",
-				len(took), took[len(took)*95/100].Round(time.Millisecond), d.refused.Load())
+			fmt.Printf("  %d turns cancelled, p95 after %s\n", len(took), took[len(took)*95/100].Round(time.Millisecond))
 		}
 	}
 	if *flagProfiles != "" {

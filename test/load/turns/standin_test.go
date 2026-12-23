@@ -32,6 +32,7 @@ type standin struct {
 	hold   atomic.Pointer[chan struct{}] // when set, answers stop half way until it closes
 
 	conns, requests, lists atomic.Int64
+	progress               atomic.Int64 // requests, pieces of answers and ended turns; see guard
 	open, held             atomic.Int64
 
 	mu    sync.Mutex
@@ -79,6 +80,7 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m.requests.Add(1)
+	m.progress.Add(1)
 	var req struct {
 		Messages []struct {
 			Role    string          `json:"role"`
@@ -103,6 +105,7 @@ func (m *standin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	send := func(delta, finish string) {
 		fmt.Fprintf(w, `data: {"id":"x","object":"chat.completion.chunk","model":"standin-1","choices":[{"index":0,"delta":%s,"finish_reason":%s}],"usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}}`+"\n\n", delta, finish)
 		_ = flush.Flush()
+		m.progress.Add(1)
 	}
 	var first time.Time
 	if wantsTool {
