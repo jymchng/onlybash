@@ -86,8 +86,8 @@ func TestViewImageRefused(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t)
 	out := t.TempDir()
-	writePNG(t, filepath.Join(out, "out.png"), 77, 77)
-	writePNG(t, filepath.Join(run.workdir, "secret.png"), 77, 77)
+	writePNG(t, filepath.Join(out, "out.png"), 71, 73)
+	writePNG(t, filepath.Join(run.workdir, "secret.png"), 71, 73)
 	if err := os.WriteFile(filepath.Join(run.workdir, "notes.png"), []byte("only text"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestViewImageRefused(t *testing.T) {
 	msgs = msgs[len(msgs)-len(cases):]
 	for i, c := range cases {
 		m := msgs[i]
-		if len(m.Images) != 0 || !strings.Contains(m.Content, c.want) || strings.Contains(m.Content, "77") {
+		if len(m.Images) != 0 || !strings.Contains(m.Content, c.want) || strings.Contains(m.Content, "71×73") {
 			t.Errorf("%s: %s, want %q", c.path, m.Content, c.want)
 		}
 	}
