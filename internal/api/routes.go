@@ -2,20 +2,22 @@ package api
 
 import (
 	"encoding/json"
-	"fmt"
+	"log/slog"
 	"net/http"
-	"os"
 	"runtime/debug"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/jymchng/onlybash/internal/crash"
 )
 
 // newServer builds the route table. It is extended by routes_*.go files.
 func newServer(deps Deps) *Server {
-	s := &Server{deps: deps, notes: newNotificationHub()}
+	s := &Server{deps: deps, notes: newNotificationHub(),
+		load: load{maxRequests: defaultMaxRequests, maxStreams: defaultMaxStreams, maxTurns: defaultMaxTurns}}
 
 	r := chi.NewRouter()
-	r.Use(recoverer)
+	r.Use(s.recoverer)
 
 	r.Get("/healthz", s.handleHealth)
 
@@ -23,6 +25,7 @@ func newServer(deps Deps) *Server {
 		if deps.Config != nil && deps.Config.APIToken != "" {
 			r.Use(s.requireAuth)
 		}
+		r.Use(s.limitLoad)
 		r.Use(s.heardFrom)
 		r.Get("/runtime/info", s.handleRuntimeInfo)
 		r.Post("/runtime/handover", s.handleHandover)
@@ -131,10 +134,8 @@ func transportName(d Deps) string {
 	return d.Config.Transport
 }
 
-// recoverer answers a panic in a handler with status 500 and logs it with its
-// stack. It is chi's middleware.Recoverer; that package also links
-// net/http/pprof, expvar and what they need.
-func recoverer(next http.Handler) http.Handler {
+// recoverer answers a request whose handler panicked, and keeps the stack.
+func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			v := recover()
@@ -142,11 +143,16 @@ func recoverer(next http.Handler) http.Handler {
 				return
 			}
 			if v == http.ErrAbortHandler {
-				panic(v) // ends the response on purpose
+				panic(v) // net/http's way to drop a connection
 			}
-			fmt.Fprintf(os.Stderr, "panic: %v\n\n%s\n", v, debug.Stack())
+			pattern := ""
+			if rc := chi.RouteContext(r.Context()); rc != nil {
+				pattern = " " + rc.RoutePattern()
+			}
+			path := s.deps.Crashes.Panic("the request "+r.Method+pattern, v, debug.Stack())
+			slog.Error("a request panicked", "method", r.Method, "route", pattern, "reason", crash.Reason(v), "log", path)
 			if r.Header.Get("Connection") != "Upgrade" {
-				w.WriteHeader(http.StatusInternalServerError)
+				writeJSON(w, http.StatusInternalServerError, errorBody("internal_error", crash.Sentence("this request", path)))
 			}
 		}()
 		next.ServeHTTP(w, r)

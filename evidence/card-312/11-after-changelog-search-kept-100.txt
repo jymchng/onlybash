@@ -1,0 +1,30 @@
+✻ Brewed for 14s · 360 tokens
+
+❯ multi: sleep 5 ;; mkdir g2
+
+● Ran 2 shell commands (ctrl+o to expand)
+  ⎿  Bash(mkdir g2)
+     (ctrl+b to run in background)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Changelog
+
+  ⌕ sand
+
+    0.8.163   11 features, 11 fixes, 3 security fixes, 4 other changes
+  ❯ 0.8.161   2 features, 2 fixes, 2 security fixes, 4 other changes
+    0.8.152   1 fix
+    0.8.150   1 feature
+    0.8.141   15 features, 9 fixes, 3 security fixes, 3 other changes
+    0.8.115   5 other changes
+    0.8.109   12 other changes
+    0.8.107   3 other changes
+    0.8.104   1 other change
+    0.8.103   23 other changes
+    0.8.76    3 other changes
+    0.3.1     1 feature
+    0.1.4     3 fixes
+    0.1.0     9 features, 6 fixes, 6 other changes
+
+  ↑/↓ to select · enter to read · esc to clear
+  A question is waiting · close this to answer
+

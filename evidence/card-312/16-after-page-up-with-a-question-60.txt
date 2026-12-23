@@ -1,0 +1,30 @@
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+  Line 71 of a long answer.
+  Line 72 of a long answer.
+  Line 73 of a long answer.
+  Line 74 of a long answer.
+  Line 75 of a long answer.
+  Line 76 of a long answer.
+  Line 77 of a long answer.
+  Line 78 of a long answer.
+  ↓ 10 more lines below · PgDn or scroll down to follow
+────────────────────────────────────────────────────────────
+  Blocked by auto mode
+
+  echo 3 > /data/workspace/wt/tmp-312/run-new/o3
+
+  It could be destructive or reach outside the project. Do
+   you want to allow it?
+
+  ❯ 1. Yes, this once
+    2. Yes, and always allow exactly this command in this
+       session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  OnlyBash will automatically block this request in 1:58 ·
+  ↑/↓ to keep it waiting
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

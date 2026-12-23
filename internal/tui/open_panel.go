@@ -1,0 +1,51 @@
+package tui
+
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// panel is what takes the keys and the prompt box's place while it is open.
+type panel struct {
+	key  func(*model, tea.KeyMsg) tea.Cmd
+	view func(m model, width int) string
+}
+
+// openPanel is the open panel. A panel gets its keys and is drawn only
+// through here, so everything that has to know of an open one (a permission
+// question that must wait, text typed in a burst) asks this and no list.
+func (m *model) openPanel() (panel, bool) {
+	switch {
+	case m.picker != nil:
+		return panel{(*model).handlePickerKey, func(m model, width int) string { return m.renderModelPicker(width, m.height) }}, true
+	case m.autocompact != nil:
+		return panel{(*model).handleAutocompactKey, model.renderAutocompactSheet}, true
+	case m.memoryPanel != nil:
+		return panel{(*model).handleMemoryKey, model.renderMemorySheet}, true
+	case m.pluginPanel != nil:
+		return panel{(*model).handlePluginKey, model.renderPluginSheet}, true
+	case m.skillsPanel != nil:
+		return panel{(*model).handleSkillsKey, model.renderSkillsSheet}, true
+	case m.bg != nil:
+		return panel{(*model).handleBackgroundKey, model.renderBackgroundSheet}, true
+	case m.info != nil:
+		return panel{(*model).handleInfoKey, model.renderInfoSheet}, true
+	case m.mcpPanel != nil:
+		return panel{(*model).handleMCPKey, model.renderMCPSheet}, true
+	case m.hooksPanel != nil:
+		return panel{(*model).handleHooksKey, model.renderHooksSheet}, true
+	case m.permPanel != nil:
+		return panel{(*model).handlePermissionsKey, model.renderPermissionsSheet}, true
+	case m.rewindPanel != nil:
+		return panel{(*model).handleRewindKey, model.renderRewindSheet}, true
+	case m.resumePanel != nil:
+		return panel{
+			func(m *model, k tea.KeyMsg) tea.Cmd { return m.updateResumePicker(k) },
+			func(m model, width int) string {
+				return m.styles.dim.Render(strings.Repeat("▔", width)) + "\n" + m.resumePanel.View(width, m.height)
+			},
+		}, true
+	}
+	return panel{}, false
+}

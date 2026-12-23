@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -65,6 +66,8 @@ type Config struct {
 	RepeatNotice []int
 	// complete makes a metered model call for this run (set by Run).
 	complete CompleteFunc
+	// Crashes keeps the stack of a tool that panicked. Optional.
+	Crashes *crash.Log
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 

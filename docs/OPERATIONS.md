@@ -76,6 +76,25 @@ opened; fetch `/result` instead.
 daemon. Either mount the socket, grant the server user access, or switch to
 `ONLYBASH_EXECUTOR=local`.
 
+## When the daemon crashes
+
+- A panic in a turn, a tool call or a request ends only that one. The message
+  names a log in `~/.onlybash/crashes/`.
+- When the whole daemon dies (killed, out of memory, a fatal Go error), open
+  clients start the next one and go on. A turn that was running fails with one
+  sentence and the log's path. It is not started again: what it had done stays
+  done, and the model is told about calls it does not remember.
+- A request that was cut off is not sent again, because it may have arrived.
+- A daemon that you stopped (`onlybash stop`) stays stopped: open clients say
+  so. `/restart-daemon` or `onlybash restart` starts it.
+- A daemon that cannot start says why at once, with the path of `daemon.log`.
+- A damaged `daemon/state.json` stays as it is and the daemon does not start.
+  `onlybash daemon new-state` keeps the file as `state.json.bad-TIME`; the next
+  start has an empty list of conversations.
+- `onlybash doctor` shows when the last daemon ended unexpectedly, and its log.
+- Crash logs hold no text of a panic, because it could contain a prompt or a
+  key. Nothing is sent anywhere.
+
 ## Scheduled prompts
 
 `onlybash schedule` (PRD-063) runs inside the per-user daemon. An active

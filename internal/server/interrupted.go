@@ -213,6 +213,9 @@ func runEnded(events []*core.Event) bool {
 				return true
 			}
 		case "task.failed":
+			if cut, _ := ev.Data[core.EventInterrupted].(bool); cut {
+				continue // written for a run that crashed, not by it
+			}
 			msg, _ := ev.Data["error"].(string)
 			if started && !strings.Contains(msg, core.ErrInvalidTransition.Error()) {
 				return true

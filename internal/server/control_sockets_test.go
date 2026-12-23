@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -125,5 +126,46 @@ func TestSendMessageToSocketAddress(t *testing.T) {
 	}
 	if _, err := m.Send(context.Background(), ctlsock.Address(ctlsock.PathFor(b.SessionID)), "self"); err == nil {
 		t.Fatal("sending to its own socket should fail")
+	}
+}
+
+// Card #290: a session older than the newest ones lost its socket every few
+// seconds, and opened again meanwhile it lost it for good.
+func TestControlSocketStaysWhenAskedFor(t *testing.T) {
+	srv, _ := socketHarness(t, nil)
+	ctx := context.Background()
+	at := time.Now().UTC().Add(-time.Hour)
+	for i := range maxControlSockets + 3 {
+		id := fmt.Sprintf("ses_%03d", i)
+		if err := srv.Store.CreateSession(ctx, &core.Session{ID: id, Version: 1, CreatedAt: at, UpdatedAt: at.Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv.ctl.reconcile(ctx)
+	if srv.ctl.path("ses_000") != "" || srv.ctl.path("ses_258") == "" {
+		t.Fatal("not the newest sessions have a socket")
+	}
+	p, err := srv.ctl.open1("ses_000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ctl.reconcile(ctx)
+	if srv.ctl.path("ses_000") != p {
+		t.Error("the socket somebody asked for is closed")
+	}
+	if _, err := ctlsock.Call(ctx, p, ctlsock.Request{Op: "ping"}); err != nil {
+		t.Error(err)
+	}
+	if err := srv.Store.DeleteSession(ctx, "ses_000"); err != nil {
+		t.Fatal(err)
+	}
+	srv.ctl.reconcile(ctx)
+	if srv.ctl.path("ses_000") != "" {
+		t.Error("a deleted session keeps its socket")
+	}
+	srv.ctl.mu.Lock()
+	defer srv.ctl.mu.Unlock()
+	if n := len(srv.ctl.asked); n != 0 {
+		t.Errorf("%d sessions are still remembered", n)
 	}
 }

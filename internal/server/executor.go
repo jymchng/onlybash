@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -336,6 +338,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		defer func() { s.workflows.TaskEnded(task.ID, task.State, task.Error) }()
 	}
 
+	defer func() {
+		if v := recover(); v != nil {
+			e.crashed(ctx, task, out, v)
+		}
+	}()
+
 	session, err := e.ensureSession(ctx, task, agent)
 	if err != nil {
 		// A cancelled run during setup is a cancellation, not a failure.
@@ -480,6 +488,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Provider:       provider,
 		Executor:       executor,
 		Shells:         s.shells,
+		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
 		Spent:          s.spentBy(ctx, task),
 		RepeatNotice:   config.RepeatCallNotice(),
@@ -658,6 +667,11 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 }
 
 func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
+	e.failWith(ctx, task, cause, nil)
+}
+
+// failWith is fail with more data for the task.failed event.
+func (e *Executor) failWith(ctx context.Context, task *core.Task, cause error, data map[string]any) {
 	slog.Warn("task failed", "task_id", task.ID, "err", cause)
 	task.Error = cause.Error()
 	now := core.Now()
@@ -678,9 +692,23 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	if err := e.transition(context.WithoutCancel(ctx), task, core.TaskFailed); err != nil {
 		slog.Warn("persist failed task", "task_id", task.ID, "err", err)
 	}
-	e.recordEvent(ctx, task, nil, core.Event{
-		Type: "task.failed", Data: map[string]any{"error": cause.Error()},
-	})
+	ev := core.Event{Type: "task.failed", Data: map[string]any{"error": cause.Error()}}
+	maps.Copy(ev.Data, data)
+	e.recordEvent(ctx, task, nil, ev)
+}
+
+// crashed ends a run that panicked, so the daemon and every other run go on.
+// Its transcript may lack the last calls, as after a crash of the daemon: the
+// next run looks for them (see noteInterrupted).
+func (e *Executor) crashed(ctx context.Context, task *core.Task, out chan<- runOutcome, v any) {
+	path := e.srv.crashes.Panic("a turn", v, debug.Stack())
+	slog.Error("a run panicked", "task_id", task.ID, "reason", crash.Reason(v), "log", path)
+	err := errors.New(core.InterruptedText(crash.Sentence("this turn", ""), path))
+	e.failWith(ctx, task, err, map[string]any{core.EventInterrupted: true})
+	e.mu.Lock()
+	delete(e.checked, task.SessionID)
+	e.mu.Unlock()
+	e.report(out, "", err)
 }
 
 func (e *Executor) setState(task *core.Task, state core.TaskState) {

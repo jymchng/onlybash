@@ -1,0 +1,29 @@
+
+✻ Brewed for 0s · 120 tokens
+
+❯ fourth meanwhile
+
+Thought for 0s
+
+● Hello from the stand-in. You said: fourth meanwhile
+
+✻ Marinating for 0s · 120 tokens
+
+❯ run: sleep 40; echo late > late.txt
+
+● Bash(sleep 40; echo late > late.txt)
+  ⎿  Error: command interrupted: context canceled
+
+■ cancelled
+
+❯ fifth after it
+
+Thought for 0s
+
+● Hello from the stand-in. You said: fifth after it
+
+✻ Cogitating for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
