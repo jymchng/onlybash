@@ -148,7 +148,10 @@ jobs:
         run: go vet ./...
 
       - name: unit + integration tests
-        run: go test -count=1 ./...
+        run: |
+          go test -count=1 -json ./... > "$RUNNER_TEMP/t.json" || { grep '"Action":"output"' "$RUNNER_TEMP/t.json" | tail -300; exit 1; }
+          jq -r 'select(.Test != null and (.Action=="pass" or .Action=="skip") and .Elapsed >= 0.2) | "TIME \(.Elapsed) \(.Package|sub(".*/";"")) \(.Test)"' "$RUNNER_TEMP/t.json" | sort -k2 -rn
+          jq -r 'select(.Test == null and (.Action=="pass" or .Action=="start")) | "PKG \(.Time) \(.Action) \(.Package|sub(".*/";"")) \(.Elapsed)"' "$RUNNER_TEMP/t.json"
 
   size:
     name: Binary size
