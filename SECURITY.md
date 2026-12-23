@@ -27,6 +27,9 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* `rm` and `rmdir` on the home folder, the disk or the working folder need a
+  person's yes each time, in bypass mode too; no rule or hook approves one, and
+  with nobody to ask they are refused (PRD-075).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The
@@ -48,6 +51,10 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   that. Submodules and nested repositories are not protected. Files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.
+* The check for dangerous removals reads the command's text and can miss one: a
+  script file, `find -delete`, another program that deletes, a variable set
+  elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only
+  question, and `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` removes it.
 * Bearer-token auth is the only built-in authentication. Put OnlyBash behind a real
   identity-aware proxy for multi-tenant deployments.
 * Artifacts are references; the server does not provide access control on the

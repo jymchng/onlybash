@@ -563,6 +563,15 @@ or Claude Code's name (`default` is `manual`). Empty is the settings'
 | `dontAsk` | refused | refused unless read-only | refused |
 | `bypassPermissions` | run | run | run |
 
+An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
+about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
+rules allow, and refused in `plan` and `dontAsk` ([which commands](configuration.md#dangerous-removals)).
+The question has `action: "critical_removal"`, as has its approval in a task with
+a queue, and the options `Yes, this once` and `No, …`; only the exact first label
+approves. A task with metadata `unattended: "true"` (set by `--bg` and on background
+subagents) is refused instead; `skip_critical_rm: "true"` turns the question off in
+bypass mode.
+
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a

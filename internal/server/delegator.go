@@ -100,6 +100,12 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if opts.Background {
 		meta["background"] = "true"
+		meta[runtime.UnattendedKey] = "true"
+	}
+	for _, k := range []string{runtime.UnattendedKey, runtime.SkipCriticalRmKey, runtime.SkipMountedRmKey} {
+		if v := d.parent.Metadata[k]; v != "" {
+			meta[k] = v
+		}
 	}
 	if d.parent.Metadata[InteractiveKey] == "true" || d.parent.Metadata[PromptUserKey] == "true" {
 		meta[PromptUserKey] = "true" // its permission prompts reach the person
