@@ -137,7 +137,15 @@ There is no `read`, `write` or `edit` tool: they were taken out of the model's t
 
 ## How do I show the agent a picture?
 
-Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included. For a picture elsewhere, ask it to copy the file into the project first, or add its folder to `permissions.additionalDirectories`.
+Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included.
+
+A picture elsewhere, such as a screenshot on the desktop, opens when you write its full path in the prompt, or drop the file on the terminal: `what is wrong in ~/Desktop/shot.png?`. That holds for:
+
+- the prompt you type in OnlyBash's own window, for that turn, and for exactly the files you name. Say it again in a later turn if the agent should open the file again;
+- text you type, or a paste that is nothing but the path. A path inside other pasted text, a command's output, a web page or a file does not count, and neither does one in a subagent's, a schedule's or another session's prompt;
+- the file itself. If it is a link to another file, name that file.
+
+Deny rules and the sandbox still apply. In every other case (`onlybash -p`, `onlybash run`, the prompt given on the command line when you start OnlyBash, a message sent into a turn that is running), start with `--add-dir DIR`, add the folder to `permissions.additionalDirectories`, or have the file copied into the project.
 
 A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that cannot, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
 

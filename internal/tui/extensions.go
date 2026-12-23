@@ -341,5 +341,5 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 	text := strings.TrimSpace(name + " " + args)
 	m.addPrompt(text)
 	m.startTurn()
-	return m.submit(text)
+	return m.submitTyped(text)
 }

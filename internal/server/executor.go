@@ -325,6 +325,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Network:           network,
 		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
+		NamedFiles:        s.ext.namedFiles(task),
 	}
 	// Generated phases inherit a fallback mode, not a new user choice.
 	cfg.InheritPermissionMode = task.Metadata[core.MetaWorkflowRunID] != ""
