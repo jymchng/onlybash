@@ -2242,7 +2242,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
-	case "model.reasoning_off", "budget.unpriced":
+	case "model.reasoning_off", "budget.unpriced", "snapshot.waiting", "snapshot.failed":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
