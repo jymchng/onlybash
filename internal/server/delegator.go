@@ -246,12 +246,13 @@ func (d *delegator) announce(ctx context.Context, typ string, childTask *core.Ta
 		data[k] = v
 	}
 	ctx = context.WithoutCancel(ctx)
-	parent := *d.parent
-	parent.State = "" // unknown once the parent is deleted
+	// A background child can outlive the parent's run, whose goroutine writes
+	// the state of d.parent: take the saved one.
+	parent := &core.Task{ID: d.parent.ID, AgentID: d.parent.AgentID, State: core.TaskRunning}
 	if stored, err := d.exec.srv.Store.GetTask(ctx, parent.ID); err == nil {
 		parent.State = stored.State
 	}
-	d.exec.recordEvent(ctx, &parent, nil, core.Event{Type: typ, Data: data})
+	d.exec.recordEvent(ctx, parent, nil, core.Event{Type: typ, Data: data})
 }
 
 // runOutcome carries the result of a child run across goroutines.
