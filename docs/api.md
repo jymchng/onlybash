@@ -567,7 +567,7 @@ The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
-through). `Read(…)` and `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`); `Bash(…)` rules are the ones that bite.
+through). `Read(…)` rules apply to pictures (`view_image`); `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`), so `Bash(…)` rules are the ones that bite.
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
@@ -723,7 +723,7 @@ runes from the last 2 KiB of output, escape sequences removed and `\r`
 progress lines collapsed, sent at most every 250 ms and only when there is
 new output. Clients draw it under the running row; the result is unchanged.
 
-Tool calls of one turn that only read and need no approval — `read`,
+Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
 permission modes use), `session_status` reads and non-blocking
 `shell_output` — run side by side when two or more are next to each other,
@@ -738,9 +738,9 @@ A `bash` result over the tool output cap keeps its beginning (40 %) and end
 them. When the command's output outgrew the result, the complete output
 (stdout and stderr interleaved, up to `ONLYBASH_TOOL_OUTPUT_SPILL_MAX`) is kept
 in `tool-output/<shell id>.log` in the session's state folder and the result
-names it in `output_path`; the `read` tool may open that folder, read-only.
+names it in `output_path`; the `view_image` tool may open that folder, read-only.
 
-The `read` tool shows the model an image. Its transcript entry has
+The `view_image` tool shows the model a picture. Its transcript entry has
 `images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.

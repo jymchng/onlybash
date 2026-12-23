@@ -169,11 +169,16 @@ clipboard, images from MCP servers, images in the task API, scaling down.
 Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
 `internal/model/image.go`. Differences from the design:
 
-- **`read` was not offered.** The Problem section missed that the model has had
-  no `read` since the file tools were taken out (`runtime.Options.FileTools` is
-  off). It is offered again, for images only: one argument, and any other file
-  is refused with a pointer to `bash`. Work on text stays with `bash`. This adds
-  one tool definition to every request.
+- **The tool is `view_image`, not `read`.** The Problem section missed that the
+  model has had no `read` since the owner took the file tools out
+  (`runtime.Options.FileTools` is off), and that stays so. A tool that shows
+  pictures and nothing else has its own name, as in Codex: one argument, and any
+  other file is refused with a pointer to `bash`. Where the text above says
+  `read`, read `view_image`. With the file tools on, `read` shows images and
+  `view_image` is not registered.
+- **It counts as Claude Code's `Read`.** `Read` and `Read(path)` rules apply to
+  it (a bare `Read` in deny takes it away), an agent file or `--tools` that
+  lists `Read` gets it, and hooks see it as `Read` with `file_path`.
 - **Left out: section 2 and S73-3.** Whether a person wrote a prompt depends on
   where the task came from (subagent, spawned session, goal-max, schedule, wake,
   message to a running turn), and a mistake there opens files. It gets a change
@@ -191,7 +196,7 @@ Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
   model that cannot see: it is replaced for that request only. Refusals are also
   recognised for servers that say "content must be a string" and for llama.cpp,
   which answers with status 500, a status that is otherwise retried.
-- **Links.** `read` also checks deny rules against the file a link leads to.
+- **Links.** `view_image` also checks deny rules against the file a link leads to.
 - Provider errors lose any run of 200 or more base64 characters, because some
   servers repeat the request they refuse.
 - A copied conversation (`/branch`, `--fork-session`, `--bg`) names its source in

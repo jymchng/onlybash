@@ -60,7 +60,7 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 			if args.Limit != nil && *args.Limit < 0 {
 				return errorResult("limit must not be negative")
 			}
-			data, refused := e.openForRead(ctx, cfg, ws, args.Path, 0)
+			data, refused := e.openForRead(ctx, cfg, ws, "read", args.Path, 0)
 			if refused != nil {
 				return *refused
 			}
@@ -113,9 +113,9 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 	}
 }
 
-// openForRead reads a file for the read tool once its path, the sandbox and
+// openForRead reads a file for read or view_image once its path, the sandbox and
 // the permission rules allow it. limit bounds the size; 0 is no limit.
-func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace, path string, limit int64) ([]byte, *toolResult) {
+func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace, tool, path string, limit int64) ([]byte, *toolResult) {
 	fail := func(format string, args ...any) ([]byte, *toolResult) {
 		r := errorResult(format, args...)
 		return nil, &r
@@ -138,13 +138,13 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 	if err := checkHostFile(cfg, abs, false); err != nil {
 		return fail("cannot read %q: %v", path, err)
 	}
-	if r := e.permitRead(ctx, cfg, abs); r != nil {
+	if r := e.permitRead(ctx, cfg, tool, abs); r != nil {
 		return nil, r
 	}
 	// A link must not lead around a rule for the file it names.
 	if target := linkTarget(cfg.Workspace, abs); target != abs {
-		if d, rule := cfg.Rules.decide("read", target, cfg.Workspace); d == ruleDeny {
-			_, r := fail("Reading %s has been denied by the rule %q in the settings.", path, rule)
+		if d, rule := cfg.Rules.decide(tool, target, cfg.Workspace); d == ruleDeny {
+			_, r := fail("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
 			r.refused = true
 			return nil, r
 		}
@@ -163,7 +163,7 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 		return fail("%q is not a regular file", path)
 	}
 	if limit > 0 && info.Size() > limit {
-		return fail("%q has %d bytes and the limit is %d; if it is an image, make a smaller copy with bash and read that", path, info.Size(), limit)
+		return fail("%q has %d bytes and the limit is %d; if it is an image, make a smaller copy with bash and open that", path, info.Size(), limit)
 	}
 	data, err := readHostFile(cfg, abs)
 	if err != nil {

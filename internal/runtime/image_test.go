@@ -29,12 +29,12 @@ func writePNG(t *testing.T, path string, w, h int) []byte {
 	return b.Bytes()
 }
 
-// S73-2: with the default tools, reading an image shows it to the model, now
+// S73-2: with the default tools, view_image shows an image to the model, now
 // and in a later run, even when the file has changed since.
-func TestReadShowsImage(t *testing.T) {
+func TestViewImage(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t,
-		toolTurn(call("c1", "read", map[string]any{"path": "shot.png"}), call("c2", "read", map[string]any{"path": "shot.png"})),
+		toolTurn(call("c1", "view_image", map[string]any{"path": "shot.png"}), call("c2", "view_image", map[string]any{"path": "shot.png"})),
 		textTurn("a grey box", model.Usage{InputTokens: 1, OutputTokens: 1}),
 		textTurn("still grey", model.Usage{InputTokens: 1, OutputTokens: 1}),
 	)
@@ -76,13 +76,13 @@ func TestReadShowsImage(t *testing.T) {
 			t.Errorf("the %s holds the data", name)
 		}
 	}
-	if end := run.eventOfType("tool.end"); end == nil || !strings.HasPrefix(end.Data["summary"].(string), "Read image shot.png (image/png, 40×30, ") {
+	if end := run.eventOfType("tool.end"); end == nil || !strings.HasPrefix(end.Data["summary"].(string), "Viewed image shot.png (image/png, 40×30, ") {
 		t.Errorf("tool.end: %+v", end)
 	}
 }
 
-// What read refuses comes before anything about the image is said.
-func TestReadImageRefused(t *testing.T) {
+// What the rules refuse comes before anything about the image is said.
+func TestViewImageRefused(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t)
 	out := t.TempDir()
@@ -113,7 +113,7 @@ func TestReadImageRefused(t *testing.T) {
 	}
 	var calls []model.ToolCall
 	for i, c := range cases {
-		calls = append(calls, call(string(rune('a'+i)), "read", map[string]any{"path": c.path}))
+		calls = append(calls, call(string(rune('a'+i)), "view_image", map[string]any{"path": c.path}))
 	}
 	run.script.turns = []*model.Response{toolTurn(calls...), textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1})}
 	run.engine = runtime.NewEngine(runtime.Options{})
@@ -137,7 +137,7 @@ func TestReadImageRefused(t *testing.T) {
 func TestCompactDropsImages(t *testing.T) {
 	t.Parallel()
 	run := newTestRun(t,
-		toolTurn(call("c1", "read", map[string]any{"path": "a.png"})),
+		toolTurn(call("c1", "view_image", map[string]any{"path": "a.png"})),
 		textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}),
 	)
 	run.engine = runtime.NewEngine(runtime.Options{})
@@ -164,5 +164,51 @@ func TestCompactDropsImages(t *testing.T) {
 	}
 	if res.TokensBefore < 4784 || res.TokensAfter > 1000 || tr.ImageBytes() != 0 {
 		t.Errorf("%d tokens before, %d after, %d for images", res.TokensBefore, res.TokensAfter, tr.ImageBytes())
+	}
+}
+
+// view_image is Claude Code's Read for the rules, --tools and agent files;
+// its own name works too.
+func TestViewImageIsRead(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		rules         runtime.PermissionRules
+		meta          map[string]string
+		offered, sees bool
+	}{
+		{name: "no rules", offered: true, sees: true},
+		{name: "deny Read", rules: runtime.PermissionRules{Deny: []string{"Read"}}},
+		{name: "deny read, as an agent file writes it", rules: runtime.PermissionRules{Deny: []string{"read"}}},
+		{name: "deny view_image", rules: runtime.PermissionRules{Deny: []string{"view_image"}}},
+		{name: "deny Read(*.png)", rules: runtime.PermissionRules{Deny: []string{"Read(*.png)"}}, offered: true},
+		{name: "deny view_image(*.png)", rules: runtime.PermissionRules{Deny: []string{"view_image(*.png)"}}, offered: true},
+		{name: "deny another path", rules: runtime.PermissionRules{Deny: []string{"Read(*.jpg)"}}, offered: true, sees: true},
+		{name: "deny Edit", rules: runtime.PermissionRules{Deny: []string{"Edit(*.png)"}}, offered: true, sees: true},
+		{name: "ask, with nobody there", rules: runtime.PermissionRules{Ask: []string{"Read(*.png)"}}, offered: true},
+		{name: "--tools Read", meta: map[string]string{"tools": "Read"}, offered: true, sees: true},
+		{name: "--tools view_image", meta: map[string]string{"tools": "view_image"}, offered: true, sees: true},
+		{name: "--tools Bash", meta: map[string]string{"tools": "Bash"}},
+		{name: "agent file with Read", meta: map[string]string{runtime.AgentToolsKey: "read,bash"}, offered: true, sees: true},
+		{name: "agent file without", meta: map[string]string{runtime.AgentToolsKey: "bash"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			run := newTestRun(t, toolTurn(call("c1", "view_image", map[string]any{"path": "a.png"})), textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1}))
+			run.engine = runtime.NewEngine(runtime.Options{})
+			run.cfg.Rules, run.cfg.Task.Metadata = &c.rules, c.meta
+			writePNG(t, filepath.Join(run.workdir, "a.png"), 9, 9)
+			if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+				t.Fatal(err)
+			}
+			offered := false
+			for _, s := range run.script.requests[0].Tools {
+				offered = offered || s.Name == "view_image"
+			}
+			last := run.script.requests[1].Messages
+			if m := last[len(last)-1]; offered != c.offered || (len(m.Images) == 1) != c.sees {
+				t.Errorf("offered %v, %d images: %s", offered, len(m.Images), m.Content)
+			}
+		})
 	}
 }

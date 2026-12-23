@@ -310,7 +310,7 @@ func HookRuleMatches(rule, tool string, input json.RawMessage, root string) bool
 		if name, _, _ := strings.Cut(rule, "("); !ok && ruleCovers(strings.TrimSpace(name), tool) {
 			return true
 		}
-	case "read", "write", "edit":
+	case "read", viewImageName, "write", "edit":
 		detail = str("path")
 	case "web_fetch":
 		detail = str("url")

@@ -358,7 +358,7 @@ the mechanics and sources. Its
 | [067](067-scoped-instruction-index.md) | 4 | One line per nested instruction file, read on demand | Qoder | — |
 | [068](068-on-demand-mcp-tools.md) | 4 | Opt-in: MCP tool schemas fetched when needed | DeepSeek | — |
 | [072](072-tell-the-person-when-they-are-needed.md) | — | A terminal notification when a turn ends or a question waits while the person is away | Claude Code, Codex | — |
-| [073](073-images-the-model-can-see.md) | — | `read` shows PNG, JPEG, GIF and WebP files to the model | Claude Code, Codex | — |
+| [073](073-images-the-model-can-see.md) | — | `view_image` shows PNG, JPEG, GIF and WebP files to the model | Claude Code, Codex | — |
 | [074](074-keep-an-approval-for-the-project.md) | — | The permission prompt can save its rule for the project | Claude Code, Qoder | 070 |
 
 **Waves**

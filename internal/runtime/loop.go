@@ -1090,10 +1090,10 @@ func resultSummary(tool string, out toolResult) string {
 			return fmt.Sprintf("Wrote %d bytes to %s", b, path)
 		}
 		return "Wrote " + path
-	case "read", "read_file", "view":
+	case "read", "read_file", "view", viewImageName:
 		path, _ := out.Data["path"].(string)
 		if img, ok := out.Data["image"].(string); ok {
-			return fmt.Sprintf("Read image %s (%s)", path, img)
+			return fmt.Sprintf("Viewed image %s (%s)", path, img)
 		}
 		if n, ok := out.Data["lines"].(int); ok {
 			return fmt.Sprintf("Read %d %s from %s", n, pluralWord(n, "line", "lines"), path)

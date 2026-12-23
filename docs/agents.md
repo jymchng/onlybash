@@ -78,7 +78,7 @@ pattern has no such gaps.
 
 **Read-only agents.** OnlyBash reads files with `bash`. An agent whose tools
 include `Read`, `Grep`, `Glob` or `LS` but not `Bash`, `Edit` or `Write` gets
-`bash` limited to read-only commands; `Read` itself shows it images. One with `Edit` or `Write` but no `Bash`
+`bash` limited to read-only commands; `Read` also gives it `view_image`. One with `Edit` or `Write` but no `Bash`
 cannot start: add `Bash`. `disallowedTools: Edit, Write` alone does not stop
 `bash` from changing files; use `permissionMode: plan`.
 

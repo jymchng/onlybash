@@ -1,8 +1,8 @@
 registered (default config):
   bash
-  read
   todo_write
   transcript
+  view_image
   web_fetch
   web_search
 built-in names:
@@ -24,6 +24,7 @@ built-in names:
   task
   todo_write
   transcript
+  view_image
   web_fetch
   web_search
   write

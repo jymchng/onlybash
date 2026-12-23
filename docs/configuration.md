@@ -971,7 +971,7 @@ The `permissions` block is Claude Code's:
   every mode, bypass included; an ask rule prompts in every mode but
   bypass; an allow rule runs without a prompt (plan mode still makes no
   changes). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
-  `Read(path)`, `Edit(path)` (every file change) and `Write(path)`, with
+  `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
   `~/x` home, `*.key` at any depth, `dir/**`); `WebFetch(domain:host)`
   (`*.host` for subdomains); `WebSearch`; `mcp__server`,
@@ -1191,7 +1191,9 @@ still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
 **Running.** Hooks run on your machine, outside any sandbox, in the run's
 folder, with `PATH`, `HOME`, `USER`, `SHELL`, `LANG`, `LC_*`, `TMPDIR` and the
 project folder as `CLAUDE_PROJECT_DIR` and `ONLYBASH_PROJECT_DIR`; provider
-keys are not passed. Input is Claude Code's JSON on stdin. A hook that fails
+keys are not passed. Input is Claude Code's JSON on stdin, with its tool names:
+a picture opened with `view_image` is `Read` with `file_path`, so a `Read`
+matcher guards it (the matcher `view_image` works too). A hook that fails
 in another way (another exit code, a timeout) is a warning and the action
 goes ahead, unless it sets `"onFailure": "block"`.
 

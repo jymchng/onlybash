@@ -143,7 +143,7 @@ func TestReadOnlyDefinition(t *testing.T) {
 		t.Errorf("ceiling %q", task.Metadata[metaModeCeiling])
 	}
 	reqs := h.fake.Requests()
-	if got := offered(reqs[0]); !slices.Equal(got, []string{"bash", "read"}) {
+	if got := offered(reqs[0]); !slices.Equal(got, []string{"bash", "view_image"}) {
 		t.Errorf("tools %q", got)
 	}
 	last := func(r model.Request) string { return r.Messages[len(r.Messages)-1].Content }

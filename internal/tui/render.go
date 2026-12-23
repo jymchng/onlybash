@@ -456,6 +456,7 @@ var previewKeys = map[string][]string{
 	"write":          {"path", "command"},
 	"edit":           {"path", "command"},
 	"read":           {"path", "command"},
+	"view_image":     {"path", "command"},
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
 	"mcp":            {"command"},
@@ -515,6 +516,8 @@ func toolDisplayName(name string) string {
 		return "Transcript"
 	case "shell_output":
 		return "BashOutput"
+	case "view_image":
+		return "View Image"
 	case "web_fetch":
 		return "Fetch"
 	case "send_message":

@@ -1,7 +1,7 @@
 package runtime
 
-// Images the model can see (PRD-073). read recognises them by their first
-// bytes, keeps a copy in images/ of the session's state folder and puts a
+// Images the model can see (PRD-073). view_image (and read,
+// where the file tools are on) recognises them by their first bytes, keeps a copy in images/ of the session's state folder and puts a
 // reference in the transcript; the data joins the messages only when a
 // request is built.
 
@@ -34,7 +34,7 @@ const (
 )
 
 const (
-	imageDroppedText = "[image not sent again: read it if you need it]"
+	imageDroppedText = "[image not sent again: open it again if you need it]"
 	imageGoneText    = "[image no longer available]"
 )
 
@@ -125,7 +125,7 @@ func imageSize(data []byte) (w, h int) {
 func describeImage(data []byte) (ImageRef, error) {
 	r := ImageRef{MediaType: imageKind(data), Bytes: len(data)}
 	r.Width, r.Height = imageSize(data)
-	const smaller = "make a smaller copy with bash and read that"
+	const smaller = "make a smaller copy with bash and open that"
 	switch {
 	case r.Width <= 0 || r.Height <= 0:
 		return r, fmt.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
@@ -139,7 +139,7 @@ func describeImage(data []byte) (ImageRef, error) {
 	return r, nil
 }
 
-// imageResult is read's answer for an image.
+// imageResult is the answer to a call that opens an image.
 func imageResult(ws *Workspace, path string, data []byte) toolResult {
 	ref, err := describeImage(data)
 	if err != nil {
@@ -316,12 +316,16 @@ func (st *runState) attachImages(msgs []model.Message) {
 
 const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash, and copy an image from elsewhere into the workspace first.`
 
-// imageTool is read where the file tools are off: the agent works on files
-// with bash, and only a picture needs a tool of its own.
+// viewImageName is Codex's name for the tool.
+const viewImageName = "view_image"
+
+// imageTool shows pictures and nothing else. The agent works on files with
+// bash, which cannot show one. For permission rules, hooks and agent files it
+// is Claude Code's Read (ruleCovers, hooks.ToolName).
 func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 	return tool{
 		schema: model.ToolSchema{
-			Name:        "read",
+			Name:        viewImageName,
 			Description: viewImageDescription,
 			Parameters: map[string]any{
 				"type":       "object",
@@ -334,7 +338,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
 			}
-			data, refused := e.openForRead(ctx, cfg, ws, args.Path, maxImageBytes)
+			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, maxImageBytes)
 			if refused != nil {
 				return *refused
 			}

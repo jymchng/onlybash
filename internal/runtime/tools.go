@@ -249,7 +249,7 @@ func stringSchema(desc string) map[string]any {
 // builtinNames are names a turn tool may never take, whether or not the
 // run offers that built-in.
 var builtinNames = map[string]bool{
-	"bash": true, "read": true, "write": true, "edit": true, "transcript": true, "todo_write": true,
+	"bash": true, "read": true, viewImageName: true, "write": true, "edit": true, "transcript": true, "todo_write": true,
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
@@ -265,7 +265,7 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.writeTool(cfg, ws))
 		r.register(e.editTool(cfg, ws))
 	} else {
-		r.register(e.imageTool(cfg, ws)) // bash cannot show a picture
+		r.register(e.imageTool(cfg, ws))
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
