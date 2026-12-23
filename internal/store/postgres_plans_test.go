@@ -38,7 +38,7 @@ func fillPostgres(tb testing.TB, db *sql.DB, n pgDataset) {
 		 SELECT id, agent, machine, status, lease, at, jsonb_strip_nulls(jsonb_build_object(
 		        'session_id', id, 'agent_id', agent, 'machine_id', machine, 'status', status,
 		        'lease_expiry', lease, 'created_at', at, 'workspace', '/home/dev/p' || i % 200,
-		        'memory_ref', repeat('m', 500), 'spawned_by',
+		        'memory_ref', repeat('m', 500), 'title', CASE WHEN i % 10 = 0 THEN 'name ' || i END, 'spawned_by',
 		        CASE WHEN i % 10 = 0 THEN jsonb_build_object('session_id', 'ses_' || i - 1) END))
 		 FROM (SELECT i, 'ses_' || i AS id, 'agt_' || i AS agent, 'machine-' || i % 40 AS machine,
 		              CASE WHEN i > {S} - 20 THEN 'running' ELSE 'offline' END AS status,
@@ -119,11 +119,16 @@ func openPlansPostgres(tb testing.TB, n pgDataset) (*Postgres, *countingDriver) 
 func explainLast(tb testing.TB, p *Postgres, d *countingDriver, options string) string {
 	tb.Helper()
 	got := d.statements()
-	args := make([]any, len(d.args))
-	for i, a := range d.args {
+	return explain(tb, p, statementRun{got[len(got)-1], d.args}, options)
+}
+
+func explain(tb testing.TB, p *Postgres, r statementRun, options string) string {
+	tb.Helper()
+	args := make([]any, len(r.args))
+	for i, a := range r.args {
 		args[i] = a.Value
 	}
-	rows, err := p.db.QueryContext(context.Background(), "EXPLAIN "+options+" "+got[len(got)-1], args...)
+	rows, err := p.db.QueryContext(context.Background(), "EXPLAIN "+options+" "+r.q, args...)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -196,6 +201,8 @@ func pgListCases(n pgDataset) []pgListCase {
 		{"tasks/hub_all_newest_100", tasks(TaskFilter{Roots: true, LatestPerSession: true, Descending: true, Limit: 100}), "tasks_session_latest_idx"},
 		{"tasks/hub_project", tasks(TaskFilter{Roots: true, LatestPerSession: true, ProjectDir: dir}), "tasks_project_dir_idx"},
 		{"tasks/project", tasks(TaskFilter{ProjectDir: dir}), "tasks_project_dir_idx"},
+		{"tasks/conversations", tasks(TaskFilter{ProjectDir: dir, ExactDir: true, Resumable: true, LatestPerSession: true}), "tasks_project_dir_idx"},
+		{"tasks/conversations_newest", tasks(TaskFilter{ProjectDir: dir, ExactDir: true, Resumable: true, Descending: true, Limit: 20}), "Index"},
 		{"tasks/session", tasks(TaskFilter{SessionID: "ses_77"}), "tasks_session"},
 		{"tasks/session_big", tasks(TaskFilter{SessionID: big}), "tasks_session"},
 		{"tasks/session_big_roots", tasks(TaskFilter{SessionID: big, Roots: true}), "tasks_session"},
@@ -206,6 +213,7 @@ func pgListCases(n pgDataset) []pgListCase {
 		{"tasks/subagents", tasks(TaskFilter{ParentTaskID: "tsk_7"}), "tasks_parent_idx"},
 		{"sessions/all", sessions(SessionFilter{}), ""},
 		{"sessions/newest_100", sessions(SessionFilter{Descending: true, Limit: 100}), "sessions_created_idx"},
+		{"sessions/named", sessions(SessionFilter{Named: true}), "sessions_named_idx"},
 		{"sessions/project", sessions(SessionFilter{ProjectDir: dir}), "sessions_workspace_idx"},
 		{"sessions/alive", sessions(SessionFilter{AliveOnly: true}), "sessions_lease_idx"},
 		{"sessions/agent", sessions(SessionFilter{AgentID: "agt_77"}), "sessions_agent_idx"},
@@ -370,11 +378,12 @@ func TestPostgresListIndexesUpgrade(t *testing.T) {
 	}
 }
 
-// listIndexes are the indexes card #110 added.
+// listIndexes are the indexes cards #110 and #138 added.
 var listIndexes = []string{
 	"tasks_created_idx", "tasks_session_latest_idx", "sessions_status_idx", "sessions_machine_idx",
 	"agents_created_idx", "agents_manual_idx", "agents_name_idx", "agents_labels_idx",
 	"approvals_requested_idx", "workflow_runs_session_idx",
+	"sessions_named_idx", "checkpoints_task_idx",
 }
 
 // TestPostgresListEventsPages: a task with more events than one query reads is
@@ -404,6 +413,82 @@ func TestPostgresListEventsPages(t *testing.T) {
 		for i, e := range got {
 			if e.Seq != tc.after+int64(i)+1 {
 				t.Fatalf("after %d limit %d: event %d has seq %d", tc.after, tc.limit, i, e.Seq)
+			}
+		}
+	}
+}
+
+// BenchmarkPostgresWrites measures what the indexes of cards #110 and #138 cost a
+// write: the same writes with the indexes as they were before them and as they
+// are now, in turns on one large database. wal-B is the log written per
+// operation, which does not depend on the clock or on the machine's load.
+//
+//	go test ./internal/store -run '^$' -bench PostgresWrites -benchtime 2000x
+func BenchmarkPostgresWrites(b *testing.B) {
+	n := pgDataset{sessions: 20_000, tasks: 100_000, events: 100_000}
+	p, _ := openPlansPostgres(b, n)
+	ctx := context.Background()
+	exec := func(b *testing.B, q string) {
+		b.Helper()
+		if _, err := p.db.ExecContext(ctx, q); err != nil {
+			b.Fatal(err)
+		}
+	}
+	const oldIndex = `CREATE INDEX tasks_session_created_idx ON tasks (session_id, created_at, id)`
+	made := 0
+	task := func(i int) *core.Task {
+		s := i%n.sessions + 1
+		return &core.Task{ID: fmt.Sprintf("tsk_w%d", i), AgentID: fmt.Sprintf("agt_%d", s), SessionID: fmt.Sprintf("ses_%d", s),
+			State: core.TaskCreated, Input: strings.Repeat("fix the bug ", 20), Result: strings.Repeat("done, all green ", 40),
+			Metadata: map[string]string{"project_dir": fmt.Sprintf("/home/dev/p%d", s%200)}, CreatedAt: core.Now()}
+	}
+	swapped := 0
+	for round := 1; round <= 4; round++ {
+		for _, indexes := range []string{"before", "now"} {
+			exec(b, `DROP INDEX IF EXISTS tasks_session_created_idx, `+strings.Join(listIndexes, ", "))
+			if indexes == "before" {
+				exec(b, oldIndex)
+			} else {
+				exec(b, schema)
+			}
+			for _, op := range []struct {
+				name string
+				run  func(i int) error
+			}{
+				{"create_task", func(int) error { made++; return p.CreateTask(ctx, task(made)) }},
+				{"change_state", func(int) error {
+					swapped++
+					t := task(swapped)
+					t.State = core.TaskRunning
+					return p.CompareAndSwapTask(ctx, t, core.TaskCreated, 0)
+				}},
+				{"renew_session", func(i int) error {
+					return p.HeartbeatSession(ctx, fmt.Sprintf("ses_%d", i*7%n.sessions+1), core.Now(), time.Minute)
+				}},
+			} {
+				b.Run(fmt.Sprintf("%s/%s/%d", op.name, indexes, round), func(b *testing.B) {
+					exec(b, `CHECKPOINT`)
+					var from, to string
+					lsn := func(s *string) {
+						if err := p.db.QueryRowContext(ctx, `SELECT pg_current_wal_insert_lsn()`).Scan(s); err != nil {
+							b.Fatal(err)
+						}
+					}
+					lsn(&from)
+					b.ResetTimer()
+					for i := 0; i < b.N; i++ {
+						if err := op.run(i); err != nil {
+							b.Fatal(err)
+						}
+					}
+					b.StopTimer()
+					lsn(&to)
+					var wal float64
+					if err := p.db.QueryRowContext(ctx, `SELECT pg_wal_lsn_diff($1::pg_lsn, $2::pg_lsn)`, to, from).Scan(&wal); err != nil {
+						b.Fatal(err)
+					}
+					b.ReportMetric(wal/float64(b.N), "wal-B")
+				})
 			}
 		}
 	}
