@@ -58,6 +58,7 @@ type Options struct {
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
 	StatusLineCommand             string   // statusLine setting: its output shows under the footer
+	NotifChannel                  string   // preferredNotifChannel setting (PRD-072)
 	PromptColor                   string   // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool     // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any

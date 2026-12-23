@@ -46,6 +46,7 @@ func (s *Settings) Check() []error {
 	oneOf("logFormat", s.LogFormat, false, "json", "text")
 	oneOf("promptCacheTTL", s.PromptCacheTTL, false, "5m", "1h", "24h")
 	oneOf("compactMethod", s.CompactMethod, false, "text", "warm")
+	oneOf("preferredNotifChannel", s.PreferredNotifChannel, false, NotifChannels...)
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
 	}

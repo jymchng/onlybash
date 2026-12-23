@@ -147,6 +147,9 @@ type Settings struct {
 	// StatusLine runs a command whose first output line shows under the
 	// TUI's footer, as Claude Code's statusLine does (/statusline).
 	StatusLine *StatusLine `json:"statusLine,omitempty"`
+	// PreferredNotifChannel is how the TUI tells an absent person that it
+	// finished or needs an answer (PRD-072): one of NotifChannels.
+	PreferredNotifChannel string `json:"preferredNotifChannel,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -605,6 +608,7 @@ func (s *Settings) merge(o *Settings) {
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
 	}
+	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
@@ -1198,6 +1202,9 @@ func LocalProjectSettingsPath(projectDir string) string {
 	_, local := projectSettingsPaths(projectDir)
 	return local
 }
+
+// NotifChannels are the values of preferredNotifChannel (Claude Code's).
+var NotifChannels = []string{"auto", "terminal_bell", "iterm2", "iterm2_with_bell", "ghostty", "kitty", "notifications_disabled"}
 
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.
 // The command gets the session as JSON on stdin.

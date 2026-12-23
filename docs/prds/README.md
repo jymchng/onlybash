@@ -391,6 +391,6 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 067 scoped instruction index | 4 | 🚀 | #238 | named in the PRD | ✅ | v0.8.141 |
 | 068 on demand mcp tools | 4 | 🚀 | #239 | named in the PRD | ✅ | v0.8.141 |
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
-| 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
+| 072 tell the person when they are needed | — | 🔍 | card #141 | named in the PRD | ✅ | — |
 | 073 images the model can see | — | ⏳ | — | — | — | — |
 | 074 keep an approval for the project | — | ⏳ | — | — | — | — |

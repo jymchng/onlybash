@@ -122,11 +122,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	defPerm, noBypass := "auto", false
-	statusLine := ""
+	statusLine, notifChannel := "", ""
 	if st, err := config.LoadSettings(); err == nil {
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
+		notifChannel = st.PreferredNotifChannel
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = st.StatusLine.Command
 		}
@@ -691,6 +692,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
 		StatusLineCommand:    statusLine,
+		NotifChannel:         notifChannel,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
