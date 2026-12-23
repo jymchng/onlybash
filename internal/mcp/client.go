@@ -17,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // ProtocolVersion is the MCP revision the client requests; the server may
@@ -464,7 +466,7 @@ type httpTransport struct {
 }
 
 func newHTTP(cfg ServerConfig) *httpTransport {
-	return &httpTransport{url: cfg.URL, headers: cfg.Headers, client: &http.Client{}}
+	return &httpTransport{url: cfg.URL, headers: cfg.Headers, client: &http.Client{Transport: netenv.Default()}}
 }
 
 // authHeader returns the Authorization value to send: the OAuth bearer

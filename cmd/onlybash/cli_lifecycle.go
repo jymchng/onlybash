@@ -255,6 +255,7 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := signalContext()
 	defer cancel()
+	_ = loadedConfig() // the settings' "env" may name the proxy
 	rel, err := update.Latest(ctx)
 	if err != nil {
 		return fail(stderr, err)

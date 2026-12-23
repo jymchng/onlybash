@@ -403,7 +403,7 @@ func newModel(o Options) model {
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
-		m.history = append(m.history, m.styles.yellow.Render("⚠ "+o.Warning)+"\n\n")
+		m.history = append(m.history, warningMarker)
 	}
 	if o.ResumeTask != "" {
 		m.startTurn()
@@ -3190,9 +3190,20 @@ func (m model) renderError(id int, text string) string {
 	return b.String() + "\n\n"
 }
 
-// expandErrors draws every error marker in body and, for ctrl+o, reports
+// warningMarker stands in the transcript for the start's warning, which is
+// wrapped at view time: its end says what to do.
+const warningMarker = "\x00warning\x00"
+
+// expandErrors draws the start's warning and every error marker in body and, for ctrl+o, reports
 // whether any error was long enough to expand.
 func (m model) expandErrors(body string) (string, bool) {
+	if strings.Contains(body, warningMarker) {
+		parts := strings.Split("⚠ "+m.opts.Warning, "\n\n")
+		for i, p := range parts {
+			parts[i] = m.styles.yellow.Render(wrapPrompt(p, max(20, m.contentWidth())))
+		}
+		body = strings.ReplaceAll(body, warningMarker, strings.Join(parts, "\n\n")+"\n\n")
+	}
 	if !strings.Contains(body, "\x00err:") {
 		return body, false
 	}
