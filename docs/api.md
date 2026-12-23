@@ -870,6 +870,14 @@ Task metadata `add_dirs` (absolute folders, one per line) adds folders the
 file tools may use for that task, like `permissions.additionalDirectories`;
 the system prompt names them.
 
+Task metadata `named_files` (absolute paths, one per line, at most 20) lists the
+files a person named in this prompt; `view_image` may open them outside the
+project in this task, if they are images and no rule, sandbox or link stands
+against it. The TUI sends it. A client should send only what a person typed or
+dropped, never a path from a file, a page or a program's output. Ignored by a
+server without local projects and for tasks marked as a subagent's, a message's,
+a wake's, a schedule's or a workflow's.
+
 Task metadata `fallback_model` (comma separated) lists models the runtime
 tries, in order, when a turn's model call is rate limited or fails with a
 server error; each switch emits `model.fallback` (`from`, `to`, `error`,

@@ -16,6 +16,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/model"
@@ -321,7 +323,43 @@ func (st *runState) attachImages(msgs []model.Message) {
 	st.images = sent
 }
 
-const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash, and copy an image from elsewhere into the workspace first.`
+// namedImage finds path among the files the person named in the prompt; named
+// is false when it is not there. The answer is the path the person wrote, so
+// the exception opens no other file, and the file itself must not be a link.
+// The caller checks the sandbox and the rules as for any file.
+func namedImage(cfg *Config, path string) (abs string, named bool, err error) {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, rest)
+		}
+	}
+	// macOS puts a narrow no-break space in the names of screenshots, and
+	// models write a plain one.
+	plain := strings.NewReplacer("\u202f", " ", "\u00a0", " ").Replace
+	i := slices.Index(cfg.NamedFiles, filepath.Clean(path))
+	if i < 0 {
+		i = slices.IndexFunc(cfg.NamedFiles, func(p string) bool { return plain(p) == plain(filepath.Clean(path)) })
+	}
+	if i < 0 {
+		return "", false, nil
+	}
+	abs = cfg.NamedFiles[i]
+	if s := filepath.ToSlash(abs); strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/net/") {
+		// Looking there can reach another computer; on Windows it sends it
+		// the person's credentials.
+		return "", true, errors.New("it is on the network; copy it to this computer first")
+	}
+	if rel, err := filepath.Rel(cfg.Workspace, abs); err == nil && within(cfg.Workspace, abs) {
+		abs, err = resolveInside(cfg.Workspace, rel) // in the project, its rules hold
+		return abs, true, err
+	}
+	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return "", true, errors.New("it is a link to another file; only the file the user named may be opened")
+	}
+	return abs, true, nil
+}
+
+const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash. An image outside the workspace opens only when the user's prompt of this turn gives its full path; copy any other into the workspace first.`
 
 // viewImageName is Codex's name for the tool.
 const viewImageName = "view_image"
@@ -336,7 +374,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 			Description: viewImageDescription,
 			Parameters: map[string]any{
 				"type":       "object",
-				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root.")},
+				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")},
 				"required":   []string{"path"},
 			},
 		},

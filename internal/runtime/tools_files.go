@@ -132,6 +132,13 @@ func (e *EngineImpl) openForRead(ctx context.Context, cfg *Config, ws *Workspace
 			abs, err = p, nil
 		}
 	}
+	if err != nil && tool == viewImageName {
+		if p, named, nerr := namedImage(cfg, path); named {
+			abs, err = p, nerr
+		} else if filepath.IsAbs(path) {
+			err = fmt.Errorf("%w; an image outside it opens only if the user's own prompt of this turn names it by its full path", err)
+		}
+	}
 	if err != nil {
 		return fail("cannot read %q: %v", path, err)
 	}

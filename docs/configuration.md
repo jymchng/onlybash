@@ -1169,7 +1169,12 @@ The `permissions` block is Claude Code's:
   no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
   your user settings and in managed settings, not in a project's files.
 * **`additionalDirectories`** are folders outside the project the file
-  tools may read and edit.
+  tools may read and edit. A single picture outside needs no entry when you
+  type its full path in the prompt
+  ([how](guides/questions-answered.md#how-do-i-show-the-agent-a-picture)). To
+  keep pictures of a folder closed even then, deny it from the root or your home:
+  `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
+  about the project.
 
 ### What auto mode blocks
 

@@ -168,7 +168,7 @@ func (m *model) dispatchQueued() tea.Cmd {
 		m.goal.paused = false
 	}
 	m.startTurn()
-	return m.submit(text)
+	return m.submitTyped(text)
 }
 
 // postedMsg is a prompt handed to the running turn, awaiting its

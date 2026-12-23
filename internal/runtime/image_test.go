@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -208,6 +209,108 @@ func TestViewImageIsRead(t *testing.T) {
 			last := run.script.requests[1].Messages
 			if m := last[len(last)-1]; offered != c.offered || (len(m.Images) == 1) != c.sees {
 				t.Errorf("offered %v, %d images: %s", offered, len(m.Images), m.Content)
+			}
+		})
+	}
+}
+
+// guarded is an executor whose sandbox hides one folder.
+type guarded struct {
+	fakeExecutor
+	hidden string
+}
+
+func (g *guarded) CheckHostFile(path string, _ bool) error {
+	if real, err := filepath.EvalSymlinks(path); err == nil && strings.HasPrefix(real, g.hidden) {
+		return errors.New("the sandbox hides it")
+	}
+	return nil
+}
+func (g *guarded) ReadHostFile(path string) ([]byte, error) { return os.ReadFile(path) }
+func (g *guarded) WriteHostFile(path string, data []byte) error {
+	return os.WriteFile(path, data, 0o600)
+}
+
+// S73-3: an image outside the project opens when the person named that very
+// file. Rules, the sandbox and links hold as for a file of the project.
+func TestViewImageThePersonNamed(t *testing.T) {
+	t.Parallel()
+	out, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(name string) string { return filepath.Join(out, name) }
+	for _, dir := range []string{"hidden", "private"} {
+		if err := os.Mkdir(at(dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"shot.png", "other.png", "10.00\u202fAM.png", "hidden/a.png", "private/a.png"} {
+		writePNG(t, at(name), 77, 77)
+	}
+	if err := os.WriteFile(at("notes.png"), []byte("only text"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	type testCase struct {
+		name, named, open, want string // want "": it is shown
+		tool                    string
+	}
+	cases := []testCase{
+		{name: "named", named: at("shot.png"), open: at("shot.png")},
+		{name: "written another way", named: at("shot.png"), open: out + "/private/../shot.png"},
+		{name: "a macOS screenshot", named: at("10.00\u202fAM.png"), open: at("10.00 AM.png")},
+		{name: "another file", named: at("shot.png"), open: at("other.png"), want: "names it by its full path"},
+		{name: "a file in a named folder", named: out, open: at("shot.png"), want: "names it by its full path"},
+		{name: "a named folder", named: out, open: out, want: "is a directory"},
+		{name: "not an image", named: at("notes.png"), open: at("notes.png"), want: "not a PNG"},
+		{name: "a deny rule", named: at("private/a.png"), open: at("private/a.png"), want: "denied by the rule"},
+		{name: "hidden by the sandbox", named: at("hidden/a.png"), open: at("hidden/a.png"), want: "the sandbox hides it"},
+		{name: "on the network", named: "/net/host/a.png", open: "/net/host/a.png", want: "on the network"},
+		{name: "with read", named: at("shot.png"), open: at("shot.png"), tool: "read", want: "relative to the workspace"},
+	}
+	if goruntime.GOOS != "windows" { // links need a privilege there
+		for link, to := range map[string]string{"link.png": "other.png", "hop": "private"} {
+			if err := os.Symlink(at(to), at(link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cases = append(cases,
+			testCase{name: "a link", named: at("link.png"), open: at("link.png"), want: "it is a link"},
+			testCase{name: "a deny rule for where a folder leads", named: at("hop/a.png"), open: at("hop/a.png"), want: "denied by the rule"},
+			testCase{name: "a link out of the project", named: "PROJECT/out/shot.png", open: "PROJECT/out/shot.png", want: "via symlink"},
+		)
+	}
+	cases = append(cases, testCase{name: "in the project", named: "PROJECT/in.png", open: "PROJECT/in.png"})
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if c.tool == "" {
+				c.tool = "view_image"
+			}
+			run := newTestRun(t)
+			in := func(p string) string { return filepath.FromSlash(strings.Replace(p, "PROJECT", run.workdir, 1)) }
+			writePNG(t, filepath.Join(run.workdir, "in.png"), 9, 9)
+			if goruntime.GOOS != "windows" {
+				if err := os.Symlink(out, filepath.Join(run.workdir, "out")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			run.script.turns = []*model.Response{toolTurn(call("c1", c.tool, map[string]any{"path": in(c.open)})), textTurn("ok", model.Usage{InputTokens: 1, OutputTokens: 1})}
+			run.engine = runtime.NewEngine(runtime.Options{FileTools: c.tool == "read"})
+			run.cfg.Executor = &guarded{hidden: at("hidden")}
+			run.cfg.NamedFiles = []string{in(c.named)}
+			run.cfg.Rules = &runtime.PermissionRules{Deny: []string{"Read(/" + filepath.ToSlash(at("private")) + "/**)"}}
+			if goruntime.GOOS == "windows" {
+				run.cfg.Rules.Deny = []string{"Read(//" + filepath.ToSlash(at("private")) + "/**)"}
+			}
+			run.cfg.Execution.PermissionMode = core.PermBypass
+			if _, err := run.engine.Run(context.Background(), run.cfg); err != nil {
+				t.Fatal(err)
+			}
+			msgs := run.script.requests[1].Messages
+			m := msgs[len(msgs)-1]
+			if c.want == "" && len(m.Images) != 1 || c.want != "" && (len(m.Images) != 0 || !strings.Contains(m.Content, c.want) || strings.Contains(m.Content, "77×77")) {
+				t.Errorf("%d images: %s, want %q", len(m.Images), m.Content, c.want)
 			}
 		})
 	}
