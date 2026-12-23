@@ -41,7 +41,7 @@ func BackgroundWake(projectDir string) (on bool, limit int) {
 			if samePath(p, SettingsPath()) {
 				continue
 			}
-			s, err := readSettings(p)
+			s, err := readKnown(p)
 			if err != nil {
 				return false, 0
 			}

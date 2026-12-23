@@ -129,6 +129,11 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	named, err := queryBool(r, "named", false)
+	if err != nil {
+		respondError(w, r, err)
+		return
+	}
 	count, err := queryBool(r, "count", false)
 	if err != nil {
 		respondError(w, r, err)
@@ -151,6 +156,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) {
 		Status:     core.SessionStatus(queryString(r, "status")),
 		ProjectDir: queryString(r, "project_dir"),
 		AliveOnly:  alive,
+		Named:      named,
 		Descending: q.desc,
 		Page:       q.page,
 		Limit:      limit,
@@ -310,6 +316,10 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 				s.CancelTask(t.ID)
 			}
 		}
+		// What still runs would write its end after the deletion.
+		for wait := time.Now().Add(10 * time.Second); s.anyActive(owned) && time.Now().Before(wait) && ctx.Err() == nil; {
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
 	removed, err := s.deps.Store.PurgeSession(ctx, id)
 	if err != nil {
@@ -326,6 +336,15 @@ func (s *Server) deleteSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) anyActive(tasks []*core.Task) bool {
+	for _, t := range tasks {
+		if s.TaskActive != nil && s.TaskActive(t.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // pruneFromRegistry removes a session endpoint from the live routing index

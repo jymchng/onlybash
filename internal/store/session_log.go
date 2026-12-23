@@ -10,6 +10,7 @@ package store
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +28,9 @@ const (
 	DefaultDeltaBytes = 64 << 10
 
 	sessionEventsFile = "events.jsonl"
+
+	// unassignedLog holds the events of tasks without a session.
+	unassignedLog = "_unassigned"
 )
 
 // SessionLogs is the on-disk event log of every session below Root. A nil or
@@ -189,47 +193,73 @@ func (f *sessionLog) loadLocked() error {
 
 // compactLocked drops the oldest stream frames of task until half the bound
 // remains, then rewrites the file atomically. Keeping half means a compaction
-// is amortised over many appends. Hold f.mu.
+// is amortised over many appends. Only the task's own lines are decoded: the
+// rest of a long session's log is copied as it is. Hold f.mu.
 func (f *sessionLog) compactLocked(task string) error {
-	events, err := readEventFile(f.path)
+	data, err := os.ReadFile(f.path)
 	if err != nil {
 		return err
+	}
+	if n := len(data); n > 0 && data[n-1] != '\n' {
+		data = append(data, '\n') // cut off by a crash; readers skip it
 	}
 	bound := f.deltaBytes / 2
 	if bound < 1 {
 		bound = 1
 	}
-	// Newest first: decide which frames to keep.
-	keep := make([]bool, len(events))
-	kept := 0
-	for i := len(events) - 1; i >= 0; i-- {
-		ev := events[i]
-		if ev.TaskID == task && core.EventIsStreamFrame(ev) {
-			n := eventLineLen(ev)
-			if kept > 0 && kept+n > bound {
-				continue
-			}
-			kept += n
-		}
-		keep[i] = true
+	type taskLine struct {
+		start, end int
+		seq        int64
+		frame      bool
 	}
-	var buf []byte
-	var first int64
-	for i, ev := range events {
-		if !keep[i] {
+	id, err := json.Marshal(task)
+	if err != nil {
+		return err
+	}
+	mark := append([]byte(`"task_id":`), id...)
+	var lines []taskLine
+	for at := 0; at < len(data); {
+		i := bytes.Index(data[at:], mark)
+		if i < 0 {
+			break
+		}
+		start := at + bytes.LastIndexByte(data[at:at+i], '\n') + 1
+		end := at + i + bytes.IndexByte(data[at+i:], '\n') + 1
+		at = end
+		var ev core.Event
+		if json.Unmarshal(data[start:end], &ev) != nil || ev.TaskID != task {
 			continue
 		}
-		if ev.TaskID == task && (first == 0 || ev.Seq < first) {
-			first = ev.Seq
-		}
-		line, err := json.Marshal(ev)
-		if err != nil {
-			return err
-		}
-		buf = append(buf, line...)
-		buf = append(buf, '\n')
+		lines = append(lines, taskLine{start, end, ev.Seq, core.EventIsStreamFrame(&ev)})
 	}
-	if err := writeFileAtomic(f.path, buf); err != nil {
+	// Newest first: decide which frames to keep.
+	drop := make([]bool, len(lines))
+	kept := 0
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !lines[i].frame {
+			continue
+		}
+		n := lines[i].end - lines[i].start
+		if kept > 0 && kept+n > bound {
+			drop[i] = true
+			continue
+		}
+		kept += n
+	}
+	var first int64
+	out, from := data[:0], 0 // the kept bytes move down in place
+	for i, l := range lines {
+		if drop[i] {
+			out = append(out, data[from:l.start]...)
+			from = l.end
+			continue
+		}
+		if first == 0 || l.seq < first {
+			first = l.seq
+		}
+	}
+	out = append(out, data[from:]...)
+	if err := writeFileAtomic(f.path, out); err != nil {
 		return err
 	}
 	if first == 0 {
@@ -307,6 +337,54 @@ func (l *SessionLogs) Delete(sessionID string) error {
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	return nil
+}
+
+// dropTasks removes the tasks' events from a log that others share; one left
+// empty is removed.
+func (l *SessionLogs) dropTasks(sessionID string, tasks map[string]bool) error {
+	f, err := l.log(sessionID)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.loadLocked(); err != nil {
+		return err
+	}
+	found := false
+	for task := range tasks {
+		if f.firstSeq[task] != 0 {
+			found = true
+			delete(f.firstSeq, task)
+			delete(f.frameBytes, task)
+		}
+	}
+	if !found {
+		return nil
+	}
+	events, err := readEventFile(f.path)
+	if err != nil {
+		return err
+	}
+	var buf []byte
+	for _, ev := range events {
+		if tasks[ev.TaskID] {
+			continue
+		}
+		line, err := json.Marshal(ev)
+		if err != nil {
+			return err
+		}
+		buf = append(append(buf, line...), '\n')
+	}
+	if len(buf) > 0 {
+		return writeFileAtomic(f.path, buf)
+	}
+	if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	_ = os.Remove(filepath.Dir(f.path))
 	return nil
 }
 

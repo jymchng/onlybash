@@ -7,8 +7,6 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/go-chi/chi/v5/middleware"
-
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -36,6 +34,9 @@ type Server struct {
 	Exec TaskExecutor
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
+	// TaskActive reports whether a task (a subagent's too) still runs in
+	// this process. Optional.
+	TaskActive func(taskID string) bool
 	// catalog serves GET /v1/models. Optional.
 	catalog func(context.Context) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
@@ -97,7 +98,7 @@ func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) boo
 	if !s.Draining() {
 		return false
 	}
-	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly", middleware.GetReqID(r.Context()))
+	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly")
 	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
 	w.Header().Set("Retry-After", "2")
 	writeJSON(w, http.StatusServiceUnavailable, body)

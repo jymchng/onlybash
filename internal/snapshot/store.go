@@ -13,7 +13,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -21,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Limits bound what one snapshot may cost (PRD-059 §6).
@@ -114,7 +115,7 @@ func storeKey(root string) string {
 	return hex.EncodeToString(sum[:])[:16]
 }
 
-var storeKeyRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
+var storeKeyRE = lazyregexp.New(`^[0-9a-f]{16}$`)
 
 func (m *Manager) store(key string) *store {
 	m.mu.Lock()
@@ -734,8 +735,8 @@ func (s *store) missing(ctx context.Context, oids []string) (map[string]bool, er
 }
 
 var (
-	noDirRE  = regexp.MustCompile(`could not open directory '(.*?)/?': `)
-	noStatRE = regexp.MustCompile(`(?m)^(?:error: |warning: )?(.*?): Permission denied$`)
+	noDirRE  = lazyregexp.New(`could not open directory '(.*?)/?': `)
+	noStatRE = lazyregexp.New(`(?m)^(?:error: |warning: )?(.*?): Permission denied$`)
 )
 
 // update brings the index up to date with the files on disk.
@@ -1035,7 +1036,7 @@ func (s *store) lineCounts(ctx context.Context, p *project, a, b string) (ins, d
 
 const refRoot = "refs/onlybash/"
 
-var refPartRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
+var refPartRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 
 func refName(session, id, what string) (string, error) {
 	if !refPartRE.MatchString(session) || !refPartRE.MatchString(id) {

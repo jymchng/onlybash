@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Build metadata, injected via -ldflags.
@@ -22,7 +23,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == sandbox.HelperArg {
 		os.Exit(sandbox.RunHelper(os.Args[2:]))
 	}
-	os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(runCLI(os.Args[1:], termtext.Terminal(os.Stdout), termtext.Terminal(os.Stderr)))
 }
 
 // serverMain runs the HTTP server and returns a process exit code. It is

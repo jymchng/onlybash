@@ -497,7 +497,7 @@ func TestDelegatorAnnouncesLifecycleOnParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if child.Metadata["description"] != "Survey the code" || child.Metadata["background"] != "true" {
+	if child.Metadata["description"] != "Survey the code" || child.Metadata["background"] != "true" || child.Metadata[runtime.UnattendedKey] != "true" {
 		t.Fatalf("child metadata = %v", child.Metadata)
 	}
 }
