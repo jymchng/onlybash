@@ -226,7 +226,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
-	resp, err := c.http.Do(req)
+	resp, err := roundTrip(c.http, req)
 	if err != nil {
 		debugf("api", "%s %s: %v", method, path, err)
 		return err
