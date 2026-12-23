@@ -2798,6 +2798,10 @@ func runPlain(ctx context.Context, opts Options) error {
 	var tools int
 	var names []string
 	var withheld withheldNote
+	var live *LiveOutput
+	if opts.PrintResult && opts.Verbose {
+		live = NewLiveOutput(opts.Err)
+	}
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2810,6 +2814,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			return nil
 		}
 		withheld.see(opts, ev)
+		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
 		}

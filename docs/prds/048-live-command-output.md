@@ -113,5 +113,14 @@ After 046. One PR across `internal/runtime`, `internal/api`,
 - TUI: up to 5 newest lines under the running Bash row, removed at
   `tool.end` (`TestLiveTailUnderRunningRow`); the Background page polls by
   offset and merges (`TestMergeShellOutput`).
-- Not done: `onlybash run --verbose` does not print the tail (stream-json
-  consumers receive the event); no tmux capture yet.
+- CLI: `onlybash run --verbose` and `-p --verbose` with text output print the
+  new lines of each tail to stderr (`tui.LiveOutput`, `TestLiveOutputLines`,
+  `TestRunVerboseLiveOutput`, `TestPrintVerboseLiveOutput`). They are appended
+  on a terminal too, not rewritten in place, so they cannot overwrite the
+  answer streaming to stdout. A line redrawn with `\r` is printed again at
+  most every 5 s, and in its last state. `json` and `stream-json` output are
+  unchanged: `-p` stream-json does not carry `tool.output`.
+- Limits: what a command prints in its last 250 ms sends no event, so it is
+  not shown live (a faster command shows nothing); `-p --goal-max` does not
+  show the tail.
+- Not done: no tmux capture yet.

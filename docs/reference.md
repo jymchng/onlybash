@@ -19,7 +19,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash attach ID\|NAME` | Open a session by id or part of its name, from any folder; Ctrl+Z detaches | [tui.md](tui.md) |
 | `onlybash agents [--json]` | The agents hub, or the session list as JSON | [tui.md](tui.md) |
 | `onlybash chat` | The terminal client with explicit flags (below) | [tui.md](tui.md) |
-| `onlybash run` | Run one task and print its result | [api.md](api.md) |
+| `onlybash run` | Run one task and print its result; `--verbose` shows a running command's new output lines on stderr (not with `--json`) | [api.md](api.md) |
 | `onlybash server` | Run the Agent API server in the foreground | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash agent create\|list\|get\|delete` | Manage agents | [api.md](api.md) |
 | `onlybash task submit\|get\|list\|watch\|cancel\|result` | Manage tasks | [api.md](api.md) |
@@ -127,6 +127,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-p`, `--print` | Print the response and exit |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none |
+| `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged; not for `--goal-max` runs). Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
