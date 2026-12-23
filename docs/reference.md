@@ -168,7 +168,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
 | `--fallback-model MODELS` | Models to try in order (comma separated) when a turn's model is rate limited or failing |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
-| `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) removes the tool from the model's list |
+| `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
 | `--agent` | Use an existing agent instead of an ephemeral one |
 | `--json` | Machine-readable output |
 

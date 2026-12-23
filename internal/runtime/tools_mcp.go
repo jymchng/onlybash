@@ -46,18 +46,8 @@ type onDemandTools struct {
 // on-demand tools are never in the registry's own list. agent_tools (PRD-066)
 // filters cfg.ExternalTools before this.
 func mcpOffered(cfg *Config, name string) bool {
-	if d, _ := cfg.Rules.decide(name, "{}", cfg.Workspace); d == ruleDeny {
-		return false
-	}
-	if cfg.Rules != nil {
-		// As buildTools does for registered tools, case ignored.
-		for _, rule := range cfg.Rules.Deny {
-			if !strings.ContainsAny(rule, "(*") && ruleCovers(rule, name) {
-				return false
-			}
-		}
-	}
-	return true
+	d, _ := cfg.Rules.decide(name, "{}", cfg.Workspace)
+	return d != ruleDeny && cfg.Rules.removes(name) == ""
 }
 
 // registerMCP offers cfg's on-demand tools through the mcp tool.

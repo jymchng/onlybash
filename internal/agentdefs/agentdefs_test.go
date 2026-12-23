@@ -74,7 +74,7 @@ func TestParseInvalid(t *testing.T) {
 		"tools: Bash\ntools: Read\n",
 		"disallowedTools: Bash,\n  Write\n", "disallowedTools: Bash\n  Write\n", "disallowedTools: Bash\nWrite\n",
 		"disallowedTools:\n  - Bash\n  Write\n", "disallowedTools: Bash(rm\n", "disallowedTools: Task(x)\n",
-		"disallowedTools: \"*\"\n", "disallowed_tools: Bash\n", "disallowedTools:\n  - Bash # c\n  - Write\n",
+		"disallowedTools: Web*(x)\n", "disallowed_tools: Bash\n", "disallowedTools:\n  - Bash # c\n  - Write\n",
 		"permissionMode: readonly\n", "permissionMode:\n", "permission-mode: plan\n",
 	} {
 		if d, err := Parse(file("x", front)); err == nil {
@@ -109,11 +109,22 @@ func TestParseUnsandboxed(t *testing.T) {
 		}
 	}
 	for _, front := range []string{
-		"disallowedTools: BashUnsandboxed*\n", "disallowedTools: BashUnsandboxed(\n", "disallowedTools: BashUnsandboxed()\n",
+		"disallowedTools: BashUnsandboxed(\n", "disallowedTools: BashUnsandboxed()\n",
 		"tools: BashUnsandboxed(git push *)\n", "allowedTools: BashUnsandboxed\n",
 	} {
 		if d, err := Parse(file("x", front)); err == nil {
 			t.Errorf("%q was accepted: %+v", front, d)
+		}
+	}
+}
+
+// Globs for tool names are passed on (card #150).
+func TestParseDisallowedGlobs(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{"\"*\"": "*", "Web*, mcp__*": "web*|mcp__*", "mcp__GH__*_get": "mcp__GH__*_get"} {
+		d, err := Parse(file("x", "disallowedTools: "+in+"\n"))
+		if got := strings.Join(d.DisallowedTools, "|"); err != nil || got != want || len(d.Warnings) != 0 {
+			t.Errorf("%s: %q, %v, warnings %q; want %q", in, got, err, d.Warnings, want)
 		}
 	}
 }

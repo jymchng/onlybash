@@ -48,7 +48,7 @@ your folders (`user`) or the project's (`project`).
 | `name` | required: letters, digits, `-`, `_`; at most 64 |
 | `description` | required; shown to the model, at most 300 characters |
 | `tools` | the only tools it gets, of those its parent has. `mcp__server`, `mcp__server__tool` and a trailing `*` work. Leave it out for all of the parent's. |
-| `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse; `BashUnsandboxed` for commands outside the sandbox only |
+| `disallowedTools` | tools or rules such as `Bash(git push *)` to refuse, or a glob for tool names (`Web*`, `mcp__*`); `BashUnsandboxed` for commands outside the sandbox only |
 | `permissionMode` | a limit, never a grant: the stricter of this and the parent's mode |
 | `model` | see below |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max` |

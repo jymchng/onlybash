@@ -472,7 +472,7 @@ func items(field, raw string) ([]string, error) {
 
 var (
 	toolRE = lazyregexp.New(`^[A-Za-z0-9_.-]+\*?$`)
-	ruleRE = lazyregexp.New(`^([A-Za-z0-9_.-]+\*?)(\([^\n]+\))?$`)
+	ruleRE = lazyregexp.New(`^([A-Za-z0-9_.*-]+)(\([^\n]+\))?$`)
 )
 
 // aliases are Claude Code's tool names that differ from OnlyBash's by more
@@ -566,7 +566,7 @@ func parseDisallowed(raw string) (out, warnings []string, err error) {
 	}
 	for _, r := range rules {
 		m := ruleRE.FindStringSubmatch(r)
-		if m == nil || strings.HasSuffix(m[1], "*") && !strings.HasPrefix(m[1], "mcp__") {
+		if m == nil || strings.Contains(m[1], "*") && m[2] != "" {
 			return nil, nil, fmt.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
 		}
 		names := canonical(m[1])
