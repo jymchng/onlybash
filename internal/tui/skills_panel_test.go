@@ -22,6 +22,7 @@ func TestSkillsPanel(t *testing.T) {
 		{Name: "hello", Description: "Greet the user in French.", Scope: skills.ScopeProject, ModelInvocable: true, UserInvocable: true},
 		{Name: "release-notes", Description: strings.Repeat("Write release notes from the git log. ", 4), Scope: skills.ScopeUser, ModelInvocable: true, UserInvocable: true},
 	}}
+	m.execCommand("/skills")
 	m.applySkills(skillsLoadedMsg{list: list, show: true})
 	if m.skillsPanel == nil {
 		t.Fatal("panel did not open")
@@ -55,6 +56,7 @@ func TestSkillsPanel(t *testing.T) {
 	if !strings.Contains(string(data), `"hello": "name-only"`) && !strings.Contains(string(data), `"hello":"name-only"`) {
 		t.Fatalf("settings: %s", data)
 	}
+	m.execCommand("/skills")
 	m.applySkills(skillsLoadedMsg{list: list, show: true})
 	m = pressKeys(t, m, kEsc)
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "⎿  No changes") {

@@ -268,6 +268,15 @@ func (m model) statusTab() []string {
 	return m.kv(rows)
 }
 
+// infoError is a tab that could not be read.
+func (m model) infoError(text string) []string {
+	rows := wrapText(text, max(20, m.contentWidth()-4))
+	for i := range rows {
+		rows[i] = m.styles.red.Render(rows[i])
+	}
+	return rows
+}
+
 func settingsSourceName(p string) string {
 	switch {
 	case p == config.SettingsPath():
@@ -307,7 +316,7 @@ func mcpSummary(st []mcp.Status) string {
 func (m model) configTab() []string {
 	s, err := config.LoadSettings()
 	if err != nil {
-		return []string{m.styles.red.Render("settings: " + err.Error())}
+		return m.infoError(m.errText(err, "/config"))
 	}
 	onOff := func(b *bool, def bool) string {
 		v := def
@@ -442,7 +451,7 @@ func (m model) fetchControlSocket() tea.Cmd {
 		defer cancel()
 		sess, err := c.GetSession(ctx, id)
 		if err != nil {
-			return sessionSocketMsg{session: id}
+			return sessionSocketMsg{session: id, addr: "not known: the server did not answer"}
 		}
 		if sess.ControlSocket == "" && sess.ControlSocketError != "" {
 			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}

@@ -60,6 +60,8 @@ type ResumePicker struct {
 	damaged  int
 	absent   int
 	err      error
+	// errText says a failed search in words.
+	errText func(err error, again string) string
 }
 
 // ResumeAction is what a key asked the picker's owner to do.
@@ -99,11 +101,15 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 		}
 		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: t.Input, when: t.CreatedAt}
 	}
-	return newResumePicker(c, dir, rows, newStyles(plainForced(out)))
+	// On its own it is a program in a shell, where slash commands do not work:
+	// errText says that as it does for the hub.
+	m := model{overlay: &overlayState{}}
+	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
+	return newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
 }
 
-func newResumePicker(c *client.Client, dir string, rows []resumeRow, st *styles) *ResumePicker {
-	p := &ResumePicker{client: c, scope: dir, rows: rows, st: st}
+func newResumePicker(c *client.Client, dir string, rows []resumeRow, st *styles, errText func(error, string) string) *ResumePicker {
+	p := &ResumePicker{client: c, scope: dir, rows: rows, st: st, errText: errText}
 	p.SetQuery("")
 	return p
 }
@@ -215,6 +221,10 @@ func (p *ResumePicker) onKey(key tea.KeyMsg) (tea.Cmd, ResumeAction) {
 	case "backspace", "ctrl+h":
 		if r := []rune(p.query); len(r) > 0 {
 			return p.SetQuery(string(r[:len(r)-1])), ResumeStay
+		}
+	case "ctrl+r":
+		if p.err != nil {
+			return p.SetQuery(p.query), ResumeStay
 		}
 	case "ctrl+u":
 		return p.SetQuery(""), ResumeStay
@@ -416,7 +426,7 @@ func (p *ResumePicker) notes() []string {
 	case errors.Is(p.err, client.ErrSearchUnsupported):
 		out = append(out, "This server is too old to search messages: only titles and newest prompts were searched.")
 	case p.err != nil:
-		out = append(out, "The search failed: "+safeLine(p.err.Error()))
+		out = append(out, "The search failed. "+safeLine(p.errText(p.err, "ctrl+r")))
 	case p.state == resumeDone && len(p.shown) == 0:
 		out = append(out, fmt.Sprintf("No conversation has “%s” in its title or messages.", strings.TrimSpace(p.query)))
 	}

@@ -8,17 +8,20 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
-// errText is a failed API call for the person: no request line, status or
-// Go error chain. again is the command that tries once more, "" for none.
-// Errors made on this side are already sentences and stay as they are.
+// errText is a failed API call or file for the person: no request line,
+// status or Go error chain (onlybash --debug logs those). again is the
+// command that tries once more; "" where a panel's own hint says how.
+// Other errors made on this side are sentences already and stay as they are.
 func (m model) errText(err error, again string) string {
 	server, restart := "The OnlyBash daemon", "/restart-daemon starts it again."
 	switch {
@@ -36,8 +39,6 @@ func (m model) errText(err error, again string) string {
 	}
 	var api *client.APIError
 	var ue *url.Error
-	var syntax *json.SyntaxError
-	var field *json.UnmarshalTypeError
 	switch {
 	case errors.As(err, &api):
 		switch {
@@ -54,14 +55,46 @@ func (m model) errText(err error, again string) string {
 			return server + " is too old for this. " + restart
 		case api.Status >= 500:
 			return server + " failed: " + firstNonEmptyStr(api.Message, api.Code) + ". " + retry
+		case api.Status == http.StatusNotFound && m.overlay == nil && strings.HasPrefix(api.Message, "session "):
+			id, _, _ := strings.Cut(strings.TrimPrefix(api.Message, "session "), ":")
+			return "There is no conversation " + id + " any more. /resume lists the others."
 		}
 		return firstNonEmptyStr(api.Message, api.Code)
 	case errors.As(err, &ue) && !ue.Timeout():
 		return server + " is not answering (" + rootCause(err) + "). " + restart
 	case errors.Is(err, context.DeadlineExceeded), ue != nil:
 		return server + " took too long to answer. " + retry
-	case errors.As(err, &syntax), errors.As(err, &field), errors.Is(err, io.ErrUnexpectedEOF):
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return server + " stopped in the middle of its answer. " + retry
+	case strings.HasPrefix(err.Error(), "decode "): // the client's own words
 		return server + " sent an answer this version cannot read. " + restart
+	}
+	return fileErrText(err, retry)
+}
+
+// fileErrText is errText for a file on this machine: which one, why, and what
+// to correct.
+func fileErrText(err error, retry string) string {
+	var syntax *json.SyntaxError
+	var field *json.UnmarshalTypeError
+	var path *fs.PathError
+	switch {
+	case errors.As(err, &syntax), errors.As(err, &field):
+		file, _, ok := strings.Cut(err.Error(), ": "+rootCause(err))
+		if !ok {
+			return err.Error()
+		}
+		file = strings.TrimPrefix(file, "settings ")
+		if strings.Contains(filepath.Base(file), "settings") {
+			retry = "onlybash config check shows where. " + retry
+		}
+		return "The file " + file + " cannot be read: " + rootCause(err) + ". Correct it. " + retry
+	case errors.As(err, &path):
+		do := ""
+		if errors.Is(err, fs.ErrPermission) {
+			do = "Check who may read and write it. "
+		}
+		return "Could not use " + path.Path + " (" + rootCause(err) + "). " + do + retry
 	}
 	return err.Error()
 }

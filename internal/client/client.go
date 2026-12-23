@@ -41,6 +41,10 @@ func IsDaemonHandover(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Code == "daemon_handover"
 }
 
+// Reconnects reports a client of the per-user daemon, which it can start and
+// follow, and not of a server elsewhere.
+func (c *Client) Reconnects() bool { return c.reconnect != nil }
+
 // Error implements error.
 func (e *APIError) Error() string {
 	if e.RequestID != "" {

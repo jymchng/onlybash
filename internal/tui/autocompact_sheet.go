@@ -79,7 +79,7 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 			err = config.SetSetting("autoCompact", "true")
 		}
 		if err != nil {
-			s.status = "Could not save: " + err.Error()
+			s.status = "Not saved. " + m.errText(err, "press enter.")
 			return nil
 		}
 		m.autocompact = nil
@@ -194,7 +194,7 @@ func (m model) renderAutocompactSheet(width int) string {
 	b.WriteString("  " + strings.Join(labels, "  ") + "\n")
 	b.WriteString("\n")
 	if s.status != "" {
-		b.WriteString("  " + st.red.Render(s.status) + "\n")
+		b.WriteString(errorRows(st, s.status, width))
 	}
 	b.WriteString("  " + st.dim.Render("←/→ to adjust · enter to apply · esc to cancel") + "\n")
 	return b.String()

@@ -167,7 +167,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 					return nil
 				}
 				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
-					p.err = err.Error()
+					p.err = "Not saved. " + m.errText(err, "")
 					return nil
 				}
 				p.loading, p.action = true, 0
@@ -230,7 +230,7 @@ func (m model) renderMCPSheet(width int) string {
 	}
 	b.WriteString("  " + st.bold.Render("MCP servers") + "\n")
 	switch {
-	case p.loading && len(m.mcpStatus) == 0:
+	case p.loading:
 		b.WriteString("  " + st.dim.Render("Checking servers…") + "\n")
 	case p.err != "":
 		b.WriteString(errorRows(st, p.err, width))
@@ -272,7 +272,11 @@ func (m model) renderMCPSheet(width int) string {
 		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
-	b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · enter to view · esc to close") + "\n")
+	hint := "↑/↓ to navigate · enter to view · esc to close"
+	if p.err != "" {
+		hint = retryHint
+	}
+	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
 }
 

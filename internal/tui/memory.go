@@ -28,6 +28,7 @@ type memorySheet struct {
 	selected      int // 1-based file row, followed by the optional folder action
 	toggleFocused bool
 	problem       string
+	unread        bool // problem is why a file or setting could not be read
 }
 
 func (m *model) openMemory() {
@@ -40,7 +41,7 @@ func (m *model) openMemory() {
 	base, _ := filepath.EvalSymlinks(dir)
 	p := &memorySheet{notes: notes, selected: 1, about: map[int]string{}}
 	if err != nil {
-		p.problem = err.Error()
+		p.problem, p.unread = m.errText(err, ""), true
 	}
 	loaded, loadErr := runtime.ProjectInstructions(context.Background(), dir, m.ruleSources())
 	if loadErr != nil && p.problem == "" {
@@ -64,7 +65,7 @@ func (m *model) openMemory() {
 	}
 	index, err := config.InstructionIndex(context.Background(), dir, m.indexer)
 	if err != nil && p.problem == "" {
-		p.problem = err.Error()
+		p.problem, p.unread = m.errText(err, ""), true
 	}
 	p.indexed, p.shown = index.Entries, index.Shown(memory.MaxIndexBytes)
 	for _, e := range p.indexed {
@@ -112,7 +113,7 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 		if p.toggleFocused {
 			enabled := p.notes == nil
 			if err := config.SetProjectAutoMemory(projectDir(m.opts), enabled); err != nil {
-				p.problem = err.Error()
+				p.problem = "Not saved. " + m.errText(err, "")
 				return nil
 			}
 			m.openMemory()
@@ -149,7 +150,7 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		cmd, err := editMemoryFile(f, p.notes)
 		if err != nil {
-			p.problem = err.Error()
+			p.problem = m.errText(err, "")
 			return nil
 		}
 		return cmd
@@ -177,7 +178,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 	}
 	executable, err := exec.LookPath(editor[0])
 	if err != nil {
-		return nil, fmt.Errorf("open memory editor: %w", err)
+		return nil, fmt.Errorf("the editor %s was not found: set EDITOR to one that is installed, then start onlybash again", editor[0])
 	}
 	path := file.Path()
 	if notes == nil || file != notes.File() {
@@ -278,11 +279,14 @@ func (m model) renderMemorySheet(width int) string {
 		b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
 	}
 	if p.problem != "" {
-		b.WriteString("  " + st.yellow.Render(truncate(stripANSI(p.problem), max(1, width-2))) + "\n")
+		b.WriteString("\n" + errorRows(st, p.problem, width))
 	}
 	hint := "↑/↓ choose file · enter open · tab auto-memory · esc close"
 	if p.toggleFocused {
 		hint = "space toggle · tab files · esc close"
+	}
+	if p.unread {
+		hint = retryHint
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()

@@ -69,7 +69,7 @@ func TestFlowPermissionFailureIsVisible(t *testing.T) {
 		t.Fatalf("%v", msg.err)
 	}
 	m = update(t, m, m.pushPermission()())
-	if !strings.Contains(m.View(), "could not change permission mode") {
+	if !strings.Contains(m.View(), "Could not change the permission mode.") {
 		t.Fatal(m.View())
 	}
 }

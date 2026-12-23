@@ -121,7 +121,7 @@ func (m *model) permissionPushed(msg permissionPushedMsg) tea.Cmd {
 		m.permOut = append([]permissionPush(nil), m.permOut[1:]...)
 	}
 	if msg.err != nil {
-		m.history = append(m.history, m.errorLine("could not change permission mode: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("Could not change the permission mode. "+m.errText(msg.err, "")))
 	}
 	if msg.err == nil {
 		m.permWas = sent.mode
