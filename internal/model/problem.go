@@ -10,9 +10,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Problem is a provider's refusal, or a connection that failed, in words for
@@ -108,7 +109,7 @@ func firstNonEmpty(v ...string) string {
 	return ""
 }
 
-var titleTag = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+var titleTag = lazyregexp.New(`(?is)<title[^>]*>(.*?)</title>`)
 
 // pageTitle is a web page's title: a proxy's or a gateway's error page.
 func pageTitle(body string) string {

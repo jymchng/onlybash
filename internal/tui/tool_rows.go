@@ -13,7 +13,6 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -78,7 +77,7 @@ func TurnSummary(acts []toolAct) string {
 // listingWords start a command that only lists files.
 var listingWords = map[string]bool{"ls": true, "find": true, "tree": true, "fd": true}
 
-var stepRE = regexp.MustCompile(`&&|;|\|\|`)
+var stepRE = lazyregexp.New(`&&|;|\|\|`)
 
 // isListing reports whether a shell command lists directories: its first
 // real step (after pwd / cd) is ls, find, tree or fd.
