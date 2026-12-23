@@ -35,6 +35,10 @@ type Executor struct {
 	// events batches event persistence (PRD-030); one writer per server.
 	events *eventWriter
 
+	// stateMu guards the State of the tasks that run: only the run changes
+	// it, but what works beside it reports events with it.
+	stateMu sync.Mutex
+
 	mu       sync.Mutex
 	inflight map[string]context.CancelFunc
 	// children are the subagents' runs, apart from inflight, which counts
@@ -44,16 +48,6 @@ type Executor struct {
 	// checked holds the sessions already searched for tool calls a crash
 	// interrupted (PRD-062).
 	checked map[string]bool
-
-	// stateMu guards the State of the tasks that run: only the run changes
-	// it, but what works beside it reports events with it.
-	stateMu sync.Mutex
-}
-
-func (e *Executor) setState(task *core.Task, state core.TaskState) {
-	e.stateMu.Lock()
-	defer e.stateMu.Unlock()
-	task.State = state
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -536,6 +530,12 @@ func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	e.recordEvent(ctx, task, nil, core.Event{
 		Type: "task.failed", Data: map[string]any{"error": cause.Error()},
 	})
+}
+
+func (e *Executor) setState(task *core.Task, state core.TaskState) {
+	e.stateMu.Lock()
+	defer e.stateMu.Unlock()
+	task.State = state
 }
 
 func (e *Executor) transition(ctx context.Context, task *core.Task, next core.TaskState) error {
