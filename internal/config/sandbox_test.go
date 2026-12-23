@@ -72,8 +72,13 @@ func TestSandboxInvalidStopsRuns(t *testing.T) {
 			t.Errorf("%s: accepted as %+v", name, s)
 		}
 	}
-	// A broken file that names no sandbox keeps today's behaviour.
+	// A file cut short may have named a sandbox; a whole one that does not
+	// asks for none, whatever else is wrong in it.
 	sandboxFiles(t, `{"model":`, "", "")
+	if s, err := SandboxSetting(); err == nil {
+		t.Errorf("a file cut short: accepted as %+v", s)
+	}
+	sandboxFiles(t, `{"model":3}`, "", "")
 	if s, err := SandboxSetting(); s != nil || err != nil {
 		t.Errorf("%+v %v", s, err)
 	}
@@ -168,6 +173,7 @@ func TestSandboxEscalationSettings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	trustFolder(t, project)
 	if got := TaskPermissions(project, nil).Allow; len(got) != 1 || got[0] != "Bash(ls)" {
 		t.Errorf("a project file's rules: %q", got)
 	}

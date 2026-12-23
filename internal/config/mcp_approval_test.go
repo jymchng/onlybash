@@ -145,6 +145,7 @@ func TestMCPApprovalByNameIsPinned(t *testing.T) {
 	r := newApprovalRepo(t)
 	r.db(`{"command":"one"}`)
 	r.write(".onlybash/settings.local.json", `{"enabledMcpjsonServers":["db"]}`)
+	trustFolder(t, r.dir)
 	r.want(true, "approved by an older version")
 	r.db(`{"command":"two"}`)
 	r.want(false, "changed later")
