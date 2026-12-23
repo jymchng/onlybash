@@ -492,6 +492,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
+		if m.questionReady() {
+			// Pasted text is no row of a question, whatever it holds.
+			typed := m
+			cmd := typed.questionKey(k)
+			return m.finishUpdate(typed, cmd, -1)
+		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
 		if containsNewline(string(runes)) {
@@ -550,6 +556,7 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 			updated.scroll = max(1, min(updated.scroll+grew, updated.maxScroll()))
 		}
 	}
+	updated.settleQuestion()
 	updated.reclaimPosted()
 	if updated.canDrainQueue() {
 		queuedCmd := updated.dispatchQueued()
@@ -631,8 +638,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.autocompact != nil {
 			return m, m.handleAutocompactKey(msg)
 		}
-		if m.question != nil {
-			return m, m.handleQuestionKey(msg)
+		if m.question != nil && !m.questionWaits() {
+			return m, m.questionKey(msg)
 		}
 		if m.memoryPanel != nil {
 			return m, m.handleMemoryKey(msg)
@@ -720,6 +727,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.String() {
 		case "ctrl+c":
+			if m.questionWaits() {
+				m.clearDraft() // the turn goes on: the question can be answered now
+				return m, nil
+			}
 			if m.shellRunning {
 				m.interruptShell()
 				return m, nil
@@ -857,6 +868,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// returns to main. On main, esc interrupts the running turn.
 			if e := m.viewedEntry(); e != nil {
 				if e.live() && e.TaskID != "" {
+					m.dropQuestion(e.activeTask())
 					return m, m.stopAgent(*e)
 				}
 				if m.opts.AgentHub {
@@ -1770,7 +1782,7 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
 func (m model) burstIsText(runes []rune) bool {
-	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil ||
+	if m.overlay != nil || m.picker != nil || m.autocompact != nil || m.question != nil && !m.questionWaits() ||
 		m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.bg != nil || m.info != nil ||
 		m.mcpPanel != nil || m.hooksPanel != nil || m.permPanel != nil || m.rewindPanel != nil {
 		return false
@@ -1886,6 +1898,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.cancel = nil
 	m.clearReconnect()
 	taskID, c := m.taskID, m.opts.Client
+	m.dropQuestion(taskID)
 	m.running = false
 	m.interrupts++
 	m.pauseGoal()
@@ -2410,7 +2423,7 @@ func (m model) layout() (string, []footerSpan) {
 	} else if m.autocompact != nil {
 		// So does the /autocompact slider.
 		bottom.WriteString(m.renderAutocompactSheet(width))
-	} else if m.question != nil {
+	} else if m.question != nil && !m.questionWaits() {
 		// And the agent's questions.
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else if m.memoryPanel != nil {
@@ -2439,6 +2452,12 @@ func (m model) layout() (string, []footerSpan) {
 		// And the /rewind preview.
 		bottom.WriteString(m.renderRewindSheet(width))
 	} else {
+		sheet := ""
+		if m.question != nil {
+			// The person is writing: the prompt line stays, below it.
+			sheet = m.renderQuestionSheet(width)
+			bottom.WriteString(sheet)
+		}
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string
 		if m.find != nil && m.find.active {
@@ -2514,6 +2533,7 @@ func (m model) layout() (string, []footerSpan) {
 				// any notes above the prompt, the live spinner/tip, the agent
 				// panel, and at least one transcript line.
 				overhead := 2 + 1 + 1 // rules + footer + body
+				overhead += strings.Count(sheet, "\n")
 				if m.statusText != "" {
 					overhead++
 				}
