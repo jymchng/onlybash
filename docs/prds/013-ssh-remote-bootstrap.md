@@ -88,8 +88,8 @@ them. A host configured with `url` (011) is unaffected.
   never logged, written locally, put in a transcript or a tool result.
 * **ControlMaster sockets** live in a 0700 directory.
 * **Platform:** Unix sockets for forwarding need OpenSSH ≥ 6.7 on the
-  client; Windows clients fall back to a loopback TCP port with a random
-  token check.
+  client. Windows' ssh lacks them and ControlMaster, so SSH hosts are
+  refused there with that reason; a host with a `url` works.
 
 ## Tests
 

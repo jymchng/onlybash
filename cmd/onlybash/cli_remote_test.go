@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/remote"
 )
 
 func TestRemoteAddTestLogin(t *testing.T) {
@@ -137,5 +138,36 @@ func TestRemoteAddSSH(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "remote login") {
 		t.Fatalf("ssh host told to log in: %q", out.String())
+	}
+}
+
+// On Windows an SSH host is saved with a warning, and testing it says why it
+// cannot work; elsewhere there is no warning.
+func TestRemoteSSHOnWindows(t *testing.T) {
+	old := remoteGOOS
+	t.Cleanup(func() { remoteGOOS = old })
+	t.Cleanup(remote.SetSSHCommand(filepath.Join(t.TempDir(), "no-such-ssh")))
+	for _, goos := range []string{"windows", "linux", "darwin"} {
+		remoteGOOS = goos
+		home := t.TempDir()
+		t.Setenv("ONLYBASH_HOME", home)
+		t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "none.json"))
+		var out, errb strings.Builder
+		if code := runRemote([]string{"add", "lab", "--ssh", "me@lab"}, &out, &errb); code != exitOK {
+			t.Fatalf("%s add: %d %q", goos, code, errb.String())
+		}
+		if raw, _ := os.ReadFile(filepath.Join(home, "settings.json")); !strings.Contains(string(raw), `"ssh": "me@lab"`) {
+			t.Fatalf("%s not saved: %s", goos, raw)
+		}
+		warned := strings.Contains(errb.String(), "warning: "+remote.ErrSSHOnWindows.Error())
+		if warned != (goos == "windows") || (!warned && errb.String() != "") {
+			t.Fatalf("%s warning: %q", goos, errb.String())
+		}
+		out.Reset()
+		code := runRemote([]string{"test", "lab"}, &out, &errb)
+		refused := strings.Contains(out.String(), remote.ErrSSHOnWindows.Error())
+		if code != exitError || refused != (goos == "windows") || refused == strings.Contains(out.String(), "no-such-ssh") {
+			t.Fatalf("%s test: %d %q", goos, code, out.String())
+		}
 	}
 }
