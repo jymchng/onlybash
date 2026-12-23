@@ -522,6 +522,13 @@ type CompactResult struct {
 	CostUSD *float64 `json:"cost_usd,omitempty"`
 }
 
+// CompactUsage is what a failed compaction used (APIError.Usage).
+type CompactUsage struct {
+	Tokens int64 `json:"tokens"`
+	// CostUSD is nil when the model has no known price.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+}
+
 // CompactSession summarises a session's transcript in place, so the next
 // turn starts from the summary. instructions, if any, steer the summary.
 func (c *Client) CompactSession(ctx context.Context, sessionID, instructions string) (*CompactResult, error) {
