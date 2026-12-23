@@ -21,13 +21,17 @@ package tui
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type skillsSheet struct {
@@ -156,6 +160,28 @@ func modeLabel(mode string) string {
 	return ""
 }
 
+// skillOrigin is the file a skill comes from, as short as it can be said.
+func skillOrigin(k *skills.Skill, project string) string {
+	if k.Plugin != "" {
+		return "plugin " + k.Plugin
+	}
+	file := k.File
+	if file == "" {
+		file = filepath.Join(k.Dir, skills.FileName)
+	}
+	if home, err := os.UserHomeDir(); err == nil && k.Scope == skills.ScopeUser {
+		if rel, err := filepath.Rel(home, file); err == nil && filepath.IsLocal(rel) {
+			return filepath.Join("~", rel)
+		}
+	}
+	if k.Scope == skills.ScopeProject {
+		if rel, err := filepath.Rel(project, file); err == nil {
+			return rel
+		}
+	}
+	return file
+}
+
 func (m model) renderSkillsSheet(width int) string {
 	s, st := m.skillsPanel, m.styles
 	vis := s.visible()
@@ -183,7 +209,7 @@ func (m model) renderSkillsSheet(width int) string {
 		b.WriteString("  " + st.dim.Render("⌕ Search skills…") + "\n\n")
 	}
 	if len(s.all) == 0 {
-		b.WriteString("  " + st.dim.Render("No skills. Add a SKILL.md under ~/.onlybash/skills/<name>/ or ./.claude/skills/<name>/") + "\n")
+		b.WriteString("  " + st.dim.Render("No skills. Add .claude/commands/<name>.md or .claude/skills/<name>/SKILL.md") + "\n")
 	}
 	nameW := 0
 	for _, k := range s.all {
@@ -215,8 +241,13 @@ func (m model) renderSkillsSheet(width int) string {
 		meta = append(meta, string(k.Scope), skills.TokensLabel(k.Tokens()))
 		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
+	if s.cursor < len(vis) {
+		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(m.opts)), max(10, width-4))) + "\n")
+	}
 	for _, p := range s.problems {
-		b.WriteString("  " + st.yellow.Render(truncate("⚠ "+p, max(10, width-4))) + "\n")
+		for _, l := range strings.Split(ansi.Wrap("⚠ "+termtext.Printable(p), max(10, width-4), "/"), "\n") { // names the file: whole
+			b.WriteString("  " + st.yellow.Render(l) + "\n")
+		}
 	}
 	hint := "↑/↓ to navigate · space to change · / to search · t to sort · esc to close"
 	if s.searching {

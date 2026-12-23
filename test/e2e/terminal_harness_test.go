@@ -98,6 +98,7 @@ type walk struct {
 type terminal struct {
 	*walk
 	name string
+	sent []string // what was typed and pressed, for the log of a failure
 }
 
 func newWalk(t *testing.T) *walk {
@@ -243,6 +244,7 @@ func (p *terminal) unbroken() string {
 // keys presses keys by their tmux names, such as "Enter", "PageUp" or "BTab".
 func (p *terminal) keys(names ...string) {
 	p.t.Helper()
+	p.sent = append(p.sent, names...)
 	p.mustTmux(append([]string{"send-keys", "-t", p.name}, names...)...)
 }
 
@@ -250,6 +252,7 @@ func (p *terminal) keys(names ...string) {
 // right behind it would count as part of a paste.
 func (p *terminal) typed(text string) {
 	p.t.Helper()
+	p.sent = append(p.sent, strconv.Quote(text))
 	p.mustTmux("send-keys", "-t", p.name, "-l", "--", text)
 	p.wait("❯ " + text)
 }
@@ -304,7 +307,8 @@ func (p *terminal) fail(problem, screen string) {
 	if len(log) > 2000 {
 		log = log[len(log)-2000:]
 	}
-	p.t.Fatalf("%s\n──── the screen, %s ────\n%s\n──── end of the daemon's log ────\n%s", problem, size, screen, log)
+	p.t.Fatalf("%s\n──── keys sent ────\n%s\n──── the last screen, %s ────\n%s\n──── end of the daemon's log ────\n%s",
+		problem, strings.Join(p.sent, " "), size, screen, log)
 }
 
 // settled returns the screen once it stopped changing.
@@ -327,6 +331,7 @@ func (p *terminal) settled() string {
 // new size, its end is cut off.
 func (p *terminal) resize(width int, texts ...string) {
 	p.t.Helper()
+	p.sent = append(p.sent, fmt.Sprintf("[%d columns]", width))
 	p.mustTmux("resize-window", "-t", p.name, "-x", strconv.Itoa(width), "-y", "30")
 	p.wait(texts...)
 }

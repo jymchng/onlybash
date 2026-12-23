@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"sort"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 // PRD-007: store benchmarks and budgets (workloads of evidence/158).
@@ -114,8 +114,8 @@ func BenchmarkMemorySave(b *testing.B) {
 
 // TestPerformanceBudgetStore guards PRD-003: a windowed ListEvents over
 // 100k events uses the task index (was a ~25 ms scan) and an autosave after
-// one event does not re-encode 10k events. It counts allocations and compares
-// with work timed beside it: how fast the machine is does not matter.
+// one event does not re-encode 10k events. It counts allocations and the
+// events looked at: how fast the machine is does not matter.
 func TestPerformanceBudgetStore(t *testing.T) {
 	if testing.Short() {
 		t.Skip("performance budget")
@@ -133,7 +133,23 @@ func TestPerformanceBudgetStore(t *testing.T) {
 	if got, least := testing.AllocsPerRun(200, list), testing.AllocsPerRun(200, copies); got > 3*least {
 		t.Errorf("ListEvents(100k, window 10): %.0f allocs/op, budget 3 times the %.0f of copying the window", got, least)
 	}
-	steadytest.Ratio(t, "ListEvents(100k, window 10) against copying the window", 3, list, copies)
+	// Looking at every event allocates nothing. So all are taken away but the
+	// window and the few a binary search asks for: a scan meets a nil event.
+	all := m.eventsByTask["tsk_bench"]
+	kept := make([]*core.Event, len(all))
+	copy(kept[len(all)-10:], window)
+	sort.Search(len(all), func(i int) bool { kept[i] = all[i]; return all[i].Seq > 100_000-10 })
+	m.eventsByTask["tsk_bench"] = kept
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("ListEvents(100k, window 10) looks at events outside the window: %v", r)
+			}
+		}()
+		if got, err := m.ListEvents(ctx, "tsk_bench", 100_000-10, 0); err != nil || len(got) != 10 {
+			t.Errorf("ListEvents(100k, window 10): %d events, %v", len(got), err)
+		}
+	}()
 
 	f, err := OpenMemoryFile(filepath.Join(t.TempDir(), "store.json"))
 	if err != nil {

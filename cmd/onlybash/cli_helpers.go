@@ -188,6 +188,7 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 		return nil, err
 	}
 	c = upgradeDaemon(ctx, mgr, c, lock, os.Stderr)
+	warnNetwork(ctx, os.Stderr)
 	key, err := mgr.ControlKey()
 	if err != nil {
 		return c, nil
@@ -363,6 +364,10 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		Labels:    labels,
 	})
 	if err != nil {
+		var api *client.APIError
+		if errors.As(err, &api) && api.Code == "no_model" {
+			return "", errors.New(api.Message) // what to do, for the person
+		}
 		return "", fmt.Errorf("create ephemeral agent: %w", err)
 	}
 	// Concurrent launches may each have created one: every launch reuses the

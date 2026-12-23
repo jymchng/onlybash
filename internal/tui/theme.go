@@ -64,15 +64,16 @@ func themedStyles() *styles {
 
 // buildThemedStyles constructs a theme's style set.
 func buildThemedStyles(p palette) *styles {
-	fg := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
+	color := func(c string) lipgloss.Style { return lipgloss.NewStyle().Foreground(lipgloss.Color(c)) }
+	fg := func(c string) style { return styleOf(color(c)) }
 	return &styles{
-		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: lipgloss.NewStyle(),
+		goal: fg(p.goal), accent: fg(p.accent), dim: fg(p.dim), body: styleOf(lipgloss.NewStyle()),
 		cyan: fg(p.cyan), green: fg(p.green), yellow: fg(p.yellow), red: fg(p.red),
-		bold:      lipgloss.NewStyle().Bold(true),
-		user:      lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
-		userFg:    fg(p.accent).Background(lipgloss.Color(p.userBg)),
-		find:      lipgloss.NewStyle().Background(lipgloss.Color(p.accent)).Foreground(lipgloss.Color("0")),
-		findOther: lipgloss.NewStyle().Background(lipgloss.Color(p.userBg)),
+		bold:      styleOf(lipgloss.NewStyle().Bold(true)),
+		user:      styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.userBg))),
+		userFg:    styleOf(color(p.accent).Background(lipgloss.Color(p.userBg))),
+		find:      styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.accent)).Foreground(lipgloss.Color("0"))),
+		findOther: styleOf(lipgloss.NewStyle().Background(lipgloss.Color(p.userBg))),
 	}
 }
 

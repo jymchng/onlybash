@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -39,48 +40,86 @@ import (
 // rules granted in it. The server keeps one for all runs, so a mode the
 // user changes mid-run applies at the next tool call.
 type Modes struct {
+	// Load reads the stored mode of a session this process has no mode of
+	// yet; empty when it has none. While it fails the mode is manual. Save
+	// stores a mode that changed. Both are set before the first use, or not
+	// at all.
+	Load func(sessionID string) (core.PermissionMode, error)
+	Save func(sessionID string, m core.PermissionMode) error
+
+	saving   sync.Mutex // one Save at a time, so the last mode is the stored one
 	mu       sync.Mutex
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
 	override map[string]bool
+	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
+	held     map[string]bool       // questions whose time limit was lifted
+	unsaved  map[string]bool       // Save failed: the next Set tries again
 }
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}, unsaved: map[string]bool{}}
 }
 
-// Get returns a session's mode, if one was set.
+// Get returns a session's mode, if one was set, by this process or before.
 func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 	if r == nil {
 		return "", false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	m, ok := r.modes[sessionID]
-	return m, ok
+	r.mu.Unlock()
+	if !ok && r.Load != nil && sessionID != "" {
+		stored, err := r.Load(sessionID)
+		if err != nil {
+			slog.Warn("read the permission mode; asking as in manual", "session_id", sessionID, "err", err)
+			return core.PermManual, true
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if m, ok = r.modes[sessionID]; !ok {
+			// "" is remembered too: only Set changes it from here on.
+			m = stored
+			r.modes[sessionID] = m
+		}
+	}
+	return m, m != ""
 }
 
-// Set records a session's mode.
-func (r *Modes) Set(sessionID string, m core.PermissionMode) {
+// Set records a session's mode. An error means that it applies now but could
+// not be stored.
+func (r *Modes) Set(sessionID string, m core.PermissionMode) error {
+	return r.set(sessionID, m, false)
+}
+
+func (r *Modes) set(sessionID string, m core.PermissionMode, override bool) error {
 	if r == nil || sessionID == "" {
-		return
+		return nil
 	}
+	r.saving.Lock()
+	defer r.saving.Unlock()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	same := r.modes[sessionID] == m && !r.unsaved[sessionID]
 	r.modes[sessionID] = m
+	if override {
+		r.override[sessionID] = true
+	}
+	r.mu.Unlock()
+	if r.Save == nil || same {
+		return nil
+	}
+	err := r.Save(sessionID, m)
+	r.mu.Lock()
+	r.unsaved[sessionID] = err != nil
+	r.mu.Unlock()
+	return err
 }
 
 // SetDuringWorkflow records a mode the person chose while a workflow was
 // active. It overrides the phase's permission-mode ceiling.
-func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) {
-	if r == nil || sessionID == "" {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.modes[sessionID] = m
-	r.override[sessionID] = true
+func (r *Modes) SetDuringWorkflow(sessionID string, m core.PermissionMode) error {
+	return r.set(sessionID, m, true)
 }
 
 // OverridesCeiling reports whether the session's mode was chosen during an
@@ -177,7 +216,9 @@ func effectiveMode(cfg *Config) core.PermissionMode {
 // setPermissionMode changes the session's mode and tells clients.
 func (e *EngineImpl) setPermissionMode(cfg *Config, m core.PermissionMode) {
 	if cfg.Session != nil {
-		cfg.Modes.Set(cfg.Session.ID, m)
+		if err := cfg.Modes.Set(cfg.Session.ID, m); err != nil {
+			slog.Warn("store the permission mode", "session_id", cfg.Session.ID, "err", err)
+		}
 	}
 	cfg.Execution.PermissionMode = m
 	e.emit(cfg, "permission.mode", map[string]any{"mode": string(m)})
@@ -196,6 +237,7 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 	if r != nil {
 		r.refused = true
 	}
+	e.endRefusedTurn(cfg, r)
 	return r
 }
 
@@ -227,7 +269,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 			r := errorResult("Plan mode is on: files cannot be changed yet. Finish researching, then present your plan with exit_plan_mode; the user decides whether you go ahead.")
 			return &r
 		case permExec:
-			if readOnlyCommand(detail) {
+			if readOnlyCommand(detail, cfg.Workspace) {
 				return nil
 			}
 			r := errorResult("Plan mode is on: only read-only commands run (this one may change something). Finish researching, then present your plan with exit_plan_mode.")
@@ -238,18 +280,18 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermAcceptEdits:
 		switch {
-		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail)):
+		case touchesApprovals(detail) && !(class == permExec && readOnlyCommand(detail, cfg.Workspace)):
 			// what the person approved is theirs to change
 		case class == permEdit:
 			return nil
 		case class == permExec:
-			if readOnlyCommand(detail) || simpleFileCommand(detail) {
+			if readOnlyCommand(detail, cfg.Workspace) || simpleFileCommand(detail, cfg.Workspace) {
 				return nil
 			}
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
 	case core.PermManual, core.PermDontAsk:
-		if class == permExec && readOnlyCommand(detail) {
+		if class == permExec && readOnlyCommand(detail, cfg.Workspace) {
 			return nil
 		}
 		return e.ask(ctx, cfg, class, tool, detail, false)
@@ -266,9 +308,9 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		return nil
 	}
 	if sensitive && policy != core.ApprovalNever {
-		r := errorResult("Auto mode blocked this action because it could be destructive or reach outside the project: %s. Do not try to get the same effect another way. If it is needed, tell the user what you want to run and why; they can run it themselves or switch modes (shift+tab).", detail)
-		return &r
+		return e.autoBlocked(ctx, cfg, class, tool, detail)
 	}
+	cfg.Modes.autoRan(cfg, class, detail)
 	return nil
 }
 
@@ -282,7 +324,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	}
 	key, scope := ruleKey(class, tool, detail)
 	if class == permExec {
-		if commandAllowedBySession(cfg.Modes, sessionID, detail) {
+		if commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace) {
 			return nil
 		}
 	} else if key != "" && cfg.Modes.allowed(sessionID, key) {
@@ -438,16 +480,17 @@ func ruleKey(class permClass, tool, detail string) (key, scope string) {
 
 // commandAllowedBySession allows a command when every part of it is
 // read-only or covered by a "don't ask again" answer.
-func commandAllowedBySession(m *Modes, sessionID, cmd string) bool {
+func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 	parts := splitCommand(cmd)
 	if len(parts) == 0 {
 		return false
 	}
+	changed := changesLookup(parts)
 	for _, s := range parts {
-		if readOnlyCommand(s.text) {
+		if !changed && readOnlyCommand(s.text, root) {
 			continue
 		}
-		if p := commandPrefix(s.text); s.subst || p == "" || !m.allowed(sessionID, "bash:"+p) {
+		if p := commandPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
 			return false
 		}
 	}
@@ -457,28 +500,18 @@ func commandAllowedBySession(m *Modes, sessionID, cmd string) bool {
 // twoWord commands are keyed by their subcommand too.
 var twoWord = map[string]bool{"git": true, "go": true, "npm": true, "pnpm": true, "yarn": true, "cargo": true, "docker": true, "kubectl": true, "make": false, "pip": true, "uv": true, "bun": true}
 
-// commandPrefix is the program (and subcommand) a command runs.
+// commandPrefix is the program (and subcommand) a command runs, with the
+// folder and the variables that make it another program than its name says.
 func commandPrefix(seg string) string {
-	f := commandWords(seg)
-	if len(f) == 0 {
+	set, f, clear := splitAssignments(seg)
+	if len(f) == 0 || !clear {
 		return ""
 	}
-	if twoWord[f[0]] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
-		return f[0] + " " + f[1]
+	set = append(set, f[0])
+	if twoWord[filepath.Base(f[0])] && len(f) > 1 && !strings.HasPrefix(f[1], "-") {
+		set = append(set, f[1])
 	}
-	return f[0]
-}
-
-// commandWords splits a segment into words, skipping VAR=value prefixes.
-func commandWords(seg string) []string {
-	f := strings.Fields(seg)
-	for len(f) > 0 && strings.Contains(f[0], "=") && !strings.HasPrefix(f[0], "-") {
-		f = f[1:]
-	}
-	if len(f) > 0 {
-		f[0] = filepath.Base(f[0])
-	}
-	return f
+	return strings.Join(set, " ")
 }
 
 func firstSegment(cmd string) string {
@@ -494,7 +527,7 @@ func commandSegments(cmd string) []string {
 	var out []string
 	start := 0
 	add := func(end int) {
-		if s := strings.TrimSpace(cmd[start:end]); s != "" {
+		if s := strings.Trim(cmd[start:end], blanks); s != "" {
 			out = append(out, s)
 		}
 		start = end + 1
@@ -521,32 +554,24 @@ var readOnlyPrograms = map[string]bool{
 	"uptime": true, "hostname": true, "awk": true, "sed": true, "find": true, "fd": true, "git": true, "go": true,
 }
 
-var readOnlyGit = map[string]bool{
-	"status": true, "log": true, "diff": true, "show": true, "rev-parse": true, "ls-files": true, "blame": true,
-	"grep": true, "describe": true, "shortlog": true, "reflog": true, "ls-tree": true, "cat-file": true,
-	"remote": true, "branch": true, "tag": true, "config": true, "worktree": true,
-}
-
-var readOnlyGo = map[string]bool{"doc": true, "list": true, "version": true, "env": true, "vet": true}
-
 // readOnlyCommand reports whether a command only reads: every part runs a
-// known read-only program, nothing is redirected into a file, and no
-// part uses a writing flag (sed -i, find -delete, git branch -D …).
-func readOnlyCommand(cmd string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) == 0 {
+// known read-only program from outside the project (root), nothing is
+// redirected into a file, and no argument makes it do more (command_options.go).
+func readOnlyCommand(cmd, root string) bool {
+	parts := splitCommand(cmd) // ; and | in quotes are text
+	if len(parts) == 0 || changesVariable(cmd) {
 		return false
 	}
-	for _, s := range segs {
-		if !readOnlySegment(s) {
+	for _, p := range parts {
+		if p.subst || !readOnlySegment(joinLines(p.text), root) {
 			return false
 		}
 	}
 	return true
 }
 
-func readOnlySegment(seg string) bool {
-	if strings.ContainsAny(seg, "`") || strings.Contains(seg, "$(") {
+func readOnlySegment(seg, root string) bool {
+	if hasSubstitution(seg) || changesVariable(seg) {
 		return false
 	}
 	if redirectsToFile(seg) {
@@ -555,44 +580,13 @@ func readOnlySegment(seg string) bool {
 	if t, ok := strings.CutPrefix(strings.TrimSpace(seg), ">"); ok && strings.TrimSpace(t) == "/dev/null" {
 		return true // what is left of "cmd &>/dev/null"
 	}
-	f := commandWords(seg)
-	if len(f) == 0 || !readOnlyPrograms[f[0]] {
+	f := programWords(seg, root)
+	if len(f) == 0 || !readOnlyPrograms[f[0]] || setsByName(f) {
 		return false
 	}
-	args := strings.Join(f[1:], " ")
-	switch f[0] {
-	case "sed":
-		return !strings.Contains(" "+args, " -i") && !strings.Contains(args, "--in-place")
-	case "find", "fd":
-		for _, bad := range []string{"-delete", "-exec", "-execdir", "-ok", "-fprint", "-fls", "-x ", "--exec"} {
-			if strings.Contains(args+" ", bad) {
-				return false
-			}
-		}
-	case "awk":
-		return !strings.Contains(args, "system(") && !strings.Contains(args, "print >") && !strings.Contains(args, "printf >")
-	case "env":
-		return len(f) == 1 // env CMD runs CMD
-	case "git":
-		if len(f) < 2 || !readOnlyGit[f[1]] {
-			return false
-		}
-		switch f[1] {
-		case "branch", "tag", "remote", "worktree":
-			for _, a := range f[2:] { // listing only
-				switch a {
-				case "-v", "-vv", "-a", "-r", "--list", "-l", "--show-current", "list", "--all":
-				default:
-					return false
-				}
-			}
-		case "config":
-			return strings.Contains(args, "--get") || strings.Contains(args, "--list") || args == "-l"
-		}
-	case "go":
-		return len(f) > 1 && readOnlyGo[f[1]]
-	}
-	return true
+	args, ok := readArguments(seg)
+	before := len(shellFields(seg)) - len(f) // variables
+	return ok && len(args) > before && readOnlyArguments(f[0], args[before+1:])
 }
 
 // redirectsToFile reports a > or >> into anything but /dev/null or a
@@ -615,16 +609,16 @@ func redirectsToFile(seg string) bool {
 
 // simpleFileCommand is what accept-edits mode also runs without asking,
 // as Claude Code does: creating, copying and moving files.
-func simpleFileCommand(cmd string) bool {
+func simpleFileCommand(cmd, root string) bool {
 	segs := commandSegments(cmd)
 	if len(segs) == 0 {
 		return false
 	}
 	for _, s := range segs {
-		if readOnlySegment(s) {
+		if readOnlySegment(s, root) {
 			continue
 		}
-		f := commandWords(s)
+		f := programWords(s, root)
 		if len(f) == 0 || redirectsToFile(s) {
 			return false
 		}
@@ -639,8 +633,8 @@ func simpleFileCommand(cmd string) bool {
 
 // permitRead applies deny and ask rules to file reads (Read(…) rules);
 // reads are otherwise free in every mode.
-func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *toolResult {
-	d, rule := cfg.Rules.decide("read", path, cfg.Workspace)
+func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path string) *toolResult {
+	d, rule := cfg.Rules.decide(tool, path, cfg.Workspace)
 	switch hookedRule(ctx, d) {
 	case ruleDeny:
 		r := errorResult("Reading %s has been denied by the rule %q in %s.", path, rule, cfg.Rules.source(rule))
@@ -648,7 +642,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 		return &r
 	case ruleAsk:
 		if effectiveMode(cfg) != core.PermBypass {
-			r := e.ask(ctx, cfg, permExternal, "read", path, true)
+			r := e.ask(ctx, cfg, permExternal, tool, path, true)
 			if r != nil {
 				r.refused = true
 			}
@@ -661,7 +655,7 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, path string) *
 // promptToolName is the MCP tool that answers permission prompts
 // (--permission-prompt-tool), or "".
 func promptToolName(cfg *Config) string {
-	if cfg.Task == nil {
+	if cfg.Task == nil || cfg.NoPrompts {
 		return ""
 	}
 	return strings.TrimSpace(cfg.Task.Metadata["permission_prompt_tool"])
@@ -724,7 +718,7 @@ func claudeToolName(tool string) string {
 		return "Edit"
 	case "write":
 		return "Write"
-	case "read":
+	case "read", viewImageName:
 		return "Read"
 	case "web_fetch":
 		return "WebFetch"

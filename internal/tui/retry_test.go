@@ -34,4 +34,8 @@ func TestRetryCountdownLine(t *testing.T) {
 	if got := m.retryLine(now); !strings.HasPrefix(got, "Provider overloaded") {
 		t.Fatalf("529 %q", got)
 	}
+	m.retry = &retryWait{attempt: 1, max: 10, reason: "The address of x cannot be found (no such host)"}
+	if got := m.retryLine(now); got != "Connection failed · retrying now (2/10) · The address of x cannot be found (no such host)" {
+		t.Fatalf("no connection %q", got)
+	}
 }

@@ -5,8 +5,13 @@ name: CI
 on:
   push:
     branches: [main]
+  # Nothing below reads these three folders (the test jobs delete them first),
+  # except Go files in them. A pull request to dev with nothing else gets its
+  # Verify from documents.yml: change both lists together. One to main always
+  # changes CHANGELOG.md; without that it would get no Verify at all.
   pull_request:
     branches: [dev, main]
+    paths: ['**', '!evidence/**', '!research/**', '!docs/prds/**', '**.go']
 
 # A new push to a pull request ends the run of the one before it.
 concurrency:
@@ -16,6 +21,10 @@ concurrency:
 permissions:
   contents: read
 
+# setup-go names a cache after the files in cache-dependency-path and never
+# writes it again. With go.sum alone the five Linux jobs shared the cache of
+# whichever ended first, so what -race and the release targets need was built
+# anew in every run. The second file only gives a job a cache of its own.
 jobs:
   # The parts of Verify run at the same time; the verify job below reports for
   # them. A new part must be added to its `needs`.
@@ -24,13 +33,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            scripts/model-gate.sh
 
       - name: gofmt
         run: |
@@ -53,6 +62,13 @@ jobs:
       - name: benchmark smoke (PRD-007; never fails on timing, budgets are in the unit tests)
         run: go test -run '^$' -bench 'Benchmark(View1000|ListEvents|TranscriptSize|MemorySave|AnthropicStreamParse)$' -benchtime=1x -benchmem ./internal/tui ./internal/store ./internal/runtime ./internal/model
 
+      # Here, where the benchmarks have just built the same test program.
+      - name: /model end-to-end gate
+        run: ./scripts/model-gate.sh
+
+      - name: no test may read what the filter above leaves out
+        run: rm -r evidence research docs/prds
+
       - name: tmux, for the walk through the real program
         run: command -v tmux || { sudo apt-get update -q && sudo apt-get install -yq tmux; }
 
@@ -60,9 +76,6 @@ jobs:
         env:
           ONLYBASH_TEST_REQUIRE_TMUX: "1"
         run: go test -race -count=1 -tags e2e ./test/e2e/...
-
-      - name: build binary
-        run: make build && ./bin/onlybash version
 
   test:
     name: Test (linux, race, Postgres)
@@ -77,13 +90,16 @@ jobs:
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            go.mod
+
+      - name: no test may read what the filter above leaves out
+        run: rm -r evidence research docs/prds
 
       # The runner's AppArmor setting may forbid unprivileged user namespaces.
       # The tests below then fail instead of skipping the sandbox (PRD-060).
@@ -99,15 +115,26 @@ jobs:
         run: go test -race -count=1 ./...
 
   cross:
-    name: Cross-compile
+    name: Cross-compile and binary size
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version in the binary is made from the tags
 
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            Makefile
+
+      # Before the others: they use what it compiled for linux/amd64.
+      - name: Size budget and reproducibility
+        run: ./scripts/binary-size.sh --check
+
+      - name: build binary
+        run: make build && ./bin/onlybash version
 
       - name: cross-compile (release targets)
         run: |
@@ -181,25 +208,9 @@ jobs:
       - name: unit + integration tests
         run: go test -count=1 ./...
 
-  size:
-    name: Binary size
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-          cache: true
-
-      - name: Size budget and reproducibility
-        run: ./scripts/binary-size.sh --check
-
   release:
     name: Tag and publish
-    needs: [verify, size]
+    needs: [verify]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -251,7 +262,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-          cache: true
+          cache-dependency-path: |
+            go.sum
+            Makefile
 
       - name: Release notes from CHANGELOG.md
         id: notes
@@ -276,17 +289,3 @@ jobs:
           args: ${{ steps.notes.outputs.args }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  model-gate:
-    name: Model gate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.26.x'
-          cache: true
-
-      - name: /model end-to-end gate
-        run: ./scripts/model-gate.sh

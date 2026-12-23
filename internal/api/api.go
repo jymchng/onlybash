@@ -40,7 +40,7 @@ type Server struct {
 	// catalog serves GET /v1/models. Optional.
 	catalog func(context.Context) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
-	defaultModel func(ctx context.Context, provider string) string
+	defaultModel func(ctx context.Context, provider string) (string, error)
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// extensions serves GET /v1/skills and GET /v1/mcp. Optional.

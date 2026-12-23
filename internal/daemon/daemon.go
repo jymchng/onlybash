@@ -42,6 +42,9 @@ type Lock struct {
 	// BuildID identifies the binary itself (PRD-052): development builds
 	// all say "dev", so they are told apart by this.
 	BuildID string `json:"buildId,omitempty"`
+	// Network is its proxy and certificate variables as netenv.InUse shows
+	// them, so without passwords; nil: written by a version without it.
+	Network map[string]string `json:"network"`
 }
 
 // BuildID is a short hash of the binary at path ("" when unreadable).

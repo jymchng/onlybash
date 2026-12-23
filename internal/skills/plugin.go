@@ -1,11 +1,8 @@
 package skills
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/jymchng/onlybash/internal/frontmatter"
 )
 
 // Skills and commands from plugins. They are named "plugin:name", their
@@ -35,21 +32,10 @@ type PluginSkill struct {
 
 // FromPlugin builds the skill for a plugin's SKILL.md or command file.
 func FromPlugin(p PluginSkill) Skill {
-	meta, body, err := frontmatter.Split(p.Doc)
-	if err != nil { // no frontmatter: the whole file is the prompt
-		meta, body = map[string]string{}, p.Doc
-	}
-	s := Skill{
-		Name:           p.Plugin + ":" + p.Name,
-		Description:    meta["description"],
-		Scope:          ScopePlugin,
-		Source:         p.Plugin,
-		Plugin:         p.Plugin,
-		ArgumentHint:   meta["argument-hint"],
-		UserInvocable:  !isFalse(meta["user-invocable"]),
-		ModelInvocable: !isTrue(meta["disable-model-invocation"]),
-		source:         pluginSource{vars: strings.NewReplacer(p.Vars...)},
-	}
+	s, _, body, _ := parse(p.Doc) // no frontmatter: the whole file is the prompt
+	s.Name = p.Plugin + ":" + p.Name
+	s.Scope, s.Source, s.Plugin = ScopePlugin, p.Plugin, p.Plugin
+	s.source = pluginSource{vars: strings.NewReplacer(p.Vars...)}
 	if p.File != "" {
 		s.Dir = filepath.Dir(p.File)
 	}
@@ -60,48 +46,5 @@ func FromPlugin(p PluginSkill) Skill {
 	case p.Command:
 		s.File = p.File
 	}
-	if s.Description == "" { // as Claude Code: the first line of the prompt
-		for _, l := range strings.Split(body, "\n") {
-			if l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "#")); l != "" {
-				s.Description = l
-				break
-			}
-		}
-	}
-	if r := []rune(s.Description); len(r) > MaxDescriptionLen {
-		s.Description = string(r[:MaxDescriptionLen])
-	}
-	for _, f := range strings.FieldsFunc(meta["allowed-tools"], func(r rune) bool { return r == ',' || r == ' ' }) {
-		if f = strings.Trim(f, `"'[]`); f != "" {
-			s.AllowedTools = append(s.AllowedTools, f)
-		}
-	}
 	return s
-}
-
-func (s Skill) pluginBody() (string, error) {
-	var body string
-	if s.source.inline != nil {
-		body = *s.source.inline
-	} else {
-		path := s.File
-		if path == "" {
-			path = filepath.Join(s.Dir, FileName)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return "", err
-		}
-		body = string(data)
-		if _, b, err := frontmatter.Split(body); err == nil {
-			body = b
-		}
-	}
-	if s.source.vars != nil {
-		body = s.source.vars.Replace(body)
-	}
-	if len(body) > MaxBodyBytes {
-		body = body[:MaxBodyBytes] + "\n… (truncated)"
-	}
-	return strings.TrimSpace(body), nil
 }

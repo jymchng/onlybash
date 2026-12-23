@@ -894,3 +894,55 @@ func TestPostgresReapUsesIndexAndOneTransaction(t *testing.T) {
 		}
 	}
 }
+
+// One owner has a task until its lease lapses, and renewing the lease leaves
+// the record's version alone.
+func TestPostgresTaskLease(t *testing.T) {
+	t.Parallel()
+	p := openTestPostgres(t)
+	ctx := context.Background()
+	if err := p.CreateTask(ctx, &core.Task{ID: "tsk_l", State: core.TaskRunning, Version: 1, CreatedAt: core.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for i, step := range []struct {
+		do    func(context.Context, string, string, time.Duration) error
+		id    string
+		owner string
+		ttl   time.Duration
+		want  error
+	}{
+		{p.ClaimTask, "tsk_l", "a", time.Minute, nil},
+		{p.ClaimTask, "tsk_l", "b", time.Minute, ErrConflict},
+		{p.ClaimTask, "tsk_l", "a", time.Minute, ErrConflict},
+		{p.RenewTask, "tsk_l", "b", time.Minute, ErrConflict},
+		{p.RenewTask, "tsk_l", "a", 0, nil}, // lapses at once
+		{p.RenewTask, "tsk_l", "a", 0, nil}, // nobody took it
+		{p.ClaimTask, "tsk_l", "b", time.Minute, nil},
+		{p.RenewTask, "tsk_l", "a", time.Minute, ErrConflict},
+		{p.ClaimTask, "missing", "a", time.Minute, ErrNotFound},
+	} {
+		if err := step.do(ctx, step.id, step.owner, step.ttl); !errors.Is(err, step.want) {
+			t.Fatalf("step %d: %v, want %v", i, err, step.want)
+		}
+	}
+	// b has it. Only b's release counts, and a renewal that comes late does not
+	// take a released lease back.
+	if err := p.ReleaseTask(ctx, "tsk_l", "a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.ClaimTask(ctx, "tsk_l", "c", time.Minute); !errors.Is(err, ErrConflict) {
+		t.Fatalf("claim after another's release: %v", err)
+	}
+	if err := p.ReleaseTask(ctx, "tsk_l", "b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.RenewTask(ctx, "tsk_l", "b", time.Minute); !errors.Is(err, ErrConflict) {
+		t.Fatalf("renewal after the release: %v", err)
+	}
+	if err := p.ClaimTask(ctx, "tsk_l", "c", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.GetTask(ctx, "tsk_l"); err != nil || got.Version != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

@@ -30,10 +30,9 @@ func (m *model) planCommand(args string) tea.Cmd {
 			return nil
 		}
 	} else {
-		m.opts.Permission = core.PermPlan
 		m.sessionReply("/plan", "Turned on plan mode", false)
 	}
-	push := m.pushPermission()
+	push := m.choosePermission(core.PermPlan)
 	if args == "" || m.running {
 		return push
 	}
@@ -75,11 +74,11 @@ func (m *model) colorCommand(args string) {
 }
 
 // promptRuleStyle colours the prompt bar's rules when /color set one.
-func promptRuleStyle(o Options, st *styles) lipgloss.Style {
+func promptRuleStyle(o Options, st *styles) style {
 	if o.PromptColor == "" || o.Plain {
 		return st.dim
 	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(o.PromptColor))
+	return styleOf(lipgloss.NewStyle().Foreground(lipgloss.Color(o.PromptColor)))
 }
 
 // reloadSkillsCommand runs /reload-skills: fetch the skills again and say

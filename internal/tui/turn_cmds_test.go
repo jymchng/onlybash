@@ -132,9 +132,6 @@ func TestResumedSwitchesConversation(t *testing.T) {
 	m.width = 100
 	m.sessionID, m.answers = "ses_old", []string{"old answer"}
 	m.history = append(m.history, "old turn\n")
-	if got := resumeListText([]resumeRow{{id: "ses_b", title: "Fix the parser", when: time.Now().Add(-5 * time.Minute)}}); !strings.Contains(got, " 1. Fix the parser · 5 minutes ago · ses_b") {
-		t.Fatalf("list: %q", got)
-	}
 	next, _ := m.Update(resumedMsg{command: "/resume 1", id: "ses_b", title: "Fix the parser", entries: []map[string]any{{"role": "user", "content": "parse this"}}})
 	m = next.(model)
 	out := stripANSI(strings.Join(m.history, ""))
@@ -181,8 +178,8 @@ func TestThemeCommand(t *testing.T) {
 	if themeName() != "light-ansi" {
 		t.Fatal("unknown theme applied")
 	}
-	if p := themedStyles(); p.red.GetForeground() != lipgloss.Color("1") {
-		t.Fatalf("ansi red %v", p.red.GetForeground())
+	if p := themedStyles(); p.red.lipgloss().GetForeground() != lipgloss.Color("1") {
+		t.Fatalf("ansi red %v", p.red.lipgloss().GetForeground())
 	}
 }
 

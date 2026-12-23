@@ -835,8 +835,8 @@ func (m model) renderAgentHub(width, height int) string {
 	// (220); everything secondary is dim.
 	selStyle, starStyle := st.accent, st.yellow
 	if !st.plain {
-		selStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("153"))
-		starStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("220"))
+		selStyle = styleOf(lipgloss.NewStyle().Foreground(lipgloss.Color("153")))
+		starStyle = styleOf(lipgloss.NewStyle().Foreground(lipgloss.Color("220")))
 	}
 
 	var b strings.Builder
@@ -923,7 +923,7 @@ func (m model) renderAgentHub(width, height int) string {
 		pointer, nameText := "  ", st.bold.Render(name)
 		if i == selIdx {
 			pointer = selStyle.Render("❯") + " "
-			nameText = selStyle.Bold(true).Render(name)
+			nameText = selStyle.lipgloss().Bold(true).Render(name)
 		}
 		if h.Host != "" {
 			// The host badge: the session runs there, not here.

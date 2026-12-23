@@ -1,0 +1,24 @@
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░…
+  /compact frees it · /autocompact sets when it…
+
+  Session
+  Estimated cost:         unknown (no price for th…
+  Total duration (API):   0s
+  Total duration (wall):  14s
+  Turns:                  1
+  Usage:                  120 tokens
+  Prompt cache:           not reported by this pro…
+
+  ←/→ to switch · esc to close
+

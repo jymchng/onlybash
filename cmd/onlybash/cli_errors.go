@@ -11,5 +11,5 @@ import (
 // operator can still switch with /model (to a configured provider) or the
 // endpoint may accept a keyless request.
 func providerNotReadyWarning(cfg *config.Config) string {
-	return fmt.Sprintf("provider %q is not ready (no API key or sign-in) — launched anyway; use /model to pick another, or see `onlybash config providers`", cfg.Provider)
+	return fmt.Sprintf("provider %q is not ready. %s · or pick another with /model", cfg.Provider, cfg.ProviderProblem(cfg.Provider))
 }

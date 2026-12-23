@@ -1,0 +1,30 @@
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-278/tm/pr…
+
+❯ hello
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ns, unlimited spend, un
+  </system-reminder>
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Memory
+
+    Auto-memory  on
+
+    Project · AGENTS.md
+    /data/workspace/wt/tmp-278/tm/proj/AGENTS.md
+    Project · CLAUDE.md
+    /data/workspace/wt/tmp-278/tm/proj/CLAUDE.md
+    Import · rules.md
+    from CLAUDE.md · /data/workspace/wt/tmp-278/tm/proj/docs
+    Import · mine.md
+    not loaded: outside this folder: you said no · from CLAU
+    Import · key.md
+    not loaded: outside this folder: you said no · from CLAU
+  ❯ Import · gone.md
+    not loaded: missing · from CLAUDE.md · /data/workspace/w
+
+  ↑/↓ choose file · enter open · tab auto-memory · esc close
+

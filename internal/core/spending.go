@@ -1,0 +1,57 @@
+package core
+
+// Spending is what replies of one model cost in one project on one day
+// (PRD-078). It names no task or conversation, and outlives them.
+type Spending struct {
+	Day              string  `json:"day"`     // 2026-12-23, where the server runs
+	Project          string  `json:"project"` // a folder; "" when there was none
+	Model            string  `json:"model"`
+	InputTokens      int64   `json:"in,omitempty"` // not from the provider's cache
+	OutputTokens     int64   `json:"out,omitempty"`
+	CacheReadTokens  int64   `json:"cache_read,omitempty"`
+	CacheWriteTokens int64   `json:"cache_write,omitempty"`
+	CostUSD          float64 `json:"usd,omitempty"`
+	// UnpricedTokens are those of replies whose model had no known price:
+	// CostUSD does not cover them.
+	UnpricedTokens int64 `json:"unpriced,omitempty"`
+}
+
+// Tokens is every token, read from the cache or not.
+func (s Spending) Tokens() int64 {
+	return s.InputTokens + s.OutputTokens + s.CacheReadTokens + s.CacheWriteTokens
+}
+
+// Add adds o's amounts to s.
+func (s *Spending) Add(o Spending) {
+	s.InputTokens += o.InputTokens
+	s.OutputTokens += o.OutputTokens
+	s.CacheReadTokens += o.CacheReadTokens
+	s.CacheWriteTokens += o.CacheWriteTokens
+	s.CostUSD += o.CostUSD
+	s.UnpricedTokens += o.UnpricedTokens
+}
+
+// SpendingReport is the answer of GET /v1/spending.
+type SpendingReport struct {
+	Days      int             `json:"days"`
+	From      string          `json:"from"` // both days included
+	To        string          `json:"to"`
+	Total     SpendingGroup   `json:"total"`
+	ByDay     []SpendingGroup `json:"by_day"`     // newest first
+	ByProject []SpendingGroup `json:"by_project"` // most expensive first
+	ByModel   []SpendingGroup `json:"by_model"`
+}
+
+// SpendingGroup is one line of a report.
+type SpendingGroup struct {
+	Name             string `json:"name,omitempty"`
+	Tokens           int64  `json:"tokens"`
+	InputTokens      int64  `json:"input_tokens"`
+	OutputTokens     int64  `json:"output_tokens"`
+	CacheReadTokens  int64  `json:"cache_read_tokens"`
+	CacheWriteTokens int64  `json:"cache_write_tokens"`
+	// CostUSD is nil when no reply had a known price. With UnpricedTokens
+	// it is only a part of what was spent.
+	CostUSD        *float64 `json:"cost_usd"`
+	UnpricedTokens int64    `json:"unpriced_tokens"`
+}

@@ -28,7 +28,7 @@ func agentToolAllowed(cfg *Config, name string) bool {
 			if strings.HasPrefix(name, "mcp__") {
 				allowed = allowed || strings.HasPrefix(n, "mcp__") && mcpRuleMatches(n, name)
 			} else {
-				allowed = allowed || n == name
+				allowed = allowed || n == name || n == "read" && name == viewImageName
 			}
 		}
 		if !allowed {

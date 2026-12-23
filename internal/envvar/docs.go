@@ -42,7 +42,9 @@ same feature. The naming rule:
 
 The ` + "`CLAUDE_CODE_*`" + ` names themselves are not read: Claude Code exports some
 of them to the commands it runs, and they would leak into an OnlyBash
-started from inside Claude Code.
+started from inside Claude Code. The exception is the client certificate
+(` + "`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`" + `), which a company
+sets itself; see [Company network](network.md).
 
 The environment wins over every settings file. Settings' ` + "`env`" + ` block sets
 variables too (for OnlyBash and every command its agents run), as in
