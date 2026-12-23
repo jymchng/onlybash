@@ -12,9 +12,15 @@ import (
 // runCLI is the CLI dispatcher. It returns a process exit code:
 // 0 success, 1 runtime error, 2 usage error.
 func runCLI(args []string, stdout, stderr io.Writer) int {
-	if opensTUI(args) && isTerminal(os.Stdin) && isTerminal(os.Stderr) && stdout == io.Writer(os.Stdout) && isTerminal(os.Stdout) {
-		askOnceAboutFolder(os.Stdin, stderr)
+	ok, done := askBeforeStart(args, stdout, stderr)
+	defer done()
+	if !ok {
+		return exitError
 	}
+	return dispatch(args, stdout, stderr)
+}
+
+func dispatch(args []string, stdout, stderr io.Writer) int {
 	// Only explicit management commands enter the command dispatcher.
 	// Options and a positional prompt belong to the root conversation.
 	if !managementInvocation(args) {
@@ -25,7 +31,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 			if run == nil {
 				return code
 			}
-			return runCLI(run, stdout, stderr)
+			return dispatch(run, stdout, stderr)
 		}
 		warnDropped(stderr)
 		return launchChat("root", args, stdout, stderr)
