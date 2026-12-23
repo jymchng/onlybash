@@ -65,7 +65,11 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 		if provider == "" && s.deps.Config != nil {
 			provider = s.deps.Config.Provider
 		}
-		in.Model = s.defaultModel(r.Context(), provider)
+		var err error
+		if in.Model, err = s.defaultModel(r.Context(), provider); err != nil {
+			respondError(w, r, NewError(http.StatusBadRequest, "no_model", err.Error()))
+			return
+		}
 	}
 	if in.Model == "" {
 		respondError(w, r, errBadRequest("model is required: name one, or set a default with `onlybash config set model <id>`"))
@@ -116,9 +120,6 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	if agent.Provider == "" && s.deps.Config != nil {
 		agent.Provider = s.deps.Config.Provider
-	}
-	if agent.Model == "" && s.defaultModel != nil {
-		agent.Model = s.defaultModel(r.Context(), agent.Provider)
 	}
 	if err := s.deps.Store.CreateAgent(r.Context(), agent); err != nil {
 		respondError(w, r, err)

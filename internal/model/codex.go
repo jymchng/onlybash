@@ -153,6 +153,9 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 		if ctx.Err() != nil {
 			return nil, err
 		}
+		if p := new(Problem); errors.As(connectionProblem(c.cfg, err), &p) {
+			return nil, p
+		}
 		return nil, fmt.Errorf("chatgpt: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()

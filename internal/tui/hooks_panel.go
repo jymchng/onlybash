@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type hooksSheet struct {
@@ -254,7 +255,7 @@ func (m model) renderHooksSheet(width int) string {
 			line(prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+s.Status.StatusText()))
 		}
 		for _, pr := range p.list.Problems {
-			for _, l := range strings.Split(ansi.Wrap(hooks.Printable(pr), max(20, width-6), ""), "\n") {
+			for _, l := range strings.Split(ansi.Wrap(termtext.Printable(pr), max(20, width-6), ""), "\n") {
 				line(st.yellow.Render(l))
 			}
 		}
@@ -268,7 +269,7 @@ func (m model) renderHooksSheet(width int) string {
 // Stop hook that gave up, or a script held back during the run. Hooks
 // withheld at the start of a run are in the start-up line and /hooks.
 func (m *model) applyHookEvent(ev *core.Event) {
-	str := func(k string) string { s, _ := ev.Data[k].(string); return hooks.Printable(s) }
+	str := func(k string) string { s, _ := ev.Data[k].(string); return termtext.Printable(s) }
 	note := ""
 	switch {
 	case ev.Type == "hooks.withheld" && str("command") != "":
@@ -292,7 +293,7 @@ func (m *model) applySwitchesOff(ev *core.Event) {
 		return
 	}
 	m.flushAnswer()
-	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(hooks.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(termtext.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
 }
 
 // withheldNote collects a print-mode run's hooks.withheld events into one
@@ -310,7 +311,7 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 		if out == nil {
 			out = os.Stderr
 		}
-		fmt.Fprintf(out, "onlybash: %s\n", hooks.Printable(msg))
+		fmt.Fprintf(out, "onlybash: %s\n", termtext.Printable(msg))
 		return
 	}
 	if ev.Type == "hooks.withheld" {
@@ -326,7 +327,7 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 	}
 	out := o.Err
 	if out == nil {
-		out = os.Stderr
+		out = termtext.Terminal(os.Stderr)
 	}
 	then := ", then `onlybash hooks approve`"
 	if strings.HasPrefix(w.file, "plugin ") {

@@ -43,22 +43,30 @@ case "$(uname -m)" in
 	*) die "unsupported architecture $(uname -m)" ;;
 esac
 
+tmp=$(mktemp -d 2>/dev/null || mktemp -d -t onlybash)
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+releases="https://github.com/$REPO/releases"
+network="Check the network, and HTTPS_PROXY if you need a proxy, then run this again."
 tag="${ONLYBASH_VERSION:-}"
 if [ -z "$tag" ]; then
-	tag=$(fetch "https://api.github.com/repos/$REPO/releases/latest" |
-		sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-	[ -n "$tag" ] || die "could not find the latest release (set ONLYBASH_VERSION=vX.Y.Z)"
+	if ! fetch "https://api.github.com/repos/$REPO/releases/latest" >"$tmp/latest" 2>"$tmp/why"; then
+		why=$(head -n 1 "$tmp/why")
+		case "$why" in
+			*403* | *429*) die "GitHub answers no more requests from this address for now. Wait an hour, or set ONLYBASH_VERSION to a version listed at $releases and run this again." ;;
+			*) die "cannot reach GitHub (${why:-no answer}). $network" ;;
+		esac
+	fi
+	tag=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$tmp/latest" | head -n 1)
+	[ -n "$tag" ] || die "something else answers in GitHub's place, such as a network's sign-in page. Open $releases in a browser, then run this again."
 fi
 version="${tag#v}"
 archive="onlybash_${version}_${os}_${arch}.tar.gz"
 base="https://github.com/$REPO/releases/download/$tag"
 
-tmp=$(mktemp -d 2>/dev/null || mktemp -d -t onlybash)
-trap 'rm -rf "$tmp"' EXIT INT TERM
-
 say "Downloading onlybash $tag ($os/$arch)…"
-fetch_to "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive"
-fetch_to "$base/checksums.txt" "$tmp/checksums.txt" || die "download failed: checksums.txt"
+fetch_to "$base/$archive" "$tmp/$archive" || die "download failed: $base/$archive. $network If the version is wrong, $releases lists them."
+fetch_to "$base/checksums.txt" "$tmp/checksums.txt" || die "download failed: checksums.txt. $network"
 
 want=$(awk -v f="$archive" '$2 == f { print $1 }' "$tmp/checksums.txt")
 [ -n "$want" ] || die "$archive is not listed in checksums.txt"
@@ -69,12 +77,13 @@ elif command -v shasum >/dev/null 2>&1; then
 else
 	die "needs sha256sum or shasum to verify the download"
 fi
-[ "$want" = "$got" ] || die "checksum mismatch for $archive (want $want, got $got)"
+[ "$want" = "$got" ] || die "checksum mismatch for $archive (want $want, got $got). The download is damaged or was changed; nothing was installed. Run this again."
 
 tar -xzf "$tmp/$archive" -C "$tmp" onlybash 2>/dev/null || tar -xzf "$tmp/$archive" -C "$tmp"
 [ -f "$tmp/onlybash" ] || die "onlybash binary not found in $archive"
 
-mkdir -p "$INSTALL_DIR"
+mkdir -p "$INSTALL_DIR" 2>/dev/null ||
+	die "cannot create $INSTALL_DIR (set ONLYBASH_INSTALL_DIR to a directory you can write to)"
 install_target="$INSTALL_DIR/onlybash"
 cp "$tmp/onlybash" "$tmp/onlybash.new"
 chmod 755 "$tmp/onlybash.new"
@@ -85,8 +94,14 @@ say "✓ Installed $("$install_target" version 2>/dev/null || echo "onlybash $ta
 case ":$PATH:" in
 	*":$INSTALL_DIR:"*) ;;
 	*) say ""
-	   say "Add it to your PATH:"
-	   say "  export PATH=\"$INSTALL_DIR:\$PATH\""
+	   say "Your shell does not look in $INSTALL_DIR yet. Run:"
+	   path_line="export PATH=\"$INSTALL_DIR:\$PATH\""
+	   case "$(basename "${SHELL:-}")" in
+		fish) say "  fish_add_path $INSTALL_DIR" ;;
+		zsh)  say "  echo '$path_line' >> ~/.zshrc && $path_line" ;;
+		bash) say "  echo '$path_line' >> ~/.bashrc && $path_line" ;;
+		*)    say "  $path_line" ;;
+	   esac
 	   ;;
 esac
 # A running daemon keeps the old binary until restarted.
@@ -96,7 +111,7 @@ fi
 say ""
 say "Get started:"
 say "  onlybash auth login codex        # use your ChatGPT subscription, or"
-say "  export ANTHROPIC_API_KEY=sk-...    # any provider: onlybash config providers"
+say "  onlybash auth login anthropic    # an API key; other providers: onlybash config providers"
 say "  onlybash                           # start the TUI"
 
 # Shell completion (PRD-053): print the line for the user's shell; the
@@ -104,7 +119,7 @@ say "  onlybash                           # start the TUI"
 case "$(basename "${SHELL:-}")" in
 	bash) completion_line='echo '\''eval "$(onlybash completion bash)"'\'' >> ~/.bashrc' ;;
 	zsh)  completion_line='echo '\''eval "$(onlybash completion zsh)"'\'' >> ~/.zshrc' ;;
-	fish) completion_line='onlybash completion fish > ~/.config/fish/completions/onlybash.fish' ;;
+	fish) completion_line='mkdir -p ~/.config/fish/completions && onlybash completion fish > ~/.config/fish/completions/onlybash.fish' ;;
 	*)    completion_line='' ;;
 esac
 if [ -n "$completion_line" ]; then

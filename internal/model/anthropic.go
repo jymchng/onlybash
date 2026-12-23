@@ -156,7 +156,7 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		if ctx.Err() != nil {
 			return nil, err
 		}
-		return nil, fmt.Errorf("anthropic: request: %w", err)
+		return nil, connectionProblem(a.cfg, err)
 	}
 	defer resp.Body.Close()
 
@@ -172,12 +172,12 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		return nil, fmt.Errorf("anthropic: read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, withGaveUp(anthropicError(resp.StatusCode, raw), gaveUp)
+		return nil, withGaveUp(statusProblem(a.cfg, modelName, url, resp.StatusCode, raw), gaveUp)
 	}
 
 	var out anthropicResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("anthropic: decode response: %w", err)
+		return nil, notAPIProblem(a.cfg, url, raw, err)
 	}
 	if st.keepReasoning {
 		var body struct {
@@ -382,20 +382,6 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 		StopReason: stop,
 		Model:      in.Model,
 	}
-}
-
-func anthropicError(status int, body []byte) error {
-	msg := strings.TrimSpace(string(body))
-	if status == http.StatusTooManyRequests {
-		return fmt.Errorf("anthropic: status %d: %w", status, ErrRateLimited)
-	}
-	if status == http.StatusBadRequest && isContextOverflow(msg) {
-		return fmt.Errorf("anthropic: status %d: %s: %w", status, truncateForError(msg), ErrContextOverflow)
-	}
-	if status >= 400 && status < 500 {
-		return fmt.Errorf("anthropic: status %d: %s: %w", status, truncateForError(msg), ErrInvalidRequest)
-	}
-	return fmt.Errorf("anthropic: status %d: %s", status, truncateForError(msg))
 }
 
 // sleepBackoff waits for d milliseconds or until ctx is done.

@@ -446,7 +446,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 				e.failRun(st, werr, "budget_exceeded")
 				return finalize(werr)
 			}
-			werr := fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
+			werr := err // a Problem is a sentence for the person already
+			if p := (*model.Problem)(nil); !errors.As(err, &p) {
+				werr = fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
+			}
 			e.failRun(st, werr, "failed")
 			return finalize(werr)
 		}

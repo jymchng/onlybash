@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Exit codes returned by runCLI and every subcommand.
@@ -139,7 +140,7 @@ func newStyle(w io.Writer) style {
 	if os.Getenv("NO_COLOR") != "" {
 		return style{}
 	}
-	f, ok := w.(*os.File)
+	f, ok := termtext.File(w)
 	if !ok {
 		return style{}
 	}
@@ -362,6 +363,10 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		Labels:    labels,
 	})
 	if err != nil {
+		var api *client.APIError
+		if errors.As(err, &api) && api.Code == "no_model" {
+			return "", errors.New(api.Message) // what to do, for the person
+		}
 		return "", fmt.Errorf("create ephemeral agent: %w", err)
 	}
 	// Concurrent launches may each have created one: every launch reuses the
