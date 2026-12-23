@@ -138,10 +138,11 @@ func outOfCredit(status int, code, msg string) bool {
 func statusProblem(cfg ProviderConfig, model, url string, status int, body []byte) error {
 	code, msg := refusal(status, body)
 	who := cfg.displayName()
-	p := &Problem{who: who, Says: truncateForError(msg)}
+	p := &Problem{who: who}
 	if cfg.APIKey != "" {
-		p.Says = strings.ReplaceAll(p.Says, cfg.APIKey, "[API key]")
+		msg = strings.ReplaceAll(msg, cfg.APIKey, "[API key]")
 	}
+	p.Says = truncateForError(msg)
 	lower := strings.ToLower(msg)
 	h := fmt.Sprintf(" (HTTP %d)", status)
 	switch {
