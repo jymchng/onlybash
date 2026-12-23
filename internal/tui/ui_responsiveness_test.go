@@ -63,11 +63,11 @@ func TestAgentsLoadedDoesNotWalk(t *testing.T) {
 	if len(msg.files) != 30 || len(msg.repos) != 1 || filepath.Base(msg.repos[0]) != "child" {
 		t.Fatalf("command scan: %d files, repos %v", len(msg.files), msg.repos)
 	}
-	start := time.Now()
-	next, _ = m.Update(msg)
-	if d := time.Since(start); d > 50*time.Millisecond {
-		t.Fatalf("Update took %v", d)
+	// Without the files, an Update that scans again finds nothing.
+	if err := os.RemoveAll(o.Workspace); err != nil {
+		t.Fatal(err)
 	}
+	next, _ = m.Update(msg)
 	got = next.(model)
 	if len(got.files) != 30 || len(got.repos) != 1 {
 		t.Fatalf("assigned %d files, repos %v", len(got.files), got.repos)
