@@ -417,7 +417,7 @@ func checkEvents(prev, next *Context) []Event {
 		if g.Check == nil || r == nil {
 			continue
 		}
-		if p := goalByID(prev, g.ID); p != nil && p.CheckResult != nil && p.CheckResult.At.Equal(r.At) &&
+		if p := goalByID(prev, g.ID); p != nil && p.CheckResult != nil && p.CheckResult.At.Equal(r.At) && p.CheckResult.Outcome == r.Outcome &&
 			r.Failed <= p.CheckResult.Failed && r.NotRun <= p.CheckResult.NotRun {
 			continue
 		}

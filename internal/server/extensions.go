@@ -171,15 +171,6 @@ func (x *extensions) MCP(ctx context.Context, rawDir string) api.MCPList {
 
 func (x *extensions) close() error { return x.mcp.Close() }
 
-// LocalExtensions returns the skills and MCP tools for an in-process run
-// working on projectDir (`onlybash run --local`), and a function that stops
-// the MCP servers it started.
-func LocalExtensions(ctx context.Context, version, projectDir string) ([]skills.Skill, []runtime.ExternalTool, func() error) {
-	x := newExtensions(version, true)
-	found, tools := x.forRun(ctx, projectDir, nil)
-	return found, tools, x.close
-}
-
 func sortedKeys(m map[string]mcp.ServerConfig) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

@@ -35,6 +35,8 @@ type shellsMsg struct {
 	session string
 	shells  []client.Shell
 	err     error
+	// killErr: the command the person stopped is still running.
+	killErr error
 }
 
 // shellsTickMsg schedules the next poll.
@@ -45,6 +47,7 @@ type shellDetailMsg struct {
 	// appended: the shell's Output is only what came after the page's
 	// offset (PRD-048).
 	appended bool
+	id       string
 	shell    *client.Shell
 	err      error
 }
@@ -55,6 +58,7 @@ type bgSheet struct {
 	detail string // shell id whose page is open
 	single bool   // opened straight on the only shell's page
 	output *client.Shell
+	err    string // why the page or the list is not up to date
 }
 
 // shellPollEvery is how often running shells are polled.
@@ -144,8 +148,25 @@ func (m *model) scheduleShellPoll() tea.Cmd {
 // applyShells folds a poll in: announces ended shells, starts the turn
 // that tells the agent, and keeps polling while any run.
 func (m *model) applyShells(msg shellsMsg) tea.Cmd {
-	if msg.err != nil || msg.session != "" && msg.session != m.sessionID {
-		return nil // the second: /clear or /resume left that conversation
+	if msg.session != "" && msg.session != m.sessionID {
+		return nil // /clear or /resume left that conversation
+	}
+	if msg.killErr != nil {
+		m.history = append(m.history, m.errorLine("Could not stop the command. "+m.errText(msg.killErr, "")))
+	}
+	if msg.err != nil {
+		if m.bg != nil {
+			m.bg.err = m.errText(msg.err, "")
+		}
+		// Ask again: one missed answer must not end the watch over
+		// commands that still run.
+		if len(m.backgroundShells()) > 0 || m.bg != nil {
+			return m.scheduleShellPoll()
+		}
+		return nil
+	}
+	if m.bg != nil && m.bg.detail == "" {
+		m.bg.err = ""
 	}
 	m.shells = msg.shells
 	if m.shellSeen == nil {
@@ -251,10 +272,10 @@ func (m model) loadShellDetail(id string) tea.Cmd {
 		defer cancel()
 		if from == nil {
 			s, err := c.GetShellFrom(ctx, id, 0)
-			return shellDetailMsg{shell: s, err: err}
+			return shellDetailMsg{id: id, shell: s, err: err}
 		}
 		s, err := c.GetShellFrom(ctx, id, *from)
-		return shellDetailMsg{shell: s, err: err, appended: true}
+		return shellDetailMsg{id: id, shell: s, err: err, appended: true}
 	}
 }
 
@@ -289,9 +310,12 @@ func (m model) killShell(id string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = c.KillShell(ctx, id)
+		killErr := c.KillShell(ctx, id)
+		if client.IsNotFound(killErr) || client.IsConflict(killErr) {
+			killErr = nil // it ended by itself
+		}
 		list, err := c.ListShells(ctx, m.sessionID)
-		return shellsMsg{shells: list, err: err}
+		return shellsMsg{shells: list, err: err, killErr: killErr}
 	}
 }
 
@@ -307,10 +331,10 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 			if b.single {
 				b.single = false
 			}
-			b.detail, b.output = "", nil
+			b.detail, b.output, b.err = "", nil, ""
 		case "x":
 			id := b.detail
-			b.detail, b.output = "", nil
+			b.detail, b.output, b.err = "", nil, ""
 			if len(m.backgroundShells()) <= 1 {
 				m.bg = nil
 			}
@@ -332,7 +356,7 @@ func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "enter", " ", "right":
 		if b.cursor < len(rows) {
-			b.detail = rows[b.cursor].ID
+			b.detail, b.err = rows[b.cursor].ID, ""
 			return m.loadShellDetail(b.detail)
 		}
 	case "x":
@@ -368,7 +392,12 @@ func (m model) renderBackgroundSheet(width int) string {
 			}
 		}
 		if s == nil {
-			out.WriteString("  " + st.dim.Render("Loading…") + "\n")
+			if b.err != "" {
+				out.WriteString(errorRows(st, b.err, width))
+			} else {
+				out.WriteString("  " + st.dim.Render("Loading…") + "\n")
+			}
+			out.WriteString("\n  " + st.dim.Render("← to go back · esc to close") + "\n")
 			return out.String()
 		}
 		out.WriteString("  " + st.bold.Render(s.Title()) + "\n")
@@ -387,7 +416,15 @@ func (m model) renderBackgroundSheet(width int) string {
 		out.WriteString("  " + st.bold.Render("Output") + "\n")
 		lines := strings.Split(strings.TrimRight(s.Output, "\n"), "\n")
 		if strings.TrimSpace(s.Output) == "" {
-			out.WriteString("  " + st.dim.Render("No output yet") + "\n")
+			switch {
+			case b.err != "": // said below
+			case b.output == nil:
+				out.WriteString("  " + st.dim.Render("Loading…") + "\n")
+			case s.State != "running":
+				out.WriteString("  " + st.dim.Render("No output") + "\n")
+			default:
+				out.WriteString("  " + st.dim.Render("No output yet") + "\n")
+			}
 		} else {
 			if len(lines) > 10 {
 				lines = lines[len(lines)-10:]
@@ -401,6 +438,9 @@ func (m model) renderBackgroundSheet(width int) string {
 			out.WriteString("  " + st.dim.Render("╰"+strings.Repeat("─", inner+2)+"╯") + "\n")
 			out.WriteString("  " + st.dim.Render(fmt.Sprintf("Showing %s", plural(len(lines), "line", "lines"))) + "\n")
 		}
+		if b.err != "" {
+			out.WriteString(errorRows(st, b.err, width))
+		}
 		hint := "← to go back · x to stop · enter/space to close · esc to close"
 		if s.State != "running" {
 			hint = "← to go back · enter/space to close · esc to close"
@@ -411,6 +451,11 @@ func (m model) renderBackgroundSheet(width int) string {
 	rows := m.bgRows()
 	out.WriteString("  " + st.bold.Render("Background") + "\n")
 	out.WriteString("  " + st.dim.Render(plural(len(rows), "shell", "shells")) + "\n\n")
+	if b.err != "" {
+		out.WriteString(errorRows(st, b.err, width) + "\n")
+	} else if len(rows) == 0 {
+		out.WriteString("  " + st.dim.Render("Nothing is running. ctrl+b moves a running command here.") + "\n\n")
+	}
 	cmdW := min(50, max(10, width-20))
 	for i, s := range rows {
 		on := i == b.cursor

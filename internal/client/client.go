@@ -86,6 +86,22 @@ type Client struct {
 	token     string
 	http      *http.Client
 	reconnect func(ctx context.Context) (string, error)
+	terminal  string
+}
+
+// AsTerminal is a copy of the client whose requests name the terminal they
+// come from, which tells the server that it is still there: see
+// StreamNotifications' "terminal" and "viewing".
+func (c *Client) AsTerminal(id string) *Client {
+	cp := *c
+	cp.terminal = id
+	return &cp
+}
+
+func (c *Client) setTerminal(req *http.Request) {
+	if c.terminal != "" {
+		req.Header.Set("X-OnlyBash-Terminal", c.terminal)
+	}
 }
 
 // baseLoc is the server's address, shared by a client and its Rebase
@@ -180,6 +196,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Accept", "application/json")
+	c.setTerminal(req)
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}

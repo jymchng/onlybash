@@ -22,7 +22,6 @@ package tui
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -42,7 +41,9 @@ const flowHint = "[<intent> | status | goals | pause | resume | cancel | add | e
 type flowState struct {
 	run   *core.WorkflowRun
 	goals *client.GoalList
-	after int64 // the last run event seen
+	// goalsErr: why the last read of the list failed.
+	goalsErr string
+	after    int64 // the last run event seen
 	// here: started in this terminal (otherwise followed).
 	here    bool
 	polling bool
@@ -77,6 +78,7 @@ type (
 		// then re-runs a /goal-max command once the run is known.
 		then    *string
 		resumed bool
+		err     error
 	}
 	flowEventsMsg struct {
 		runID  string
@@ -264,7 +266,7 @@ func (m model) findFlow(then *string, resumed bool) tea.Cmd {
 		defer cancel()
 		runs, err := c.ListSessionWorkflows(ctx, sid, "running,paused,failed")
 		if err != nil || len(runs) == 0 {
-			return flowFoundMsg{conv: conv, then: then, resumed: resumed}
+			return flowFoundMsg{conv: conv, then: then, resumed: resumed, err: err}
 		}
 		return flowFoundMsg{conv: conv, run: runs[0], then: then, resumed: resumed}
 	}
@@ -281,7 +283,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.startFlow("/goal-max "+g.Intent, client.StartWorkflowRequest{Intent: g.Intent, Goals: g.Goals, Checks: g.Checks, SkipClarify: g.SkipClarify})
 	case flowStartedMsg:
 		if msg.err != nil {
-			text := msg.err.Error()
+			text := "Goal-max did not start. " + m.errText(msg.err, "/goal-max <intent>")
 			if client.IsWorkflowRunActive(msg.err) {
 				text = "A goal-max is already running on this session. /goal-max cancel first."
 			}
@@ -300,6 +302,13 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(name, m.pollFlow())
 	case flowFoundMsg:
 		if msg.conv != m.conv {
+			return m, nil
+		}
+		if msg.err != nil && msg.then != nil {
+			// Not knowing is not the same as having none: "add …" would
+			// start a second run.
+			command := strings.TrimSpace("/goal-max " + *msg.then)
+			m.sessionReply(command, m.errText(msg.err, command), true)
 			return m, nil
 		}
 		if msg.run != nil && (m.flow == nil || m.flow.run == nil || m.flow.run.ID != msg.run.ID) {
@@ -370,7 +379,13 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.pollFlow()
 		}
 	case flowGoalsMsg:
-		if m.flow != nil && m.flow.run != nil && m.flow.run.ID == msg.runID && msg.err == nil {
+		if m.flow == nil || m.flow.run == nil || m.flow.run.ID != msg.runID {
+			return m, nil
+		}
+		m.flow.goalsErr = ""
+		if msg.err != nil {
+			m.flow.goalsErr = m.errText(msg.err, "/goal-max")
+		} else {
 			m.flow.goals = msg.list
 			if n := len(msg.list.Visible()); m.flow.sel >= n {
 				m.flow.sel = max(0, n-1)
@@ -378,7 +393,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case flowRunMsg:
 		if msg.err != nil {
-			m.history = append(m.history, m.flowReply(flowErrText(msg.err), true))
+			m.history = append(m.history, m.flowReply(m.errText(msg.err, ""), true))
 			return m, nil
 		}
 		if m.flow != nil && msg.run != nil {
@@ -404,7 +419,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.openInfo("Goals")
 				return m, m.fetchFlowGoals()
 			}
-			m.history = append(m.history, m.flowReply(flowErrText(msg.err), true))
+			m.history = append(m.history, m.flowReply(m.errText(msg.err, ""), true))
 			return m, nil
 		}
 		if m.flow != nil && msg.list != nil {
@@ -413,14 +428,6 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.flowReply(msg.text, false))
 	}
 	return m, nil
-}
-
-func flowErrText(err error) string {
-	var e *client.APIError
-	if errors.As(err, &e) {
-		return e.Message + " (" + e.Code + ")"
-	}
-	return err.Error()
 }
 
 // applyContext reads the status-line facts from a run record.
@@ -911,6 +918,16 @@ func (m model) goalsTab(width int) []string {
 		head += " · " + flowDuration(time.Since(f.run.CreatedAt).Round(time.Second))
 	}
 	lines := []string{head, st.dim.Render("Intent: " + truncate(f.run.Intent, max(10, width-14))), ""}
+	if f.goalsErr != "" {
+		lines = append(lines, strings.Split(strings.TrimRight(ansi.Wrap("Could not read the goal list. "+f.goalsErr, max(20, width-4), ""), "\n"), "\n")...)
+		for i := 3; i < len(lines); i++ {
+			lines[i] = st.red.Render(lines[i])
+		}
+		if f.goals == nil {
+			return lines
+		}
+		lines = append(lines, "")
+	}
 	if f.goals == nil {
 		return append(lines, st.dim.Render("Loading the goal list…"))
 	}
