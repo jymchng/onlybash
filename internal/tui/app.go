@@ -313,7 +313,7 @@ type model struct {
 	tip           string
 	tipStart      time.Time
 
-	provenance // what in the prompt was not typed
+	*provenance // what in the prompt was not typed
 }
 
 // newModel builds the initial model.
@@ -330,6 +330,7 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
+		provenance:   &provenance{},
 		mentionCache: &mentionFileCache{n: -1},
 		metrics:      &viewMetrics{},
 		rc:           &renderCache{},

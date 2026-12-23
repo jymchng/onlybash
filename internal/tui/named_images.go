@@ -36,7 +36,7 @@ const (
 )
 
 // noteInput sees every key that reaches the prompt.
-func (m *model) noteInput(msg tea.KeyMsg, now time.Time) {
+func (m *provenance) noteInput(msg tea.KeyMsg, now time.Time) {
 	if msg.Paste {
 		m.endBurst()
 		m.notePaste(normalizePaste(string(msg.Runes)))
@@ -54,7 +54,7 @@ func (m *model) noteInput(msg tea.KeyMsg, now time.Time) {
 	}
 }
 
-func (m *model) endBurst() {
+func (m *provenance) endBurst() {
 	if utf8.RuneCountInString(m.burst) >= burstMin {
 		m.notePaste(m.burst)
 	}
@@ -64,7 +64,7 @@ func (m *model) endBurst() {
 // notePaste remembers text that came into the prompt without being typed. A
 // path in it is not one the person named (PRD-073, section 2), unless the
 // text is nothing but paths: that is a file dropped on the terminal.
-func (m *model) notePaste(text string) {
+func (m *provenance) notePaste(text string) {
 	paths, only := findPaths(text)
 	if only && !strings.Contains(text, "\n") {
 		for _, p := range paths {
@@ -82,8 +82,8 @@ func (m *model) notePaste(text string) {
 
 // namedFiles are the absolute paths the person typed or dropped in text, for
 // core.MetaNamedFiles; "" for none.
-func (m model) namedFiles(text string) string {
-	m.endBurst() // on this copy
+func (m provenance) namedFiles(text string) string {
+	m.endBurst() // on this copy: the burst may go on
 	paths, _ := findPaths(text)
 	var out []string
 	bare := strings.NewReplacer(`\`, "", "'", "", `"`, "", "`", "").Replace
