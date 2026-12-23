@@ -23,6 +23,9 @@ type SandboxInfo struct {
 	Network bool
 	// Writable are folders commands may write besides the workspace and /tmp.
 	Writable []string
+	// ReadOnlyRepo is the repository the workspace is a subfolder of, when
+	// commands cannot commit to it; empty otherwise.
+	ReadOnlyRepo string
 	// AllowUnsandboxed offers the model the unsandboxed argument.
 	AllowUnsandboxed bool
 	// AutoAllow lets commands that stay inside run without a prompt.
@@ -257,7 +260,12 @@ func noteSandbox(cfg *Config, r *toolResult, unsandboxed, readOnly bool) {
 		s, _ := r.Data[k].(string)
 		out.WriteString(strings.ToLower(s) + "\n")
 	}
-	r.Data["sandbox"] = map[string]any{"mode": mode, "network": network, "likely_denied": likelyDenied(code, out.String(), network)}
+	denied := likelyDenied(code, out.String(), network)
+	note := map[string]any{"mode": mode, "network": network, "likely_denied": denied}
+	if repo := cfg.Sandbox.ReadOnlyRepo; denied && repo != "" && !readOnly {
+		note["git"] = fmt.Sprintf("The workspace is a subfolder of the repository %s, whose Git folder is read-only here, so git add and git commit fail. They work when OnlyBash is started in %s.", repo, repo)
+	}
+	r.Data["sandbox"] = note
 }
 
 // exitSIGSYS is the shell's exit code for a command killed by SIGSYS.

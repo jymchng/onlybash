@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -18,11 +19,14 @@ const trustUsage = `Usage:
   onlybash trust --hash HASH [FOLDER]  Trust it without a prompt, only if the settings still have this hash
   onlybash trust --revoke [FOLDER]   Forget the answer
 
-Without FOLDER, it is about this folder. It concerns .onlybash/settings.local.json in
-a folder that is not a git checkout, which may have come out of an archive. Until
-you trust the folder, OnlyBash ignores what that file could do harm with, such as
-commands, MCP servers, environment variables and allow rules. If those settings
-change, you are asked again. Answers are kept in ~/.onlybash/folder-trust.json.`
+Without FOLDER, it is about this folder. In a git checkout the answer is about the
+whole repository, with its worktrees and without repositories nested in it, and is
+asked for once: until then no session starts there in the terminal client or with
+--bg. Outside git it is about .onlybash/settings.local.json, which may have come out
+of an archive. Until you trust the folder, OnlyBash ignores what that file could do
+harm with, such as commands, MCP servers, environment variables and allow rules. If
+those settings change, you are asked again. Answers are kept in
+~/.onlybash/folder-trust.json; about your home folder none is kept.`
 
 // runTrust implements `onlybash trust` (PRD-070).
 func runTrust(args []string, stdout, stderr io.Writer) int {
@@ -73,8 +77,16 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return fail(stderr, err)
 	}
 	if q == nil {
+		if config.TrustedRepository(dir) {
+			fmt.Fprintln(stdout, "You trust this git repository already.")
+			return exitOK
+		}
 		fmt.Fprintln(stdout, "Nothing to decide: this folder has no settings.local.json that needs your trust.")
 		return exitOK
+	}
+	if q.Session && !q.Trusted {
+		fmt.Fprintln(stderr, "onlybash trust: nothing to keep.", howToTrust(q))
+		return exitError
 	}
 	showFolder(q, stdout)
 	switch {
@@ -104,6 +116,16 @@ func trustCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 }
 
 func showFolder(q *config.FolderQuestion, w io.Writer) {
+	if q.Repository {
+		fmt.Fprintf(w, "%q is a git repository you have not trusted yet.\nOnlyBash runs git there, whose configuration in the repository can start programs, and works with its files.\n", q.Folder)
+		if len(q.Lines) > 0 {
+			fmt.Fprintln(w, "Its local settings turn on, unless git tracks the file:")
+		}
+		for _, l := range q.Lines {
+			fmt.Fprintf(w, "  %s\n", l)
+		}
+		return
+	}
 	fmt.Fprintf(w, "%q is not part of a git checkout, so its settings may not be yours.\n%q sets:\n", q.Folder, q.Path)
 	for _, l := range q.Lines {
 		fmt.Fprintf(w, "  %s\n", l)
@@ -113,7 +135,14 @@ func showFolder(q *config.FolderQuestion, w io.Writer) {
 // askFolder asks the question showFolder introduced and records a yes or a
 // no. Anything else decides nothing: it is asked again next time.
 func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool {
-	fmt.Fprint(w, "\nDo you trust this folder? Yes uses these settings, no ignores them. [y/n] ")
+	does := "Yes uses these settings, no ignores them."
+	if q.Repository {
+		does = "Yes works here and does not ask again, no starts nothing."
+	}
+	if q.Session {
+		does = strings.Replace(does, "and does not ask again", "for this session", 1)
+	}
+	fmt.Fprintf(w, "\nDo you trust this folder? %s [y/n] ", does)
 	line, _ := bufio.NewReader(in).ReadString('\n')
 	yes := false
 	switch strings.ToLower(strings.TrimSpace(line)) {
@@ -121,6 +150,10 @@ func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool
 		yes = true
 	case "n", "no":
 	default:
+		if q.Repository {
+			fmt.Fprintln(w, "\nNot decided, so nothing was started.")
+			return false
+		}
 		fmt.Fprintln(w, "\nNot decided. These settings are ignored for now.")
 		return false
 	}
@@ -130,43 +163,126 @@ func askFolder(q *config.FolderQuestion, in io.Reader, w, stderr io.Writer) bool
 	}
 	if yes {
 		fmt.Fprintln(w, "Trusted.")
+	} else if q.Repository {
+		fmt.Fprintln(w, "Not trusted, so nothing was started.")
 	} else {
 		fmt.Fprintf(w, "These settings are ignored. To change that: %s\n", config.TrustCommand(q.Folder))
 	}
 	return yes
 }
 
-// opensTUI reports whether args start the terminal client for a person, as
-// far as can be told before the flags are parsed.
-func opensTUI(args []string) bool {
+// startKind is how a command line starts a session in this folder.
+type startKind int
+
+const (
+	startsNothing    startKind = iota // or a run without a person, such as -p
+	startsClient                      // the terminal client
+	startsBackground                  // --bg
+)
+
+// startOf says which kind args are, as far as can be told before the flags
+// are parsed.
+func startOf(args []string) startKind {
 	if len(args) > 0 && managementInvocation(args) {
 		switch args[0] {
 		case "chat", "agents", "attach":
 		default:
-			return false
+			return startsNothing
 		}
 	}
+	kind, jsonOut := startsClient, false
 	for _, a := range args {
-		name, value, _ := strings.Cut(a, "=")
+		if a == "--" {
+			break
+		}
+		name, value, given := strings.Cut(a, "=")
+		if on, err := strconv.ParseBool(value); given && err == nil && !on {
+			continue
+		}
 		switch name {
-		case "--":
-			return true
-		case "-p", "--print", "-print", "--bg", "-bg", "--background", "-background", "--json", "-json", "-h", "-help", "--help":
-			if value != "false" {
-				return false
+		case "-p", "--print", "-print", "-h", "-help", "--help":
+			return startsNothing
+		case "--bg", "-bg", "--background", "-background":
+			kind = startsBackground
+		case "--json", "-json":
+			jsonOut = true
+		}
+	}
+	if jsonOut && kind == startsClient {
+		return startsNothing
+	}
+	return kind
+}
+
+// askBeforeStart asks about this folder before a session starts in it. That
+// is before any of its settings are read and before git runs in it. ok is
+// false when nothing may start; done is to be called when the session ends.
+func askBeforeStart(args []string, stdout, stderr io.Writer) (ok bool, done func()) {
+	kind := startOf(args)
+	isTerm := func(w io.Writer) bool {
+		f, ok := w.(*os.File)
+		return ok && terminalFile(f)
+	}
+	if kind == startsNothing || kind == startsClient && !isTerm(stdout) {
+		return true, func() {}
+	}
+	return askAbout(".", kind == startsBackground, stdout, stderr)
+}
+
+// askAbout is askBeforeStart for dir, on the terminal if there is one.
+func askAbout(dir string, background bool, stdout, stderr io.Writer) (ok bool, done func()) {
+	w := stderr
+	if f, isFile := stderr.(*os.File); !isFile || !terminalFile(f) {
+		w = stdout // 2>file: the question is still to be seen
+	}
+	in := io.Reader(nil)
+	if f, isFile := w.(*os.File); isFile && terminalFile(f) && terminalFile(os.Stdin) {
+		in = os.Stdin
+	} else {
+		w = stderr
+	}
+	return mayStart(dir, background, in, w)
+}
+
+// mayStart is askAbout with the person's answer from in; nil when nobody can
+// be asked.
+func mayStart(dir string, background bool, in io.Reader, w io.Writer) (ok bool, done func()) {
+	done = func() {}
+	q, err := config.AskAboutFolder(dir)
+	switch {
+	case q == nil:
+		return true, done // an error is reported with the settings
+	case err != nil:
+		fmt.Fprintln(w, "onlybash: not started:", err)
+		return false, done
+	case q.Trusted || q.Refused:
+		return true, done
+	case q.Session && !q.Repository && background:
+		return true, done // it would outlive the answer: the settings stay ignored
+	case in == nil && !background && !q.Repository:
+		return true, done // the warning says what is ignored
+	case in == nil:
+		fmt.Fprintf(w, "onlybash: not started: you have not trusted %q, and there is no terminal to ask on. %s\n", q.Folder, howToTrust(q))
+		return false, done
+	}
+	showFolder(q, w)
+	yes := askFolder(q, in, w, w)
+	if q.Repository && !yes {
+		return false, done
+	}
+	if yes && q.Session && !q.Repository {
+		done = func() {
+			if err := config.ForgetFolder(dir); err != nil {
+				fmt.Fprintln(w, "onlybash:", err)
 			}
 		}
 	}
-	return true
+	return true, done
 }
 
-// askOnceAboutFolder asks about this folder before the TUI starts. That is
-// before any of its settings are read, so a yes counts for this start.
-func askOnceAboutFolder(in io.Reader, w io.Writer) {
-	q, err := config.AskAboutFolder(".")
-	if err != nil || q == nil || q.Trusted || q.Refused {
-		return // an error is reported with the settings, or by the warning
+func howToTrust(q *config.FolderQuestion) string {
+	if q.Session {
+		return "Your home folder is trusted for one session at a time: start OnlyBash in a terminal, or in another folder"
 	}
-	showFolder(q, w)
-	askFolder(q, in, w, w)
+	return "To look at it and trust it, run: " + config.TrustCommand(q.Folder)
 }

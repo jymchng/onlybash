@@ -841,7 +841,7 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,
