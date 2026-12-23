@@ -6,13 +6,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -21,6 +21,9 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -131,16 +134,16 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine = st.StatusLine.Command
 		}
-	}
-	if st, err := config.LoadSettings(); err == nil && st.Permissions != nil {
-		// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
-		if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
-			defPerm = string(m)
+		if st.Permissions != nil {
+			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
+			if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
+				defPerm = string(m)
+			}
+			noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 		}
-		noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 	}
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
-	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running")
+	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
 
 	var prompt, resumeID string
 	if command != "agents" && command != "attach" {
@@ -168,7 +171,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
-		out, ok := stdout.(*os.File)
+		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
 	switch outputFormat {
@@ -378,7 +381,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
-		if out, ok := stdout.(*os.File); background || !printResult && !cf.json && ok && terminalFile(out) {
+		if background || !printResult && !cf.json && onTerminal(stdout) {
 			ok, done := askAbout(ws, background, stdout, stderr)
 			defer done()
 			if !ok {
@@ -479,7 +482,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if session.Workspace != "" {
 				ws = session.Workspace
 			}
-			out, ok := stdout.(*os.File)
+			out, ok := termtext.File(stdout)
 			if cf.json {
 				return usageError(stderr, "attach has no JSON output")
 			}
@@ -677,7 +680,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, map[string]string{"project_dir": ws, "interactive": "true"}))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, backgroundMetadata(ws)))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -689,7 +692,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: map[string]string{"project_dir": ws, "interactive": "true"}}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: backgroundMetadata(ws)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}
@@ -726,6 +729,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	if envvar.Truthy(envvar.SkipCriticalRm) && !background {
+		notice := envvar.SkipCriticalRm + " is set, so in bypass mode the home folder and the disk can be removed without a question."
+		switch {
+		case printResult:
+			fmt.Fprintln(stderr, notice)
+		case warning != "":
+			warning += "\n\n⚠ " + notice
+		default:
+			warning = notice
+		}
+	}
 	opts := tui.Options{
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
@@ -750,6 +764,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		RequireHooks:         requireHooks,
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
+		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
+		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
@@ -781,10 +797,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,
+		Err:         stderr,
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
-	if f, ok := stdout.(*os.File); ok {
+	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
 	if cf.server == "" {
@@ -837,6 +854,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, attachmentLabel(sessionID, attachedName))
 	}
 	return exitOK
+}
+
+// backgroundMetadata is what a --bg task carries. A person may answer its
+// questions later, except about removals that are refused when nobody is
+// there (PRD-075); the switch that skips those questions stays behind.
+func backgroundMetadata(dir string) map[string]string {
+	md := map[string]string{"project_dir": dir, "interactive": "true", runtime.UnattendedKey: "true"}
+	if envvar.Truthy(envvar.SkipMountedRm) {
+		md[runtime.SkipMountedRmKey] = "true"
+	}
+	return md
 }
 
 type agentSessionRow struct {
@@ -896,6 +924,12 @@ func terminalFile(file *os.File) bool {
 	return term.IsTerminal(file.Fd())
 }
 
+// onTerminal reports whether w is a terminal, wrapped (termtext) or not.
+func onTerminal(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && terminalFile(f)
+}
+
 // toolRuleList collects --allowedTools / --disallowedTools values. As in
 // Claude Code, one value may hold several rules separated by commas or
 // spaces; spaces inside a rule's parentheses belong to the rule.
@@ -952,7 +986,7 @@ func (l *dirList) Set(v string) error {
 }
 
 // uuidPattern is a UUID in its canonical text form (--session-id).
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var uuidPattern = lazyregexp.New(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 // optionalString is a flag whose empty value differs from leaving it out.
 type optionalString struct {

@@ -102,13 +102,13 @@ func setMounts(p *Plan) error {
 	pins, rules := p.Pins, p.Rules
 	for len(pins) > 0 || len(rules) > 0 {
 		if len(rules) == 0 || (len(pins) > 0 && pins[0] < rules[0].Path) {
-			if _, err := bindSelf(pins[0]); err != nil {
+			if _, err := bindSelf(pins[0]); err != nil && !p.removed(pins[0], err) {
 				return fmt.Errorf("pin %s: %w", pins[0], err)
 			}
 			pins = pins[1:]
 			continue
 		}
-		if err := applyRule(rules[0]); err != nil {
+		if err := applyRule(rules[0]); err != nil && !p.removed(rules[0].Path, err) {
 			return fmt.Errorf("%s: %w", rules[0].Path, err)
 		}
 		rules = rules[1:]

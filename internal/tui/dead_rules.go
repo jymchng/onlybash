@@ -7,8 +7,8 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
-	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/rulecheck"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // DeadRule is a deny or ask rule that can never match (card #135).
@@ -41,7 +41,7 @@ func DeadRules(from RuleSources) []DeadRule {
 				short = append(short[:79], '…')
 			}
 			out = append(out, DeadRule{List: list, Text: strings.ToUpper(list[:1]) + list[1:] + " rule " +
-				hooks.Printable(string(short)+" in "+where+" "+why)})
+				termtext.Printable(string(short)+" in "+where+" "+why)})
 		}
 	}
 	files := !from.Bare && !from.Remote
@@ -73,7 +73,7 @@ func DeadRules(from RuleSources) []DeadRule {
 	})
 	for _, d := range agentdefs.Discover(roots).Definitions {
 		for _, w := range d.DeadRules() {
-			out = append(out, DeadRule{List: "deny", Text: hooks.Printable("In the agent file " + d.Path + ", disallowedTools " + w)})
+			out = append(out, DeadRule{List: "deny", Text: termtext.Printable("In the agent file " + d.Path + ", disallowedTools " + w)})
 		}
 	}
 	return out

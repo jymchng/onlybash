@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"regexp"
 	goruntime "runtime"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 )
 
@@ -46,7 +46,7 @@ Session commands take <host>:<name|id> for a session on a host:
 // remoteGOOS is the system SSH hosts are judged for; tests replace it.
 var remoteGOOS = goruntime.GOOS
 
-var hostNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+var hostNameRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 func runRemote(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {

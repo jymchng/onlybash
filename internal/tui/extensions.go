@@ -77,6 +77,12 @@ func taskMetadata(o Options) map[string]string {
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
 	}
+	if o.SkipCriticalRm {
+		md["skip_critical_rm"] = "true"
+	}
+	if o.SkipMountedRm {
+		md["skip_mounted_rm"] = "true"
+	}
 	if o.Bare {
 		md["bare"] = "true"
 	}
