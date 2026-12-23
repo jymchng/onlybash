@@ -13,14 +13,14 @@ func legacyConversationBody(m model) string {
 		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
 	}
 	if m.running && m.answer != "" {
-		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
+		body += m.streamedAnswer()
 	}
 	if len(m.queued) > 0 || len(m.posted) > 0 {
 		if body != "" && !strings.HasSuffix(body, "\n\n") {
 			body += "\n"
 		}
 		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())), "\n") + "\n"
+			body += strings.TrimRight(m.userTurn(text), "\n") + "\n"
 		}
 		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"
 	}

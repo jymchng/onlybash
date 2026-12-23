@@ -158,7 +158,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, m.flowStatusText(), false)
 		return nil
 	case "goals":
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.fetchFlowGoalsThen(func(l *client.GoalList) string { return m.renderGoalsBlock(l) })
 	case "pause", "resume", "cancel":
 		if f.run.State.Terminal() {
@@ -170,7 +170,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 			f.confirmCancel = true
 			return nil
 		}
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.flowRunAction(word)
 	}
 	// Goal changes.
@@ -178,7 +178,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, "The goal-max has "+string(f.run.State)+"; its goals can no longer change", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	return m.flowGoalCommand(word, rest)
 }
 
@@ -223,7 +223,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 		m.sessionReply(command, "Wait for this turn to finish (or esc it), then /goal-max", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	c, sid, agent, permission := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission
 	settings := taskMetadata(m.opts)
 	return func() tea.Msg {
@@ -530,10 +530,10 @@ func (m *model) drainFlow() tea.Cmd {
 
 // flowRow is an event's transcript row ("" for none).
 func (m model) flowRow(ev *core.Event) string {
-	row := flowEventRow(m.styles, ev, m.contentWidth(), m.flow.run)
+	row := flowEventRow(m.styles, ev, flowWidth, m.flow.run)
 	if row != "" && ev.Type == "workflow.completed" {
 		if s, _ := ev.Data["summary"].(string); s != "" {
-			row += RenderAssistant(m.opts, s, m.contentWidth())
+			row += RenderAssistant(m.opts, s, flowWidth)
 		}
 		if files := strList(ev.Data["files_affected"]); len(files) > 0 {
 			row += m.styles.dim.Render("  Files: "+strings.Join(files, ", ")) + "\n\n"
@@ -586,7 +586,7 @@ func (m model) flowReply(text string, failed bool) string {
 		style = m.styles.red
 	}
 	const indent = "   "
-	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
+	wrapped := ansi.Wrap(text, flowWidth, "")
 	return m.styles.dim.Render("■  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
 }
 
@@ -1017,7 +1017,7 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		word := map[string]string{"s": "skip", "p": "postpone", "d": "delete", "f": "first"}[msg.String()]
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, flowWidth)), "\n"))
 		return m.flowGoalCommand(word, n), true
 	}
 	return nil, false
@@ -1069,7 +1069,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		return st.dim.Render("■  ") + strings.Join(lines, "\n"+indent) + "\n\n"
 	}
 	header := func(text string) string {
-		return st.goal.Render("◆ ") + st.bold.Render(truncate(text, max(10, width-2))) + "\n\n"
+		return st.goal.Render("◆ ") + st.bold.Render(text) + "\n\n"
 	}
 	goalN := func(idxKey string) string {
 		return fmt.Sprintf("%d of %d", intOf(d[idxKey])+1, intOf(d["goal_count"]))

@@ -127,7 +127,7 @@ func (m *model) applyGoalSynced(msg goalSyncedMsg) {
 	if !msg.cleared {
 		return
 	}
-	note := m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth())) + "\n\n"
+	note := m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n"
 	switch g {
 	case m.goal:
 		m.history = append(m.history, note)
@@ -225,7 +225,7 @@ func (m *model) goalViewNote(line string) {
 func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd {
 	e := m.viewedEntry()
 	sid := m.viewedSessionID()
-	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
+	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
 	if args == "clear" || args == "off" || args == "stop" {
 		m.goalViewNote(command)
 		local, remote := m.shownGoal()
@@ -317,7 +317,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	g.checking = false
 	switch {
 	case msg.cleared:
-		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth())) + "\n\n")
+		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n")
 		m.forgetGoal(true)
 		return nil
 	case msg.err != nil:

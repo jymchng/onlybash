@@ -281,7 +281,7 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	}
 	if note != "" {
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.dim.Render("  "+truncate(note, max(10, m.contentWidth()-2)))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+note)+"\n\n")
 	}
 }
 
@@ -293,7 +293,7 @@ func (m *model) applySwitchesOff(ev *core.Event) {
 		return
 	}
 	m.flushAnswer()
-	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(termtext.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render(termtext.Printable(msg))+"\n\n")
 }
 
 // withheldNote collects a print-mode run's hooks.withheld events into one

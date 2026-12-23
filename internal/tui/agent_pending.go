@@ -49,8 +49,8 @@ func (m model) renderAgentPending() string {
 	st := m.styles
 	var b strings.Builder
 	for _, p := range m.view.pending {
-		b.WriteString(strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(p.text, m.contentWidth())), "\n") + "\n")
+		b.WriteString(strings.TrimRight(m.userTurn(p.text), "\n") + "\n")
 	}
-	b.WriteString(st.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n")
+	b.WriteString(layoutText(st.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth()))
 	return b.String()
 }

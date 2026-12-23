@@ -30,13 +30,13 @@ func (e *BackgroundedError) Error() string {
 // reference prints command results.
 func (m *model) sessionReply(command, text string, failed bool) {
 	// The result sits directly under the command, as /goal's does.
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	style := m.styles.dim
 	if failed {
 		style = m.styles.red
 	}
 	const indent = "     "
-	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "/")
+	wrapped := ansi.Wrap(text, flowWidth, "/")
 	lines := strings.Split(wrapped, "\n")
 	for i, l := range lines {
 		lines[i] = style.Render(l)
@@ -127,6 +127,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 func (m *model) exportText() string {
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
 	body, _ = m.expandErrors(body)
+	body = layoutText(body, m.contentWidth())
 	lines := strings.Split(stripANSI(body), "\n")
 	for i, l := range lines {
 		lines[i] = strings.TrimRightFunc(l, unicode.IsSpace)

@@ -253,7 +253,7 @@ func TestLinesMatchJoinedBody(t *testing.T) {
 	v := agentModel(subagentEntry{TaskID: "t0", AgentID: "agt_x", SessionID: "ses_x", State: core.TaskRunning, Name: "x"})
 	v.viewKey, v.view = "t0", &agentView{loading: true}
 	for i, tasks := range [][]replayTask{{{ID: "t0", Input: core.WakeAgentInput, State: core.TaskRunning}}, turns[:1], turns} {
-		v = update(t, v, agentViewMsg{key: "t0", tasks: tasks, width: v.width})
+		v = update(t, v, agentViewMsg{key: "t0", tasks: tasks})
 		for _, note := range []string{"", "a note\n"} {
 			v.viewNotes = []string{note}
 			want := strings.Split(strings.TrimRight(v.agentViewSpaced(v.contentWidth()), "\n"), "\n")
@@ -327,7 +327,7 @@ func BenchmarkResumeConversation(b *testing.B) {
 			left := n - len(tail)
 			m.history = append(m.history, earlierRow(m.styles, left))
 			m.earlierAt = len(m.history) - 1
-			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, tail, m.contentWidth()), "\n")
+			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, tail, flowWidth), "\n")
 			m.startEarlier(tail, left)
 			_ = m.View()
 			return m

@@ -225,7 +225,7 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 	case msg.show && m.mcpPanel != nil:
 		// The panel draws the fresh state.
 	case msg.show:
-		m.history = append(m.history, renderMCPList(m.styles, msg.list, m.contentWidth()))
+		m.history = append(m.history, renderMCPList(m.styles, msg.list, flowWidth))
 	case msg.startup:
 		if n := mcpNotice(msg.list.Servers); n != "" {
 			m.history = append(m.history, m.styles.dim.Render("  "+n)+"\n\n")

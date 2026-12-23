@@ -64,10 +64,8 @@ type agentViewMsg struct {
 	// was read; done carries its final state.
 	resumed string
 	done    *core.Task
-	// tasks are the session's tasks with their new events, for the replay;
-	// width is the replay width they were loaded for.
+	// tasks are the session's tasks with their new events, for the replay.
 	tasks []replayTask
-	width int
 	// session and goal: the session's stored /goal, read with it.
 	session  string
 	goal     *core.SessionGoal
@@ -87,12 +85,11 @@ func (m model) loadView() tea.Cmd {
 		resumed = e.Resumed
 	}
 	var cur replayCursor
-	if m.view != nil && m.view.replay != nil && m.view.replay.width == m.width {
+	if m.view != nil && m.view.replay != nil {
 		cur = m.view.replay.cursor()
 	} else {
 		cur = (*agentReplay)(nil).cursor()
 	}
-	width := m.width
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
@@ -120,7 +117,7 @@ func (m model) loadView() tea.Cmd {
 		// The session's recorded events, replayed through the main
 		// conversation's renderer.
 		if tasks, err := loadReplayTasks(ctx, c, sessionID, cur); err == nil && len(tasks) > 0 {
-			return agentViewMsg{key: key, resumed: resumed, done: done, tasks: tasks, width: width,
+			return agentViewMsg{key: key, resumed: resumed, done: done, tasks: tasks,
 				session: sessionID, goal: goal, goalRead: goalRead}
 		}
 		// No tasks (a session made another way): its transcript.
@@ -158,7 +155,7 @@ func (m model) agentViewSpaced(width int) string {
 	}
 	rv := v.replay.view(m)
 	hist, _ := rv.cachedHistoryBody()
-	tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+	tail := rv.appendTail(hist)[len(hist):] + m.viewTail()
 	return spaceJoin(spaceJoin(m.agentViewOrigin(*e), hist), spaceBlocks(tail))
 }
 
@@ -176,7 +173,13 @@ func (m model) agentViewLines() (lines []string, ok bool) {
 	if !ok {
 		return nil, false
 	}
-	return rv.withTail(flat, endsNL, true, m.renderAgentPending()+strings.Join(m.viewNotes, "")), true
+	return rv.withTail(flat, endsNL, true, m.viewTail()), true
+}
+
+// viewTail is what follows the viewed conversation: the prompts it has not
+// read and the notes of commands run here.
+func (m model) viewTail() string {
+	return m.renderAgentPending() + layoutText(strings.Join(m.viewNotes, ""), m.contentWidth())
 }
 
 // agentViewOrigin is the agent view's first line: where the conversation
@@ -188,7 +191,7 @@ func (m model) agentViewOrigin(e subagentEntry) string {
 		// it did not come from a main one.
 		origin = "› Session " + e.SessionID
 	}
-	return m.styles.dim.Render(origin) + "\n"
+	return clipTo(m.styles.dim.Render(origin), m.contentWidth()) + "\n"
 }
 
 // agentViewBody renders the viewed agent's conversation for the body area,
@@ -207,8 +210,7 @@ func (m model) agentViewBody(width int) string {
 		b.WriteString(v.replay.view(m).conversationBody())
 		// Prompts posted to the child's turn and not yet read draw under it,
 		// exactly as main draws its queue.
-		b.WriteString(m.renderAgentPending())
-		b.WriteString(strings.Join(m.viewNotes, ""))
+		b.WriteString(m.viewTail())
 		return b.String()
 	}
 	switch {
@@ -218,7 +220,7 @@ func (m model) agentViewBody(width int) string {
 		b.WriteString(st.red.Render("✗ "+v.err.Error()) + "\n")
 	}
 	if v != nil {
-		b.WriteString(v.transcriptBody(m.opts, st, width))
+		b.WriteString(v.transcriptBody(m.opts, st, flowWidth))
 	}
 	if e.live() {
 		glyph := m.spinnerGlyph()
@@ -240,7 +242,7 @@ func (m model) agentViewBody(width int) string {
 		b.WriteString("\n" + st.yellow.Render("■ Stopped") + "\n")
 	}
 	b.WriteString(strings.Join(m.viewNotes, ""))
-	return b.String()
+	return layoutText(b.String(), width)
 }
 
 // renderTranscriptEntries renders session transcript entries exactly as the
@@ -311,11 +313,16 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 	names, done := map[string]string{}, map[string]bool{}
 	maps.Copy(names, p.names)
 	maps.Copy(done, p.done)
+	room := min(width-6, previewCells)
+	head := func(line string) string { return line }
+	if width == flowWidth {
+		head = clipLine // the window cuts it
+	}
 	writeResult := func(en map[string]any, name string) {
 		content, _ := en["content"].(string)
 		summary, detail, errs, more, failed := transcriptToolResult(name, content)
 		if summary != "" {
-			b.WriteString(RenderToolBlock(o, fitWidth(summary, width-6), fitLines(detail, width-6), fitLines(errs, width-6), more, failed))
+			b.WriteString(RenderToolBlock(o, fitWidth(summary, room), fitLines(detail, room), fitLines(errs, room), more, failed))
 		}
 	}
 	for _, en := range p.entries {
@@ -356,7 +363,7 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 				raw, _ := call["arguments"].(string)
 				names[id], p.calls[id] = name, name
 				avail := width - len(toolDisplayName(name)) - 5
-				b.WriteString(RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), max(10, avail))))
+				b.WriteString(head(RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), min(max(10, avail), previewCells)))))
 				// Its result right beneath, as the live view draws it.
 				if r, ok := results[id]; ok && id != "" {
 					writeResult(r, name)
