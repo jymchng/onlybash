@@ -11,6 +11,16 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.161] - 2026-12-23
+
+### Fixed
+- **Scheduled prompts:** the scheduler is told that a run is over in the same step that ends the run. Nothing changes in how schedules run; two tests that failed now and then on macOS are reliable. (card #222)
+
+## [0.8.160] - 2026-12-23
+
+### Fixed
+- **Panels in the terminal app say when they are empty, loading or failed, and what to do next.** When the daemon does not answer, the agents hub, background commands, `/mcp`, `/hooks`, `/rewind`, `/goal-max` and `/schedule` now say so in plain words with the next step (`/restart-daemon starts it again`), not a raw network error, an endless "Loading…" or "nothing here". `/permissions` names a settings file it cannot read, whose rules used to be missing without a word, and `/plugin` no longer says "No plugins" when it could not read the list. `/mcp` shows a failed server's whole reason and keeps a failed sign-in's reason on screen. One missed answer no longer stops the watch over background commands, and `/goal-max add` no longer starts a new run when the current one could not be looked up.
+
 ## [0.8.159] - 2026-12-23
 
 ### Fixed

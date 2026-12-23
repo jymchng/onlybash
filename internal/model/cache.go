@@ -3,9 +3,10 @@ package model
 import (
 	"errors"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // PromptCache is the per-request prompt-caching policy. Each provider applies
@@ -98,8 +99,8 @@ func (c PromptCache) retentionValue() string {
 }
 
 var (
-	capNumber   = regexp.MustCompile(`\d[\d,_]*`)
-	capKeywords = regexp.MustCompile(`(?i)max_tokens|max_completion_tokens|max_output_tokens|maximum (allowed )?(number of )?(output|completion) tokens|output tokens`)
+	capNumber   = lazyregexp.New(`\d[\d,_]*`)
+	capKeywords = lazyregexp.New(`(?i)max_tokens|max_completion_tokens|max_output_tokens|maximum (allowed )?(number of )?(output|completion) tokens|output tokens`)
 )
 
 // OutputCapFromError reads a model's output-token limit from an error that

@@ -162,6 +162,30 @@ func (m model) agentViewSpaced(width int) string {
 	return spaceJoin(spaceJoin(m.agentViewOrigin(*e), hist), spaceBlocks(tail))
 }
 
+// agentViewLines is agentViewSpaced as display lines, from the replay's line
+// cache. ok is false when there is no replay to draw or its layout needs the
+// joined text.
+func (m model) agentViewLines() (lines []string, ok bool) {
+	e, v := m.viewedEntry(), m.view
+	if e == nil || v == nil || v.replay == nil || len(v.replay.order) == 0 {
+		return nil, false
+	}
+	rv := v.replay.view(m)
+	rv.lead = strings.TrimSuffix(m.agentViewOrigin(*e), "\n")
+	flat, endsNL, ok := rv.historyFlatLines()
+	if !ok {
+		return nil, false
+	}
+	return rv.withTail(flat, endsNL, func(end string) string {
+		hist := end
+		if len(flat) == 1 {
+			hist = "" // only the origin line
+		}
+		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
+		return spaceJoin(end, spaceBlocks(tail))
+	}), true
+}
+
 // agentViewOrigin is the agent view's first line: where the conversation
 // came from.
 func (m model) agentViewOrigin(e subagentEntry) string {

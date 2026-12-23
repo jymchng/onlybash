@@ -3,8 +3,9 @@ package model
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"sync"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // ScriptStep is one scripted reply of a Script provider. Phase, when set,
@@ -36,7 +37,7 @@ type Script struct {
 	n        int
 }
 
-var phaseMarker = regexp.MustCompile(`\[goal-flow phase: ([a-z_]+)\]`)
+var phaseMarker = lazyregexp.New(`\[goal-flow phase: ([a-z_]+)\]`)
 
 // NewScript returns a Script replaying steps.
 func NewScript(steps ...ScriptStep) *Script {
