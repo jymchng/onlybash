@@ -97,6 +97,8 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// answerBuf is what addAnswer grows m.answer in.
+	answerBuf *strings.Builder
 	// lead is a line drawn above the history: the agent view's origin.
 	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
@@ -546,7 +548,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	before := -1
 	_, isKey := msg.(tea.KeyMsg)
 	_, isMouse := msg.(tea.MouseMsg)
-	if m.scroll > 0 && !isKey && !isMouse {
+	// Earlier messages arrive above them, where the offset does not count.
+	_, isEarlier := msg.(earlierLoadedMsg)
+	if m.scroll > 0 && !isKey && !isMouse && !isEarlier {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
@@ -2248,7 +2252,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
-			m.answer += text
+			m.addAnswer(text)
 			m.outChars += len(text)
 		}
 	case "model.restart":
