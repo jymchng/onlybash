@@ -350,7 +350,7 @@ func TestEscalationSchema(t *testing.T) {
 func TestEscalationSchemaUnderBlanketDeny(t *testing.T) {
 	for rule, offered := range map[string]bool{
 		"BashUnsandboxed": false, "BashUnsandboxed(*)": false, "BashUnsandboxed()": false,
-		"BashUnsandboxed(git push *)": true, "Bash(git push *)": true, "bashunsandboxed": true, "WebSearch": true,
+		"BashUnsandboxed(git push *)": true, "Bash(git push *)": true, "bashunsandboxed": false, "BashUn*": false, "WebSearch": true,
 	} {
 		tr, _ := escalateRun(t, "", func(c *runtime.Config) { c.Rules = &runtime.PermissionRules{Deny: []string{rule}} }, bashCall("c1", "ls"))
 		if got := strings.Contains(bashSchema(t, tr.script.requests[0]), `"unsandboxed"`); got != offered {

@@ -92,6 +92,9 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 			}
 		}
 	}
+	if runErr == nil && run.Settings[NoSpendingKey] == "true" {
+		md[NoSpendingKey] = "true" // also when the run works on a copied conversation
+	}
 	for k, v := range meta {
 		md[k] = v
 	}
@@ -132,7 +135,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if s.executor.onChange != nil {
 		s.executor.onChange(api.Notification{Type: "task.changed", TaskID: t.ID, SessionID: t.SessionID, AgentID: t.AgentID, State: string(t.State)})
 	}
-	return s.executor.Run(context.WithoutCancel(ctx), t.ID)
+	return s.executor.start(context.WithoutCancel(ctx), t)
 }
 
 func (h workflowHost) CancelTask(_ context.Context, taskID string) {
@@ -198,7 +201,7 @@ func (h workflowHost) Ask(ctx context.Context, sessionID, taskID string, q core.
 			h.s.API.PublishNotification(api.Notification{Type: "session.changed", SessionID: sessionID, TaskID: runID})
 		}
 	}
-	answers, err := waitForAnswers(ctx, st, apr.ID)
+	answers, err := waitForAnswers(ctx, st, nil, apr.ID, 0)
 	if err != nil {
 		if ctx.Err() != nil {
 			// Unanswered: expire it so no client keeps showing it.

@@ -46,6 +46,8 @@ type folderTrust struct {
 	At      time.Time `json:"at"`
 
 	Repository bool `json:"repository,omitempty"` // trusted as a git repository, whatever its settings
+
+	OutsideImports *bool `json:"outside_imports,omitempty"` // whether its instruction files may import files from outside
 }
 
 type folderTrusts struct {
@@ -103,7 +105,9 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 			}
 			edit(f)
 			f.At = time.Now().UTC().Truncate(time.Second)
-			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool { return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository })
+			s.Folders = slices.DeleteFunc(s.Folders, func(f folderTrust) bool {
+				return len(f.Hashes) == 0 && f.Refused == "" && !f.Repository && f.OutsideImports == nil
+			})
 			return s, nil
 		})
 	}
@@ -167,6 +171,27 @@ func repositoryOf(dir string) (r repository) {
 		}
 	}
 	return r
+}
+
+// ProjectFolders are the folders whose skills and commands a session in dir
+// gets, the nearest first: dir and those above it up to the top of its
+// repository, never beyond. They are the folders the person's answer about
+// the repository covers, so in a home folder kept in git it is dir alone.
+func ProjectFolders(dir string) []string {
+	if dir == "" {
+		return nil
+	}
+	folders := []string{dir}
+	r := repositoryOf(dir)
+	abs, err := filepath.Abs(dir)
+	if err != nil || !r.whole {
+		return folders
+	}
+	for d := pin.Resolved(abs); d != r.root && d != filepath.Dir(d); {
+		d = filepath.Dir(d)
+		folders = append(folders, d)
+	}
+	return folders
 }
 
 func isHomeFolder(dir string) bool {
@@ -398,7 +423,7 @@ func TrustedRepository(dir string) bool {
 
 // ForgetFolder removes the answers about a folder and the repository it is in.
 func ForgetFolder(projectDir string) error {
-	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository = nil, "", false }
+	forget := func(f *folderTrust) { f.Hashes, f.Refused, f.Repository, f.OutsideImports = nil, "", false, nil }
 	folder := folderOf(LocalProjectSettingsPath(projectDir))
 	if r := repositoryOf(projectDir); r.folder != "" && r.folder != folder {
 		if err := changeFolderTrust(r.folder, forget); err != nil {

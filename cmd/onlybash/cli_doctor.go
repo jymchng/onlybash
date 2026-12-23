@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -135,8 +136,11 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	cfg, err := config.Load() // sets the variables of the settings' "env" too
+	issues = append(issues, printNetwork(stdout, ds.Lock)...)
+
 	fmt.Fprintln(stdout, "\nProvider")
-	if cfg, err := config.Load(); err != nil {
+	if err != nil {
 		fmt.Fprintln(stdout, "- not tested: correct the settings first")
 		if len(issues) == 0 {
 			issues = append(issues, err.Error())
@@ -241,7 +245,7 @@ func probe(name, base string) (string, bool) {
 		return err.Error(), true
 	}
 	start := time.Now()
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := (&http.Client{Transport: netenv.Default()}).Do(req)
 	if err != nil {
 		return model.ExplainConnection(model.ProviderConfig{Name: name}, err).Error(), true
 	}

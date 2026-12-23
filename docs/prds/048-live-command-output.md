@@ -126,7 +126,20 @@ After 046. One PR across `internal/runtime`, `internal/api`,
   `TestVerboseShowsLastLines`). Nothing is sent when no new text is visible:
   a command costs at most one event more, with a tail of at most 8 lines from
   the last 2 KiB.
-- Limits: `-p --goal-max` does not show the tail. `tool.output` is kept in the
-  session event log like other record events (`core.EventIsStreamFrame` covers
-  only `model.delta` and `model.restart`), unlike design point 3.
+- Retention (card #136), instead of design point 3's stream frame, whose shared
+  64 KiB tail output would have emptied of the answer's text: each event
+  replaces its call's previous one in the store (`store.outputEvents`,
+  `TestMemoryOutputEvents`, `TestPostgresOutputEvents`). The session log
+  rewrites its last lines in place and holds none of a finished call
+  (`TestSessionLogOutputEvents`). In memory and in PostgreSQL the last 8
+  finished calls of a task keep theirs, so a reader or a polling server that is
+  late by a few calls still gets a command's last lines. Sequence numbers are
+  assigned as before; readers see gaps. A ten-minute command that prints all
+  the time stored 2,400 events (2.1 to 5 MB) and now stores one.
+- Limits: a client that was away gets the newest lines, not those that went by.
+- `-p --goal-max --verbose` (card #175) follows each phase's task and its
+  subagents (`tui.LiveTasks`, `TestLiveTasks…`, `TestGoalFlowPrintLive`):
+  every line starts with its owner, and while several commands print, each
+  has one turn every 2 s. Goal checks send no `tool.output`, so they are not
+  shown.
 - Not done: no tmux capture yet.

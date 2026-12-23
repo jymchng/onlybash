@@ -38,7 +38,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 	}
 	str := func(k string) string { s, _ := args[k].(string); return s }
 	switch call.Name {
-	case "read":
+	case "read", viewImageName:
 		path := str("path")
 		if path == "" || ws == nil {
 			return false
@@ -47,7 +47,7 @@ func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolC
 		if err != nil {
 			return false
 		}
-		d, _ := cfg.Rules.decide("read", abs, cfg.Workspace)
+		d, _ := cfg.Rules.decide(call.Name, abs, cfg.Workspace)
 		return d != ruleAsk
 	case "web_fetch":
 		return !e.wouldAsk(cfg, permWeb, "web_fetch", str("url"), false)
@@ -102,7 +102,7 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return !(class == permExec && readOnlyCommand(detail, cfg.Workspace))
 	}
 	policy := e.approvalPolicy(cfg)
-	return policy == core.ApprovalAlways || (sensitive && permissionPrompt(cfg) == nil && cfg.Approvals != nil && policy != core.ApprovalNever)
+	return policy == core.ApprovalAlways || (sensitive && policy != core.ApprovalNever)
 }
 
 // startGroup starts the run of safe calls beginning at calls[i] when there

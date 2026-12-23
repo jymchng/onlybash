@@ -146,6 +146,8 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		sendInit()
 		sendReplay()
 		switch ev.Type {
+		case "instructions.imports":
+			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "model.delta":
 			if t, ok := ev.Data["turn"].(float64); ok && int(t) > turns {
 				flush()

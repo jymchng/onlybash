@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -175,14 +176,7 @@ func (m model) agentViewLines() (lines []string, ok bool) {
 	if !ok {
 		return nil, false
 	}
-	return rv.withTail(flat, endsNL, func(end string) string {
-		hist := end
-		if len(flat) == 1 {
-			hist = "" // only the origin line
-		}
-		tail := rv.appendTail(hist)[len(hist):] + m.renderAgentPending() + strings.Join(m.viewNotes, "")
-		return spaceJoin(end, spaceBlocks(tail))
-	}), true
+	return rv.withTail(flat, endsNL, true, m.renderAgentPending()+strings.Join(m.viewNotes, "")), true
 }
 
 // agentViewOrigin is the agent view's first line: where the conversation
@@ -252,18 +246,71 @@ func (m model) agentViewBody(width int) string {
 // renderTranscriptEntries renders session transcript entries exactly as the
 // main conversation draws them live: ❯ prompt, ● Tool(args) for each call
 // with its ⎿ result block beneath, ● answer text.
-func renderTranscriptEntries(o Options, st *styles, entries []map[string]any, width int) string {
-	var b strings.Builder
-	names := map[string]string{} // tool call id → tool name
+func renderTranscriptEntries(o Options, _ *styles, entries []map[string]any, width int) string {
+	p := transcriptPart{entries: entries}
 	results := map[string]map[string]any{}
-	for _, en := range entries {
+	p.addResults(results)
+	return p.render(o, results, width)
+}
+
+// transcriptPart is a stretch of a transcript, drawn as it looks in the
+// whole. A tool result is drawn under its call, which may be in the part
+// before.
+type transcriptPart struct {
+	entries []map[string]any
+	done    map[string]bool   // results drawn under a call before the part
+	names   map[string]string // names of the calls without an id before it
+	// Set by render.
+	calls   map[string]string // tool call id → tool name
+	orphans map[string]bool   // results drawn without a call before them
+	open    map[string]bool   // calls drawn without a result
+}
+
+// addResults adds the part's tool results by call id. The newest result of
+// an id counts, so parts are added from the newest to the oldest.
+func (p *transcriptPart) addResults(results map[string]map[string]any) {
+	for i := len(p.entries) - 1; i >= 0; i-- {
+		en := p.entries[i]
 		if role, _ := en["role"].(string); role == "tool" {
-			if id, _ := en["tool_call_id"].(string); id != "" {
+			if id, _ := en["tool_call_id"].(string); id != "" && results[id] == nil {
 				results[id] = en
 			}
 		}
 	}
-	done := map[string]bool{}
+}
+
+// follow tells the part about the calls of a part before it and the results
+// known since, and reports whether it must be drawn again.
+func (p *transcriptPart) follow(calls map[string]string, results map[string]map[string]any) bool {
+	changed := false
+	for id := range p.open {
+		changed = changed || results[id] != nil
+	}
+	for id := range p.orphans {
+		name, ok := calls[id]
+		if !ok {
+			continue
+		}
+		changed = true
+		if id == "" {
+			p.names = map[string]string{"": name}
+			continue
+		}
+		if p.done == nil {
+			p.done = map[string]bool{}
+		}
+		p.done[id] = true
+	}
+	return changed
+}
+
+// render draws the part. results holds every known result by call id.
+func (p *transcriptPart) render(o Options, results map[string]map[string]any, width int) string {
+	var b strings.Builder
+	p.calls, p.orphans, p.open = map[string]string{}, map[string]bool{}, map[string]bool{}
+	names, done := map[string]string{}, map[string]bool{}
+	maps.Copy(names, p.names)
+	maps.Copy(done, p.done)
 	writeResult := func(en map[string]any, name string) {
 		content, _ := en["content"].(string)
 		summary, detail, errs, more, failed := transcriptToolResult(name, content)
@@ -271,7 +318,7 @@ func renderTranscriptEntries(o Options, st *styles, entries []map[string]any, wi
 			b.WriteString(RenderToolBlock(o, fitWidth(summary, width-6), fitLines(detail, width-6), fitLines(errs, width-6), more, failed))
 		}
 	}
-	for _, en := range entries {
+	for _, en := range p.entries {
 		role, _ := en["role"].(string)
 		content, _ := en["content"].(string)
 		switch role {
@@ -288,7 +335,13 @@ func renderTranscriptEntries(o Options, st *styles, entries []map[string]any, wi
 			}
 			name, _ := en["name"].(string)
 			if name == "" {
-				name = names[id]
+				var known bool
+				if name, known = names[id]; !known {
+					p.orphans[id] = true
+				}
+			}
+			if id != "" {
+				p.orphans[id] = true
 			}
 			writeResult(en, name)
 		default:
@@ -301,13 +354,15 @@ func renderTranscriptEntries(o Options, st *styles, entries []map[string]any, wi
 				name, _ := call["name"].(string)
 				id, _ := call["id"].(string)
 				raw, _ := call["arguments"].(string)
-				names[id] = name
+				names[id], p.calls[id] = name, name
 				avail := width - len(toolDisplayName(name)) - 5
 				b.WriteString(RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), max(10, avail))))
 				// Its result right beneath, as the live view draws it.
 				if r, ok := results[id]; ok && id != "" {
 					writeResult(r, name)
 					done[id] = true
+				} else if id != "" {
+					p.open[id] = true
 				}
 			}
 		}
@@ -387,7 +442,10 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		all := append(out, errOut...)
 		d, n := clip(all[1:])
 		return all[0], d, nil, n, false
-	case "read":
+	case "read", "view_image":
+		if img, ok := obj["image"].(string); ok {
+			return "Viewed image " + str(obj["path"]) + " (" + img + ")", nil, nil, 0, false
+		}
 		if n, ok := obj["lines"].(float64); ok {
 			return fmt.Sprintf("Read %d %s", int(n), pluralWord(int(n), "line", "lines")), nil, nil, 0, false
 		}

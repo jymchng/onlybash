@@ -70,7 +70,9 @@ func object(raw json.RawMessage) (map[string]any, bool) {
 	return m, true
 }
 
-func fileTool(tool string) bool { return tool == "read" || tool == "write" || tool == "edit" }
+func fileTool(tool string) bool {
+	return tool == "read" || tool == "view_image" || tool == "write" || tool == "edit"
+}
 
 // claudeInput gives a tool's arguments Claude Code's field names.
 func claudeInput(tool string, raw json.RawMessage) any {

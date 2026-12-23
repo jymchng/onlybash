@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -105,5 +106,55 @@ func TestMemoryAcrossProjectSessions(t *testing.T) {
 	}
 	if !strings.Contains(reqs[4].System, "project-instruction-AGENTS.md") {
 		t.Error("disabling auto memory removed instructions")
+	}
+}
+
+// A run never asks about imports from outside: they wait for the answer, are
+// reported, and a deny rule holds after a yes.
+func TestImportsInARun(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
+	t.Setenv("USERPROFILE", userHome)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "settings.json"))
+	for path, text := range map[string]string{
+		filepath.Join(userHome, "mine.md"):   "my-own-rule",
+		filepath.Join(userHome, "key.md"):    "secret-key",
+		filepath.Join(project, "in.md"):      "inner-rule",
+		filepath.Join(project, "CLAUDE.md"):  "@in.md @~/mine.md @~/key.md",
+		filepath.Join(home, "settings.json"): `{"permissions":{"deny":["Read(~/key.md)"]}}`,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := model.NewFake([]model.FakeTurn{{Text: "one"}, {Text: "two"}})
+	srv, err := New(t.Context(), testConfig(t), Options{Provider: p, LocalProjects: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	agent, seed := seedAgentAndTask(t, srv, "seed")
+	for i := range 2 {
+		task := &core.Task{
+			ID: fmt.Sprintf("tsk_imports_%d", i), AgentID: agent.ID,
+			State: core.TaskAccepted, Input: "Task", Execution: seed.Execution,
+			Metadata: map[string]string{ProjectDirKey: project}, CreatedAt: core.Now(), Version: 1,
+		}
+		if err := srv.Store.CreateTask(t.Context(), task); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.executor.Run(t.Context(), task.ID); err != nil {
+			t.Fatal(err)
+		}
+		waitTask(t, srv, task.ID)
+		got := p.Requests()[i].System
+		if !strings.Contains(got, "inner-rule") || strings.Contains(got, "secret-key") || strings.Contains(got, "my-own-rule") != (i == 1) {
+			t.Errorf("run %d: %s", i, got[strings.LastIndex(got, "\n### "):])
+		}
+		if err := config.AnswerOutsideImports(project, true); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

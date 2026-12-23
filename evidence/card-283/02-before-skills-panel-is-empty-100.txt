@@ -1,0 +1,30 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-283/run1/proj/pkg/a
+
+❯ /fixit 42 now
+
+Thought for 0s
+
+● Hello from the stand-in. You said: /fixit 42 now
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /frontend:component Button
+
+Thought for 0s
+
+● Hello from the stand-in. You said: /frontend:component Button
+
+✻ Pondered for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  0 skills
+
+  ⌕ Search skills…
+
+  No skills. Add a SKILL.md under ~/.onlybash/skills/<name>/ or ./.claude/skills/<name>/
+
+  ↑/↓ to navigate · space to change · / to search · t to sort · esc to close
+

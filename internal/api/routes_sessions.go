@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/fabric"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -34,11 +35,15 @@ type sessionCreate struct {
 type transcriptBody struct {
 	Entries []map[string]any `json:"entries"`
 	Content string           `json:"content"`
+	// ImagesFrom is the session the entries were copied from: its copies of
+	// the images they name are copied too (PRD-073).
+	ImagesFrom string `json:"images_from"`
 }
 
 func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Post("/agents/{agent_id}/sessions", s.createSession)
 	r.Get("/sessions", s.listSessions)
+	r.Post("/sessions/search", s.searchSessions)
 	r.Get("/sessions/{session_id}", s.getSession)
 	r.Patch("/sessions/{session_id}", s.patchSession)
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
@@ -450,11 +455,14 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	data, err := io.ReadAll(f)
-	if err != nil {
+	// One buffer of the right size: growing one would hold several copies.
+	var buf bytes.Buffer
+	buf.Grow(int(fi.Size()) + bytes.MinRead)
+	if _, err := buf.ReadFrom(f); err != nil {
 		respondError(w, r, err)
 		return
 	}
+	data := buf.Bytes()
 	if !json.Valid(data) || bytes.TrimSpace(data)[0] != '{' {
 		respondError(w, r, errBadRequest("transcript is not valid JSON"))
 		return
@@ -585,6 +593,20 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		respondError(w, r, err)
 		return
+	}
+	if in.ImagesFrom != "" {
+		if _, err := s.deps.Store.GetSession(r.Context(), in.ImagesFrom); err != nil {
+			respondError(w, r, err)
+			return
+		}
+		from, err := s.transcriptDir(in.ImagesFrom)
+		if err == nil {
+			err = runtime.CopyImages(filepath.Dir(from), filepath.Dir(dir), in.Entries)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
 	}
 	payload := map[string]any{
 		"session_id": id,

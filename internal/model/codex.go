@@ -72,13 +72,37 @@ type codexItem struct {
 	Name      string           `json:"name,omitempty"`
 	Arguments string           `json:"arguments,omitempty"`
 	CallID    string           `json:"call_id,omitempty"`
-	Output    *string          `json:"output,omitempty"`
+	Output    any              `json:"output,omitempty"` // a string, or []codexPart with images
 	Extra     *json.RawMessage `json:"-"`
 }
 
 type codexContent struct {
 	Type string `json:"type"`
 	Text string `json:"text"`
+}
+
+// codexPart is one part of a tool result that has images.
+type codexPart struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	ImageURL string `json:"image_url,omitempty"`
+}
+
+// codexOutput is a tool result's text, in a list with its images when it
+// has any.
+func codexOutput(m Message) any {
+	text := withReminder(m.Content, m.Reminder)
+	if len(m.Images) == 0 {
+		return text
+	}
+	var parts []codexPart
+	if text != "" {
+		parts = append(parts, codexPart{Type: "input_text", Text: text})
+	}
+	for _, img := range m.Images {
+		parts = append(parts, codexPart{Type: "input_image", ImageURL: img.dataURL()})
+	}
+	return parts
 }
 
 // Complete performs one turn.
@@ -89,6 +113,10 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 // CompleteStream performs one Responses API turn, passing each output text
 // delta to h.Text as it arrives.
 func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
+	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+}
+
+func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	modelName := req.Model
 	if modelName == "" {
 		modelName = c.cfg.Model
@@ -162,7 +190,7 @@ func (c *Codex) send(ctx context.Context, payload []byte, modelName string, st *
 	if resp.StatusCode != http.StatusOK {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 600))
 		if resp.StatusCode == http.StatusBadRequest && isContextOverflow(string(snippet)) {
-			return nil, fmt.Errorf("%w: %s", ErrContextOverflow, snippet)
+			return nil, fmt.Errorf("%w: %s", ErrContextOverflow, truncateStr(string(snippet), 600))
 		}
 		return nil, withGaveUp(codexHTTPError(resp.StatusCode, modelName, snippet), gaveUp)
 	}
@@ -176,8 +204,7 @@ func codexInput(msgs []Message) []codexItem {
 		case RoleSystem:
 			continue // sent as instructions
 		case RoleTool:
-			out := withReminder(m.Content, m.Reminder)
-			in = append(in, codexItem{Type: "function_call_output", CallID: m.ToolCallID, Output: &out})
+			in = append(in, codexItem{Type: "function_call_output", CallID: m.ToolCallID, Output: codexOutput(m)})
 		case RoleAssistant:
 			if m.Content != "" {
 				in = append(in, codexItem{Type: "message", Role: "assistant",
@@ -262,6 +289,9 @@ func parseCodexStream(r io.Reader, modelName string, st *streamState) (*Response
 			if transientStreamMessage(msg) {
 				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrTransient)
 			}
+			if text.Len() == 0 && strings.Contains(strings.ToLower(msg), "image") {
+				return nil, fmt.Errorf("chatgpt: %s: %w", truncateStr(msg, 400), ErrInvalidRequest)
+			}
 			return nil, fmt.Errorf("chatgpt: %s", truncateStr(msg, 400))
 		}
 	}
@@ -320,7 +350,7 @@ func codexFinal(raw json.RawMessage, modelName, text string, calls []ToolCall) (
 		_ = json.Unmarshal(raw, &r)
 	}
 	if r.Error != nil && r.Error.Message != "" {
-		return nil, fmt.Errorf("chatgpt: %s", r.Error.Message)
+		return nil, fmt.Errorf("chatgpt: %s", truncateStr(r.Error.Message, 600))
 	}
 	// A call that was cut off may be only here: the stream has no
 	// output_item.done for it.
@@ -439,6 +469,7 @@ func firstNonEmptyStr(v ...string) string {
 }
 
 func truncateStr(s string, n int) string {
+	s = withoutData(s)
 	if len(s) <= n {
 		return s
 	}
@@ -477,6 +508,8 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 	}
 	lower := strings.ToLower(code + " " + msg)
 	switch {
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && strings.Contains(lower, "image"):
+		return fmt.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):
 		return fmt.Errorf("chatgpt: model %q is not available on this ChatGPT plan (HTTP %d %s). "+

@@ -17,29 +17,28 @@ import (
 // with the spelling to recommend. Names not here that match in any case are
 // other built-in tools.
 var ruleNames = map[string]string{
-	"bash": "Bash", "read": "Read", "edit": "Edit", "write": "Write",
+	"bash": "Bash", "read": "Read", "view_image": "view_image", "edit": "Edit", "write": "Write",
 	"web_fetch": "WebFetch", "web_search": "WebSearch", "todo_write": "TodoWrite",
 	"task": "Task", "skill": "Skill", "transcript": "transcript", "auto_memory": "auto_memory",
 	"send_message": "send_message", "spawn_session": "spawn_session", "session_status": "session_status",
 	"exit_plan_mode": "exit_plan_mode", "shell_output": "shell_output", "kill_shell": "kill_shell",
 	"ask_user_question": "ask_user_question", "finish": "finish", "structured_output": "structured_output",
-	"mcp": "mcp",
+	"mcp": "mcp", "bash_unsandboxed": "BashUnsandboxed",
+	// Claude Code's names.
+	"webfetch": "WebFetch", "websearch": "WebSearch", "todowrite": "TodoWrite", "bashunsandboxed": "BashUnsandboxed",
+	"agent": "Task", "bashoutput": "shell_output", "killshell": "kill_shell",
+	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode",
 }
-
-// exact are the names that match in this spelling only.
-var exact = []string{"WebFetch", "WebSearch", "TodoWrite", "BashUnsandboxed"}
 
 // checked are the tools whose calls are compared with the rules. A deny rule
 // without a pattern takes any other tool away; an ask rule or a pattern for
 // one does nothing.
-var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "auto_memory", "BashUnsandboxed"}
+var checked = []string{"Bash", "Read", "Edit", "Write", "WebFetch", "WebSearch", "view_image", "auto_memory", "BashUnsandboxed"}
 
-// claudeNames are Claude Code's names for tools that OnlyBash calls
-// something else, in lower case.
+// claudeNames are other names Claude Code has or had for tools that OnlyBash
+// calls something else, in lower case.
 var claudeNames = map[string]string{
-	"agent": "Task", "multiedit": "Edit", "bashoutput": "shell_output", "taskoutput": "shell_output",
-	"killshell": "kill_shell", "killbash": "kill_shell", "taskstop": "kill_shell",
-	"askuserquestion": "ask_user_question", "exitplanmode": "exit_plan_mode",
+	"multiedit": "Edit", "taskoutput": "shell_output", "killbash": "kill_shell", "taskstop": "kill_shell",
 }
 
 // claudeOnly are Claude Code's tools that OnlyBash lacks, in lower case. A
@@ -73,8 +72,8 @@ func Check(list, rule string) string {
 	}
 	name = strings.TrimSpace(name)
 	lower := strings.ToLower(name)
-	if strings.HasPrefix(lower, "mcp__") {
-		return "" // its server may only not be connected
+	if strings.HasPrefix(lower, "mcp__") || strings.Contains(name, "*") {
+		return "" // its server may only not be connected; a glob may be for one
 	}
 	say := func(why, instead string) string {
 		s := why + ", so " + effect + "."
@@ -85,9 +84,6 @@ func Check(list, rule string) string {
 	}
 
 	tool := ruleNames[lower]
-	if slices.Contains(exact, name) {
-		tool = name
-	}
 	if tool == "" {
 		if slices.Contains(claudeOnly, lower) {
 			return ""
@@ -150,7 +146,6 @@ func likelyName(name string) (likely string, claude bool) {
 			add(lower, to)
 		}
 	}
-	add("BashUnsandboxed", "BashUnsandboxed")
 	return likely, false
 }
 

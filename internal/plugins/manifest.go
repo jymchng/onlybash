@@ -374,11 +374,9 @@ func (l *loader) skills(raw json.RawMessage, onlyExtra bool) {
 }
 
 func (l *loader) command(name string, s skills.PluginSkill) {
-	for _, part := range strings.Split(name, ":") {
-		if !ValidName(part) {
-			l.problem("command %q: invalid name", name)
-			return
-		}
+	if !skills.ValidCommandName(name) {
+		l.problem("command %q: invalid name", name)
+		return
 	}
 	full := l.p.Name + ":" + name
 	if _, dup := skills.Find(l.p.Skills, full); dup {
@@ -447,12 +445,8 @@ func (l *loader) commands(raw json.RawMessage, onlyExtra bool) {
 			continue
 		}
 		for _, f := range l.t.paths() {
-			if within(f, c) && strings.HasSuffix(f, ".md") {
-				rel := strings.TrimSuffix(f, ".md")
-				if c != "." {
-					rel = strings.TrimPrefix(rel, c+"/")
-				}
-				l.commandFile(strings.ReplaceAll(rel, "/", ":"), f)
+			if name, ok := skills.CommandFileName(strings.TrimPrefix(f, c+"/")); ok && within(f, c) {
+				l.commandFile(name, f)
 			}
 		}
 	}

@@ -1,0 +1,24 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.161
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/demo/proj
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Works
+  OnlyBash won't ask for these.
+  ⌕ type to search
+  ❯ Add a new rule…
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+

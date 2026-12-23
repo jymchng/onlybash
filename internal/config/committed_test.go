@@ -293,7 +293,8 @@ func TestCommittedKeysAllowList(t *testing.T) {
 func TestCommittedEnvAllowList(t *testing.T) {
 	names := strings.Fields(`ONLYBASH_SHELL ONLYBASH_SHELL_PREFIX ONLYBASH_ENV_FILE PATH Path LD_PRELOAD LD_LIBRARY_PATH DYLD_INSERT_LIBRARIES
 		BASH_ENV ENV SHELL GIT_SSH_COMMAND GIT_EXTERNAL_DIFF GIT_CONFIG_COUNT NODE_OPTIONS PYTHONPATH PYTHONSTARTUP PERL5OPT RUBYOPT
-		EDITOR VISUAL PAGER LESSOPEN HTTP_PROXY HTTPS_PROXY https_proxy ALL_PROXY NO_PROXY SSL_CERT_FILE ONLYBASH_NATS_URL ONLYBASH_DB_URL
+		EDITOR VISUAL PAGER LESSOPEN HTTP_PROXY HTTPS_PROXY https_proxy ALL_PROXY NO_PROXY SSL_CERT_FILE
+		NODE_EXTRA_CA_CERTS ONLYBASH_CLIENT_CERT ONLYBASH_CLIENT_KEY CLAUDE_CODE_CLIENT_CERT CLAUDE_CODE_CLIENT_KEY CLAUDE_CODE_CLIENT_KEY_PASSPHRASE ONLYBASH_NATS_URL ONLYBASH_DB_URL
 		ONLYBASH_SERVER ONLYBASH_API_TOKEN ANTHROPIC_BASE_URL ANTHROPIC_CUSTOM_HEADERS OPENAI_API_KEY ONLYBASH_EXTRA_BODY TMPDIR HOME
 		XDG_RUNTIME_DIR SSH_AUTH_SOCK DEBUG LOCPATH node_options UNKNOWN_THING CI_SERVER_HOST`)
 	r := newRepo(t)
@@ -561,5 +562,34 @@ func TestCommittedDefaultMode(t *testing.T) {
 	st, err := LoadSettings()
 	if err != nil || st.Permissions.DefaultMode != "plan" || st.Permissions.DisableBypassPermissionsMode != "disable" {
 		t.Errorf("%+v %v", st.Permissions, err)
+	}
+}
+
+// permissions.denyInsteadOfPrompting is the person's or the administrator's
+// to set: a project's files, the local one too, have no say.
+func TestDenyInsteadOfPromptingScope(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	t.Setenv("ONLYBASH_HOME", home)
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(home, "managed.json"))
+	write := func(path string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(`{"permissions":{"denyInsteadOfPrompting":true}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(project, ProjectDir, SettingsFile))
+	write(filepath.Join(project, ProjectDir, LocalSettingsFile))
+	if TaskPermissions(project, nil).DenyInsteadOfPrompting {
+		t.Fatal("a project's file set it")
+	}
+	for _, path := range []string{SettingsPath(), ManagedSettingsPath()} {
+		write(path)
+		if !TaskPermissions(project, nil).DenyInsteadOfPrompting {
+			t.Fatalf("%s did not set it", path)
+		}
+		os.Remove(path)
 	}
 }

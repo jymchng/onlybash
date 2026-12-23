@@ -110,6 +110,7 @@ func (c pluginCLI) run(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		args = []string{"list"}
 	}
+	_ = loadedConfig() // the settings' "env" may name the proxy
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "help", "-h", "--help":

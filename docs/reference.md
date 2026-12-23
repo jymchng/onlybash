@@ -24,15 +24,17 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash agent create\|list\|get\|delete` | Manage agents | [api.md](api.md) |
 | `onlybash task submit\|get\|list\|watch\|cancel\|result` | Manage tasks | [api.md](api.md) |
 | `onlybash session create\|list\|get\|close\|transcript` | Manage sessions | [api.md](api.md) |
+| `onlybash session export [--all] [--force] ID\|NAME [FILE]` | Save a stored conversation: Markdown in a `.md` file, else plain text; on stdout without a file. Long tool inputs and results are shortened unless `--all`; a file that is there is kept unless `--force` | [tui.md](tui.md#exporting-a-conversation) |
 | `onlybash auth`, `auth login PROVIDER`, `auth logout PROVIDER` | Credentials; `login codex` signs in with OAuth | [configuration.md](configuration.md) |
 | `onlybash config`, `config init\|providers\|env\|path\|set\|unset` | Settings, the starter file, providers and environment variables | [configuration.md](configuration.md) |
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash plugin list\|install\|uninstall\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
-| `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json` | [configuration.md](configuration.md#trusting-a-folder) |
+| `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json`, and whether its instruction files may import files from outside | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
+| `onlybash usage [--days N] [--json]` | What was spent in the last N days (7): tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
@@ -40,6 +42,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check]` | Install the latest release | [README](../README.md) |
+| `onlybash changelog [--since VERSION\|--all] [--brief] [VERSION]`, also `release-notes` | What changed since the version you updated from, newest first; part of the program, so it needs no network | [configuration.md](configuration.md#updating) |
 | `onlybash version`, `help` | Build information, usage | |
 | `onlybash completion bash\|zsh\|fish\|powershell` | Print a shell completion script: `source <(onlybash completion bash)` in `~/.bashrc`, `source <(onlybash completion zsh)` in `~/.zshrc`, `onlybash completion fish > ~/.config/fish/completions/onlybash.fish`, or `onlybash completion powershell \| Out-String \| Invoke-Expression` in `$PROFILE`. It completes commands, subcommands, flags, permission modes, providers and models from the settings, configured MCP server names, and the ids of sessions and goal-max runs in a daemon that is already running (never starting one). `install.sh` prints the line for your shell | — |
 
@@ -68,7 +71,16 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   background shells still running are reported as with plain `-p`
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
-  and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
+  and the result last. With `--verbose`, text output also shows on stderr the
+  new output lines of running commands, as plain `-p --verbose` does, each
+  with the phase and goal it belongs to, and the subagent if one runs it:
+  `⎿ [implement 2/5 · run tests] ok ./api`. When several commands of one
+  agent run at once the command is named too (`#2 go test ./…`). While
+  several print, each prints at most every 2 seconds, its newest lines, and
+  `…` stands for lines left out. The output of goal checks is not shown.
+  When the connection to the daemon is lost, a line on stderr says so (in
+  every format); it is retried for 30 seconds and the run is followed from
+  where it was. Exit 0 completed, 1 failed or cancelled, 130 on
   ctrl+c (the run is cancelled). With `--no-session-persistence` the session
   is deleted before the command returns, however the run ended: its phases,
   transcript, goal list and background shells go with it, so `goal-max show`
@@ -132,7 +144,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-p`, `--print` | Print the response and exit |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
-| `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged; not for `--goal-max` runs). Required by `stream-json`; changes nothing in `json` |
+| `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
@@ -168,14 +180,15 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
 | `--fallback-model MODELS` | Models to try in order (comma separated) when a turn's model is rate limited or failing |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
-| `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) removes the tool from the model's list |
+| `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
 | `--agent` | Use an existing agent instead of an ephemeral one |
 | `--json` | Machine-readable output |
 
 ## Slash commands
 
-Type `/` in the TUI to filter them; skills appear in the same menu as
-`/<skill-name> [args]`.
+Type `/` in the TUI to filter them; skills and your own commands
+(`.claude/commands/`) appear in the same menu as `/<name> [args]`, and replace a
+built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)).
 
 | Command | What it does |
 |---|---|
@@ -185,7 +198,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/status` | Version, session, model and connections |
-| `/usage` (`/cost`) | Context and session usage |
+| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools, approve, reconnect |
@@ -193,7 +206,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
-| `/export [file]` | Save the conversation as plain text in the current folder |
+| `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
 | `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
@@ -203,6 +216,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/doctor` | Run `onlybash doctor` and show its report |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
+| `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
 | `/statusline [command\|off]` | Show, set or remove the status line command (setting `statusLine`) |
 | `/theme [name]` | List the colour themes or switch (dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi); saved as `theme` in user settings |
@@ -213,7 +227,7 @@ Type `/` in the TUI to filter them; skills appear in the same menu as
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
-| `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages |
+| `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
 | `/effort [level]` | Set the reasoning effort for the next turns: low, medium, high, xhigh, max (`reset` for the provider default) |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
@@ -250,7 +264,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `mcp` | `server*`, `tool`, `arguments` | List, describe and run the tools of on-demand MCP servers ([skills-and-mcp.md](skills-and-mcp.md#on-demand-tools)); only with such a server |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
-The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
+`view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
 Which tools a run gets depends on the session: `ask_user_question` and
 `exit_plan_mode` only when someone is watching, `skill` only when skills

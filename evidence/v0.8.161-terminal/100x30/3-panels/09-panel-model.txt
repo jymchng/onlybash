@@ -1,0 +1,30 @@
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 400k tokens · /autocompact to change
+
+❯ /schedule
+  ⎿  No schedules. Add one with /schedule add --daily 09:00 PROMPT
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: standin · standin-1
+  ⌕ type to filter providers and models
+  standin (default)  standin  ● ready
+  ❯ standin-1 ✔
+  Anthropic  anthropic  ○ needs $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ needs $AZURE_OPENAI_API_KEY
+  Cerebras  cerebras  ○ needs $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chatgpt
+  Command Code  commandcode  ○ needs $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+  Google Gemini  gemini  ○ needs $GEMINI_API_KEY
+  Groq  groq  ○ needs $GROQ_API_KEY
+  llama.cpp server  llamacpp  ○ not running
+  LM Studio  lmstudio  ○ not running
+  Mistral  mistral  ○ needs $MISTRAL_API_KEY
+  Moonshot AI  moonshot  ○ needs $MOONSHOT_API_KEY
+  Ollama  ollama  ○ not running
+  ↓ 7 more
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close
+

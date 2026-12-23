@@ -91,6 +91,10 @@ type Options struct {
 	// (--dangerously-skip-permissions).
 	AllowBypass bool
 	Version     string
+	// UpdatedFrom is the version before the last update ("" when not known);
+	// JustUpdated is true at the first start since.
+	UpdatedFrom string
+	JustUpdated bool
 	// Workspace is shown in the header block.
 	Workspace string
 	// HistoryFile keeps the input history ↑ recalls (HistoryPath());
@@ -126,24 +130,41 @@ func plainForced(out io.Writer) bool {
 	return os.Getenv("NO_COLOR") != "" || !isTTY(out)
 }
 
+// style is a lipgloss.Style behind a pointer. The struct has some 700 bytes,
+// and Render takes it by value: hundreds of calls would each copy it, which
+// takes time and room in the binary (PRD-036).
+type style struct{ of *lipgloss.Style }
+
+func styleOf(s lipgloss.Style) style { return style{&s} }
+
+func (s style) lipgloss() lipgloss.Style {
+	if s.of == nil {
+		return lipgloss.Style{}
+	}
+	return *s.of
+}
+
+//go:noinline
+func (s style) Render(text ...string) string { return s.lipgloss().Render(text...) }
+
 // styles holds the colour palette from docs/tui.md.
 type styles struct {
 	plain  bool
-	goal   lipgloss.Style
-	accent lipgloss.Style
-	dim    lipgloss.Style
-	body   lipgloss.Style
-	cyan   lipgloss.Style
-	green  lipgloss.Style
-	yellow lipgloss.Style
-	red    lipgloss.Style
-	bold   lipgloss.Style
+	goal   style
+	accent style
+	dim    style
+	body   style
+	cyan   style
+	green  style
+	yellow style
+	red    style
+	bold   style
 	// user is the background band behind the person's messages; userFg
 	// the ❯ glyph on it.
-	user, userFg lipgloss.Style
+	user, userFg style
 	// find marks search matches in the transcript: the current match with
 	// the accent background, the others subtly.
-	find, findOther lipgloss.Style
+	find, findOther style
 }
 
 // newStyles returns the shared, immutable style set for plain output or for
@@ -162,7 +183,7 @@ func stylesFor(o Options) *styles { return newStyles(o.Plain) }
 
 // plainStyles is the no-op style set used for plain output.
 var plainStyles = func() *styles {
-	noop := lipgloss.NewStyle()
+	noop := styleOf(lipgloss.NewStyle())
 	return &styles{plain: true, accent: noop, dim: noop, body: noop, cyan: noop,
 		green: noop, yellow: noop, red: noop, bold: noop}
 }()
@@ -402,20 +423,22 @@ func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary 
 
 // RenderAssistant renders the assistant message body with a hanging indent.
 func RenderAssistant(o Options, text string, width int) string {
-	st := stylesFor(o)
-	indent := "  "
-	body := wrap(text, width-len(indent))
+	body := wrap(text, width-len(answerIndent))
 	var b strings.Builder
 	lines := strings.Split(body, "\n")
-	if o.Plain {
-		b.WriteString("● " + lines[0] + "\n")
-	} else {
-		b.WriteString(st.accent.Render("● ") + lines[0] + "\n")
-	}
+	b.WriteString(answerMark(o) + lines[0] + "\n")
 	for _, l := range lines[1:] {
-		b.WriteString(indent + l + "\n")
+		b.WriteString(answerIndent + l + "\n")
 	}
 	return b.String()
+}
+
+// answerMark starts an answer's first line.
+func answerMark(o Options) string {
+	if o.Plain {
+		return "● "
+	}
+	return stylesFor(o).accent.Render("● ")
 }
 
 // toolPreview extracts a short argument preview from a tool.start event so the
@@ -462,6 +485,7 @@ var previewKeys = map[string][]string{
 	"write":          {"path", "command"},
 	"edit":           {"path", "command"},
 	"read":           {"path", "command"},
+	"view_image":     {"path", "command"},
 	"transcript":     {"action", "command"},
 	"task":           {"agent_id", "command"},
 	"mcp":            {"command"},
@@ -521,6 +545,8 @@ func toolDisplayName(name string) string {
 		return "Transcript"
 	case "shell_output":
 		return "BashOutput"
+	case "view_image":
+		return "View Image"
 	case "web_fetch":
 		return "Fetch"
 	case "send_message":

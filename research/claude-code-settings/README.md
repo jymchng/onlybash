@@ -10,7 +10,8 @@ Collected 2026-12-11 from Claude Code's documentation:
 mapping of each one (implemented, renamed, or not applicable and why) is in
 `docs/configuration.md` and `onlybash config env`.
 
-[workspace-trust.md](workspace-trust.md) has the question about trusting a folder.
+[workspace-trust.md](workspace-trust.md) has the question about trusting a folder,
+[network.md](network.md) proxies and certificates.
 
 ## Files and precedence (highest first)
 
@@ -36,4 +37,8 @@ is decided per key.
 * `disableBypassPermissionsMode`: `"disable"`.
 * `disableAutoMode`: `"disable"`.
 * `blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`,
-  `denyInsteadOfPrompting`: booleans.
+  `denyInsteadOfPrompting`: booleans. The last one (user, managed or
+  `--settings`) refuses what would prompt; 20 refusals in a row end the turn.
+* Auto mode asks after 3 blocks in a row (two minutes to answer, ↑/↓ to keep
+  waiting) or 20 in total; there is no setting for either (read 2026-12-23,
+  PRD-076).

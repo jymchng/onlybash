@@ -285,7 +285,7 @@ func (m model) renderAgentPanel(width int) (string, []footerSpan) {
 		case st.plain:
 			b.WriteString(plainLine)
 		case selected:
-			b.WriteString(st.accent.Render("❯ ") + st.accent.Bold(true).Render(line))
+			b.WriteString(st.accent.Render("❯ ") + st.accent.lipgloss().Bold(true).Render(line))
 		case viewed:
 			b.WriteString(pointer + st.bold.Render(line))
 		case e != nil && e.State == core.TaskFailed:

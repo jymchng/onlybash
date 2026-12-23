@@ -61,7 +61,8 @@ type openAIStreamOptions struct {
 
 type openAIMessage struct {
 	Role string `json:"role"`
-	// Content is a string, or []openAIPart when a cache breakpoint is set.
+	// Content is a string, or []openAIPart when a cache breakpoint is set
+	// or it holds images.
 	Content    any              `json:"content,omitempty"`
 	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
@@ -71,12 +72,27 @@ type openAIMessage struct {
 	ReasoningContent *string `json:"reasoning_content,omitempty"`
 }
 
-// openAIPart is a text content part; gateways that front Anthropic or Gemini
+// openAIPart is a text or image content part; gateways that front Anthropic or Gemini
 // (OpenRouter and similar) read cache_control on it.
 type openAIPart struct {
 	Type         string        `json:"type"`
-	Text         string        `json:"text"`
+	Text         string        `json:"text,omitempty"`
+	ImageURL     *openAIImage  `json:"image_url,omitempty"`
 	CacheControl *cacheControl `json:"cache_control,omitempty"`
+}
+
+type openAIImage struct {
+	URL string `json:"url"`
+}
+
+// openAIImages is the message that carries the images of a round's tool
+// results: a tool message takes text only.
+func openAIImages(images []Image) openAIMessage {
+	parts := []openAIPart{{Type: "text", Text: "The images of the tool results above, in order:"}}
+	for _, img := range images {
+		parts = append(parts, openAIPart{Type: "image_url", ImageURL: &openAIImage{URL: img.dataURL()}})
+	}
+	return openAIMessage{Role: RoleUser, Content: parts}
 }
 
 type openAIToolCall struct {
@@ -193,7 +209,9 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 // gateway that answers with one JSON body, or refuses the stream request
 // with 400, is read the whole-body way, so streaming is never required.
 func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
-	return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+	})
 }
 
 func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
@@ -291,7 +309,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		return nil, notAPIProblem(o.cfg, url, raw, err)
 	}
 	if out.Error != nil {
-		return nil, fmt.Errorf("openai: %s: %w", out.Error.Message, ErrInvalidRequest)
+		return nil, fmt.Errorf("openai: %s: %w", truncateForError(out.Error.Message), ErrInvalidRequest)
 	}
 	if len(out.Choices) == 0 {
 		return nil, fmt.Errorf("openai: empty choices: %w", ErrInvalidRequest)
@@ -363,7 +381,8 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			out.reasoningOff, out.ReasoningEffort = missing, ""
 		}
 	}
-	for _, m := range req.Messages {
+	var images []Image
+	for i, m := range req.Messages {
 		msg := openAIMessage{
 			Role:       m.Role,
 			ToolCallID: m.ToolCallID,
@@ -387,6 +406,12 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 			msg.ReasoningContent = &text
 		}
 		out.Messages = append(out.Messages, msg)
+		images = append(images, m.Images...)
+		if len(images) > 0 && (i+1 == len(req.Messages) || req.Messages[i+1].Role != RoleTool) {
+			// After the last result: the results must follow their calls.
+			out.Messages = append(out.Messages, openAIImages(images))
+			images = nil
+		}
 	}
 	if !req.Cache.Disabled {
 		switch openAICacheStyle(o.cfg.PromptCache, o.cfg.BaseURL) {

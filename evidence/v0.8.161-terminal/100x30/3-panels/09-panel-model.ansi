@@ -1,0 +1,30 @@
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241mAuto-compact at 400k tokens · /autocompact to change[39m
+
+[38;5;205m[48;5;236m❯ [39m/schedule [49m
+[38;5;241m  ⎿  No schedules. Add one with /schedule add --daily 09:00 PROMPT[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSelect model[0m  [38;5;241mcurrent: standin · standin-1[39m
+  [38;5;205m⌕ [38;5;241mtype to filter providers and models[39m
+  [1mstandin[0m[38;5;241m (default)[39m  [38;5;241mstandin[39m  [38;5;42m● ready[39m
+  [38;5;205m❯ standin-1[38;5;42m ✔[39m
+  [1mAnthropic[0m  [38;5;241manthropic[39m  [38;5;241m○ needs $ANTHROPIC_API_KEY[39m
+  [1mAzure OpenAI[0m  [38;5;241mazure[39m  [38;5;241m○ needs $AZURE_OPENAI_API_KEY[39m
+  [1mCerebras[0m  [38;5;241mcerebras[39m  [38;5;241m○ needs $CEREBRAS_API_KEY[39m
+  [1mChatGPT subscription[0m  [38;5;241mchatgpt[39m  [38;5;241m○ onlybash auth login chatgpt[39m
+  [1mCommand Code[0m  [38;5;241mcommandcode[39m  [38;5;241m○ needs $COMMANDCODE_API_KEY[39m
+  [1mDeepSeek[0m  [38;5;241mdeepseek[39m  [38;5;241m○ needs $DEEPSEEK_API_KEY[39m
+  [1mFireworks AI[0m  [38;5;241mfireworks[39m  [38;5;241m○ needs $FIREWORKS_API_KEY[39m
+  [1mGoogle Gemini[0m  [38;5;241mgemini[39m  [38;5;241m○ needs $GEMINI_API_KEY[39m
+  [1mGroq[0m  [38;5;241mgroq[39m  [38;5;241m○ needs $GROQ_API_KEY[39m
+  [1mllama.cpp server[0m  [38;5;241mllamacpp[39m  [38;5;241m○ not running[39m
+  [1mLM Studio[0m  [38;5;241mlmstudio[39m  [38;5;241m○ not running[39m
+  [1mMistral[0m  [38;5;241mmistral[39m  [38;5;241m○ needs $MISTRAL_API_KEY[39m
+  [1mMoonshot AI[0m  [38;5;241mmoonshot[39m  [38;5;241m○ needs $MOONSHOT_API_KEY[39m
+  [1mOllama[0m  [38;5;241mollama[39m  [38;5;241m○ not running[39m
+  [38;5;241m↓ 7 more[39m
+  [38;5;205mScope: default for new sessions[38;5;241m · tab to change[39m
+  [38;5;241m↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close[39m
+

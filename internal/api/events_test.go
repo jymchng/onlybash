@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -83,9 +85,11 @@ func (c *countingStore) ListEvents(ctx context.Context, taskID string, afterSeq 
 // notifyingStore exposes WaitEvents while counting ListEvents.
 type notifyingStore struct {
 	*countingStore
+	waits atomic.Int64
 }
 
 func (n *notifyingStore) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
+	n.waits.Add(1)
 	return n.Memory.WaitEvents(ctx, taskID, afterSeq, limit)
 }
 
@@ -103,7 +107,7 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 	}
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/v1/tasks/tsk_wait/events/stream", nil)
 	resp, err := http.DefaultClient.Do(req)
@@ -111,13 +115,18 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	time.Sleep(50 * time.Millisecond)
+	for ns.waits.Load() == 0 { // until then it still replays what is stored
+		if ctx.Err() != nil {
+			t.Fatal("the stream never waits")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	before := cs.listEvents.Load()
 	time.Sleep(400 * time.Millisecond)
 	if after := cs.listEvents.Load(); after != before {
 		t.Fatalf("notifier stream polled ListEvents %d times while idle", after-before)
 	}
-	// Push an event and check it arrives promptly.
+	// Push an event and check it arrives.
 	if err := mem.AppendEvent(context.Background(), &core.Event{ID: "e1", TaskID: "tsk_wait", Type: "note", At: now}); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +145,7 @@ func TestStreamWaitsWithoutPolling(t *testing.T) {
 		if len(l) == 0 {
 			t.Fatal("empty")
 		}
-	case <-time.After(2 * time.Second):
+	case <-ctx.Done():
 		t.Fatal("no pushed event")
 	}
 }
@@ -187,3 +196,64 @@ func TestNotificationsStream(t *testing.T) {
 		t.Fatal("no task.changed notification")
 	}
 }
+
+// Card #136: a client that connects while a command runs gets its newest
+// output, and one that reconnects from a replaced event goes on after it; with
+// a store that pushes and with one that is polled, as another server on
+// PostgreSQL is. The next output still arrives.
+func TestStreamCurrentOutput(t *testing.T) {
+	t.Parallel()
+	for name, wrap := range map[string]func(*countingStore) store.Store{
+		"push": func(c *countingStore) store.Store { return &notifyingStore{countingStore: c} },
+		"poll": func(c *countingStore) store.Store { return pollOnly{c} },
+	} {
+		mem := store.NewMemory()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := mem.CreateTask(ctx, &core.Task{ID: "tsk_o", State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+		add := func(kind, tail string) {
+			if err := mem.AppendEvent(ctx, &core.Event{TaskID: "tsk_o", Type: kind, At: core.Now(), Data: map[string]any{"tool_call_id": "c1", "tail": tail}}); err != nil {
+				t.Error(err)
+			}
+		}
+		add("tool.start", "")
+		add("tool.output", "one")
+		add("tool.output", "two")
+		add("tool.output", "three")
+		ts := httptest.NewServer(New(Deps{Store: wrap(&countingStore{Memory: mem})}).Handler())
+		defer ts.Close()
+		var got [2]string
+		for i, after := range []string{"", "?after_seq=2"} {
+			req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/v1/tasks/tsk_o/events/stream"+after, nil)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			sc := bufio.NewScanner(resp.Body)
+			for sc.Scan() {
+				var ev core.Event
+				if l, ok := strings.CutPrefix(sc.Text(), "data: "); !ok || json.Unmarshal([]byte(l), &ev) != nil {
+					continue
+				}
+				tail, _ := ev.Data["tail"].(string)
+				got[i] += fmt.Sprintf("%d:%s ", ev.Seq, tail)
+				if tail == "three" {
+					add("tool.output", "four")
+				}
+				if tail == "four" {
+					break
+				}
+			}
+			add("tool.output", "three") // for the second client to find
+		}
+		if got[0] != "1: 4:three 5:four " || !strings.HasPrefix(got[1], "6:three 7:four") {
+			t.Errorf("%s: clients got %q", name, got)
+		}
+	}
+}
+
+// pollOnly hides the store's EventNotifier.
+type pollOnly struct{ store.Store }

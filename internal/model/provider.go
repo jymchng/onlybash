@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // ProviderConfig selects and configures a model provider. BaseURL overrides the
@@ -145,7 +146,7 @@ const DefaultRequestTimeout = 5 * time.Minute
 // defaultHTTPClient is used when the caller supplies none. It has a bounded
 // timeout so a hung provider fails the turn instead of blocking until the run
 // deadline.
-var defaultHTTPClient = sync.OnceValue(func() *http.Client { return &http.Client{Timeout: requestTimeout()} })
+var defaultHTTPClient = sync.OnceValue(func() *http.Client { return &http.Client{Transport: netenv.Default(), Timeout: requestTimeout()} })
 
 // requestTimeout is API_TIMEOUT_MS (Claude Code's variable), else
 // DefaultRequestTimeout.
@@ -291,8 +292,8 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		resp, err = client.Do(req)
 		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts}
 		if err != nil {
-			if isCertificateError(err) {
-				return nil, nil, err // it stays untrusted: say so now
+			if staysBroken(err) {
+				return nil, nil, err // say so now
 			}
 			info.Reason = err.Error()
 			if p, ok := connectionProblem(ProviderConfig{Name: "the provider"}, err).(*Problem); ok {
@@ -307,6 +308,9 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if unsupportedImageInput(string(head)) {
+				return resp, nil, nil // no wait gives the model eyes (PRD-073)
+			}
 			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) {
 				return resp, nil, nil // waiting does not pay a bill
 			}
@@ -386,6 +390,7 @@ func refusalReason(status int, body []byte) string {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
+	body = []byte(withoutData(string(body)))
 	if json.Unmarshal(body, &e) == nil && (e.Error.Message != "" || e.Error.Type != "") {
 		kind := e.Error.Type
 		if kind == "" {

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // streamIdleTimeout ends a stream that has sent nothing for this long. A
@@ -18,10 +20,10 @@ var streamIdleTimeout = requestTimeout()
 // streamHTTPClient has no overall timeout: it bounds the wait for response
 // headers, and readers bound the gaps between events.
 var streamHTTPClient = func() *http.Client {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.ResponseHeaderTimeout = requestTimeout()
-	tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
-	return &http.Client{Transport: tr}
+	return &http.Client{Transport: netenv.New(func(tr *http.Transport) {
+		tr.ResponseHeaderTimeout = requestTimeout()
+		tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	})}
 }()
 
 // streamClientOr returns c, or the streaming default.

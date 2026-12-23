@@ -49,7 +49,7 @@ type shellDoneMsg struct {
 func (m *model) enterShellMode() {
 	m.shellMode = true
 	m.input.Prompt = shellPrompt
-	m.input.PromptStyle = m.styles.accent
+	m.input.PromptStyle = m.styles.accent.lipgloss()
 	m.menuOpen = false
 	m.mentionOpen = false
 }
@@ -58,7 +58,7 @@ func (m *model) enterShellMode() {
 func (m *model) leaveShellMode() {
 	m.shellMode = false
 	m.input.Prompt = "❯ "
-	m.input.PromptStyle = m.styles.body
+	m.input.PromptStyle = m.styles.body.lipgloss()
 }
 
 // userShell is the shell commands run in: $SHELL, else bash, else sh. On

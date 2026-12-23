@@ -10,6 +10,7 @@ says what to do with the version it names. For every setting see
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
 * [Why are my folder's settings not used?](#folder-trust)
+* [What did I spend this week, and on which project?](#spending)
 * [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
@@ -146,9 +147,15 @@ running shell to the background.
 
 ## Which tools does the agent have?
 
-Built in, always: `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
+Built in, always: `view_image` (shows the model a picture), `bash` (commands, and all file work: read with `cat -n`/`sed -n`, create with a heredoc, change with `sed -i` or a patch), `transcript` (its own working memory). When they apply: `task` (subagents, always in the background), `send_message`, `ask_user_question` and `exit_plan_mode` (an interactive main conversation), `web_fetch` and `web_search` (unless web access is off), `shell_output` and `kill_shell` (background shells), `skill` (when skills exist), `auto_memory` (when auto-memory is on), `structured_output` (`--json-schema`), `finish` (guided mode), and the tools of the MCP servers in your settings.
 
-There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset, so permission rules such as `Read(…)` or `Edit(…)` no longer match anything the model can call; write `Bash(…)` rules instead. Their code is kept (`runtime.Options.FileTools`).
+There is no `read`, `write` or `edit` tool: they were taken out of the model's toolset. `Read(path)` and `Edit(path)` rules in `deny` and `ask` apply to `view_image` and to the `bash` commands that name the file ([what they see](../configuration.md#what-path-rules-see-in-a-command)); in `allow`, write `Bash(…)` rules. Their code is kept (`runtime.Options.FileTools`).
+
+## How do I show the agent a picture?
+
+Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included. For a picture elsewhere, ask it to copy the file into the project first, or add its folder to `permissions.additionalDirectories`.
+
+A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that cannot, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
 
 ### What does ctrl+x ctrl+s do while a tool is running?
 
@@ -239,8 +246,8 @@ The message says what is wrong and which command gets further;
 | `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |
 | `… does not have the model` | `/model`, or `onlybash --model ID` |
 | `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`), then `onlybash restart` |
-| `The certificate of … is not trusted` | Behind a company proxy on Linux: set `SSL_CERT_FILE` to its CA file, then `onlybash restart`. On macOS and Windows add the CA to the system's certificates |
-| `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart` |
+| `The certificate of … is not trusted` | Behind a company proxy: set `NODE_EXTRA_CA_CERTS` to its CA file, then `onlybash restart`. See [Company network](../network.md) |
+| `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart`. See [Company network](../network.md) |
 
 The daemon reads the environment and the settings when it starts, so a
 variable set later needs `onlybash restart` from that shell.
@@ -319,6 +326,15 @@ Auto-created agents are cleaned up, which is why old ones may be gone:
 Agents you create yourself (`onlybash agent create`) are never reaped, and an
 agent any session, task or approval references is kept.
 
+## Auto mode blocked a command I want. How do I allow it?
+
+Press `ctrl+x o` when the note above the prompt offers it, or open
+`/permissions`, go to **Recently blocked**, select the command, press `r` and
+then Esc. It runs once, exactly as shown. After three blocks in a row auto mode
+asks you. For a command you always want, add an allow rule on the Allow tab. A
+deny rule is never offered: change the rule. See
+[What auto mode blocks](../configuration.md#what-auto-mode-blocks).
+
 ## How do I undo the files a turn changed?
 
 `/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts
@@ -349,6 +365,14 @@ allow rules and the like in it. Run the command the warning ends with,
 `onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
 are asked again only when those settings change or the folder moves. See
 [configuration.md](../configuration.md#trusting-a-folder).
+
+<a id="spending"></a>
+## What did I spend this week, and on which project?
+
+Run `onlybash usage`, or `onlybash usage --days 30`; in the terminal client,
+`/usage`. It adds up all conversations per day, project and model, deleted ones
+included. `unknown` means that the model has no price: set `modelPricing`. See
+[configuration.md](../configuration.md#what-was-spent).
 
 <a id="repository-trust"></a>
 ## Why does OnlyBash ask whether I trust a repository I already use?

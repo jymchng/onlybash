@@ -1,0 +1,44 @@
+name: Documents
+
+# A pull request to dev that changes only these folders does not start ci.yml:
+# nothing there reads them. This gives it the check that merging waits for.
+# With anything else in it, ci.yml runs and this says nothing.
+on:
+  pull_request:
+    branches: [dev]
+    paths: ['evidence/**', 'research/**', 'docs/prds/**']
+
+concurrency:
+  group: documents-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  documents:
+    name: Documents only?
+    runs-on: ubuntu-latest
+    steps:
+      # The pull request merged into dev, and dev before it.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Verify, when nothing else changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          changed=$(git -c core.quotePath=off diff --no-renames --name-only HEAD^1 HEAD)
+          code=$(grep -vE '^(evidence|research|docs/prds)/' <<<"$changed" || true)
+          code+=$(grep -E '\.go$' <<<"$changed" || true)
+          if [ -z "$changed" ] || [ -n "$code" ]; then
+            echo "not only documents: ci.yml checks this pull request"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/check-runs" -f name='Verify (go 1.26.x)' -f head_sha="$SHA" \
+            -f status=completed -f conclusion=success -f 'output[title]=Documents only' \
+            -f 'output[summary]=Only evidence/, research/ or docs/prds/ changed. No test and no build reads them.'

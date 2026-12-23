@@ -26,6 +26,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // MCPAuthFileName is the MCP OAuth token store inside the OnlyBash home.
@@ -552,7 +554,7 @@ func (cb *callback) close() { _ = cb.srv.Close() }
 // the user to sign in rather than fail silently.
 func NewTokenSource(ctx context.Context, home, server string, cfg OAuthConfig, serverURL string) TokenSource {
 	store := newAuthStore(home)
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Transport: netenv.Default(), Timeout: 30 * time.Second}
 	var mu sync.Mutex
 	return func(ctx context.Context) (string, error) {
 		mu.Lock()
@@ -615,7 +617,7 @@ func Login(ctx context.Context, home, server string, cfg OAuthConfig, serverURL 
 			}
 		}
 	}
-	client := &http.Client{Timeout: 120 * time.Second}
+	client := &http.Client{Transport: netenv.Default(), Timeout: 120 * time.Second}
 	tok, err := oauthFlow(ctx, client, server, serverURL, cfg, "", onOpen)
 	if err != nil {
 		return OAuthToken{}, err
@@ -650,7 +652,7 @@ type HeadlessLoginParams struct {
 // when no browser is available (SSH, CI): the redirect target is 127.0.0.1
 // on the machine the user runs OnlyBash on.
 func BeginHeadless(ctx context.Context, server, serverURL string, cfg OAuthConfig) (*HeadlessLoginParams, error) {
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Transport: netenv.Default(), Timeout: 60 * time.Second}
 	d, err := discover(ctx, client, serverURL, "", cfg)
 	if err != nil {
 		return nil, err

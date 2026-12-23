@@ -25,7 +25,7 @@ import (
 // step with the dispatchers by TestCommandWordsDispatch.
 var commandWords = map[string][]string{
 	"agent":     {"create", "list", "get", "delete"},
-	"session":   {"create", "list", "get", "close", "transcript"},
+	"session":   {"create", "list", "get", "close", "transcript", "export"},
 	"task":      {"submit", "get", "list", "watch", "cancel", "result"},
 	"auth":      {"status", "login", "logout"},
 	"config":    {"path", "providers", "init", "env", "set", "unset", "get", "check", "add-provider"},
@@ -47,6 +47,7 @@ var commandFlags = map[string][]string{
 	"":      {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
 	"hooks": {"--json", "--file", "--user", "--hash"},
 	"trust": {"--hash", "--revoke"},
+	"usage": {"--days", "--json"},
 }
 
 const (

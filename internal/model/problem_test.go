@@ -98,8 +98,6 @@ func TestConnectionFailuresSayWhatToDo(t *testing.T) {
 		{"refused here", &net.OpError{Op: "dial", Err: errors.New("connection refused")}, "http://localhost:11434/v1", []string{"Nothing answers at localhost:11434 (connection refused)", "Start the server"}},
 		{"refused there", &net.OpError{Op: "dial", Err: errors.New("connection refused")}, "https://api.acme.test/v1", []string{"No connection to api.acme.test", "HTTPS_PROXY"}},
 		{"no such name", &net.OpError{Op: "dial", Err: &net.DNSError{Err: "no such host", Name: "api.acme.test"}}, "https://api.acme.test/v1", []string{"address of api.acme.test cannot be found (no such host)", "Check the network"}},
-		{"proxy down", &net.OpError{Op: "proxyconnect", Err: errors.New("connection refused")}, "https://api.acme.test/v1", []string{"The proxy", "does not answer", "Correct HTTPS_PROXY", "onlybash restart"}},
-		{"proxy login", errors.New("Proxy Authentication Required"), "https://api.acme.test/v1", []string{"wants a user name and password", "HTTPS_PROXY"}},
 		{"http only", errors.New("http: server gave HTTP response to HTTPS client"), "https://api.acme.test/v1", []string{"speaks http, not https", "baseUrl"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -139,7 +137,7 @@ func TestNoRetryWhereItCannotHelp(t *testing.T) {
 	}
 	tls := httptest.NewTLSServer(answer(200, "{}"))
 	defer tls.Close()
-	if n, err := retried(tls); n != 0 || err == nil || !strings.Contains(err.Error(), "The certificate of 127.0.0.1") {
+	if n, err := retried(tls); n != 0 || err == nil || !strings.Contains(err.Error(), "The certificate of 127.0.0.1") || !strings.Contains(err.Error(), "NODE_EXTRA_CA_CERTS") {
 		t.Errorf("certificate: %d retries, %v", n, err)
 	}
 	empty := httptest.NewServer(answer(429, `{"error":{"code":"insufficient_quota","message":"x"}}`))

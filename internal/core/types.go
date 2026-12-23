@@ -534,6 +534,20 @@ type Approval struct {
 	Answers map[string]string `json:"answers,omitempty"`
 }
 
+// AutoBlock is an action auto mode blocked, which the person may approve
+// (PRD-076).
+type AutoBlock struct {
+	ID   string `json:"id"`
+	Tool string `json:"tool"`
+	// Detail is the command, with characters that could hide a part of it
+	// written as escapes.
+	Detail string    `json:"detail"`
+	Reason string    `json:"reason"`
+	At     time.Time `json:"at"`
+	// Approvable is false when Detail does not say all the action does.
+	Approvable bool `json:"approvable"`
+}
+
 // ApprovalKindQuestion marks an approval that asks the user questions.
 const ApprovalKindQuestion = "question"
 
@@ -553,6 +567,9 @@ type Question struct {
 	// Action names what a permission prompt is about when that is more than
 	// the tool's usual use: "bash_unsandboxed" (PRD-061).
 	Action string `json:"action,omitempty"`
+	// TimeoutSeconds is how long the question waits for an answer; 0: until
+	// there is one. POST /v1/approvals/{id}/hold lifts it.
+	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
 }
 
 // Question kinds.

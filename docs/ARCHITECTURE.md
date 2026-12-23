@@ -173,7 +173,7 @@ POST /v1/agents/{id}/tasks
 server.Executor.Run ──▶ goroutine
    ├─ ensureSession: create session row + fabric registration
    ├─ transition RUNNING
-   ├─ materialise workspace (<data>/sessions/<ses>/{workspace,memory,artifact})
+   ├─ materialise workspace (<data>/sessions/<ses>/{workspace,memory,artifact}; images/ holds what view_image showed)
    ├─ choose executor (local | docker | none)
    ├─ snapshot the project's files (top-level turns; again after Run returns)
    └─ runtime.Engine.Run

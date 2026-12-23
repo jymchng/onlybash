@@ -154,7 +154,7 @@ compactions and `web_fetch` answers included.
 --daemon`); a shared server ignores it and reports user-level skills and
 servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
 (`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
-plugin's name, and a single-file command `"file"`. The per-user daemon also reads
+plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
 ```json
@@ -162,7 +162,7 @@ GET /v1/skills?project_dir=/home/me/app
 → 200 {"skills":[{"name":"release-notes","description":"Write release notes…","dir":"/home/me/app/.claude/skills/release-notes",
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
-       "problems":["…/bad/SKILL.md: description is required"]}
+       "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
 
 GET /v1/mcp?project_dir=/home/me/app
 → 200 {"servers":[
@@ -204,7 +204,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (set with `PATCH`, by a turn that names one, or by an approval; stored, so a restart keeps it; absent when nothing named one) and `permission_mode_at`, when it was stored (absent for a session an older version ran last). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
-| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
+| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -213,6 +213,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
 | `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
+| `POST` | `/v1/sessions/search` | Find what was said: body `{"query": "…", "session_ids": ["…"]}`. Reads the named sessions' transcripts in that order and streams one JSON object per line (`application/x-ndjson`): `{"session_id","role","text"}` for the first `user` or `assistant` line that has the phrase (case ignored, at most 240 characters around it), `{"session_id","problem"}` (`unreadable`: damaged; `missing`: no transcript on this server), `{"searched":N}` as progress, and at the end `{"done":true,"searched":N,"bytes":B}`. An answer without `done` was cut off. Close the request to stop the reading (PRD-077). |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`; `?task_id=` names the turn, for a session in which two run (without it the newest gets it). The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn, or not that one, is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
 The per-user daemon saves agents, sessions, tasks and events to
@@ -255,7 +256,7 @@ replaced by `[API key]`.
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
-| `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
+| `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint: `202`, or `409` when the task has finished or is running, in this server or in another one on the same database. A run that ends, or a server that stops cleanly, lets go of its tasks at once. Only after a crash, on Postgres, does a task answer `409` until the dead server's lease on it lapses (`ONLYBASH_LEASE_TTL`, default 30s); then it resumes. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
 
@@ -490,6 +491,17 @@ Shells live in the server, per session, and stop when it does.
 | `POST` | `/v1/shells/{shell_id}/kill` | Stop it; the next turn hears "stopped by the user". |
 | `POST` | `/v1/tasks/{task_id}/background` | Move the shells the task's turn waits on to the background (`ctrl+b`, and send now `ctrl+x ctrl+s` so the turn reaches its next tool boundary): `{"backgrounded":1}`. The shell keeps running; the waiting tool returns "manually backgrounded". |
 
+## Spending
+
+`GET /v1/spending?days=7` is what every conversation spent in the last days (1 to
+3660, today included, by the server's calendar), deleted ones included (PRD-078):
+`days`, `from`, `to`, `total`, and the lists `by_day` (newest first), `by_project`
+and `by_model` (most expensive first). Each entry has `name`, `tokens`,
+`input_tokens` (uncached), `output_tokens`, `cache_read_tokens`,
+`cache_write_tokens`, `cost_usd` and `unpriced_tokens`: the tokens of replies whose
+model had no known price, which `cost_usd` leaves out. It is `null` when none had
+one.
+
 ## Schedules
 
 Prompts the per-user daemon starts by itself (PRD-063); 404
@@ -511,6 +523,9 @@ A run's task has the metadata `schedule_id`.
 | --- | --- | --- |
 | `GET` | `/v1/approvals` | List approvals (`?task_id=&state=`). |
 | `POST` | `/v1/approvals/{approval_id}/decision` | `{"decision":"approved","by":"user"}`. |
+| `POST` | `/v1/approvals/{approval_id}/hold` | Lift the time limit of a question that has `timeout_seconds`; `409` once decided. |
+| `GET` | `/v1/sessions/{session_id}/blocks` | What auto mode blocked, newest first: `id`, `tool`, `detail`, `reason`, `at`, `approvable`. |
+| `POST` | `/v1/sessions/{session_id}/blocks/{block_id}/approve` | Let that exact action run once, or with `{"always":true}` for the session; `409` when not `approvable`. |
 | `POST` | `/v1/approvals/{approval_id}/answer` | Answer a question: `{"answers":{"<question>":"<answer>"},"by":"user"}`. |
 
 A task in `WAITING_FOR_APPROVAL` resumes on approval and fails on denial.
@@ -525,6 +540,8 @@ Two task metadata keys decide who answers a permission request:
   goes `WAITING_FOR_APPROVAL`, and `/v1/approvals/{id}/answer` (or a
   denial) resumes it. The TUI finds these through its subagent poll and
   shows them titled with the agent (`Bash command · @writer`).
+* `unattended = "true"` is set by `--bg`, by `spawn_session` and on background
+  subagents: auto mode then never asks about repeated blocks.
 * `no_approval_queue = "true"` is set by the onlybash client (TUI and
   print mode) and copied to every child. Such a task gets no approval gate:
   an action that needs permission is asked of the person when someone can
@@ -561,6 +578,11 @@ approvals, marked by the question's `kind`: `"permission"` (options `Yes`,
 (esc)`; answering `No…` or declining stops the turn) and `"plan"` (from
 `exit_plan_mode`). Questions the agent asks have no `kind`.
 
+A question may have a `timeout_seconds`: the one auto mode asks after three
+blocks in a row (`action: "auto_mode_block"`) has 120. When it runs out the
+approval is `expired`, `question.answered` carries `{"expired":true}` and the
+action stays blocked.
+
 ### Permission modes
 
 `execution.permission_mode` on a task (or a session's mode set with
@@ -577,7 +599,7 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 
 | Mode | File edits | Commands | Web / MCP |
 | --- | --- | --- | --- |
-| `auto` | run | risky ones refused with a reason (the approval policy still applies) | run |
+| `auto` | run | risky ones refused with a reason, repeated ones asked (the approval policy still applies) | run |
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |
@@ -597,7 +619,7 @@ The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
-through). `Read(…)` and `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`); `Bash(…)` rules are the ones that bite.
+through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
@@ -647,7 +669,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
@@ -703,6 +725,10 @@ changed during the run. A denied or disabled file is not reported.
 because a settings file cannot be read. It comes once in a session for each
 problem.
 
+`instructions.imports` comes once at the start of a run whose instruction files
+import files with `@path`: `files`, each with `path`, `named` (as written), `from`
+(the importing file) and either `tokens` (estimated) or `not_loaded`, the reason.
+
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
 `breakdown`, estimated tokens by category (`system_prompt`, `tools`,
@@ -756,9 +782,13 @@ the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
 progress lines collapsed, sent at most every 250 ms and once more when the
 command ends if there is output not sent yet, before its `tool.end`. A command
-without new visible output sends none. Clients draw it under the running row; the result is unchanged.
+without new visible output sends none. It is not kept: a new event of a call
+replaces the one before it, so a client that connects or reconnects gets the
+newest one of a running command and `seq` has gaps where the others were. The
+last one of a finished call goes too, a few calls later (in the per-user
+daemon's session log, with its `tool.end`). Clients draw it under the running row; the result is unchanged.
 
-Tool calls of one turn that only read and need no approval — `read`,
+Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
 permission modes use), `session_status` reads and non-blocking
 `shell_output` — run side by side when two or more are next to each other,
@@ -773,7 +803,12 @@ A `bash` result over the tool output cap keeps its beginning (40 %) and end
 them. When the command's output outgrew the result, the complete output
 (stdout and stderr interleaved, up to `ONLYBASH_TOOL_OUTPUT_SPILL_MAX`) is kept
 in `tool-output/<shell id>.log` in the session's state folder and the result
-names it in `output_path`; the `read` tool may open that folder, read-only.
+names it in `output_path`; the `view_image` tool may open that folder, read-only.
+
+The `view_image` tool shows the model a picture. Its transcript entry has
+`images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
+`images/<sha256>` in the session's state folder, never in the transcript or in
+events.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it
@@ -812,6 +847,10 @@ its shells. The task record, its events and subagents' sessions stay until
 `DELETE /v1/sessions/{id}`, which print mode calls once it has the result. A
 session that already had a task without this key is kept: it was there before
 the run.
+
+Task metadata `no_spending: "true"` keeps what the task, its subagents, and
+`/compact` and goal checks of its session cost out of `GET /v1/spending`. The
+CLI sends it with `--no-session-persistence`.
 
 Task metadata `mcp_config` (a JSON object of name → server config) adds MCP
 servers for the task, scope `dynamic`, replacing same-named ones;
