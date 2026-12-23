@@ -348,6 +348,17 @@ const maxDirs = 8
 // looked up in every folder the line may be in by then.
 func filesOf(cmds []simpleCommand, root string) []fileUse {
 	var out []fileUse
+	type use struct {
+		path        string
+		read, write bool
+	}
+	seen := map[use]bool{} // following links costs system calls
+	put := func(path string, read, write bool) {
+		if u := (use{path, read, write}); !seen[u] {
+			seen[u] = true
+			out = append(out, fileUse{paths: withTarget(root, path), read: read, write: write})
+		}
+	}
 	dirs := []string{root}
 	add := func(w shellWord, read, write bool) {
 		p := w.text
@@ -358,12 +369,12 @@ func filesOf(cmds []simpleCommand, root string) []fileUse {
 			p = expandHome(p)
 		}
 		if filepath.IsAbs(p) {
-			out = append(out, fileUse{paths: withTarget(root, p), read: read, write: write})
+			put(p, read, write)
 			return
 		}
 		for _, d := range dirs {
 			// Not cleaned: after a link, .. is above the link's target.
-			out = append(out, fileUse{paths: withTarget(root, d+string(filepath.Separator)+p), read: read, write: write})
+			put(d+string(filepath.Separator)+p, read, write)
 		}
 	}
 	for _, c := range cmds {

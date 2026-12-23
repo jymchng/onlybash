@@ -8,14 +8,14 @@ import (
 )
 
 func TestPermissionsShowsDeadRules(t *testing.T) {
-	permEnv(t, `{"permissions":{"ask":["webfetch"],"deny":["Bash(rm *)"]}}`, `{"permissions":{"deny":["Bahs"],"allow":["Raed"]}}`)
+	permEnv(t, `{"permissions":{"ask":["Web-Search"],"deny":["Bash(rm *)"]}}`, `{"permissions":{"deny":["Bahs"],"allow":["Raed"]}}`)
 	m := permModel(t)
 	view := func() string { return strings.Join(strings.Fields(stripANSI(m.renderPermissionsSheet(110))), " ") }
 	if v := view(); strings.Contains(v, "⚠") {
 		t.Errorf("allow tab: %s", v)
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyRight})
-	if v := view(); strings.Count(v, "⚠") != 1 || !strings.Contains(v, "Ask rule webfetch in") || !strings.Contains(v, "Did you mean WebFetch?") {
+	if v := view(); strings.Count(v, "⚠") != 1 || !strings.Contains(v, "Ask rule Web-Search in") || !strings.Contains(v, "Did you mean WebSearch?") {
 		t.Errorf("ask tab: %s", v)
 	}
 	m = update(t, m, tea.KeyMsg{Type: tea.KeyRight})
