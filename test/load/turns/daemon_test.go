@@ -127,7 +127,7 @@ func runDaemon() error {
 				_ = json.NewEncoder(w).Encode(t)
 				return
 			}
-			time.Sleep(50 * time.Millisecond)
+			time.Sleep(250 * time.Millisecond) // rarely: hundreds ask, and the store is what the turns wait for
 		}
 	})
 	info, err := net.Listen("tcp", "127.0.0.1:0")

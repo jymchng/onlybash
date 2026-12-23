@@ -24,8 +24,11 @@ import (
 const (
 	// defaultEventQueue bounds the events waiting to be written.
 	defaultEventQueue = 4096
-	// defaultEventBatch is the size that triggers a write.
+	// defaultEventBatch is the number of waiting events that triggers a write.
 	defaultEventBatch = 64
+	// maxEventBatch bounds one write. Every write waits its turn at the store,
+	// so the events of hundreds of turns that wait at once go in together.
+	maxEventBatch = 512
 	// defaultEventTick is how long a partial batch may wait.
 	defaultEventTick = 10 * time.Millisecond
 )
@@ -258,18 +261,15 @@ func (w *eventWriter) notifySpaceLocked() {
 	w.space = make(chan struct{})
 }
 
-// takeLocked removes up to max events, round-robin across tasks so one long
+// takeLocked removes up to most events, round-robin across tasks so one long
 // stream cannot starve another task's events. Hold mu.
-func (w *eventWriter) takeLocked(max int) []*pendingEvent {
-	out := make([]*pendingEvent, 0, max)
-	for len(out) < max && len(w.order) > 0 {
+func (w *eventWriter) takeLocked(most int) []*pendingEvent {
+	out := make([]*pendingEvent, 0, min(most, w.total))
+	for len(out) < most && len(w.order) > 0 {
 		task := w.order[0]
 		w.order = w.order[1:]
 		q := w.queues[task]
-		n := max - len(out)
-		if n > len(q) {
-			n = len(q)
-		}
+		n := min(most-len(out), len(q))
 		out = append(out, q[:n]...)
 		q = q[n:]
 		if len(q) > 0 {
@@ -321,7 +321,7 @@ func (w *eventWriter) drain(all bool) {
 			w.mu.Unlock()
 			return
 		}
-		batch := w.takeLocked(w.opts.batch)
+		batch := w.takeLocked(max(w.opts.batch, maxEventBatch))
 		w.mu.Unlock()
 		w.write(batch)
 		w.mu.Lock()
@@ -396,8 +396,6 @@ func (w *eventWriter) write(batch []*pendingEvent) {
 		if err == nil && p.notify != nil {
 			p.notify(p.ev)
 		}
-	}
-	for _, p := range batch {
 		if p.done != nil {
 			p.done <- err
 		}
