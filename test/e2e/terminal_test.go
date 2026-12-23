@@ -25,14 +25,14 @@ func TestTerminalFirstStart(t *testing.T) {
 				t.Parallel()
 				w := newWalk(t)
 				asked := []string{"so its settings may not be yours.", `apiKeyHelper = "print-key"`,
-					"Do you trust this folder? Yes uses these settings, no ignores them. [y/n]"}
+					"Yes uses these settings, no ignores them. Do you trust this folder? [y/n]"}
 				if git {
 					w.write(filepath.Join(w.project, ".git", "HEAD"), "ref: refs/heads/main\n")
 					w.mkdir(filepath.Join(w.project, ".git", "objects"))
 					w.mkdir(filepath.Join(w.project, ".git", "refs"))
 					asked = []string{"is a git repository you have not trusted yet.",
-						"OnlyBash runs git there, whose configuration in the repository can start programs, and works with its files.",
-						"Do you trust this folder? Yes works here and does not ask again, no starts nothing. [y/n]"}
+						"OnlyBash works with its files and runs git there. A repository's own git configuration can start programs.",
+						"Yes works here and does not ask again, no starts nothing. Do you trust this folder? [y/n]"}
 				} else {
 					w.write(filepath.Join(w.project, ".onlybash", "settings.local.json"), `{"apiKeyHelper":"print-key"}`)
 				}
