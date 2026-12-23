@@ -11,6 +11,12 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+### Security
+- **A permission prompt no longer takes the keys you press in a panel.** When a prompt came while you typed a file name in `/export`, searched `/changelog` or moved in `/usage`, it took the panel's place, and your next Enter could allow the command. Now it waits behind any open panel, picker, menu or search, which says `A question is waiting · close this to answer`. What you typed there stays. After you close it, no key answers for the first 0.7 seconds. (card #312)
+
+### Fixed
+- Auto mode's two minutes to answer no longer run out while you have a draft in the prompt line or a panel open, and the line that says how to keep the question waiting is no longer cut in a narrow window. PgUp and PgDn scroll the conversation while a question is open. (card #312)
+
 ## [0.8.163] - 2026-12-23
 
 ### Security

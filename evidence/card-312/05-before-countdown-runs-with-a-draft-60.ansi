@@ -1,0 +1,30 @@
+  Line 64 of a long answer.
+  Line 65 of a long answer.
+  Line 66 of a long answer.
+  Line 67 of a long answer.
+  Line 68 of a long answer.
+  Line 69 of a long answer.
+  Line 70 of a long answer.
+[38;5;241m  ↓ 19 more lines below · PgDn or scroll down to follow[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBlocked by auto mode[0m
+
+  echo 3 > /data/workspace/wt/tmp-312/run-old/o3
+
+  It could be destructive or reach outside the project. Do
+   you want to allow it?
+
+    [38;5;241m1. [38;5;37mYes, this once[39m
+    [38;5;241m2. [39mYes, and always allow exactly this command in this
+       session
+    [38;5;241m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;214mOnlyBash will automatically block this request in 1:59 · ↑
+
+[39m  [38;5;214mSend, clear or stash your draft (ctrl+s) to answer[39m
+                   [38;5;241mbash blocked by auto mode · /permissions[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ a draft[7m [0m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m · esc to interrupt · ← for agents[39m
+

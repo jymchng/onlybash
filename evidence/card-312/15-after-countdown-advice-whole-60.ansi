@@ -1,0 +1,30 @@
+  Line 78 of a long answer.
+  Line 79 of a long answer.
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mmulti: echo 1 > /data/workspace/wt/tmp-312/run-new/o1 ;;
+  echo 2 > /data/workspace/wt/tmp-312/run-new/o2 ;; sleep 5
+  ;; echo 3 > /data/workspace/wt/tmp-312/run-new/o3
+
+[38;5;205m[49m● [39mRan 4 shell commands · 2 failed[38;5;241m (ctrl+o to expand)[39m
+  [38;5;241m⎿  Bash(echo 3 > /data/workspace/wt/tmp-312/run-new/o3)[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBlocked by auto mode[0m
+
+  echo 3 > /data/workspace/wt/tmp-312/run-new/o3
+
+  It could be destructive or reach outside the project. Do
+   you want to allow it?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes, this once[39m
+    [38;5;241m2. [39mYes, and always allow exactly this command in this
+       session
+    [38;5;241m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;214mOnlyBash will automatically block this request in 1:58 ·[39m
+  [38;5;214m↑/↓ to keep it waiting[39m
+
+  [38;5;241m↑/↓ to navigate · enter to submit · esc to cancel[39m
+
