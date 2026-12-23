@@ -19,7 +19,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,6 +26,8 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Dropped names the keys of one committed settings file that are not used.
@@ -73,7 +74,7 @@ func (d Dropped) String() string {
 	}
 	if d.Untrusted() {
 		return fmt.Sprintf("settings %s: not used: %s. Reason: %s. To look at them and use them, run: %s",
-			plain(d.Path), strings.Join(keys, ", "), printable(d.why), TrustCommand(folderOf(d.Path)))
+			plain(d.Path), strings.Join(keys, ", "), termtext.Printable(d.why), TrustCommand(folderOf(d.Path)))
 	}
 	where := filepath.Join(ProjectDir, LocalSettingsFile) + " (not committed) or " + SettingsPath()
 	why := "a repository cannot set them"
@@ -324,8 +325,8 @@ func init() {
 
 var (
 	// harmlessEnvPrefixes are names projects give their own variables.
-	harmlessEnvPrefixes = regexp.MustCompile(`^(APP|PROJECT|VITE|NEXT_PUBLIC|REACT_APP)_[A-Z0-9_]+$`)
-	localeEnv           = regexp.MustCompile(`^LC_[A-Z]+$`)
+	harmlessEnvPrefixes = lazyregexp.New(`^(APP|PROJECT|VITE|NEXT_PUBLIC|REACT_APP)_[A-Z0-9_]+$`)
+	localeEnv           = lazyregexp.New(`^LC_[A-Z]+$`)
 )
 
 func harmlessEnv(name, value string) bool {

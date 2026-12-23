@@ -5,12 +5,12 @@ package main
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // goalsFile is what --goal-max-goals read.
@@ -56,9 +56,9 @@ func showCommand(s string) string {
 }
 
 var (
-	taskItem  = regexp.MustCompile(`^(\s*)[-*+] \[([ xX])\] (.*)$`)
-	taskCheck = regexp.MustCompile("^(.*?)\\s*\\(check: `([^`]+)`\\)\\s*$")
-	codeFence = regexp.MustCompile("^\\s*(?:[-*+] )?(`{3,}|~{3,})(.*)$")
+	taskItem  = lazyregexp.New(`^(\s*)[-*+] \[([ xX])\] (.*)$`)
+	taskCheck = lazyregexp.New("^(.*?)\\s*\\(check: `([^`]+)`\\)\\s*$")
+	codeFence = lazyregexp.New("^\\s*(?:[-*+] )?(`{3,}|~{3,})(.*)$")
 )
 
 // taskLines calls fn for each line with whether it belongs to a code fence.

@@ -3,6 +3,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -29,6 +30,9 @@ func q(question, header string, multi bool, labels ...string) map[string]any {
 func pressKeys(t *testing.T, m model, keys ...tea.KeyMsg) model {
 	t.Helper()
 	for _, k := range keys {
+		if m.question != nil && m.question.ready {
+			m.question.pauseEnds = time.Time{} // the person has seen it
+		}
 		mm, _ := m.Update(k)
 		m = mm.(model)
 	}
@@ -367,6 +371,25 @@ func TestPermissionPromptShowsSavedRule(t *testing.T) {
 		m = mm.(model)
 		if h := strings.Join(m.history, ""); !strings.Contains(h, c.want) {
 			t.Errorf("no %q in:\n%s", c.want, h)
+		}
+	}
+}
+
+// An answer that is wider than the window wraps: what "don't ask again" is
+// about stays readable.
+func TestWideAnswerWraps(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 30
+	label := "Yes, and don't ask again for `kubectl rollout restart` commands this session"
+	mm, _ := m.handleEvent(questionEvent(q("Do you want to proceed?", "Bash command", false, label, "No")))
+	shown := mm.(model).View()
+	if !strings.Contains(strings.Join(strings.Fields(shown), " "), "1. "+label) {
+		t.Errorf("the answer is not shown in full:\n%s", shown)
+	}
+	for line := range strings.Lines(shown) {
+		if strings.Contains(line, "again") && lipgloss.Width(strings.TrimSpace(line)) > 60 {
+			t.Errorf("line too wide: %q", line)
 		}
 	}
 }

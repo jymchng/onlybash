@@ -6,11 +6,11 @@ package runtime
 import (
 	"net/url"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // RuleStore keeps the allow rules a person saves from the permission prompt.
@@ -84,8 +84,8 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 }
 
 var (
-	plainHost  = regexp.MustCompile(`^[0-9A-Za-z.:-]+$`)
-	subcommand = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z:._-]*$`)
+	plainHost  = lazyregexp.New(`^[0-9A-Za-z.:-]+$`)
+	subcommand = lazyregexp.New(`^[0-9A-Za-z][0-9A-Za-z:._-]*$`)
 )
 
 // commandRule is the Bash rule for a command line: every use of a
@@ -237,7 +237,7 @@ func entersProject(cmd string, parts []commandPart, root string) bool {
 	return within(root, real)
 }
 
-var plainFolder = regexp.MustCompile(`^[0-9A-Za-z_./][0-9A-Za-z_./-]*$`)
+var plainFolder = lazyregexp.New(`^[0-9A-Za-z_./][0-9A-Za-z_./-]*$`)
 
 // joinWords lists prefixes for the prompt: `a`, `b` and `c`.
 func joinWords(words []string) string {

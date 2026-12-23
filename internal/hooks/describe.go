@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // StatusText is a status as a person reads it.
@@ -32,46 +33,46 @@ func (s Status) StatusText() string {
 func Describe(src Source) []string {
 	var out []string
 	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
-	add("%s", Printable(src.Path))
+	add("%s", termtext.Printable(src.Path))
 	add("Status: %s", src.Status.StatusText())
 	if src.Error != "" {
-		add("Problem: %s", Printable(src.Error))
+		add("Problem: %s", termtext.Printable(src.Error))
 	}
 	for i, h := range src.Handlers {
 		on := ""
 		if h.Matcher != "" {
-			on = " on " + Printable(h.Matcher)
+			on = " on " + termtext.Printable(h.Matcher)
 		}
 		add("")
-		add("%d. %s%s", i+1, Printable(h.Event), on)
+		add("%d. %s%s", i+1, termtext.Printable(h.Event), on)
 		if h.State != "" {
-			add("   %s, does not run: %s", h.State, Printable(h.Problem))
+			add("   %s, does not run: %s", h.State, termtext.Printable(h.Problem))
 		}
 		if h.Command != "" {
-			add("   runs: %s", Printable(h.Line()))
+			add("   runs: %s", termtext.Printable(h.Line()))
 		}
 		if h.If != "" {
-			add("   only if: %s", Printable(h.If))
+			add("   only if: %s", termtext.Printable(h.If))
 		}
 		if h.TimeoutSec > 0 {
 			add("   timeout: %gs", h.TimeoutSec)
 		}
 		if h.OnFailure != "" {
-			add("   on failure: %s", Printable(h.OnFailure))
+			add("   on failure: %s", termtext.Printable(h.OnFailure))
 		}
 	}
 	if len(src.Files) > 0 {
 		add("")
 		add("Scripts this approval pins:")
 		for _, f := range slices.Sorted(maps.Keys(src.Files)) {
-			add("   %s  %s", Printable(f), src.Files[f])
+			add("   %s  %s", termtext.Printable(f), src.Files[f])
 		}
 	}
 	if len(src.Changes) > 0 {
 		add("")
 		add("Changed since the last decision:")
 		for _, c := range src.Changes {
-			add("   %s", Printable(c))
+			add("   %s", termtext.Printable(c))
 		}
 	}
 	if src.Scope == ScopePlugin && src.Status == StatusApproved {
@@ -83,7 +84,7 @@ func Describe(src Source) []string {
 	if src.ApprovalHash != "" {
 		add("")
 		for _, n := range src.Notes {
-			add("Note: %s", Printable(n))
+			add("Note: %s", termtext.Printable(n))
 		}
 		add("Hooks run outside the sandbox with your rights. Files these scripts load")
 		add("in turn are not checked.")

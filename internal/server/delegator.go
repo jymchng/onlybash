@@ -28,8 +28,13 @@ import (
 // is how the recursion cap survives crossing goroutine boundaries.
 type delegator struct {
 	exec   *Executor
-	parent *core.Task
+	parent *core.Task // a copy: a subagent can outlive the parent's run
 	depth  int
+}
+
+func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
+	parent := *task
+	return &delegator{exec: e, parent: &parent, depth: depth}
 }
 
 // maxDelegationDepth bounds recursive subagent creation:
