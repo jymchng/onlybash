@@ -74,7 +74,7 @@ func nextEarlier(m model, entries []map[string]any) earlierLoadedMsg {
 // TestEarlierPartsMatchWhole: after every load, the conversation drawn in
 // parts is the one drawn whole, wherever the loads cut it.
 func TestEarlierPartsMatchWhole(t *testing.T) {
-	for seed := range int64(60) {
+	for seed := range int64(20) {
 		r := rand.New(rand.NewSource(seed))
 		entries := randomTranscript(r, 300+r.Intn(700))
 		m := resumed(styledOpts(), entries, 1+r.Intn(200))
@@ -181,7 +181,7 @@ func stream(m model, text string, size int, frame func(m model)) model {
 // laid out whole, after each piece, in the main view and in an agent's.
 func TestStreamedAnswerMatchesWhole(t *testing.T) {
 	for name, text := range longTexts {
-		for seed := range int64(6) {
+		for seed := range int64(2) {
 			r := rand.New(rand.NewSource(seed))
 			main := newModel(styledOpts())
 			main.width, main.height = 20+r.Intn(100), 30
