@@ -78,6 +78,7 @@ func TestTerminalResize(t *testing.T) {
 	}
 
 	p.resize(60, ready)
+	p.waitGone("██╔═══██╗")
 	p.say("tell a story")
 	p.wait(prose, ready)
 	p.wholeWords()
@@ -175,6 +176,7 @@ func TestTerminalResume(t *testing.T) {
 	p.wait("about apples")
 	p.wholeWords()
 	p.keys("Escape")
+	p.waitGone("Resume conversation") // an escape and a / at once are Alt+/
 	p.say("/resume about apples")
 	p.wait("You said: about apples", ready)
 	p.waitGone("You said: about bananas")
