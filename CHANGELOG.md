@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.157] - 2026-12-23
+
+### Fixed
+- **A finished goal check is always reported.** The event for a finished check was lost when a check passed in the same instant as the failure before it. The run itself was right. (card #152)
+
 ## [0.8.156] - 2026-12-23
 
 ### Fixed
