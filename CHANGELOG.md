@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.149] - 2026-12-23
+
+### Added
+- `onlybash run --verbose` and `onlybash -p --verbose` show a running command's new output lines on stderr while it runs, so a long build no longer looks frozen. Colours are removed and progress bars are reduced to their current state. The answer on stdout and the `json` and `stream-json` formats are unchanged. What a command prints in its last quarter of a second is not shown.
+
 ## [0.8.148] - 2026-12-23
 
 ### Fixed
