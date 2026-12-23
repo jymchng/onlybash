@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -260,6 +261,107 @@ func TestGoalFlowPrintNoPersistenceStartFails(t *testing.T) {
 		}
 		if _, err := c.GetSession(context.Background(), sid); client.IsNotFound(err) != fresh {
 			t.Fatalf("fresh %v: session: %v; stderr %q", fresh, err, errb.String())
+		}
+	}
+}
+
+// seenProvider remembers whether a request carried text.
+type seenProvider struct {
+	model.Provider
+	text string
+	seen atomic.Bool
+}
+
+func (p *seenProvider) Complete(ctx context.Context, req model.Request) (*model.Response, error) {
+	raw, _ := json.Marshal(req.Messages)
+	if strings.Contains(string(raw), p.text) {
+		p.seen.Store(true)
+	}
+	return p.Provider.Complete(ctx, req)
+}
+
+// Card #126: --no-session-persistence never deletes or changes a
+// conversation that was there before: the run works on a copy of it.
+func TestNoPersistenceKeepsExistingSession(t *testing.T) {
+	for name, args := range map[string][]string{
+		"resume":             {"--resume", "ses_goal", "again"},
+		"continue":           {"--continue", "again"},
+		"resume, goal-max":   {"--resume", "ses_goal", "--goal-max", "again"},
+		"continue, goal-max": {"--continue", "--goal-max", "again"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := &seenProvider{Provider: model.NewScript(), text: "the first turn"}
+			c, url, sid := goalFlowServer(t, p)
+			ctx := context.Background()
+			ws, _ := os.Getwd()
+			ref, err := c.SubmitTask(ctx, "agt_g", client.TaskSubmit{SessionID: sid, Input: p.text, Metadata: map[string]string{"project_dir": ws}}, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if tk, err := c.GetTask(ctx, ref.TaskID); err == nil && tk.State.Terminal() {
+					break
+				} else if time.Now().After(deadline) {
+					t.Fatal("the first turn did not end")
+				}
+			}
+			time.Sleep(100 * time.Millisecond) // its last event
+			if err := c.SetSessionModel(ctx, sid, "fake-2", "fake"); err != nil {
+				t.Fatal(err)
+			}
+			state := func() string {
+				t.Helper()
+				sess, err := c.GetSession(ctx, sid)
+				if err != nil {
+					t.Fatalf("the session is gone: %v", err)
+				}
+				tr, err := c.Transcript(ctx, sid)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tasks, terr := c.ListTasks(ctx, map[string]string{"session_id": sid})
+				evs, eerr := c.Events(ctx, ref.TaskID, 0)
+				if terr != nil || eerr != nil || len(evs) == 0 {
+					t.Fatal(terr, eerr, len(evs))
+				}
+				raw, _ := json.Marshal([]any{sess.Status, sess.Model, sess.Version, sess.UpdatedAt, tr, tasks, evs})
+				return string(raw)
+			}
+			before := state()
+			p.seen.Store(false)
+			for range 2 { // the first leaves nothing the second would continue
+				if code, o, e := run(append([]string{"-p", "--server", url, "--no-session-persistence"}, args...)...); code == exitUsage || strings.Contains(e, "not found") {
+					t.Fatalf("exit %d: %q %q", code, o, e)
+				}
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+					all, err := c.ListSessions(ctx, nil)
+					if err == nil && len(all) <= 1 {
+						break
+					} else if time.Now().After(deadline) {
+						t.Fatalf("sessions left: %+v %v", all, err)
+					}
+				}
+				if after := state(); after != before {
+					t.Fatalf("the session changed\nbefore %s\nafter  %s", before, after)
+				}
+			}
+			if !p.seen.Load() {
+				t.Fatal("the run did not have the conversation")
+			}
+		})
+	}
+	// An id in use is refused, and its session stays.
+	const id = "0b6f7c1e-3f0a-4c55-9d0e-1c2d3e4f5a6b"
+	c, url, _ := goalFlowServer(t, model.NewScript())
+	if code, o, e := run("-p", "--server", url, "--agent", "agt_g", "--session-id", id, "one"); code != exitOK {
+		t.Fatalf("exit %d: %q %q", code, o, e)
+	}
+	for _, extra := range [][]string{{"two"}, {"--goal-max", "two"}} {
+		if code, _, e := run(append([]string{"-p", "--server", url, "--agent", "agt_g", "--no-session-persistence", "--session-id", id}, extra...)...); code == exitOK || !strings.Contains(e, "already in use") {
+			t.Fatalf("exit %d: %q", code, e)
+		}
+		if _, err := c.GetSession(context.Background(), id); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

@@ -190,7 +190,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
 	}
-	if depth == 0 && task.Metadata["no_session_persistence"] == "true" {
+	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
 		defer e.forgetSession(ctx, session)
 	}
@@ -699,6 +699,22 @@ func (e *Executor) releaseSession(ctx context.Context, sess *core.Session) {
 	if e.srv.Fabric != nil {
 		_ = e.srv.Fabric.Registry().Unregister(ctx, sess.ID)
 	}
+}
+
+// onlyTask reports whether the session has had no other task: one that has
+// is a conversation from before this run, never the run's to delete.
+func (e *Executor) onlyTask(ctx context.Context, sessionID, taskID string) bool {
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: sessionID})
+	if err != nil {
+		slog.Warn("no session persistence: session kept", "session_id", sessionID, "err", err)
+		return false
+	}
+	for _, t := range tasks {
+		if t.ID != taskID {
+			return false
+		}
+	}
+	return true
 }
 
 // forgetSession deletes a session record and its folder (transcript,

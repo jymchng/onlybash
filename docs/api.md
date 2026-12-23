@@ -774,7 +774,8 @@ not in use creates the session under that id (`onlybash --session-id`); a
 non-UUID is refused with 422 and an id in use with 409.
 
 Task metadata `no_session_persistence: "true"` on a top-level task makes the
-daemon delete the session record and its folder when the run ends.
+daemon delete the session record and its folder when the run ends. A session
+that already had a task is kept: it was there before the run.
 
 Task metadata `mcp_config` (a JSON object of name → server config) adds MCP
 servers for the task, scope `dynamic`, replacing same-named ones;

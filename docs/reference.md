@@ -71,8 +71,8 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   ctrl+c (the run is cancelled). With `--no-session-persistence` the session
   is deleted before the command returns, however the run ended: its phases,
   transcript, goal list and background shells go with it, so `goal-max show`
-  no longer finds the run, and no shells are reported. This includes a
-  session named with `--resume`. Such a run cannot be paused, only cancelled.
+  no longer finds the run, and no shells are reported. Such a run cannot be
+  paused, only cancelled.
 - `--bg`: starts the run in a background session and prints its id, the run
   id and `onlybash attach <id>` (`--json`: `{"session_id","workflow_run_id"}`).
 
@@ -161,7 +161,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
 | `--fork-session` | With `--resume`/`--continue`: continue in a new session with a copy of the conversation; the original is left as it was |
-| `--no-session-persistence` | With `-p`: the daemon deletes the session and its folder after the run, so it can't be resumed, and stops the session's background shells |
+| `--no-session-persistence` | With `-p`: the daemon deletes the session and its folder after the run, so it can't be resumed, and stops the session's background shells. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's) |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
 | `--fallback-model MODELS` | Models to try in order (comma separated) when a turn's model is rate limited or failing |
