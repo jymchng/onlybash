@@ -35,8 +35,9 @@ type recipient struct {
 	runtime.Recipient
 	agentID string
 	aliases []string
-	last    *core.Task    // the session's newest task
-	mirror  *core.Session // a session on another host (PRD-012)
+	last    *core.Task     // the session's newest task
+	mirror  *core.Session  // a session on another host (PRD-012)
+	origin  *originSession // a session on the machine that started this one
 }
 
 func (m *messenger) Recipients(ctx context.Context) ([]runtime.Recipient, error) {
@@ -98,6 +99,14 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 		out = append(out, r)
 	}
 
+	// Sessions on the machine that started this one. First: on a cluster the
+	// store has them too, but they do not run here.
+	for _, o := range m.origins(bySession[m.session.ID]) {
+		id := o.address()
+		seen[id], seen[o.session] = true, seen[o.session] || o.fabric
+		out = append(out, &recipient{Recipient: runtime.Recipient{Name: id, Kind: "remote", SessionID: id},
+			aliases: []string{o.session}, origin: &o})
+	}
 	// The agent that spawned this one.
 	if p := byID[m.task.ParentTaskID]; p != nil {
 		add("parent", p.SessionID, "parent", p.AgentID)
@@ -164,13 +173,13 @@ func (m *messenger) recipients(ctx context.Context) ([]*recipient, error) {
 
 // sendRemote forwards a message to a session on another host: into its
 // running turn, else as a new turn there. The text says the answer comes
-// back by itself (the turn's completion notice), so the remote session
-// does not try to reply with send_message, which cannot reach this host.
+// back by itself (the turn's completion notice), so the remote session need
+// not reply with send_message, and the address to write to at other times.
 func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string) (*runtime.Delivery, error) {
 	hub := m.exec.srv.remote
 	mirror := r.mirror
 	host := mirror.Remote.Host
-	c, _, err := hub.reg.Usable(ctx, host, true)
+	c, chk, err := hub.reg.Usable(ctx, host, true)
 	if err != nil {
 		return nil, err
 	}
@@ -178,23 +187,49 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	if m.exec.srv.Config != nil {
 		machine = m.exec.srv.Config.MachineID
 	}
-	text := fmt.Sprintf("Message from %s (session %s on host %s). The answer you give in this turn goes back to the sender when the turn ends; there is no need to reply with send_message.\n\n%s",
-		m.senderName(ctx), m.session.ID, machine, message)
+	backTo := ""
+	if contains(chk.Capabilities, "messages.back") {
+		backTo = machine + ":" + m.session.ID
+	}
+	text := remoteText(m.senderName(ctx), m.session.ID+" on host "+machine, backTo, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: mirror.ID}
-	queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, "", "", text)
+	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": mirror.Remote.SessionID})
 	if err != nil {
 		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}
-	if queued {
-		d.Status = "queued"
-		hub.follow(host)
-		return d, nil
+	var running *core.Task
+	for _, t := range tasks {
+		if t.ParentTaskID == "" && !t.State.Terminal() && (running == nil || t.CreatedAt.After(running.CreatedAt)) {
+			running = t
+		}
+	}
+	if running != nil {
+		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
+			return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		}
+		queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, running.ID, "", text)
+		if !queued && !unreachable(err) { // else it may have arrived
+			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		}
+		if queued {
+			d.Status = "queued"
+			hub.follow(host)
+			return d, nil
+		}
+	} else if err := hub.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
+		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}
 	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
 	if err != nil {
 		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}
 	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
+	if backTo != "" {
+		meta[readsMessagesKey] = "true"
+	}
 	if dir := mirror.Remote.ProjectDir; dir != "" {
 		meta[ProjectDirKey] = dir
 	}
@@ -205,6 +240,16 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	d.Status, d.TaskID = "started", host+":"+ref.TaskID
 	hub.follow(host)
 	return d, nil
+}
+
+// remoteText frames a message to a session on another machine. from says
+// where the sender is; backTo, when set, is the address that reaches it.
+func remoteText(name, from, backTo, message string) string {
+	text := fmt.Sprintf("Message from %s (session %s). The answer you give in this turn goes back to the sender when the turn ends; there is no need to reply with send_message.", name, from)
+	if backTo != "" {
+		text += fmt.Sprintf(" To write to it at another time: send_message to=%q.", backTo)
+	}
+	return text + "\n\n" + message
 }
 
 func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Delivery, error) {
@@ -221,10 +266,17 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		for _, c := range all {
 			names = append(names, fmt.Sprintf("%s (%s, %s)", c.Name, c.Kind, c.SessionID))
 		}
-		if len(names) == 0 {
-			return nil, fmt.Errorf("no agent called %q: there is no one to message yet", to)
+		back := ""
+		if m.fromElsewhere() {
+			back = ". To the session on another machine that asked for this turn, its final answer goes back by itself"
 		}
-		return nil, fmt.Errorf("no agent called %q; you can message: %s", to, strings.Join(names, ", "))
+		if len(names) == 0 {
+			return nil, fmt.Errorf("no agent called %q: there is no one to message yet%s", to, back)
+		}
+		return nil, fmt.Errorf("no agent called %q; you can message: %s%s", to, strings.Join(names, ", "), back)
+	}
+	if r.origin != nil {
+		return m.sendBack(ctx, r, message)
 	}
 	if r.mirror != nil && r.mirror.Remote.Via == mirrorViaFabric {
 		return m.sendFabric(ctx, r, message)

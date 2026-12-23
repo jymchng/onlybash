@@ -1,0 +1,4 @@
+$ onlybash msg --wait box:scout "say: 12 GB are free."
+12 GB are free.
+$ onlybash msg --status box:scout
+onlybash: --status and --reply-to work only for a session on this machine; for box:scout use onlybash attach or onlybash logs

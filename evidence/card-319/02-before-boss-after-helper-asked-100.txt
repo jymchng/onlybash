@@ -1,0 +1,39 @@
+
+● Session(scout · @box)
+  ⎿  Started "scout" (box:ses_my0bobrjcaa1bdcab1791d6b) on box · onlybash attach box:scout
+Thought for 0s, used 1 tool
+
+● Done. The tool said: {"attach":"onlybash attach
+  box:scout","host":"box","name":"scout","ok":true,"project_dir":"/data/workspace/wt/tmp-319/w/there
+
+✻ Brewed for 0s · 240 tokens
+
+❯ Session "scout" (box:ses_my0bobrjcaa1bdcab1791d6b) finished its turn: completed.
+  I am scout, ready.
+  This is a status update; no reply is needed. Only if you want more from it: send_message
+  to="box:ses_my0bobrjcaa1bdcab1791d6b" continues it, session_status follows or stops it.
+
+● Session "scout" finished: completed
+  ⎿  I am scout, ready.
+Thought for 0s
+
+● I have read it.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ Session "scout" (box:ses_my0bobrjcaa1bdcab1791d6b) finished its turn: completed.
+  The box has 4 cores.
+  This is a status update; no reply is needed. Only if you want more from it: send_message
+  to="box:ses_my0bobrjcaa1bdcab1791d6b" continues it, session_status follows or stops it.
+
+● Session "scout" finished: completed
+  ⎿  The box has 4 cores.
+Thought for 0s
+
+● I have read it.
+
+✻ Noodled for 0s · 120 tokens
+───────────────────────────────────────────────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

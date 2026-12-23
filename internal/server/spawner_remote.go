@@ -65,7 +65,7 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 			return prev, nil
 		}
 	}
-	c, _, err := hub.reg.Usable(ctx, host, true) // fresh: a daemon that has restarted since is found now, not by a failure half way
+	c, chk, err := hub.reg.Usable(ctx, host, true) // fresh: a daemon that has restarted since is found now, not by a failure half way
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +102,7 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 		PermissionMode: req.PermissionMode, Isolation: req.Isolation, Workspace: ws,
 	}
 	body.Origin.Host, body.Origin.SessionID, body.Origin.TaskID, body.Origin.ToolCallID = machine, sp.session.ID, sp.task.ID, req.ToolCallID
+	body.Origin.ReadsMessages = contains(chk.Capabilities, "messages.back")
 	key := ""
 	if req.ToolCallID != "" {
 		key = "spawn:" + machine + ":" + sp.session.ID + ":" + req.ToolCallID

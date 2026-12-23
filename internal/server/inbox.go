@@ -55,9 +55,10 @@ type inbox struct {
 	closed  bool
 	subs    map[string]fabric.Subscription // hosted session id → its inbox
 	machine fabric.Subscription
-	waiters map[string]chan *core.Message // correlation id → spawn waiting for its answer
-	asked   map[string]time.Time          // machines this server sent a request to
-	alive   map[string]time.Time          // machines that answered a ping, and when
+	waiters map[string]chan *core.Message  // correlation id → spawn waiting for its answer
+	asked   map[string]time.Time           // machines this server sent a request to
+	alive   map[string]time.Time           // machines that answered a ping, and when
+	joined  map[string][]map[string]string // running task → who else gets its answer
 }
 
 // startInbox starts the consumers. On NATS they need keys: a cluster
@@ -67,7 +68,7 @@ func (s *Server) startInbox(ctx context.Context) {
 		return
 	}
 	in := &inbox{srv: s, fab: s.Fabric, keys: s.Fabric.Keys(), subs: map[string]fabric.Subscription{}, waiters: map[string]chan *core.Message{},
-		asked: map[string]time.Time{}, alive: map[string]time.Time{}}
+		asked: map[string]time.Time{}, alive: map[string]time.Time{}, joined: map[string][]map[string]string{}}
 	if !inboxAllowed(s.Fabric.Transport(), in.keys) {
 		s.Logger.Warn("fabric inbox consumers are off: set ONLYBASH_FABRIC_KEYS on every server of the cluster", "transport", s.Fabric.Transport())
 		return
@@ -215,6 +216,8 @@ func (in *inbox) handle(ctx context.Context, m *core.Message, hosted string) {
 		in.handleResponse(ctx, m)
 	case core.MsgHealthPing:
 		in.reply(ctx, m, core.Party{AgentID: "onlybash-machine"}, core.MsgHealthPong, map[string]any{"machine_id": in.fab.MachineID()})
+	case core.MsgSessionMessage:
+		in.sessionMessage(ctx, m)
 	case core.MsgTaskSubmit:
 		in.submit(ctx, m, hosted)
 	case core.MsgDelegationRequest:
@@ -408,7 +411,14 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		fail("no_provider", errors.New("this machine has no model provider that is ready: "+why))
 		return
 	}
-	if sessionBusy(ctx, in.srv.Store, sess.ID) {
+	turns := (&spawner{exec: e}).topTasks(ctx, sess.ID)
+	running := ""
+	for _, t := range turns {
+		if !t.State.Terminal() {
+			running = t.ID
+		}
+	}
+	if running != "" && in.join(ctx, running, m) {
 		if in.srv.shells == nil {
 			fail("busy", errors.New("the session is busy and messages cannot be queued"))
 			return
@@ -418,8 +428,8 @@ func (in *inbox) submit(ctx context.Context, m *core.Message, hosted string) {
 		return
 	}
 	r := &recipient{Recipient: runtime.Recipient{Name: firstNonEmpty(sess.Title, sess.ID), SessionID: sess.ID}, agentID: sess.AgentID}
-	if ts := (&spawner{exec: e}).topTasks(ctx, sess.ID); len(ts) > 0 {
-		r.last = ts[len(ts)-1]
+	if len(turns) > 0 {
+		r.last = turns[len(turns)-1]
 		r.agentID = r.last.AgentID
 	}
 	fromRef := "fabric:" + m.Source.MachineID + ":" + firstNonEmpty(m.Source.SessionID, m.Source.AgentID)
@@ -570,9 +580,21 @@ func (in *inbox) closeSession(ctx context.Context, m *core.Message, hosted strin
 // task.completed or task.failed to the requester's machine (PRD-014).
 func (e *Executor) replyFabric(ctx context.Context, task *core.Task, session *core.Session, outcome, text string) {
 	in := e.srv.inbox
-	if in == nil || task == nil || task.Metadata[metaAMPReplyMachine] == "" {
+	if in == nil || task == nil {
 		return
 	}
+	told := map[[2]string]bool{}
+	for _, to := range append([]map[string]string{task.Metadata}, in.takeJoined(task.ID)...) {
+		who := [2]string{to[metaAMPReplyMachine], to[metaAMPReplySession]}
+		if who[0] != "" && !told[who] {
+			told[who] = true
+			in.sendAnswer(ctx, task, session, to, outcome, text)
+		}
+	}
+}
+
+// sendAnswer sends a turn's end to the one session that to names.
+func (in *inbox) sendAnswer(ctx context.Context, task *core.Task, session *core.Session, to map[string]string, outcome, text string) {
 	typ := core.MsgTaskCompleted
 	payload := map[string]any{"session_id": task.SessionID, "task_id": task.ID, "outcome": outcome}
 	if outcome == "completed" {
@@ -588,7 +610,7 @@ func (e *Executor) replyFabric(ctx context.Context, task *core.Task, session *co
 		payload["reason"] = outcome
 		payload["error"] = text
 	}
-	if s := task.Metadata[metaAMPReplySession]; s != "" {
+	if s := to[metaAMPReplySession]; s != "" {
 		payload["reply_to_session"] = s
 	}
 	from := core.Party{SessionID: task.SessionID, AgentID: task.AgentID}
@@ -596,11 +618,11 @@ func (e *Executor) replyFabric(ctx context.Context, task *core.Task, session *co
 		payload["name"] = session.Title
 	}
 	in.send(context.WithoutCancel(ctx), &core.Message{
-		CorrelationID: task.Metadata[metaAMPCorrelation],
+		CorrelationID: to[metaAMPCorrelation],
 		Source:        from,
-		Destination:   core.Party{MachineID: task.Metadata[metaAMPReplyMachine]},
+		Destination:   core.Party{MachineID: to[metaAMPReplyMachine]},
 		Type:          typ,
 		Payload:       payload,
-		Delivery:      core.Delivery{Mode: task.Metadata[metaAMPDelivery]},
+		Delivery:      core.Delivery{Mode: to[metaAMPDelivery]},
 	})
 }

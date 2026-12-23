@@ -1,0 +1,40 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-319/w/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mcall: send_message {"to":"box:scout","message":"say: The box has 4 cores."} [49m
+
+[38;5;205m● [39mSendMessage[38;5;241m(box:scout)[39m
+  [38;5;241m⎿ [39m [38;5;241mMessage sent to box:scout[39m
+[38;5;241mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mDone. The tool said:
+  {"ok":true,"session_id":"box:ses_my0bnn2zc45e5937c8472ff8","status":"started","task_id":"box:tsk_m
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mSession "scout" (box:ses_my0bnn2zc45e5937c8472ff8) finished its turn: completed.         [49m
+[48;5;236m  The box has 4 cores.                                                                     [49m
+[48;5;236m  This is a status update; no reply is needed. Only if you want more from it: send_message [49m
+[48;5;236m  to="box:ses_my0bnn2zc45e5937c8472ff8" continues it.                                      [49m
+
+[38;5;205m● [39mSession "scout" finished: completed
+  [38;5;241m⎿ [39m [38;5;241mThe box has 4 cores.
+Thought for 0s[39m
+
+[38;5;205m● [39mI have read it.
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+[38;5;241m─────────────────────────────────────────────────────────────────────────────────────────── helper ─
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

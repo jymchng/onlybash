@@ -869,6 +869,11 @@ func waitForDecision(ctx context.Context, st store.Store, id string) error {
 func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *core.Agent) (*core.Session, error) {
 	if task.SessionID != "" {
 		if s, err := e.srv.Store.GetSession(ctx, task.SessionID); err == nil {
+			// Its inbox closed with the last turn; the lease this turn holds
+			// sends envelopes there again.
+			if in := e.srv.inbox; in != nil {
+				in.onRegistration(s, true)
+			}
 			// A session left stopped by a prior turn becomes live again when
 			// the conversation continues; its workspace and transcript are
 			// reused.

@@ -32,6 +32,11 @@ echo "long text" | onlybash msg <session>          # message from stdin
 onlybash msg --from codex --reply-to uds:/path.sock <session> "…"
 ```
 
+A session on another machine has no socket here. `onlybash msg box:name "text"`
+sends the message through the host's API instead; `--wait` prints the answer,
+and without it the session that started the remote one gets it. `--status` and
+`--reply-to` work only on this machine.
+
 `--from` (or `ONLYBASH_MSG_FROM`) names the sender as the session sees it.
 `--wait` waits for the turn that handles the message (default `--timeout 10m`).
 `onlybash msg` starts the daemon if it is not running.
