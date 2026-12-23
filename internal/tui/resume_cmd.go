@@ -19,6 +19,7 @@ import (
 type resumeRow struct {
 	id, title string
 	prompt    string // the newest one
+	auto      bool   // title is the first prompt
 	when      time.Time
 }
 
@@ -35,6 +36,7 @@ type resumeListMsg struct {
 type resumedMsg struct {
 	command   string
 	id, title string
+	auto      bool // title is not a name the person gave
 	entries   []map[string]any
 	earlier   int                 // entries before these, loaded after (PRD-049)
 	mode      core.PermissionMode // the one it was in
@@ -89,7 +91,11 @@ func (m *model) resumeCommand(args string) tea.Cmd {
 		if err != nil {
 			return resumedMsg{command: command, err: err}
 		}
-		return resumedMsg{command: command, id: pick.id, title: firstNonEmptyStr(pick.title, s.Title), entries: entries, earlier: earlier, mode: s.PermissionMode}
+		title, auto := pick.title, pick.auto
+		if title == "" {
+			title, auto = s.Title, s.Title == ""
+		}
+		return resumedMsg{command: command, id: pick.id, title: title, auto: auto, entries: entries, earlier: earlier, mode: s.PermissionMode}
 	}
 }
 
@@ -112,7 +118,7 @@ func projectConversations(ctx context.Context, c *client.Client, ws, current str
 		if title == "" {
 			title = firstLine(t.Input)
 		}
-		rows = append(rows, resumeRow{id: t.SessionID, title: title, prompt: t.Input, when: t.CreatedAt})
+		rows = append(rows, resumeRow{id: t.SessionID, title: title, auto: titles[t.SessionID] == "", prompt: t.Input, when: t.CreatedAt})
 	}
 	return rows, nil
 }

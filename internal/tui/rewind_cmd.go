@@ -74,7 +74,11 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	// but its files can still be restored, and a restore undone.
 	earlier := (sel == "undo" && m.restoredIn != "") || (scope != "conversation" && m.rewound.task != "")
 	if c == nil || id == "" && !earlier {
-		m.sessionReply(command, "Nothing to rewind yet.", true)
+		text := "Nothing to rewind yet."
+		if m.previous != "" {
+			text += " /resume " + m.previous + " (previous session) goes back to before /clear."
+		}
+		m.sessionReply(command, text, m.previous == "")
 		return nil
 	}
 	if m.running {

@@ -36,9 +36,9 @@ func TestQueuedCommandAndMessage(t *testing.T) {
 	m.startTurn()
 	m.taskID, m.sessionID = "tsk_original", "ses_original"
 	m.history = append(m.history, "● earlier answer\n")
-	// /clear rewrites the conversation, so it waits for the turn; the prompt
+	// /compact rewrites the conversation, so it waits for the turn; the prompt
 	// after it is edited from the queue and posted to the running turn.
-	m.queued = []string{"/clear", "follow up"}
+	m.queued = []string{"/compact", "follow up"}
 	next, _ := m.Update(keyMsg("up"))
 	m = next.(model)
 	if m.input.Value() != "follow up" || len(m.queued) != 1 {
@@ -49,7 +49,7 @@ func TestQueuedCommandAndMessage(t *testing.T) {
 	if cmd != nil {
 		m = run(t, m, cmd)
 	}
-	if len(m.posted) != 1 || m.posted[0].text != "follow up" || len(m.queued) != 1 || m.queued[0] != "/clear" {
+	if len(m.posted) != 1 || m.posted[0].text != "follow up" || len(m.queued) != 1 || m.queued[0] != "/compact" {
 		t.Fatalf("posted %v queued %q", m.posted, m.queued)
 	}
 	select {
@@ -70,7 +70,8 @@ func TestQueuedCommandAndMessage(t *testing.T) {
 	if len(m.posted) != 0 || !strings.Contains(stripANSI(strings.Join(m.history, "")), "follow up") {
 		t.Fatalf("read prompt not in conversation: posted %v", m.posted)
 	}
-	// The turn ends: the queued /clear now runs.
+	// The turn ends: a queued /clear now runs.
+	m.queued = []string{"/clear"}
 	m.finishTurn(&core.Event{Type: "task.completed"}, &client.TaskResult{TaskID: "tsk_original", Output: "done"}, nil)
 	next, _ = m.Update(animTickMsg{})
 	m = next.(model)

@@ -32,8 +32,9 @@ import (
 
 // shellsMsg carries a poll of the session's shells.
 type shellsMsg struct {
-	shells []client.Shell
-	err    error
+	session string
+	shells  []client.Shell
+	err     error
 	// killErr: the command the person stopped is still running.
 	killErr error
 }
@@ -131,7 +132,7 @@ func (m model) pollShells() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		list, err := c.ListShells(ctx, sid)
-		return shellsMsg{shells: list, err: err}
+		return shellsMsg{session: sid, shells: list, err: err}
 	}
 }
 
@@ -147,6 +148,9 @@ func (m *model) scheduleShellPoll() tea.Cmd {
 // applyShells folds a poll in: announces ended shells, starts the turn
 // that tells the agent, and keeps polling while any run.
 func (m *model) applyShells(msg shellsMsg) tea.Cmd {
+	if msg.session != "" && msg.session != m.sessionID {
+		return nil // /clear or /resume left that conversation
+	}
 	if msg.killErr != nil {
 		m.history = append(m.history, m.errorLine("Could not stop the command. "+m.errText(msg.killErr, "")))
 	}

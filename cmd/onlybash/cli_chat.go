@@ -468,6 +468,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "%s --all requires --json", command)
 	}
 	var sessionID, activeTask, attachedName, attachedHost string
+	titleAuto := false // attachedName is not a name the person gave
 	resumedBackground := false
 	var entries []map[string]any
 	earlier := 0 // entries before the fetched ones (PRD-049)
@@ -488,7 +489,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			resumeID = session.ID
 			attachedName = session.Title
 			if attachedHost != "" {
-				attachedName = attachedHost + ":" + firstNonEmptyStr(session.Title, session.ID)
+				attachedName, titleAuto = attachedHost+":"+firstNonEmptyStr(session.Title, session.ID), true
 			}
 			if session.Workspace != "" {
 				ws = session.Workspace
@@ -564,7 +565,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if ag, err := c.GetAgent(ctx, agentID); err == nil {
 		execution = ag.Execution
 		if command == "attach" && attachedName == "" {
-			attachedName = ag.Name
+			attachedName, titleAuto = ag.Name, true
 		}
 		effectiveModel = firstNonEmptyStr(ag.Model, effectiveModel)
 		effectiveProvider = firstNonEmptyStr(ag.Provider, effectiveProvider)
@@ -697,7 +698,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if err := c.RenameSession(ctx, sessionID, name); err != nil {
 				return fail(stderr, fmt.Errorf("name session %s: %w", sessionID, err))
 			}
-			attachedName = name
+			attachedName, titleAuto = name, false
 		}
 		if background {
 			var taskID string
@@ -773,6 +774,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
 		SessionTitle:         attachedName,
+		TitleAuto:            titleAuto,
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
 		OutputFormat:         outputFormat,

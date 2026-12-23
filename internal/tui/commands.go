@@ -86,11 +86,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 		m.menuOpen, m.mentionOpen = false, false
 		return m.loadSkills(true)
 	case "/clear":
-		m.history = m.history[:0]
-		m.resetErrors()
-		m.scroll = 0
-		m.history = append(m.history, headerMarker)
-		return nil
+		return m.clearCommand(args)
 	case "/search":
 		return m.openSearch(strings.TrimSpace(args))
 	case "/rename":

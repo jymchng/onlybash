@@ -455,7 +455,7 @@ fallback, no box drawing).
 | `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
-| `Ctrl+L` | Clear the visible transcript (keeps server history). |
+| `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
@@ -587,7 +587,7 @@ Commands manage the active session, client settings or local project files:
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
-| `/clear` | Clear the visible transcript and restore the header. |
+| `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
@@ -596,10 +596,37 @@ Commands manage the active session, client settings or local project files:
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
 
+### Starting a new conversation
+
+`/clear` (also `/reset` and `/new`) starts a new conversation, as in Claude
+Code: the next prompt reaches the model without anything said before. To go on
+in the same conversation with less context, use `/compact`.
+
+* The earlier conversation is kept whole. The reply names the command that goes
+  back to it (`/resume ses_…`); `/rewind` shows it too, until you exit or
+  resume another one. `/clear release-prep` gives it that name, and the new one
+  starts unnamed. Without a name, one you gave with `--name` or `/rename` stays
+  for the new conversation as well.
+* The session is made with its first prompt, so clearing twice leaves no empty
+  conversations.
+* During a turn, `/clear` waits in the queue for its end. What you queue behind
+  it opens the new conversation; it is not given to the running turn.
+* Background commands, agents and a goal-max keep running in the earlier
+  conversation and report there. The reply counts them; `/resume` shows them
+  again. Schedules are not touched, also those with `--session`.
+* A `/goal` set in this terminal is removed, and the reply repeats it. One that
+  another terminal follows stays with its conversation, and so does everything
+  a second terminal shows.
+* Cost, tokens and times in `/usage` start at zero. The model, the effort and
+  the permission mode stay as they are.
+
+There is no command that only empties the screen. `Ctrl+L` draws it again.
+OnlyBash has no `SessionStart` and `SessionEnd` hooks, so `/clear` runs none.
+
 ### Exporting a conversation
 
 `/export notes.md` writes the whole stored conversation, also the part not
-loaded on screen or taken off it by `/clear`: prompts, answers, and each tool call with its result, in
+loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
 and `~` and quoted names work. A file that is already there is kept.

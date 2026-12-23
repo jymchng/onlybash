@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -121,7 +122,11 @@ func (m *model) steerIfPending() tea.Cmd {
 func (m *model) takeSteerable() []postedMsg {
 	var posts []postedMsg
 	keep := make([]string, 0, len(m.queued))
-	for _, text := range m.queued {
+	for i, text := range m.queued {
+		if m.isClear(text) {
+			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation
+			break
+		}
 		if strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 			keep = append(keep, text)
 			continue
@@ -200,7 +205,7 @@ func (m *model) postToTurn(text string) tea.Cmd {
 	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
-	if _, _, ok := m.slashLine(text); ok {
+	if _, _, ok := m.slashLine(text); ok || slices.ContainsFunc(m.queued, m.isClear) {
 		return nil
 	}
 	n := len(m.queued)
