@@ -209,6 +209,34 @@ error, then folded tool groups, then the latest agent. The provider error
 body bound is generous (8 kB) so expansion shows the real reason, not a
 pre-cut one.
 
+**Panels: empty, loading, failed.** The three never look alike. A panel says
+`Loading…` (or what it waits for) until its first answer; it says it is empty,
+and how to add something, only once it knows; and a failure says what went
+wrong and what to do next, wrapped whole in red. A failed call never shows the
+request line, a status number or a Go error chain. `errText`
+(`internal/tui/error_text.go`) writes those sentences and `errorRows` draws
+them in a panel:
+
+| Failure | Text |
+| --- | --- |
+| no connection | `The OnlyBash daemon is not answering (connection refused). /restart-daemon starts it again.` In the hub: `In a shell, onlybash restart starts it again.` With `--server`: `The OnlyBash server at <url> …. Check that it runs.` |
+| no answer in time | `… took too long to answer. Try again: /hooks` |
+| server error | `… failed: <its message>. Try again: /hooks` |
+| refused request | the server's own message |
+| unknown route | `… is too old for this. …` |
+
+| Panel | Empty | Loading | Failed |
+| --- | --- | --- | --- |
+| Hub | the three sections explained | `Loading sessions…` | the error, without the empty sections |
+| Background | `Nothing is running. ctrl+b moves a running command here.`; a page: `No output yet`, `No output` once it ended | `Loading…` | the error on the list or page; polling goes on, and a stop that failed is an error row |
+| `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
+| `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
+| `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
+| `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
+| `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
+
 An event stream ending before a terminal task event is a disconnect, not a successful answer. The turn reconnects from the last event it rendered (a single `Reconnecting… (n/3)` row shows while it retries), so a dropped connection does not end a healthy turn; after three failed reconnects the error preserves any transport diagnostic and advises reattaching to check status: the task may still be running on the daemon. Partial answer text remains above the error. Attached session views also recover failed/cancelled task state when the terminal event is missing, so an old failure cannot leave a permanent working spinner or block later turns. Provider failures show their diagnostic even when no answer was generated; nested ChatGPT stream errors retain the quota/error code and message.
 
 **Compaction rows.** `✻ Compacting conversation…` and `✻ Conversation
@@ -577,6 +605,32 @@ Run `onlybash --continue` (`-c`) to reopen the most recent top-level conversatio
 Launch a named background session with `onlybash --bg --name "release review"`. Omit the prompt to start it idle, or supply a prompt to submit a task and return to the shell. The command prints a session ID. Resume that ID with `--bg --resume ID` to continue it. When a task is already running, the CLI copies its conversation into a separate session before submitting more work.
 
 Use `onlybash attach <id|name>` to open a session across projects. An ID prefix or part of the display name works if it matches one session. Ambiguous names list the matching IDs. The client restores conversation history and follows any active task. Left on an empty prompt opens the hub. Ctrl+Z, or ctrl+c twice, detaches to the shell and leaves the server task running (Esc stops it). `onlybash -c` / `--resume` on a background session attaches the same way, so leaving never cancels its turn. An attached session keeps its permission mode (`bypass permissions` stays bypass) unless `--permission-mode` or `--dangerously-skip-permissions` is given; a session opened from the agents hub shows and keeps its own mode too (shift+tab there changes that session's mode, and the main conversation's comes back when you leave it).
+
+### A conversation open in two places
+
+While another terminal shows the same conversation, both say so in a dim line
+above the prompt: `This conversation is open in another terminal too; the two
+can't see each other's work` (a narrow terminal shows `Open in another
+terminal too`). When the other one is closed, or shows another conversation, the
+line goes and `No longer open in another terminal` appears for a few seconds.
+A terminal that was killed is gone after 4 s; one whose connection was lost
+without a word (a laptop that sleeps, with `--server`) within 90 s.
+
+What each place sees of the other:
+
+| Open in | What each shows | Whose prompt runs |
+| --- | --- | --- |
+| Two terminals | Only its own prompts and answers. What the other did meanwhile is on screen after `/resume`; the model knows every turn that had ended when yours began | Both, at the same time |
+| A terminal opened (`--resume`, `attach`, the hub) while a turn runs | That turn, live, in both | The running one; a prompt typed in either is handed to it, and shows in both |
+| A terminal, then `--bg --resume ID` | The terminal nothing new | `--bg`, in the same session; while the terminal's turn runs, in a copy of the conversation |
+| A terminal, then `-p --continue` | The terminal nothing new | `-p`; while the terminal's turn runs it stops with `session … has an active task` |
+| Another machine (`--server URL`) | As two terminals | As two terminals |
+
+Nothing typed in either place is lost: two turns that run at the same time are
+both kept in the conversation, in the order of their prompts, and the next
+turn knows both. A prompt typed during a turn goes to the turn of the terminal
+it was typed in. `-p` and `--bg` are not terminals: the line does not count
+them. Use `--fork-session` to continue in a copy instead.
 
 ### Input during a turn
 

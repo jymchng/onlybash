@@ -233,7 +233,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 		return nil, err
 	}
 	path := LocalProjectSettingsPath(dir)
-	s, err := readSettings(path)
+	s, err := readKnown(path)
 	if err != nil {
 		return nil, err
 	}

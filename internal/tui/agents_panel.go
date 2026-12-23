@@ -561,7 +561,7 @@ func (m *model) postToAgentTurn(sessionID, text string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		ok, err := c.PostMessage(ctx, sessionID, id, text)
+		ok, err := c.PostMessage(ctx, sessionID, "", id, text)
 		if err != nil || !ok {
 			// No turn is running there after all: send it as a follow-up.
 			return agentFollowUpMsg{sessionID: sessionID, text: text}

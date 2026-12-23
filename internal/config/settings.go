@@ -237,6 +237,8 @@ type Settings struct {
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
 	Dropped []Dropped `json:"-"`
+	// unknown are the keys of this one file that nothing here knows.
+	unknown []unknownKey
 	// committed marks one file's settings as narrowed; why says why a file
 	// that is not obviously the repository's counts as one.
 	committed bool
@@ -486,7 +488,9 @@ func cloneJSON(m map[string]any) map[string]any {
 
 // LoadSettings merges the built-in layer and every settings file. Missing
 // files are skipped; a malformed one is an error naming it.
-func LoadSettings() (*Settings, error) {
+func LoadSettings() (*Settings, error) { return loadSettings(readLayer) }
+
+func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) {
 	merged := BuiltinSettings()
 	confined := sandboxRequested()
 	// own is the person's choice of model, chosen what is in effect and which
@@ -494,7 +498,7 @@ func LoadSettings() (*Settings, error) {
 	type choice struct{ provider, model, providerFile, providerWhy, modelFile, modelWhy string }
 	var own, chosen choice
 	for _, p := range SettingsPaths() {
-		s, err := readLayer(p)
+		s, err := read(p)
 		if err != nil {
 			return nil, err
 		}
@@ -518,6 +522,7 @@ func LoadSettings() (*Settings, error) {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
+			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.dropSandboxKeys(confined)
 		}
@@ -852,7 +857,23 @@ func (s *Settings) ApplyEnv() []string {
 	return set
 }
 
+// readSettings reads one settings file. A key this version does not know is
+// an error; see readKnown.
 func readSettings(path string) (*Settings, error) {
+	s, err := readKnown(path)
+	if err == nil {
+		err = s.unknownError(path)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// readKnown is readSettings for a file that may have been written for
+// another version: keys this one does not know are set aside in s.unknown,
+// and the rest applies.
+func readKnown(path string) (*Settings, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return &Settings{}, nil
@@ -861,7 +882,7 @@ func readSettings(path string) (*Settings, error) {
 		return nil, fmt.Errorf("settings: %w", err)
 	}
 	var s Settings
-	if err := decodeSettings(data, &s); err != nil {
+	if err := decodeKnown(data, &s); err != nil {
 		return nil, fmt.Errorf("settings %s: %w", path, err)
 	}
 	return &s, nil
@@ -992,31 +1013,6 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// WebToolsEnabled reports whether runs get web_fetch and web_search
-// (settings "webTools", default on).
-func WebToolsEnabled() bool {
-	st, err := LoadSettings()
-	return err != nil || st.WebTools == nil || *st.WebTools
-}
-
-// SpawnSessionsEnabled reports whether runs get spawn_session and
-// session_status (settings "spawnSessions", default on).
-func SpawnSessionsEnabled() bool {
-	st, err := LoadSettings()
-	return err != nil || st.SpawnSessions == nil || *st.SpawnSessions
-}
-
-// AcceptRemoteSpawnEnabled reports whether other hosts may start sessions
-// here (settings "acceptRemoteSpawn", default on; the environment variable
-// ONLYBASH_REFUSE_REMOTE_SPAWN turns it off).
-func AcceptRemoteSpawnEnabled() bool {
-	if envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN") {
-		return false
-	}
-	st, err := LoadSettings()
-	return err != nil || st.AcceptRemoteSpawn == nil || *st.AcceptRemoteSpawn
-}
-
 // NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
 func NotifySpawnerMode() string {
 	st, err := LoadSettings()
@@ -1024,20 +1020,6 @@ func NotifySpawnerMode() string {
 		return "turn"
 	}
 	return "queue"
-}
-
-// ProjectWorkspaceEnabled reports whether runs work in the client's folder
-// (settings "projectWorkspace", default on).
-func ProjectWorkspaceEnabled() bool {
-	st, err := LoadSettings()
-	return err != nil || st.ProjectWorkspace == nil || *st.ProjectWorkspace
-}
-
-// SubagentWorktreesEnabled reports whether subagents get their own git
-// worktree (settings "subagentWorktrees", default on).
-func SubagentWorktreesEnabled() bool {
-	st, err := LoadSettings()
-	return err != nil || st.SubagentWorktrees == nil || *st.SubagentWorktrees
 }
 
 // FileSnapshotsEnabled reports whether turns in projectDir get file
@@ -1117,18 +1099,17 @@ const (
 	SourceLocal   = "local"
 )
 
-// TaskPermissions merges the permission settings that apply to a task in
+// taskPermissions merges the permission settings that apply to a task in
 // projectDir, from the given sources (all when empty): the user's settings,
 // the project's committed .onlybash/settings.json and its uncommitted
 // settings.local.json, then managed settings, which always apply.
 //
 // A committed project file can come from anyone who can push to the
-// repository, so it only narrows:
-// its deny and ask rules apply, its allow rules, defaultMode and
-// additionalDirectories do not. settings.local.json is the user's own and
-// applies in full, unless git tracks it or nobody trusted its folder (see
-// readLayer).
-func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
+// repository, so it only narrows: its deny and ask rules apply, its allow
+// rules, defaultMode and additionalDirectories do not. settings.local.json
+// is the user's own and applies in full, unless git tracks it or nobody
+// trusted its folder (see readLayer).
+func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
 			return true
@@ -1158,13 +1139,6 @@ func TaskPermissions(projectDir string, sources []string) *PermissionSettings {
 		if p.DisableAutoMode != "" {
 			out.DisableAutoMode = p.DisableAutoMode
 		}
-	}
-	read := func(path string) *PermissionSettings {
-		s, err := readLayer(path)
-		if err != nil || s == nil {
-			return nil
-		}
-		return s.Permissions
 	}
 	if use(SourceUser) {
 		full(read(SettingsPath()))

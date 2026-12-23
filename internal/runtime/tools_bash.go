@@ -138,7 +138,9 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 	if cfg.Shells != nil {
 		t.schema.Parameters["properties"].(map[string]any)["notify_on"] = stringSchema("With run_in_background: a regular expression; you are told when a line of output matches. The end of the command is always reported.")
 	}
-	addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
+	if !cfg.Rules.deniesUnsandboxed() {
+		addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
+	}
 	return t
 }
 
