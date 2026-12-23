@@ -223,6 +223,7 @@ them in a panel:
 | --- | --- |
 | no connection | `The OnlyBash daemon is not answering (connection refused). /restart-daemon starts it again.` In the hub: `In a shell, onlybash restart starts it again.` With `--server`: `The OnlyBash server at <url> …. Check that it runs.` |
 | no answer in time | `… took too long to answer. Try again: /resume` |
+| an answer that breaks off | `… stopped in the middle of its answer. Try again: /resume` |
 | server error | `… failed: <its message>. Try again: /resume` |
 | refused request | the server's own message |
 | unknown route | `… is too old for this. …` |

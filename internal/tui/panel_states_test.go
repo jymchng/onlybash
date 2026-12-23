@@ -522,7 +522,7 @@ func TestFileErrText(t *testing.T) {
 func TestAgentViewErrorInLines(t *testing.T) {
 	m, down := stateModel(t)
 	m.viewAgent(subagentEntry{TaskID: "tsk_1", SessionID: "ses_2", AgentID: "agt_2", State: core.TaskCompleted})
-	m = update(t, m, agentViewMsg{key: "tsk_1", width: m.width, tasks: []replayTask{{ID: "tsk_1", Input: "go", State: core.TaskCompleted, Output: "all done"}}})
+	m = update(t, m, agentViewMsg{key: "tsk_1", width: m.width, tasks: []replayTask{{ID: "tsk_1", Input: "go", State: core.TaskCompleted}}})
 	lines := func() string {
 		t.Helper()
 		if _, ok := m.agentViewLines(); !ok {
@@ -530,11 +530,11 @@ func TestAgentViewErrorInLines(t *testing.T) {
 		}
 		return strings.Join(strings.Fields(stripANSI(strings.Join(m.displayLines(), " "))), " ")
 	}
-	if v := lines(); !strings.Contains(v, "all done") {
+	if v := lines(); !strings.Contains(v, "❯ go") {
 		t.Fatal(v)
 	}
 	m = update(t, m, agentActionMsg{key: "tsk_1", what: "send", err: down})
-	if v := lines(); !strings.Contains(v, "all done ✗ Your message was not sent. "+downText) || strings.Contains(v, "err:") {
+	if v := lines(); !strings.Contains(v, "❯ go ✗ Your message was not sent. "+downText) || strings.Contains(v, "err:") {
 		t.Fatalf("%q", v)
 	}
 	m = update(t, m, agentActionMsg{key: "tsk_1", what: "send", err: errors.New(strings.Repeat("a long reason ", 100) + "THE END")})

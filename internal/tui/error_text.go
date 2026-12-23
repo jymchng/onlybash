@@ -64,7 +64,9 @@ func (m model) errText(err error, again string) string {
 		return server + " is not answering (" + rootCause(err) + "). " + restart
 	case errors.Is(err, context.DeadlineExceeded), ue != nil:
 		return server + " took too long to answer. " + retry
-	case strings.HasPrefix(err.Error(), "decode "), errors.Is(err, io.ErrUnexpectedEOF): // the client's own words
+	case errors.Is(err, io.ErrUnexpectedEOF):
+		return server + " stopped in the middle of its answer. " + retry
+	case strings.HasPrefix(err.Error(), "decode "): // the client's own words
 		return server + " sent an answer this version cannot read. " + restart
 	}
 	return fileErrText(err, retry)

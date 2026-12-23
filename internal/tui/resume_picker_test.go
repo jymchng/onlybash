@@ -106,7 +106,7 @@ func TestResumePickerStates(t *testing.T) {
 		"nothing":    {[]core.SearchLine{{Done: true}}, "No conversation has “zebra” in its title or messages."},
 		"unreadable": {[]core.SearchLine{{SessionID: "ses_a", Problem: core.SearchUnreadable}, {Done: true}}, "1 conversation could not be read."},
 		"missing":    {[]core.SearchLine{{SessionID: "ses_a", Problem: core.SearchMissing}, {SessionID: "ses_b", Problem: core.SearchMissing}, {Done: true}}, "2 conversations have no messages on this server."},
-		"cut off":    {nil, "The search failed. the answer was cut off"},
+		"cut off":    {nil, "The search failed. The OnlyBash daemon stopped in the middle of its answer. Try again: ctrl+r"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newResumePicker(searchServer(t, func(_ []string, send func(core.SearchLine), _ <-chan struct{}) {
