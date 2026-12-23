@@ -234,8 +234,9 @@ and the `forgetSession` fix. Differences and additions:
 - With `--no-session-persistence` print mode reports no shells, since the
   daemon is stopping them.
 - **`-p --goal-max`** gives the same report (card #107), with
-  `background_shells` in its own result object. It reports with
-  `--no-session-persistence` too: goal-max keeps its session, so the shells
-  keep running. As with plain `-p`, a run stopped by ctrl+c reports none.
+  `background_shells` in its own result object. As with plain `-p`, a run
+  stopped by ctrl+c reports none, nor does one with
+  `--no-session-persistence`, whose session and shells are deleted (card
+  #126).
 
 Not done: the hand check with a real model.

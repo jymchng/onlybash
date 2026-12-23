@@ -484,6 +484,7 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
+			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.dropSandboxKeys(confined)
 		}
@@ -974,39 +975,6 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// switchOn reads a switch that is on by default, for a run. An unknown key
-// in a file does not stop a run, so the rest of that file counts here too.
-func switchOn(get func(*Settings) *bool) bool {
-	st, err := loadSettings(readKnownLayer)
-	if err != nil {
-		return true
-	}
-	v := get(st)
-	return v == nil || *v
-}
-
-// WebToolsEnabled reports whether runs get web_fetch and web_search
-// (settings "webTools", default on).
-func WebToolsEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.WebTools })
-}
-
-// SpawnSessionsEnabled reports whether runs get spawn_session and
-// session_status (settings "spawnSessions", default on).
-func SpawnSessionsEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.SpawnSessions })
-}
-
-// AcceptRemoteSpawnEnabled reports whether other hosts may start sessions
-// here (settings "acceptRemoteSpawn", default on; the environment variable
-// ONLYBASH_REFUSE_REMOTE_SPAWN turns it off).
-func AcceptRemoteSpawnEnabled() bool {
-	if envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN") {
-		return false
-	}
-	return switchOn(func(s *Settings) *bool { return s.AcceptRemoteSpawn })
-}
-
 // NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
 func NotifySpawnerMode() string {
 	st, err := LoadSettings()
@@ -1014,18 +982,6 @@ func NotifySpawnerMode() string {
 		return "turn"
 	}
 	return "queue"
-}
-
-// ProjectWorkspaceEnabled reports whether runs work in the client's folder
-// (settings "projectWorkspace", default on).
-func ProjectWorkspaceEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.ProjectWorkspace })
-}
-
-// SubagentWorktreesEnabled reports whether subagents get their own git
-// worktree (settings "subagentWorktrees", default on).
-func SubagentWorktreesEnabled() bool {
-	return switchOn(func(s *Settings) *bool { return s.SubagentWorktrees })
 }
 
 // FileSnapshotsEnabled reports whether turns in projectDir get file

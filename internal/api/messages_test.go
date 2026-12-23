@@ -21,12 +21,12 @@ func TestPostMessage(t *testing.T) {
 	if rec := doReq(t, h, "POST", "/v1/sessions/ses_a/messages", map[string]any{"text": " "}, nil); rec.Code != http.StatusBadRequest {
 		t.Fatalf("empty text: %d", rec.Code)
 	}
-	shells.OpenInbox("ses_a")
+	shells.OpenInbox("ses_a", "tsk_a")
 	rec := doReq(t, h, "POST", "/v1/sessions/ses_a/messages", map[string]any{"id": "m1", "text": "hi"}, nil)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("running turn: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := shells.TakeUserMessages("ses_a"); len(got) != 1 || got[0].ID != "m1" || got[0].Text != "hi" {
+	if got := shells.TakeUserMessages("ses_a", "tsk_a"); len(got) != 1 || got[0].ID != "m1" || got[0].Text != "hi" {
 		t.Fatalf("inbox %v", got)
 	}
 }
