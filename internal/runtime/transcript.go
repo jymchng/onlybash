@@ -131,6 +131,10 @@ func (t *Transcript) Load() error {
 		t.resetCacheLocked(nil)
 		return nil
 	}
+	if enc := splitEntries(data, len(entries)); enc != nil {
+		t.setEntriesLocked(entries, enc)
+		return nil
+	}
 	t.resetCacheLocked(entries)
 	return nil
 }
@@ -145,6 +149,40 @@ func decodeTranscript(data []byte) ([]TranscriptEntry, error) {
 		return nil, err
 	}
 	return arr, nil
+}
+
+// splitEntries cuts a transcript file the runtime wrote into its n encoded
+// entries, so that loading a long conversation does not encode it again. data
+// must be valid JSON. It returns nil for a file in another layout (one the
+// model wrote by hand), which is then encoded entry by entry.
+func splitEntries(data []byte, n int) [][]byte {
+	const start = "    {\n      \"role\": \""
+	body, ok := bytes.CutPrefix(data, []byte(transcriptHead+transcriptOpen))
+	if !ok || n == 0 {
+		return nil
+	}
+	if body, ok = bytes.CutSuffix(body, []byte(transcriptClose)); !ok {
+		return nil
+	}
+	// A JSON string holds no raw line break, and what is nested in an entry
+	// is indented deeper, so only the end of an entry matches.
+	enc := bytes.Split(body, []byte("\n    }"+transcriptComma))
+	if len(enc) != n {
+		return nil
+	}
+	at := 0
+	for i, e := range enc {
+		if !bytes.HasPrefix(e, []byte(start)) {
+			return nil
+		}
+		end := at + len(e)
+		if i < n-1 {
+			end += len("\n    }")
+		}
+		enc[i] = body[at:end:end]
+		at = end + len(transcriptComma)
+	}
+	return enc
 }
 
 // Append adds an entry. A zero timestamp is stamped with the current UTC time.
@@ -254,6 +292,13 @@ func (t *Transcript) Save() error {
 	}
 	t.recordWritten(v)
 	return nil
+}
+
+// saveIfChanged is Save, except that it leaves the file alone when the newest
+// state is already on disk.
+func (t *Transcript) saveIfChanged() error {
+	t.SaveAsync()
+	return t.waitSaves()
 }
 
 // SaveAsync schedules a background write of the newest transcript state. It
@@ -375,14 +420,21 @@ func (t *Transcript) waitSaves() error {
 
 // resetCacheLocked rebuilds the encoded-entry cache for a new entry slice.
 func (t *Transcript) resetCacheLocked(entries []TranscriptEntry) {
+	enc := make([][]byte, len(entries))
+	for i, e := range entries {
+		enc[i] = encodeEntry(e)
+	}
+	t.setEntriesLocked(entries, enc)
+}
+
+// setEntriesLocked replaces the entries; enc is the encoding of each.
+func (t *Transcript) setEntriesLocked(entries []TranscriptEntry, enc [][]byte) {
 	t.entries = entries
-	t.entryJSON = make([][]byte, len(entries))
+	t.entryJSON = enc
 	t.entryBytes = 0
 	t.messageBytes = 0
 	for i, e := range entries {
-		enc := encodeEntry(e)
-		t.entryJSON[i] = enc
-		t.entryBytes += len(enc)
+		t.entryBytes += len(enc[i])
 		t.messageBytes += encodeMessageBytes(e)
 	}
 	t.sized = false

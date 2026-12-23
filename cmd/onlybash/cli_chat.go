@@ -756,6 +756,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,
+		Err:         stderr,
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.

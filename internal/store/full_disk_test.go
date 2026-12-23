@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -73,11 +75,11 @@ func TestEventsOutliveAFullDisk(t *testing.T) {
 func TestHalfWrittenEventIsTakenBack(t *testing.T) {
 	l := NewSessionLogs(t.TempDir(), 0)
 	full := false
-	l.write = func(f *os.File, b []byte) (int, error) {
+	l.write = func(f *os.File, b []byte, at int64) (int, error) {
 		if !full {
-			return f.Write(b)
+			return f.WriteAt(b, at)
 		}
-		n, _ := f.Write(b[:len(b)/2])
+		n, _ := f.WriteAt(b[:len(b)/2], at)
 		return n, syscall.ENOSPC
 	}
 	path, _ := l.Path("ses_1")
@@ -139,7 +141,7 @@ func TestEventAfterACutLine(t *testing.T) {
 // While nothing can be written, streamed text is let go and events are not.
 func TestPendingEventsAreBounded(t *testing.T) {
 	l := NewSessionLogs(t.TempDir(), 0)
-	l.write = func(*os.File, []byte) (int, error) { return 0, syscall.ENOSPC }
+	l.write = func(*os.File, []byte, int64) (int, error) { return 0, syscall.ENOSPC }
 	for i := range 200 {
 		e := diskEvent(i)
 		if i%2 == 0 {
@@ -161,5 +163,99 @@ func TestPendingEventsAreBounded(t *testing.T) {
 	}
 	if err != nil || kept != 100 {
 		t.Errorf("%d of 100 events kept, %v", kept, err)
+	}
+}
+
+// The disk fills while a running command's output lines are replaced in
+// place, at any byte of any write. No line is ever half there, the newest
+// output of each call and every other event is, and once there is room the
+// file holds them.
+func TestFullDiskWhileOutputIsReplaced(t *testing.T) {
+	ev := func(seq int64, kind, call, tail string) *core.Event {
+		e := outputEvent("tsk_1", call, tail)
+		e.ID, e.Seq, e.Type = fmt.Sprint("evt_", seq), seq, kind
+		return e
+	}
+	steps := []*core.Event{
+		ev(1, "tool.start", "a", ""), ev(2, "tool.start", "b", ""),
+		ev(3, "tool.output", "a", "a1"), ev(4, "tool.output", "b", "b1 longer"),
+		ev(5, "tool.output", "a", "a2 much longer than before"), ev(6, "tool.output", "b", "b2"),
+		ev(7, "turn.start", "", ""), ev(8, "tool.output", "a", "a3"),
+		ev(9, "tool.end", "a", ""), ev(10, "tool.output", "b", "b3"),
+	}
+	// newest is what has to be there after n steps, output that a newer line
+	// made superfluous left out.
+	newest := func(evs []*core.Event) string {
+		last := map[string]int64{}
+		for _, e := range evs {
+			if isOutputEvent(e) {
+				last[eventCall(e)] = e.Seq
+			}
+			if e.Type == "tool.end" {
+				last[eventCall(e)] = -1
+			}
+		}
+		var out []*core.Event
+		for _, e := range evs {
+			if !isOutputEvent(e) || last[eventCall(e)] == e.Seq {
+				out = append(out, e)
+			}
+		}
+		slices.SortFunc(out, func(a, b *core.Event) int { return int(a.Seq - b.Seq) })
+		return describe(out)
+	}
+	for _, stuck := range []bool{false, true} { // taking a write back fails too
+		stops := 0
+		for from := range steps {
+			for room := 0; room < 700; room += 23 {
+				l := NewSessionLogs(t.TempDir(), 0)
+				full, left, stopped := false, room, false
+				l.write = func(f *os.File, b []byte, at int64) (int, error) {
+					if !full || stopped && !stuck {
+						return f.WriteAt(b, at)
+					}
+					if len(b) <= left {
+						left -= len(b)
+						return f.WriteAt(b, at)
+					}
+					n, _ := f.WriteAt(b[:left], at)
+					left, stopped = 0, true
+					stops++
+					return n, syscall.ENOSPC
+				}
+				path, _ := l.Path("ses_o")
+				for i, e := range steps {
+					full, stopped = i >= from && i < from+3, false
+					if err := l.Append("ses_o", e); err != nil {
+						t.Fatal(err)
+					}
+					want := newest(steps[:i+1])
+					evs, err := l.Load("ses_o")
+					if got := newest(evs); err != nil || got != want {
+						t.Fatalf("full from step %d with %d bytes left, step %d: %s, %v\nwant %s", from, room, i, got, err, want)
+					}
+					if stopped && stuck {
+						continue // the file ends at cut, which Load knows
+					}
+					b, _ := os.ReadFile(path)
+					for line := range bytes.Lines(b) {
+						if !json.Valid(line) {
+							t.Fatalf("full from step %d with %d bytes left, step %d: half a line: %q", from, room, i, line)
+						}
+					}
+				}
+				full = false
+				if err := l.Flush(); err != nil {
+					t.Fatal(err)
+				}
+				evs, err := NewSessionLogs(l.Root, 0).Load("ses_o") // as after a restart
+				if got, want := newest(evs), newest(steps); err != nil || got != want {
+					t.Fatalf("full from step %d with %d bytes left, in the end: %s, %v\nwant %s", from, room, got, err, want)
+				}
+			}
+		}
+		if stops < 100 {
+			t.Errorf("only %d writes were stopped", stops)
+		}
 	}
 }

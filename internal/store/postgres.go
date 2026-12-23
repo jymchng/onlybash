@@ -22,7 +22,8 @@ import (
 // same semantics as Memory: optimistic concurrency, atomic idempotency claims
 // and lease expiry. The schema is created idempotently on open.
 type Postgres struct {
-	db *sql.DB
+	db      *sql.DB
+	outputs outputEvents
 }
 
 // Compile-time assertion that Postgres satisfies the full Store interface.
@@ -927,6 +928,13 @@ func (p *Postgres) AppendEvents(ctx context.Context, events []*core.Event) error
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO events (id, task_id, seq, at, data) VALUES `+values.String(), args...); err != nil {
 		return fmt.Errorf("append events: insert: %w", err)
+	}
+	for _, e := range events {
+		if drop := p.outputs.add(e); drop != 0 {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE task_id=$1 AND seq=$2`, e.TaskID, drop); err != nil {
+				return fmt.Errorf("append events: drop superseded output: %w", err)
+			}
+		}
 	}
 	return tx.Commit()
 }

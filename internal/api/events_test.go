@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -190,3 +192,64 @@ func TestNotificationsStream(t *testing.T) {
 		t.Fatal("no task.changed notification")
 	}
 }
+
+// Card #136: a client that connects while a command runs gets its newest
+// output, and one that reconnects from a replaced event goes on after it; with
+// a store that pushes and with one that is polled, as another server on
+// PostgreSQL is. The next output still arrives.
+func TestStreamCurrentOutput(t *testing.T) {
+	t.Parallel()
+	for name, wrap := range map[string]func(*countingStore) store.Store{
+		"push": func(c *countingStore) store.Store { return &notifyingStore{countingStore: c} },
+		"poll": func(c *countingStore) store.Store { return pollOnly{c} },
+	} {
+		mem := store.NewMemory()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := mem.CreateTask(ctx, &core.Task{ID: "tsk_o", State: core.TaskRunning, Input: "x", CreatedAt: core.Now(), Version: 1}); err != nil {
+			t.Fatal(err)
+		}
+		add := func(kind, tail string) {
+			if err := mem.AppendEvent(ctx, &core.Event{TaskID: "tsk_o", Type: kind, At: core.Now(), Data: map[string]any{"tool_call_id": "c1", "tail": tail}}); err != nil {
+				t.Error(err)
+			}
+		}
+		add("tool.start", "")
+		add("tool.output", "one")
+		add("tool.output", "two")
+		add("tool.output", "three")
+		ts := httptest.NewServer(New(Deps{Store: wrap(&countingStore{Memory: mem})}).Handler())
+		defer ts.Close()
+		var got [2]string
+		for i, after := range []string{"", "?after_seq=2"} {
+			req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL+"/v1/tasks/tsk_o/events/stream"+after, nil)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			sc := bufio.NewScanner(resp.Body)
+			for sc.Scan() {
+				var ev core.Event
+				if l, ok := strings.CutPrefix(sc.Text(), "data: "); !ok || json.Unmarshal([]byte(l), &ev) != nil {
+					continue
+				}
+				tail, _ := ev.Data["tail"].(string)
+				got[i] += fmt.Sprintf("%d:%s ", ev.Seq, tail)
+				if tail == "three" {
+					add("tool.output", "four")
+				}
+				if tail == "four" {
+					break
+				}
+			}
+			add("tool.output", "three") // for the second client to find
+		}
+		if got[0] != "1: 4:three 5:four " || !strings.HasPrefix(got[1], "6:three 7:four") {
+			t.Errorf("%s: clients got %q", name, got)
+		}
+	}
+}
+
+// pollOnly hides the store's EventNotifier.
+type pollOnly struct{ store.Store }

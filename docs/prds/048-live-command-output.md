@@ -120,7 +120,22 @@ After 046. One PR across `internal/runtime`, `internal/api`,
   answer streaming to stdout. A line redrawn with `\r` is printed again at
   most every 5 s, and in its last state. `json` and `stream-json` output are
   unchanged: `-p` stream-json does not carry `tool.output`.
-- Limits: what a command prints in its last 250 ms sends no event, so it is
-  not shown live (a faster command shows nothing); `-p --goal-max` does not
-  show the tail.
+- What was not sent yet when the command ends (or times out, or is
+  interrupted) is sent once, before `tool.end`, so a failing command's last
+  lines and a quick command's output are shown (`TestLiveOutputAtEnd`,
+  `TestVerboseShowsLastLines`). Nothing is sent when no new text is visible:
+  a command costs at most one event more, with a tail of at most 8 lines from
+  the last 2 KiB.
+- Retention (card #136), instead of design point 3's stream frame, whose shared
+  64 KiB tail output would have emptied of the answer's text: each event
+  replaces its call's previous one in the store (`store.outputEvents`,
+  `TestMemoryOutputEvents`, `TestPostgresOutputEvents`). The session log
+  rewrites its last lines in place and holds none of a finished call
+  (`TestSessionLogOutputEvents`). In memory and in PostgreSQL the last 8
+  finished calls of a task keep theirs, so a reader or a polling server that is
+  late by a few calls still gets a command's last lines. Sequence numbers are
+  assigned as before; readers see gaps. A ten-minute command that prints all
+  the time stored 2,400 events (2.1 to 5 MB) and now stores one.
+- Limits: `-p --goal-max` does not show the tail. A client that was away gets
+  the newest lines, not those that went by.
 - Not done: no tmux capture yet.

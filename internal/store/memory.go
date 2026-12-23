@@ -66,6 +66,8 @@ type Memory struct {
 	pruned      map[string]bool
 	migrating   bool // events of the state file are not all in the logs yet; guarded by save
 
+	outputs outputEvents
+
 	// encodeCache/encodeSpare is Save's cache of encoded records, encBuf its
 	// reused buffer and encodes how many records the last save had to
 	// encode. Guarded by save: a write to a record never touches them.
@@ -974,6 +976,9 @@ func (m *Memory) appendEventLocked(e *core.Event) error {
 	m.eventSeq[cp.TaskID] = next
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
+	if drop := m.outputs.add(cp); drop != 0 {
+		m.dropEventLocked(cp.TaskID, drop)
+	}
 	if m.logs != nil {
 		m.retainLocked(cp)
 		if err := m.logs.Append(m.sessionOfLocked(cp), cp); err != nil {
@@ -981,6 +986,21 @@ func (m *Memory) appendEventLocked(e *core.Event) error {
 		}
 	}
 	return nil
+}
+
+// dropEventLocked forgets a superseded event. It is among the newest, so both
+// lists are searched from their end. Hold mu.
+func (m *Memory) dropEventLocked(task string, seq int64) {
+	drop := func(events []*core.Event) []*core.Event {
+		for i := len(events) - 1; i >= 0; i-- {
+			if events[i].Seq == seq && events[i].TaskID == task {
+				return slices.Delete(events, i, i+1)
+			}
+		}
+		return events
+	}
+	m.eventsByTask[task] = drop(m.eventsByTask[task])
+	m.events = drop(m.events)
 }
 
 // sessionOfLocked is the session an event belongs to: its own, else its
