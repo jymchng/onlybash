@@ -13,6 +13,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -31,6 +32,33 @@ func TestConversationSelection(t *testing.T) {
 	p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("gateway")})
 	p.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if p.chosen != "b" {
+		t.Fatalf("picked %q", p.chosen)
+	}
+}
+
+// PRD-077: --resume with a phrase from an answer.
+func TestConversationPickerSearchesMessages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method+r.URL.Path != "POST/v1/sessions/search" {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+		fmt.Fprintln(w, `{"session_id":"b","role":"assistant","text":"the cache was stale"}`)
+		fmt.Fprintln(w, `{"done":true,"searched":2}`)
+	}))
+	defer srv.Close()
+	p := &conversationPicker{rows: []*core.Task{{SessionID: "a", Input: "one"}, {SessionID: "b", Input: "two"}},
+		query: "cache was", client: client.New(srv.URL), dir: "/one"}
+	p.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	for cmd := p.Init(); cmd != nil; {
+		_, cmd = p.Update(cmd())
+	}
+	if view := p.View(); !strings.Contains(view, "agent: the cache was stale") || !strings.Contains(view, "this project (/one)") {
+		t.Fatalf("view:\n%s", view)
+	}
+	if rows := p.filtered(); len(rows) != 1 || rows[0].SessionID != "b" {
+		t.Fatalf("%v", rows)
+	}
+	if _, cmd := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); cmd == nil || p.chosen != "b" {
 		t.Fatalf("picked %q", p.chosen)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -58,6 +59,7 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 				titles[session.ID] = session.Title
 			}
 			picker := &conversationPicker{rows: rows, titles: titles}
+			picker.client, picker.dir, picker.out = c, ws, out
 			if len(args) == 1 {
 				picker.query = args[0]
 				for _, row := range rows {
@@ -109,82 +111,60 @@ func fullTranscript(ctx context.Context, c *client.Client, id string) ([]map[str
 	return entries, nil
 }
 
+// conversationPicker is the picker of --resume, a program of its own.
 type conversationPicker struct {
-	rows     []*core.Task
-	titles   map[string]string
-	query    string
-	selected int
-	chosen   string
+	rows   []*core.Task
+	titles map[string]string
+	query  string
+	chosen string
+
+	client        *client.Client // searches the messages (PRD-077)
+	dir           string
+	out           io.Writer
+	list          *tui.ResumePicker
+	width, height int
 }
 
+// picker is the list, filtered by query.
+func (p *conversationPicker) picker() *tui.ResumePicker {
+	if p.list == nil {
+		p.list = tui.NewResumePicker(p.client, p.dir, p.rows, p.titles, p.out)
+	}
+	return p.list
+}
+
+// filtered is what the picker shows.
 func (p *conversationPicker) filtered() []*core.Task {
-	if p.query == "" {
-		return p.rows
+	if p.query != p.picker().Query() {
+		p.picker().SetQuery(p.query)
 	}
 	var rows []*core.Task
-	for _, row := range p.rows {
-		if strings.Contains(strings.ToLower(p.titles[row.SessionID]+" "+row.Input+" "+row.SessionID), strings.ToLower(p.query)) {
-			rows = append(rows, row)
-		}
+	for _, id := range p.picker().Shown() {
+		rows = append(rows, p.rows[slices.IndexFunc(p.rows, func(t *core.Task) bool { return t.SessionID == id })])
 	}
 	return rows
 }
-func (p *conversationPicker) Init() tea.Cmd { return nil }
+
+func (p *conversationPicker) Init() tea.Cmd { return p.picker().SetQuery(p.query) }
+
 func (p *conversationPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if key, ok := msg.(tea.KeyMsg); ok {
-		switch key.String() {
-		case "up":
-			p.selected = max(0, p.selected-1)
-		case "down":
-			p.selected = max(0, min(len(p.filtered())-1, p.selected+1))
-		case "enter":
-			rows := p.filtered()
-			if len(rows) == 0 {
-				return p, nil
-			}
-			p.chosen = rows[p.selected].SessionID
-			return p, tea.Quit
-		case "esc", "ctrl+c":
-			return p, tea.Quit
-		case "backspace":
-			r := []rune(p.query)
-			if len(r) > 0 {
-				p.query = string(r[:len(r)-1])
-			}
-			p.selected = 0
-		default:
-			if key.Type == tea.KeyRunes || key.Type == tea.KeySpace {
-				p.query += key.String()
-				p.selected = 0
-			}
-		}
+	if size, ok := msg.(tea.WindowSizeMsg); ok {
+		p.width, p.height = size.Width, size.Height
+		return p, nil
 	}
-	return p, nil
+	cmd, action := p.picker().Update(msg)
+	p.query = p.picker().Query()
+	switch action {
+	case tui.ResumeChosen:
+		p.chosen = p.picker().Selected()
+		return p, tea.Quit
+	case tui.ResumeClosed:
+		return p, tea.Quit
+	}
+	return p, cmd
 }
-func (p *conversationPicker) View() string {
-	var b strings.Builder
-	b.WriteString("Resume conversation\n\n")
-	fmt.Fprintf(&b, "Search: %s\n\n", p.query)
-	rows := p.filtered()
-	if len(rows) == 0 {
-		b.WriteString("No matching conversations\n")
-	}
-	start := max(0, p.selected-7)
-	for i := start; i < min(start+8, len(rows)); i++ {
-		prefix := "  "
-		if i == p.selected {
-			prefix = "❯ "
-		}
-		t := rows[i]
-		label := p.titles[t.SessionID]
-		if label == "" {
-			label = t.Input
-		}
-		fmt.Fprintf(&b, "%s%.60s  %s\n", prefix, strings.Join(strings.Fields(label), " "), t.SessionID)
-	}
-	b.WriteString("\n↑/↓ select · enter resume · esc cancel\n")
-	return b.String()
-}
+
+func (p *conversationPicker) View() string { return p.picker().View(p.width, p.height) }
 
 // resolveAttachment searches across projects, using the same display names as
 // the hub. An exact ID wins even if other sessions have similar names.
