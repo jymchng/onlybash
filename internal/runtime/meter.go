@@ -93,7 +93,7 @@ func (m *BudgetMeter) Snapshot(now time.Time) core.Resources {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	elapsed := int64(now.Sub(m.startedAt) / time.Second)
+	elapsed := max(0, int64(now.Sub(m.startedAt)/time.Second))
 	if elapsed < 0 {
 		elapsed = 0
 	}

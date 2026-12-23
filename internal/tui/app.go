@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -125,7 +126,16 @@ type model struct {
 	cost       float64
 	turn       int
 	interrupts int
-	exitArmed  time.Time // first ctrl+c on an idle prompt; see exitWindow
+	// startSource is said with the next prompt, for the SessionStart hooks;
+	// used: this terminal sent a prompt in the conversation, so leaving it
+	// ends it; ending is closed when the SessionEnd hooks of the one before
+	// are through; hooksOf is the event whose hooks the turn waits for.
+	startSource string
+	startedAs   string // the last one sent, to say again when Esc stops its hooks
+	used        bool
+	ending      chan struct{}
+	hooksOf     string
+	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// detachArmed: the armed ctrl+c detaches an attached session's
 	// running turn instead of exiting an idle prompt.
 	detachArmed bool
@@ -383,6 +393,7 @@ func newModel(o Options) model {
 		titleAuto:    o.TitleAuto,
 		opts:         o,
 		sessionID:    o.SessionID,
+		startSource:  o.SessionStart,
 		styles:       newStyles(plain),
 		plain:        plain,
 		input:        ti,
@@ -441,6 +452,8 @@ func newModel(o Options) model {
 		m.taskID = o.ResumeTask
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
+	m.cleanInitialPrompt()
+	o.InitialPrompt = m.opts.InitialPrompt
 	if o.InitialPrompt != "" {
 		m.recordInput(o.InitialPrompt)
 		m.notePaste("argument: " + o.InitialPrompt) // a script may have written it
@@ -653,6 +666,9 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 		}
 	}
 	if due := updated.noticeDue(m); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
+	if due := updated.hookNotice(m); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
 	return updated, cmd
@@ -1113,6 +1129,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.menuOpen = false // nothing matches: Enter submits the text
 			}
+			// Nothing is sent that the person could not see.
+			if m.cleanDraft() {
+				return m, nil
+			}
 			// History keeps the paste tokens, as Claude Code's does; what
 			// is sent has them swapped for the pasted text.
 			raw := m.composedInput()
@@ -1306,6 +1326,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case turnStartedMsg:
 		m.taskID = msg.taskID
+		if m.startedAs = m.startSource; m.startedAs == "" {
+			m.startedAs = "startup"
+		}
+		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
 		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
@@ -1625,6 +1649,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == nil {
 			m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 		}
+		var notices tea.Cmd
 		o := m.overlay
 		o.err, o.loaded = msg.err, o.loaded || msg.err == nil
 		if msg.err == nil {
@@ -1640,10 +1665,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if o.sel < len(flat) {
 				selected = o.sessions[flat[o.sel]].SessionID
 			}
+			if !msg.refresh || o.loaded {
+				notices = m.hubNotices(o.sessions, msg.sessions)
+			}
 			o.sessions = msg.sessions
 			o.selectSession(selected)
 		}
-		return m, m.ensurePolling()
+		return m, tea.Batch(m.ensurePolling(), notices)
 
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
@@ -1719,6 +1747,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
 			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
+		for _, s := range msg.res.HookMessages {
+			m.hookNote(s)
+		}
 		return m, nil
 
 	case skillsReloadedMsg:
@@ -1844,6 +1875,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 			return m, nil
 		}
+		ended := m.endConversation("resume")
+		m.startSource = "resume"
 		m.leaveConversation()
 		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
 		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.id, msg.title, msg.auto
@@ -1863,13 +1896,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier())
+		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended)
+	case sessionEndedMsg:
+		for _, s := range msg.messages {
+			m.hookNote(s)
+		}
+		return m, nil
 	case branchedMsg:
 		if msg.err != nil {
 			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
 		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.to, msg.title, false
+		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
 	case clearedMsg:
@@ -2024,6 +2063,7 @@ func (m *model) syncMenus() {
 func (m *model) startTurn() {
 	m.running = true
 	m.turnBlocked, m.stopped = false, nil
+	m.hooksOf = ""
 	m.notify.turnEnd = turnEndedWell
 	if m.goal != nil {
 		m.goal.checking = false
@@ -2074,6 +2114,9 @@ func (m *model) interrupt() tea.Cmd {
 	taskID, c := m.taskID, m.opts.Client
 	m.dropQuestion(taskID)
 	m.running = false
+	if m.hooksOf == hooks.SessionStart { // the model has not got their context
+		m.startSource = m.startedAs
+	}
 	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
@@ -2147,10 +2190,14 @@ func (m model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 	for _, id := range pictureIDs {
 		pictures = append(pictures, m.pictures[id])
 	}
+	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: fmt.Errorf("no API client configured")}
 		}
+		wctx, stop := context.WithTimeout(context.Background(), endWait)
+		waitEnded(wctx, ending)
+		stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		made := ""
@@ -2407,7 +2454,17 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyUserMessage(ev)
 	case "settings.switches_off":
 		m.applySwitchesOff(ev)
+	case "session.titled": // a SessionStart hook named it
+		if t, _ := ev.Data["title"].(string); t != "" {
+			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""
+			return m, tea.Batch(m.readEvent(), tea.SetWindowTitle(m.opts.SessionTitle))
+		}
+	case "hook.started":
+		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
+			m.hooksOf = name
+		}
 	case "hooks.withheld", "hook.finished":
+		m.hooksOf = ""
 		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
@@ -2981,6 +3038,8 @@ func (m model) liveView() string {
 	tip := m.tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
+	} else if m.hooksOf != "" {
+		tip = "Running the " + m.hooksOf + " hooks…"
 	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
@@ -3019,7 +3078,6 @@ func Run(ctx context.Context, opts Options) error {
 	// Alternate screen: the TUI owns the viewport and restores the operator's
 	// scrollback on exit, as the reference does.
 	programOpts := []tea.ProgramOption{
-		tea.WithContext(ctx),
 		tea.WithAltScreen(),
 		tea.WithMouseCellMotion(),
 	}
@@ -3033,15 +3091,23 @@ func Run(ctx context.Context, opts Options) error {
 	if m.notify.channel != "" {
 		programOpts = append(programOpts, tea.WithReportFocus())
 	}
+	run, signalled, hungUp, stop := watchSignals(ctx)
+	defer stop()
+	programOpts = append(programOpts, tea.WithContext(run))
 	p := tea.NewProgram(m, programOpts...)
 	final, err := p.Run()
-	if err == nil {
-		if fm, ok := final.(model); ok {
-			pauseGoalsOnExit(fm)
-			if fm.backgrounded != nil {
-				return fm.backgrounded
-			}
-		}
+	fm, ok := final.(model)
+	if ok && err == nil {
+		pauseGoalsOnExit(fm)
+	}
+	if ok {
+		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
+	}
+	if ok && err == nil && fm.backgrounded != nil {
+		return fm.backgrounded
+	}
+	if hungUp.Load() {
+		return nil // nobody is left to tell
 	}
 	return err
 }
@@ -3057,11 +3123,15 @@ func runPlain(ctx context.Context, opts Options) error {
 		return runStreamInput(ctx, opts, in)
 	}
 	out := termtext.Terminal(opts.Out)
+	width := 80
+	if w := termtext.Width(out); w > 0 {
+		width = min(width, w)
+	}
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
-		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
+		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, width))
 		if opts.Warning != "" {
-			fmt.Fprintln(out, "⚠ "+opts.Warning)
+			fmt.Fprintln(out, termtext.Fold(out, "⚠ "+opts.Warning))
 		}
 		if text == "" {
 			var err error
@@ -3086,7 +3156,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		Input:     text,
 		SessionID: opts.SessionID,
 		Execution: &execution,
-		Metadata:  taskMetadata(opts),
+		Metadata:  startMetadata(taskMetadata(opts), opts.SessionStart),
 	}, "")
 	if err != nil {
 		return err
@@ -3094,6 +3164,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.PrintResult && opts.NoPersistence {
 		defer forgetRun(opts, opts.SessionID, ref.TaskID)
 	}
+	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -3154,7 +3225,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, res.Output)
+				_, err = fmt.Fprintln(out, termtext.Fold(out, res.Output))
 				return err
 			}
 			var tokens int64
@@ -3178,7 +3249,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, 80)+
+					RenderAssistant(opts, output, width)+
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":

@@ -198,6 +198,8 @@ func (m *model) presence(msg tea.Msg) (cmd tea.Cmd, done bool) {
 		return nil, true
 	case noticeMsg:
 		return m.sendNotice(msg), true
+	case hookNoticeMsg:
+		return m.sendHookNotice(msg), true
 	}
 	return nil, false
 }

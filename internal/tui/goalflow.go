@@ -228,11 +228,14 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 	}
 	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	c, sid, agent, permission, modelFrom := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission, m.modelFrom
-	settings := taskMetadata(m.opts)
+	settings, ending := startMetadata(taskMetadata(m.opts), m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
 			return flowStartedMsg{err: fmt.Errorf("no API client configured")}
 		}
+		wctx, stop := context.WithTimeout(context.Background(), endWait)
+		waitEnded(wctx, ending)
+		stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if sid == "" {
@@ -290,6 +293,7 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.history = append(m.history, m.flowReply(text, true))
 			return m, nil
 		}
+		m.startSource, m.used = "", true
 		if m.sessionID == "" {
 			m.sessionID = msg.sessionID
 		}
@@ -1338,6 +1342,7 @@ func containsID(ids []string, id, extra string) bool {
 
 // flowDuration is "42m", "1h 5m" or "12s".
 func flowDuration(d time.Duration) string {
+	d = max(0, d)
 	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))

@@ -19,6 +19,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -153,6 +154,7 @@ func (m model) renderInfoSheet(width int) string {
 	case "Changelog":
 		lines = m.changelogTab(width)
 	}
+	lines = strings.Split(layoutText(strings.Join(lines, "\n"), max(10, width-4)), "\n")
 	room := max(5, m.height-10)
 	if s.scroll > max(0, len(lines)-room) {
 		s.scroll = max(0, len(lines)-room)
@@ -165,7 +167,7 @@ func (m model) renderInfoSheet(width int) string {
 		lines = lines[s.scroll:]
 	}
 	for _, l := range lines {
-		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+		b.WriteString("  " + l + "\n")
 	}
 	if more > 0 {
 		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more", more)) + "\n")
@@ -204,6 +206,38 @@ func (m model) kv(rows [][2]string) []string {
 		}
 		label := r[0] + ":"
 		out = append(out, m.styles.bold.Render(label)+strings.Repeat(" ", w-lipgloss.Width(label)+2)+r[1])
+	}
+	return out
+}
+
+// kvRows is kv for the window's width: a long value goes on below its start,
+// or below its label where the window leaves it too little room.
+func (m model) kvRows(rows [][2]string) []string {
+	width := m.contentWidth() - 4
+	label := 0
+	for _, r := range rows {
+		label = max(label, lipgloss.Width(r[0])+3)
+	}
+	var out []string
+	for i, line := range m.kv(rows) {
+		name, value := rows[i][0], rows[i][1]
+		if width <= 0 || name == "" || lipgloss.Width(line) <= width {
+			out = append(out, line)
+			continue
+		}
+		indent, room := label, width-label
+		if room < 16 {
+			indent, room = 2, max(1, width-2)
+			out = append(out, m.styles.bold.Render(name+":"))
+		} else {
+			line = m.styles.bold.Render(name+":") + strings.Repeat(" ", label-lipgloss.Width(name)-1)
+		}
+		for j, l := range strings.Split(ansi.Wrap(value, room, "/"), "\n") {
+			if j > 0 || indent == 2 {
+				line = strings.Repeat(" ", indent)
+			}
+			out = append(out, line+l)
+		}
 	}
 	return out
 }
@@ -272,7 +306,7 @@ func (m model) statusTab() []string {
 	} else if remote != nil {
 		rows = append(rows, [2]string{"Goal", remote.Condition})
 	}
-	return m.kv(rows)
+	return m.kvRows(rows)
 }
 
 // infoError is a tab that could not be read.
@@ -372,7 +406,7 @@ func (m model) configTab() []string {
 		{"MCP servers (user)", fmt.Sprint(len(s.MCPServers))},
 		{"Skill overrides", fmt.Sprint(len(s.SkillOverrides))},
 	}
-	out := m.kv(rows)
+	out := m.kvRows(rows)
 	return append(out, "", m.styles.dim.Render("Change with: onlybash config set <key> <value>"))
 }
 
@@ -392,7 +426,7 @@ func (m model) usageTab(width int) []string {
 	if !m.launched.IsZero() {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
-	out = append(out, m.kv([][2]string{
+	out = append(out, m.kvRows([][2]string{
 		{"Estimated cost", costText(m.sessCost)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
@@ -424,7 +458,7 @@ func (m model) statsTab() []string {
 	for _, n := range names {
 		rows = append(rows, [2]string{toolDisplayName(n), fmt.Sprint(m.sessTools[n])})
 	}
-	return m.kv(rows)
+	return m.kvRows(rows)
 }
 
 // costText is a session's spend, or why there is none: prices come from

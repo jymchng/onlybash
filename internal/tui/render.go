@@ -74,7 +74,8 @@ type Options struct {
 	MaxCost                       float64
 	Attached                      bool // opened with onlybash attach; Ctrl+Z detaches the client
 	SessionTitle                  string
-	TitleAuto                     bool // SessionTitle is not a name the person gave
+	SessionStart                  string // how the conversation opened goes on: resume, fork; "" for a new one
+	TitleAuto                     bool   // SessionTitle is not a name the person gave
 	ResumeTask                    string
 	Client                        *client.Client
 	AgentID                       string
@@ -1074,6 +1075,7 @@ func isFinalByte(b byte) bool { return b >= 0x40 && b <= 0x7e }
 // shortDuration formats a duration with a space between units, as Claude
 // Code: "4s", "4m 58s", "1h 2m".
 func shortDuration(d time.Duration) string {
+	d = max(0, d)
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}

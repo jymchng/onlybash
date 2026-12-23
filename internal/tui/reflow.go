@@ -23,6 +23,9 @@ const (
 	// clipMark starts a line that is a one-line preview: it is cut with a
 	// "…" where the others wrap.
 	clipMark = "\x1f"
+	// sideMark stands in a line between a picture's row and the text beside
+	// it. The texts go under the picture where both do not fit.
+	sideMark = "\x1e"
 	// previewCells is the most a history entry keeps of a preview or of a
 	// line of output.
 	previewCells = 400
@@ -47,7 +50,7 @@ func textWidth(text string) int {
 // layoutText breaks text's lines at width, at spaces where it can. The rows
 // of a line hang under its text, past a row marker. What fits stays as it is.
 func layoutText(text string, width int) string {
-	if width <= 0 || strings.IndexByte(text, clipMark[0]) < 0 && textWidth(text) <= width {
+	if width <= 0 || !strings.ContainsAny(text, clipMark+sideMark) && textWidth(text) <= width {
 		return text
 	}
 	lines := strings.Split(text, "\n")
@@ -56,6 +59,15 @@ func layoutText(text string, width int) string {
 		line := lines[i]
 		if rest, ok := strings.CutPrefix(line, clipMark); ok {
 			out = append(out, clipTo(rest, width))
+			continue
+		}
+		if strings.Contains(line, sideMark) {
+			n := i + 1
+			for n < len(lines) && strings.Contains(lines[n], sideMark) {
+				n++
+			}
+			out = appendBeside(out, lines[i:n], width)
+			i = n - 1
 			continue
 		}
 		if style := bandStyle(line); style != "" && strings.HasPrefix(stripANSI(line), promptMark) {
@@ -70,6 +82,56 @@ func layoutText(text string, width int) string {
 		out = appendFolded(out, line, width)
 	}
 	return strings.Join(out, "\n")
+}
+
+// appendBeside lays out a picture with texts beside it (sideMark), or, where
+// they do not fit there, under it.
+func appendBeside(dst, lines []string, width int) []string {
+	const gap = 3
+	left, right := make([]string, len(lines)), make([]string, len(lines))
+	leftWide, rightWide := 0, 0
+	for i, l := range lines {
+		left[i], right[i], _ = strings.Cut(l, sideMark)
+		leftWide, rightWide = max(leftWide, ansi.StringWidth(left[i])), max(rightWide, ansi.StringWidth(right[i]))
+	}
+	if leftWide+gap+rightWide <= width {
+		for i, l := range left {
+			if right[i] != "" {
+				l += strings.Repeat(" ", leftWide-ansi.StringWidth(l)+gap) + right[i]
+			}
+			dst = append(dst, l)
+		}
+		return dst
+	}
+	indent := ""
+	for i, l := range left {
+		plain := stripANSI(l)
+		if strings.TrimSpace(plain) == "" {
+			continue
+		}
+		if i == 0 {
+			indent = plain[:len(plain)-len(strings.TrimLeft(plain, " "))]
+		}
+		if leftWide > width { // the squares move together
+			l = indent + strings.ReplaceAll(l, " ", "")
+		}
+		if strings.Contains(l, "\x1b") {
+			l += "\x1b[0m"
+		}
+		dst = append(dst, clipTo(l, width))
+	}
+	dst = append(dst, "")
+	for _, r := range right {
+		if stripANSI(r) == "" {
+			dst = append(dst, "")
+			continue
+		}
+		dst = appendFolded(dst, indent+r, width)
+	}
+	for dst[len(dst)-1] == "" {
+		dst = dst[:len(dst)-1]
+	}
+	return dst
 }
 
 // clipTo cuts a one-line preview to width with a "…"; the bracket that
@@ -434,7 +496,7 @@ func (rc *renderCache) layout(i int) bool {
 
 // wideOf is the width from which on an entry is drawn as it is.
 func wideOf(raw string) int {
-	if strings.IndexByte(raw, clipMark[0]) >= 0 {
+	if strings.ContainsAny(raw, clipMark+sideMark) {
 		return math.MaxInt // the mark has to go in any case
 	}
 	return textWidth(raw)

@@ -153,7 +153,8 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 type runState struct {
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
-	startedAt   time.Time // when the run began, for the completion's elapsed_ms
+	startedAt   time.Time            // when the run began
+	watch       func() time.Duration // since then, for the completion's elapsed_ms
 	clock       func() time.Time
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
@@ -203,7 +204,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.runSerial.Lock()
 	defer e.runSerial.Unlock()
 	now := func() time.Time { return e.now(&cfg) }
-	startedAt := now()
+	startedAt, watch := now(), e.stopwatch(&cfg)
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
@@ -243,6 +244,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	st := &runState{
 		startedAt: startedAt,
+		watch:     watch,
 		clock:     now,
 		cfg:       &cfg,
 		exec:      exec,
@@ -272,16 +274,20 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	hookAdd := ""
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
-		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		start := e.sessionStart(runCtx, &cfg, st)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if blocked != "" {
 			err := fmt.Errorf("%w: %s", errPromptBlocked, blocked)
 			e.failRun(st, err, "failed")
-			return &Result{Elapsed: now().Sub(startedAt)}, err
+			return &Result{Elapsed: watch()}, err
 		}
-		hookAdd = add
+		hookAdd = start + add
 	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
@@ -347,7 +353,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
 		result.Cost = st.meter.Cost()
-		result.Elapsed = now().Sub(startedAt)
+		result.Elapsed = watch()
 		result.Cancelled = errors.Is(err, ErrCancelled)
 		return result, err
 	}
@@ -1295,9 +1301,9 @@ func completionPayload(st *runState, output string) map[string]any {
 		"output_tokens": st.meter.Usage().OutputTokens,
 		"cost_usd":      st.meter.Cost(),
 	}
-	if !st.startedAt.IsZero() && st.clock != nil {
+	if st.watch != nil {
 		// Clients time the turn from this, not from when they saw it.
-		data["elapsed_ms"] = st.clock().Sub(st.startedAt).Milliseconds()
+		data["elapsed_ms"] = st.watch().Milliseconds()
 	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
@@ -1554,14 +1560,14 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		startData["via"] = via
 	}
 	e.emit(cfg, "tool.start", startData)
-	toolStart := e.now(cfg)
+	watch := e.stopwatch(cfg)
 	var out toolResult
 	if refused != nil {
 		out = *refused
 	} else {
 		out = st.tools.dispatch(ctx, call, st.reply.cutOff)
 	}
-	took := e.now(cfg).Sub(toolStart).Milliseconds()
+	took := watch().Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)

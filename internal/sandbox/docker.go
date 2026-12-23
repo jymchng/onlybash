@@ -134,11 +134,11 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 		}
 		pid := cmd.Process.Pid
 		d.track(pid, cmd)
-		return &ExecResult{PID: pid, Duration: time.Since(started)}, nil
+		return &ExecResult{PID: pid, Duration: max(0, time.Since(started))}, nil
 	}
 
 	err := cmd.Run()
-	duration := time.Since(started)
+	duration := max(0, time.Since(started)) // a virtual machine's clock can step back
 	result := &ExecResult{
 		Stdout:    stdout.String(),
 		Stderr:    stderr.String(),

@@ -235,6 +235,7 @@ func (m *model) contextCommand() {
 	b.WriteString("Context usage")
 	for r := 0; r < max(rows, len(side)); r++ {
 		b.WriteString("\n")
+		// The texts stand beside the picture, or under it in a narrow window.
 		if r < rows {
 			for c := 0; c < cols; c++ {
 				if c > 0 {
@@ -246,11 +247,10 @@ func (m *model) contextCommand() {
 					b.WriteString("⛶")
 				}
 			}
-		} else {
-			b.WriteString(strings.Repeat(" ", cols*2-1))
 		}
-		if r < len(side) && side[r] != "" {
-			b.WriteString("   " + side[r])
+		b.WriteString(sideMark)
+		if r < len(side) {
+			b.WriteString(side[r])
 		}
 	}
 	if len(m.imports) > 0 {

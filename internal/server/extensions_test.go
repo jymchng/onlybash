@@ -66,7 +66,8 @@ func TestExtensionsEndpoints(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(top, ".claude", "commands", "api", "check.md"), []byte("Check $ARGUMENTS\n"), 0o644)
 	sk = api.SkillList{}
 	get(t, true, "/v1/skills", &sk)
-	if len(sk.Skills) != 2 || sk.Skills[0].Name != "api:check" || sk.Skills[0].Description != "Check $ARGUMENTS" || sk.Skills[1].Name != "review" || len(sk.Problems) != 0 {
+	// The two bundled reviews come last.
+	if len(sk.Skills) != 4 || sk.Skills[2].Scope != "bundled" || sk.Skills[0].Name != "api:check" || sk.Skills[0].Description != "Check $ARGUMENTS" || sk.Skills[1].Name != "review" || len(sk.Problems) != 0 {
 		t.Fatalf("from pkg/a: %+v", sk)
 	}
 	proj = top

@@ -9,9 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
-	"github.com/charmbracelet/x/term"
-
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -141,20 +138,14 @@ func trustFolder(args []string, in io.Reader, stdout, stderr io.Writer) (folder 
 // there they are broken between words. It is not for what a folder sets, whose
 // lines must not look like ours, nor for a command to copy.
 func say(w io.Writer, format string, args ...any) {
-	text := fmt.Sprintf(format, args...)
-	if f, ok := termtext.File(w); ok {
-		if width, _, err := term.GetSize(f.Fd()); err == nil && width > 0 {
-			text = ansi.Wordwrap(text, width, "")
-		}
-	}
-	fmt.Fprint(w, text)
+	fmt.Fprint(w, termtext.Fold(w, fmt.Sprintf(format, args...)))
 }
 
 func showFolder(q *config.FolderQuestion, w io.Writer) {
 	if q.Repository {
 		say(w, "%q is a git repository you have not trusted yet.\nOnlyBash works with its files and runs git there. A repository's own git configuration can start programs.\n", q.Folder)
 		if len(q.Lines) > 0 {
-			fmt.Fprintln(w, "Its local settings turn on, unless git tracks the file:")
+			say(w, "Its local settings turn on, unless git tracks the file:\n")
 		}
 		for _, l := range q.Lines {
 			fmt.Fprintf(w, "  %s\n", l)
@@ -296,7 +287,7 @@ func mayStartIn(dir string, background bool, in io.Reader, w io.Writer) (ok bool
 	case q == nil:
 		return true, done // an error is reported with the settings
 	case err != nil:
-		fmt.Fprintln(w, "onlybash: not started:", err)
+		say(w, "onlybash: not started: %v\n", err)
 		return false, done
 	case q.Trusted || q.Refused:
 		return true, done
@@ -305,7 +296,7 @@ func mayStartIn(dir string, background bool, in io.Reader, w io.Writer) (ok bool
 	case in == nil && !background && !q.Repository:
 		return true, done // the warning says what is ignored
 	case in == nil:
-		fmt.Fprintf(w, "onlybash: not started: you have not trusted %q, and there is no terminal to ask on. %s\n", q.Folder, howToTrust(q))
+		say(w, "onlybash: not started: you have not trusted %q, and there is no terminal to ask on. %s\n", q.Folder, howToTrust(q))
 		return false, done
 	}
 	showFolder(q, w)

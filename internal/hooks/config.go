@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -23,11 +24,26 @@ const (
 	PostToolUseFailure = "PostToolUseFailure"
 	Stop               = "Stop"
 	SubagentStop       = "SubagentStop"
+	SessionStart       = "SessionStart"
+	SessionEnd         = "SessionEnd"
+	PreCompact         = "PreCompact"
+	Notification       = "Notification"
 )
 
 var supportedEvents = map[string]bool{
 	UserPromptSubmit: true, PreToolUse: true, PermissionRequest: true, PostToolUse: true,
 	PostToolUseFailure: true, Stop: true, SubagentStop: true,
+	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true,
+}
+
+// sessionEvent reports whether the event is about the session itself. Its
+// matcher is tested against Request.Kind.
+func sessionEvent(event string) bool {
+	switch event {
+	case SessionStart, SessionEnd, PreCompact, Notification:
+		return true
+	}
+	return false
 }
 
 func toolEvent(event string) bool {
@@ -41,7 +57,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact:
 		return true
 	}
 	return false
@@ -51,6 +67,9 @@ func blockingEvent(event string) bool {
 const (
 	StateInvalid     = "invalid"
 	StateUnsupported = "unsupported"
+	// StateUnapproved is a hook in a file approved when OnlyBash did not run
+	// its event yet, and said so.
+	StateUnapproved = "not approved"
 )
 
 // Handler is one command of a settings file's hooks.
@@ -81,12 +100,28 @@ func (h Handler) Line() string {
 	return line
 }
 
+// sessionEndTimeout is Claude Code's limit for SessionEnd hooks without a
+// timeout of their own; set tells whether the person chose it.
+func sessionEndTimeout() (d time.Duration, set bool) {
+	if n, ok := envvar.Int("ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS"); ok && n > 0 {
+		return time.Duration(n) * time.Millisecond, true
+	}
+	return 1500 * time.Millisecond, false
+}
+
+// sessionEndMax caps the time SessionEnd hooks can ask for in a settings file.
+const sessionEndMax = 60 * time.Second
+
 func (h Handler) timeout() time.Duration {
 	if h.TimeoutSec > 0 {
 		return time.Duration(h.TimeoutSec * float64(time.Second))
 	}
 	if h.Event == UserPromptSubmit {
 		return 30 * time.Second
+	}
+	if h.Event == SessionEnd {
+		d, _ := sessionEndTimeout()
+		return d
 	}
 	return 600 * time.Second
 }
@@ -232,7 +267,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	if matcherErr != nil {
 		set(StateInvalid, "%v", matcherErr)
 	}
-	if toolEvent(event) {
+	if toolEvent(event) || sessionEvent(event) {
 		m, err := compileMatcher(matcher)
 		if err != nil {
 			set(StateInvalid, "matcher %q: %v", matcher, err)

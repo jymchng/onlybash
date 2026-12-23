@@ -45,6 +45,8 @@ type Server struct {
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
+	// sessionHooks runs the SessionEnd and Notification hooks.
+	sessionHooks func(context.Context, string, SessionHookRequest) (*SessionHookResult, error)
 	// extensions serves GET /v1/skills and GET /v1/mcp. Optional.
 	extensions Extensions
 	shells     *runtime.Shells

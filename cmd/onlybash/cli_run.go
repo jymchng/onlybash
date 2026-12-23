@@ -98,13 +98,13 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		case "budget.unpriced":
 			name, _ := ev.Data["model"].(string)
 			limit, _ := ev.Data["max_cost"].(float64)
-			fmt.Fprintf(stderr, "⚠ %s\n", tui.UnpricedBudget(name, limit))
+			say(stderr, "⚠ %s\n", tui.UnpricedBudget(name, limit))
 		case "storage.failed":
-			fmt.Fprintf(stderr, "⚠ %s\n", tui.StorageFailed(ev))
+			say(stderr, "⚠ %s\n", tui.StorageFailed(ev))
 		case "task.failed":
 			failed = true
 			msg, _ := ev.Data["error"].(string)
-			fmt.Fprintf(stderr, "onlybash: task failed: %s\n", msg)
+			say(stderr, "onlybash: task failed: %s\n", msg)
 		case "task.cancelled":
 			cancelled = true
 			fmt.Fprintln(stderr, "■ cancelled")
@@ -135,7 +135,7 @@ func runFinish(ctx context.Context, c *client.Client, taskID string, stdout, std
 		fmt.Fprintln(stdout)
 	}
 	if res.Output != "" {
-		fmt.Fprintln(stdout, res.Output)
+		say(stdout, "%s\n", res.Output)
 	}
 	return exitOK
 }
