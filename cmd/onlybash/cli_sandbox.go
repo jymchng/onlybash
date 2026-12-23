@@ -96,19 +96,6 @@ func quoteArgs(args []string) string {
 	return strings.Join(out, " ")
 }
 
-// localExecutor is the executor of `run --local`: confined when the settings
-// say so.
-func localExecutor(ctx context.Context, p sandbox.Policy, dataDir string) (sandbox.Executor, error) {
-	st, err := config.SandboxSetting()
-	if err != nil {
-		return nil, err
-	}
-	if !st.On() {
-		return sandbox.NewLocal(p), nil
-	}
-	return server.ConfinedExecutor(ctx, st, p, nil, dataDir, sandbox.NewProber(sandbox.HelperCommand()))
-}
-
 // trySandbox runs the settings' sandbox once in an empty folder.
 func trySandbox(ctx context.Context, st *config.Settings) error {
 	dir, err := os.MkdirTemp("", "onlybash-doctor-")

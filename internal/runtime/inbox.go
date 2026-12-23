@@ -7,106 +7,124 @@ package runtime
 // what is left when it stops some other way (failed, cancelled), so the
 // client can send it as the next turn instead.
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // UserMessage is one message typed while a turn ran.
 type UserMessage struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	// TaskID names the turn it was typed into; "" is the session's newest.
+	// Two terminals can each have a turn in one session.
+	TaskID string `json:"-"`
 }
 
+// inbox is one running turn's.
 type inbox struct {
-	open bool
-	msgs []UserMessage
+	taskID string
+	msgs   []UserMessage
 }
 
-// OpenInbox lets PostUserMessage reach the session's running turn.
-func (r *Shells) OpenInbox(sessionID string) {
+// inboxAt is the index of the task's inbox in the session, -1 for none.
+// r.mu is held.
+func (r *Shells) inboxAt(sessionID, taskID string) int {
+	return slices.IndexFunc(r.inboxes[sessionID], func(b *inbox) bool { return b.taskID == taskID })
+}
+
+func (r *Shells) removeInbox(sessionID string, i int) {
+	if left := slices.Delete(r.inboxes[sessionID], i, i+1); len(left) > 0 {
+		r.inboxes[sessionID] = left
+	} else {
+		delete(r.inboxes, sessionID)
+	}
+}
+
+// OpenInbox lets PostUserMessage reach a running turn of the session.
+func (r *Shells) OpenInbox(sessionID, taskID string) {
 	if r == nil || sessionID == "" {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.inboxes == nil {
-		r.inboxes = map[string]*inbox{}
+		r.inboxes = map[string][]*inbox{}
 	}
-	if b := r.inboxes[sessionID]; b != nil {
-		b.open = true
-		return
+	if r.inboxAt(sessionID, taskID) < 0 {
+		r.inboxes[sessionID] = append(r.inboxes[sessionID], &inbox{taskID: taskID})
 	}
-	r.inboxes[sessionID] = &inbox{open: true}
 }
 
-// PostUserMessage queues a message for the session's running turn. It
-// reports false when no turn is running (or it is finishing): the client
-// then sends the message as the next turn.
+// PostUserMessage queues a message for the running turn it names, or the
+// session's newest. It reports false when that turn is not running (or it is
+// finishing): the client then sends the message as the next turn.
 func (r *Shells) PostUserMessage(sessionID string, m UserMessage) bool {
 	if r == nil || sessionID == "" || strings.TrimSpace(m.Text) == "" {
 		return false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	b := r.inboxes[sessionID]
-	if b == nil || !b.open {
+	i := len(r.inboxes[sessionID]) - 1
+	if m.TaskID != "" {
+		i = r.inboxAt(sessionID, m.TaskID)
+	}
+	if i < 0 {
 		return false
 	}
+	b := r.inboxes[sessionID][i]
 	b.msgs = append(b.msgs, m)
 	return true
 }
 
 // TakeUserMessages returns and clears the messages waiting for the turn.
-func (r *Shells) TakeUserMessages(sessionID string) []UserMessage {
-	if r == nil || sessionID == "" {
+func (r *Shells) TakeUserMessages(sessionID, taskID string) []UserMessage {
+	if r == nil {
 		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	b := r.inboxes[sessionID]
-	if b == nil || len(b.msgs) == 0 {
+	i := r.inboxAt(sessionID, taskID)
+	if i < 0 {
 		return nil
 	}
+	b := r.inboxes[sessionID][i]
 	out := b.msgs
 	b.msgs = nil
 	return out
 }
 
-// CloseInbox closes the inbox unless messages wait in it; those are
+// CloseInbox closes the turn's inbox unless messages wait in it; those are
 // returned (and the inbox stays open) so the run goes on with them. A
 // check and a post cannot interleave, so no message is accepted after the
 // run decided to finish.
-func (r *Shells) CloseInbox(sessionID string) []UserMessage {
-	if r == nil || sessionID == "" {
-		return nil
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	b := r.inboxes[sessionID]
-	if b == nil {
-		return nil
-	}
-	if len(b.msgs) > 0 {
-		out := b.msgs
-		b.msgs = nil
-		return out
-	}
-	delete(r.inboxes, sessionID)
-	return nil
+func (r *Shells) CloseInbox(sessionID, taskID string) []UserMessage {
+	return r.closeInbox(sessionID, taskID, false)
 }
 
 // DropInbox closes the inbox whatever it holds and returns the messages
 // the run never read (it failed or was cancelled).
-func (r *Shells) DropInbox(sessionID string) []UserMessage {
-	if r == nil || sessionID == "" {
+func (r *Shells) DropInbox(sessionID, taskID string) []UserMessage {
+	return r.closeInbox(sessionID, taskID, true)
+}
+
+func (r *Shells) closeInbox(sessionID, taskID string, always bool) []UserMessage {
+	if r == nil {
 		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	b := r.inboxes[sessionID]
-	delete(r.inboxes, sessionID)
-	if b == nil {
+	i := r.inboxAt(sessionID, taskID)
+	if i < 0 {
 		return nil
 	}
-	return b.msgs
+	b := r.inboxes[sessionID][i]
+	out := b.msgs
+	b.msgs = nil
+	if always || len(out) == 0 {
+		r.removeInbox(sessionID, i)
+	}
+	return out
 }
 
 // userMessageText is how a message typed mid-turn reaches the model.
