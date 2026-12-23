@@ -210,6 +210,7 @@ func TestQuestionCountdown(t *testing.T) {
 	if !m.counting {
 		t.Fatal("the countdown does not move")
 	}
+	m.question.pauseEnds = time.Time{} // the 0.7 s in which only esc counts are over (card #276)
 	m, msg := pressCmd(t, m, keyMsg("down"))
 	if batch, ok := msg.(tea.BatchMsg); ok {
 		for _, c := range batch {
