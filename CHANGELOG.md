@@ -11,11 +11,18 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.164] - 2026-12-23
+
 ### Security
 - **A permission prompt no longer takes the keys you press in a panel.** When a prompt came while you typed a file name in `/export`, searched `/changelog` or moved in `/usage`, it took the panel's place, and your next Enter could allow the command. Now it waits behind any open panel, picker, menu or search, which says `A question is waiting · close this to answer`. What you typed there stays. After you close it, no key answers for the first 0.7 seconds. (card #312)
+- **A permission question waits until you have closed the panel you are using.** A question that came up while you were typing or choosing in a panel, such as the file name in `/export`, a search in `/changelog` or a new rule in `/permissions`, took your next keys, and an Enter meant for the panel could approve the command. Now it says that it is waiting and is answered only after the panel is closed. (card #312)
+
+### Performance
+- **The background service handles many terminals and scripts at once much better.** Session lists are several times faster, and many open windows no longer slow each other's turns as much. When far too much is asked at once, the service says so and the terminal tries again by itself. (card #290)
 
 ### Fixed
 - Auto mode's two minutes to answer no longer run out while you have a draft in the prompt line or a panel open, and the line that says how to keep the question waiting is no longer cut in a narrow window. PgUp and PgDn scroll the conversation while a question is open. (card #312)
+- A turn's live output no longer sometimes ends without its last event. (card #290)
 
 ## [0.8.163] - 2026-12-23
 
