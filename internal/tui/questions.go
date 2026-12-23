@@ -458,7 +458,11 @@ func (m model) renderQuestionSheet(width int) string {
 		if !q.MultiSelect && s.picked[s.tab][i] {
 			label += " ✔"
 		}
-		b.WriteString(cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i) + selected(on, label) + "\n")
+		head := cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i)
+		for _, line := range wrapText(label, max(10, width-lipgloss.Width(head))) {
+			b.WriteString(head + selected(on, line) + "\n")
+			head = strings.Repeat(" ", lipgloss.Width(head))
+		}
 		if o.Description != "" {
 			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
 		}
