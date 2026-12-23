@@ -7,10 +7,12 @@ package tui
 // aligned under the text after the prompt glyph. When the value fits on one
 // row textinput's own View is used unchanged (it pads the line and draws the
 // cursor); only an overflowing value is folded here, with the cursor placed on
-// the row and column it occupies.
+// the row and column it occupies. The other lines of a prompt of several lines
+// wrap the same way (promptRows).
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -207,6 +209,59 @@ func splitAtCol(row string, col int) (before, at, after string) {
 		i += len(ge)
 	}
 	return row, "", ""
+}
+
+// promptRows puts the other lines of the prompt, wrapped, around the rows of
+// the edited one, and keeps at most limit rows, with the cursor's among them.
+// Only lines that can be among those are wrapped, so a key costs the same in a
+// prompt of thousands of lines. The glyph is on the first row of the prompt.
+func (m model) promptRows(edited []string, cursorRow int, glyph string, limit int) []string {
+	off := 0 // where a line begins in the prompt, in runes; only a selection needs it
+	if m.vimSelecting() {
+		for _, l := range m.pasteHead {
+			off += utf8.RuneCountInString(l) + 1
+		}
+	}
+	usable := m.input.Width
+	if usable < 1 {
+		usable = m.contentWidth() - 4 // the size is not known yet
+	}
+	wrap := func(line string, off int) []string {
+		// A tab is one space, as in the edited line.
+		rows, _, _ := wrapWithCursor(strings.ReplaceAll(line, "\t", " "), 0, usable)
+		if m.vimSelecting() {
+			for i, row := range rows {
+				rows[i] = m.vimPaint(row, off, line == "", -1)
+				off += utf8.RuneCountInString(row)
+			}
+		}
+		return rows
+	}
+	rows, top := edited, len(m.pasteHead) // top is the first line that is in rows
+	for at := off; top > 0 && cursorRow < limit; {
+		top--
+		line := m.pasteHead[top]
+		at -= utf8.RuneCountInString(line) + 1
+		above := wrap(line, at)
+		if top == 0 {
+			above[0] = glyph + above[0]
+		}
+		rows = append(above, rows...)
+		cursorRow += len(above)
+	}
+	off += utf8.RuneCountInString(m.input.Value()) + 1
+	for _, line := range m.pasteTail {
+		if len(rows) >= cursorRow+limit {
+			break
+		}
+		rows = append(rows, wrap(line, off)...)
+		off += utf8.RuneCountInString(line) + 1
+	}
+	shown := windowRows(rows, cursorRow, limit)
+	if top > 0 || &shown[0] != &rows[0] {
+		shown[0] = "  " + shown[0] // renderInputFrame leaves the first row to the glyph
+	}
+	return shown
 }
 
 // windowRows returns the slice of rows of at most max rows that keeps

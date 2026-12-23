@@ -319,7 +319,8 @@ and spend. Keep it quiet: one line, low contrast.
 upper rule separates history from input; the lower rule separates input from the
 status footer. A prompt wider than the window wraps onto as many rows as it
 needs (word-wrapped, continuation rows indented under the text) with the cursor
-on the row and column it occupies.
+on the row and column it occupies; so does every line of a prompt of several
+lines. A prompt taller than the window shows the part around the cursor.
 
 **Footer.** Dim, one line:
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,

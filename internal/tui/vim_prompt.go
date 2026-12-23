@@ -257,24 +257,6 @@ func (m model) vimIndicator() string {
 
 func (m model) vimSelecting() bool { return m.vim != nil && m.vim.visual() }
 
-// vimPaintLines draws whole prompt lines with the selection in them. first
-// is the number of the first one in the prompt.
-func (m model) vimPaintLines(lines []string, first int) []string {
-	if !m.vimSelecting() {
-		return lines
-	}
-	off := 0
-	for _, l := range m.inputLines()[:first] {
-		off += utf8.RuneCountInString(l) + 1
-	}
-	out := make([]string, len(lines))
-	for i, l := range lines {
-		out[i] = m.vimPaint(l, off, true, -1)
-		off += utf8.RuneCountInString(l) + 1
-	}
-	return out
-}
-
 // vimWrap is wrapInput for the edited line while text is selected.
 func (m model) vimWrap(prompt string, usable int) ([]string, int) {
 	value, pos := m.input.Value(), m.input.Position()

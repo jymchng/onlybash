@@ -2453,8 +2453,6 @@ func (m model) layout() (string, []footerSpan) {
 			// The search prompt takes the composer's place; its draft stays.
 			inputRows = []string{m.renderSearchPrompt(width)}
 		} else {
-			// Stack completed paste rows above the live input line.
-			inputRows = append(inputRows, m.vimPaintLines(m.pasteHead, 0)...)
 			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
 					m.input.Placeholder = "Send a message to resume"
@@ -2473,7 +2471,7 @@ func (m model) layout() (string, []footerSpan) {
 				// input bar shows no cursor until ↑ or esc brings it back.
 				input.Blur()
 			}
-			// The live input wraps onto as many rows as it needs; textinput's own
+			// Every line wraps onto as many rows as it needs; textinput's own
 			// View scrolls horizontally instead. The usable width per row is
 			// textinput's Width (the prompt glyph sits outside it), so the fit
 			// test matches exactly what textinput would show. A value that fits
@@ -2498,33 +2496,33 @@ func (m model) layout() (string, []footerSpan) {
 				}
 				return rows
 			}
-			if len(inputRows) > 0 {
-				// A prompt of several lines has the glyph on its first row and
-				// the rest indented under it, as Claude Code draws it.
-				prompt := input.Prompt
-				if !m.plain {
-					prompt = input.PromptStyle.Render(prompt)
-				}
-				inputRows[0] = prompt + inputRows[0]
-				input.Prompt, input.Placeholder = "", ""
+			prompt := input.Prompt
+			if !m.plain {
+				prompt = input.PromptStyle.Render(prompt)
+			}
+			several, cursorRow := len(m.pasteHead)+len(m.pasteTail) > 0, 0
+			if several {
+				input.Placeholder = ""
+			}
+			edited := prompt
+			if len(m.pasteHead) > 0 {
+				edited, input.Prompt = "", "" // the glyph is on the first line
 			}
 			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
-				inputRows = append(inputRows, input.View())
+				inputRows = []string{input.View()}
 			} else {
-				prompt := input.Prompt
-				if !m.plain {
-					prompt = input.PromptStyle.Render(prompt)
-				}
-				rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
+				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.plain, m.styles)
 				if m.vimSelecting() {
-					rows, cursorRow = m.vimWrap(prompt, input.Width)
+					inputRows, cursorRow = m.vimWrap(edited, input.Width)
 				}
-				rows = appendHint(rows)
-				// Cap the wrapped rows to what the terminal height leaves after
-				// the fixed chrome: two rules, the footer (and the status line),
-				// any notes above the prompt, the live spinner/tip, the agent
-				// panel, and at least one transcript line.
-				overhead := 2 + 1 + 1 // rules + footer + body
+				inputRows = appendHint(inputRows)
+			}
+			if several || len(inputRows) > 1 {
+				// Cap the rows to what the terminal height leaves after the
+				// fixed chrome: two rules, the footer (and the status line),
+				// menus and notes above the prompt, the live spinner/tip, the
+				// agent panel, and at least one transcript line.
+				overhead := 2 + 1 + 1 + strings.Count(bottom.String(), "\n") // rules + footer + body + menus
 				if m.statusText != "" {
 					overhead++
 				}
@@ -2542,15 +2540,14 @@ func (m model) layout() (string, []footerSpan) {
 				if live != "" {
 					overhead += strings.Count(live, "\n")
 				}
-				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
 				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" || m.others > 0 {
 					overhead++ // the notes line above the prompt
 				}
-				maxRows := max(1, m.height-overhead)
-				if len(rows) > maxRows {
-					rows = windowRows(rows, cursorRow, maxRows)
+				limit := max(1, m.height-overhead)
+				if m.height <= 0 {
+					limit = 1000 // the size is not known yet
 				}
-				inputRows = append(inputRows, rows...)
+				inputRows = m.promptRows(inputRows, cursorRow, prompt, limit)
 			}
 		}
 		viewed := m.viewedEntry()
@@ -2617,9 +2614,6 @@ func (m model) layout() (string, []footerSpan) {
 		title = termtext.Printable(title)
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
-		}
-		if m.find == nil || !m.find.active {
-			inputRows = append(inputRows, m.vimPaintLines(m.pasteTail, len(m.pasteHead)+1)...) // prompt rows below the edited one
 		}
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
