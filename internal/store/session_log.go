@@ -10,12 +10,16 @@ package store
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -41,6 +45,9 @@ type SessionLogs struct {
 
 	mu    sync.Mutex
 	files map[string]*sessionLog
+
+	// write puts bytes in a file; tests make it fail half way.
+	write func(*os.File, []byte) (int, error)
 }
 
 type sessionLog struct {
@@ -53,6 +60,10 @@ type sessionLog struct {
 	firstSeq map[string]int64
 	// frameBytes is the retained stream-frame bytes per task.
 	frameBytes map[string]int
+	// pending are the lines that could not be written yet; they go before
+	// any new one.
+	pending []byte
+	write   func(*os.File, []byte) (int, error)
 }
 
 // NewSessionLogs returns the event logs below root, keeping at most
@@ -61,7 +72,7 @@ func NewSessionLogs(root string, deltaBytes int) *SessionLogs {
 	if deltaBytes <= 0 {
 		deltaBytes = DefaultDeltaBytes
 	}
-	return &SessionLogs{Root: root, DeltaBytes: deltaBytes, files: make(map[string]*sessionLog)}
+	return &SessionLogs{Root: root, DeltaBytes: deltaBytes, files: make(map[string]*sessionLog), write: (*os.File).Write}
 }
 
 // Path is the session's event file: <root>/<sessionID>/events.jsonl.
@@ -84,7 +95,7 @@ func (l *SessionLogs) log(sessionID string) (*sessionLog, error) {
 	}
 	f := l.files[sessionID]
 	if f == nil {
-		f = &sessionLog{path: path, deltaBytes: l.DeltaBytes, firstSeq: map[string]int64{}, frameBytes: map[string]int{}}
+		f = &sessionLog{path: path, deltaBytes: l.DeltaBytes, firstSeq: map[string]int64{}, frameBytes: map[string]int{}, write: l.write}
 		l.files[sessionID] = f
 	}
 	return f, nil
@@ -97,7 +108,8 @@ func (l *SessionLogs) Append(sessionID string, ev *core.Event) error {
 }
 
 // AppendAll writes events in order with one file handle and one compaction
-// check.
+// check. Events the disk does not take are kept for the next call and for
+// Flush, which reports the error: nothing that happens is lost to a full disk.
 func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 	if len(evs) == 0 {
 		return nil
@@ -136,32 +148,93 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 	if len(buf) == 0 {
 		return nil
 	}
-	if err := appendFile(f.path, buf); err != nil {
-		return err
+	f.pending = append(f.pending, buf...)
+	if f.flushLocked() != nil {
+		f.boundPendingLocked()
+		return nil
 	}
 	for task := range touched {
-		if f.frameBytes[task] > f.deltaBytes {
-			if err := f.compactLocked(task); err != nil {
-				return err
-			}
+		if f.frameBytes[task] > f.deltaBytes && f.compactLocked(task) != nil {
+			f.frameBytes[task] = f.deltaBytes / 2 // again after as much more
 		}
 	}
 	return nil
 }
 
-func appendFile(path string, data []byte) error {
+// flushLocked writes the pending lines. Hold f.mu.
+func (f *sessionLog) flushLocked() error {
+	if len(f.pending) == 0 {
+		return nil
+	}
+	if err := appendFile(f.path, f.pending, f.write); err != nil {
+		return err
+	}
+	f.pending = nil
+	return nil
+}
+
+// maxPending is how much a log keeps before it lets go of the stream frames,
+// which only repaint a reply that is in the conversation anyway.
+const maxPending = 1 << 20
+
+func (f *sessionLog) boundPendingLocked() {
+	if len(f.pending) <= maxPending {
+		return
+	}
+	var keep []byte
+	for line := range bytes.Lines(f.pending) {
+		var ev core.Event
+		if json.Unmarshal(line, &ev) != nil || !core.EventIsStreamFrame(&ev) {
+			keep = append(keep, line...)
+		}
+	}
+	f.pending = keep
+}
+
+// Flush writes what could not be written before, for every session.
+func (l *SessionLogs) Flush() error {
+	l.mu.Lock()
+	logs := slices.Collect(maps.Values(l.files))
+	l.mu.Unlock()
+	var last error
+	for _, f := range logs {
+		f.mu.Lock()
+		if err := f.flushLocked(); err != nil {
+			last = err
+		}
+		f.mu.Unlock()
+	}
+	return last
+}
+
+// appendFile adds data to the end of a file, or leaves the file as it was:
+// half a line would spoil the next one too.
+func appendFile(path string, data []byte, write func(*os.File, []byte) (int, error)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(data); err != nil {
+	fi, err := f.Stat()
+	if err != nil {
 		f.Close()
 		return err
 	}
-	return f.Close()
+	// A line cut by a crash, or by a disk that then refused to be truncated
+	// too, must not take the next one with it.
+	if last := make([]byte, 1); fi.Size() > 0 {
+		if _, err := f.ReadAt(last, fi.Size()-1); err == nil && last[0] != '\n' {
+			data = append([]byte("\n"), data...)
+		}
+	}
+	_, err = write(f, data)
+	if err := errors.Join(err, f.Close()); err != nil {
+		_ = os.Truncate(path, fi.Size())
+		return err
+	}
+	return nil
 }
 
 // loadLocked scans the file once to learn what is retained. Hold f.mu.
@@ -246,11 +319,23 @@ func (f *sessionLog) compactLocked(task string) error {
 
 // Load returns the session's retained events in file order.
 func (l *SessionLogs) Load(sessionID string) ([]*core.Event, error) {
-	path, err := l.Path(sessionID)
+	f, err := l.log(sessionID)
 	if err != nil {
 		return nil, err
 	}
-	return readEventFile(path)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.eventsLocked()
+}
+
+// eventsLocked is the file and what is still to be written to it. Hold f.mu.
+func (f *sessionLog) eventsLocked() ([]*core.Event, error) {
+	events, err := readEventFile(f.path)
+	if err != nil || len(f.pending) == 0 {
+		return events, err
+	}
+	more, err := readEvents(bytes.NewReader(f.pending))
+	return append(events, more...), err
 }
 
 // LoadAll returns every session's retained events, keyed by session id.
@@ -279,6 +364,18 @@ func (l *SessionLogs) LoadAll() (map[string][]*core.Event, error) {
 			return nil, err
 		}
 		out[e.Name()] = evs
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for id, f := range l.files {
+		f.mu.Lock()
+		if len(f.pending) > 0 {
+			out[id], err = f.eventsLocked()
+		}
+		f.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -336,7 +433,7 @@ func (l *SessionLogs) dropTasks(sessionID string, tasks map[string]bool) error {
 	if !found {
 		return nil
 	}
-	events, err := readEventFile(f.path)
+	events, err := f.eventsLocked()
 	if err != nil {
 		return err
 	}
@@ -352,8 +449,13 @@ func (l *SessionLogs) dropTasks(sessionID string, tasks map[string]bool) error {
 		buf = append(append(buf, line...), '\n')
 	}
 	if len(buf) > 0 {
-		return writeFileAtomic(f.path, buf)
+		if err := writeFileAtomic(f.path, buf); err != nil {
+			return err
+		}
+		f.pending = nil
+		return nil
 	}
+	f.pending = nil
 	if err := os.Remove(f.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -372,6 +474,10 @@ func readEventFile(path string) ([]*core.Event, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return readEvents(f)
+}
+
+func readEvents(f io.Reader) ([]*core.Event, error) {
 	var out []*core.Event
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64<<10), 16<<20)

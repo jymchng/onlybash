@@ -928,12 +928,23 @@ func RenderEvent(o Options, ev *core.Event) string {
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
 		return st.yellow.Render("⚠ "+UnpricedBudget(name, limit)) + "\n"
+	case "storage.failed":
+		return st.yellow.Render("⚠ "+StorageFailed(ev)) + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
 		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"
 	default:
 		return ""
 	}
+}
+
+// StorageFailed words the storage.failed event: what happens is kept in
+// memory only.
+func StorageFailed(ev *core.Event) string {
+	reason, _ := ev.Data["reason"].(string)
+	remedy, _ := ev.Data["remedy"].(string)
+	return fmt.Sprintf("this conversation cannot be saved: %s. It goes on in memory. Please %s; it is then saved by itself. "+
+		"Until then, do not stop OnlyBash or this computer.", reason, remedy)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot

@@ -53,6 +53,10 @@ type Server struct {
 	turns      *turnGates        // per-session turn gate and wakes (PRD-065)
 	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+	// transcripts keeps the conversations that cannot be saved, and disk
+	// knows about it.
+	transcripts *runtime.Unsaved
+	disk        diskHealth
 	// sandboxProber remembers which sandbox policies work here (PRD-060).
 	sandboxProber *sandbox.Prober
 }
@@ -103,8 +107,16 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	} else {
 		s.Logger = slog.Default()
 	}
+	s.disk.log = s.Logger
+	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
+	s.closers = append(s.closers, func() error { // after everything that saves
+		if err := s.transcripts.Retry(); err != nil {
+			return fmt.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)
+		}
+		return nil
+	})
 
-	st := opts.Store
+	st, autosaved := opts.Store, false
 	if st == nil {
 		var err error
 		if cfg.DBURL != "" {
@@ -125,7 +137,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			if mem == nil {
 				mem = store.NewMemory()
 			}
-			mem.StartAutosave(ctx, 5*time.Second, func(err error) { s.Logger.Warn("save session state", "err", err) })
+			mem.StartAutosave(ctx, saveEvery, s.saveRound)
+			autosaved = true
 			st = mem
 			s.closers = append(s.closers, st.Close)
 		} else {
@@ -134,6 +147,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		}
 	}
 	s.Store = st
+	if !autosaved {
+		go s.saveTranscripts(ctx)
+	}
 
 	fab := opts.Fabric
 	if fab == nil {
@@ -176,6 +192,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		Fabric:   s.Fabric,
 		Version:  opts.Version,
 		Provider: cfg.Provider,
+		Unsaved:  s.transcripts,
 	})
 	s.API = apiSrv
 	s.ext = newExtensions(opts.Version, opts.LocalProjects)
@@ -286,6 +303,9 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	if s.shells != nil {
 		backgroundShells = s.shells.RunningBackground()
 	}
+	if s.unsaved() {
+		tasks++ // the next daemon would not know of it
+	}
 	return tasks, backgroundShells
 }
 
@@ -300,6 +320,9 @@ func (s *Server) IdleFor() time.Duration {
 	}
 	if n, _ := s.schedules.Active(context.Background()); n > 0 {
 		return 0 // a timer in a daemon that exits never fires
+	}
+	if s.unsaved() {
+		return 0
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
 }

@@ -25,6 +25,8 @@ type Deps struct {
 	Version string
 	// Provider describes the configured model provider for diagnostics.
 	Provider string
+	// Unsaved holds the transcripts that could not be written. Optional.
+	Unsaved *runtime.Unsaved
 }
 
 // Server is an http.Handler exposing the Agent API.

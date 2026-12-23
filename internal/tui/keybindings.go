@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // keyActions name the TUI's keys by what they do, for keybindings.json.
@@ -115,7 +116,7 @@ func (m *model) keybindingsCommand() {
 	created := false
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err == nil {
-			created = os.WriteFile(path, []byte(keybindingsTemplate), 0o600) == nil
+			created = disk.Replace(path, []byte(keybindingsTemplate), 0o600) == nil
 		}
 	}
 	km, err := loadKeybindings()

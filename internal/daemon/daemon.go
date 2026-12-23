@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Lock is the daemon.lock file.
@@ -100,11 +101,18 @@ func (m Manager) startLockPath() string { return filepath.Join(m.dir(), "startin
 
 // ControlKey returns the control key, creating it on first use.
 func (m Manager) ControlKey() (string, error) {
-	if b, err := os.ReadFile(m.KeyPath()); err == nil && len(strings.TrimSpace(string(b))) >= 32 {
-		return strings.TrimSpace(string(b)), nil
+	read := func() string {
+		b, _ := os.ReadFile(m.KeyPath())
+		if key := strings.TrimSpace(string(b)); len(key) >= 32 {
+			return key
+		}
+		return ""
+	}
+	if key := read(); key != "" {
+		return key, nil
 	}
 	if err := os.MkdirAll(m.dir(), 0o700); err != nil {
-		return "", err
+		return "", disk.Explain(err)
 	}
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
@@ -113,16 +121,37 @@ func (m Manager) ControlKey() (string, error) {
 	key := hex.EncodeToString(buf)
 	f, err := os.OpenFile(m.KeyPath(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if errors.Is(err, os.ErrExist) {
-		// Another client created it first; use theirs.
-		b, rerr := os.ReadFile(m.KeyPath())
-		return strings.TrimSpace(string(b)), rerr
+		// Another client created it first; use theirs, once it is written.
+		for range 20 {
+			if key := read(); key != "" {
+				return key, nil
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		// Cut short, by a full disk or a crash: no daemon runs with it.
+		return key, disk.Replace(m.KeyPath(), []byte(key+"\n"), 0o600)
 	}
 	if err != nil {
-		return "", err
+		return "", disk.Explain(err)
 	}
-	defer func() { _ = f.Close() }()
 	_, err = f.WriteString(key + "\n")
-	return key, err
+	if err := errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(m.KeyPath())
+		return "", disk.Explain(err)
+	}
+	return key, nil
+}
+
+// checkWritable reports a home the daemon could not keep anything in. It
+// would not start, and could not even write to its log why.
+func (m Manager) checkWritable() error {
+	p := filepath.Join(m.dir(), "writable")
+	defer os.Remove(p)
+	err := disk.Replace(p, make([]byte, 8<<10), 0o600)
+	if reason, remedy := disk.Why(err); reason != "" {
+		return fmt.Errorf("OnlyBash cannot start, it has to save things in %s: %s; %s and try again", m.dir(), reason, remedy)
+	}
+	return err
 }
 
 // ReadLock returns the lock file, if present.
@@ -147,11 +176,7 @@ func (m Manager) WriteLock(l Lock) error {
 	if err != nil {
 		return err
 	}
-	tmp := m.LockPath() + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, m.LockPath())
+	return disk.Replace(m.LockPath(), append(b, '\n'), 0o600)
 }
 
 // RemoveLock deletes the lock if it still names pid.
@@ -193,9 +218,16 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 		return nil, nil, fmt.Errorf("daemon control key: %w", err)
 	}
 	deadline := time.Now().Add(20 * time.Second)
+	checked := false
 	for {
 		if st := m.Status(ctx); st.Running {
 			return client.New(st.Lock.URL, client.WithToken(key)), st.Lock, nil
+		}
+		if !checked {
+			if err := m.checkWritable(); err != nil {
+				return nil, nil, err
+			}
+			checked = true
 		}
 		if release, ok := m.tryStartLock(); ok {
 			err := m.spawn(label)

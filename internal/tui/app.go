@@ -2145,7 +2145,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
-	case "model.reasoning_off", "budget.unpriced":
+	case "model.reasoning_off", "budget.unpriced", "storage.failed":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
@@ -2833,7 +2833,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced":
+		case "budget.unpriced", "storage.failed":
 			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {

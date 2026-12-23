@@ -404,6 +404,16 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := filepath.Join(dir, "transcript.json")
+	q := r.URL.Query()
+	if b, ok := s.deps.Unsaved.Get(path); ok { // the file is behind
+		if q.Has("tail") || q.Has("offset") || q.Has("limit") {
+			s.transcriptWindow(w, r, bytes.NewReader(b), q)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(b)
+		return
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -419,7 +429,6 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	q := r.URL.Query()
 	if q.Has("tail") || q.Has("offset") || q.Has("limit") {
 		s.transcriptWindow(w, r, f, q)
 		return
@@ -593,6 +602,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
+	s.deps.Unsaved.Forget(path)
 	sess.MemoryRef = "file://" + path
 	sess.UpdatedAt = core.Now()
 	_ = s.deps.Store.UpdateSession(r.Context(), sess, sess.Version)

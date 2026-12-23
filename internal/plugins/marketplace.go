@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Marketplace files: Codex's is tried first by Codex, Claude Code's first
@@ -189,7 +191,7 @@ func (s Store) saveMarketplace(ctx context.Context, name string, src Source, com
 		if err := os.MkdirAll(filepath.Dir(s.marketplacePath(name)), 0o700); err != nil {
 			return err
 		}
-		if err := writeAtomic(s.marketplacePath(name), data); err != nil {
+		if err := disk.Replace(s.marketplacePath(name), data, 0o600); err != nil {
 			return err
 		}
 		st.Marketplaces[name] = MarketplaceRecord{Source: src, Commit: commit, UpdatedAt: time.Now().UTC().Truncate(time.Second)}

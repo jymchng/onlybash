@@ -93,6 +93,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 			name, _ := ev.Data["model"].(string)
 			limit, _ := ev.Data["max_cost"].(float64)
 			fmt.Fprintf(stderr, "⚠ %s\n", tui.UnpricedBudget(name, limit))
+		case "storage.failed":
+			fmt.Fprintf(stderr, "⚠ %s\n", tui.StorageFailed(ev))
 		case "task.failed":
 			failed = true
 			msg, _ := ev.Data["error"].(string)

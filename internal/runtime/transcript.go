@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -73,6 +74,8 @@ type Transcript struct {
 	saveErr        error
 	writtenVersion uint64     // guarded by saveQ: version last put on disk
 	writeMu        sync.Mutex // serialises writes for this transcript
+
+	unsaved *Unsaved // takes what cannot be written; may be nil
 }
 
 // NewTranscript returns a transcript backed by path. An empty path keeps the
@@ -93,7 +96,7 @@ func (t *Transcript) Load() error {
 	if t.path == "" {
 		return nil
 	}
-	data, err := os.ReadFile(t.path)
+	data, err := t.unsaved.read(t.path)
 	if errors.Is(err, os.ErrNotExist) {
 		t.resetCacheLocked(nil)
 		return nil
@@ -104,7 +107,9 @@ func (t *Transcript) Load() error {
 	entries, err := decodeTranscript(data)
 	if err != nil {
 		// Keep the damaged file for inspection and start clean.
-		_ = os.WriteFile(t.path+".bak", data, 0o600)
+		if disk.Replace(t.path+".bak", data, 0o600) != nil {
+			_ = os.Rename(t.path, t.path+".bak") // needs no room
+		}
 		t.resetCacheLocked(nil)
 		return nil
 	}
@@ -397,7 +402,7 @@ func (t *Transcript) writePayload(payload []byte) error {
 	t.mu.Lock()
 	path := t.path
 	t.mu.Unlock()
-	return writeTranscriptFile(path, payload)
+	return t.unsaved.write(path, payload)
 }
 
 // transcriptWrites counts writeTranscriptFile calls. Tests use it to prove a
