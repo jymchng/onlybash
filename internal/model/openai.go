@@ -247,8 +247,10 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	if st != nil {
 		client = streamClientOr(o.cfg.HTTPClient)
 	}
+	reqCtx, stop := context.WithCancel(ctx)
+	defer stop()
 	resp, gaveUp, err := doWithRetry(ctx, client, func() (*http.Request, error) {
-		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+		httpReq, err := http.NewRequestWithContext(reqCtx, http.MethodPost, url, bytes.NewReader(payload))
 		if err != nil {
 			return nil, fmt.Errorf("openai: build request: %w", err)
 		}
@@ -273,6 +275,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		if err != nil {
 			return nil, err
 		}
+		readToEnd(resp.Body, stop)
 		return o.response(out, body), nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))

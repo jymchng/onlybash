@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"errors"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -283,5 +285,52 @@ func TestEventWriterCloseDrainsQueue(t *testing.T) {
 	}
 	if evs, _ := m.ListEvents(ctx, "tsk_cd", 0, 0); len(evs) != 10 {
 		t.Fatalf("drained %d of 10", len(evs))
+	}
+}
+
+// failingBatchStore refuses the first writes.
+type failingBatchStore struct {
+	*store.Memory
+	mu    sync.Mutex
+	fails int
+}
+
+func (f *failingBatchStore) AppendEvents(ctx context.Context, events []*core.Event) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fails > 0 {
+		f.fails--
+		return errors.New("no space left on device")
+	}
+	return f.Memory.AppendEvents(ctx, events)
+}
+
+// A write that failed does not leave later flushes of the task waiting for
+// events that will never be stored, and the writer keeps nothing of tasks
+// that are done.
+func TestEventWriterForgetsSettledTasks(t *testing.T) {
+	fs := &failingBatchStore{Memory: store.NewMemory(), fails: 1}
+	w := newEventWriter(func() store.Store { return fs }, eventWriterOptions{tick: time.Hour})
+	defer w.Close()
+	ctx := context.Background()
+	for i := range 100 {
+		id := "tsk_" + strconv.Itoa(i)
+		w.Record(ctx, &core.Event{TaskID: id, Type: "task.started"}, nil)
+		w.Record(ctx, &core.Event{TaskID: id, Type: "model.delta"}, nil)
+		flushed := make(chan error, 1)
+		go func() { flushed <- w.FlushTask(id) }()
+		select {
+		case err := <-flushed:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("a flush waits for an event whose write failed")
+		}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if n := len(w.queued) + len(w.settled) + len(w.waiters) + len(w.flushing) + len(w.queues); n != 0 {
+		t.Errorf("%d entries kept for tasks whose events are all written", n)
 	}
 }

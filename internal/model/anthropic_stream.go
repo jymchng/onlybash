@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -17,12 +16,7 @@ var streamIdleTimeout = requestTimeout()
 
 // streamHTTPClient has no overall timeout: it bounds the wait for response
 // headers, and readers bound the gaps between events.
-var streamHTTPClient = func() *http.Client {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.ResponseHeaderTimeout = requestTimeout()
-	tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
-	return &http.Client{Transport: tr}
-}()
+var streamHTTPClient = &http.Client{Transport: modelTransport}
 
 // streamClientOr returns c, or the streaming default.
 func streamClientOr(c *http.Client) *http.Client {

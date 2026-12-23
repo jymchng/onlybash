@@ -59,14 +59,16 @@ type eventWriter struct {
 	mu sync.Mutex
 	// queues holds each task's events in call order; order lists the tasks
 	// with queued events, rotated so no task starves the others.
-	queues  map[string][]*pendingEvent
-	order   []string
-	total   int
-	queued  map[string]int64 // events ever enqueued per task
-	written map[string]int64 // events written per task
+	queues map[string][]*pendingEvent
+	order  []string
+	total  int
+	// queued counts a task's events, settled those whose write has ended, well
+	// or not. A task whose counts meet is forgotten.
+	queued  map[string]int64
+	settled map[string]int64
 	// flushing marks tasks a FlushTask (or a record event) must drain;
 	// waiters are resolved when the task's queue is empty and its target
-	// sequence is written. space is closed and replaced whenever room frees.
+	// count is settled. space is closed and replaced whenever room frees.
 	flushing map[string]bool
 	waiters  map[string][]eventWaiter
 	space    chan struct{}
@@ -93,7 +95,7 @@ func newEventWriter(st func() store.Store, opts eventWriterOptions) *eventWriter
 		opts:     opts,
 		queues:   make(map[string][]*pendingEvent),
 		queued:   make(map[string]int64),
-		written:  make(map[string]int64),
+		settled:  make(map[string]int64),
 		flushing: make(map[string]bool),
 		waiters:  make(map[string][]eventWaiter),
 		space:    make(chan struct{}),
@@ -172,7 +174,7 @@ func (w *eventWriter) Record(ctx context.Context, ev *core.Event, notify func(*c
 func (w *eventWriter) FlushTask(taskID string) error {
 	w.mu.Lock()
 	target := w.queued[taskID]
-	if len(w.queues[taskID]) == 0 && w.written[taskID] >= target {
+	if len(w.queues[taskID]) == 0 && w.settled[taskID] >= target {
 		w.mu.Unlock()
 		return nil
 	}
@@ -349,9 +351,7 @@ func (w *eventWriter) write(batch []*pendingEvent) {
 	touched := make(map[string]struct{}, len(batch))
 	for _, p := range batch {
 		touched[p.ev.TaskID] = struct{}{}
-		if err == nil {
-			w.written[p.ev.TaskID]++
-		}
+		w.settled[p.ev.TaskID]++
 	}
 	for task := range touched {
 		if err != nil {
@@ -368,7 +368,7 @@ func (w *eventWriter) write(batch []*pendingEvent) {
 		ws := w.waiters[task]
 		keep := ws[:0]
 		for _, wt := range ws {
-			if w.written[task] >= wt.target {
+			if w.settled[task] >= wt.target {
 				results = append(results, flushResult{ch: wt.ch})
 			} else {
 				keep = append(keep, wt)
@@ -379,6 +379,12 @@ func (w *eventWriter) write(batch []*pendingEvent) {
 			delete(w.flushing, task)
 		} else {
 			w.waiters[task] = keep
+		}
+	}
+	for task := range touched { // every waiter of these is answered above
+		if w.settled[task] >= w.queued[task] {
+			delete(w.settled, task)
+			delete(w.queued, task)
 		}
 	}
 	w.mu.Unlock()

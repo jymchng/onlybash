@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 )
 
 // Anthropic is a Provider backed by the Anthropic Messages API.
@@ -396,16 +395,6 @@ func anthropicError(status int, body []byte) error {
 		return fmt.Errorf("anthropic: status %d: %s: %w", status, truncateForError(msg), ErrInvalidRequest)
 	}
 	return fmt.Errorf("anthropic: status %d: %s", status, truncateForError(msg))
-}
-
-// sleepBackoff waits for d milliseconds or until ctx is done.
-func sleepBackoff(ctx context.Context, d int) {
-	t := time.NewTimer(time.Duration(d) * time.Millisecond)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-	case <-t.C:
-	}
 }
 
 // truncateForError bounds a provider's error body, which can be arbitrarily

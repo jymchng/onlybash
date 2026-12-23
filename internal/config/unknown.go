@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jymchng/onlybash/internal/editdist"
 )
@@ -56,29 +57,47 @@ func unknownKeys(data []byte, t reflect.Type, prefix string) []unknownKey {
 			out = append(out, unknownKeys(v, t.Elem(), prefix+k+".")...)
 		}
 	} else {
-		var known []string
-		fields := map[string]reflect.Type{} // by lower-case name, as encoding/json matches
-		for _, f := range reflect.VisibleFields(t) {
-			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-			if !f.IsExported() || f.Anonymous || name == "-" {
-				continue
-			}
-			if name == "" {
-				name = f.Name
-			}
-			known = append(known, name)
-			fields[strings.ToLower(name)] = f.Type
-		}
+		keys := keysOf(t)
 		for k, v := range obj {
-			if ft, ok := fields[strings.ToLower(k)]; ok {
+			if ft, ok := keys.types[strings.ToLower(k)]; ok {
 				out = append(out, unknownKeys(v, ft, prefix+k+".")...)
 			} else {
-				out = append(out, unknownKey{path: prefix + k, near: nearest(k, known)})
+				out = append(out, unknownKey{path: prefix + k, near: nearest(k, keys.names)})
 			}
 		}
 	}
 	slices.SortFunc(out, func(a, b unknownKey) int { return strings.Compare(a.path, b.path) })
 	return out
+}
+
+// structKeys are the JSON keys of a struct type.
+type structKeys struct {
+	names []string
+	types map[string]reflect.Type // by lower-case name, as encoding/json matches
+}
+
+// structKeysOf holds them by type: a turn reads the settings many times, and
+// listing the fields costs more than the rest of reading a small file.
+var structKeysOf sync.Map
+
+func keysOf(t reflect.Type) structKeys {
+	if k, ok := structKeysOf.Load(t); ok {
+		return k.(structKeys)
+	}
+	keys := structKeys{types: map[string]reflect.Type{}}
+	for _, f := range reflect.VisibleFields(t) {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if !f.IsExported() || f.Anonymous || name == "-" {
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		keys.names = append(keys.names, name)
+		keys.types[strings.ToLower(name)] = f.Type
+	}
+	structKeysOf.Store(t, keys)
+	return keys
 }
 
 // nearest is the one known name that key is probably a typo of, or "".

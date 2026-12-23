@@ -24,6 +24,27 @@ type providerSet struct {
 	mu        sync.Mutex
 	providers map[string]model.Provider
 	lists     map[string]cachedList
+	asking    map[string]chan struct{} // see alone
+}
+
+// alone lets one caller at a time do the slow work named what (a key helper,
+// a request) and returns how to end it. Hundreds of turns that start together
+// do it once, and those of another provider do not wait for it: mu is only
+// held for the maps. A caller whose ctx ends goes on without waiting.
+func (p *providerSet) alone(ctx context.Context, what string) (end func()) {
+	p.mu.Lock()
+	turn := p.asking[what]
+	if turn == nil {
+		turn = make(chan struct{}, 1)
+		p.asking[what] = turn
+	}
+	p.mu.Unlock()
+	select {
+	case turn <- struct{}{}:
+		return func() { <-turn }
+	case <-ctx.Done():
+		return func() {}
+	}
 }
 
 type cachedList struct {
@@ -34,7 +55,7 @@ type cachedList struct {
 }
 
 func newProviderSet(s *Server) *providerSet {
-	return &providerSet{srv: s, providers: map[string]model.Provider{}, lists: map[string]cachedList{}}
+	return &providerSet{srv: s, providers: map[string]model.Provider{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
 }
 
 // forAgent returns the provider an agent runs on: its own Provider when it
@@ -47,9 +68,16 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 		}
 		return p.srv.Provider, nil
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if prov, ok := p.providers[name]; ok {
+	built := func() model.Provider {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.providers[name]
+	}
+	if prov := built(); prov != nil {
+		return prov, nil
+	}
+	defer p.alone(context.Background(), "provider "+name)()
+	if prov := built(); prov != nil {
 		return prov, nil
 	}
 	pc, err := cfg.ProviderConfigFor(name, "")
@@ -60,7 +88,9 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("provider %s: %w%s", name, err, otherProviderHint(name))
 	}
+	p.mu.Lock()
 	p.providers[name] = prov
+	p.mu.Unlock()
 	return prov, nil
 }
 
@@ -111,12 +141,9 @@ func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels
 		e.DefaultModel = cfg.Model
 	}
 	if e.Configured && ps.Discover() {
-		pc, err := cfg.ProviderConfigFor(key, "")
-		if err == nil {
-			var models []string
-			if models, err = p.list(ctx, key, pc); err == nil && len(models) > 0 {
-				e.Models, e.Source = models, "live"
-			}
+		models, err := p.list(ctx, key)
+		if err == nil && len(models) > 0 {
+			e.Models, e.Source = models, "live"
 		}
 		if err != nil {
 			e.Error = err.Error()
@@ -139,12 +166,25 @@ func (p *providerSet) entry(ctx context.Context, name string) api.ProviderModels
 	return e
 }
 
-func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderConfig) ([]string, error) {
-	p.mu.Lock()
-	c, ok := p.lists[name]
-	p.mu.Unlock()
-	if ok && time.Since(c.at) < modelCatalogTTL {
+// list is what the provider says it offers, asked at most once in
+// modelCatalogTTL.
+func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
+	kept := func() (cachedList, bool) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		c, ok := p.lists[name]
+		return c, ok && time.Since(c.at) < modelCatalogTTL
+	}
+	if c, ok := kept(); ok {
 		return c.models, c.err
+	}
+	defer p.alone(ctx, "list "+name)()
+	if c, ok := kept(); ok {
+		return c.models, c.err
+	}
+	pc, err := p.srv.Config.ProviderConfigFor(name, "")
+	if err != nil {
+		return nil, err
 	}
 	timeout := 4 * time.Second
 	if d, ok := envvar.Millis("ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS"); ok && d > 0 {
@@ -156,6 +196,9 @@ func (p *providerSet) list(ctx context.Context, name string, pc model.ProviderCo
 	models := make([]string, len(infos))
 	for i, m := range infos {
 		models[i] = m.ID
+	}
+	if ctx.Err() != nil {
+		return models, err // the caller gave up: that says nothing about the provider
 	}
 	p.mu.Lock()
 	p.lists[name] = cachedList{models: models, infos: infos, err: err, at: time.Now()}
@@ -178,11 +221,7 @@ func (p *providerSet) pricing(ctx context.Context, provider, modelID string) mod
 	if !ok || !ps.Discover() || !cfg.Configured(key) {
 		return model.Pricing{}
 	}
-	pc, err := cfg.ProviderConfigFor(key, "")
-	if err != nil {
-		return model.Pricing{}
-	}
-	if _, err := p.list(ctx, key, pc); err != nil {
+	if _, err := p.list(ctx, key); err != nil {
 		return model.Pricing{}
 	}
 	p.mu.Lock()
@@ -248,11 +287,9 @@ func (p *providerSet) DefaultModel(ctx context.Context, provider string) string 
 	}
 	allow := cfg.Settings().AvailableModels
 	if ps.Discover() && cfg.Configured(key) {
-		if pc, err := cfg.ProviderConfigFor(key, ""); err == nil {
-			if ids, err := p.list(ctx, key, pc); err == nil {
-				if ids = allowedModels(allow, ids); len(ids) > 0 {
-					return ids[0]
-				}
+		if ids, err := p.list(ctx, key); err == nil {
+			if ids = allowedModels(allow, ids); len(ids) > 0 {
+				return ids[0]
 			}
 		}
 	}

@@ -33,7 +33,11 @@ func readSettled(path string, tries int, check func(data []byte) error) error {
 		data, err := os.ReadFile(path)
 		switch {
 		case err == nil:
-			seenSettings.Store(path, true)
+			// Every turn reads the settings many times: a Store that changes
+			// nothing still makes hundreds of turns queue for its lock.
+			if _, seen := seenSettings.Load(path); !seen {
+				seenSettings.Store(path, true)
+			}
 			err = check(data)
 		case errors.Is(err, os.ErrNotExist):
 			_, seen := seenSettings.Load(path)
