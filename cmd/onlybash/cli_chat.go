@@ -837,7 +837,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md = map[string]string{}
 			}
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, stdout, stderr)
+			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
 	}

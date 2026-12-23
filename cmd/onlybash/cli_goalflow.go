@@ -141,7 +141,9 @@ type goalFlowResultGoal struct {
 // cancelled, 130 interrupted (the run is cancelled). With
 // --no-session-persistence in the settings the session is deleted at the
 // end; when the run does not start, only a fresh one (made for it) is.
-func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, fresh bool, req client.StartWorkflowRequest, outputFormat string, stdout, stderr io.Writer) int {
+// verbose with text output shows live on stderr what the commands print, as
+// plain -p does (PRD-048).
+func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, fresh bool, req client.StartWorkflowRequest, outputFormat string, verbose bool, stdout, stderr io.Writer) int {
 	started := time.Now()
 	forget := req.Settings["no_session_persistence"] == "true"
 	run, err := c.StartWorkflow(ctx, sessionID, req)
@@ -162,20 +164,35 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 	if outputFormat == "stream-json" {
 		_ = enc.Encode(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID, "workflow_run_id": run.ID})
 	}
+	say := func(line string) { fmt.Fprintln(stderr, line) }
+	var live *tui.LiveTasks
+	if verbose && outputFormat == "text" {
+		live = tui.NewLiveTasks(ctx, c, stderr)
+		say = live.Println
+	}
 	end, err := followGoalFlow(ctx, c, run.ID, func(ev *core.Event) {
 		switch outputFormat {
 		case "stream-json":
 			_ = enc.Encode(map[string]any{"type": "system", "subtype": "workflow", "event": ev})
 		case "text":
 			if line := goalFlowEventLine(ev); line != "" {
-				fmt.Fprintln(stderr, line)
+				say(line)
+			}
+			if ev.Type == "workflow.phase" {
+				id, _ := ev.Data["task_id"].(string)
+				live.Follow(id, goalFlowLabel(ev))
 			}
 		}
-	}, true)
+	}, say, true)
+	live.Close(2 * time.Second) // the last lines; a background subagent may still run
 	if ctx.Err() != nil {
 		cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_, _ = c.CancelWorkflowRun(cctx, run.ID)
+		_, err := c.CancelWorkflowRun(cctx, run.ID)
 		cancel()
+		if err != nil && !client.IsConflict(err) { // a conflict: it has ended
+			fmt.Fprintf(stderr, "goal-max interrupted; the run was not cancelled: %v\n", err)
+			return exitInterrupted
+		}
 		fmt.Fprintln(stderr, "goal-max interrupted; the run was cancelled")
 		return exitInterrupted
 	}
@@ -225,15 +242,20 @@ func forgetGoalFlow(c *client.Client, sessionID, runID string, stderr io.Writer)
 // followGoalFlow long-polls the run's events until it completes, fails or
 // is cancelled (paused too, when stopOnPause), calling onEvent for each.
 // With answerGiveUp, a give-up question is answered "Stop" at once: print
-// mode has nobody to ask (023 §4).
-func followGoalFlow(ctx context.Context, c *client.Client, runID string, onEvent func(*core.Event), answerGiveUp bool) (*core.WorkflowRun, error) {
+// mode has nobody to ask (023 §4). A lost connection is told to say and
+// retried for goalFlowRetryWindow, from the last event seen.
+func followGoalFlow(ctx context.Context, c *client.Client, runID string, onEvent func(*core.Event), say func(string), answerGiveUp bool) (*core.WorkflowRun, error) {
 	var seq int64
+	var evs []*core.Event
+	var run *core.WorkflowRun
 	for {
-		evs, err := c.WorkflowRunEvents(ctx, runID, seq, 25)
+		wait := 25
+		err := goalFlowRetry(ctx, say, func() (err error) {
+			evs, err = c.WorkflowRunEvents(ctx, runID, seq, wait)
+			wait = 0 // a retry answers at once, so that the return is said at once
+			return err
+		})
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
 			return nil, err
 		}
 		done := false
@@ -256,7 +278,10 @@ func followGoalFlow(ctx context.Context, c *client.Client, runID string, onEvent
 			}
 		}
 		if done || len(evs) == 0 {
-			run, err := c.GetWorkflowRun(ctx, runID)
+			err := goalFlowRetry(ctx, say, func() (err error) {
+				run, err = c.GetWorkflowRun(ctx, runID)
+				return err
+			})
 			if err != nil {
 				return nil, err
 			}
@@ -265,6 +290,50 @@ func followGoalFlow(ctx context.Context, c *client.Client, runID string, onEvent
 			}
 		}
 	}
+}
+
+// How long a lost connection is retried, as client.FollowEvents does. A
+// variable so tests can shorten it.
+var goalFlowRetryWindow = 30 * time.Second
+
+// goalFlowRetry calls f until it reaches the daemon. An answer that refuses
+// the request is final.
+func goalFlowRetry(ctx context.Context, say func(string), f func() error) error {
+	var lost time.Time
+	for wait := 250 * time.Millisecond; ; wait = min(2*wait, 2*time.Second) {
+		err := f()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		var refused *client.APIError
+		if err == nil || errors.As(err, &refused) && (refused.Status < 502 || refused.Status > 504) {
+			if !lost.IsZero() {
+				say("  ✓ connected to the daemon again")
+			}
+			return err
+		}
+		if lost.IsZero() {
+			lost = time.Now()
+			say("  ⚠ lost the connection to the daemon; reconnecting…")
+		} else if time.Since(lost) >= goalFlowRetryWindow {
+			return fmt.Errorf("lost the connection to the daemon: %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+}
+
+// goalFlowLabel is whose a phase's live lines are: "implement 2/5".
+func goalFlowLabel(ev *core.Event) string {
+	phase, _ := ev.Data["phase"].(string)
+	label := strings.TrimSuffix(strings.TrimSuffix(phase, "_goal"), "_goals")
+	if i, ok := ev.Data["goal_index"].(float64); ok {
+		label += fmt.Sprintf(" %v/%v", i+1, ev.Data["goal_count"])
+	}
+	return label
 }
 
 // answerStop answers a give-up question with "Stop".
@@ -813,7 +882,7 @@ func goalFlowLogs(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s  %s\n", ev.At.Local().Format("15:04:05"), line)
 	}
 	if follow {
-		if _, err := followGoalFlow(ctx, c, pos[0], print, false); err != nil && ctx.Err() == nil {
+		if _, err := followGoalFlow(ctx, c, pos[0], print, func(line string) { fmt.Fprintln(stderr, line) }, false); err != nil && ctx.Err() == nil {
 			return fail(stderr, err)
 		}
 		return exitOK
