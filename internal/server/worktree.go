@@ -31,17 +31,33 @@ const worktreeDir = ".onlybash/worktrees"
 // folder when it sent one that exists (settings "projectWorkspace": false
 // keeps every run in its session's own folder), else "".
 func projectWorkdir(task *core.Task) string {
-	if task == nil || !config.ProjectWorkspaceEnabled() {
-		return ""
+	dir, _ := findProjectWorkdir(task)
+	return dir
+}
+
+// findProjectWorkdir is projectWorkdir for a run that is about to start: an
+// error means that it cannot be told whether the run may work in its project,
+// and then it may not start.
+func findProjectWorkdir(task *core.Task) (string, error) {
+	if task == nil {
+		return "", nil
 	}
 	dir := task.Metadata[ProjectDirKey]
 	if dir == "" || !filepath.IsAbs(dir) {
-		return ""
+		return "", nil
 	}
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return ""
+		return "", nil
 	}
-	return filepath.Clean(dir)
+	on, err := config.ProjectWorkspace()
+	if err != nil {
+		return "", fmt.Errorf("nothing was run, because a settings file cannot be read that may keep runs out of the project folder (projectWorkspace): %w. "+
+			"Correct the file, then try again; `onlybash config check` shows what is wrong", err)
+	}
+	if !on {
+		return "", nil
+	}
+	return filepath.Clean(dir), nil
 }
 
 // SettingsDirKey is the task metadata key of the folder whose settings

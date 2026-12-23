@@ -118,16 +118,26 @@ func permList(tab int) string {
 	return ""
 }
 
-// permRules lists the rules of one list that apply here: the settings
-// files', then this conversation's flags.
-func (m model) permRules(list string) []config.PermissionRule {
-	dir, _ := os.Getwd()
+// ruleSources are the settings files whose rules apply here besides the
+// managed ones, as the server's ruleSources.
+func (m model) ruleSources() []string {
+	if m.opts.Bare {
+		return []string{"none"}
+	}
 	var sources []string
 	for _, s := range strings.Split(m.opts.SettingSources, ",") {
 		if s = strings.TrimSpace(s); s != "" {
 			sources = append(sources, s)
 		}
 	}
+	return sources
+}
+
+// permRules lists the rules of one list that apply here: the settings
+// files', then this conversation's flags.
+func (m model) permRules(list string) []config.PermissionRule {
+	dir, _ := os.Getwd()
+	sources := m.ruleSources()
 	var out []config.PermissionRule
 	seen := map[string]bool{}
 	for _, r := range config.PermissionRules(dir, sources) {
