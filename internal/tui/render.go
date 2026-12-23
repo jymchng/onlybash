@@ -1028,8 +1028,8 @@ func ReviewCut(d map[string]any) string {
 
 // reviewNotice is the transcript's lines for a review.scope event.
 func (m *model) reviewNotice(d map[string]any) string {
-	lines := func(style lipgloss.Style, sign, text string) string {
-		return style.Render(sign+strings.ReplaceAll(text, "\n", "\n  ")) + "\n"
+	lines := func(st style, sign, text string) string {
+		return st.Render(sign+strings.ReplaceAll(text, "\n", "\n  ")) + "\n"
 	}
 	out := lines(m.styles.dim, "✻ ", reviewScope(d))
 	if cut := ReviewCut(d); cut != "" {

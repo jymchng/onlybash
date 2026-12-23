@@ -84,8 +84,8 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	return m, keep
 }
 
-// settle lays out all that is left after a resize.
-func settle(t *testing.T, m model) (model, int) {
+// settleLayout lays out all that is left after a resize.
+func settleLayout(t *testing.T, m model) (model, int) {
 	t.Helper()
 	pieces := 0
 	for m.behindCache() != nil {
@@ -125,7 +125,7 @@ func TestEveryKindFitsEveryWidth(t *testing.T) {
 			start := strings.Join(m.displayLines(), "\n")
 			for _, width := range []int{100, 60, 40, 23, 60, 131, first} {
 				m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 40})
-				m, _ = settle(t, m)
+				m, _ = settleLayout(t, m)
 				lines := m.displayLines()
 				if bad := tooWide(lines, width); bad != "" {
 					t.Errorf("drawn at %d, now %d: %s", first, width, bad)
@@ -304,7 +304,7 @@ func TestAgentViewFollowsTheWidth(t *testing.T) {
 	m.viewNotes = []string{words("note", 60) + "\n"}
 	for _, width := range []int{60, 40, 100} {
 		m = update(t, m, tea.WindowSizeMsg{Width: width, Height: 30})
-		m, _ = settle(t, m)
+		m, _ = settleLayout(t, m)
 		lines := m.displayLines()
 		if bad := tooWide(lines, width); bad != "" {
 			t.Errorf("width %d: %s", width, bad)
@@ -400,7 +400,7 @@ func TestResizeBehindAnAgentView(t *testing.T) {
 	}
 	m = update(t, m, reflowMsg{}) // half done, and back to the main one
 	m.viewKey, m.view = "", nil
-	m, _ = settle(t, m)
+	m, _ = settleLayout(t, m)
 	before = m.rc.laid
 	if bad := tooWide(m.displayLines(), 60); bad != "" {
 		t.Error(bad)
