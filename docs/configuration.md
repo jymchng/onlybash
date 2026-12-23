@@ -531,6 +531,12 @@ onlybash remote test gpu
 #   handshake ok     ready · gpu-01
 ```
 
+**Not from Windows.** Windows' `ssh` lacks the shared connections
+(`ControlMaster`) this needs. There,
+`onlybash remote test` and every use of an SSH host stop with that reason
+before `ssh` is started, and `remote add --ssh` saves the host with a
+warning. Use a host with a `url` instead. Linux and macOS are not affected.
+
 No port is opened on the host and no token is typed. On first use the
 daemon runs the system `ssh` (always `BatchMode=yes`, so a host that wants a
 password fails with a clear message instead of prompting). It shares one

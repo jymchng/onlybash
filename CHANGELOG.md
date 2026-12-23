@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.147] - 2026-12-23
+
+### Fixed
+- **SSH hosts on Windows say why they cannot work.** Windows' `ssh` lacks the shared connections that hosts added with `remote add --ssh` need. On Windows, `onlybash remote test` and any use of such a host now stop at once with that reason and point to what works, a host with a `url`, instead of failing with an obscure tunnel error. `remote add --ssh` still saves the host, with a warning. SSH hosts work as before on Linux and macOS.
+
 ## [0.8.146] - 2026-12-23
 
 ### Added
