@@ -63,7 +63,7 @@ vendors document, not what was observed.
 | Forked subagents reusing the parent's transcript | DeepSeek | `docs/ARCHITECTURE.md`: a child never inherits the transcript |
 | Built-in DeepSeek prices | DeepSeek | no model details are hardcoded in the binary |
 | Refusing some commands even in bypass mode | Agnes | changes what bypass means; needs the owner's decision |
-| Interactive terminals (PTY) for `bash` | Codex | deferred: worthwhile, but independent of this set |
+| Interactive terminals (PTY) for `bash` | Codex | deferred: worthwhile, but independent of this set. Designed in [071](071-interactive-terminals.md), which advises against building the tool yet |
 | Automatic lessons from past sessions | Agnes | its own authors say the benefit is not shown |
 
 ## Update 2026-12-23
