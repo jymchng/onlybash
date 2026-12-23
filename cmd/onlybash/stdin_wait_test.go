@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 func TestReadPipedStdinData(t *testing.T) {
@@ -17,14 +19,12 @@ func TestReadPipedStdinData(t *testing.T) {
 func TestReadPipedStdinIdlePipeGivesUp(t *testing.T) {
 	r, w := io.Pipe()
 	defer w.Close()
-	start := time.Now()
-	data, waited, err := readPipedStdin(r, 50*time.Millisecond)
-	if err != nil || !waited || len(data) != 0 {
-		t.Fatalf("got %q waited=%v err=%v", data, waited, err)
-	}
-	if time.Since(start) > 2*time.Second {
-		t.Fatalf("waited too long: %v", time.Since(start))
-	}
+	steadytest.Within(t, "a wait of 50 ms", 2*time.Second, func() {
+		data, waited, err := readPipedStdin(r, 50*time.Millisecond)
+		if err != nil || !waited || len(data) != 0 {
+			t.Fatalf("got %q waited=%v err=%v", data, waited, err)
+		}
+	})
 }
 
 func TestReadPipedStdinSlowWriterAfterFirstByte(t *testing.T) {

@@ -3,19 +3,23 @@ package steadytest
 import (
 	"syscall"
 	"time"
+	"unsafe"
 )
 
-// cpuTime is the processor time this process has used.
+var queryProcessCycleTime = syscall.NewLazyDLL("kernel32.dll").NewProc("QueryProcessCycleTime")
+
+// cpuTime is the processor time this process has used, as if the processor
+// ran at 2 GHz: only the ratio of two times counts. GetProcessTimes would
+// charge a whole clock tick of 16 ms to whatever runs when the tick comes, so
+// a try can cost a tick or two less than it took.
 func cpuTime() time.Duration {
 	h, err := syscall.GetCurrentProcess()
 	if err != nil {
 		panic(err)
 	}
-	var created, exited, kernel, user syscall.Filetime
-	if err := syscall.GetProcessTimes(h, &created, &exited, &kernel, &user); err != nil {
+	var cycles uint64
+	if ok, _, err := queryProcessCycleTime.Call(uintptr(h), uintptr(unsafe.Pointer(&cycles))); ok == 0 {
 		panic(err)
 	}
-	// Both are lengths in units of 100 ns; Filetime.Nanoseconds is for dates.
-	units := func(f syscall.Filetime) int64 { return int64(f.HighDateTime)<<32 + int64(f.LowDateTime) }
-	return time.Duration((units(kernel) + units(user)) * 100)
+	return time.Duration(cycles / 2)
 }

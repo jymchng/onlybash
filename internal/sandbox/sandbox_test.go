@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/steadytest"
 )
 
 func newWorkspace(t *testing.T) string {
@@ -227,23 +229,21 @@ func TestLocalTimeoutKillsProcessGroup(t *testing.T) {
 	l := NewLocal(Policy{Workspace: ws})
 	t.Cleanup(func() { _ = l.Close() })
 
-	start := time.Now()
-	res, err := l.Exec(context.Background(), ExecRequest{
-		Command: "sleep 30",
-		Timeout: 100 * time.Millisecond,
+	steadytest.Within(t, "a timeout of 100 ms", 5*time.Second, func() {
+		res, err := l.Exec(context.Background(), ExecRequest{
+			Command: "sleep 30",
+			Timeout: 100 * time.Millisecond,
+		})
+		if err != nil {
+			t.Fatalf("exec: %v", err)
+		}
+		if !res.TimedOut {
+			t.Fatal("expected TimedOut")
+		}
+		if res.ExitCode != -1 {
+			t.Fatalf("exit = %d, want -1", res.ExitCode)
+		}
 	})
-	if err != nil {
-		t.Fatalf("exec: %v", err)
-	}
-	if !res.TimedOut {
-		t.Fatal("expected TimedOut")
-	}
-	if res.ExitCode != -1 {
-		t.Fatalf("exit = %d, want -1", res.ExitCode)
-	}
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
-		t.Fatalf("timeout took %v", elapsed)
-	}
 }
 
 func TestLocalContextCancellation(t *testing.T) {
@@ -490,8 +490,12 @@ func TestDockerExecSkipsWhenUnavailable(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = d.Close() })
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+	// Exec would fetch a missing image, and tests do not use the network.
+	if out, err := exec.CommandContext(ctx, "docker", "image", "inspect", DefaultDockerImage).CombinedOutput(); err != nil {
+		t.Skipf("no image %s here: %v: %s", DefaultDockerImage, err, out)
+	}
 	res, err := d.Exec(ctx, ExecRequest{Command: "echo hello"})
 	if err != nil {
 		// A daemon may be missing even when the CLI exists; that is not a test
@@ -499,7 +503,7 @@ func TestDockerExecSkipsWhenUnavailable(t *testing.T) {
 		t.Skip("docker daemon unavailable:", err)
 	}
 	if !strings.Contains(res.Stdout, "hello") {
-		t.Fatalf("stdout = %q", res.Stdout)
+		t.Fatalf("%+v", res)
 	}
 }
 

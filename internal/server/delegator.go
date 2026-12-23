@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -29,8 +28,13 @@ import (
 // is how the recursion cap survives crossing goroutine boundaries.
 type delegator struct {
 	exec   *Executor
-	parent *core.Task
+	parent *core.Task // a copy: a subagent can outlive the parent's run
 	depth  int
+}
+
+func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
+	parent := *task
+	return &delegator{exec: e, parent: &parent, depth: depth}
 }
 
 // maxDelegationDepth bounds recursive subagent creation:
@@ -78,8 +82,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// In a git project the child gets its own worktree, so agents working
 	// at once do not trample each other (Claude Code's isolation).
 	var wt *worktree
+	on, _ := taskSwitches(d.parent)
 	if dir := projectWorkdir(d.parent); dir != "" && opts.Isolation != "none" &&
-		(opts.Isolation == "worktree" || config.SubagentWorktreesEnabled()) {
+		(opts.Isolation == "worktree" || on.SubagentWorktrees) {
 		id := strings.ToLower(childID)
 		w, werr := addWorktree(ctx, dir, "agent-"+id[len(id)-8:])
 		switch {

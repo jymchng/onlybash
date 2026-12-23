@@ -26,17 +26,21 @@ type Notification struct {
 	State      string `json:"state,omitempty"`
 	Seq        int64  `json:"seq,omitempty"`
 	At         string `json:"at,omitempty"`
+	// Others, of session.viewers, is how many other terminals show the
+	// session this stream's terminal shows.
+	Others int `json:"others,omitempty"`
 }
 
 // notificationHub fans change notifications out to stream subscribers.
 type notificationHub struct {
-	mu     sync.Mutex
-	subs   map[chan Notification]struct{}
-	closed bool
+	mu      sync.Mutex
+	subs    map[chan Notification]struct{}
+	viewers map[*viewer]struct{} // viewers.go
+	closed  bool
 }
 
 func newNotificationHub() *notificationHub {
-	return &notificationHub{subs: map[chan Notification]struct{}{}}
+	return &notificationHub{subs: map[chan Notification]struct{}{}, viewers: map[*viewer]struct{}{}}
 }
 
 func (h *notificationHub) subscribe() chan Notification {
@@ -107,6 +111,12 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	}
 	ch := s.notes.subscribe()
 	defer s.notes.unsubscribe(ch)
+	// A terminal says which session it shows, and hears of others that do.
+	v := &viewer{}
+	if t, sid := r.URL.Query().Get("terminal"), r.URL.Query().Get("viewing"); t != "" && sid != "" {
+		v = s.notes.addViewer(t, sid)
+		defer s.notes.removeViewer(v)
+	}
 	sw := newSSEWriter(w)
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
@@ -115,8 +125,17 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 		case <-r.Context().Done():
 			return
 		case <-ping.C:
+			if v.terminal != "" {
+				s.notes.expire(v)
+			}
 			_ = sw.ping()
 			flusher.Flush()
+		case <-v.changed: // nil, so never, for any other client
+			if n, news := s.notes.others(v); news {
+				_ = sw.data(Notification{Type: "session.viewers", SessionID: v.session, Others: n, At: time.Now().UTC().Format(time.RFC3339Nano)})
+				_ = sw.flush()
+				flusher.Flush()
+			}
 		case n := <-ch:
 			if len(sessionSet) > 0 && !sessionSet[n.SessionID] {
 				continue
