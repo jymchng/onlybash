@@ -474,12 +474,41 @@ func askOwn(path string) string {
 			return untrusted
 		}
 	}
+	const tracks = "git tracks this file, so it counts as the repository's (git rm --cached makes it yours)"
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		// Not there (yet): it would be theirs unless the repository has it,
+		// or has the folder as a link or a submodule.
+		out, err := lsFiles("--", filepath.Base(dir))
+		if err != nil {
+			return unsure + " (git failed)"
+		}
+		for _, f := range strings.Split(string(out), "\x00") {
+			if f == rel || f == filepath.Base(dir) {
+				return tracks
+			}
+		}
+		return ""
+	}
 	out, err := lsFiles("--others", "--", rel)
 	if err != nil {
 		return unsure + " (git failed)"
 	}
 	if !bytes.Equal(out, []byte(rel+"\x00")) {
-		return "git tracks this file, so it counts as the repository's (git rm --cached makes it yours)"
+		return tracks
+	}
+	return ""
+}
+
+// LocalSettingsProblem says why an allow rule written to the
+// settings.local.json of projectDir would not count, or "". That the folder
+// must be trusted first is left to EditPermissionRule.
+func LocalSettingsProblem(projectDir string) string {
+	path, err := filepath.Abs(LocalProjectSettingsPath(projectDir))
+	if err != nil {
+		return err.Error()
+	}
+	if why := askOwn(path); why != untrusted {
+		return why
 	}
 	return ""
 }

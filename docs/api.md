@@ -580,7 +580,10 @@ through). `Read(…)` and `Edit(…)` rules name file tools the model is no long
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
-"Ask" is a `question.asked` with `kind:"permission"`. "Don't ask again"
+"Ask" is a `question.asked` with `kind:"permission"`. On the per-user daemon it
+may have the option `Yes, and don't ask again in this project`, whose
+`description` shows the rule and the file it is saved in; `permission.saved`
+(`rule`, `file`, and `error` when it failed) follows. "Don't ask again … this session"
 lasts for the session: for edits it switches the session to `acceptEdits`;
 for commands it covers the program (and subcommand, e.g. `git push`); for
 web fetches the host. Where nobody can answer (no interactive client, a
@@ -628,7 +631,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
-`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
+`session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`, `permission.saved`,
 `hook.started`, `hook.finished`, `hooks.withheld`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails

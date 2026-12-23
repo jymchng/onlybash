@@ -326,6 +326,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
+		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		Checkpoints:       &checkpointAdapter{st: s.Store},
@@ -357,6 +358,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
 	applyPermissionSettings(&cfg, perms)
+	if cfg.RuleStore != nil && cfg.Rules == nil {
+		cfg.Rules = &runtime.PermissionRules{}
+	}
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)

@@ -29,6 +29,7 @@ import (
 	"regexp"
 	goruntime "runtime"
 	"strings"
+	"sync"
 )
 
 // PermissionRules are the merged allow/ask/deny lists.
@@ -37,6 +38,9 @@ type PermissionRules struct {
 	// Source says where a deny rule comes from, after "in": a file, or
 	// "the agent file …". A rule without one is "in the settings".
 	Source map[string]string
+
+	mu    sync.RWMutex // tool calls run at once
+	saved []string     // allow rules the person saved during the run
 }
 
 // source is where a deny rule comes from, for a refusal.
@@ -81,7 +85,7 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 	for _, list := range []struct {
 		rules []string
 		d     ruleDecision
-	}{{r.Deny, ruleDeny}, {r.Ask, ruleAsk}, {r.Allow, ruleAllow}} {
+	}{{r.Deny, ruleDeny}, {r.Ask, ruleAsk}, {r.allows(), ruleAllow}} {
 		for _, rule := range list.rules {
 			if ruleMatches(rule, tool, detail, root, list.d) {
 				return list.d, rule
