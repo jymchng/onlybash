@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // Exit codes returned by runCLI and every subcommand.
@@ -139,7 +140,7 @@ func newStyle(w io.Writer) style {
 	if os.Getenv("NO_COLOR") != "" {
 		return style{}
 	}
-	f, ok := w.(*os.File)
+	f, ok := termtext.File(w)
 	if !ok {
 		return style{}
 	}
@@ -182,7 +183,11 @@ func daemonManager() daemon.Manager {
 // until then. settings daemonAutoUpgrade "prompt" or "off" only says so.
 func daemonClient(ctx context.Context) (*client.Client, error) {
 	mgr := daemonManager()
-	c, lock, err := mgr.Connect(ctx, "onlybash")
+	first := mgr
+	if os.Getenv("ONLYBASH_QUIET") == "" {
+		first.Notice = func(text string) { fmt.Fprintln(os.Stderr, "⚠ "+text) }
+	}
+	c, lock, err := first.Connect(ctx, "onlybash")
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +200,12 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	// handover: refusals are retried and /restart-daemon rebinds (PRD-052).
 	return client.New(c.BaseURL(), client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
 		nc, _, err := mgr.Connect(ctx, "onlybash")
+		if err != nil {
+			return "", err
+		}
+		return nc.BaseURL(), nil
+	}), client.WithRecover(func(ctx context.Context) (string, error) {
+		nc, err := mgr.Recover(ctx, "onlybash")
 		if err != nil {
 			return "", err
 		}
@@ -365,6 +376,10 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		Labels:    labels,
 	})
 	if err != nil {
+		var api *client.APIError
+		if errors.As(err, &api) && api.Code == "no_model" {
+			return "", errors.New(api.Message) // what to do, for the person
+		}
 		return "", fmt.Errorf("create ephemeral agent: %w", err)
 	}
 	// Concurrent launches may each have created one: every launch reuses the

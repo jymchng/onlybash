@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -100,19 +101,58 @@ func TestMemoryFileSavesOnChange(t *testing.T) {
 	}
 }
 
-// A damaged file is moved aside, and the daemon starts empty instead of
-// failing.
+// A crash right after a prompt was sent must not lose it: a new task does not
+// wait for the next regular save.
+func TestNewTaskIsSavedSoon(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	path := filepath.Join(t.TempDir(), "state.json")
+	m, _ := OpenMemoryFile(path)
+	m.StartAutosave(ctx, time.Hour, nil)
+	must(t, m.CreateTask(ctx, &core.Task{ID: "tsk_new", State: core.TaskAccepted, Version: 1}))
+	for i := 0; ; i++ {
+		if b, _ := os.ReadFile(path); strings.Contains(string(b), "tsk_new") {
+			return
+		}
+		if i > 200 {
+			t.Fatal("the task was not saved")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// A damaged file stops the start and stays as it is, until the person sets it
+// aside. That works for a damaged file only.
 func TestMemoryFileDamaged(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "state.json")
-	os.WriteFile(path, []byte("{not json"), 0o600)
-	m, err := OpenMemoryFile(path)
-	if m == nil || err == nil || !strings.Contains(err.Error(), "moved to") {
-		t.Fatalf("m=%v err=%v", m, err)
+	for _, data := range []string{"{not json", "", `{"version":0}`} {
+		must(t, os.WriteFile(path, []byte(data), 0o600))
+		m, err := OpenMemoryFile(path)
+		if m != nil || !errors.Is(err, ErrDamaged) || !strings.Contains(err.Error(), "`onlybash daemon new-state`") {
+			t.Fatalf("%q: m=%v err=%v", data, m != nil, err)
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) != data {
+			t.Fatalf("the file changed: %q %v", b, err)
+		}
 	}
-	if matches, _ := filepath.Glob(path + ".bad-*"); len(matches) != 1 {
-		t.Fatalf("not moved aside: %v", matches)
+	aside, err := SetDamagedAside(path)
+	if b, rerr := os.ReadFile(aside); err != nil || rerr != nil || string(b) != `{"version":0}` {
+		t.Fatalf("set aside: %q %v %v", b, err, rerr)
+	}
+	if m, err := OpenMemoryFile(path); m == nil || err != nil {
+		t.Fatalf("after it: %v", err)
+	}
+	for _, data := range []string{`{"version":1}`, `{"version":2}`} {
+		must(t, os.WriteFile(path, []byte(data), 0o600))
+		if _, err := SetDamagedAside(path); err == nil {
+			t.Errorf("%s was set aside", data)
+		}
+		if b, _ := os.ReadFile(path); string(b) != data {
+			t.Errorf("%s changed to %q", data, b)
+		}
 	}
 }
 

@@ -42,7 +42,7 @@ func (m model) retryLine(now time.Time) string {
 	if r == nil {
 		return ""
 	}
-	what := "Model request failed"
+	what, why := "Model request failed", ""
 	switch {
 	case r.status == 429:
 		what = "Rate limited"
@@ -54,6 +54,9 @@ func (m model) retryLine(now time.Time) string {
 		what = "Response interrupted"
 	case r.status == 0:
 		what = "Connection failed"
+		if r.reason != "" && !strings.Contains(r.reason, "\"http") { // an older daemon sends the request line
+			why = " · " + r.reason // last: a narrow terminal cuts it off, not the wait
+		}
 	}
 	when := "retrying now"
 	if left := r.until.Sub(now); left > 0 {
@@ -62,5 +65,5 @@ func (m model) retryLine(now time.Time) string {
 			when = "retrying in 1s"
 		}
 	}
-	return fmt.Sprintf("%s · %s (%d/%d)", what, when, r.attempt+1, r.max)
+	return fmt.Sprintf("%s · %s (%d/%d)%s", what, when, r.attempt+1, r.max, why)
 }

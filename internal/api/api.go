@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -25,6 +26,8 @@ type Deps struct {
 	Version string
 	// Provider describes the configured model provider for diagnostics.
 	Provider string
+	// Crashes keeps the stack of a panic in a request. Optional.
+	Crashes *crash.Log
 }
 
 // Server is an http.Handler exposing the Agent API.
@@ -42,7 +45,7 @@ type Server struct {
 	// catalog serves GET /v1/models. Optional.
 	catalog func(context.Context) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
-	defaultModel func(ctx context.Context, provider string) string
+	defaultModel func(ctx context.Context, provider string) (string, error)
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// extensions serves GET /v1/skills and GET /v1/mcp. Optional.

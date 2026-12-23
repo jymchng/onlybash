@@ -10,6 +10,7 @@ says what to do with the version it names. For every setting see
 * [Can I resume an Anthropic conversation while signed in to ChatGPT?](#several-providers)
 * [Do my conversations survive `onlybash restart`?](#restarts)
 * [Why are my folder's settings not used?](#folder-trust)
+* [Why does OnlyBash ask whether I trust a repository I already use?](#repository-trust)
 * [Does a subagent's screen show the same transcript as the main agent?](#subagent-view)
 
 <a id="localhost-4000"></a>
@@ -112,7 +113,9 @@ exit.
 
 * **A turn running when the daemon stopped** comes back failed, with the
   reason. Resume the conversation to carry on.
-* **A damaged state file** is moved aside, and the daemon starts empty.
+* **A damaged state file** stays as it is and the daemon does not start. To go
+  on without it, run `onlybash daemon new-state`: the file is kept under
+  another name and the list of conversations starts empty.
 * **An update waits for running work**: the daemon switches to the new version
   when its turns and background shells end. You can also go back one version:
   see [Updating](../configuration.md#going-back-one-version).
@@ -121,6 +124,15 @@ Before v0.8.61 the daemon kept everything in memory, so a restart lost every
 conversation and `--resume` answered "not found".
 
 <a id="subagent-view"></a>
+## OnlyBash says that its daemon crashed. What do I do?
+
+Send your next message: OnlyBash has started the daemon again and the
+conversation is kept. The turn that was running is marked as interrupted and is
+not repeated, so ask for what is still missing. The message names a log; it
+holds no prompt and no key, so you can attach it to a bug report. `onlybash
+doctor` shows the last crash and its log again. See
+[When the daemon crashes](../OPERATIONS.md#when-the-daemon-crashes).
+
 ## Does a subagent's screen show the same transcript as the main agent?
 
 *Yes, as of v0.8.60.* The agent view doesn't have its own renderer. It feeds
@@ -213,6 +225,25 @@ A run can then call `spawn_session {host: "<machine id>", project_dir: …}`. Th
 ## How do I follow a goal-max wave's progress?
 
 The tracker in `docs/prds/README.md` ("Progress tracker — `/goal-max`") has one row per wave and per PRD, with its state, tests, evidence and release. Wave 3 (`/goal-max` in the API and TUI) is merged; its live run is in `evidence/goal-max-wave3/`. To use goal-max itself, see "Goal-max" in `docs/tui.md`.
+
+## The first start fails: what do I do?
+
+The message says what is wrong and which command gets further;
+`onlybash doctor` finds the same without asking a model anything.
+
+| It says | What to do |
+| --- | --- |
+| `No model provider is set up` | `onlybash auth login codex` for a ChatGPT plan, `onlybash auth login anthropic` (or another name from `onlybash config providers`) for an API key |
+| `Several providers have a key` | `onlybash config set provider NAME` |
+| `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable or a settings file then needs `onlybash restart` |
+| `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |
+| `… does not have the model` | `/model`, or `onlybash --model ID` |
+| `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`), then `onlybash restart` |
+| `The certificate of … is not trusted` | Behind a company proxy on Linux: set `SSL_CERT_FILE` to its CA file, then `onlybash restart`. On macOS and Windows add the CA to the system's certificates |
+| `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart` |
+
+The daemon reads the environment and the settings when it starts, so a
+variable set later needs `onlybash restart` from that shell.
 
 ## Why does a turn look stuck when the provider has failed?
 
@@ -318,6 +349,15 @@ allow rules and the like in it. Run the command the warning ends with,
 `onlybash trust '/path/to/folder'`: it shows what the file sets and asks. You
 are asked again only when those settings change or the folder moves. See
 [configuration.md](../configuration.md#trusting-a-folder).
+
+<a id="repository-trust"></a>
+## Why does OnlyBash ask whether I trust a repository I already use?
+
+Since this question came to git checkouts too, it is asked once for each
+repository, also for those you worked in before: git itself can start programs
+that the repository's configuration names. Answer yes once, and neither its
+worktrees nor later changes to its settings ask again. A script that uses `--bg`
+in a repository needs `onlybash trust` run there first; `-p` never asks.
 
 ## Are all PRDs completed?
 

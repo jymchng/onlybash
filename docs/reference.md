@@ -29,14 +29,14 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash sandbox [--mode M] -- CMD…` | Run one command as an agent's command runs in the command sandbox; returns its exit code | [configuration.md](configuration.md#command-sandbox) |
 | `onlybash mcp list\|get\|add\|add-json\|remove\|approve\|deny` | MCP servers, as `claude mcp` | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash plugin list\|install\|uninstall\|enable\|disable\|update\|validate`, `plugin marketplace list\|add\|update\|remove` | Plugins and marketplaces, as `claude plugin` | [plugins.md](plugins.md) |
-| `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether a folder's own `settings.local.json` may be used in full, outside git | [configuration.md](configuration.md#trusting-a-folder) |
+| `onlybash trust [--hash HASH\|--revoke] [FOLDER]` | Say whether you trust a git repository, or outside git a folder's own `settings.local.json` | [configuration.md](configuration.md#trusting-a-folder) |
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
-| `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, default provider's credentials and API reachability; exits 1 when it finds issues | — |
+| `onlybash doctor` | Check the installation: version, settings files (each parsed), daemon, the provider in use (asks it for its models with your key, so a wrong key, address, proxy or certificate shows; credit and limits do not); exits 1 when it finds issues | — |
 | `onlybash rm ID\|NAME` | Take a finished background session off the `agents` list; the conversation is kept for `--resume`. A session still working is refused | — |
 | `onlybash logs [ID\|NAME]` | A session's recent conversation (by id or part of its name), or the daemon log with no session | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash update [--check]` | Install the latest release | [README](../README.md) |
@@ -131,7 +131,7 @@ Accepted by `onlybash` and `onlybash chat`:
 |---|---|
 | `-p`, `--print` | Print the response and exit |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
-| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none |
+| `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
 | `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged; not for `--goal-max` runs). Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |

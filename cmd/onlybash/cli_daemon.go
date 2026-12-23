@@ -10,7 +10,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() {
@@ -20,9 +24,11 @@ func init() {
 const daemonUsage = `usage: onlybash daemon <command>
 
   ensure [--json]   start this user's daemon if it is not running; print its url, version and pid
+  new-state         keep a damaged list of conversations (daemon/state.json) under another name, so that the
+                    daemon starts again, with an empty one; a file that is not damaged stays
   key               print the daemon's control key (only into a pipe, for SSH hosts; never on a terminal)
 
-These are for remote hosts reached over SSH (settings remoteHosts.<name>.ssh):
+ensure and key are for remote hosts reached over SSH (settings remoteHosts.<name>.ssh):
 the local daemon runs them on the remote machine. 'onlybash status' shows the
 daemon for people.`
 
@@ -49,8 +55,21 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "daemon %s (pid %d, %s)\n", lock.URL, lock.PID, lock.Version)
 		return exitOK
+	case "new-state":
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		mgr := daemonManager()
+		if mgr.Status(ctx).Running {
+			return fail(stderr, fmt.Errorf("the daemon is running, so its list of conversations is not damaged; nothing was changed"))
+		}
+		aside, err := store.SetDamagedAside(filepath.Join(mgr.Home, "daemon", "state.json"))
+		if err != nil {
+			return fail(stderr, err)
+		}
+		fmt.Fprintf(stdout, "The damaged list of conversations is kept as %s.\nThe next onlybash starts with an empty list.\n", aside)
+		return exitOK
 	case "key":
-		if isTerminal(os.Stdout) && stdout == os.Stdout {
+		if isTerminal(os.Stdout) && isStdout(stdout) {
 			return usageError(stderr, "onlybash daemon key prints the control key only into a pipe (an SSH host reads it); it is in %s", daemonManager().KeyPath())
 		}
 		key, err := daemonManager().ControlKey()
@@ -61,6 +80,12 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	return usageError(stderr, "unknown daemon command %q%s\n\n%s", args[0], didYouMean("daemon", args[0]), daemonUsage)
+}
+
+// isStdout reports whether w is this process's own standard output.
+func isStdout(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && f == os.Stdout
 }
 
 func isTerminal(f *os.File) bool {

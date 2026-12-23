@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -82,6 +81,7 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = 
 
 // Client talks to an OnlyBash server.
 type Client struct {
+	recover   func(ctx context.Context) (string, error)
 	loc       *baseLoc
 	prefix    string
 	token     string
@@ -104,6 +104,11 @@ func New(baseURL string, opts ...Option) *Client {
 	}
 	for _, o := range opts {
 		o(c)
+	}
+	if c.recover != nil {
+		hc := *c.http
+		hc.Transport = &recovering{next: hc.Transport, c: c}
+		c.http = &hc
 	}
 	return c
 }
@@ -147,15 +152,8 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 		raw = b
 	}
 	deadline := time.Now().Add(HandoverRetryLimit)
-	for try := 0; ; try++ {
+	for {
 		err := c.doOnce(ctx, method, path, raw, body != nil, out)
-		// The daemon was restarted, by an update for example: find it, and
-		// send what never left. Not for a GET: a poll must not start the
-		// daemon again after `onlybash stop`.
-		var op *net.OpError
-		if try == 0 && c.reconnect != nil && method != http.MethodGet && errors.As(err, &op) && op.Op == "dial" && c.Reconnect(ctx) == nil {
-			continue
-		}
 		if c.reconnect == nil || !IsDaemonHandover(err) || time.Now().After(deadline) {
 			return err
 		}
@@ -192,7 +190,7 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	start := time.Now()
-	resp, err := c.http.Do(req)
+	resp, err := roundTrip(c.http, req)
 	if err != nil {
 		debugf("api", "%s %s: %v", method, path, err)
 		return err

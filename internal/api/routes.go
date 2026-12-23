@@ -2,10 +2,14 @@ package api
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/jymchng/onlybash/internal/crash"
 )
 
 // newServer builds the route table. It is extended by routes_*.go files.
@@ -13,7 +17,7 @@ func newServer(deps Deps) *Server {
 	s := &Server{deps: deps, notes: newNotificationHub()}
 
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer)
+	r.Use(s.recoverer)
 	r.Use(requestID)
 
 	r.Get("/healthz", s.handleHealth)
@@ -126,6 +130,31 @@ func transportName(d Deps) string {
 		return "unknown"
 	}
 	return d.Config.Transport
+}
+
+// recoverer answers a request whose handler panicked, and keeps the stack.
+func (s *Server) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			v := recover()
+			if v == nil {
+				return
+			}
+			if v == http.ErrAbortHandler {
+				panic(v) // net/http's way to drop a connection
+			}
+			pattern := ""
+			if rc := chi.RouteContext(r.Context()); rc != nil {
+				pattern = " " + rc.RoutePattern()
+			}
+			path := s.deps.Crashes.Panic("the request "+r.Method+pattern, v, debug.Stack())
+			slog.Error("a request panicked", "method", r.Method, "route", pattern, "reason", crash.Reason(v), "log", path)
+			if r.Header.Get("Connection") != "Upgrade" {
+				writeJSON(w, http.StatusInternalServerError, errorBody("internal_error", crash.Sentence("this request", path), middleware.GetReqID(r.Context())))
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 func requestID(next http.Handler) http.Handler {

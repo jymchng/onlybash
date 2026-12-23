@@ -61,7 +61,7 @@ are ordered by sequence number, not creation time.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/v1/agents` | Create an agent. |
+| `POST` | `/v1/agents` | Create an agent. Without a `model` it gets the provider's default; when there is none, `400` with code `no_model`, and the message says what the provider lacks and which command adds it. |
 | `GET` | `/v1/agents` | List agents (`?name=`, `?label=k=v` repeated, `?auto=`, `?slim=`, `?limit=`, `?after=`, `?order=`). `auto=false` hides agents labelled `auto=true` (auto-created ones); the default, `auto=true`, lists all. |
 | `GET` | `/v1/agents/{agent_id}` | Fetch an agent. |
 | `PATCH` | `/v1/agents/{agent_id}` | Update fields (optimistic: send `version`). |
@@ -218,17 +218,30 @@ The per-user daemon saves agents, sessions, tasks and events to
 `~/.onlybash/daemon/state.json` and reloads them when it starts, so session
 and task ids stay valid across `onlybash restart`. A task that was not
 terminal when the daemon stopped comes back `FAILED` with
-`error` = "the daemon stopped while this task ran (…)", and its session
-`stopped`. Stored `model.delta` events of finished tasks are not kept.
+`error` = "The OnlyBash daemon stopped while this turn ran (…)", or how the
+daemon ended and its log when it crashed or was killed, and its session
+`stopped`. The task is not started again. Its event stream ends with a
+`task.failed` whose data has `"interrupted": true`; its sequence is at least
+10,000 above the last stored one, so a client that resumes after an event the
+crash lost still gets it. A new task is saved at once.
+
+A run that panics fails only its own task, also with `"interrupted": true`; a
+tool that panics returns an error to the model; a request that panics answers
+`500` with the code `internal_error`. Each message names the crash log. Stored `model.delta` events of finished tasks are not kept.
 
 A task runs on its agent's `provider` and `model`, not the daemon's active
 provider. When that provider cannot be built (for example it was configured
 only by environment variables the daemon no longer has), the task fails with
 `provider NAME: … (this conversation runs on provider "NAME", which the
 daemon cannot use without the settings it was started with; save them …)`.
-When the daemon has no usable provider at all, tasks fail with
-`no model provider configured: <cause> (run onlybash doctor; after changing
-settings, onlybash restart)`.
+When the daemon has no usable provider at all, tasks fail with what it lacks
+and the command that adds it (`anthropic has no API key. Store one: …`), or
+with `no model provider configured: <cause> (…)`.
+
+A provider's refusal and a failed connection are the task's `error` as
+sentences: what is wrong (with the HTTP status), what to do, and
+`NAME says: ` with the provider's own message. An API key in that message is
+replaced by `[API key]`.
 
 ## Tasks
 

@@ -2,17 +2,20 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
-	"github.com/jymchng/onlybash/internal/auth"
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -87,7 +90,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintln(stdout, "\nDaemon")
-	ds := daemonManager().Status(context.Background())
+	mgr := daemonManager()
+	ds := mgr.Status(context.Background())
 	switch {
 	case ds.Lock == nil:
 		fmt.Fprintln(stdout, "- not running (it starts with the next `onlybash`)")
@@ -98,6 +102,12 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- running: pid %d, %s, %s\n", ds.Lock.PID, ds.Lock.Version, ds.Lock.URL)
 		if ds.Lock.Version != version {
 			issues = append(issues, fmt.Sprintf("the daemon runs %s, this binary is %s: `onlybash restart` switches it", ds.Lock.Version, version))
+		}
+	}
+	if e := mgr.LastEnding(); e != nil {
+		fmt.Fprintf(stdout, "- The last daemon to end unexpectedly: %s, version %s\n  %s\n", e.At.Local().Format("2006-01-02 15:04:05"), e.Version, e)
+		if e.Reason != "" {
+			fmt.Fprintf(stdout, "  Reason: %s\n", e.Reason)
 		}
 	}
 
@@ -126,31 +136,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintln(stdout, "\nProvider")
-	name := firstNonEmptyStr(os.Getenv("ONLYBASH_PROVIDER"), st.Provider)
-	key, p, ok := st.LookupProvider(name)
-	switch {
-	case name == "":
-		fmt.Fprintln(stdout, "- none chosen")
-		issues = append(issues, "no provider is chosen: run `onlybash` and pick one with /model, or set \"provider\" in settings")
-	case !ok:
-		fmt.Fprintf(stdout, "- %s: not defined\n", name)
-		issues = append(issues, fmt.Sprintf("provider %q is not defined in settings", name))
-	default:
-		model := firstNonEmptyStr(os.Getenv("ONLYBASH_MODEL"), st.Model, p.Model)
-		fmt.Fprintf(stdout, "- %s (%s API) · model %s\n", key, firstNonEmptyStr(p.API, "openai"), firstNonEmptyStr(model, "(the provider's default)"))
-		if cred := credentialSource(key, p); cred != "" {
-			fmt.Fprintf(stdout, "- credentials: %s\n", cred)
-		} else {
-			fmt.Fprintln(stdout, "- credentials: none found")
-			issues = append(issues, fmt.Sprintf("no credentials for %s: `onlybash auth login %s`, or set one of %s", key, key, strings.Join(firstNonEmptyList(p.APIKeyEnv, []string{"ONLYBASH_API_KEY"}), ", ")))
+	if cfg, err := config.Load(); err != nil {
+		fmt.Fprintln(stdout, "- not tested: correct the settings first")
+		if len(issues) == 0 {
+			issues = append(issues, err.Error())
 		}
-		if base := firstNonEmptyStr(os.Getenv("ONLYBASH_BASE_URL"), p.BaseURL); base != "" {
-			line, bad := probe(base)
-			fmt.Fprintf(stdout, "- %s: %s\n", base, line)
-			if bad {
-				issues = append(issues, fmt.Sprintf("%s: %s", base, line))
-			}
-		}
+	} else {
+		issues = append(issues, checkProvider(cfg, ds.Running, stdout)...)
 	}
 
 	fmt.Fprintln(stdout)
@@ -165,35 +157,83 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	return exitError
 }
 
-// credentialSource says where the provider's key would come from, or "".
-func credentialSource(key string, p config.ProviderSettings) string {
-	switch p.Auth {
-	case "none", "optional":
-		return "not required"
+// checkProvider tests the provider in use the way a turn uses it, without
+// asking a model anything, and returns its problems in the words a turn uses.
+func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []string {
+	if p := cfg.ProviderProblem(cfg.Provider); p != "" {
+		fmt.Fprintf(stdout, "- %s: not ready\n", cfg.Provider)
+		return []string{p}
 	}
-	if os.Getenv("ONLYBASH_API_KEY") != "" {
-		return "ONLYBASH_API_KEY"
+	_, ps, _ := cfg.LookupProvider(cfg.Provider)
+	fmt.Fprintf(stdout, "- %s (%s API) · model %s\n", cfg.Provider, cfg.Wire, firstNonEmptyStr(cfg.Model, "(the first one it lists)"))
+	source := firstNonEmptyStr(strings.TrimPrefix(cfg.KeySource, "$"), "not required")
+	if strings.EqualFold(ps.Auth, "chatgpt-oauth") {
+		source = "onlybash auth login"
 	}
-	for _, env := range p.APIKeyEnv {
-		if os.Getenv(env) != "" {
-			return env
+	fmt.Fprintf(stdout, "- credentials: %s\n", source)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+
+	var issues []string
+	if daemonRuns {
+		// The daemon has the keys it started with, not this shell's.
+		if cat := daemonCatalog(ctx); cat != nil {
+			for _, e := range cat.Providers {
+				if e.Name == cfg.Provider && !e.Configured && !e.Local {
+					issues = append(issues, "The running daemon has no key for "+cfg.Provider+". Give it this one: onlybash restart")
+				}
+			}
 		}
 	}
-	if p.APIKeyHelper != "" {
-		return "apiKeyHelper"
+	if !ps.Discover() {
+		if cfg.BaseURL != "" {
+			line, bad := probe(cfg.Provider, cfg.BaseURL)
+			fmt.Fprintf(stdout, "- %s: %s\n", cfg.BaseURL, line)
+			if bad {
+				issues = append(issues, line)
+			}
+		}
+		return issues
 	}
-	if p.APIKey != "" {
-		return "apiKey in settings"
+	start := time.Now()
+	ids, err := model.ListModels(ctx, cfg.ProviderConfig())
+	var p *model.Problem
+	switch {
+	case errors.As(err, &p) && p.NoAPI():
+		// Some gateways answer turns but list no models.
+		fmt.Fprintf(stdout, "- model list: none. If turns fail too: %v\n", err)
+	case err != nil:
+		fmt.Fprintln(stdout, "- model list: failed")
+		return append(issues, err.Error())
+	default:
+		fmt.Fprintf(stdout, "- model list: %d models in %d ms\n", len(ids), max(0, time.Since(start).Milliseconds()))
+		if len(ids) > 0 && cfg.Model != "" && !slices.Contains(ids, cfg.Model) {
+			fmt.Fprintf(stdout, "- model %s is not in that list. If turns fail: pick another with /model, or start with onlybash --model ID.\n", cfg.Model)
+		}
 	}
-	if _, ok, _ := auth.NewStore(config.Home()).Get(key); ok {
-		return "onlybash auth login"
+	if len(ids) == 0 && cfg.Model == "" && len(ps.Models) == 0 {
+		issues = append(issues, cfg.Provider+" lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID, then onlybash restart")
 	}
-	return ""
+	fmt.Fprintln(stdout, "- not tested: credit and limits. Only a real request shows them: onlybash -p hi")
+	return issues
+}
+
+// daemonCatalog asks the running daemon for its providers; nil when it does
+// not answer. It neither starts nor replaces a daemon.
+func daemonCatalog(ctx context.Context) *client.ModelCatalog {
+	m := daemonManager()
+	st := m.Status(ctx)
+	key, err := m.ControlKey()
+	if err != nil || !st.Running {
+		return nil
+	}
+	cat, _ := client.New(st.Lock.URL, client.WithToken(key)).ListModels(ctx)
+	return cat
 }
 
 // probe times one GET of the API root, as Claude Code's doctor does for
 // api.anthropic.com. Any HTTP answer means the server is reachable.
-func probe(base string) (string, bool) {
+func probe(name, base string) (string, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base, nil)
@@ -203,15 +243,8 @@ func probe(base string) (string, bool) {
 	start := time.Now()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "no answer (" + err.Error() + ")", true
+		return model.ExplainConnection(model.ProviderConfig{Name: name}, err).Error(), true
 	}
 	_ = resp.Body.Close()
 	return fmt.Sprintf("answered HTTP %d in %d ms", resp.StatusCode, time.Since(start).Milliseconds()), false
-}
-
-func firstNonEmptyList(a, b []string) []string {
-	if len(a) > 0 {
-		return a
-	}
-	return b
 }

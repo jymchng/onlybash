@@ -44,7 +44,7 @@ func (c *Client) newJSONRequest(ctx context.Context, method, path string, body a
 
 // send executes a request and decodes the response into out.
 func (c *Client) send(req *http.Request, out any) error {
-	resp, err := c.http.Do(req)
+	resp, err := roundTrip(c.http, req)
 	if err != nil {
 		return err
 	}
@@ -117,7 +117,7 @@ func (c *Client) StreamNotifications(ctx context.Context, filter map[string]stri
 	}
 	hc := *c.http
 	hc.Timeout = 0
-	resp, err := hc.Do(req)
+	resp, err := roundTrip(&hc, req)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -234,7 +234,7 @@ func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq i
 	// SSE connections are long-lived; use a client without the JSON timeout.
 	hc := *c.http
 	hc.Timeout = 0
-	resp, err := hc.Do(req)
+	resp, err := roundTrip(&hc, req)
 	if err != nil {
 		cancel()
 		return nil, err
@@ -242,6 +242,9 @@ func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq i
 	if resp.StatusCode >= 400 {
 		defer resp.Body.Close()
 		cancel()
+		if resp.StatusCode == http.StatusNotFound && c.recover != nil {
+			return nil, &GoneError{errLost}
+		}
 		return nil, decodeError(resp)
 	}
 
@@ -338,6 +341,8 @@ func (c *Client) FollowEvents(ctx context.Context, taskID string, afterSeq int64
 				backoff = followRetryBase
 			}
 			err = out.err
+		} else if errors.Is(err, errLost) {
+			return err
 		}
 		if windowEnd.IsZero() {
 			windowEnd = time.Now().Add(followRetryWindow)

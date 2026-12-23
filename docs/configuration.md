@@ -10,6 +10,9 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
+| `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
+| `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
+| `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
@@ -46,8 +49,8 @@ Settings are layered like Claude Code's. From **highest** precedence to lowest:
    `C:\ProgramData\OnlyBash\managed-settings.json` (Windows);
    `ONLYBASH_MANAGED_SETTINGS` overrides the path.
 3. `./.onlybash/settings.local.json`: personal project settings (do not commit;
-   when git tracks this file it counts as a committed one, and outside git
-   OnlyBash [asks once](#trusting-a-folder) before it uses the file in full).
+   when git tracks this file it counts as a committed one, and OnlyBash
+   [asks](#trusting-a-folder) whether you trust the folder first).
 4. `./.onlybash/settings.json`: shared project settings (commit it).
    A committed project file only narrows: see [What a committed file may set](#what-a-committed-file-may-set).
    `--setting-sources user,project,local` picks which files apply.
@@ -135,32 +138,53 @@ yours.
 
 ### Trusting a folder
 
-Outside git nothing says who wrote a folder's `.onlybash/settings.local.json`:
-it may have come out of an archive. The same goes for a folder of which the
-repository around it tracks no file, such as one inside a home folder kept in
-git. So OnlyBash asks once per folder.
+OnlyBash asks `Do you trust this folder?` before it works in one, as Claude Code
+does.
 
-* **In the terminal client** you see what the file sets and answer
-  `Do you trust this folder?` before the client opens. Yes uses the file in
-  full. No ignores what a committed file could not set either, and also its
-  `mcpServers`. Enter alone decides nothing, and you are asked next time.
-* **With nobody to ask** (`-p`, `--bg`, the daemon, scripts) those keys are
-  ignored, the rest applies, and a warning names them and the command to run.
+**In a git checkout** the question comes once per repository, before the terminal
+client opens or `--bg` starts a session, and before git runs there: the
+repository's own git configuration can start programs. It lists what the local
+settings would turn on.
+
+* Yes covers the whole repository and its worktrees, and is not asked again when
+  settings change. A repository nested in it, or a submodule, is asked about on
+  its own.
+* No, or Enter alone, starts nothing, and you are asked next time.
+* `--bg` with no terminal to ask on, as in a script, does not start and names the
+  command to run. So does the client when its input is a pipe.
+* `-p` never asks: it uses your untracked `settings.local.json`, so look at a
+  repository you did not write before you run it there.
+* Trust does not widen what a [committed file](#what-a-committed-file-may-set)
+  may set. Hooks, plugins and a repository's MCP servers keep their own approval.
+
+**Outside git** nothing says who wrote a folder's `.onlybash/settings.local.json`:
+it may have come out of an archive. So the question is about that file, once per
+folder, and only when it sets something risky. The same goes for a folder inside a
+home folder kept in git.
+
+* Yes uses the file in full. No ignores what a committed file could not set
+  either, and also its `mcpServers`. Enter alone decides nothing, and you are asked
+  next time.
+* **With nobody to ask** (`-p`, the daemon, scripts) those keys are ignored, the
+  rest applies, and a warning names them and the command to run. `--bg` does not
+  start until you have answered.
+
+**In your home folder** itself a yes holds for that session only.
 
 ```sh
-onlybash trust                      # this folder: shows the settings, then asks
+onlybash trust                      # this folder or its repository: shows the settings, then asks
 onlybash trust ~/work/app           # another folder
 onlybash trust --hash sha256:…      # scripts: only if the settings still have this hash
 onlybash trust --revoke             # forget the answer
 ```
 
-* The answer is kept in `~/.onlybash/folder-trust.json` for exactly these
-  settings in this folder. Changing one of them by hand asks again; so does
-  moving or copying the folder.
+* The answer is kept in `~/.onlybash/folder-trust.json`: for a repository by its
+  path, outside git for exactly these settings in this folder, so that changing one
+  of them by hand asks again. Moving or copying the folder asks again too.
 * What OnlyBash writes for you (a saved permission rule, `config set --local`,
   `mcp add`) needs no question, unless the file already has settings you have
   not trusted: then nothing is written and you are told what to run.
-* A file with nothing risky in it is never asked about. Hooks and plugins keep
+* Outside git a file with nothing risky in it is never asked about. Hooks and plugins keep
   their own approval.
 * A running daemon takes environment variables and provider settings over with
   `onlybash restart`.
@@ -540,9 +564,12 @@ onlybash auth                              # what is configured, from where (key
 onlybash auth login codex                # ChatGPT subscription via OAuth
 onlybash auth login codex --device-auth  # always use a device code
 onlybash auth login openrouter             # store an API key (prompted without echo)
-onlybash auth login openrouter --key sk-…  # or pass it / pipe it on stdin
+onlybash auth login openrouter < key.txt   # or read it from stdin
 onlybash auth logout openrouter
 ```
+
+`--key KEY` exists for scripts, but other users of the machine and your shell's
+history can see a key on a command line.
 
 **ChatGPT sign-in** works as the Codex CLI's does. It uses OpenAI's Codex
 client and these endpoints:
@@ -725,9 +752,11 @@ sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
 `update` and the idle exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
-damaged file is moved aside (`state.json.bad-<time>`) and the daemon starts
-empty. A file of a newer OnlyBash than yours, or one that cannot be read, is
-left as it is: the daemon does not start and the command says why. With `dbUrl` set, Postgres holds them instead.
+file that is damaged, that a newer OnlyBash than yours wrote, or that cannot be
+read is left as it is: the daemon does not start and the command says why. To
+go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
+as `state.json.bad-<time>`, and the next start has an empty list of
+conversations. With `dbUrl` set, Postgres holds them instead.
 
 Each conversation runs on the provider and model its agent started with, not
 on the current default: a conversation begun on a gateway resumes there

@@ -154,11 +154,12 @@ func TestCrashHelper(t *testing.T) {
 	if err := mem.Save(); err != nil {
 		t.Fatal(err)
 	}
+	if b, err := os.ReadFile(filepath.Join(dir, "state.json")); err != nil || os.WriteFile(filepath.Join(dir, "state.old"), b, 0o600) != nil {
+		t.Fatal(err)
+	}
 	crashTask(t, srv, "tsk_crash", "deploy it")
-	if os.Getenv("OB_TEST_CRASH_SAVED") == "1" {
-		if err := mem.Save(); err != nil {
-			t.Fatal(err)
-		}
+	if err := mem.Save(); err != nil {
+		t.Fatal(err)
 	}
 	if err := srv.executor.Run(context.Background(), "tsk_crash"); err != nil {
 		t.Fatal(err)
@@ -177,9 +178,6 @@ func TestCrashedRunIsReported(t *testing.T) {
 			}
 			cmd := exec.Command(exe, "-test.run=^TestCrashHelper$")
 			cmd.Env = append(os.Environ(), "OB_TEST_CRASH_DIR="+dir)
-			if saved {
-				cmd.Env = append(cmd.Env, "OB_TEST_CRASH_SAVED=1")
-			}
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
 			cmd.WaitDelay = time.Second
@@ -211,6 +209,11 @@ func TestCrashedRunIsReported(t *testing.T) {
 			}
 			<-exited
 
+			if !saved { // as when the last save failed (a full disk)
+				if err := os.Rename(filepath.Join(dir, "state.old"), filepath.Join(dir, "state.json")); err != nil {
+					t.Fatal(err)
+				}
+			}
 			p := answers(1)
 			srv := crashServer(t, dir, p, nil)
 			_, err = srv.Store.GetTask(context.Background(), "tsk_crash")

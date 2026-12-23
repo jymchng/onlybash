@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/model"
@@ -36,6 +37,7 @@ type Server struct {
 	// providerErr is why the configured provider could not be built.
 	providerErr error
 	API         *api.Server
+	crashes     *crash.Log
 	Logger      *slog.Logger
 
 	providers  *providerSet
@@ -69,6 +71,11 @@ type Options struct {
 	// in-memory store in this file across restarts (the per-user daemon:
 	// ~/.onlybash/daemon/state.json; see store.OpenMemoryFile).
 	StatePath string
+	// Interrupted says how the last daemon ended when it did not end as it
+	// should, and its log; the turns it was running fail with them.
+	Interrupted, InterruptedLog string
+	// Crashes keeps the stack of a panic in a run or a request. Optional.
+	Crashes *crash.Log
 	// Store overrides the configured store (tests).
 	Store store.Store
 	// Fabric overrides the configured fabric (tests).
@@ -125,6 +132,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 			if err != nil {
 				s.Logger.Warn("session state", "err", err)
 			}
+			mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog)
 			mem.StartAutosave(ctx, 5*time.Second, func(err error) { s.Logger.Warn("save session state", "err", err) })
 			st = mem
 			s.closers = append(s.closers, st.Close)
@@ -176,7 +184,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		Fabric:   s.Fabric,
 		Version:  opts.Version,
 		Provider: cfg.Provider,
+		Crashes:  opts.Crashes,
 	})
+	s.crashes = opts.Crashes
 	s.API = apiSrv
 	s.ext = newExtensions(opts.Version, opts.LocalProjects)
 	s.closers = append(s.closers, s.ext.close)
@@ -211,7 +221,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
-	apiSrv.SetDefaultModel(s.providers.DefaultModel)
+	apiSrv.SetDefaultModel(s.providers.defaultModel)
 	reg := opts.Remote
 	if reg == nil {
 		reg = remote.FromSettings()

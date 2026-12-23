@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -168,7 +169,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
-		out, ok := stdout.(*os.File)
+		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
 	switch outputFormat {
@@ -340,6 +341,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
+		if cfg.NothingSetUp() && cfg.Model == "" && *model+*provider+*agent == "" && !latest && !resume && command != "agents" {
+			// No turn could run: say what to do, and start no daemon that
+			// would not know the key the person sets next.
+			return fail(stderr, errors.New(cfg.ProviderProblem(cfg.Provider)))
+		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
 			// another provider with /model, and the daemon serves every
@@ -378,6 +384,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
+		if background || !printResult && !cf.json && onTerminal(stdout) {
+			ok, done := askAbout(ws, background, stdout, stderr)
+			defer done()
+			if !ok {
+				return exitError
+			}
+		}
 		if d, ok := config.UntrustedSettings(ws); ok {
 			fmt.Fprintf(stderr, "⚠ %s\n", d)
 			if !printResult {
@@ -472,7 +485,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if session.Workspace != "" {
 				ws = session.Workspace
 			}
-			out, ok := stdout.(*os.File)
+			out, ok := termtext.File(stdout)
 			if cf.json {
 				return usageError(stderr, "attach has no JSON output")
 			}
@@ -505,6 +518,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if selected.Workspace != "" {
 				ws = selected.Workspace
+				ok, done := askAbout(ws, true, stdout, stderr)
+				defer done()
+				if !ok {
+					return exitError
+				}
 			}
 		}
 		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
@@ -759,7 +777,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
-	if f, ok := stdout.(*os.File); ok {
+	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
 	if cf.server == "" {
@@ -869,6 +887,12 @@ func conversationArgs(fs *flag.FlagSet, args []string) (opts []string, prompt, s
 
 func terminalFile(file *os.File) bool {
 	return term.IsTerminal(file.Fd())
+}
+
+// onTerminal reports whether w is a terminal, wrapped (termtext) or not.
+func onTerminal(w io.Writer) bool {
+	f, ok := termtext.File(w)
+	return ok && terminalFile(f)
 }
 
 // toolRuleList collects --allowedTools / --disallowedTools values. As in

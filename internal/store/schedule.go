@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -21,9 +22,9 @@ type ScheduleStore interface {
 	DeleteSchedule(ctx context.Context, id string) error
 }
 
-// Interrupted reports a task that failed because its daemon stopped.
+// Interrupted reports a task that failed because its daemon stopped or it crashed.
 func Interrupted(t *core.Task) bool {
-	return t.State == core.TaskFailed && t.Error == interruptedError
+	return t.State == core.TaskFailed && strings.Contains(t.Error, core.InterruptedNext)
 }
 
 func checkSchedule(s *core.Schedule) error {
