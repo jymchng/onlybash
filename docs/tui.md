@@ -599,6 +599,10 @@ Measured in tmux with Claude Code 2.1.346:
 * A dollar budget on a model without a price (`budget.unpriced`) gives one
   yellow line per run: `⚠ the $5.00 budget cannot be enforced: no price for
   MODEL (set modelPricing)`. `onlybash run` and `-p` print it on stderr.
+* When the disk is full, read-only or over quota (`storage.failed`), one yellow
+  line per conversation says what is not saved and what to do: `⚠ this
+  conversation cannot be saved: the disk is full. It goes on in memory. …`.
+  `onlybash run` and `-p` print it on stderr.
 * A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
   shows `✻ Saving the project's files for /rewind…`; one that could not be
   taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files

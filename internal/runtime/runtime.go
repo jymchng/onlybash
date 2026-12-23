@@ -71,6 +71,9 @@ type Config struct {
 
 	Workspace      string // absolute workspace root
 	TranscriptPath string // editable working-memory file (transcript.json)
+	// Unsaved keeps the transcript when it cannot be written. Optional:
+	// without it the run fails.
+	Unsaved *Unsaved
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.

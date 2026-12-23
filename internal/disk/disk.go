@@ -1,0 +1,55 @@
+// Package disk replaces files whole and says in plain words why a file could
+// not be written.
+package disk
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"syscall"
+)
+
+// Why is the plain reason, and what a person can do about it, when err says
+// that the place cannot be written to. Both are "" for any other error.
+func Why(err error) (reason, remedy string) {
+	switch {
+	case errors.Is(err, syscall.ENOSPC) || isFull(err):
+		return "the disk is full", "free some space"
+	case errors.Is(err, syscall.EDQUOT):
+		return "your disk quota is used up", "delete some files"
+	case errors.Is(err, syscall.EROFS) || isReadOnly(err):
+		return "the disk is read-only", "make it writable"
+	case errors.Is(err, fs.ErrPermission):
+		return "access was refused", "check the folder's permissions"
+	}
+	return "", ""
+}
+
+// Explain puts Why before a failed save's error.
+func Explain(err error) error {
+	reason, remedy := Why(err)
+	if reason == "" {
+		return err
+	}
+	return fmt.Errorf("not saved, nothing was changed: %s; %s and try again (%w)", reason, remedy, err)
+}
+
+// Replace puts data at path as a whole: when it fails, what was there stays
+// as it was. The file gets perm. The error is explained.
+func Replace(path string, data []byte, perm fs.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp") // mode 0600
+	if err != nil {
+		return Explain(err)
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data)
+	if err == nil && perm != 0o600 {
+		err = tmp.Chmod(perm)
+	}
+	if err := errors.Join(err, tmp.Close()); err != nil {
+		return Explain(err)
+	}
+	return Explain(os.Rename(tmp.Name(), path))
+}

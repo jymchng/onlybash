@@ -149,6 +149,7 @@ func (m *Memory) hydrateSessionLogs() error {
 		migrate[sid] = append(migrate[sid], e)
 	}
 	if len(migrate) > 0 {
+		m.migrating = true // until Flush has written them all
 		for sid, evs := range migrate {
 			if err := m.logs.AppendAll(sid, evs); err != nil {
 				return err
@@ -279,6 +280,18 @@ func (m *Memory) Save() error {
 	}
 	m.save.Lock()
 	defer m.save.Unlock()
+	var logErr error
+	if m.logs != nil {
+		if logErr = m.logs.Flush(); logErr != nil && m.migrating {
+			return logErr // the state file still has the only copy of the events
+		}
+		m.migrating = false
+	}
+	return errors.Join(m.saveState(), logErr)
+}
+
+// saveState writes the state file if it changed. Hold save.
+func (m *Memory) saveState() error {
 	m.mu.RLock()
 	print := m.fingerprintLocked()
 	if print == m.saved {
@@ -494,7 +507,8 @@ func (m *Memory) Save() error {
 }
 
 // StartAutosave saves the store every interval while it changes, until ctx
-// ends. Errors go to report (nil ignores them).
+// ends. report, unless nil, hears how each save went: nil when nothing is
+// left to save.
 func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, report func(error)) {
 	if m.path == "" {
 		return
@@ -507,7 +521,7 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := m.Save(); err != nil && report != nil {
+				if err := m.Save(); report != nil {
 					report(err)
 				}
 			}

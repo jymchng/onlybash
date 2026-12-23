@@ -64,6 +64,7 @@ type Memory struct {
 	firstSeq    map[string]int64
 	streamBytes map[string]int
 	pruned      map[string]bool
+	migrating   bool // events of the state file are not all in the logs yet; guarded by save
 
 	outputs outputEvents
 

@@ -2306,7 +2306,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 	case "permission.saved":
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
-	case "model.reasoning_off", "budget.unpriced", "snapshot.waiting", "snapshot.failed":
+	case "model.reasoning_off", "budget.unpriced", "storage.failed", "snapshot.waiting", "snapshot.failed":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":
 		m.flushNotices()
@@ -3006,7 +3006,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced":
+		case "budget.unpriced", "storage.failed":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {

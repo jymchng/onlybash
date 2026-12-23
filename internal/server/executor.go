@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -476,6 +477,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Workspace:      workdir,
 		StateDir:       ws,
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
+		Unsaved:        s.transcripts,
 		// Read per run so /autocompact applies from the next turn.
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
@@ -568,6 +570,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
 	s.shells.OpenInbox(session.ID, task.ID)
+	if depth == 0 {
+		as := *task // told from the goroutine that saves
+		defer s.disk.watch(session.ID, func(reason, remedy string) {
+			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
+		})()
+	}
 	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
@@ -941,7 +949,7 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 	dir := filepath.Join(root, "sessions", sess.ID)
 	for _, sub := range []string{"workspace", "memory", "artifact"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			return "", err
+			return "", fmt.Errorf("the conversation has no folder: %w", disk.Explain(err))
 		}
 	}
 	return dir, nil
@@ -1072,8 +1080,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	}
 	// Compare with the event log while the transcript still has its calls.
 	e.noteInterrupted(ctx, session, "")
-	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-	if err := tr.Load(); err != nil {
+	tr, err := s.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+	if err != nil {
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)
@@ -1118,8 +1126,8 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err != nil {
 		return nil, err
 	}
-	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-	if err := tr.Load(); err != nil {
+	tr, err := s.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+	if err != nil {
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName)

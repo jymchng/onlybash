@@ -663,8 +663,7 @@ func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[strin
 	out := map[string]any{"session": desc}
 	ws, err := sp.exec.workspace(s)
 	if err == nil {
-		tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-		if lerr := tr.Load(); lerr == nil {
+		if tr, lerr := sp.exec.srv.transcripts.Open(filepath.Join(ws, "memory", "transcript.json")); lerr == nil {
 			entries := tr.Entries()
 			if len(entries) > limit {
 				entries = entries[len(entries)-limit:]

@@ -95,8 +95,8 @@ func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, curren
 				walked = err
 				return false
 			}
-			t := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-			if err := t.Load(); err != nil {
+			t, err := e.srv.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+			if err != nil {
 				walked = err
 				return false
 			}
