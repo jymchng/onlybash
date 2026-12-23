@@ -77,10 +77,12 @@ func TurnSummary(acts []toolAct) string {
 // listingWords start a command that only lists files.
 var listingWords = map[string]bool{"ls": true, "find": true, "tree": true, "fd": true}
 
+var stepRE = regexp.MustCompile(`&&|;|\|\|`)
+
 // isListing reports whether a shell command lists directories: its first
 // real step (after pwd / cd) is ls, find, tree or fd.
 func isListing(cmd string) bool {
-	for _, step := range regexp.MustCompile(`&&|;|\|\|`).Split(cmd, -1) {
+	for _, step := range stepRE.Split(cmd, -1) {
 		fields := strings.Fields(step)
 		if len(fields) == 0 || fields[0] == "pwd" || fields[0] == "cd" {
 			continue
@@ -155,6 +157,7 @@ type agentRow struct {
 	State       core.TaskState
 	Error       string
 	Elapsed     time.Duration
+	rev         int // counts the changes, for the render cache
 }
 
 // agentRowMarker stands in the history for a row drawn at view time.
@@ -255,6 +258,7 @@ func (m *model) applyAgentRowEvent(ev *core.Event) {
 	if r == nil {
 		return
 	}
+	r.rev++
 	if child, _ := ev.Data["child_task_id"].(string); child != "" {
 		r.ChildTaskID = child
 	}

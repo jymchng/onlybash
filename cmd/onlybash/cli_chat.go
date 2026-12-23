@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
 
@@ -168,7 +169,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprint(stderr, goalFlags.notice)
 	if command == "root" && !cf.json && !background {
-		out, ok := stdout.(*os.File)
+		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
 	switch outputFormat {
@@ -472,7 +473,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if session.Workspace != "" {
 				ws = session.Workspace
 			}
-			out, ok := stdout.(*os.File)
+			out, ok := termtext.File(stdout)
 			if cf.json {
 				return usageError(stderr, "attach has no JSON output")
 			}
@@ -759,7 +760,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
-	if f, ok := stdout.(*os.File); ok {
+	if f, ok := termtext.File(stdout); ok {
 		opts.Out = f
 	}
 	if cf.server == "" {
