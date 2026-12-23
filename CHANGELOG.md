@@ -11,6 +11,11 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.151] - 2026-12-23
+
+### Security
+- **OnlyBash asks before it uses an unpacked folder's own settings.** Outside git, a folder's `.onlybash/settings.local.json` may have come with an archive, and it could name a command that ran at the start. OnlyBash now shows what the file sets and asks once whether you trust the folder. In `-p` runs, scripts and the daemon, commands, MCP servers, environment variables, allow rules and the like in it are ignored, with a warning. If you wrote such a file yourself, answer yes at the next start or run `onlybash trust`. An archive that contains a `.git` folder is not asked about.
+
 ## [0.8.150] - 2026-12-23
 
 ### Added

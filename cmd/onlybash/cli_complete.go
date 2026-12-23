@@ -45,6 +45,7 @@ var sessionArgCommands = map[string]bool{"attach": true, "stop": true, "kill": t
 var commandFlags = map[string][]string{
 	"":      {"--continue", "--resume", "--print", "--bg", "--name", "--model", "--provider", "--permission-mode", "--add-dir", "--server", "--token", "--json", "--help", "--version", "--goal-max", "--goal-max-goals", "--skip-clarify", "--output-format", "--require-hooks"},
 	"hooks": {"--json", "--file", "--user", "--hash"},
+	"trust": {"--hash", "--revoke"},
 }
 
 const (
