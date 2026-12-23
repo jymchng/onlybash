@@ -40,6 +40,9 @@ type Server struct {
 	// TaskActive reports whether a task (a subagent's too) still runs in
 	// this process. Optional.
 	TaskActive func(taskID string) bool
+	// ActiveTasks counts the turns that run in this process. Optional.
+	ActiveTasks func() int
+	load        load // load.go
 	// catalog serves GET /v1/models. Optional.
 	catalog func(context.Context) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.

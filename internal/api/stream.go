@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -28,11 +30,25 @@ type sseWriter struct {
 	out io.Writer
 	bw  *bufio.Writer
 	enc *json.Encoder
+	// ended is set once the task's last event is written.
+	ended bool
 }
 
+// sseBuffers are the writers of streams that ended: most are opened for a task
+// that is over and end at once.
+var sseBuffers = sync.Pool{New: func() any { return bufio.NewWriterSize(nil, 16<<10) }}
+
 func newSSEWriter(w io.Writer) *sseWriter {
-	bw := bufio.NewWriterSize(w, 16<<10)
+	bw := sseBuffers.Get().(*bufio.Writer)
+	bw.Reset(w)
 	return &sseWriter{out: w, bw: bw, enc: json.NewEncoder(bw)}
+}
+
+// release gives the buffer to the next stream. The writer is not used again.
+func (s *sseWriter) release() {
+	s.bw.Reset(nil)
+	sseBuffers.Put(s.bw)
+	s.bw = nil
 }
 
 // open announces the reconnect delay once, as the SSE `retry` field
@@ -92,7 +108,7 @@ var ssePingInterval = 15 * time.Second
 // sseWaitInterval bounds one WaitEvents call: the wait returns at least this
 // often so the same goroutine can write keep-alives and notice a terminal
 // task, instead of one goroutine + channel per wait.
-var sseWaitInterval = 500 * time.Millisecond
+var sseWaitInterval = 2 * time.Second
 
 // sseTaskRefreshInterval is how often an idle wait re-reads the task to notice
 // a terminal state that arrived without a matching event.
@@ -142,6 +158,7 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	sw := newSSEWriter(w)
+	defer sw.release()
 	if err := sw.open(); err != nil {
 		return
 	}
@@ -150,6 +167,7 @@ func (s *Server) streamTaskEvents(w http.ResponseWriter, r *http.Request) {
 	lastSeq := s.replayEvents(ctx, sw, flusher, taskID, streamCursor(r))
 
 	if task.State.Terminal() {
+		s.streamEnd(ctx, sw, flusher, task, lastSeq)
 		return
 	}
 
@@ -211,8 +229,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 					return
 				}
 				if current.State.Terminal() {
-					s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
-					flusher.Flush()
+					s.streamEnd(ctx, sw, flusher, current, lastSeq)
 					return
 				}
 				lastCheck = time.Now()
@@ -230,6 +247,7 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 				return
 			}
 			lastSeq = ev.Seq
+			sw.ended = sw.ended || endsTask(ev)
 		}
 		if len(evs) > 0 {
 			_ = sw.flush()
@@ -242,10 +260,35 @@ func (s *Server) streamWithNotifier(ctx context.Context, sw *sseWriter, flusher 
 		}
 		lastCheck = time.Now()
 		if current.State.Terminal() {
-			s.replayEvents(ctx, sw, flusher, taskID, lastSeq)
-			flusher.Flush()
+			s.streamEnd(ctx, sw, flusher, current, lastSeq)
 			return
 		}
+	}
+}
+
+// sseEndGrace is how long a stream waits for the last event of a task that
+// has just ended: the state is saved before the event that tells of it.
+const sseEndGrace = 2 * time.Second
+
+func endsTask(ev *core.Event) bool {
+	return ev.Type == "task.completed" || ev.Type == "task.failed" || ev.Type == "task.cancelled"
+}
+
+// streamEnd writes what is left of a finished task. Without its last event a
+// client takes the end of the stream for a lost connection and comes back.
+func (s *Server) streamEnd(ctx context.Context, sw *sseWriter, flusher http.Flusher, task *core.Task, lastSeq int64) {
+	lastSeq = s.replayEvents(ctx, sw, flusher, task.ID, lastSeq)
+	notifier, ok := s.deps.Store.(store.EventNotifier)
+	if !ok || sw.ended || task.FinishedAt == nil || time.Since(*task.FinishedAt) > sseEndGrace {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, sseEndGrace)
+	defer cancel()
+	for !sw.ended {
+		if _, err := notifier.WaitEvents(ctx, task.ID, lastSeq, 1); err != nil {
+			return
+		}
+		lastSeq = s.replayEvents(ctx, sw, flusher, task.ID, lastSeq)
 	}
 }
 
@@ -285,6 +328,7 @@ func (s *Server) replayEvents(ctx context.Context, sw *sseWriter, flusher http.F
 			return cursor
 		}
 		cursor = ev.Seq
+		sw.ended = sw.ended || endsTask(ev)
 	}
 	if len(events) > 0 {
 		_ = sw.flush()

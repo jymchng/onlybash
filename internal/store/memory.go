@@ -57,10 +57,17 @@ type Memory struct {
 	saved string
 	save  sync.Mutex
 
-	// eventWait is signalled (closed and replaced) whenever an event is
-	// appended or a session/task is purged; WaitEvents waits on it instead
-	// of polling. Guarded by mu.
-	eventWait chan struct{}
+	// waiters are the WaitEvents calls that wait for an event, by task: an
+	// event wakes those of its own task and nobody else. Guarded by waitMu,
+	// which is taken after mu.
+	waitMu  sync.Mutex
+	waiters map[string]*taskWait
+	wakes   int // waiting calls woken so far, for tests
+
+	// appendMu is held while events get their sequence, are written to the
+	// session logs and appear in the indexes, so that mu is not held for the
+	// disk. It is taken before mu.
+	appendMu sync.Mutex
 
 	// logs, when set, keeps events in per-session files (memory_persist.go,
 	// PRD-029): firstSeq is the oldest retained sequence per task,
@@ -143,9 +150,6 @@ func (m *Memory) initLocked() {
 	}
 	if m.sessionsByAgent == nil {
 		m.sessionsByAgent = make(map[string]map[string]bool)
-	}
-	if m.eventWait == nil {
-		m.eventWait = make(chan struct{})
 	}
 	if m.firstSeq == nil {
 		m.firstSeq = make(map[string]int64)
@@ -299,12 +303,12 @@ func (m *Memory) GetAgent(ctx context.Context, id string) (*core.Agent, error) {
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	a, ok := m.agents[id]
+	m.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("agent %s: %w", id, ErrNotFound)
 	}
-	return cloneAgent(a), nil
+	return cloneAgent(a), nil // records are replaced, never changed in place
 }
 
 // UpdateAgent replaces an agent if its stored version equals expectedVersion.
@@ -350,7 +354,6 @@ func (m *Memory) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, 
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	out := make([]*core.Agent, 0, len(m.agents))
 	for _, a := range m.agents {
 		if f.Name != "" && a.Name != f.Name {
@@ -362,15 +365,11 @@ func (m *Memory) ListAgents(ctx context.Context, f AgentFilter) ([]*core.Agent, 
 		if f.ExcludeAuto && a.Labels["auto"] == "true" {
 			continue
 		}
-		out = append(out, cloneAgent(a))
+		out = append(out, a)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
-	})
-	out = out[pageStart(out, f.Page, f.Descending, func(a *core.Agent) (time.Time, string) {
-		return a.CreatedAt, a.ID
-	}):]
-	return limitAgents(out, f.Limit), nil
+	m.mu.RUnlock()
+	out = pageOf(out, f.Page, f.Descending, f.Limit, func(a *core.Agent) (time.Time, string) { return a.CreatedAt, a.ID })
+	return cloneAll(out, cloneAgent), nil
 }
 
 // ReapAgents implements AgentStore: it deletes auto-created agents that no
@@ -460,12 +459,12 @@ func (m *Memory) GetSession(ctx context.Context, id string) (*core.Session, erro
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	s, ok := m.sessions[id]
+	m.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
 	}
-	return cloneSession(s), nil
+	return cloneSession(s), nil // records are replaced, never changed in place
 }
 
 // UpdateSession replaces a session if its stored version equals expectedVersion.
@@ -534,6 +533,8 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	m.appendMu.Lock() // no event of the session is on its way to a log
+	defer m.appendMu.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	sessions := map[string]bool{id: true}
@@ -636,7 +637,6 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 	}
 	now := time.Now().UTC()
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	var candidates []*core.Session
 	if f.AgentID != "" {
 		for id := range m.sessionsByAgent[f.AgentID] {
@@ -650,6 +650,7 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 			candidates = append(candidates, s)
 		}
 	}
+	m.mu.RUnlock()
 	out := make([]*core.Session, 0, len(candidates))
 	for _, s := range candidates {
 		if f.AgentID != "" && s.AgentID != f.AgentID {
@@ -673,15 +674,10 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 		if !pathWithin(s.Workspace, f.ProjectDir) {
 			continue
 		}
-		out = append(out, cloneSession(s))
+		out = append(out, s)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
-	})
-	out = out[pageStart(out, f.Page, f.Descending, func(s *core.Session) (time.Time, string) {
-		return s.CreatedAt, s.ID
-	}):]
-	return limitSessions(out, f.Limit), nil
+	out = pageOf(out, f.Page, f.Descending, f.Limit, func(s *core.Session) (time.Time, string) { return s.CreatedAt, s.ID })
+	return cloneAll(out, cloneSession), nil
 }
 
 // ExpireSessions marks sessions whose lease has elapsed as offline and returns
@@ -744,12 +740,12 @@ func (m *Memory) GetTask(ctx context.Context, id string) (*core.Task, error) {
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	t, ok := m.tasks[id]
+	m.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("task %s: %w", id, ErrNotFound)
 	}
-	return cloneTask(t), nil
+	return cloneTask(t), nil // records are replaced, never changed in place
 }
 
 // CompareAndSwapTask applies t only when the stored task is at expectedState
@@ -811,7 +807,6 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
 	var candidates []*core.Task
 	switch {
 	case f.ParentTaskID != "":
@@ -832,6 +827,7 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 			candidates = append(candidates, t)
 		}
 	}
+	m.mu.RUnlock()
 	out := make([]*core.Task, 0, len(candidates))
 	for _, t := range candidates {
 		if f.AgentID != "" && t.AgentID != f.AgentID {
@@ -858,18 +854,13 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 		if !pathWithin(t.Metadata["project_dir"], f.ProjectDir) {
 			continue
 		}
-		out = append(out, cloneTask(t))
+		out = append(out, t)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return listLess(out[i].CreatedAt, out[i].ID, out[j].CreatedAt, out[j].ID, f.Descending)
-	})
 	if f.LatestPerSession {
-		out = latestPerSession(out, f.Descending)
+		out = latestPerSession(out)
 	}
-	out = out[pageStart(out, f.Page, f.Descending, func(t *core.Task) (time.Time, string) {
-		return t.CreatedAt, t.ID
-	}):]
-	return limitTasks(out, f.Limit), nil
+	out = pageOf(out, f.Page, f.Descending, f.Limit, func(t *core.Task) (time.Time, string) { return t.CreatedAt, t.ID })
+	return cloneAll(out, cloneTask), nil
 }
 
 // listLess orders rows by (created_at, id), ascending or descending.
@@ -886,43 +877,49 @@ func listLess(at time.Time, aid string, bt time.Time, bid string, desc bool) boo
 	return aid < bid
 }
 
-// pageStart is the index of the first row after the page cursor in an
-// already sorted list, or len(in) when the page is exhausted.
-func pageStart[T any](in []T, page *Page, desc bool, key func(T) (time.Time, string)) int {
-	if page == nil {
-		return 0
+// pageOf orders rows and returns the page behind the cursor (nil for the
+// first), up to limit. It reorders and overwrites rows. For a short page of
+// many rows only the page is kept in order, not everything.
+func pageOf[T any](rows []T, page *Page, desc bool, limit int, key func(T) (time.Time, string)) []T {
+	less := func(a, b T) bool {
+		at, aid := key(a)
+		bt, bid := key(b)
+		return listLess(at, aid, bt, bid, desc)
 	}
-	for i, v := range in {
-		at, id := key(v)
-		if desc {
-			if at.Before(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id < page.AfterID) {
-				return i
-			}
+	if page != nil {
+		rows = slices.DeleteFunc(rows, func(v T) bool {
+			at, id := key(v)
+			return !listLess(page.AfterCreatedAt, page.AfterID, at, id, desc)
+		})
+	}
+	if limit <= 0 || limit > len(rows)/8 {
+		sort.Slice(rows, func(i, j int) bool { return less(rows[i], rows[j]) })
+		if limit > 0 && len(rows) > limit {
+			rows = rows[:limit]
+		}
+		return rows
+	}
+	top := make([]T, 0, limit+1)
+	for _, v := range rows {
+		if len(top) == limit && !less(v, top[limit-1]) {
 			continue
 		}
-		if at.After(page.AfterCreatedAt) || (at.Equal(page.AfterCreatedAt) && id > page.AfterID) {
-			return i
-		}
+		at := sort.Search(len(top), func(i int) bool { return less(v, top[i]) })
+		top = slices.Insert(top, at, v)
+		top = top[:min(len(top), limit)]
 	}
-	return len(in)
+	return top
 }
 
-// latestPerSession keeps the newest task (by created_at, id) of each session
-// from a list sorted by (created_at, id) in the given direction.
-func latestPerSession(in []*core.Task, desc bool) []*core.Task {
-	keep := make(map[string]int, len(in))
-	for i, t := range in {
-		if j, ok := keep[t.SessionID]; !ok || (!desc && i > j) {
-			keep[t.SessionID] = i
+// latestPerSession keeps the newest task (by created_at, id) of each session.
+func latestPerSession(in []*core.Task) []*core.Task {
+	newest := make(map[string]*core.Task, len(in))
+	for _, t := range in {
+		if o := newest[t.SessionID]; o == nil || listLess(o.CreatedAt, o.ID, t.CreatedAt, t.ID, false) {
+			newest[t.SessionID] = t
 		}
 	}
-	out := in[:0]
-	for i, t := range in {
-		if keep[t.SessionID] == i {
-			out = append(out, t)
-		}
-	}
-	return out
+	return slices.DeleteFunc(in, func(t *core.Task) bool { return newest[t.SessionID] != t })
 }
 
 // pathWithin reports whether p is dir itself or a folder below it. An empty
@@ -944,8 +941,9 @@ func (m *Memory) AppendEvent(ctx context.Context, e *core.Event) error {
 	return m.AppendEvents(ctx, []*core.Event{e})
 }
 
-// AppendEvents records a batch of events under one lock, assigning per-task
-// sequence numbers in input order and waking event waiters once (PRD-030).
+// AppendEvents records a batch of events, assigning per-task sequence numbers
+// in input order (PRD-030). They are in the session logs before a reader sees
+// them or the call returns.
 func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -958,32 +956,56 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	if len(events) == 0 {
 		return nil
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.initLocked()
-	// Waiters are woken even on error: the events before it are stored.
-	defer m.notifyEventWaitLocked()
-	for _, e := range events {
-		if err := m.appendEventLocked(e); err != nil {
-			return err
+	m.appendMu.Lock()
+	defer m.appendMu.Unlock()
+	stored := make([]*core.Event, len(events))
+	last := make(map[string]int64, 1)
+	var sessions []string
+	bySession := map[string][]*core.Event{}
+	m.mu.RLock()
+	for i, e := range events {
+		cp := cloneEvent(e)
+		if cp.ID == "" {
+			cp.ID = core.NewID(core.PrefixEvent)
+		}
+		seq, ok := last[cp.TaskID]
+		if !ok {
+			seq = m.eventSeq[cp.TaskID]
+		}
+		cp.Seq = max(cp.Seq, seq+1)
+		last[cp.TaskID] = cp.Seq
+		stored[i] = cp
+		if m.logs != nil {
+			sid := m.sessionOfLocked(cp)
+			if bySession[sid] == nil {
+				sessions = append(sessions, sid)
+			}
+			bySession[sid] = append(bySession[sid], cp)
 		}
 	}
-	return nil
+	m.mu.RUnlock()
+	var err error
+	for _, sid := range sessions {
+		if e := m.logs.AppendAll(sid, bySession[sid]); e != nil && err == nil {
+			err = fmt.Errorf("append event to session log: %w", e)
+		}
+	}
+	m.mu.Lock()
+	m.initLocked()
+	for i, cp := range stored {
+		events[i].Seq = cp.Seq
+		m.appendEventLocked(cp)
+	}
+	m.mu.Unlock()
+	for task := range last {
+		m.wakeWaiters(task)
+	}
+	return err
 }
 
-// appendEventLocked stores one event and reports its sequence on e. Hold mu.
-func (m *Memory) appendEventLocked(e *core.Event) error {
-	cp := cloneEvent(e)
-	if cp.ID == "" {
-		cp.ID = core.NewID(core.PrefixEvent)
-	}
-	next := m.eventSeq[cp.TaskID] + 1
-	if cp.Seq > next {
-		next = cp.Seq
-	}
-	cp.Seq = next
-	e.Seq = next
-	m.eventSeq[cp.TaskID] = next
+// appendEventLocked makes a stored event visible. Hold mu.
+func (m *Memory) appendEventLocked(cp *core.Event) {
+	m.eventSeq[cp.TaskID] = cp.Seq
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
 	if drop := m.outputs.add(cp); drop != 0 {
@@ -991,11 +1013,7 @@ func (m *Memory) appendEventLocked(e *core.Event) error {
 	}
 	if m.logs != nil {
 		m.retainLocked(cp)
-		if err := m.logs.Append(m.sessionOfLocked(cp), cp); err != nil {
-			return fmt.Errorf("append event to session log: %w", err)
-		}
 	}
-	return nil
 }
 
 // dropEventLocked forgets a superseded event. It is among the newest, so both
@@ -1088,12 +1106,72 @@ func gapEvent(taskID string, afterSeq, oldest int64) *core.Event {
 	}
 }
 
-// notifyEventWaitLocked wakes every WaitEvents waiter. Hold mu.
-func (m *Memory) notifyEventWaitLocked() {
-	if m.eventWait != nil {
-		close(m.eventWait)
-		m.eventWait = make(chan struct{})
+// taskWait is the WaitEvents calls that wait for one task.
+type taskWait struct {
+	calls int
+	ch    chan struct{} // closed when an event of the task is there
+}
+
+// waiter joins the calls that wait for the task. Hold mu, for reading at
+// least, since the look that found no event.
+func (m *Memory) waiter(taskID string) *taskWait {
+	m.waitMu.Lock()
+	defer m.waitMu.Unlock()
+	w := m.waiters[taskID]
+	if w == nil {
+		if m.waiters == nil {
+			m.waiters = make(map[string]*taskWait)
+		}
+		w = &taskWait{ch: make(chan struct{})}
+		m.waiters[taskID] = w
 	}
+	w.calls++
+	return w
+}
+
+// leave takes a call that gave up out of the waiting ones.
+func (m *Memory) leave(taskID string, w *taskWait) {
+	m.waitMu.Lock()
+	defer m.waitMu.Unlock()
+	if w.calls--; w.calls == 0 && m.waiters[taskID] == w {
+		delete(m.waiters, taskID)
+	}
+}
+
+func (m *Memory) wakeWaiters(taskID string) {
+	m.waitMu.Lock()
+	defer m.waitMu.Unlock()
+	if w := m.waiters[taskID]; w != nil {
+		m.wakes += w.calls
+		close(w.ch)
+		delete(m.waiters, taskID)
+	}
+}
+
+// eventsAfterLocked is what the store holds of a task after afterSeq, up to
+// limit, and the oldest sequence it holds. The slice is a copy, but the
+// events are the stored ones: clone them before they leave the store. Hold mu.
+func (m *Memory) eventsAfterLocked(taskID string, afterSeq int64, limit int) ([]*core.Event, int64) {
+	all := m.eventsByTask[taskID]
+	i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
+	end := len(all)
+	if limit > 0 && end-i > limit {
+		end = i + limit
+	}
+	return slices.Clone(all[i:end]), m.firstSeq[taskID]
+}
+
+// readerPage clones events for a reader and tells it first if its cursor is
+// below the oldest one retained.
+func readerPage(taskID string, events []*core.Event, afterSeq, first int64) []*core.Event {
+	out := make([]*core.Event, 0, len(events)+1)
+	if len(events) > 0 && first > 1 && afterSeq < first {
+		out = append(out, gapEvent(taskID, afterSeq, first))
+	}
+	for _, e := range events {
+		out = append(out, cloneEvent(e))
+	}
+	return out
 }
 
 // WaitEvents implements EventNotifier: it blocks until events after afterSeq
@@ -1101,33 +1179,18 @@ func (m *Memory) notifyEventWaitLocked() {
 func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
 	for {
 		m.mu.RLock()
-		all := m.eventsByTask[taskID]
-		i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
-		if i < len(all) {
-			end := len(all)
-			if limit > 0 && end-i > limit {
-				end = i + limit
-			}
-			out := make([]*core.Event, 0, end-i+1)
-			if first := m.firstSeq[taskID]; first > 1 && afterSeq < first {
-				out = append(out, gapEvent(taskID, afterSeq, first))
-			}
-			for _, e := range all[i:end] {
-				out = append(out, cloneEvent(e))
-			}
+		events, first := m.eventsAfterLocked(taskID, afterSeq, limit)
+		if len(events) > 0 {
 			m.mu.RUnlock()
-			return out, nil
+			return readerPage(taskID, events, afterSeq, first), nil
 		}
-		wait := m.eventWait
+		w := m.waiter(taskID)
 		m.mu.RUnlock()
-		if wait == nil {
-			// No notifier initialised yet; let the caller poll.
-			return nil, ErrNoEventWait
-		}
 		select {
 		case <-ctx.Done():
+			m.leave(taskID, w)
 			return nil, ctx.Err()
-		case <-wait:
+		case <-w.ch:
 		}
 	}
 }
@@ -1138,24 +1201,9 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 		return nil, err
 	}
 	m.mu.RLock()
-	defer m.mu.RUnlock()
-	all := m.eventsByTask[taskID]
-	i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
-	if i == len(all) {
-		return []*core.Event{}, nil
-	}
-	end := len(all)
-	if limit > 0 && end-i > limit {
-		end = i + limit
-	}
-	out := make([]*core.Event, 0, end-i+1)
-	if first := m.firstSeq[taskID]; first > 1 && afterSeq < first {
-		out = append(out, gapEvent(taskID, afterSeq, first))
-	}
-	for _, e := range all[i:end] {
-		out = append(out, cloneEvent(e))
-	}
-	return out, nil
+	events, first := m.eventsAfterLocked(taskID, afterSeq, limit)
+	m.mu.RUnlock()
+	return readerPage(taskID, events, afterSeq, first), nil
 }
 
 // SessionEvents implements SessionEventStore over the per-session logs.
@@ -1449,23 +1497,11 @@ func labelsMatch(have, want map[string]string) bool {
 	return true
 }
 
-func limitAgents(in []*core.Agent, limit int) []*core.Agent {
-	if limit > 0 && len(in) > limit {
-		return in[:limit]
-	}
-	return in
-}
-
-func limitSessions(in []*core.Session, limit int) []*core.Session {
-	if limit > 0 && len(in) > limit {
-		return in[:limit]
-	}
-	return in
-}
-
-func limitTasks(in []*core.Task, limit int) []*core.Task {
-	if limit > 0 && len(in) > limit {
-		return in[:limit]
+// cloneAll replaces each stored record of a list by the caller's own copy. It
+// is the last step of a list, so that a page costs its rows and not the store.
+func cloneAll[T any](in []*T, clone func(*T) *T) []*T {
+	for i, v := range in {
+		in[i] = clone(v)
 	}
 	return in
 }

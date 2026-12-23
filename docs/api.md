@@ -9,6 +9,12 @@ Base path: `/v1`. All bodies are JSON. Errors use:
 When `ONLYBASH_API_TOKEN` is set, every `/v1` request must send
 `Authorization: Bearer <token>`. `GET /healthz` is always unauthenticated.
 
+A server that already answers 2048 requests, holds 4096 event streams open or
+runs 2048 turns refuses the next one at once, before any effect, with
+`503 {"error":{"code":"overloaded","retry_after_ms":1000}}` and `Retry-After`.
+The same request can be sent again; the `onlybash` client does so for up to
+30 s. `/healthz` and `/v1/runtime/…` are always answered.
+
 ## List queries
 
 The list routes share one query grammar. Unknown parameters are ignored
@@ -1076,7 +1082,9 @@ heard of again. The count is per server process: several servers on one
 PostgreSQL store do not know each other's terminals.
 
 Notices are hints: clients still fetch the task/session/subagent state they
-need. Slow consumers may miss a notice and should keep a slow
+need. The first goes out at once; those that follow within 50 ms arrive
+together, and of several that differ only in `seq` and `at` only the newest is
+sent. Slow consumers may miss a notice and should keep a slow
 reconciliation poll. Servers without this endpoint return `404`; older
 clients keep polling.
 

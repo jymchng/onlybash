@@ -9,7 +9,9 @@ package api
 // need (GET /v1/tasks/{id}, /subagents, ...).
 
 import (
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -34,13 +36,30 @@ type Notification struct {
 // notificationHub fans change notifications out to stream subscribers.
 type notificationHub struct {
 	mu      sync.Mutex
-	subs    map[chan Notification]struct{}
+	subs    map[chan *noteBatch]struct{}
 	viewers map[*viewer]struct{} // viewers.go
 	end     chan struct{}        // closed when the server stops
+	// pending gathers what follows shortly after the last delivery. Guarded
+	// by mu, as is gathering, which says that a delivery is planned.
+	pending   *noteBatch
+	gathering bool
+}
+
+// noteGather is how long notifications gather after one was delivered. A run
+// changes its task at every event; without this each of them would wake every
+// subscriber, whose client looks at most every 100 ms.
+const noteGather = 50 * time.Millisecond
+
+// noteBatch is notifications delivered together. The subscribers share it, and
+// the frames, which are encoded once.
+type noteBatch struct {
+	notes  []Notification
+	encode sync.Once
+	frames [][]byte
 }
 
 func newNotificationHub() *notificationHub {
-	return &notificationHub{subs: map[chan Notification]struct{}{}, viewers: map[*viewer]struct{}{}, end: make(chan struct{})}
+	return &notificationHub{subs: map[chan *noteBatch]struct{}{}, viewers: map[*viewer]struct{}{}, end: make(chan struct{})}
 }
 
 // EndNotificationStreams ends every notification stream, open or still to
@@ -52,15 +71,15 @@ func (s *Server) EndNotificationStreams() {
 	}
 }
 
-func (h *notificationHub) subscribe() chan Notification {
-	ch := make(chan Notification, 32)
+func (h *notificationHub) subscribe() chan *noteBatch {
+	ch := make(chan *noteBatch, 32)
 	h.mu.Lock()
 	h.subs[ch] = struct{}{}
 	h.mu.Unlock()
 	return ch
 }
 
-func (h *notificationHub) unsubscribe(ch chan Notification) {
+func (h *notificationHub) unsubscribe(ch chan *noteBatch) {
 	h.mu.Lock()
 	delete(h.subs, ch)
 	h.mu.Unlock()
@@ -68,19 +87,74 @@ func (h *notificationHub) unsubscribe(ch chan Notification) {
 
 // publish delivers n to every subscriber without blocking: a slow subscriber
 // drops notifications and catches up with its next fetch or reconciliation
-// poll.
+// poll. The first goes out at once; those that follow within noteGather go
+// together, and of several that differ only in their sequence the newest.
 func (h *notificationHub) publish(n Notification) {
 	if n.At == "" {
 		n.At = time.Now().UTC().Format(time.RFC3339Nano)
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if len(h.subs) == 0 {
+		return
+	}
+	if !h.gathering {
+		h.gathering = true
+		h.deliverLocked(&noteBatch{notes: []Notification{n}})
+		time.AfterFunc(noteGather, h.gathered)
+		return
+	}
+	if h.pending == nil {
+		h.pending = &noteBatch{}
+	}
+	h.pending.add(n)
+}
+
+// gathered delivers what came since the last delivery and goes on gathering
+// until nothing comes.
+func (h *notificationHub) gathered() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pending == nil {
+		h.gathering = false
+		return
+	}
+	h.deliverLocked(h.pending)
+	h.pending = nil
+	time.AfterFunc(noteGather, h.gathered)
+}
+
+func (h *notificationHub) deliverLocked(b *noteBatch) {
 	for ch := range h.subs {
 		select {
-		case ch <- n:
+		case ch <- b:
 		default:
 		}
 	}
+}
+
+func (b *noteBatch) add(n Notification) {
+	same := n
+	for i := len(b.notes) - 1; i >= 0 && len(b.notes)-i <= 64; i-- {
+		same.Seq, same.At = b.notes[i].Seq, b.notes[i].At
+		if b.notes[i] == same {
+			b.notes = slices.Delete(b.notes, i, i+1)
+			break
+		}
+	}
+	b.notes = append(b.notes, n)
+}
+
+// frame is the i-th notification as a data frame.
+func (b *noteBatch) frame(i int) []byte {
+	b.encode.Do(func() {
+		b.frames = make([][]byte, len(b.notes))
+		for i, n := range b.notes {
+			body, _ := json.Marshal(n) // strings and numbers: it cannot fail
+			b.frames[i] = append(append(slices.Clone(sseData), body...), sseEnd...)
+		}
+	})
+	return b.frames[i]
 }
 
 // PublishNotification sends a change notification to stream subscribers.
@@ -127,6 +201,7 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 		defer s.notes.removeViewer(v)
 	}
 	sw := newSSEWriter(w)
+	defer sw.release()
 	ping := time.NewTicker(ssePingInterval)
 	defer ping.Stop()
 	for {
@@ -147,18 +222,19 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 				_ = sw.flush()
 				flusher.Flush()
 			}
-		case n := <-ch:
-			if len(sessionSet) > 0 && !sessionSet[n.SessionID] {
-				continue
+		case b := <-ch:
+			some := false
+			for i, n := range b.notes {
+				if len(sessionSet) > 0 && !sessionSet[n.SessionID] || agentFilter != "" && n.AgentID != agentFilter {
+					continue
+				}
+				some = true
+				_, _ = sw.bw.Write(b.frame(i))
 			}
-			if agentFilter != "" && n.AgentID != agentFilter {
-				continue
+			if some {
+				_ = sw.flush()
+				flusher.Flush()
 			}
-			if err := sw.data(n); err != nil {
-				continue
-			}
-			_ = sw.flush()
-			flusher.Flush()
 		}
 	}
 }

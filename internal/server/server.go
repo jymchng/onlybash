@@ -218,6 +218,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.TaskActive = exec.active
+	apiSrv.ActiveTasks = exec.Active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
