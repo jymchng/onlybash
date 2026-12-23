@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-266/w/proj
+
+❯ run: ./ls
+
+● Bash(./ls)
+  ⎿  I am the script, not ls
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  am the script, not ls\n","timed_out":false}
+
+✻ Brewed for 0s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+
