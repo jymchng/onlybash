@@ -1,0 +1,30 @@
+
+[38;5;205m● [39mBash[38;5;241m(git config core.fsmonitor "./x --get" && git status)[39m
+  [38;5;241m⎿ [39m [38;5;241mOn branch master[39m
+
+     [38;5;241mNo commits yet[39m
+
+     [38;5;241mChanges to be committed:[39m
+     [38;5;241m  (use "git rm --cached <file>..." to unstage)[39m
+     [38;5;241m    new file:   main.go[39m
+
+     [38;5;241mUntracked files:[39m
+     [38;5;241m  (use "git add <file>..." to include in what will be committed)[39m
+     [38;5;241m    MADE[39m
+     [38;5;241m    big[39m
+     [38;5;241m    go.mod[39m
+     [38;5;203mwarning: Empty last update token.[39m
+     [38;5;241m… +1 lines[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":95,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"warning: Empty last
+  update token.\n","stdout":"On branch master\n\nNo commits yet\n\nChanges to be committed:\n (use
+  \"git
+
+[38;5;241m✻ Simmering for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [96m⏸ plan mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

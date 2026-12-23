@@ -1,0 +1,30 @@
+  something). Finish researching, then present your plan with exit_plan_mode.","ok":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: sed '1e ./x' main.go
+
+● Bash(sed '1e ./x' main.go)
+  ⎿  Error: Plan mode is on: only read-only commands run (this one may change something). Finish res
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Plan mode is on: only read-only commands run (this one may change
+  something). Finish researching, then present your plan with exit_plan_mode.","ok":false}
+
+✻ Marinating for 0s · 240 tokens
+
+❯ run: git config core.fsmonitor "./x --get" && git status
+
+● Bash(git config core.fsmonitor "./x --get" && git status)
+  ⎿  Error: Plan mode is on: only read-only commands run (this one may change something). Finish res
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Plan mode is on: only read-only commands run (this one may change
+  something). Finish researching, then present your plan with exit_plan_mode.","ok":false}
+
+✻ Simmering for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

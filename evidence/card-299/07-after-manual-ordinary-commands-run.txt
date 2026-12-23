@@ -1,0 +1,30 @@
+❯ run: go vet -vettool=./x ./...
+
+● Bash(go vet -vettool=./x ./...)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 3s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Pondered for 3s · 120 tokens
+
+❯ run: ls && rg package main.go | head -1
+
+● Bash(ls && rg package main.go | head -1)
+  ⎿  big
+     go.mod
+     main.go
+     x
+     package main
+Thought for 0s, listed 1 directory
+
+● The command said:
+  {"duration_ms":91,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"big\ngo.m
+  main\n","timed_out":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

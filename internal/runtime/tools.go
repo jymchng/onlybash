@@ -488,7 +488,7 @@ func networkAllowed(cfg *Config) bool {
 // policy: destructive commands, writes to absolute paths outside the
 // workspace, or network use when network is disabled.
 func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
-	if commandDangerous(cmd) || writesOutside(cmd, workspace) {
+	if commandDangerous(cmd, workspace) || writesOutside(cmd, workspace) {
 		return true
 	}
 	if !networkAllowed {
@@ -504,14 +504,14 @@ func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
 
 // commandDangerous is the part of commandSensitive no sandbox stands in for:
 // destructive commands, and changes to what is the person's to change.
-func commandDangerous(cmd string) bool {
+func commandDangerous(cmd, root string) bool {
 	lower := strings.ToLower(cmd)
 	for _, p := range destructivePatterns {
 		if strings.Contains(lower, p) {
 			return true
 		}
 	}
-	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd)
+	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
 }
 
 // shellAbs reports whether p, as written in a command, is absolute, and gives
