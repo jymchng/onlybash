@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
@@ -382,6 +383,14 @@ func newModel(o Options) model {
 	if isTTY(o.Out) {
 		n := newNotifier(o.NotifChannel, os.Getenv)
 		m.notify = &n
+	}
+	// A resumed conversation is drawn below, before the first window size
+	// message: at the default width its lines would break elsewhere than
+	// those of earlier messages loaded later.
+	if f, ok := termtext.File(o.Out); ok && f != nil {
+		if w, _, err := term.GetSize(f.Fd()); err == nil && w > 0 {
+			m.width = w
+		}
 	}
 	// Animation state: seed the verb and tip so the working view is complete
 	// from the first frame.

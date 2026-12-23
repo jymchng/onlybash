@@ -420,6 +420,17 @@ func (r *Shells) startWatched(sessionID, taskID, callID, description string, ex 
 	return sh
 }
 
+// forget drops a finished shell a turn waited on: the turn has its result,
+// and the log (up to shellLogLimit) would only fill the server's memory. A
+// shell moved to the background stays, for shell_output.
+func (r *Shells) forget(sh *shell) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if sh.info.EndedAt != nil && !sh.info.Background {
+		delete(r.shells, sh.info.ID)
+	}
+}
+
 // prune drops finished shells older than keep. r.mu is held.
 func (r *Shells) prune() {
 	cut := time.Now().Add(-r.keep)
@@ -508,14 +519,14 @@ func (r *Shells) Kill(id string) (ShellInfo, bool) {
 		sh.stopped = true
 	}
 	r.mu.Unlock()
-	if !running {
-		info, _ := r.Get(id)
-		return info, false
+	if running {
+		sh.cancel()
+		<-sh.done
 	}
-	sh.cancel()
-	<-sh.done
-	info, _ := r.Get(id)
-	return info, true
+	// Not by id: the turn that waited on it may have dropped it already.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.snapshot(sh, true), running
 }
 
 // Background moves the shells a task's turn is waiting on to the background

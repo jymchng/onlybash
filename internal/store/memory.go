@@ -66,6 +66,10 @@ type Memory struct {
 	firstSeq    map[string]int64
 	streamBytes map[string]int
 	pruned      map[string]bool
+	// unloaded are the finished tasks whose events are in these session logs
+	// only (event_unload.go); unlogged are tasks with an event no log took.
+	unloaded map[string][]string
+	unlogged map[string]bool
 
 	outputs outputEvents
 
@@ -150,6 +154,12 @@ func (m *Memory) initLocked() {
 	}
 	if m.pruned == nil {
 		m.pruned = make(map[string]bool)
+	}
+	if m.unloaded == nil {
+		m.unloaded = make(map[string][]string)
+	}
+	if m.unlogged == nil {
+		m.unlogged = make(map[string]bool)
 	}
 }
 
@@ -573,6 +583,8 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		delete(m.eventsByTask, tid)
 		delete(m.tasks, tid)
 		delete(m.eventSeq, tid)
+		delete(m.unloaded, tid)
+		delete(m.unlogged, tid)
 	}
 	kept := m.events[:0]
 	for _, e := range m.events {
@@ -982,7 +994,12 @@ func (m *Memory) appendEventLocked(e *core.Event) error {
 	}
 	if m.logs != nil {
 		m.retainLocked(cp)
-		if err := m.logs.Append(m.sessionOfLocked(cp), cp); err != nil {
+		log := m.sessionOfLocked(cp)
+		if at, ok := m.unloaded[cp.TaskID]; ok && !slices.Contains(at, log) {
+			m.unloaded[cp.TaskID] = append(at, log)
+		}
+		if err := m.logs.Append(log, cp); err != nil {
+			m.unlogged[cp.TaskID] = true
 			return fmt.Errorf("append event to session log: %w", err)
 		}
 	}
@@ -1092,6 +1109,22 @@ func (m *Memory) notifyEventWaitLocked() {
 func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
 	for {
 		m.mu.RLock()
+		if logs, ok := m.unloaded[taskID]; ok {
+			wait, more := m.eventWait, m.eventSeq[taskID] > afterSeq
+			m.mu.RUnlock()
+			if more {
+				after, first, err := m.loggedEvents(taskID, logs, afterSeq)
+				if err != nil || len(after) > 0 {
+					return pageEvents(taskID, after, afterSeq, first, limit), err
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-wait:
+			}
+			continue
+		}
 		all := m.eventsByTask[taskID]
 		i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
 		if i < len(all) {
@@ -1129,6 +1162,18 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 		return nil, err
 	}
 	m.mu.RLock()
+	if logs, ok := m.unloaded[taskID]; ok {
+		more := m.eventSeq[taskID] > afterSeq
+		m.mu.RUnlock()
+		if !more {
+			return []*core.Event{}, nil
+		}
+		after, first, err := m.loggedEvents(taskID, logs, afterSeq)
+		if err != nil {
+			return nil, fmt.Errorf("list events of %s: %w", taskID, err)
+		}
+		return pageEvents(taskID, after, afterSeq, first, limit), nil
+	}
 	defer m.mu.RUnlock()
 	all := m.eventsByTask[taskID]
 	i := sort.Search(len(all), func(i int) bool { return all[i].Seq > afterSeq })
