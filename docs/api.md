@@ -720,8 +720,9 @@ the output limit; the call did not run". Whole calls in the same reply run.
 `tool.output` (`tool_call_id`, `shell_id`, `tail`, `total_bytes`) carries
 the newest lines of a running foreground `bash` call: at most 8 lines of 240
 runes from the last 2 KiB of output, escape sequences removed and `\r`
-progress lines collapsed, sent at most every 250 ms and only when there is
-new output. Clients draw it under the running row; the result is unchanged.
+progress lines collapsed, sent at most every 250 ms and once more when the
+command ends if there is output not sent yet, before its `tool.end`. A command
+without new visible output sends none. Clients draw it under the running row; the result is unchanged.
 
 Tool calls of one turn that only read and need no approval — `read`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the

@@ -69,7 +69,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&printResult, "print", false, "print the response and exit")
 		fs.StringVar(&outputFormat, "output-format", "text", "with --print: text, json (one result object) or stream-json (one JSON event per line; needs --verbose)")
 		fs.StringVar(&inputFormat, "input-format", "text", "with --print: text, or stream-json (one user message per stdin line; needs --output-format=stream-json)")
-		fs.BoolVar(&verbose, "verbose", false, "with --print --output-format=stream-json: emit every event")
+		fs.BoolVar(&verbose, "verbose", false, "with --print: show running commands' new output lines on stderr (text), or emit every event (stream-json)")
 		fs.StringVar(&systemPrompt, "system-prompt", "", "replace OnlyBash's system prompt for this conversation")
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
@@ -674,6 +674,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
 		OutputFormat:         outputFormat,
+		Verbose:              verbose,
 		InputFormat:          inputFormat,
 		SystemPrompt:         systemPrompt,
 		AppendSystemPrompt:   appendSystemPrompt,
@@ -721,6 +722,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
 		Out:         stdout,
+		Err:         stderr,
 	}
 	// The TUI draws to the terminal directly; stdout is the logical sink for
 	// the plain fallback.
