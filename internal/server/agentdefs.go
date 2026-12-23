@@ -100,6 +100,7 @@ func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.Agen
 // record. Every part of it only takes something away.
 type childDefinition struct {
 	name       string
+	path       string // the file
 	tools      string // a line for agent_tools; "" adds none
 	disallowed []string
 	ceiling    core.PermissionMode // "" adds none
@@ -112,7 +113,7 @@ type childDefinition struct {
 // restrictions.
 func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parentModel string) (*childDefinition, error) {
 	def := &childDefinition{
-		name: file.Name, disallowed: file.DisallowedTools, effort: file.Effort,
+		name: file.Name, path: file.Path, disallowed: file.DisallowedTools, effort: file.Effort,
 		isolation: file.Isolation, warnings: slices.Clone(file.Warnings),
 	}
 	tools, readOnly, warnings, err := agentTools(file, d.exec.engineOpts.FileTools)
@@ -158,6 +159,9 @@ func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionC
 		addLine(runtime.AgentToolsKey, c.tools)
 	}
 	for _, r := range c.disallowed {
+		if !slices.Contains(strings.Split(meta["disallowed_tools"], "\n"), r) && !strings.ContainsAny(c.path, "\t\n") {
+			addLine(disallowedFromKey, c.path+"\t"+r)
+		}
 		addLine("disallowed_tools", r)
 	}
 	if c.ceiling != "" {
@@ -198,7 +202,7 @@ func agentTools(def *agentdefs.Definition, fileTools bool) (tools []string, read
 	if !fileTools && !readOnlyDefinition(def) {
 		var edits []string
 		for _, r := range def.DisallowedTools {
-			if name, _, _ := strings.Cut(r, "("); name == "edit" || name == "write" || name == "read" {
+			if r == "edit" || r == "write" || r == "read" { // one with a path does, where a command names the file
 				edits = append(edits, r)
 			}
 		}

@@ -18,10 +18,11 @@ The list routes share one query grammar. Unknown parameters are ignored
 - `limit` is a non-negative integer, at most 1000 (0 or absent = all). A
   larger value is refused rather than silently truncated.
 - `after_seq` and `wait` are non-negative integers.
-- `alive`, `slim`, `count`, `roots`, `latest_per_session`, `auto` and
-  `on_host` are `true` or `false` only.
+- `alive`, `named`, `slim`, `count`, `roots`, `resumable`, `exact_dir`,
+  `latest_per_session`, `auto` and `on_host` are `true` or `false` only.
 - `order` is `asc` (the default) or `desc`.
-- `project_dir` matches the folder itself or anything below it.
+- `project_dir` matches the folder itself or anything below it; for tasks,
+  `exact_dir=true` keeps the folder itself only.
 - `label=k=v` may be repeated; a later value for the same key wins.
 
 Lists are ordered by `(created_at, id)`, ascending unless `order=desc`.
@@ -200,10 +201,10 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/sessions` | Start a session (registers an endpoint). |
-| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases. |
+| `GET` | `/v1/sessions` | List sessions (`?agent_id=&machine_id=&status=&alive=&project_dir=&spawned_by=&named=&slim=&count=&limit=&after=&order=`). `slim=true` omits endpoint, capabilities and resources; `count=true` returns `{"count":N}`; `project_dir` keeps sessions whose workspace is that folder or below it; `spawned_by=<session_id>` keeps sessions that session started with `spawn_session`; `alive=true` keeps unexpired leases; `named=true` keeps sessions that have a title. |
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
-| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
+| `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
@@ -235,7 +236,7 @@ settings, onlybash restart)`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `POST` | `/v1/agents/{agent_id}/tasks` | Submit a task; returns `202` with `task_id`. |
-| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&roots=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `roots=true` keeps top-level tasks only; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
+| `GET` | `/v1/tasks` | List tasks (`?agent_id=&session_id=&state=&parent_task_id=&project_dir=&exact_dir=&roots=&resumable=&latest_per_session=&slim=&limit=&after=&order=`). `project_dir` keeps tasks whose metadata `project_dir` is that folder or below; `exact_dir=true` leaves out the folders below; `roots=true` keeps top-level tasks only; `resumable=true` keeps what `onlybash --resume` lists: top-level tasks that belong to a session and were not run with `no_session_persistence`; `latest_per_session=true` keeps the newest task of each session after the other filters; `parent_task_id` narrows to a task's subagents; `slim=true` omits result, execution, artifact_refs and idempotency_key. |
 | `GET` | `/v1/tasks/{task_id}` | Task state and metadata. |
 | `GET` | `/v1/tasks/{task_id}/events` | Event log (`?after_seq=&limit=`). |
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
@@ -569,7 +570,7 @@ The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
 `ask` rule prompts (except in bypass), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
-through). `Read(…)` and `Edit(…)` rules name file tools the model is no longer offered (it works on files with `bash`); `Bash(…)` rules are the ones that bite.
+through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
@@ -725,7 +726,7 @@ runes from the last 2 KiB of output, escape sequences removed and `\r`
 progress lines collapsed, sent at most every 250 ms and only when there is
 new output. Clients draw it under the running row; the result is unchanged.
 
-Tool calls of one turn that only read and need no approval — `read`,
+Tool calls of one turn that only read and need no approval — `view_image`,
 `web_fetch`, `web_search`, read-only `bash` commands (the same classifier the
 permission modes use), `session_status` reads and non-blocking
 `shell_output` — run side by side when two or more are next to each other,
@@ -740,7 +741,12 @@ A `bash` result over the tool output cap keeps its beginning (40 %) and end
 them. When the command's output outgrew the result, the complete output
 (stdout and stderr interleaved, up to `ONLYBASH_TOOL_OUTPUT_SPILL_MAX`) is kept
 in `tool-output/<shell id>.log` in the session's state folder and the result
-names it in `output_path`; the `read` tool may open that folder, read-only.
+names it in `output_path`; the `view_image` tool may open that folder, read-only.
+
+The `view_image` tool shows the model a picture. Its transcript entry has
+`images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
+`images/<sha256>` in the session's state folder, never in the transcript or in
+events.
 
 `tool.start` carries `tool_call_id`, `tool`, `arguments` and `command` (the
 call's command, path or agent id, bounded at 400 characters; clients clip it
@@ -839,7 +845,7 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,

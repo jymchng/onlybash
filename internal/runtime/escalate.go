@@ -152,9 +152,9 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 	ruled := bash == ruleAsk || own == ruleAsk || hookedRule(ctx, ruleNone) == ruleAsk
 	switch {
 	case bash == ruleDeny:
-		return no("rule", "the rule %q in the settings denies it.", bashRule)
+		return no("rule", "the rule %q in %s denies it.", bashRule, cfg.Rules.source(bashRule))
 	case own == ruleDeny:
-		return no("rule", "the rule %q in the settings denies it.", ownRule)
+		return no("rule", "the rule %q in %s denies it.", ownRule, cfg.Rules.source(ownRule))
 	case !cfg.Sandbox.AllowUnsandboxed:
 		return no("policy", "the settings (sandbox.allowUnsandboxed) do not allow it.")
 	case mode == core.PermPlan:

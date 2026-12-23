@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ type Memory struct {
 	tasksBySession  map[string]map[string]bool
 	tasksByParent   map[string]map[string]bool
 	taskByKey       map[string]string
+	tasksOfAgent    map[string]int // how many tasks name the agent
 	sessionsByAgent map[string]map[string]bool
 	eventSeq        map[string]int64
 	artifacts       map[string]*core.Artifact
@@ -124,6 +126,9 @@ func (m *Memory) initLocked() {
 	if m.tasksByParent == nil {
 		m.tasksByParent = make(map[string]map[string]bool)
 	}
+	if m.tasksOfAgent == nil {
+		m.tasksOfAgent = make(map[string]int)
+	}
 	if m.taskByKey == nil {
 		m.taskByKey = make(map[string]string)
 	}
@@ -183,6 +188,9 @@ func (m *Memory) indexTaskLocked(t *core.Task) {
 		}
 		set[t.ID] = true
 	}
+	if t.AgentID != "" {
+		m.tasksOfAgent[t.AgentID]++
+	}
 	if t.IdempotencyKey != "" {
 		if old, ok := m.taskByKey[t.IdempotencyKey]; !ok || old == t.ID {
 			m.taskByKey[t.IdempotencyKey] = t.ID
@@ -199,6 +207,11 @@ func (m *Memory) unindexTaskLocked(t *core.Task) {
 	}
 	if t.ParentTaskID != "" {
 		delete(m.tasksByParent[t.ParentTaskID], t.ID)
+	}
+	if t.AgentID != "" {
+		if m.tasksOfAgent[t.AgentID]--; m.tasksOfAgent[t.AgentID] <= 0 {
+			delete(m.tasksOfAgent, t.AgentID)
+		}
 	}
 	if t.IdempotencyKey != "" && m.taskByKey[t.IdempotencyKey] == t.ID {
 		delete(m.taskByKey, t.IdempotencyKey)
@@ -228,6 +241,7 @@ func (m *Memory) rebuildIndexesLocked() {
 	m.tasksBySession = make(map[string]map[string]bool)
 	m.tasksByParent = make(map[string]map[string]bool)
 	m.taskByKey = make(map[string]string)
+	m.tasksOfAgent = make(map[string]int)
 	for _, t := range m.tasks {
 		m.indexTaskLocked(t)
 	}
@@ -376,6 +390,20 @@ func (m *Memory) ReapAgents(ctx context.Context, opts AgentReapOptions) ([]strin
 	return m.reapAgentsLocked(opts), nil
 }
 
+// agentInUseLocked reports whether a session or a task names the agent. An
+// approval names an agent only through its task or session. Hold mu.
+func (m *Memory) agentInUseLocked(id string) bool {
+	if m.tasksOfAgent[id] > 0 {
+		return true
+	}
+	for sid := range m.sessionsByAgent[id] {
+		if s := m.sessions[sid]; s != nil && s.AgentID == id {
+			return true // the index may keep a session that changed agent
+		}
+	}
+	return false
+}
+
 // reapAgentsLocked deletes (or, with DryRun, reports) unreferenced auto
 // agents. Hold mu: the reference check and the delete are one critical
 // section, so a concurrently created session cannot be orphaned.
@@ -386,25 +414,6 @@ func (m *Memory) reapAgentsLocked(opts AgentReapOptions) []string {
 	createdBy := make(map[string]bool, len(opts.CreatedBy))
 	for _, id := range opts.CreatedBy {
 		createdBy[id] = true
-	}
-	referenced := make(map[string]bool, len(m.sessions)+len(m.tasks))
-	for _, s := range m.sessions {
-		if s.AgentID != "" {
-			referenced[s.AgentID] = true
-		}
-	}
-	for _, t := range m.tasks {
-		if t.AgentID != "" {
-			referenced[t.AgentID] = true
-		}
-	}
-	for _, a := range m.approvals {
-		if t := m.tasks[a.TaskID]; t != nil && t.AgentID != "" {
-			referenced[t.AgentID] = true
-		}
-		if s := m.sessions[a.SessionID]; s != nil && s.AgentID != "" {
-			referenced[s.AgentID] = true
-		}
 	}
 	var out []string
 	for id, a := range m.agents {
@@ -417,7 +426,7 @@ func (m *Memory) reapAgentsLocked(opts AgentReapOptions) []string {
 		if !opts.Before.IsZero() && !a.CreatedAt.Before(opts.Before) {
 			continue
 		}
-		if referenced[id] {
+		if m.agentInUseLocked(id) {
 			continue
 		}
 		out = append(out, id)
@@ -540,15 +549,21 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	defer m.mu.Unlock()
 	sessions := map[string]bool{id: true}
 	tasks := map[string]bool{}
-	for grew := true; grew; {
-		grew = false
-		for tid, t := range m.tasks {
-			if !tasks[tid] && (sessions[t.SessionID] || (t.ParentTaskID != "" && tasks[t.ParentTaskID])) {
-				tasks[tid] = true
-				if t.SessionID != "" {
-					sessions[t.SessionID] = true
-				}
-				grew = true
+	// Follow the indexes from the session to its tasks, their subagents'
+	// tasks and those subagents' sessions.
+	for todo := []map[string]bool{m.tasksBySession[id]}; len(todo) > 0; {
+		found := todo[0]
+		todo = todo[1:]
+		for tid := range found {
+			t := m.tasks[tid]
+			if t == nil || tasks[tid] {
+				continue
+			}
+			tasks[tid] = true
+			todo = append(todo, m.tasksByParent[tid])
+			if t.SessionID != "" && !sessions[t.SessionID] {
+				sessions[t.SessionID] = true
+				todo = append(todo, m.tasksBySession[t.SessionID])
 			}
 		}
 	}
@@ -556,14 +571,26 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	if !found && len(tasks) == 0 {
 		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
 	}
+	var encoded []encKey // the cached JSON of what goes
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
-		if _, ok := m.sessions[sid]; ok || sid == id {
+		s, ok := m.sessions[sid]
+		if ok || sid == id {
 			removed = append(removed, sid)
 		}
+		if ok {
+			delete(m.sessionsByAgent[s.AgentID], sid)
+			encoded = append(encoded, encKey{'s', sid, s.Version})
+		}
 		delete(m.sessions, sid)
+		delete(m.tasksBySession, sid)
 	}
 	for tid := range tasks {
+		t := m.tasks[tid]
+		m.unindexTaskLocked(t)
+		encoded = append(encoded, encKey{'t', tid, t.Version})
+		delete(m.tasksByParent, tid)
+		delete(m.eventsByTask, tid)
 		delete(m.tasks, tid)
 		delete(m.eventSeq, tid)
 	}
@@ -571,12 +598,18 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	for _, e := range m.events {
 		if !tasks[e.TaskID] && !(e.TaskID == "" && sessions[e.SessionID]) {
 			kept = append(kept, e)
+			continue
 		}
+		encoded = append(encoded, encKey{'e', e.ID, e.Seq})
+		delete(m.pruned, e.ID)
 	}
 	for i := len(kept); i < len(m.events); i++ {
 		m.events[i] = nil
 	}
 	m.events = kept
+	if loose := m.eventsByTask[""]; len(loose) > 0 {
+		m.eventsByTask[""] = slices.DeleteFunc(loose, func(e *core.Event) bool { return sessions[e.SessionID] })
+	}
 	for aid, a := range m.artifacts {
 		if tasks[a.TaskID] {
 			delete(m.artifacts, aid)
@@ -597,9 +630,10 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			delete(m.workflowRuns, rid)
 		}
 	}
-	m.rebuildIndexesLocked()
 	m.encodeMu.Lock()
-	m.encodeCache = make(map[encKey]json.RawMessage)
+	for _, key := range encoded {
+		delete(m.encodeCache, key)
+	}
 	m.encodeMu.Unlock()
 	if m.logs != nil {
 		for sid := range sessions {
@@ -652,6 +686,9 @@ func (m *Memory) ListSessions(ctx context.Context, f SessionFilter) ([]*core.Ses
 			continue
 		}
 		if f.AliveOnly && !s.IsAlive(now) {
+			continue
+		}
+		if f.Named && s.Title == "" {
 			continue
 		}
 		if !pathWithin(s.Workspace, f.ProjectDir) {
@@ -831,6 +868,12 @@ func (m *Memory) ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, err
 			continue
 		}
 		if f.Roots && t.ParentTaskID != "" {
+			continue
+		}
+		if f.Resumable && (t.ParentTaskID != "" || t.SessionID == "" || t.Metadata["no_session_persistence"] == "true") {
+			continue
+		}
+		if f.ExactDir && f.ProjectDir != "" && t.Metadata["project_dir"] != f.ProjectDir {
 			continue
 		}
 		if !pathWithin(t.Metadata["project_dir"], f.ProjectDir) {

@@ -136,7 +136,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if len(older) == 0 || (len(older) == 1 && strings.HasPrefix(older[0].Content, continuationPreamble) && opts.Instructions == "") {
 		return nil, ErrNothingToCompact
 	}
-	sizeBefore := tr.Size()
+	sizeBefore := tr.Size() + imageBytes(entries)
 	res := &CompactResult{Trigger: opts.Trigger, Entries: len(entries), TokensBefore: EstimateTokens(sizeBefore), KeptEntries: len(kept)}
 	defer func() {
 		if err != nil && res.Tokens > 0 {
@@ -175,7 +175,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 		content += continueDirective
 	}
 	compacted := append([]TranscriptEntry{{Role: model.RoleUser, Content: content, Timestamp: time.Now().UTC()}}, kept...)
-	if encodedSize(compacted) >= sizeBefore {
+	if encodedSize(compacted)+imageBytes(compacted) >= sizeBefore {
 		return nil, fmt.Errorf("compact: %w", ErrNotSmaller)
 	}
 	if err := tr.Replace(compacted); err != nil {
@@ -185,7 +185,7 @@ func CompactWith(ctx context.Context, complete CompleteFunc, modelName string, t
 	if p := turnNotesPath(tr); p != "" {
 		_ = os.Remove(p)
 	}
-	res.TokensAfter = EstimateTokens(tr.Size())
+	res.TokensAfter = EstimateTokens(tr.Size() + tr.ImageBytes())
 	return res, nil
 }
 

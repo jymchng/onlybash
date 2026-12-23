@@ -71,6 +71,8 @@ type toolResult struct {
 	// stop ends the turn after this tool round: the user said no to a
 	// permission prompt and should say what to do instead.
 	stop bool
+	// images are shown to the model with the result (PRD-073).
+	images []ImageRef
 	// refused marks a call that a rule, the person or a hook did not let
 	// run, so no hook hears that it failed.
 	refused bool
@@ -247,7 +249,7 @@ func stringSchema(desc string) map[string]any {
 // builtinNames are names a turn tool may never take, whether or not the
 // run offers that built-in.
 var builtinNames = map[string]bool{
-	"bash": true, "read": true, "write": true, "edit": true, "transcript": true, "todo_write": true,
+	"bash": true, "read": true, viewImageName: true, "write": true, "edit": true, "transcript": true, "todo_write": true,
 	"auto_memory": true, "task": true, "send_message": true, "spawn_session": true, "session_status": true,
 	"exit_plan_mode": true, "web_fetch": true, "web_search": true, "shell_output": true, "kill_shell": true,
 	"ask_user_question": true, "skill": true, "finish": true, structuredToolName: true,
@@ -262,6 +264,8 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.register(e.readTool(cfg, ws))
 		r.register(e.writeTool(cfg, ws))
 		r.register(e.editTool(cfg, ws))
+	} else {
+		r.register(e.imageTool(cfg, ws))
 	}
 	r.register(e.transcriptTool(cfg, tr))
 	r.register(e.todoTool(cfg, ws))
@@ -316,18 +320,11 @@ func (e *EngineImpl) buildTools(cfg *Config, ws *Workspace, tr *Transcript) *too
 		r.pin("finish")
 	}
 	// A deny rule naming a whole tool (Claude Code's --disallowedTools
-	// WebSearch, or permissions.deny ["WebSearch"]) takes the tool away
+	// WebSearch, or permissions.deny ["WebSearch"]), or a glob, takes the tool away
 	// instead of refusing every call to it.
-	if cfg.Rules != nil {
-		for _, rule := range cfg.Rules.Deny {
-			if strings.ContainsAny(rule, "(*") {
-				continue
-			}
-			for _, name := range append([]string(nil), r.order...) {
-				if name != "finish" && (ruleCovers(rule, name) || rule == name) {
-					r.remove(name)
-				}
-			}
+	for _, name := range append([]string(nil), r.order...) {
+		if cfg.Rules.removes(name) != "" {
+			r.remove(name)
 		}
 	}
 	// --disable-slash-commands also turns skills off.

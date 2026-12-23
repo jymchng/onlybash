@@ -274,6 +274,7 @@ func compileMatcher(m string) (func(string) bool, error) {
 var claudeNames = map[string][]string{
 	"bash":              {"Bash"},
 	"read":              {"Read"},
+	"view_image":        {"Read"}, // a hook that guards reads guards it too
 	"write":             {"Write"},
 	"edit":              {"Edit"},
 	"web_fetch":         {"WebFetch"},
@@ -294,6 +295,9 @@ func ToolName(tool string) string {
 	}
 	return tool
 }
+
+// ToolNames are Claude Code's names of the tool.
+func ToolNames(tool string) []string { return claudeNames[tool] }
 
 func (h Handler) matchesTool(tool string) bool {
 	if h.match == nil { // an invalid matcher could mean any tool

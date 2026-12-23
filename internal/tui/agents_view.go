@@ -363,7 +363,10 @@ func transcriptToolResult(name, content string) (summary string, detail, errs []
 		all := append(out, errOut...)
 		d, n := clip(all[1:])
 		return all[0], d, nil, n, false
-	case "read":
+	case "read", "view_image":
+		if img, ok := obj["image"].(string); ok {
+			return "Viewed image " + str(obj["path"]) + " (" + img + ")", nil, nil, 0, false
+		}
 		if n, ok := obj["lines"].(float64); ok {
 			return fmt.Sprintf("Read %d %s", int(n), pluralWord(int(n), "line", "lines")), nil, nil, 0, false
 		}

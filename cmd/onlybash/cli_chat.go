@@ -338,7 +338,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if cf.server == "" && command != "attach" && !(command == "agents" && cf.json) {
 		cfg, err := config.Load()
 		if err != nil {
-			return fail(stderr, err)
+			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
@@ -378,6 +378,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if wd, err := os.Getwd(); err == nil && pin.Resolved(wd) != pin.Resolved(ws) {
 		// The permissions and MCP servers are this folder's.
+		if out, ok := stdout.(*os.File); background || !printResult && !cf.json && ok && terminalFile(out) {
+			ok, done := askAbout(ws, background, stdout, stderr)
+			defer done()
+			if !ok {
+				return exitError
+			}
+		}
 		if d, ok := config.UntrustedSettings(ws); ok {
 			fmt.Fprintf(stderr, "⚠ %s\n", d)
 			if !printResult {
@@ -505,6 +512,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 			if selected.Workspace != "" {
 				ws = selected.Workspace
+				ok, done := askAbout(ws, true, stdout, stderr)
+				defer done()
+				if !ok {
+					return exitError
+				}
 			}
 		}
 		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
@@ -604,11 +616,24 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			earlier = 0
 		}
 		if len(entries) > 0 {
-			if err := c.PutTranscript(ctx, created.ID, map[string]any{"entries": entries}); err != nil {
+			if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
 		sessionID, activeTask = created.ID, ""
+	}
+	if command != "agents" {
+		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
+		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
+			switch {
+			case printResult || background:
+				fmt.Fprintln(stderr, "⚠ "+l)
+			case warning != "":
+				warning += "\n\n⚠ " + l
+			default:
+				warning = l
+			}
+		}
 	}
 	if name != "" || background {
 		originalID := sessionID
@@ -627,7 +652,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				entries, earlier = full, 0
 			}
 			if copyActive && len(entries) > 0 {
-				if err := c.PutTranscript(ctx, sessionID, map[string]any{"entries": entries}); err != nil {
+				if err := c.CopyTranscript(ctx, originalID, sessionID, entries); err != nil {
 					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
 				}
 			}

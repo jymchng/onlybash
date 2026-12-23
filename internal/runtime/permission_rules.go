@@ -18,6 +18,10 @@ package runtime
 //	WebSearch
 //	mcp__server  mcp__server__tool  (mcp__server__* also works)
 //
+// Deny and ask rules take a glob for the tool's name (*, Web*, mcp__*), see
+// the commands inside a line, and their Read and Edit paths also apply to the
+// files a bash command names (command_read.go). Allow rules do none of this.
+//
 // Deny wins over ask, ask over allow. Deny refuses in every mode, bypass
 // included; ask prompts in every mode but bypass; allow lets the action
 // run without a prompt (plan mode stays read-only).
@@ -28,12 +32,41 @@ import (
 	"path/filepath"
 	"regexp"
 	goruntime "runtime"
+	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/hooks"
 )
 
 // PermissionRules are the merged allow/ask/deny lists.
 type PermissionRules struct {
 	Allow, Ask, Deny []string
+	// Source says where a deny rule comes from, after "in": a file, or
+	// "the agent file …". A rule without one is "in the settings".
+	Source map[string]string
+}
+
+// source is where a deny rule comes from, for a refusal.
+func (r *PermissionRules) source(rule string) string {
+	if s := r.Source[rule]; s != "" {
+		return s
+	}
+	return "the settings"
+}
+
+// deniesUnsandboxed reports whether a deny rule refuses every command
+// outside the sandbox.
+func (r *PermissionRules) deniesUnsandboxed() bool {
+	if r == nil {
+		return false
+	}
+	for _, rule := range r.Deny {
+		name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
+		if spec = strings.TrimSuffix(spec, ")"); refusalCovers(strings.TrimSpace(name), unsandboxedAction) && (spec == "" || spec == "*") {
+			return true
+		}
+	}
+	return false
 }
 
 // ruleDecision is what the rules say about one action.
@@ -52,17 +85,104 @@ func (r *PermissionRules) decide(tool, detail, root string) (ruleDecision, strin
 	if r == nil {
 		return ruleNone, ""
 	}
+	details := []string{detail}
+	var line *commandLine
+	switch tool {
+	case "read", viewImageName, "write", "edit":
+		if !filepath.IsAbs(detail) {
+			detail = filepath.Join(root, detail)
+		}
+		details = withTarget(root, detail)
+	case "bash", unsandboxedAction:
+		if len(r.Deny)+len(r.Ask) > 0 {
+			line = &commandLine{line: detail, root: root}
+		}
+	}
 	for _, list := range []struct {
 		rules []string
 		d     ruleDecision
 	}{{r.Deny, ruleDeny}, {r.Ask, ruleAsk}, {r.Allow, ruleAllow}} {
 		for _, rule := range list.rules {
-			if ruleMatches(rule, tool, detail, root, list.d) {
+			matched := func(detail string) bool { return ruleMatches(rule, tool, detail, root, list.d) }
+			if list.d == ruleAllow {
+				// A link into a place that is not allowed is not allowed.
+				if !slices.ContainsFunc(details, func(d string) bool { return !matched(d) }) {
+					return list.d, rule
+				}
+			} else if slices.ContainsFunc(details, matched) || line != nil && line.matches(rule, tool) {
 				return list.d, rule
 			}
 		}
 	}
 	return ruleNone, ""
+}
+
+// removes returns the deny rule that takes a whole tool off the model's
+// list, or "": the tool's name, a glob for it, or Name(*). A glob leaves the
+// tools that end a run.
+func (r *PermissionRules) removes(tool string) string {
+	if r == nil || tool == "finish" {
+		return ""
+	}
+	for _, rule := range r.Deny {
+		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rule), "(*)"))
+		if strings.Contains(name, "(") || strings.Contains(name, "*") && tool == structuredToolName {
+			continue
+		}
+		if refusalCovers(name, tool) {
+			return rule
+		}
+	}
+	return ""
+}
+
+// commandLine is a shell line as deny and ask rules see it beyond
+// ruleMatches: the commands inside others, and the files they name. It is
+// read when the first rule needs it.
+type commandLine struct {
+	line, root string
+	read       bool
+	cmds       []simpleCommand
+	filesRead  bool
+	files      []fileUse
+}
+
+func (c *commandLine) commands() []simpleCommand {
+	if !c.read {
+		c.read, c.cmds = true, readCommands(c.line)
+	}
+	return c.cmds
+}
+
+func (c *commandLine) matches(rule, tool string) bool {
+	name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
+	name, spec = strings.TrimSpace(name), strings.TrimSuffix(spec, ")")
+	if spec == "" || spec == "*" {
+		return false // the tool as a whole
+	}
+	reads, writes := strings.EqualFold(name, "Read"), strings.EqualFold(name, "Edit") || strings.EqualFold(name, "Write")
+	if !reads && !writes {
+		if !refusalCovers(name, tool) {
+			return false
+		}
+		return slices.ContainsFunc(c.commands(), func(cmd simpleCommand) bool {
+			prefix, bare := strings.CutSuffix(spec, " *") // "rm *" is also rm alone
+			return cmd.text != "" && (commandMatches(spec, cmd.text) || bare && cmd.text == prefix)
+		})
+	}
+	if !c.filesRead {
+		c.filesRead, c.files = true, filesOf(c.commands(), c.root)
+	}
+	// A rule for what is in a folder is also about the folder: grep -r x dir.
+	folder := strings.TrimSuffix(spec, "/**")
+	for _, f := range c.files {
+		if (reads && f.read || writes && f.write) && slices.ContainsFunc(f.paths, func(p string) bool {
+			return pathMatches(spec, p, c.root) || folder != spec && pathMatches(folder, p, c.root)
+		}) {
+			return true
+		}
+	}
+	return false
 }
 
 // ruleMatches reports whether rule covers the call. For a compound
@@ -74,10 +194,17 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 		spec = strings.TrimSuffix(spec, ")")
 	}
 	name = strings.TrimSpace(name)
-	if strings.HasPrefix(name, "mcp__") {
-		return mcpRuleMatches(name, tool)
-	}
-	if !ruleCovers(name, tool) {
+	switch {
+	case d != ruleAllow:
+		if !refusalCovers(name, tool) {
+			return false
+		}
+		if strings.HasPrefix(name, "mcp__") {
+			return true // a parameter in parentheses is not read: every call
+		}
+	case strings.HasPrefix(name, "mcp__"):
+		return !hasSpec && mcpAllowMatches(name, tool)
+	case !ruleCovers(name, tool):
 		return false
 	}
 	if tool == unsandboxedAction && d == ruleAllow && !singleCommand(detail) {
@@ -115,6 +242,12 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 			}
 			h := strings.ToLower(u.Hostname())
 			host = strings.ToLower(host)
+			if d != ruleAllow {
+				h, host = strings.TrimSuffix(h, "."), strings.TrimSuffix(host, ".")
+				if host == "*" || strings.Contains(strings.TrimPrefix(host, "*."), "*") {
+					return hostGlob(host, h)
+				}
+			}
 			if after, ok := strings.CutPrefix(host, "*."); ok {
 				return h == after || strings.HasSuffix(h, "."+after)
 			}
@@ -123,10 +256,42 @@ func ruleMatches(rule, tool, detail, root string, d ruleDecision) bool {
 		return globMatch(spec, detail)
 	case "web_search":
 		return globMatch(spec, detail)
-	case "read", "write", "edit":
+	case "read", viewImageName, "write", "edit":
 		return pathMatches(spec, detail, root)
 	}
 	return globMatch(spec, detail)
+}
+
+// hostGlob is * as "anything between two dots", and at the start, alone or
+// before a dot, as anything.
+func hostGlob(pattern, host string) bool {
+	if pattern == "*" {
+		return true
+	}
+	first := ""
+	if rest, ok := strings.CutPrefix(pattern, "*."); ok {
+		first, pattern = `(?:.*\.)?`, rest
+	}
+	ok, _ := regexp.MatchString("^"+first+strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, "[^.]*")+"$", host)
+	return ok
+}
+
+// refusalCovers reports whether the name in a deny or ask rule covers a
+// tool. It may be a glob for the whole name, and Claude Code's name for the
+// tool as well as OnlyBash's; case does not matter.
+func refusalCovers(name, tool string) bool {
+	if name == tool || ruleCovers(name, tool) {
+		return true
+	}
+	if server, ok := strings.CutPrefix(name, "mcp__"); ok && server != "" && !strings.Contains(name, "*") {
+		return strings.HasPrefix(tool, name+"__") // all of that server's tools
+	}
+	names := append([]string{tool}, hooks.ToolNames(tool)...)
+	if tool == unsandboxedAction {
+		names = []string{ruleUnsandboxed}
+	}
+	name = strings.ToLower(name)
+	return slices.ContainsFunc(names, func(n string) bool { return globMatch(name, strings.ToLower(n)) })
 }
 
 // ruleCovers maps Claude Code's tool names onto OnlyBash's.
@@ -141,8 +306,6 @@ func ruleCovers(name, tool string) bool {
 		return tool == "edit" || tool == "write" // Edit covers every file change
 	case "Write":
 		return tool == "write"
-	case "Read":
-		return tool == "read"
 	case "WebFetch":
 		return tool == "web_fetch"
 	case "WebSearch":
@@ -150,7 +313,19 @@ func ruleCovers(name, tool string) bool {
 	case "TodoWrite":
 		return tool == "todo_write"
 	}
+	if strings.EqualFold(name, "read") {
+		return tool == "read" || tool == viewImageName
+	}
 	return strings.EqualFold(name, tool)
+}
+
+// mcpAllowMatches is mcpRuleMatches for an allow rule: a glob must name its
+// server, so that no other server's tools are approved with it.
+func mcpAllowMatches(rule, tool string) bool {
+	if head, _, glob := strings.Cut(rule, "*"); glob && strings.Count(head, "__") < 2 {
+		return false
+	}
+	return mcpRuleMatches(rule, tool)
 }
 
 func mcpRuleMatches(rule, tool string) bool {
@@ -175,9 +350,21 @@ func commandMatches(spec, cmd string) bool {
 
 // globMatch is * as "anything", newlines included.
 func globMatch(pattern, s string) bool {
-	re := "(?s)^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*") + "$"
-	ok, _ := regexp.MatchString(re, s)
-	return ok
+	parts := strings.Split(pattern, "*")
+	last := len(parts) - 1
+	if last == 0 {
+		return s == pattern
+	}
+	s, ok := strings.CutPrefix(s, parts[0])
+	if !ok {
+		return false
+	}
+	for _, p := range parts[1:last] {
+		if _, s, ok = strings.Cut(s, p); !ok {
+			return false
+		}
+	}
+	return strings.HasSuffix(s, parts[last])
 }
 
 // pathMatches matches a gitignore-style path specifier.

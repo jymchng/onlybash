@@ -442,6 +442,8 @@ func TestHookRuleMatches(t *testing.T) {
 		{"Bash(git push *)", "bash", bash("git status"), false},
 		{"Bash(git push *)", "bash", bash("echo $(git push o)"), true},
 		{"Bash(git push *)", "bash", bash("echo 'unclosed"), true},
+		{"Read(*.png)", "view_image", json.RawMessage(`{"path":"a.png"}`), true},
+		{"Read(*.jpg)", "view_image", json.RawMessage(`{"path":"a.png"}`), false},
 		{"Bash(git push *)", "read", json.RawMessage(`{"path":"a"}`), false},
 		{"Write(src/**)", "write", json.RawMessage(`{"path":"src/a.go"}`), true},
 		{"Write(src/**)", "write", json.RawMessage(`{"path":"doc/a"}`), false},
