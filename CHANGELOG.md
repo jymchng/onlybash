@@ -11,6 +11,24 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.160] - 2026-12-23
+
+### Fixed
+- **Panels in the terminal app say when they are empty, loading or failed, and what to do next.** When the daemon does not answer, the agents hub, background commands, `/mcp`, `/hooks`, `/rewind`, `/goal-max` and `/schedule` now say so in plain words with the next step (`/restart-daemon starts it again`), not a raw network error, an endless "Loading…" or "nothing here". `/permissions` names a settings file it cannot read, whose rules used to be missing without a word, and `/plugin` no longer says "No plugins" when it could not read the list. `/mcp` shows a failed server's whole reason and keeps a failed sign-in's reason on screen. One missed answer no longer stops the watch over background commands, and `/goal-max add` no longer starts a new run when the current one could not be looked up.
+
+## [0.8.159] - 2026-12-23
+
+### Fixed
+- **Stopping a run reports its state correctly.** Programs that follow the event stream are told that a run was cancelled only once that is saved. Stopping it while a subagent or a question is active no longer risks reporting an outdated state. (card #195)
+
+## [0.8.158] - 2026-12-23
+
+### Fixed
+- **Two terminals can use one conversation without losing messages.** When both sent prompts at the same time, the turn that finished last removed what the other had said. Both are now kept. A message typed while the agent works goes to the turn of the terminal you typed it in. (card #196)
+
+### Added
+- **OnlyBash says when a conversation is open in another terminal too.** Both terminals show it above the prompt, and say when it no longer is. (card #196)
+
 ## [0.8.157] - 2026-12-23
 
 ### Fixed

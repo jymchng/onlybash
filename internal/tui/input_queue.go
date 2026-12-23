@@ -85,7 +85,7 @@ func (m *model) sendQueuedNow() tea.Cmd {
 		defer cancel()
 		var out postResultsMsg
 		for _, p := range posts {
-			ok, err := c.PostMessage(ctx, sid, p.id, p.text)
+			ok, err := c.PostMessage(ctx, sid, taskID, p.id, p.text)
 			out.results = append(out.results, postResultMsg{id: p.id, ok: ok && err == nil})
 		}
 		if bg {
@@ -195,8 +195,8 @@ type postResultsMsg struct {
 // prompts while compacting stay in the local queue and go after the turn, and
 // so do prompts with pictures: a message to a running turn is text.
 func (m *model) postToTurn(text string) tea.Cmd {
-	c, sid := m.opts.Client, m.sessionID
-	if c == nil || sid == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
+	c, sid, taskID := m.opts.Client, m.sessionID, m.taskID
+	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
 	if _, _, ok := m.slashLine(text); ok {
@@ -214,7 +214,7 @@ func (m *model) postToTurn(text string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		ok, err := c.PostMessage(ctx, sid, id, text)
+		ok, err := c.PostMessage(ctx, sid, taskID, id, text)
 		return postResultMsg{id: id, ok: ok && err == nil}
 	}
 }

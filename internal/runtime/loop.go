@@ -297,10 +297,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			prompt = noticeMessage(notices) + "\n\n" + prompt
 		}
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now()}
+	taskID := ""
 	if cfg.Task != nil {
-		entry.TaskID = cfg.Task.ID
+		taskID = cfg.Task.ID
 	}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
@@ -312,7 +313,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Shells != nil && cfg.Session != nil {
 		// What the user types from now on reaches this run at its next
 		// tool boundary (inbox.go).
-		cfg.Shells.OpenInbox(cfg.Session.ID)
+		cfg.Shells.OpenInbox(cfg.Session.ID, taskID)
 	}
 	finalize := func(err error) (*Result, error) {
 		if serr := tr.saveIfChanged(); serr != nil && err == nil {
@@ -321,7 +322,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if cfg.Shells != nil && cfg.Session != nil {
 			// Unread messages go back to the client, which sends them as
 			// the next turn (a finished run has none: see CloseInbox).
-			cfg.Shells.DropInbox(cfg.Session.ID)
+			cfg.Shells.DropInbox(cfg.Session.ID, taskID)
 		}
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
@@ -539,7 +540,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			// finishing, rather than leave it for another turn.
 			delivered := false
 			for !delivered {
-				msgs := cfg.Shells.CloseInbox(cfg.Session.ID)
+				msgs := cfg.Shells.CloseInbox(cfg.Session.ID, taskID)
 				if len(msgs) == 0 {
 					break
 				}
@@ -659,7 +660,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			}
 			// Messages the user typed meanwhile: at the tool boundary, as
 			// Claude Code.
-			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID); len(msgs) > 0 {
+			if msgs := cfg.Shells.TakeUserMessages(cfg.Session.ID, taskID); len(msgs) > 0 {
 				if e.deliverUserMessages(runCtx, &cfg, st, msgs) {
 					st.repeat.reset()
 				}

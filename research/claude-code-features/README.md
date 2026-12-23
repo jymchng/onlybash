@@ -203,6 +203,13 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
 - **Skill shell injection** (DOC/skills): a `` !`command` `` in a skill is replaced by its output before the model sees it. It is
   permission-checked, has a 2-minute limit, and a failure aborts the skill. `disableSkillShellExecution` turns it off.
 - **`context: fork`** (DOC/skills): runs the skill in a subagent, optionally a named `agent`.
+- **One conversation in two places**: the changelog of 2.1.354 has "Added a notice when you resume a conversation in a terminal
+  while it's still open in the desktop app or another terminal, because the two can't see each other's work". DOC/sessions:
+  "If you resume the same session in two terminals or two `claude -p` runs at the same time, both write to one transcript. When
+  you resume that session later, messages from one of them can be missing. To keep both conversations, add `--fork-session` to each
+  `claude` command."
+  The notice's own text is not documented. OnlyBash keeps both turns' messages instead (docs/tui.md, "A conversation open in
+  two places").
 - **Classifier** (DOC/permission-modes): rules first, read-only actions and project edits pass, the rest goes to a model. Broad
   allow rules such as `Bash(*)` are suspended while auto mode is on.
 
