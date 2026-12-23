@@ -2240,6 +2240,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "permission.saved":
+		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.reasoning_off", "budget.unpriced":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "task.completed":

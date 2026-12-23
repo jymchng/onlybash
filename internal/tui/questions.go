@@ -482,7 +482,13 @@ func (m model) renderQuestionSheet(width int) string {
 		}
 		b.WriteString(cursor(on) + st.dim.Render(fmt.Sprintf("%d. ", i+1)) + box(i) + selected(on, label) + "\n")
 		if o.Description != "" {
-			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
+			lines := []string{truncate(shownText(o.Description), max(10, width-len(descIndent)-2))}
+			if q.Kind == core.QuestionPermission { // the rule it saves: all of it
+				lines = wrapText(shownText(o.Description), max(10, width-len(descIndent)-2))
+			}
+			for _, l := range lines {
+				b.WriteString(descIndent + st.dim.Render(l) + "\n")
+			}
 		}
 	}
 	otherRow := s.otherRow(s.tab)
@@ -666,4 +672,15 @@ func (m *model) markAnswered(s *questionSheet) {
 		m.answeredApprovals = map[string]bool{}
 	}
 	m.answeredApprovals[s.approvalID] = true
+}
+
+// renderRuleSaved says that a rule was saved from the permission prompt, or
+// why not (PRD-074).
+func renderRuleSaved(st *styles, ev *core.Event) string {
+	rule, _ := ev.Data["rule"].(string)
+	file, _ := ev.Data["file"].(string)
+	if why, _ := ev.Data["error"].(string); why != "" {
+		return st.yellow.Render("⚠ "+plainLine(rule)+" was not saved, so you will be asked again: "+plainLine(why)) + "\n"
+	}
+	return st.dim.Render("  Saved "+plainLine(rule)+" in "+plainLine(file)+" · /permissions to remove it") + "\n"
 }

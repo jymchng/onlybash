@@ -102,7 +102,7 @@ func TestSessionGrantDoesNotCoverOtherCommands(t *testing.T) {
 		"npm test && npm run x":    false,
 		"npm test # '\nrm -rf x#'": false,
 	} {
-		if got := commandAllowedBySession(m, "s", cmd); got != want {
+		if got := commandAllowedBySession(m, "s", cmd, ""); got != want {
 			t.Errorf("%q = %v, want %v", cmd, got, want)
 		}
 	}

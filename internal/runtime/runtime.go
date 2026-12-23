@@ -143,6 +143,9 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// RuleStore keeps a rule the person saves from the prompt. Nil: the
+	// prompt does not offer it.
+	RuleStore RuleStore
 	// SettingsProblem, when set, is asked after each tool call and returns
 	// text for the model when a settings file has become unreadable.
 	SettingsProblem func() string

@@ -594,7 +594,10 @@ through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to 
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
-"Ask" is a `question.asked` with `kind:"permission"`. "Don't ask again"
+"Ask" is a `question.asked` with `kind:"permission"`. On the per-user daemon it
+may have the option `Yes, and don't ask again in this project`, whose
+`description` shows the rule and the file it is saved in; `permission.saved`
+(`rule`, `file`, and `error` when it failed) follows. "Don't ask again … this session"
 lasts for the session: for edits it switches the session to `acceptEdits`;
 for commands it covers the program (and subcommand, e.g. `git push`); for
 web fetches the host. Where nobody can answer (no interactive client, a
@@ -639,7 +642,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
-`approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
+`approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
 `task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `budget.unpriced`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,

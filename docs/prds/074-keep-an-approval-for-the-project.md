@@ -1,6 +1,6 @@
 # PRD-074: Keep an approval for the project
 
-Status: proposed · Wave: — · Depends on: 070 · Enables: —
+Status: implemented (card #143) · Wave: — · Depends on: 070 · Enables: —
 
 Research: [054, update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23);
 Claude Code [permissions](https://code.claude.com/docs/en/permissions) ("Yes, and
@@ -147,3 +147,34 @@ while `go build` asks. `/permissions` shows the rule and deletes it.
 One PR, after PRD-070 is merged. Docs: `configuration.md`, `tui.md`. **Later:**
 the session choice for `cd web && …` (Problem 3) can use the same rule; a choice
 for all projects.
+
+## As built
+
+Compared again with Claude Code's [permissions page](https://code.claude.com/docs/en/permissions.md)
+on 2026-12-23:
+
+| Claude Code | OnlyBash | Why |
+| --- | --- | --- |
+| one saved rule for each part of a line that needs one, at most five; a `cd` inside the project needs none | one rule: the prefix when one part needs it, else the whole line exactly | one allow rule must cover every part here, so two saved rules would ask again |
+| saves in the settings of the repository's root, or of the main checkout for any worktree | in the project folder's own settings; the project's for a worktree OnlyBash made | that is the file a run reads |
+| writes `Bash(npm test *)` | writes `Bash(npm test:*)` | here `npm test *` does not cover `npm test` alone |
+| an approval of edits lasts until the session ends | the same (accept edits) | — |
+| no lasting choice when the prompt cannot show all it would allow | the same | — |
+| saving replaces the session answer for commands | both are offered | the session answer existed; a rule for good should be a choice of its own |
+
+Decided while building:
+
+- A subcommand that **installs** what it is told (`npm install`, `go install`, `pip install`), or sets
+  what git or npm will run (`git config`), gets the exact command, as those that run code do. The list
+  is `runsAnything` in `internal/runtime/save_rule.go`.
+- A line with a changed program is exact too: `CGO_ENABLED=0 go test`, `./bin/go test`.
+- `$(…)` and backquotes are never saved, not even exactly: the same text can run something else later.
+- A line with several commands (`npm ci && npm test`) is saved exactly, which covers it by definition.
+- A rule longer than 200 characters is not offered; the TUI wraps a shorter one instead of cutting it.
+- The prompt's `File()` asks git, and saving asks again: a file git tracks, or would, is never written.
+- The session answer (Problem 3) names each kind of command in the line, at most five. A `cd` into the
+  project is left out, except before `git`, which runs what a folder's repository configures.
+- `permission.saved` (`rule`, `file`, `error`) records each saved rule.
+
+Left out: nothing of the goals. The test of S74-3 starts a new session instead of a new daemon; both read
+the rules from the file at the start of a turn.
