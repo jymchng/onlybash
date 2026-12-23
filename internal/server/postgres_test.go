@@ -3,12 +3,18 @@ package server
 import (
 	"context"
 	"database/sql"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -103,5 +109,135 @@ func TestCrashedTaskPostgres(t *testing.T) {
 	}
 	if got := waitTask(t, w.srv, lost.ID); got.State != core.TaskCompleted {
 		t.Fatalf("%s %q", got.State, got.Error)
+	}
+}
+
+// resume posts a resume as a client does and returns the HTTP status.
+func (w *wakeHarness) resume(id string) int {
+	rec := httptest.NewRecorder()
+	w.h.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/tasks/"+id+"/resume", nil))
+	return rec.Code
+}
+
+// Two servers on one database: while one runs a task, for longer than its
+// lease lasts unrenewed, no server starts it again.
+func TestResumeTaskOfLiveServerPostgres(t *testing.T) {
+	st := openPostgres(t)
+	var calls atomic.Int32
+	entered, release := make(chan struct{}, 4), make(chan struct{})
+	provider := func(ctx context.Context, _ model.Request) (*model.Response, error) {
+		calls.Add(1)
+		entered <- struct{}{}
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return say("ok")
+	}
+	a, b := newHarnessWith(t, provider, Options{Store: st}), newHarnessWith(t, provider, Options{Store: st})
+	a.srv.Config.LeaseTTL = time.Second
+	id := a.mustSubmit("", "deploy", nil)
+	<-entered
+	for _, wait := range []time.Duration{0, 2500 * time.Millisecond} {
+		time.Sleep(wait)
+		if code := b.resume(id); code != http.StatusConflict {
+			t.Errorf("another server: %d after %s, want 409", code, wait)
+		}
+		if code := a.resume(id); code != http.StatusConflict {
+			t.Errorf("the server that runs it: %d after %s, want 409", code, wait)
+		}
+	}
+	close(release)
+	if got := waitTask(t, a.srv, id); got.State != core.TaskCompleted || calls.Load() != 1 {
+		t.Fatalf("%s %q after %d model calls", got.State, got.Error, calls.Load())
+	}
+}
+
+// The task of a server that crashed is refused until that server's lease
+// lapses. Then, however many resumes reach both servers at once, one wins.
+func TestResumeTaskOfCrashedServerPostgres(t *testing.T) {
+	st := openPostgres(t)
+	var calls atomic.Int32
+	provider := func(context.Context, model.Request) (*model.Response, error) {
+		calls.Add(1)
+		return say("ok")
+	}
+	a, b := newHarnessWith(t, provider, Options{Store: st}), newHarnessWith(t, provider, Options{Store: st})
+	ctx := context.Background()
+	for i := range 10 {
+		lost := &core.Task{ID: core.NewID(core.PrefixTask), AgentID: a.agent.ID, SessionID: a.session(nil), Input: "deploy", State: core.TaskRunning,
+			Execution: core.DefaultExecutionConfig(), Metadata: map[string]string{}, Version: 1, CreatedAt: core.Now()}
+		if err := st.CreateTask(ctx, lost); err != nil {
+			t.Fatal(err)
+		}
+		calls.Store(0) // the session's first turn made one
+		if err := st.ClaimTask(ctx, lost.ID, "crashed", 400*time.Millisecond); err != nil {
+			t.Fatal(err)
+		}
+		if code := b.resume(lost.ID); code != http.StatusConflict {
+			t.Fatalf("resume within the lease: %d, want 409", code)
+		}
+		time.Sleep(500 * time.Millisecond)
+		var won atomic.Int32
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		for n := range 8 {
+			w := []*wakeHarness{a, b}[n%2]
+			wg.Go(func() {
+				<-start
+				switch code := w.resume(lost.ID); code {
+				case http.StatusAccepted:
+					won.Add(1)
+				case http.StatusConflict:
+				default:
+					t.Errorf("resume: %d", code)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		got := waitTask(t, a.srv, lost.ID)
+		if got.State != core.TaskCompleted || won.Load() != 1 || calls.Load() != 1 {
+			t.Fatalf("round %d: %s %q, %d resumes accepted, %d model calls", i, got.State, got.Error, won.Load(), calls.Load())
+		}
+	}
+}
+
+// A subagent's task is held by the server that runs it as well.
+func TestResumeSubagentTaskOfLiveServerPostgres(t *testing.T) {
+	st := openPostgres(t)
+	entered, release := make(chan struct{}, 4), make(chan struct{})
+	provider := func(ctx context.Context, req model.Request) (*model.Response, error) {
+		switch last := lastMessage(req); {
+		case strings.Contains(last, "delegate this"):
+			return toolCall("c1", "task", map[string]any{"agent_id": "agt_test", "input": "child work"}), nil
+		case strings.Contains(last, "child work"):
+			entered <- struct{}{}
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+		}
+		return say("ok")
+	}
+	a, b := newHarnessWith(t, provider, Options{Store: st}), newHarnessWith(t, provider, Options{Store: st})
+	id := a.mustSubmit("", "delegate this", map[string]string{"await_background_agents": "true"})
+	select {
+	case <-entered:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no subagent started")
+	}
+	kids, err := st.ListTasks(context.Background(), store.TaskFilter{ParentTaskID: id})
+	if err != nil || len(kids) != 1 {
+		t.Fatalf("%d subagent tasks, %v", len(kids), err)
+	}
+	if code := b.resume(kids[0].ID); code != http.StatusConflict {
+		t.Errorf("resume: %d, want 409", code)
+	}
+	close(release)
+	got := waitTask(t, a.srv, id)
+	a.quiet(got.SessionID)
+	if got.State != core.TaskCompleted || len(entered) != 0 {
+		t.Fatalf("%s %q, the subagent ran %d more times", got.State, got.Error, len(entered))
 	}
 }

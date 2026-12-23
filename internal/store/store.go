@@ -186,6 +186,19 @@ type TaskStore interface {
 	ListTasks(ctx context.Context, f TaskFilter) ([]*core.Task, error)
 }
 
+// TaskLeaseStore is implemented by stores several servers share. The server
+// that runs a task holds a lease on it and renews it, so the others can tell a
+// running task from one whose server died. A store without it has one server.
+type TaskLeaseStore interface {
+	// ClaimTask gives owner the task for ttl. While any lease on it is live,
+	// the owner's own included, it returns ErrConflict: of callers at the
+	// same moment one wins.
+	ClaimTask(ctx context.Context, id, owner string, ttl time.Duration) error
+	// RenewTask extends owner's lease, or returns ErrConflict when another
+	// owner has claimed the task since.
+	RenewTask(ctx context.Context, id, owner string, ttl time.Duration) error
+}
+
 // EventNotifier is implemented by stores that can wake a waiter when a new
 // event is appended for a task, so live streams do not poll. Stores that do
 // not implement it are backed by ListEvents polling.

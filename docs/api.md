@@ -241,7 +241,7 @@ settings, onlybash restart)`.
 | `GET` | `/v1/tasks/{task_id}/events/stream` | SSE live progress stream (`?after_seq=<n>`, or the `Last-Event-ID` header). |
 | `GET` | `/v1/tasks/{task_id}/result` | Final result, or `409` while running. |
 | `POST` | `/v1/tasks/{task_id}/cancel` | Request cancellation. The task moves to `CANCELLED` and the run stops; every client watching it sees `task.cancelled`. The TUI's Esc and ctrl+c call it, so stopping a turn is recorded on the server rather than only in the terminal that stopped it. |
-| `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint. |
+| `POST` | `/v1/tasks/{task_id}/resume` | Resume from latest checkpoint: `202`, or `409` when the task has finished or is running, in this server or in another one on the same database. The task of a server that crashed answers `409` until that server's lease on it lapses (`ONLYBASH_LEASE_TTL`, default 30s), then resumes. |
 | `GET` | `/v1/tasks/{task_id}/artifacts` | Artifacts produced by the task. |
 | `GET` | `/v1/tasks/{task_id}/subagents` | Child tasks spawned by this task (`?limit=&after=&order=`), or `404` if unknown. Answered from the store's parent index where available. |
 

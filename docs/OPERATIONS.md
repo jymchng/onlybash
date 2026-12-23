@@ -36,7 +36,9 @@ runtime and transport actually in use.
 ## Common failure modes
 
 **Task stuck in `RUNNING`.** The runtime process died (server restart, OOM).
-Resume it: `POST /v1/tasks/{id}/resume`. The transcript and workspace are under
+Resume it: `POST /v1/tasks/{id}/resume`. On Postgres the server that runs a task
+holds a lease on it, so this answers `409` while the task runs in any server and
+for up to `ONLYBASH_LEASE_TTL` (30s) after its server died; try again then. The transcript and workspace are under
 `$ONLYBASH_DATA_DIR/sessions/<session_id>/`.
 
 **The daemon was killed while a tool ran** (`kill -9`, the OOM killer, a panic).

@@ -383,11 +383,14 @@ func (s *Server) resumeTask(w http.ResponseWriter, r *http.Request) {
 	}
 	s.PublishNotification(Notification{Type: "task.changed", TaskID: task.ID, SessionID: task.SessionID, AgentID: task.AgentID, State: string(task.State)})
 	if s.Exec != nil {
-		go func(tid string) {
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-			defer cancel()
-			_ = s.Exec(ctx, tid)
-		}(id)
+		// Exec returns once the run has started, or says that it runs already,
+		// here or in another server. A run that fails later records that itself.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Minute)
+		defer cancel()
+		if err := s.Exec(ctx, id); err != nil {
+			respondError(w, r, err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusAccepted, task)
 }
