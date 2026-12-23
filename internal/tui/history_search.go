@@ -133,7 +133,7 @@ func (m model) historySearchLine(width int) string {
 	}
 	match := strings.ReplaceAll(hs.match(), "\n", " ⏎ ")
 	head := label + "'" + hs.query + "': "
-	match = clipRunes(match, max(10, width-len([]rune(head))-1))
+	match = fitWidth(match, max(10, width-len([]rune(head))-1))
 	if i := strings.Index(strings.ToLower(match), strings.ToLower(hs.query)); hs.query != "" && i >= 0 {
 		match = match[:i] + m.styles.accent.Render(match[i:i+len(hs.query)]) + match[i+len(hs.query):]
 	}

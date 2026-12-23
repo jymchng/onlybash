@@ -146,7 +146,7 @@ func (m *model) runCommand(name, args string) tea.Cmd {
 			m.sessionReply("/init", "Wait for the turn to finish.", true)
 			return nil
 		}
-		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", m.contentWidth())))
+		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", flowWidth)))
 		m.startTurn()
 		return m.submit(initPrompt)
 	case "/permissions":

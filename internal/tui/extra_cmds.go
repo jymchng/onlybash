@@ -36,7 +36,7 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if args == "" || m.running {
 		return push
 	}
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, m.contentWidth())))
+	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, flowWidth)))
 	m.startTurn()
 	return tea.Batch(push, m.submitTyped(args))
 }

@@ -431,7 +431,7 @@ func newModel(o Options) model {
 		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))
 	}
 	if len(o.History) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
+		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -448,7 +448,7 @@ func newModel(o Options) model {
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else if !m.isCommand(o.InitialPrompt) { // a command: Init
-			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, m.contentWidth())))
+			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, flowWidth)))
 			m.startTurn()
 		}
 	}
@@ -602,7 +602,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	_, isMouse := msg.(tea.MouseMsg)
 	// Earlier messages arrive above them, where the offset does not count.
 	_, isEarlier := msg.(earlierLoadedMsg)
-	if m.scroll > 0 && !isKey && !isMouse && !isEarlier {
+	// A resize puts what was in view back itself.
+	_, isResize := msg.(tea.WindowSizeMsg)
+	_, isReflow := msg.(reflowMsg)
+	if m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
@@ -667,16 +670,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 
 	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
+		reflow := m.resizeConversation(msg.Width, msg.Height)
 		if msg.Width > 4 {
 			m.input.Width = msg.Width - 4
 		} else {
 			m.input.Width = msg.Width
 		}
-		if cmd := m.maybeLoadEarlier(); cmd != nil {
-			// A short tail that leaves the screen half empty loads more.
-			return m, cmd
-		}
+		// A short tail that leaves the screen half empty loads more.
+		return m, tea.Batch(reflow, m.maybeLoadEarlier())
+
+	case reflowMsg:
+		return m, m.reflowNext()
 
 	case waitShowMsg:
 		msg.w.shown = true
@@ -1484,13 +1488,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.err == nil {
 				m.view.entries = msg.entries
 				if len(msg.tasks) > 0 {
-					if m.view.replay == nil || m.view.replay.width != msg.width || msg.width != m.width {
-						// First load, or the window was resized: replay
-						// from the start at the new width.
+					if m.view.replay == nil {
 						m.view.replay = newAgentReplay(m)
-						if msg.width != m.width {
-							return m, m.loadView()
-						}
 					}
 					m.view.replay.apply(msg.tasks)
 					// A prompt the child's turn has now read appears in its
@@ -1825,7 +1824,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 			m.history, m.scroll = []string{headerMarker}, 0
 			if len(msg.entries) > 0 {
-				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
+				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
 			}
 			m.rewound = msg.target
 			if strings.HasSuffix(msg.command, " both") {
@@ -1855,7 +1854,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.history = append(m.history, earlierRow(m.styles, msg.earlier))
 		}
 		if len(msg.entries) > 0 {
-			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
+			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
 		}
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
@@ -1876,7 +1875,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case clearedMsg:
 		if msg.conv == m.conv {
-			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, m.contentWidth()))+"\n\n")
+			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
 		}
 		return m, nil
 	case exportDoneMsg:
@@ -1901,7 +1900,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// separator here or the next ❯ glues to the output.
 		m.history = append(m.history,
 			RenderStatusSummary(m.opts, "Ran", elapsed, msg.label)+
-				RenderAssistant(m.opts, msg.text, m.contentWidth())+"\n")
+				RenderAssistant(m.opts, msg.text, flowWidth)+"\n")
 		return m, nil
 
 	case streamEndMsg:
@@ -2341,10 +2340,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.ctrlOErr = false
 			break
 		}
-		// The header fills the window and ends in "…" when cut; calls in a
-		// row fold into one group row (tool_groups.go).
-		avail := m.contentWidth() - len(toolDisplayName(name)) - 5
-		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, max(10, avail)))
+		// The header is one line, cut with "…" at the window's edge when it
+		// is drawn; calls in a row fold into one group row (tool_groups.go).
+		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, previewCells))
 		m.openTool = callID
 	case "tool.end":
 		callID, _ := ev.Data["tool_call_id"].(string)
@@ -2455,8 +2453,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(m.opts, ev))
 	case "budget.unpriced", "storage.failed":
-		// Wrapped: what to do about it stands at the end.
-		text := ansi.Wrap(strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev))), max(20, m.contentWidth()-2), "")
+		// All of it: what to do about it stands at the end.
+		text := strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
 	case "task.completed":
 		m.flushNotices()
@@ -2593,7 +2591,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	m.history = append(m.history,
 		RenderStatusSummary(m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(m.opts, output, m.contentWidth())+
+			RenderAssistant(m.opts, output, flowWidth)+
 			RenderCost(m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
 }
 
@@ -2636,7 +2634,7 @@ func (m model) View() string {
 func (m model) layout() (string, []footerSpan) {
 	width := m.contentWidth()
 	if m.overlay != nil {
-		return m.renderAgentHub(width, m.height-1), nil
+		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
 	}
 	var bottom strings.Builder
 	if m.histSearch != nil {
@@ -2771,7 +2769,7 @@ func (m model) layout() (string, []footerSpan) {
 				// fixed chrome: two rules, the footer (and the status line),
 				// menus and notes above the prompt, the live spinner/tip, the
 				// agent panel, and at least one transcript line.
-				overhead := 2 + 1 + 1 + strings.Count(bottom.String(), "\n") // rules + footer + body + menus
+				overhead := 2 + 1 + 1 + rowsOf(bottom.String(), width) // rules + footer + body + menus
 				if m.statusText != "" {
 					overhead++
 				}
@@ -2787,12 +2785,9 @@ func (m model) layout() (string, []footerSpan) {
 					live = s
 				}
 				if live != "" {
-					overhead += strings.Count(live, "\n")
+					overhead += rowsOf(live, width)
 				}
-				if m.stashedDraft != nil || m.notice() != "" || m.goalIndicator() != "" || m.others > 0 {
-					overhead++ // the notes line above the prompt
-				}
-				overhead += len(m.stoppedNote(width))
+				overhead += rowsOf(m.stoppedLines(width)+m.notesLine(width), width)
 				limit := max(1, m.height-overhead)
 				if m.height <= 0 {
 					limit = 1000 // the size is not known yet
@@ -2818,32 +2813,7 @@ func (m model) layout() (string, []footerSpan) {
 			Status:     m.statusText,
 			Vim:        m.vimIndicator(),
 		}
-		// Claude Code's passing notice, then the goal, flush right above
-		// the prompt.
-		var notes []string
-		if m.stashedDraft != nil {
-			notes = append(notes, m.styles.dim.Render("draft stashed"))
-		}
-		if n := m.notice(); n != "" {
-			notes = append(notes, m.styles.dim.Render(n))
-		}
-		if g := m.goalIndicator(); g != "" {
-			notes = append(notes, m.styles.goal.Render(g))
-		}
-		if m.others > 0 {
-			room := width
-			if len(notes) > 0 {
-				room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
-			}
-			notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
-		}
-		for _, l := range m.stoppedNote(width) {
-			bottom.WriteString(l + "\n")
-		}
-		if len(notes) > 0 {
-			t := strings.Join(notes, m.styles.dim.Render(" · "))
-			bottom.WriteString(strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n")
-		}
+		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
@@ -2904,38 +2874,51 @@ func (m model) conversationBody() string {
 	// the current model after /model. Static blocks come from the render
 	// cache (PRD-001); marker blocks are expanded per render.
 	body, _ := m.cachedHistoryBody()
-	if m.running && m.fgShell != "" {
-		body += m.liveTailBlock()
-		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
-	}
-	if m.shellRunning {
-		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
-	}
-	// The spinner rests while the agent waits on the user's answers.
-	if m.running && m.answer != "" {
-		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
-	}
-	if len(m.queued) > 0 || len(m.posted) > 0 {
-		// The queue is one block after the transcript, set off by a blank
-		// line like every other block, its prompts together under one hint.
-		if body != "" && !strings.HasSuffix(body, "\n\n") {
-			body += "\n"
-		}
-		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())), "\n") + "\n"
-		}
-		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"
-	}
-	return body
+	return m.appendTail(body)
 }
 
 // addPrompt adds a prompt the operator sent to the conversation, as the
 // start of a turn (shared with the agent view's replay).
 func (m *model) addPrompt(text string) {
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())))
+	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
 }
 
+// notesLine is what stands above the prompt, flush right: Claude Code's
+// passing notice, then the goal. "" for nothing; layoutBottom wraps it in a
+// narrow window.
+func (m model) notesLine(width int) string {
+	var notes []string
+	if m.stashedDraft != nil {
+		notes = append(notes, m.styles.dim.Render("draft stashed"))
+	}
+	if n := m.notice(); n != "" {
+		notes = append(notes, m.styles.dim.Render(n))
+	}
+	if g := m.goalIndicator(); g != "" {
+		notes = append(notes, m.styles.goal.Render(g))
+	}
+	if m.others > 0 {
+		room := width
+		if len(notes) > 0 {
+			room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
+		}
+		if room < 20 {
+			room = width // a row of its own
+		}
+		notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
+	}
+	if len(notes) == 0 {
+		return ""
+	}
+	t := strings.Join(notes, m.styles.dim.Render(" · "))
+	return strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n"
+}
+
+// rowsOf is how many rows text takes in the window.
+func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
+
 func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
 	if m.metrics != nil {
@@ -2976,7 +2959,7 @@ func (m model) bodyView(avail int, _ string) string {
 		// Replace the last visible line in place rather than copying the
 		// whole transcript slice.
 		below := len(lines) - end
-		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines")))
+		notice := clipTo(m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · PgDn or scroll down to follow", below, plural1(below, "line", "lines"))), m.contentWidth())
 		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
 	} else {
 		visible = strings.Join(shown, "\n")
@@ -3295,11 +3278,7 @@ const errorFoldLines = 10
 // indent, the shortest messages whole, longer ones folded to errorFoldLines
 // rows with a "…" and the expand hint until expanded.
 func (m model) renderError(id int, text string) string {
-	w := m.contentWidth()
-	if w <= 0 {
-		w = 80
-	}
-	lines := strings.Split(wrapPrompt(text, w), "\n")
+	lines := m.foldedErrorLines(text)
 	expanded := m.expandedErrs[id]
 	shown := lines
 	if !expanded && len(lines) > errorFoldLines {
@@ -3349,11 +3328,8 @@ func (m model) expandErrors(body string) (string, bool) {
 
 // foldedErrorLines is an error's wrapped rows at the window's width.
 func (m model) foldedErrorLines(text string) []string {
-	w := m.contentWidth()
-	if w <= 0 {
-		w = 80
-	}
-	return strings.Split(wrapPrompt(text, w), "\n")
+	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.contentWidth())
+	return strings.Split(strings.TrimPrefix(rows, "✗ "), "\n")
 }
 
 // exitWindow is how long a first ctrl+c stays armed.
@@ -3465,7 +3441,7 @@ func (m model) page() int {
 // block, so tool calls and later text follow it in order.
 func (m *model) flushAnswer() {
 	if strings.TrimSpace(m.answer) != "" {
-		m.history = append(m.history, RenderAssistant(m.opts, m.answer, m.contentWidth()))
+		m.history = append(m.history, RenderAssistant(m.opts, m.answer, flowWidth))
 	}
 	m.answer = ""
 }

@@ -51,12 +51,12 @@ func TestShellResultBlock(t *testing.T) {
 	m = mm.(model)
 	// Back to back, the two calls fold into one row naming them and the
 	// latest call; ctrl+o shows each with its output.
-	folded := m.expandToolGroups(strings.Join(m.history, ""))
+	folded := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
 	if !strings.Contains(folded, "● Listed 2 directories · 1 failed (ctrl+o to expand)\n  ⎿  Bash(ls /nope)\n") || strings.Contains(folded, "maxdepth") {
 		t.Fatalf("folded:\n%s", folded)
 	}
 	m = update(t, m, keyMsg("ctrl+o"))
-	out := m.expandToolGroups(strings.Join(m.history, ""))
+	out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
 	for _, want := range []string{
 		"● Bash(pwd && find . -maxdepth 2", "…)\n",
 		"  ⎿  1\n     2\n     3\n     … +9 lines\n",
@@ -85,7 +85,7 @@ func TestAgentRowFollowsSessionEvents(t *testing.T) {
 		mm, _ := m.handleEvent(&ev)
 		m = mm.(model)
 	}
-	view := func() string { return m.expandAgentRows(strings.Join(m.history, "")) }
+	view := func() string { return layoutText(m.expandAgentRows(strings.Join(m.history, "")), m.contentWidth()) }
 
 	step(core.Event{Type: "tool.start", Data: map[string]any{
 		"tool": "task", "tool_call_id": "call_9", "arguments": `{"description":"Inspect repository files","agent_id":"helper"}`,

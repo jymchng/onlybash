@@ -82,8 +82,7 @@ func TestFlowReplyRows(t *testing.T) {
 	if got := m.flowReply("Goal-max started · clarify", false); got != "■  Goal-max started · clarify\n\n" {
 		t.Fatalf("reply %q", got)
 	}
-	m.width = 20
-	lines := strings.Split(strings.TrimSuffix(m.flowReply("Goal-max resumed · implement", false), "\n\n"), "\n")
+	lines := strings.Split(strings.TrimSuffix(layoutText(m.flowReply("Goal-max resumed · implement", false), 20), "\n\n"), "\n")
 	if len(lines) < 2 || !strings.HasPrefix(lines[0], "■  ") {
 		t.Fatalf("narrow reply %q", lines)
 	}
@@ -261,10 +260,13 @@ func TestFlowGoalsTab(t *testing.T) {
 	m.openInfo("Goals")
 	v := m.View()
 	for _, want := range []string{"Goal-max", "revision 9", "Intent: rate limiting", "✔ 1   Add the limiter middleware", "2 attempts",
-		"● 2   Make the limits configurable", "implementing", "○ 3", "◌ 4", "postponed", "⊘ 5", "skipped · not needed", "✕     Migrate old config", goalsHint} {
+		"● 2   Make the limits configurable", "implementing", "○ 3", "◌ 4", "postponed", "⊘ 5", "skipped · not needed", "✕     Migrate old config"} {
 		if !strings.Contains(v, want) {
 			t.Fatalf("missing %q in\n%s", want, v)
 		}
+	}
+	if !strings.Contains(squeeze(v), squeeze(goalsHint)) {
+		t.Fatalf("the keys are cut in\n%s", v)
 	}
 	for _, l := range strings.Split(v, "\n") {
 		if strings.Contains(l, "Make the limits") && !strings.Contains(l, "implementing") {

@@ -10,6 +10,9 @@ package tui
 // subagent.progress and subagent.finished on the parent's stream, each
 // carrying the spawning tool_call_id, and the row is drawn from that state
 // at view time, so it changes in place as events arrive.
+//
+// A row that is a preview (a call, an agent's activity) is one line cut at
+// the window's edge; output and errors wrap (reflow.go).
 
 import (
 	"fmt"
@@ -185,15 +188,16 @@ const maxRowActivity = 3
 // renderAgentRow draws ● Agent(desc) and its ⎿ state.
 func (m model) renderAgentRow(r *agentRow) string {
 	st := m.styles
-	w := m.contentWidth()
-	desc := truncate(previewOneLine(r.Description), max(10, w-10))
-	head := RenderTool(m.opts, "task", desc)
-	dimLine := func(prefix, s string) string { return prefix + st.dim.Render(truncate(s, max(10, w-6))) + "\n" }
+	desc := truncate(previewOneLine(r.Description), previewCells)
+	head := clipLine(RenderTool(m.opts, "task", desc))
+	dimLine := func(prefix, s string) string {
+		return clipLine(prefix+st.dim.Render(truncate(s, previewCells))) + "\n"
+	}
 	first := "  " + st.dim.Render("⎿ ") + " "
 	switch {
 	case r.Finished && (r.State == core.TaskFailed || r.Error != ""):
 		msg := firstNonEmptyStr(r.Error, "failed")
-		return head + first + st.red.Render(truncate("Error: "+msg, max(10, w-6))) + "\n"
+		return head + first + st.red.Render(truncate("Error: "+msg, previewCells)) + "\n"
 	case r.Finished && r.State == core.TaskCancelled:
 		return head + first + st.yellow.Render("Stopped") + "\n"
 	case r.Background:
@@ -210,7 +214,7 @@ func (m model) renderAgentRow(r *agentRow) string {
 		stats = append(stats, shortDuration(elapsed))
 		return head + dimLine(first, "Done ("+strings.Join(stats, " · ")+")")
 	case r.Ended:
-		return head + first + st.red.Render(truncate(r.Summary, max(10, w-6))) + "\n"
+		return head + first + st.red.Render(truncate(r.Summary, previewCells)) + "\n"
 	case len(r.Activity) == 0:
 		return head + dimLine(first, "Initializing…")
 	}

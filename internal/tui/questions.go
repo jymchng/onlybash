@@ -321,7 +321,7 @@ func questionNumber(msg tea.KeyMsg) (int, bool) {
 func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
-	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), m.contentWidth()))
+	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
@@ -341,7 +341,7 @@ func (m *model) submitAnswers() tea.Cmd {
 func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
-	m.history = append(m.history, renderDeclined(m.styles, s.questions, m.contentWidth()))
+	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))
 	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
 	if s.agent != "" {

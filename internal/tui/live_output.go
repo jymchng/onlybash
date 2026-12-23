@@ -18,10 +18,10 @@ func (m model) liveTailBlock() string {
 	if len(lines) > liveTailRows {
 		lines = lines[len(lines)-liveTailRows:]
 	}
-	width := max(20, m.contentWidth()-6)
+	width := max(1, m.contentWidth()-6)
 	var b strings.Builder
 	for i, l := range lines {
-		l = clipRunes(stripANSI(l), width)
+		l = fitWidth(stripANSI(l), width)
 		prefix := "     "
 		if i == 0 {
 			prefix = "  ⎿  "
@@ -29,13 +29,4 @@ func (m model) liveTailBlock() string {
 		b.WriteString(m.styles.dim.Render(prefix+l) + "\n")
 	}
 	return b.String()
-}
-
-// clipRunes cuts s to n runes, ending in "…" when cut.
-func clipRunes(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n-1]) + "…"
 }

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/editdist"
@@ -104,11 +103,10 @@ func (m *model) reportUnknownCommand(text string) {
 // typed in.
 func (m *model) commandProblem(text, said string) {
 	if m.viewKey != "" {
-		m.goalViewNote(m.styles.red.Render(wrapPrompt("  "+said, m.contentWidth())) + "\n\n")
+		m.goalViewNote(m.styles.red.Render(wrapPrompt("  "+said, flowWidth)) + "\n\n")
 		return
 	}
-	// Wrapped here: sessionReply may break a line after the "/" of a name.
-	m.sessionReply(text, ansi.Wrap(said, max(1, m.contentWidth()-5), ""), true)
+	m.sessionReply(text, said, true)
 }
 
 // nearestCommand is the command or alias closest to a mistyped name, or "".

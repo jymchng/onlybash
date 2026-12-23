@@ -72,10 +72,10 @@ func (m *model) goalCommand(args string) tea.Cmd {
 	args = strings.TrimSpace(args)
 	reply := func(text string) string {
 		const indent = "     "
-		wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
+		wrapped := ansi.Wrap(text, flowWidth, "")
 		return m.styles.dim.Render("  ⎿  ") + strings.ReplaceAll(wrapped, "\n", "\n"+indent) + "\n\n"
 	}
-	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
+	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
 	switch {
 	case args == "":
 		// The sheet shows the goal stored on the session too, which
@@ -181,7 +181,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.checking = false
 	if msg.cleared {
-		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth()))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth))+"\n\n")
 		m.forgetGoal(false)
 		return nil
 	}
@@ -303,7 +303,7 @@ func (m *model) pauseGoalAfterFailure(message string) {
 	default:
 		return
 	}
-	m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt(prefix+hint, m.contentWidth()))+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt(prefix+hint, flowWidth))+"\n\n")
 }
 
 // backgroundAgentsWorking reports whether one of this conversation's

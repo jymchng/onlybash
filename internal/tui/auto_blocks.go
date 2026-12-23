@@ -138,7 +138,7 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 		many = "for the rest of this session"
 	}
 	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(msg.retry, "\n\n"))
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())))
+	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
 	m.startTurn()
 	return m.submit(text)
 }
@@ -151,6 +151,15 @@ func (m *model) stoppedKey(key string) (tea.Cmd, bool) {
 	b := []core.AutoBlock{*m.stopped}
 	m.chordX, m.stopped = false, nil
 	return m.approveBlocks(b, b, key == "y"), true
+}
+
+// stoppedLines is that note as it stands above the prompt.
+func (m model) stoppedLines(width int) string {
+	note := m.stoppedNote(width)
+	if len(note) == 0 {
+		return ""
+	}
+	return strings.Join(note, "\n") + "\n"
 }
 
 func (m model) stoppedNote(width int) []string {

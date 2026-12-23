@@ -44,7 +44,7 @@ func (m *model) isClear(text string) bool {
 func (m *model) clearCommand(args string) tea.Cmd {
 	command, name := strings.TrimSpace("/clear "+args), cleanTitle(args)
 	if m.viewKey != "" {
-		m.goalViewNote(m.styles.red.Render(wrapPrompt("  /clear starts a new main conversation. Go back to it first (esc), then type /clear.", m.contentWidth())) + "\n\n")
+		m.goalViewNote(m.styles.red.Render(wrapPrompt("  /clear starts a new main conversation. Go back to it first (esc), then type /clear.", flowWidth)) + "\n\n")
 		return nil
 	}
 	if m.running || m.compacting || m.shellRunning {
