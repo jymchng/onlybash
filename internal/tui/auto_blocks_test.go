@@ -133,9 +133,9 @@ func TestApproveBlockedCommandInPermissions(t *testing.T) {
 	if !m.running || m.permPanel != nil {
 		t.Fatal("the agent did not go on")
 	}
-	last := stripANSI(strings.Join(m.history, "\n"))
-	if !strings.Contains(last, "rm -rf  'a  a'") || strings.Contains(last, "rm -rf b") {
-		t.Fatalf("told the agent:\n%s", last)
+	// Only the r row is named to the agent, space for space.
+	if again := msg.(blocksApprovedMsg).retry; len(again) != 1 || again[0] != "rm -rf  'a  a'" {
+		t.Fatalf("told the agent %q", again)
 	}
 }
 
