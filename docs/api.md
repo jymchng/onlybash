@@ -205,13 +205,13 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}` | Session detail incl. resource meter and `permission_mode` (the live mode set with `PATCH`, else the latest top-level task's `execution.permission_mode`; absent when neither). |
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). |
-| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). |
+| `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
 | `POST` | `/v1/sessions/{session_id}/pause` | Pause between turns. |
 | `POST` | `/v1/sessions/{session_id}/close` | Terminate and unregister. |
-| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals and its folder (transcript, workspace, memory). Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
+| `DELETE` | `/v1/sessions/{session_id}` | Delete the session completely: cancels its running turns and their subagents, waits for them to stop (at most 10 seconds), then removes the session, its file snapshots, its tasks (subagent tasks and their sessions too), events, artifacts, checkpoints, approvals, workflow runs and its folder (transcript, workspace, memory), and stops its background shells. Also works for tasks whose session record is already gone. `204`; `404` when nothing belongs to the id. The agents hub's second `ctrl+x` calls it. |
 | `GET` | `/v1/sessions/{session_id}/checkpoints` | Infrastructure checkpoints. |
 | `POST` | `/v1/sessions/{session_id}/messages` | Hand a message to the session's running turn: body `{"text": "…", "id": "optional"}`. The turn reads it at its next tool boundary (after the current tool results, before the next model call), and a turn cannot finish while messages wait. `202 {"id","status":"queued"}`; `409` when no turn is running (send it as a task); `400` for empty text. A turn that fails or is cancelled drops what it never read, so clients resend those. Clients post all queued prompts here on send now (`ctrl+x ctrl+s`), then background the task's foreground shell with `/v1/tasks/{id}/background`, so the turn is never cancelled. |
 
@@ -435,7 +435,9 @@ set the run's attempt budget, per-phase models, goal-list limits and
 whether clarify is skipped; a start's own `skip_clarify` still turns it on.
 A start whose `settings` carry `"goal_flow_headless":"true"` (what
 `onlybash -p --goal-max` sends) offers its phases no `ask_user_question`
-and never parks an approval.
+and never parks an approval. With `"no_session_persistence":"true"` a pause
+answers `409 workflow_run_not_kept`: the client deletes the session when the
+run stops.
 
 A stale `If-Match` answers `409 revision_conflict`; a run another daemon drives answers `409 goal_owner_conflict`, a finished one `409 workflow_run_finished`. Every goal
 operation answers the new revision and a mutation receipt. A person's change
@@ -622,7 +624,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
-`hook.started`, `hook.finished`, `hooks.withheld`.
+`hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -670,6 +672,10 @@ too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
 not run: one per file as a run starts, and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
+
+`settings.switches_off` (`message`) says that switches such as `webTools` are off
+because a settings file cannot be read. It comes once in a session for each
+problem.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and
@@ -780,14 +786,19 @@ not in use creates the session under that id (`onlybash --session-id`); a
 non-UUID is refused with 422 and an id in use with 409.
 
 Task metadata `no_session_persistence: "true"` on a top-level task makes the
-daemon delete the session record and its folder when the run ends.
+daemon delete the session record and its folder when the run ends, and stop
+its shells. The task record, its events and subagents' sessions stay until
+`DELETE /v1/sessions/{id}`, which print mode calls once it has the result. A
+session that already had a task without this key is kept: it was there before
+the run.
 
 Task metadata `mcp_config` (a JSON object of name → server config) adds MCP
 servers for the task, scope `dynamic`, replacing same-named ones;
 `strict_mcp_config: "true"` drops every configured server first.
 
 Task metadata `setting_sources` (comma-separated `user`, `project`,
-`local`) limits which settings files supply the task's permission settings.
+`local`) limits which settings files supply the task's permission settings;
+`bare: "true"` leaves out all three. Managed settings always apply.
 The daemon reads project settings from the task's `settings_dir`, else its
 `project_dir`, never from its own working directory. The server sets
 `settings_dir` when it makes a worktree: the run works in the worktree under
@@ -841,7 +852,7 @@ the session's mode was changed during the active run).
 A workflow run record (`core.WorkflowRun`, PRD-022) has `workflow_run_id`,
 `workflow`, `session_id`, `state` (`running`, `paused`, `completed`,
 `failed`, `cancelled`), `pause_reason` (`person`, `cancelled`, `gave_up`,
-`rate_limited`, `error`, `daemon_stopped`), `intent`, `phase`,
+`rate_limited`, `settings_unreadable`, `error`, `daemon_stopped`), `intent`, `phase`,
 `phase_iteration`, `attempt`, `phase_task_id`, `phase_task_iteration`,
 `phase_task_ids`, `context` (the workflow's own state; for goal_flow, its
 phase, goal list and attempt counts), `owner`, `lease_expiry`, `version`,

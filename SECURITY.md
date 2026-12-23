@@ -27,6 +27,11 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* A settings file that cannot be read never counts as one without rules: no turn
+  starts until it is corrected, in bypass mode too. A project's committed file can
+  therefore stop turns in that project, but not loosen them. An unknown key is only
+  reported, and the rest of the file applies. See "A settings file
+  that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The
@@ -34,6 +39,31 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
+
+### Settings that cannot be read
+
+What each reader of the settings does when a file has a syntax error or a wrong
+type, or cannot be opened. A command or the daemon does not start with such a
+file; this is about a daemon that is already running.
+
+| Setting | When it cannot be read |
+| --- | --- |
+| `permissions` | No turn, subagent or schedule starts. |
+| `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
+| `sandboxNetwork` (with the sandbox on) | No network. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `projectWorkspace` | A run for a project folder does not start. |
+| `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
+| `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |
+| `hooks` | Those of the file do not run, and the run says so. A broken managed file turns all hooks off. `--require-hooks` stops the run. |
+| `mcpServers` and the approvals | No configured server starts. |
+| `enabledPlugins` | A project's choices do not count; with a broken user or managed file no plugin is on. |
+| `skillOverrides` | No skills are offered. |
+| `agentModels`, `availableModels` for a subagent | The subagent keeps its parent's model. |
+| `remoteHosts` | None is known. |
+| `fabric.acceptSpawn` | Off, as by default. |
+| `providers`, `model`, `modelPricing`, `env` | The daemon keeps what it read when it started. |
+| `autoCompact…`, `compact…`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `notifySpawner`, `theme`, `statusLine` | The default. They restrict nothing. |
 
 ### Known limitations
 
@@ -43,9 +73,27 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * The command sandbox limits a command, not trust in what it leaves behind: the
   workspace stays writable, so a command can plant code that someone runs later
   (a Makefile, a test, a script named by `core.hooksPath`). With
-  `protectGit: "hooks"` it can also create `.git/commondir`, which makes a later
-  Git outside the sandbox read another folder's config and hooks; `"all"` closes
-  that. Submodules and nested repositories are not protected. Files are readable
+  `protectGit: "hooks"` it can also create files in `.git` that make a later Git
+  outside the sandbox run its code; `"all"` closes that:
+  * `.git/commondir` makes Git read another folder's config and hooks. A plain
+    `git status` is enough.
+  * `.git/rebase-merge` or `.git/rebase-apply` is an unfinished rebase.
+    `git rebase --continue` runs the commands listed in the first and applies
+    the patches in the second. If
+    `git status` reports a rebase you did not start, use `git rebase --quit`.
+  * **Linked worktrees** share this. A command in one can do both to the main
+    checkout and leave a rebase in any worktree. It can also change the
+    `commondir` of the *other* worktrees, and with `extensions.worktreeConfig`
+    on create a missing `config.worktree`.
+  * A folder in `allowWrite` that is, holds or lies in a repository's Git folder
+    keeps that repository's hooks and config read-only, but the gaps above apply
+    to it too. Repositories deeper than its direct subfolders are not looked for.
+* A sandboxed session in a **subfolder** of a repository cannot commit. Git
+  creates its lock files directly in `.git`, so all of it would have to be
+  writable, which would open the gaps above. Start OnlyBash at the repository
+  root instead.
+* In the sandbox, submodules and nested repositories in the workspace are not
+  protected. Files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.
 * Bearer-token auth is the only built-in authentication. Put OnlyBash behind a real

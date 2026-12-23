@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -1500,6 +1501,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case compactDoneMsg:
 		m.addSessionCost(msg.res.CostUSD)
+		m.sessTokens += msg.res.Tokens
 		m.compacting = false
 		m.ctxPercent = 0
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
@@ -1643,6 +1645,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case commandResultMsg:
 		if msg.label == "compact" {
 			m.compacting = false
+			var failed *client.APIError
+			if errors.As(msg.err, &failed) && failed.Usage != nil {
+				m.addSessionCost(failed.Usage.CostUSD) // spent all the same
+				m.sessTokens += failed.Usage.Tokens
+			}
 		}
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine(msg.err.Error()))
@@ -2102,6 +2109,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "settings.switches_off":
+		m.applySwitchesOff(ev)
 	case "hooks.withheld", "hook.finished":
 		m.applyHookEvent(ev)
 	case "model.delta":
@@ -2738,7 +2747,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.PrintResult && opts.InputFormat == "stream-json" {
 		in := stdinReader
 		if in == nil {
-			in = defaultStdin
+			in = os.Stdin
 		}
 		return runStreamInput(ctx, opts, in)
 	}
@@ -2777,6 +2786,9 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
+	if opts.PrintResult && opts.NoPersistence {
+		defer forgetRun(opts, opts.SessionID, ref.TaskID)
+	}
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -2791,6 +2803,10 @@ func runPlain(ctx context.Context, opts Options) error {
 	var tools int
 	var names []string
 	var withheld withheldNote
+	var live *LiveOutput
+	if opts.PrintResult && opts.Verbose {
+		live = NewLiveOutput(opts.Err)
+	}
 	for {
 		ev, serr, done := readStream(stream)
 		if done {
@@ -2803,6 +2819,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			return nil
 		}
 		withheld.see(opts, ev)
+		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
 		}
@@ -2871,7 +2888,7 @@ var stdinReader io.Reader
 func readAllStrings() (string, error) {
 	r := stdinReader
 	if r == nil {
-		r = defaultStdin
+		r = os.Stdin
 	}
 	b, err := io.ReadAll(r)
 	if err != nil {

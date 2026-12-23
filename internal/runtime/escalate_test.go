@@ -3,10 +3,12 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
@@ -168,6 +170,68 @@ func TestEscalationDecisions(t *testing.T) {
 				t.Errorf("events %v asked %d, want %q and %d", ev, len(*asked), c.want, c.asked)
 			}
 		})
+	}
+}
+
+// An agent file's disallowedTools become deny rules. BashUnsandboxed there
+// refuses only what would leave the sandbox, Bash both, and neither the
+// user's allow rule, bypass mode nor a person's yes gets past them.
+func TestAgentFileForbidsEscalation(t *testing.T) {
+	const other = "npm publish"
+	for _, c := range []struct {
+		disallowed      string
+		outside, inside bool // pushCmd is refused there
+		other           bool // and so is another command, outside
+	}{
+		{"BashUnsandboxed", true, false, true},
+		{"BashUnsandboxed(git push *)", true, false, false},
+		{"bash_unsandboxed(git push:*)", true, false, false},
+		{"BashUnsandboxed(npm *)", false, false, true},
+		{"Bash(git push *)", true, true, false},
+		{"WebSearch", false, false, false},
+	} {
+		def, err := agentdefs.Parse("---\nname: x\ndescription: d\ndisallowedTools: " + c.disallowed + "\n---\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mode := range []core.PermissionMode{core.PermBypass, core.PermAuto, core.PermManual, core.PermDontAsk} {
+			for _, allow := range [][]string{{"Bash", "BashUnsandboxed"}, {"Bash"}} {
+				asks := mode == core.PermAuto || mode == core.PermManual
+				approved := len(allow) == 2 || asks
+				tr, asked := escalateRun(t, "Yes, this once", func(cfg *runtime.Config) {
+					cfg.Execution.PermissionMode = mode
+					cfg.Rules = &runtime.PermissionRules{Allow: allow, Deny: def.DisallowedTools}
+				}, outside("c1", pushCmd), call("c2", "bash", map[string]any{"command": pushCmd}), outside("c3", other))
+				var want, got []string
+				if approved && !c.outside {
+					want = append(want, "outside "+pushCmd)
+				}
+				if !c.inside {
+					want = append(want, "inside "+pushCmd)
+				}
+				if approved && !c.other {
+					want = append(want, "outside "+other)
+				}
+				for _, r := range requests(tr) {
+					where := "inside "
+					if r.Unsandboxed {
+						where = "outside "
+					}
+					got = append(got, where+r.Command)
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s, %s, allow %v: ran %q, want %q", c.disallowed, mode, allow, got, want)
+				}
+				for _, q := range *asked {
+					if c.outside && strings.Contains(q.Question, pushCmd) || c.other && strings.Contains(q.Question, other) {
+						t.Errorf("%s, %s: asked about a denied command: %s", c.disallowed, mode, q.Question)
+					}
+				}
+				if ev := escalations(tr); len(ev) != 2 || (ev[0] == "refused by rule") != c.outside || (ev[1] == "refused by rule") != c.other {
+					t.Errorf("%s, %s, allow %v: events %v", c.disallowed, mode, allow, ev)
+				}
+			}
+		}
 	}
 }
 

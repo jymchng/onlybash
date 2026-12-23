@@ -90,6 +90,34 @@ func TestParseInvalid(t *testing.T) {
 	}
 }
 
+// A rule for commands outside the sandbox keeps the one spelling the
+// permission rules know, however the file writes it: another would deny
+// nothing. It is a restriction only, never a tool to ask for.
+func TestParseUnsandboxed(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"BashUnsandboxed":                        "BashUnsandboxed",
+		"BashUnsandboxed(git push *)":            "BashUnsandboxed(git push *)",
+		"bashunsandboxed(Make X)":                "BashUnsandboxed(Make X)",
+		"bash_unsandboxed":                       "BashUnsandboxed",
+		"Bash_Unsandboxed(a, b), Bash(rm *)":     "BashUnsandboxed(a, b)|bash(rm *)",
+		"[\"BashUnsandboxed(npm *)\", \"Bash\"]": "BashUnsandboxed(npm *)|bash",
+	} {
+		d, err := Parse(file("x", "disallowedTools: "+in+"\n"))
+		if got := strings.Join(d.DisallowedTools, "|"); err != nil || got != want || d.Tools != nil {
+			t.Errorf("%s: %q, tools %q, %v; want %q", in, got, d.Tools, err, want)
+		}
+	}
+	for _, front := range []string{
+		"disallowedTools: BashUnsandboxed*\n", "disallowedTools: BashUnsandboxed(\n", "disallowedTools: BashUnsandboxed()\n",
+		"tools: BashUnsandboxed(git push *)\n", "allowedTools: BashUnsandboxed\n",
+	} {
+		if d, err := Parse(file("x", front)); err == nil {
+			t.Errorf("%q was accepted: %+v", front, d)
+		}
+	}
+}
+
 func TestDiscover(t *testing.T) {
 	t.Parallel()
 	home, user, project := t.TempDir(), t.TempDir(), t.TempDir()
