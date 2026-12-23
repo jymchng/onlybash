@@ -114,9 +114,9 @@ func (c *Client) rootURL() string {
 	return c.loc.url
 }
 
-// roundTrip is hc.Do with a GoneError as it is, without the request's address
+// sendOnce is hc.Do with a GoneError as it is, without the request's address
 // in front of it.
-func roundTrip(hc *http.Client, req *http.Request) (*http.Response, error) {
+func sendOnce(hc *http.Client, req *http.Request) (*http.Response, error) {
 	resp, err := hc.Do(req)
 	var gone *GoneError
 	if errors.As(err, &gone) {
