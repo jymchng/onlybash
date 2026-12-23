@@ -264,8 +264,8 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 	if err := acceptsSpawn(""); err != nil {
 		return nil, err
 	}
-	if h.srv.executor == nil || h.srv.Provider == nil {
-		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider configured")
+	if why := h.srv.cannotRun(); why != "" {
+		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider that is ready: "+why)
 	}
 	var body remoteSpawnBody
 	dec := json.NewDecoder(strings.NewReader(string(raw)))

@@ -159,9 +159,18 @@ func remoteTest(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	_, source, _ := reg.Token(name)
+	provider, notReady := "", ""
+	if chk.Usable() {
+		if c, err := reg.Client(name); err == nil {
+			if cat, err := c.ListModels(ctx); err == nil {
+				provider, notReady = hostProvider(cat, cfg.SSH)
+			}
+		}
+	}
 	if *asJSON {
 		_ = emitJSON(stdout, map[string]any{"name": name, "steps": steps, "status": chk.Status, "reason": chk.Reason, "version": chk.Version,
-			"machine_id": chk.MachineID, "api_version": chk.APIVersion, "capabilities": chk.Capabilities, "token_source": source})
+			"machine_id": chk.MachineID, "api_version": chk.APIVersion, "capabilities": chk.Capabilities, "token_source": source,
+			"provider": provider, "provider_ready": provider != "" && notReady == ""})
 	} else {
 		mark := "✓"
 		if !chk.Usable() {
@@ -176,11 +185,49 @@ func remoteTest(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "  version %s · machine %s · api %d · %s\n", chk.Version, chk.MachineID, chk.APIVersion, strings.Join(chk.Capabilities, ", "))
 		}
 		fmt.Fprintf(stdout, "  token: %s\n", firstNonEmptyStr(source, "none"))
+		switch {
+		case notReady != "":
+			fmt.Fprint(stdout, notReady)
+		case provider != "":
+			fmt.Fprintf(stdout, "  provider: %s, ready\n", provider)
+		}
 	}
 	if !chk.Usable() {
 		return exitError
 	}
 	return exitOK
+}
+
+// hostProvider is the provider sessions on a host run on, and, when it is not
+// ready, what to do there. "" when the host does not say.
+func hostProvider(cat *client.ModelCatalog, ssh string) (name, notReady string) {
+	var active *client.ProviderModels
+	var others []string
+	for i, p := range cat.Providers {
+		switch {
+		case p.Active:
+			active = &cat.Providers[i]
+		case p.Configured:
+			others = append(others, p.Name)
+		}
+	}
+	if active != nil && active.Configured {
+		return active.Name, ""
+	}
+	name = cat.Provider
+	where := "on that host"
+	if ssh != "" {
+		where = "there (ssh " + ssh + ")"
+	}
+	if len(others) > 0 {
+		return name, fmt.Sprintf("  ! its default provider %s is not ready, so sessions started there fail. Ready there: %s\n"+
+			"    Choose one %s: onlybash config set provider %s\n", name, strings.Join(others, ", "), where, others[0])
+	}
+	return name, "  ! no provider is ready there, so sessions started there fail. Set one up " + where + ":\n" +
+		"    ChatGPT:      onlybash auth login codex\n" +
+		"    an API key:   onlybash auth login anthropic   (all names: onlybash config providers)\n" +
+		"    a gateway:    onlybash config add-provider NAME --api openai|anthropic --base-url URL --use\n" +
+		"    Then check it there: onlybash config check\n"
 }
 
 func remoteLogin(args []string, stdout, stderr io.Writer) int {

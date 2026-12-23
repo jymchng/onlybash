@@ -80,10 +80,14 @@ func (s ReplayStyle) Wire() Wire {
 type ReasoningConfig struct {
 	Replay ReplayStyle
 	// Efforts are the levels sent unchanged; others go through OpenAIEffort.
+	// Set but empty, no effort is ever sent.
 	Efforts []string
 	// Off is merged into the body to turn thinking off for one request.
 	Off map[string]any
 }
+
+// never reports a provider that must not be sent an effort.
+func (c ReasoningConfig) never() bool { return c.Efforts != nil && len(c.Efforts) == 0 }
 
 // effort is the level to send for a requested one.
 func (c ReasoningConfig) effort(e string) string {

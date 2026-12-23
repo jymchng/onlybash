@@ -541,6 +541,7 @@ func TestCallsOutsideARunReportCost(t *testing.T) {
 			}
 			cfg.Provider, cfg.Model, cfg.Executor, cfg.DataDir = "fake", "fake-1", "local", srv.Config.DataDir
 			srv.Config = cfg
+			srv.providers = newProviderSet(srv)
 		}
 		_, task := seedAgentAndTask(t, srv, strings.Repeat("do it ", 200)) // more than its summary
 		if err := exec.Run(context.Background(), task.ID); err != nil {

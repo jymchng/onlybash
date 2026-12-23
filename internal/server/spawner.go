@@ -295,10 +295,10 @@ func (sp *spawner) resolveDir(dir string) (string, error) {
 func (sp *spawner) newAgent(ctx context.Context, modelRef, createdBy string) (*core.Agent, error) {
 	s := sp.exec.srv
 	provider, modelName := "", strings.TrimSpace(modelRef)
-	if s.Config != nil {
-		provider = s.Config.Provider
+	if cfg := s.settings(); cfg != nil {
+		provider = cfg.Provider
 		if i := strings.Index(modelName, "/"); i > 0 {
-			if key, _, ok := s.Config.LookupProvider(modelName[:i]); ok {
+			if key, _, ok := cfg.LookupProvider(modelName[:i]); ok {
 				provider, modelName = key, modelName[i+1:]
 			}
 		}
