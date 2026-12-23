@@ -42,6 +42,7 @@ var (
 	flagWatch    = flag.Bool("load.watch", false, "a client follows the events of each turn")
 	flagChunks   = flag.Int("load.chunks", 40, "pieces of an answer")
 	flagEvery    = flag.Duration("load.every", 50*time.Millisecond, "time between two pieces")
+	flagSettle   = flag.Bool("load.settle", false, "wait at the end until the unused connections to the model are closed (90 s), and say what is left")
 	flagProfiles = flag.String("load.profiles", "", "folder for the daemon's profiles")
 	flagName     = flag.String("load.name", "", "first column of the table, to tell builds apart")
 	flagMaxAdded = flag.Duration("load.max", 0, "fail when p95 of what is added to a turn is above this")
@@ -475,6 +476,11 @@ func measure(t *testing.T, version string, tool bool, turns int) {
 		max(0, after.LockWait-before.LockWait)*1000/n, float64(after.Writes-before.Writes)/n,
 		usedConns, mb(float64(peak)), (float64(busy.HeapLive+busy.Stacks)-float64(idle.HeapLive+idle.Stacks))/float64(turns)/1024,
 		threads, busy.Goroutines, end.Goroutines, files, endFiles, mb(float64(before.HeapLive)), mb(float64(end.HeapLive)))
+	if *flagSettle {
+		time.Sleep(95 * time.Second)
+		left := d.stats(true)
+		fmt.Printf("  95 s later: %d goroutines (%d before), %d files, %s live\n", left.Goroutines, before.Goroutines, d.files(), mb(float64(left.HeapLive)))
+	}
 	if m.lists.Load() > 1 {
 		fmt.Printf("  model lists asked for: %d\n", m.lists.Load())
 	}

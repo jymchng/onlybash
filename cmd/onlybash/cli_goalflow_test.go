@@ -87,7 +87,7 @@ func TestGoalFlowPrintJSONAndSubcommands(t *testing.T) {
 	c, url, sid := goalFlowServer(t, script)
 	var out, errb bytes.Buffer
 	req := client.StartWorkflowRequest{Intent: "two things", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
-	code := runGoalFlowPrint(context.Background(), c, sid, false, req, "json", &out, &errb)
+	code := runGoalFlowPrint(context.Background(), c, sid, false, req, "json", false, &out, &errb)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 	}
@@ -129,7 +129,7 @@ func TestGoalFlowPrintGiveUpExitsOne(t *testing.T) {
 	req := client.StartWorkflowRequest{Intent: "impossible", SkipClarify: true, Settings: map[string]string{"goal_flow_headless": "true"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb)
+	code := runGoalFlowPrint(ctx, c, sid, false, req, "text", false, &out, &errb)
 	if code != exitError {
 		t.Fatalf("exit %d: %q %q", code, out.String(), errb.String())
 	}
@@ -163,7 +163,7 @@ func TestGoalFlowPrintReportsRunningShells(t *testing.T) {
 			}
 			var out, errb bytes.Buffer
 			req := client.StartWorkflowRequest{Intent: "one thing", Goals: []string{"first"}, Settings: map[string]string{"goal_flow_headless": "true"}}
-			if code := runGoalFlowPrint(ctx, c, sid, false, req, tc.format, &out, &errb); code != exitOK {
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, tc.format, false, &out, &errb); code != exitOK {
 				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 			}
 			shells, err := c.ListShells(ctx, sid)
@@ -236,7 +236,7 @@ func TestGoalFlowPrintNoPersistence(t *testing.T) {
 				req.Settings["no_session_persistence"] = "true"
 			}
 			var out, errb bytes.Buffer
-			if code := runGoalFlowPrint(ctx, c, sid, false, req, "text", &out, &errb); code != tc.code {
+			if code := runGoalFlowPrint(ctx, c, sid, false, req, "text", false, &out, &errb); code != tc.code {
 				t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 			}
 			<-watched
@@ -268,7 +268,7 @@ func TestGoalFlowPrintNoPersistenceStartFails(t *testing.T) {
 		c, _, sid := goalFlowServer(t, model.NewScript())
 		req := client.StartWorkflowRequest{Workflow: "no_such", Intent: "x", Settings: map[string]string{"no_session_persistence": "true"}}
 		var out, errb bytes.Buffer
-		if code := runGoalFlowPrint(context.Background(), c, sid, fresh, req, "text", &out, &errb); code != exitError {
+		if code := runGoalFlowPrint(context.Background(), c, sid, fresh, req, "text", false, &out, &errb); code != exitError {
 			t.Fatalf("exit %d: %s", code, errb.String())
 		}
 		if _, err := c.GetSession(context.Background(), sid); client.IsNotFound(err) != fresh {

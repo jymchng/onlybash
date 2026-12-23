@@ -63,6 +63,8 @@ func (c *Config) resolveProvider() error {
 	return nil
 }
 
+const fromStore = "auth.json (onlybash auth login)"
+
 // resolveKey finds a provider's key: settings apiKey, apiKeyHelper, the
 // apiKeyEnv variables, then `onlybash auth login`. The source is returned
 // for display; it never contains the key.
@@ -85,9 +87,20 @@ func (c *Config) resolveKey(key string, ps ProviderSettings) (string, string) {
 		}
 	}
 	if v := c.Credentials().APIKey(key); v != "" {
-		return v, "auth.json (onlybash auth login)"
+		return v, fromStore
 	}
 	return "", ""
+}
+
+// currentKey is the active provider's key. A daemon loads its Config once; a
+// key that `onlybash auth login` stored later counts at once.
+func (c *Config) currentKey() (key, source string) {
+	if c.APIKey == "" || c.KeySource == fromStore {
+		if v := c.Credentials().APIKey(c.Provider); v != "" {
+			return v, fromStore
+		}
+	}
+	return c.APIKey, c.KeySource
 }
 
 // KeyRequired reports whether the active provider needs an API key.
@@ -99,11 +112,13 @@ func (c *Config) KeyRequired() bool {
 // ProviderConfig is the model-layer configuration for the active provider.
 func (c *Config) ProviderConfig() model.ProviderConfig {
 	_, ps, _ := c.LookupProvider(c.Provider)
+	key, source := c.currentKey()
 	pc := model.ProviderConfig{
 		Name:         c.Provider,
 		Wire:         model.Wire(c.Wire),
 		Model:        c.Model,
-		APIKey:       c.APIKey,
+		APIKey:       key,
+		KeySource:    source,
 		BaseURL:      c.BaseURL,
 		ExactBaseURL: !c.baseFromEnv,
 		AuthHeader:   c.AuthHeader,
@@ -133,12 +148,13 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 	if !ok {
 		return model.ProviderConfig{}, fmt.Errorf("provider %q is not defined", name)
 	}
-	apiKey, _ := c.resolveKey(key, ps)
+	apiKey, source := c.resolveKey(key, ps)
 	pc := model.ProviderConfig{
 		Name:         key,
 		Wire:         model.Wire(ps.API),
 		Model:        firstNonEmpty(modelID, ps.Model),
 		APIKey:       apiKey,
+		KeySource:    source,
 		BaseURL:      ps.BaseURL,
 		ExactBaseURL: true,
 		AuthHeader:   ps.AuthHeader,
@@ -171,7 +187,8 @@ func (c *Config) Configured(name string) bool {
 		return true
 	}
 	if key == c.Provider {
-		return c.APIKey != ""
+		v, _ := c.currentKey()
+		return v != ""
 	}
 	k, _ := c.resolveKey(key, ps)
 	return k != ""

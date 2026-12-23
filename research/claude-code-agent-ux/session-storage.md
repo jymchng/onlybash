@@ -65,3 +65,42 @@ flat file), `sessionId`, `timestamp`, `type` (`user`, `assistant`,
 
 The implementation of PRD-029 in this repository follows 1, 2 and 5: a
 per-session event log with a bounded tail of stream frames.
+
+## The session picker (docs read 2026-12-23)
+
+From [Manage sessions](https://code.claude.com/docs/en/sessions.md):
+
+- `/resume` and `claude --resume` open the same picker. Any printable
+  character except space, `j` and `k` starts the search; esc leaves the search,
+  then the picker. Space previews, ctrl+r renames.
+- Scope: the current worktree; ctrl+w all worktrees, ctrl+a all projects,
+  ctrl+b the current git branch.
+- A row is labelled with the name, else the generated title, a summary, or a
+  prompt.
+- `claude --resume <name>` without one exact match opens the picker with the
+  name as the search; `/resume <name>` reports an error instead.
+- The page does not say whether the search covers messages or where a match is
+  shown.
+
+OnlyBash's picker follows this for opening, typing and esc, and searches the
+messages too (PRD-077).
+
+## Permission mode of a resumed session (read 2026-12-23)
+
+From the public documentation, [Permission mode on
+resume](https://code.claude.com/docs/en/sessions.md#permission-mode-on-resume):
+
+* `--continue`, `--resume <id>`, or a name that matches one session: the mode
+  the session was in. `bypassPermissions` becomes the mode a new session would
+  start in. Manual becomes `defaultMode` when a settings file sets one.
+* From the picker: the mode of a new session; only plan mode is restored.
+* `/resume` in a session: the current session's mode; only plan is restored.
+* `claude -p`: the mode of a new run; plan under conditions.
+* A background session that still runs keeps its mode, and so does one whose
+  process the supervisor restarts
+  ([agent view](https://code.claude.com/docs/en/agent-view.md#permission-mode-model-and-effort)).
+
+OnlyBash does the same with one exception (card #262): where a rule would give
+a conversation a wider mode than its own, it keeps its own. So manual stays
+manual under a wider `defaultMode`, and accept edits stays accept edits when
+`/resume` is typed in a terminal in bypass mode.

@@ -29,6 +29,8 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		return sessionClose(rest, stdout, stderr)
 	case "transcript":
 		return sessionTranscript(rest, stdout, stderr)
+	case "export":
+		return sessionExport(rest, stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, sessionUsage)
 		return exitOK
@@ -46,6 +48,7 @@ Commands:
   get <session_id>       Show one session
   close <session_id>     Terminate and unregister a session
   transcript <session_id>  Print the working-memory transcript
+  export <id|name> [file]  Save the conversation as text, or as Markdown in a .md file
 `
 
 // sessionCreate implements `onlybash session create`.

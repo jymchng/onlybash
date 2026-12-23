@@ -2,10 +2,12 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
+	"runtime/debug"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 )
 
 // newServer builds the route table. It is extended by routes_*.go files.
@@ -13,8 +15,7 @@ func newServer(deps Deps) *Server {
 	s := &Server{deps: deps, notes: newNotificationHub()}
 
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer)
-	r.Use(requestID)
+	r.Use(recoverer)
 
 	r.Get("/healthz", s.handleHealth)
 
@@ -40,6 +41,7 @@ func (s *Server) mountRoutes(r chi.Router) {
 	s.mountExtensionRoutes(r)
 	s.mountShellRoutes(r)
 	s.mountScheduleRoutes(r)
+	s.mountSpendingRoutes(r)
 	s.mountSessionRoutes(r)
 	s.mountTaskRoutes(r)
 	s.mountApprovalRoutes(r)
@@ -129,12 +131,24 @@ func transportName(d Deps) string {
 	return d.Config.Transport
 }
 
-func requestID(next http.Handler) http.Handler {
+// recoverer answers a panic in a handler with status 500 and logs it with its
+// stack. It is chi's middleware.Recoverer; that package also links
+// net/http/pprof, expvar and what they need.
+func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := middleware.GetReqID(r.Context())
-		if id != "" {
-			w.Header().Set("X-Request-Id", id)
-		}
+		defer func() {
+			v := recover()
+			if v == nil {
+				return
+			}
+			if v == http.ErrAbortHandler {
+				panic(v) // ends the response on purpose
+			}
+			fmt.Fprintf(os.Stderr, "panic: %v\n\n%s\n", v, debug.Stack())
+			if r.Header.Get("Connection") != "Upgrade" {
+				w.WriteHeader(http.StatusInternalServerError)
+			}
+		}()
 		next.ServeHTTP(w, r)
 	})
 }
@@ -143,7 +157,7 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 	want := "Bearer " + s.deps.Config.APIToken
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != want {
-			writeJSON(w, http.StatusUnauthorized, errorBody("unauthorized", "missing or invalid bearer token", middleware.GetReqID(r.Context())))
+			writeJSON(w, http.StatusUnauthorized, errorBody("unauthorized", "missing or invalid bearer token"))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -156,10 +170,6 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func errorBody(code, msg, reqID string) map[string]any {
-	e := map[string]any{"code": code, "message": msg}
-	if reqID != "" {
-		e["request_id"] = reqID
-	}
-	return map[string]any{"error": e}
+func errorBody(code, msg string) map[string]any {
+	return map[string]any{"error": map[string]any{"code": code, "message": msg}}
 }

@@ -1,0 +1,24 @@
+Hello from the stand-in. You said: hello from print
+EXIT 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

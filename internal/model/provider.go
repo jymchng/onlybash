@@ -16,16 +16,19 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/netenv"
 )
 
 // ProviderConfig selects and configures a model provider. BaseURL overrides the
 // provider default and is useful for gateways and OpenAI-compatible servers;
 // HTTPClient overrides the default client for tests and custom transports.
 type ProviderConfig struct {
-	Name    string
-	Model   string
-	APIKey  string
-	BaseURL string
+	Name   string
+	Model  string
+	APIKey string
+	// KeySource says where APIKey came from ("$OPENAI_API_KEY"), for messages.
+	KeySource string
+	BaseURL   string
 	// Wire overrides the API dialect for a custom provider name that is not
 	// in the registry ("openai" or "anthropic").
 	Wire Wire
@@ -155,14 +158,12 @@ var defaultHTTPClient = sync.OnceValue(func() *http.Client {
 const idleConnsPerHost = 1000
 
 // modelTransport carries every model request, so that all of them share one
-// pool of connections.
-var modelTransport = func() *http.Transport {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+// pool of connections. Proxies and certificates are netenv's.
+var modelTransport = netenv.New(func(tr *http.Transport) {
 	tr.ResponseHeaderTimeout = requestTimeout()
 	tr.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	tr.MaxIdleConns, tr.MaxIdleConnsPerHost = 0, idleConnsPerHost // 0: no limit for all hosts together
-	return tr
-}()
+})
 
 // lastBytesWait is how long the end of a body may take after its last event.
 const lastBytesWait = 50 * time.Millisecond
@@ -337,7 +338,13 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 		resp, err = client.Do(req)
 		info := RetryInfo{Attempt: attempt, MaxAttempts: p.attempts}
 		if err != nil {
+			if staysBroken(err) {
+				return nil, nil, err // say so now
+			}
 			info.Reason = err.Error()
+			if p, ok := connectionProblem(ProviderConfig{Name: "the provider"}, err).(*Problem); ok {
+				info.Reason = p.What
+			}
 		} else if isRetryableStatus(resp.StatusCode) {
 			info.Status = resp.StatusCode
 			info.RetryAfter = retryAfter(resp.Header, time.Now())
@@ -347,6 +354,12 @@ func doWithRetry(ctx context.Context, client *http.Client, build func() (*http.R
 				io.Reader
 				io.Closer
 			}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+			if unsupportedImageInput(string(head)) {
+				return resp, nil, nil // no wait gives the model eyes (PRD-073)
+			}
+			if code, msg := refusal(resp.StatusCode, head); outOfCredit(resp.StatusCode, code, msg) {
+				return resp, nil, nil // waiting does not pay a bill
+			}
 		} else {
 			return resp, nil, nil
 		}
@@ -423,6 +436,7 @@ func refusalReason(status int, body []byte) string {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
+	body = []byte(withoutData(string(body)))
 	if json.Unmarshal(body, &e) == nil && (e.Error.Message != "" || e.Error.Type != "") {
 		kind := e.Error.Type
 		if kind == "" {

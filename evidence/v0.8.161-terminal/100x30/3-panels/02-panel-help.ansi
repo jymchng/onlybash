@@ -1,0 +1,30 @@
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.8.161[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mhello there [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello there
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mHelp[0m  [1;7m General [0m  Commands   Custom commands
+
+  OnlyBash works in your project and runs commands with your permission.
+
+  [1mShortcuts[0m
+[38;5;241m  ! for shell mode                                 shift+tab to cycle modes[39m
+[38;5;241m  / for commands                                   ctrl+s to stash prompt[39m
+[38;5;241m  ctrl+f to search                                 ctrl+o to view latest agent[39m
+[38;5;241m  ctrl+r to search history                         esc to interrupt[39m
+[38;5;241m  ctrl+g to edit in $EDITOR                        ctrl+x ctrl+s to send queued input[39m
+[38;5;241m  ← for agents                                     ? to toggle shortcuts[39m
+
+  [38;5;241mFor more help: https://github.com/jymchng/onlybash/tree/main/docs[39m
+
+  [38;5;241m←/→ to switch · esc to close[39m
+

@@ -343,6 +343,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
+		if cfg.NothingSetUp() && cfg.Model == "" && *model+*provider+*agent == "" && !latest && !resume && command != "agents" {
+			// No turn could run: say what to do, and start no daemon that
+			// would not know the key the person sets next.
+			return fail(stderr, errors.New(cfg.ProviderProblem(cfg.Provider)))
+		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
 			// another provider with /model, and the daemon serves every
@@ -364,6 +369,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	c := newAPIClient(cf)
+	if !printResult && cf.server == "" {
+		for _, m := range networkWarnings() {
+			warning = strings.TrimPrefix(warning+"\n\n⚠ "+m, "\n\n⚠ ")
+		}
+	}
 
 	ws := *workspace
 	if ws == "" {
@@ -566,10 +576,28 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if sess, err := c.GetSession(ctx, sessionID); err == nil {
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
-			// It keeps its permission mode too (bypass stays bypass after a
-			// detach and reattach), unless a flag on this command names one.
-			if m := sess.PermissionMode; m != "" && !flagVisited(fs, "permission-mode") && !*skipPerms && !(noBypass && m == core.PermBypass) {
-				perm = m
+			if !flagVisited(fs, "permission-mode") && !*skipPerms {
+				live := command == "attach" || resumedBackground || activeTask != "" && !background && !forkSession
+				picked := resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
+				was, launch := sess.PermissionMode, perm
+				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
+				note := ""
+				switch {
+				case was == core.PermBypass && perm != was && !live:
+					note = "This conversation was in bypassPermissions mode.\n  It continues in " + string(perm) + " mode (shift+tab changes it)."
+				case was == core.PermManual && sess.PermissionModeAt.IsZero() && launch == core.PermBypass:
+					note = "An older version ran this conversation last and did not\n  store its permission mode. It continues in manual mode\n  (shift+tab changes it)."
+				}
+				if note != "" && !printResult {
+					warning = strings.TrimPrefix(warning+"\n\n⚠ "+note, "\n\n⚠ ")
+				}
+			}
+			// What starts without this terminal (a message, a schedule) runs
+			// in the mode it shows, too.
+			if perm != sess.PermissionMode && !printResult && !background && !forkSession {
+				if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
+					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+				}
 			}
 		}
 	}
@@ -619,7 +647,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			earlier = 0
 		}
 		if len(entries) > 0 {
-			if err := c.PutTranscript(ctx, created.ID, map[string]any{"entries": entries}); err != nil {
+			if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
@@ -655,7 +683,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				entries, earlier = full, 0
 			}
 			if copyActive && len(entries) > 0 {
-				if err := c.PutTranscript(ctx, sessionID, map[string]any{"entries": entries}); err != nil {
+				if err := c.CopyTranscript(ctx, originalID, sessionID, entries); err != nil {
 					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
 				}
 			}
@@ -835,9 +863,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md = map[string]string{}
 			}
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
-			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, stdout, stderr)
+			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
 		opts.GoalFlow = goalStart
+	}
+	if !printResult && !opts.AgentHub && terminalFile(os.Stdout) {
+		opts.UpdatedFrom, opts.JustUpdated = noteVersion(version)
 	}
 	if err := tui.Run(ctx, opts); err != nil {
 		var bg *tui.BackgroundedError

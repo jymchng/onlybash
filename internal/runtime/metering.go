@@ -69,6 +69,9 @@ func (e *EngineImpl) charge(cfg *Config, st *runState, modelName string, sentAt 
 	if limit := st.exec.MaxBudgetUSD; limit > 0 && !p.HasPrice() && st.spending.addUnpriced(modelName) {
 		e.emit(cfg, "budget.unpriced", map[string]any{"model": modelName, "max_cost": limit})
 	}
+	if cfg.Spent != nil {
+		cfg.Spent(modelName, sentAt, u, model.UsageCost(u, p.At(sentAt)), p.HasPrice())
+	}
 	return st.meter.Add(u, p.At(sentAt), e.now(cfg))
 }
 

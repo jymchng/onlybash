@@ -150,6 +150,9 @@ func mainCheckout(worktree, gitFile string) string {
 	return main
 }
 
+// ProjectKey names the project of dir: a git worktree is its main checkout.
+func ProjectKey(dir string) string { return projectKey(dir) }
+
 // pluginSettings are the enabledPlugins values that apply to a project.
 type pluginSettings struct {
 	key           string // projectKey

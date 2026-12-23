@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -23,12 +24,13 @@ type providerSet struct {
 
 	mu        sync.Mutex
 	providers map[string]model.Provider
+	keys      map[string]string // the key each was built with
 	lists     map[string]cachedList
 	asking    map[string]chan struct{} // see alone
 }
 
-// alone lets one caller at a time do the slow work named what (a key helper,
-// a request) and returns how to end it. Hundreds of turns that start together
+// alone lets one caller at a time do the slow work named what (a
+// request) and returns how to end it. Hundreds of turns that start together
 // do it once, and those of another provider do not wait for it: mu is only
 // held for the maps. A caller whose ctx ends goes on without waiting.
 func (p *providerSet) alone(ctx context.Context, what string) (end func()) {
@@ -55,42 +57,41 @@ type cachedList struct {
 }
 
 func newProviderSet(s *Server) *providerSet {
-	return &providerSet{srv: s, providers: map[string]model.Provider{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
+	return &providerSet{srv: s, providers: map[string]model.Provider{}, keys: map[string]string{}, lists: map[string]cachedList{}, asking: map[string]chan struct{}{}}
 }
 
 // forAgent returns the provider an agent runs on: its own Provider when it
 // names one other than the server default, else the server default.
 func (p *providerSet) forAgent(name string) (model.Provider, error) {
 	cfg := p.srv.Config
-	if name == "" || cfg == nil || name == cfg.Provider {
+	if cfg == nil {
 		if p.srv.Provider == nil {
 			return nil, p.srv.noProvider()
 		}
 		return p.srv.Provider, nil
 	}
-	built := func() model.Provider {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		return p.providers[name]
-	}
-	if prov := built(); prov != nil {
-		return prov, nil
-	}
-	defer p.alone(context.Background(), "provider "+name)()
-	if prov := built(); prov != nil {
-		return prov, nil
-	}
+	name = firstNonEmpty(name, cfg.Provider)
 	pc, err := cfg.ProviderConfigFor(name, "")
+	if name == cfg.Provider && pc.APIKey == cfg.APIKey {
+		if p.srv.Provider == nil {
+			return nil, p.srv.noProvider()
+		}
+		return p.srv.Provider, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w%s", err, otherProviderHint(name))
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	// A key stored after the daemon started, or since the last turn, counts.
+	if prov, ok := p.providers[name]; ok && p.keys[name] == pc.APIKey {
+		return prov, nil
 	}
 	prov, err := model.NewFromConfig(pc)
 	if err != nil {
 		return nil, fmt.Errorf("provider %s: %w%s", name, err, otherProviderHint(name))
 	}
-	p.mu.Lock()
-	p.providers[name] = prov
-	p.mu.Unlock()
+	p.providers[name], p.keys[name] = prov, pc.APIKey
 	return prov, nil
 }
 
@@ -173,7 +174,11 @@ func (p *providerSet) list(ctx context.Context, name string) ([]string, error) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		c, ok := p.lists[name]
-		return c, ok && time.Since(c.at) < modelCatalogTTL
+		ttl := modelCatalogTTL
+		if c.err != nil {
+			ttl = 2 * time.Second // the person may have just corrected it
+		}
+		return c, ok && time.Since(c.at) < ttl
 	}
 	if c, ok := kept(); ok {
 		return c.models, c.err
@@ -243,9 +248,18 @@ func contains(list []string, s string) bool {
 	return false
 }
 
+// ifJustDone follows what a provider lacks: the daemon reads keys from the
+// environment and settings only when it starts.
+const ifJustDone = " · if that is done already: onlybash restart"
+
 // noProvider is the error for a task when the configured provider could not
 // be built: it names the cause, e.g. a missing key, and how to check.
 func (s *Server) noProvider() error {
+	if s.providerErr != nil && s.Config != nil {
+		if p := s.Config.ProviderProblem(s.Config.Provider); p != "" {
+			return errors.New(p + ifJustDone)
+		}
+	}
 	if s.providerErr != nil {
 		return fmt.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
 	}
@@ -266,37 +280,47 @@ func (s *Server) providerFor(name string) (model.Provider, error) {
 // DefaultModel is the model a new agent on provider gets when it names none:
 // the configured default, else the first model the provider's catalogue
 // lists (the ChatGPT backend's list depends on the plan, so no fixed default
-// is right for every account).
+// is right for every account); "" when there is none.
 func (p *providerSet) DefaultModel(ctx context.Context, provider string) string {
+	id, _ := p.defaultModel(ctx, provider)
+	return id
+}
+
+// defaultModel is DefaultModel; the error says why there is none.
+func (p *providerSet) defaultModel(ctx context.Context, provider string) (string, error) {
 	cfg := p.srv.Config
 	if cfg == nil {
-		return ""
+		return "", nil
 	}
-	key, ps, ok := cfg.LookupProvider(provider)
-	if provider == "" {
-		key, ps, ok = cfg.LookupProvider(cfg.Provider)
-	}
+	key, ps, ok := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
 	if !ok {
-		return ""
+		return "", errors.New(cfg.ProviderProblem(provider))
 	}
 	if key == cfg.Provider && cfg.Model != "" {
-		return cfg.Model
+		return cfg.Model, nil
 	}
 	if ps.Model != "" {
-		return ps.Model
+		return ps.Model, nil
 	}
 	allow := cfg.Settings().AvailableModels
-	if ps.Discover() && cfg.Configured(key) {
-		if ids, err := p.list(ctx, key); err == nil {
-			if ids = allowedModels(allow, ids); len(ids) > 0 {
-				return ids[0]
-			}
+	problem := cfg.ProviderProblem(key)
+	if problem != "" {
+		problem += ifJustDone
+	} else if ps.Discover() {
+		ids, err := p.list(ctx, key)
+		if err != nil {
+			problem = err.Error()
+		} else if ids = allowedModels(allow, ids); len(ids) > 0 {
+			return ids[0], nil
 		}
 	}
 	if ids := allowedModels(allow, ps.Models); len(ids) > 0 {
-		return ids[0]
+		return ids[0], nil
 	}
-	return ""
+	if problem == "" {
+		problem = key + " lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID, then onlybash restart"
+	}
+	return "", errors.New(problem)
 }
 
 // pricingFor prices an agent's model (see providerSet.pricing).
@@ -318,14 +342,19 @@ func (s *Server) pricesOf(ctx context.Context, provider string) func(string) mod
 
 // pricedCall makes model calls outside a run. cost is what they have cost so
 // far, nil when the model's price is not known.
-func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, modelID string) (complete runtime.CompleteFunc, cost func() *float64) {
+func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, modelID, sessionID string) (complete runtime.CompleteFunc, cost func() *float64) {
 	price := s.pricingFor(ctx, provider, modelID)
 	var usd float64
+	spent := s.spentBy(ctx, s.latestTask(ctx, sessionID))
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
 		resp, err := p.Complete(ctx, req)
 		if err == nil && resp != nil {
-			usd += model.UsageCost(resp.Usage, price.At(sentAt))
+			c := model.UsageCost(resp.Usage, price.At(sentAt))
+			usd += c
+			if spent != nil {
+				spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
+			}
 		}
 		return resp, err
 	}

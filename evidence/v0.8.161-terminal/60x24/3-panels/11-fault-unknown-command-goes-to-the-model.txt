@@ -1,0 +1,24 @@
+     ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶
+     Auto-compact at 400k tokens · /autocompact to change
+
+❯ /schedule
+  ⎿  No schedules. Add one with /schedule add --daily 09:00
+     PROMPT
+
+❯ /resume
+  ⎿  Conversations in this project (resume one with /resume
+     <n>):
+      1. long · just now · ses_my045rqrc0feb43085ae766f
+
+❯ /changelog
+
+Thought for 0s
+
+● Hello from the stand-in. You said: /changelog
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

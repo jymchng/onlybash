@@ -213,6 +213,19 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
 - **Classifier** (DOC/permission-modes): rules first, read-only actions and project edits pass, the rest goes to a model. Broad
   allow rules such as `Bash(*)` are suspended while auto mode is on.
 
+### 3.8 Where skills and commands come from (DOC/skills, read 2026-12-23)
+
+- `~/.claude/skills`, and `.claude/skills` of the start folder and every folder above it up to the repository root (in a
+  worktree: up to its own root).
+- `.claude/commands/deploy.md` is `/deploy`, `.claude/commands/frontend/component.md` is `/frontend:component`. Same
+  frontmatter as a skill, except `name` and `paths`. The model may run them too, unless `disable-model-invocation`.
+- All fields are optional. Without `description` the first non-empty line of the text is used. A header that cannot be read
+  leaves the text with no fields set.
+- Same name: managed, then personal, then project. A skill goes before a command file. A skill replaces the built-in command
+  of its name in a local terminal session, but not the built-in's aliases. Skills of one name in two folders of a repository
+  both load, the nested one as `/apps/web:deploy`.
+- OnlyBash follows this since card #283. What it does differently is listed in `docs/skills-and-mcp.md`. [P]
+
 ## 4. Gap table
 
 | Feature | OnlyBash today | Verdict |
@@ -393,3 +406,18 @@ Output lines are untrusted text.
 | `prompt` and `agent` hooks | Hidden model spending; `/goal` covers the main use. Reconsider after hooks ship |
 | LSP tool | The agent can run compilers and linters in the shell |
 | Agent teams, cloud schedules, artifacts | Overlap with existing messaging, or depend on vendor services |
+
+## Addendum (2026-12-23): imports in CLAUDE.md (card #278)
+
+Sources: DOC/memory ("Import additional files", "HTML comments") and the changelog. No product was run.
+
+- [V] `@path` anywhere in a CLAUDE.md loads the file with it. Relative to the importing file, `~/` and absolute paths,
+  four hops, `\ ` for a space, not in code spans or fenced blocks, not when the path is in quotes.
+- [V] From a project's file, a path that resolves outside the working directory needs an approval, asked for once in an
+  interactive session with a list of the files. After a no they stay off and the dialog does not come back. Otherwise they
+  load only if already approved. Files of user scope need none. Links are followed first (changelog).
+- [V] Block-level HTML comments are taken out, except in code blocks. A comma or period after the path is not part of it.
+  Binary files are not loaded (changelog).
+- [P] OnlyBash adds: `Read` deny and ask rules, the sandbox's hidden files and OnlyBash's own files hold for imports; an
+  import made by a project's file is the project's, also when the person's own file imported that one; imports appear as
+  sections of their own after the importing file; left-out ones are named by `/memory` and on stderr with `-p`.

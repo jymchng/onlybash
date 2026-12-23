@@ -20,6 +20,51 @@ func (s *Server) mountApprovalRoutes(r chi.Router) {
 	r.Get("/approvals", s.listApprovals)
 	r.Post("/approvals/{approval_id}/decision", s.decideApproval)
 	r.Post("/approvals/{approval_id}/answer", s.answerApproval)
+	// A question with timeout_seconds: the person is there, wait for them.
+	r.Post("/approvals/{approval_id}/hold", func(w http.ResponseWriter, r *http.Request) {
+		id := pathID(r, "approval_id")
+		a, err := s.deps.Store.GetApproval(r.Context(), id)
+		if err == nil && a.State != core.ApprovalPending {
+			err = errConflict("approval already " + a.State)
+		}
+		if err != nil {
+			respondError(w, r, err)
+			return
+		}
+		s.modes.HoldQuestion(id)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	r.Get("/sessions/{session_id}/blocks", func(w http.ResponseWriter, r *http.Request) {
+		blocks := s.modes.AutoBlocks(pathID(r, "session_id"))
+		if blocks == nil {
+			blocks = []core.AutoBlock{}
+		}
+		list(w, "blocks", blocks)
+	})
+	r.Post("/sessions/{session_id}/blocks/{block_id}/approve", s.approveBlock)
+}
+
+// blockApproval is the body for POST /v1/sessions/{id}/blocks/{id}/approve.
+type blockApproval struct {
+	// Always approves the action for the rest of the session, not once.
+	Always bool `json:"always"`
+}
+
+// approveBlock lets an action auto mode blocked run (PRD-076).
+func (s *Server) approveBlock(w http.ResponseWriter, r *http.Request) {
+	var in blockApproval
+	if err := decodeJSON(w, r, &in); err != nil {
+		respondError(w, r, err)
+		return
+	}
+	switch found, ok := s.modes.ApproveAutoBlock(pathID(r, "session_id"), pathID(r, "block_id"), in.Always); {
+	case !found:
+		respondError(w, r, errNotFound("blocked action"))
+	case !ok:
+		respondError(w, r, errConflict("this action cannot be approved here: its text does not say all it does"))
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // approvalAnswer is the body for POST /v1/approvals/{id}/answer.

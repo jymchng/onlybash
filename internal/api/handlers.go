@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -72,25 +71,24 @@ func errUnprocessable(msg string) *apiError {
 
 // respondError maps an error to the wire format.
 func respondError(w http.ResponseWriter, r *http.Request, err error) {
-	reqID := middleware.GetReqID(r.Context())
 	var ae *apiError
 	switch {
 	case errors.As(err, &ae):
-		body := errorBody(ae.Code, ae.Message, reqID)
+		body := errorBody(ae.Code, ae.Message)
 		if ae.Usage != nil {
 			body["error"].(map[string]any)["usage"] = ae.Usage
 		}
 		writeJSON(w, ae.Status, body)
 	case errors.Is(err, store.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, errorBody("not_found", err.Error(), reqID))
+		writeJSON(w, http.StatusNotFound, errorBody("not_found", err.Error()))
 	case errors.Is(err, store.ErrConflict):
-		writeJSON(w, http.StatusConflict, errorBody("conflict", err.Error(), reqID))
+		writeJSON(w, http.StatusConflict, errorBody("conflict", err.Error()))
 	case errors.Is(err, core.ErrInvalidTransition):
-		writeJSON(w, http.StatusConflict, errorBody("invalid_transition", err.Error(), reqID))
+		writeJSON(w, http.StatusConflict, errorBody("invalid_transition", err.Error()))
 	case errors.Is(err, store.ErrDuplicateIDemKey):
-		writeJSON(w, http.StatusConflict, errorBody("duplicate", err.Error(), reqID))
+		writeJSON(w, http.StatusConflict, errorBody("duplicate", err.Error()))
 	default:
-		writeJSON(w, http.StatusInternalServerError, errorBody("internal", err.Error(), reqID))
+		writeJSON(w, http.StatusInternalServerError, errorBody("internal", err.Error()))
 	}
 }
 
@@ -189,9 +187,6 @@ func slimObject(v any, drop ...string) (map[string]any, error) {
 	}
 	return m, nil
 }
-
-// reqID returns the request id or empty.
-func reqID(r *http.Request) string { return middleware.GetReqID(r.Context()) }
 
 // idempotencyKey returns the Idempotency-Key header.
 func idempotencyKey(r *http.Request) string { return r.Header.Get("Idempotency-Key") }

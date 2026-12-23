@@ -1,0 +1,63 @@
+package client
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/jymchng/onlybash/internal/core"
+)
+
+// ErrSearchUnsupported is returned by SearchSessions when the server is from
+// before the search (PRD-077).
+var ErrSearchUnsupported = errors.New("this server cannot search messages")
+
+// SearchSessions looks for query in what was said in the sessions ids, in
+// that order, and calls visit with each line of the answer as it comes.
+// Cancel ctx to stop the server's reading.
+func (c *Client) SearchSessions(ctx context.Context, query string, ids []string, visit func(core.SearchLine)) error {
+	const path = "/v1/sessions/search"
+	raw, err := json.Marshal(map[string]any{"query": query, "session_ids": ids})
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL()+path, bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/x-ndjson")
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	hc := *c.http
+	hc.Timeout = 0 // it lasts as long as the reading
+	resp, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed:
+		return ErrSearchUnsupported
+	case resp.StatusCode >= 400:
+		return decodeError(resp)
+	}
+	for dec := json.NewDecoder(resp.Body); ; {
+		var l core.SearchLine
+		if err := dec.Decode(&l); err != nil {
+			if errors.Is(err, io.EOF) {
+				err = io.ErrUnexpectedEOF
+			}
+			return fmt.Errorf("the answer was cut off: %w", err)
+		}
+		visit(l)
+		if l.Done {
+			return nil
+		}
+	}
+}

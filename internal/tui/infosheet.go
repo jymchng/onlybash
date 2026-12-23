@@ -32,6 +32,8 @@ type infoSheet struct {
 	tabs   []string
 	tab    int
 	scroll int
+	log    *changelogView // the Changelog tab
+	export *exportView    // the Export tab
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -58,10 +60,21 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		// open, including the goal-max Goals tab.
 		return m.cyclePermission()
 	}
+	if s.export != nil {
+		return m.handleExportKey(msg)
+	}
+	if s.log != nil {
+		m.handleChangelogKey(msg)
+		return nil
+	}
 	if s.tabs[s.tab] == "Goals" {
 		if cmd, ok := m.handleGoalsKey(msg); ok {
 			return cmd
 		}
+	}
+	onUsage := !s.help && s.tabs[s.tab] == "Usage"
+	if days := spendingKeys[msg.String()]; onUsage && (days > 0 || msg.String() == "r") {
+		return m.loadSpending(days)
 	}
 	switch msg.String() {
 	case "q":
@@ -86,6 +99,9 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		if s.scroll > 0 {
 			s.scroll--
 		}
+	}
+	if !onUsage && m.info != nil && s.tabs[s.tab] == "Usage" {
+		return m.loadSpending(0)
 	}
 	return nil
 }
@@ -128,6 +144,10 @@ func (m model) renderInfoSheet(width int) string {
 		lines = m.usageTab(width)
 	case "Stats":
 		lines = m.statsTab()
+	case "Export":
+		lines = m.exportTab(width)
+	case "Changelog":
+		lines = m.changelogTab(width)
 	}
 	room := max(5, m.height-10)
 	if s.scroll > max(0, len(lines)-room) {
@@ -151,6 +171,12 @@ func (m model) renderInfoSheet(width int) string {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
 			hint = goalsHint
+		}
+		if s.export != nil {
+			hint = s.export.hint()
+		}
+		if s.log != nil {
+			hint = s.log.hint()
 		}
 	}
 	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
@@ -305,11 +331,16 @@ func (m model) configTab() []string {
 		}
 		return fmt.Sprint(n)
 	}
+	perm := ""
+	if s.Permissions != nil {
+		perm = s.Permissions.DefaultMode
+	}
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
-		{"Default permission mode", orDefault(s.Mode, "autonomous")},
+		{"Default permission mode", orDefault(perm, "auto")},
+		{"Autonomy mode", orDefault(s.Mode, "autonomous")},
 		{"Auto-compact", onOff(s.AutoCompact, true)},
 		{"Auto-compact at tokens", num(s.AutoCompactTokens, "auto")},
 		{"Max output tokens", num(s.MaxOutputTokens, "128000")},
@@ -344,7 +375,7 @@ func (m model) usageTab(width int) []string {
 	if !m.launched.IsZero() {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
-	return append(out, m.kv([][2]string{
+	out = append(out, m.kv([][2]string{
 		{"Estimated cost", costText(m.sessCost)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
@@ -352,6 +383,10 @@ func (m model) usageTab(width int) []string {
 		{"Usage", humanTokens(m.sessTokens) + " tokens"},
 		{"Prompt cache", promptCacheText(m.promptIn, m.promptCacheRead, m.promptCacheWrite)},
 	})...)
+	if m.spending != nil {
+		out = append(append(out, ""), m.spendingTab()...)
+	}
+	return out
 }
 
 func (m model) statsTab() []string {

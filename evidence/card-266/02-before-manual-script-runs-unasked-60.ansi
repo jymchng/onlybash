@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-266/w/proj
+
+[38;5;205m[48;5;236m❯ [39mrun: ./ls [49m
+
+[38;5;205m● [39mBash[38;5;241m(./ls)[39m
+  [38;5;241m⎿ [39m [38;5;241mI am the script, not ls[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
+  am the script, not ls\n","timed_out":false}
+
+[38;5;241m✻ Brewed for 0s · 240 tokens[39m
+
+
+
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [37m⏸ manual mode on[38;5;241m · ? for shortcuts · ← for agents[39m
+

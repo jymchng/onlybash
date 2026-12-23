@@ -1,0 +1,30 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.161 · standin-1
+/data/workspace/wt/demo/proj
+
+❯ hello there
+
+Thought for 0s
+
+● Hello from the stand-in. You said: hello there
+
+✻ Brewed for 0s · 120 tokens
+❯ /help      Show Keyboard Shortcuts and Usage
+  /model     Choose a Provider and Model (currently standin-1)
+  /compact   Summarise the Conversation to Free Context
+  /goal      Set a Goal OnlyBash Checks Before Stopping
+  /goal-max  Clarify, Plan Goals, Then Implement and Verify Each
+  /status    Show Version, Session, Model and Connections
+  /usage     Show Context and Session Usage
+  /config    Show the Effective Settings
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ /
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

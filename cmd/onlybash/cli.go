@@ -174,7 +174,7 @@ Commands:
   attach ID|NAME  Open a session by ID or part of its display name
   agent      Manage agents (create, list, get, delete)
   task       Manage tasks (submit, get, list, watch, cancel, result)
-  session    Manage sessions (create, list, get, close, transcript)
+  session    Manage sessions (create, list, get, close, transcript, export)
   auth       Sign in (ChatGPT OAuth) and manage API keys
   sandbox    Run one command as agents' commands run under a sandbox mode
   config     Show or change settings (~/.onlybash/settings.json) and list providers
@@ -193,8 +193,10 @@ Commands:
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+  usage      Show what was spent per day, project and model (--days N, --json)
   schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)
+  changelog  What changed since the version before (also release-notes)
   version    Print build information
   help       Show this help
 

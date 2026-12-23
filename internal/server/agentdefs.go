@@ -202,7 +202,7 @@ func agentTools(def *agentdefs.Definition, fileTools bool) (tools []string, read
 	if !fileTools && !readOnlyDefinition(def) {
 		var edits []string
 		for _, r := range def.DisallowedTools {
-			if name, _, _ := strings.Cut(r, "("); name == "edit" || name == "write" || name == "read" {
+			if r == "edit" || r == "write" || r == "read" { // one with a path does, where a command names the file
 				edits = append(edits, r)
 			}
 		}

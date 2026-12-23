@@ -19,6 +19,9 @@ func (m *model) execCommand(name string) tea.Cmd { return m.execCommandArgs(name
 
 // execCommandArgs runs a slash command with the text typed after its name.
 func (m *model) execCommandArgs(name, args string) tea.Cmd {
+	if hasCommand(m.skillCmds, name) { // before the builtins and their aliases
+		return m.runSkill(name, args)
+	}
 	switch name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
@@ -43,7 +46,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return m.fetchControlSocket()
 	case "/usage", "/cost":
 		m.openInfo("Usage")
-		return m.fetchControlSocket()
+		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
 	case "/autocompact":
 		if strings.TrimSpace(args) == "" {
 			m.openAutocompactSheet()
@@ -111,6 +114,9 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return nil
 	case "/doctor":
 		return m.doctorCommand()
+	case "/changelog", "/release-notes":
+		m.openChangelog()
+		return nil
 	case "/keybindings":
 		m.keybindingsCommand()
 		return nil
@@ -137,16 +143,10 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		m.startTurn()
 		return m.submit(initPrompt)
 	case "/permissions", "/allowed-tools":
-		m.permissionsCommand(args)
-		return nil
+		return m.permissionsCommand(args)
 	case "/quit", "/exit":
 		return tea.Quit
 	default:
-		for _, c := range m.skillCmds {
-			if c.Name == name {
-				return m.runSkill(name, args)
-			}
-		}
 		m.history = append(m.history, m.styles.red.Render("  unknown command "+name)+"\n\n")
 		return nil
 	}

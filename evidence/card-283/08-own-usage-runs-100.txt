@@ -1,0 +1,30 @@
+  The user invoked the "frontend:component" skill (directory:
+  /data/workspace/wt/tmp-283/run1/proj/.claude/commands/frontend). Its instructions:
+
+  Make the component Button in src/ui.
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /skills
+
+  ⎿  No changes
+
+❯ /reload-skills
+  ⎿  Reloaded skills: 5 skills available (added usage).
+
+❯ /usage
+
+Thought for 0s
+
+● I got the command's text: <command-name>/usage</command-name>
+  The user invoked the "usage" skill (directory:
+  /data/workspace/wt/tmp-283/run1/proj/.claude/commands). Its instructions:
+
+  Show my usage in my own words
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

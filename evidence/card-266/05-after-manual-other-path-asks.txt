@@ -1,0 +1,30 @@
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-266/w/proj
+
+❯ run: ./ls
+
+● Bash(./ls)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 5s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 5s · 120 tokens
+
+❯ run: PATH=. ls
+
+● Bash(PATH=. ls)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  PATH=. ls
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `PATH=. ls` commands this session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · esc to cancel
+

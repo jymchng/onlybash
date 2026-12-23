@@ -266,6 +266,9 @@ type PermissionSettings struct {
 	DisableBypassPermissionsMode string `json:"disableBypassPermissionsMode,omitempty"`
 	// DisableAutoMode "disable" forbids auto mode.
 	DisableAutoMode string `json:"disableAutoMode,omitempty"`
+	// DenyInsteadOfPrompting refuses a call that would wait for the
+	// person's answer. It counts in user and managed settings only.
+	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
 }
 
 // ProviderSettings defines or overrides one provider.
@@ -680,6 +683,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&p.DefaultMode, q.DefaultMode)
 		str(&p.DisableBypassPermissionsMode, q.DisableBypassPermissionsMode)
 		str(&p.DisableAutoMode, q.DisableAutoMode)
+		p.DenyInsteadOfPrompting = p.DenyInsteadOfPrompting || q.DenyInsteadOfPrompting
 	}
 	for k, v := range o.ModelPricing {
 		if s.ModelPricing == nil {
@@ -1142,8 +1146,14 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			out.DisableAutoMode = p.DisableAutoMode
 		}
 	}
+	personal := func(p *PermissionSettings) {
+		full(p)
+		if p != nil && p.DenyInsteadOfPrompting {
+			out.DenyInsteadOfPrompting = true
+		}
+	}
 	if use(SourceUser) {
-		full(read(SettingsPath()))
+		personal(read(SettingsPath()))
 	}
 	if projectDir != "" {
 		dir := filepath.Join(projectDir, ProjectDir)
@@ -1161,7 +1171,7 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			full(p)
 		}
 	}
-	full(read(ManagedSettingsPath()))
+	personal(read(ManagedSettingsPath()))
 	return out
 }
 
