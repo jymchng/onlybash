@@ -49,7 +49,7 @@ func DefaultLimits() Limits {
 const restoreTime = 30 * time.Second
 
 // lockWait bounds the wait for another snapshot of the same project.
-const lockWait = 15 * time.Second
+var lockWait = 15 * time.Second
 
 // staleLock is the age past which an index.lock was left by a daemon that
 // died: no git command of ours lives this long while it holds one.
@@ -90,6 +90,7 @@ type store struct {
 	bigHead  string             // the HEAD tree known to be over Limits.Files
 	stopGC   context.CancelFunc // set while gc holds sem
 	alternes string             // the object store it borrows from
+	next     *batch             // the snapshot that waits to begin
 }
 
 // storeMeta remembers what a store belongs to.
@@ -827,13 +828,18 @@ func refName(session, id, what string) (string, error) {
 	return refRoot + session + "/" + id + "/" + what, nil
 }
 
-// keep points refs at a snapshot's objects so gc leaves them alone.
-func (s *store) keep(ctx context.Context, session, id, what string, st *state) error {
+// refs names what is kept of a snapshot that is a turn's before or after.
+func (st *state) refs(what string) map[string]string {
 	refs := map[string]string{what: st.Tree}
 	if st.Excludes != "" && what == "before" {
 		refs["excludes"] = st.Excludes
 	}
-	for name, oid := range refs {
+	return refs
+}
+
+// keep points refs at a snapshot's objects so gc leaves them alone.
+func (s *store) keep(ctx context.Context, session, id, what string, st *state) error {
+	for name, oid := range st.refs(what) {
 		ref, err := refName(session, id, name)
 		if err != nil {
 			return err
