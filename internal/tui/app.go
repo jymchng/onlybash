@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
@@ -2200,8 +2201,12 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
-	case "model.reasoning_off", "budget.unpriced", "storage.failed", "snapshot.waiting", "snapshot.failed":
+	case "model.reasoning_off", "snapshot.waiting":
 		m.history = append(m.history, RenderEvent(m.opts, ev))
+	case "budget.unpriced", "storage.failed", "snapshot.failed":
+		// Wrapped: what to do about it stands at the end.
+		text := ansi.Wrap(strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev))), max(20, m.contentWidth()-2), "")
+		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
 	case "task.completed":
 		m.flushNotices()
 		return m, m.fetchResult(ev)
