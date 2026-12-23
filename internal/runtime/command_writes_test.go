@@ -130,6 +130,35 @@ func TestRulesForTheTarget(t *testing.T) {
 	}
 }
 
+// A home folder may be reached through a link, or on Windows have a short
+// name: a rule with ~/ is about it either way.
+func TestHomeRulesBehindALink(t *testing.T) {
+	real := t.TempDir()
+	home := filepath.Join(t.TempDir(), "ann")
+	if err := os.Symlink(real, home); err != nil {
+		t.Skip(err) // Windows without the right to make links
+	}
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(real, "out")); err != nil {
+		t.Fatal(err)
+	}
+	for cmd, runs := range map[string]bool{
+		"go test > ~/logs/x": true, "go test > '" + filepath.Join(home, "logs", "x") + "'": true, "go test > '" + filepath.Join(real, "logs", "x") + "'": true,
+		"go test > ~/other": false, "go test > ~/.bashrc": false, "go test > ~/out/x": false,
+	} {
+		cfg, _, _ := writing(t, core.PermManual, "No", "Bash(go test:*)", "Edit(~/logs/**)", "Edit(~/out/**)", "Edit(~/.bashrc)")
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+		if permitTool(cfg, permExec, "bash", cmd) != runs {
+			t.Errorf("%s: runs is not %v", cmd, runs)
+		}
+	}
+	rules := &PermissionRules{Deny: []string{"Read(~/.ssh/**)"}, Allow: []string{"Read(~/logs/**)"}}
+	if d, _ := rules.decide("read", filepath.Join(real, ".ssh", "id"), "/p"); d != ruleDeny {
+		t.Error("the real path of ~/.ssh is not denied")
+	}
+}
+
 // In auto mode the rule no longer approves the write; auto mode's own check
 // decides, as without the rule.
 func TestAutoModeJudgesTheWrite(t *testing.T) {

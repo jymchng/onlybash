@@ -392,6 +392,11 @@ func pathMatches(spec, p, root string) bool {
 	case strings.HasPrefix(spec, "~/"):
 		home, _ := os.UserHomeDir()
 		base, spec = home, spec[2:]
+		// The same folder by its real path: behind a link, or a short name
+		// on Windows.
+		if real, err := filepath.EvalSymlinks(home); err == nil && !within(home, abs) && within(real, abs) {
+			base = real
+		}
 	case strings.HasPrefix(spec, "./"):
 		base, spec = root, spec[2:]
 	case strings.HasPrefix(spec, "/"):
