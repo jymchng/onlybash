@@ -7,11 +7,9 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/charmbracelet/bubbles/cursor"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -21,9 +19,11 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 // modeOrder is the shift+tab cycle order.
@@ -66,13 +66,18 @@ type notifyOpenedMsg struct {
 	stream *client.NotificationStream
 	err    error
 	off    bool // server does not support /v1/events/stream
+	// session is the one the stream was opened for (two_places.go).
+	session string
 }
 
 // notifyEventMsg is one change notification.
 type notifyEventMsg struct{ note client.Notification }
 
 // notifyEndMsg reports the notification stream ending.
-type notifyEndMsg struct{ err error }
+type notifyEndMsg struct {
+	err    error
+	stream *client.NotificationStream
+}
 
 // model is the Bubble Tea model for the chat client.
 type model struct {
@@ -92,6 +97,8 @@ type model struct {
 	metrics *viewMetrics
 	// rc caches each history entry's spaced line layout (PRD-001).
 	rc *renderCache
+	// lead is a line drawn above the history: the agent view's origin.
+	lead string
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
@@ -189,7 +196,11 @@ type model struct {
 	// which session; mainRemote/viewRemote are goals other terminals
 	// stored; viewDrive is a goal this terminal drives on a viewed session,
 	// whose notes go under that session's transcript.
-	clientID                          string
+	clientID string
+	// The other terminals that show this conversation (two_places.go), and
+	// the session the notification stream was opened for.
+	others, othersGen                 int
+	notesFor                          string
 	goalSynced, goalSyncedSID         string
 	viewGoalSynced, viewGoalSyncedSID string
 	mainRemote, viewRemote            *core.SessionGoal
@@ -389,6 +400,9 @@ func newModel(o Options) model {
 	}
 	m.animScheduled = m.animationVisible()
 	m.clientID = newClientID()
+	if o.Client != nil {
+		m.opts.Client = o.Client.AsTerminal(m.clientID)
+	}
 	return m
 }
 
@@ -409,12 +423,7 @@ func (m model) Init() tea.Cmd {
 	}
 	var title tea.Cmd
 	if m.opts.SessionTitle != "" {
-		title = tea.SetWindowTitle(strings.Map(func(r rune) rune {
-			if unicode.IsControl(r) {
-				return -1
-			}
-			return r
-		}, stripANSI(m.opts.SessionTitle)))
+		title = tea.SetWindowTitle(termtext.Printable(m.opts.SessionTitle))
 	}
 	return tea.Batch(title, resume, frame, m.checkServerWakes(), m.maybeLoadEarlier(), m.loadHub(true), m.loadMentionSources(),
 		m.loadSkills(false), m.loadMCP(false, true), m.loadHooks(true), scheduleInbox(), m.refreshStatusLine(),
@@ -429,9 +438,20 @@ func (m model) openNotes() tea.Cmd {
 	if c == nil || m.notes != nil || m.notesOff {
 		return nil
 	}
+	return m.dialNotes()
+}
+
+// dialNotes opens the stream, which also tells the server the session on
+// screen (two_places.go).
+func (m model) dialNotes() tea.Cmd {
+	c, session := m.opts.Client, m.shownSession()
+	filter := map[string]string{}
+	if session != "" {
+		filter = map[string]string{"terminal": m.clientID, "viewing": session}
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
-		stream, err := c.StreamNotifications(ctx, nil)
+		stream, err := c.StreamNotifications(ctx, filter)
 		if err != nil {
 			cancel()
 			return notifyOpenedMsg{err: err}
@@ -442,7 +462,7 @@ func (m model) openNotes() tea.Cmd {
 		}
 		// Cancelling the stream's context closes the connection.
 		stream.Cancel = cancel
-		return notifyOpenedMsg{stream: stream}
+		return notifyOpenedMsg{stream: stream, session: session}
 	}
 }
 
@@ -456,11 +476,11 @@ func (m model) readNote() tea.Cmd {
 		select {
 		case n, ok := <-s.Notifications:
 			if !ok {
-				return notifyEndMsg{}
+				return notifyEndMsg{stream: s}
 			}
 			return notifyEventMsg{note: n}
 		case err := <-s.Errs:
-			return notifyEndMsg{err: err}
+			return notifyEndMsg{err: err, stream: s}
 		}
 	}
 }
@@ -541,6 +561,9 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 	}
 	if sync := updated.syncGoals(); sync != nil {
 		cmd = tea.Batch(cmd, sync)
+	}
+	if follow := updated.followShown(); follow != nil {
+		cmd = tea.Batch(cmd, follow)
 	}
 	if updated.find != nil {
 		if search := updated.syncSearch(); search != nil {
@@ -1095,7 +1118,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case shellDetailMsg:
+		if msg.err != nil && m.bg != nil && msg.id == m.bg.detail {
+			m.bg.err = m.errText(msg.err, "")
+		}
 		if msg.err == nil && m.bg != nil && msg.shell != nil && msg.shell.ID == m.bg.detail {
+			m.bg.err = ""
 			if msg.appended {
 				m.bg.output = mergeShellOutput(m.bg.output, msg.shell)
 			} else {
@@ -1138,9 +1165,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if msg.err != nil {
+			if m.notes != nil {
+				m.notes.Close() // its end opens the next one
+				return m, nil
+			}
 			m.notesOff = true
-			return m, nil
+			return m, tea.Tick(30*time.Second, func(time.Time) tea.Msg { return notifyRetryMsg{} })
 		}
+		if m.notes != nil {
+			if msg.session != m.notesFor {
+				msg.stream.Close() // yet another session is on screen by now
+				return m, nil
+			}
+			m.notes.Close()
+		}
+		m.notesFor = msg.session
 		m.notes = msg.stream
 		m.noteStart = time.Now()
 		return m, m.readNote()
@@ -1151,8 +1190,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case notifyEndMsg:
 		// Reconnect after a pause; a dropped stream falls back to polling
 		// until it is back.
+		if msg.stream != nil && msg.stream != m.notes {
+			return m, nil // replaced by another
+		}
 		m.notes = nil
 		return m, tea.Tick(2*time.Second, func(time.Time) tea.Msg { return notifyReconnectMsg{} })
+
+	case notifyRetryMsg:
+		m.notesOff = false
+		return m, m.openNotes()
+
+	case viewersGoneMsg:
+		m.applyViewersGone(msg)
+		return m, nil
 
 	case notifyReconnectMsg:
 		return m, m.openNotes()
@@ -1173,6 +1223,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case inboxTickMsg:
 		if m.notes != nil {
+			if m.running {
+				// Also tells the server that this terminal is still there.
+				return m, tea.Batch(m.loadSubagents(), m.scheduleInboxSlow())
+			}
 			// Push notifications cover the inbox; keep a slow safety check.
 			return m, tea.Batch(m.checkInbox(), m.scheduleInboxSlow())
 		}
@@ -1420,7 +1474,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 		}
 		o := m.overlay
-		o.err = msg.err
+		o.err, o.loaded = msg.err, o.loaded || msg.err == nil
 		if msg.err == nil {
 			for i := range msg.sessions {
 				// The fetch resolved the names it did not know; the cache
@@ -1533,9 +1587,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case mcpAuthMsg:
 		if m.mcpPanel != nil {
-			m.mcpPanel.loading = false
+			m.mcpPanel.loading, m.mcpPanel.busy = false, ""
 			if msg.err != nil {
-				m.mcpPanel.err = "mcp: " + msg.err.Error()
+				// Loading again would wipe the reason before it is read.
+				m.mcpPanel.err = mcpAuthErrText(msg)
+				return m, nil
 			} else {
 				verb := "Signed out of"
 				if msg.signIn {
@@ -1567,23 +1623,28 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case rewindPreviewMsg:
 		if m.running {
+			m.toast = ""
 			m.sessionReply(msg.sheet.command, "Wait for the turn to finish before rewinding.", true)
 			return m, nil
 		}
-		m.rewindPanel, m.panelFocus = msg.sheet, false
+		m.rewindPanel, m.panelFocus, m.toast = msg.sheet, false, ""
 		return m, nil
 	case rewindFilesMsg:
-		m.rewindPanel = nil
+		m.rewindPanel, m.toast = nil, ""
+		if msg.err != nil {
+			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
+			return m, nil
+		}
 		if msg.session != "" {
 			m.restoredIn = msg.session
 		}
 		m.sessionReply(msg.command, msg.text, msg.failed)
 		return m, nil
 	case rewoundMsg:
-		m.rewindPanel = nil
+		m.rewindPanel, m.toast = nil, ""
 		switch {
 		case msg.err != nil:
-			m.sessionReply(msg.command, msg.err.Error(), true)
+			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 		case msg.prompt == "":
 			text := rewindListText(msg.list)
 			if msg.filesNo != "" && len(msg.list) > 0 {
@@ -2076,6 +2137,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 		if r := m.agentRows[callID]; r != nil {
 			r.Ended, r.Summary = true, summary
+			r.rev++
 			if strings.HasPrefix(summary, "Backgrounded") {
 				r.Background = true
 			}
@@ -2109,6 +2171,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "settings.switches_off":
+		m.applySwitchesOff(ev)
 	case "hooks.withheld", "hook.finished":
 		m.applyHookEvent(ev)
 	case "model.delta":
@@ -2313,7 +2377,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return out
+	return termtext.Filter(out)
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2468,7 +2532,7 @@ func (m model) layout() (string, []footerSpan) {
 					overhead += strings.Count(live, "\n")
 				}
 				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" {
+				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" || m.others > 0 {
 					overhead++ // the notes line above the prompt
 				}
 				maxRows := max(1, m.height-overhead)
@@ -2507,6 +2571,13 @@ func (m model) layout() (string, []footerSpan) {
 		if g := m.goalIndicator(); g != "" {
 			notes = append(notes, m.styles.goal.Render(g))
 		}
+		if m.others > 0 {
+			room := width
+			if len(notes) > 0 {
+				room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
+			}
+			notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
+		}
 		if len(notes) > 0 {
 			t := strings.Join(notes, m.styles.dim.Render(" · "))
 			bottom.WriteString(strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n")
@@ -2531,6 +2602,7 @@ func (m model) layout() (string, []footerSpan) {
 		if viewed != nil {
 			title = viewed.Brief
 		}
+		title = termtext.Printable(title)
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
@@ -2620,17 +2692,7 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
 func (m model) bodyView(avail int, _ string) string {
-	var lines []string
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	} else if cl, ok := m.conversationLines(); ok {
-		lines = cl
-	} else {
-		body = m.conversationBody()
-		lines = strings.Split(strings.TrimRight(body, "\n"), "\n")
-	}
+	lines := m.displayLines()
 	if avail < 1 {
 		avail = 1
 	}
@@ -2749,7 +2811,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		}
 		return runStreamInput(ctx, opts, in)
 	}
-	out := opts.Out
+	out := termtext.Terminal(opts.Out)
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
 		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
@@ -2834,7 +2896,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				fmt.Fprint(out, line)
 			}
 		case "budget.unpriced":
-			fmt.Fprint(os.Stderr, RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)
@@ -2954,7 +3016,7 @@ func (m *model) resetErrors() {
 	m.ctrlOErr = false
 }
 
-var errMarkerRE = regexp.MustCompile("\x00err:([0-9]+)\x00")
+var errMarkerRE = lazyregexp.New("\x00err:([0-9]+)\x00")
 
 // errorFoldLines is the most rows a long error takes before ctrl+o expands
 // it, as in Claude Code's transcript (ten wrapped rows).
@@ -3130,20 +3192,7 @@ func (m *model) scrollBy(n int) {
 }
 
 // bodyLines counts the transcript's lines as drawn.
-func (m model) bodyLines() int {
-	if m.viewKey == "" {
-		if lines, ok := m.conversationLines(); ok {
-			return len(lines)
-		}
-	}
-	var body string
-	if m.viewKey != "" {
-		body = m.agentViewSpaced(m.contentWidth())
-	} else {
-		body = m.conversationBody()
-	}
-	return strings.Count(strings.TrimRight(body, "\n"), "\n") + 1
-}
+func (m model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.
 func (m model) maxScroll() int {

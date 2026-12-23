@@ -27,6 +27,14 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   `Bash(…)` rules do not. Judge the command, not the agent's reason: both may be
   influenced by text it read. An approved command has all your rights and may run
   files that sandboxed commands wrote.
+* `rm` and `rmdir` on the home folder, the disk or the working folder need a
+  person's yes each time, in bypass mode too; no rule or hook approves one, and
+  with nobody to ask they are refused (PRD-075).
+* A settings file that cannot be read never counts as one without rules: no turn
+  starts until it is corrected, in bypass mode too. A project's committed file can
+  therefore stop turns in that project, but not loosen them. An unknown key is only
+  reported, and the rest of the file applies. See "A settings file
+  that cannot be read" in [docs/configuration.md](docs/configuration.md).
 * The `docker` executor adds container isolation, resource limits and network
   control. Use it for untrusted tasks.
 * Network access is off by default in Docker and in the command sandbox. The
@@ -34,9 +42,54 @@ OnlyBash executes model-authored shell commands. The security boundary is the
 * Children created through delegation receive their own scoped agent
   configuration; they do not inherit the parent's credentials.
 * Every task state change is recorded as an event for audit.
+* Text from outside (names of folders, files, branches, sessions, agents and
+  tools, model text, command output, other clients' prompts, provider errors)
+  cannot drive your terminal. Of escape sequences only colours and styles are
+  drawn; cursor movement, titles, clipboard writes, other control characters
+  and bidirectional overrides are dropped (`internal/termtext`). A permission
+  prompt, the start header, session names and the window title write hidden
+  characters out instead, as in `\u001b`. This holds for the terminal client and
+  for every command that prints to a terminal. **Output to a pipe or a file is
+  not changed**, `-p` included, because programs read it: `cat` of such a file
+  can still act on your terminal.
+
+### What holds in every run
+
+With `--bare`, with any `--setting-sources`, in subagents and in schedules, the
+managed permission rules, mode limits, sandbox and switches apply. Hooks do not
+run with `--bare`, managed ones included: a hook is a guardrail, not a limit, so
+put what must always hold in the managed `deny` rules. Every run goes through a
+server that applies them; the command line has no way to run a task without one.
+
+### Settings that cannot be read
+
+What each reader of the settings does when a file has a syntax error or a wrong
+type, or cannot be opened. A command or the daemon does not start with such a
+file; this is about a daemon that is already running.
+
+| Setting | When it cannot be read |
+| --- | --- |
+| `permissions` | No turn, subagent or schedule starts. |
+| `sandbox` | No command runs, unless the file can be parsed and has no `sandbox`. |
+| `sandboxNetwork` (with the sandbox on) | No network. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `subagentWorktrees` | Off, with a message once in a session. |
+| `projectWorkspace` | A run for a project folder does not start. |
+| `backgroundWake`, `fileSnapshots`, `agentDefinitions` | Off. |
+| `autoMemoryEnabled`, `autoMemoryDirectory`, `instructionIndex` | Notes and index are not loaded. |
+| `hooks` | Those of the file do not run, and the run says so. A broken managed file turns all hooks off. `--require-hooks` stops the run. |
+| `mcpServers` and the approvals | No configured server starts. |
+| `enabledPlugins` | A project's choices do not count; with a broken user or managed file no plugin is on. |
+| `skillOverrides` | No skills are offered. |
+| `agentModels`, `availableModels` for a subagent | The subagent keeps its parent's model. |
+| `remoteHosts` | None is known. |
+| `fabric.acceptSpawn` | Off, as by default. |
+| `providers`, `model`, `modelPricing`, `env` | The daemon keeps what it read when it started. |
+| `autoCompact…`, `compact…`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `notifySpawner`, `theme`, `statusLine` | The default. They restrict nothing. |
 
 ### Known limitations
 
+* Colours in model text and command output are kept, so such text can be drawn in
+  the colour of the background. Permission prompts do not have this gap.
 * `ONLYBASH_EXECUTOR=local` without `sandbox.mode` is process-level isolation only. A determined command
   can reach anything the server user can reach. Do not run untrusted agents with
   the local executor.
@@ -52,9 +105,10 @@ OnlyBash executes model-authored shell commands. The security boundary is the
     the patches in the second. If
     `git status` reports a rebase you did not start, use `git rebase --quit`.
   * **Linked worktrees** share this. A command in one can do both to the main
-    checkout and leave a rebase in any worktree. It can also change the
-    `commondir` of the *other* worktrees, and with `extensions.worktreeConfig`
-    on create a missing `config.worktree`.
+    checkout and leave a rebase in any worktree. The `commondir`,
+    `config.worktree` and submodules of the *other* worktrees are read-only,
+    except for a worktree whose checkout the command can write anyway: there it
+    can redirect the checkout's `.git` file.
   * A folder in `allowWrite` that is, holds or lies in a repository's Git folder
     keeps that repository's hooks and config read-only, but the gaps above apply
     to it too. Repositories deeper than its direct subfolders are not looked for.
@@ -62,10 +116,17 @@ OnlyBash executes model-authored shell commands. The security boundary is the
   creates its lock files directly in `.git`, so all of it would have to be
   writable, which would open the gaps above. Start OnlyBash at the repository
   root instead.
-* In the sandbox, submodules and nested repositories in the workspace are not
-  protected. Files are readable
+* In the sandbox, **submodules and nested repositories** in the workspace are not
+  protected. A command can change the config of a submodule, or make a new
+  repository and add it to the index; a plain `git status` of the outer
+  repository then runs what that config says.
+* In the sandbox, files are readable
   unless listed in `denyRead`. The daemon, MCP servers, and commands you type
   yourself are not confined.
+* The check for dangerous removals reads the command's text and can miss one: a
+  script file, `find -delete`, another program that deletes, a variable set
+  elsewhere. It catches mistakes, not an attacker. In bypass mode it is the only
+  question, and `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` removes it.
 * Bearer-token auth is the only built-in authentication. Put OnlyBash behind a real
   identity-aware proxy for multi-tenant deployments.
 * Artifacts are references; the server does not provide access control on the

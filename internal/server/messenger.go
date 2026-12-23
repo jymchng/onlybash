@@ -181,7 +181,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	text := fmt.Sprintf("Message from %s (session %s on host %s). The answer you give in this turn goes back to the sender when the turn ends; there is no need to reply with send_message.\n\n%s",
 		m.senderName(ctx), m.session.ID, machine, message)
 	d := &runtime.Delivery{To: r.Name, SessionID: mirror.ID}
-	queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, "", text)
+	queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, "", "", text)
 	if err != nil {
 		return nil, fmt.Errorf("message %s: %w", r.Name, err)
 	}

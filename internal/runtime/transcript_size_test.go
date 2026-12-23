@@ -263,3 +263,71 @@ func TestTranscriptReasoningBytes(t *testing.T) {
 	}
 	recount(tr)
 }
+
+// A loaded transcript has the encoding it would get entry by entry, whether
+// the file is the runtime's own (which is not encoded again) or was written
+// by hand.
+func TestTranscriptLoadEncoding(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	entries := []TranscriptEntry{
+		{Role: model.RoleUser, Content: "end of an entry?\n    },\n    {\n      \"role\": \"user\" <&> \u2028", Timestamp: at, TaskID: "tsk_1"},
+		{Role: model.RoleAssistant, ToolCalls: []model.ToolCall{{ID: "c1", Name: "bash", Arguments: "{\n    },\n    {}"}, {ID: "c2", Name: "bash"}}, Timestamp: at},
+		{Role: model.RoleTool, ToolCallID: "c1", Name: "bash", Timestamp: at},
+		{Role: model.RoleAssistant, Content: "ok", Reasoning: &model.Reasoning{}, Timestamp: at},
+	}
+	indented, _ := json.MarshalIndent(transcriptFile{Version: transcriptVersion, Entries: entries}, "", "  ")
+	compact, _ := json.Marshal(transcriptFile{Version: transcriptVersion, Entries: entries})
+	bare, _ := json.MarshalIndent(entries, "", "  ")
+	one, _ := json.MarshalIndent(transcriptFile{Version: transcriptVersion, Entries: entries[:1]}, "", "  ")
+	empty, _ := json.MarshalIndent(transcriptFile{Version: transcriptVersion, Entries: entries[:0]}, "", "  ")
+	for _, c := range []struct {
+		name string
+		data []byte
+		n    int
+		own  bool
+	}{
+		{"own", indented, 4, true}, {"one entry", one, 1, true}, {"empty", empty, 0, false},
+		{"compact", compact, 4, false}, {"bare array", bare, 4, false},
+		{"joined entries", bytes.Replace(indented, []byte("\n    },\n    {\n      \"role\": \"tool\""), []byte("\n    }, {\n      \"role\": \"tool\""), 1), 4, false},
+	} {
+		path := filepath.Join(t.TempDir(), "transcript.json")
+		if err := os.WriteFile(path, c.data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		tr := NewTranscript(path)
+		if err := tr.Load(); err != nil {
+			t.Fatal(err)
+		}
+		if got := splitEntries(c.data, c.n) != nil; got != c.own || tr.Len() != c.n {
+			t.Errorf("%s: read as it is: %v, %d entries", c.name, got, tr.Len())
+		}
+		want := NewTranscript("")
+		want.resetCacheLocked(tr.Entries())
+		tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "next", Timestamp: at})
+		want.Append(TranscriptEntry{Role: model.RoleUser, Content: "next", Timestamp: at})
+		got, _ := tr.payloadLocked()
+		full, _ := want.payloadLocked()
+		if !bytes.Equal(got, full) || tr.Size() != want.Size() || tr.MessageBytes() != want.MessageBytes() {
+			t.Errorf("%s: loaded\n%s\nwant\n%s", c.name, got, full)
+		}
+	}
+}
+
+// Saving an unchanged transcript again is free; a change is written.
+func TestTranscriptSaveIfChanged(t *testing.T) {
+	tr := NewTranscript(filepath.Join(t.TempDir(), "transcript.json"))
+	tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "one"})
+	before := transcriptWrites.Load()
+	for i, want := range []int64{1, 1, 2} {
+		if i == 2 {
+			tr.Append(TranscriptEntry{Role: model.RoleUser, Content: "two"})
+		}
+		if err := tr.saveIfChanged(); err != nil {
+			t.Fatal(err)
+		}
+		if got := transcriptWrites.Load() - before; got != want {
+			t.Fatalf("save %d: %d writes, want %d", i, got, want)
+		}
+	}
+}

@@ -690,6 +690,12 @@ type countingDriver struct {
 	mu   sync.Mutex
 	got  []string
 	args []driver.NamedValue // of the last query
+	runs []statementRun      // every statement with its arguments
+}
+
+type statementRun struct {
+	q    string
+	args []driver.NamedValue
 }
 
 func (d *countingDriver) Open(name string) (driver.Conn, error) {
@@ -714,7 +720,7 @@ func (d *countingDriver) statements() []string {
 
 func (d *countingDriver) reset() {
 	d.mu.Lock()
-	d.got = nil
+	d.got, d.runs = nil, nil
 	d.mu.Unlock()
 }
 
@@ -725,6 +731,9 @@ type countingConn struct {
 
 func (c *countingConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	c.d.record(q)
+	c.d.mu.Lock()
+	c.d.runs = append(c.d.runs, statementRun{q, args})
+	c.d.mu.Unlock()
 	if e, ok := c.Conn.(driver.ExecerContext); ok {
 		return e.ExecContext(ctx, q, args)
 	}
@@ -735,6 +744,7 @@ func (c *countingConn) QueryContext(ctx context.Context, q string, args []driver
 	c.d.record(q)
 	c.d.mu.Lock()
 	c.d.args = args
+	c.d.runs = append(c.d.runs, statementRun{q, args})
 	c.d.mu.Unlock()
 	if e, ok := c.Conn.(driver.QueryerContext); ok {
 		return e.QueryContext(ctx, q, args)

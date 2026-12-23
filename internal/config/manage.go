@@ -72,7 +72,7 @@ func GetSetting(key string) ([]SettingSource, error) {
 			return out, fmt.Errorf("settings %s: %w", p, err)
 		}
 		if v, ok := lookupPath(raw, parts); ok {
-			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && d.covers(key) })
+			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && len(d.unknown) == 0 && d.covers(key) })
 			out = append(out, SettingSource{Path: p, Value: v, Unused: unused})
 		}
 	}
@@ -105,10 +105,14 @@ type FileProblems struct {
 func CheckFiles() (read []string, problems []FileProblems) {
 	for _, p := range SettingsPaths() {
 		data, err := os.ReadFile(p)
-		if err != nil {
+		if _, lerr := os.Lstat(p); err != nil && lerr != nil && errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		read = append(read, p)
+		if err != nil {
+			problems = append(problems, FileProblems{Path: p, Errors: []error{err}})
+			continue
+		}
 		var s Settings
 		if err := decodeSettings(data, &s); err != nil {
 			problems = append(problems, FileProblems{Path: p, Errors: []error{err}})

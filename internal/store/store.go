@@ -81,6 +81,12 @@ type TaskFilter struct {
 	// ProjectDir keeps tasks whose metadata project_dir is that folder or
 	// below it.
 	ProjectDir string
+	// ExactDir narrows ProjectDir to the folder itself, without the folders
+	// below it.
+	ExactDir bool
+	// Resumable keeps what a person can resume: top-level tasks that belong
+	// to a session and were not run with no_session_persistence.
+	Resumable bool
 	// Roots keeps top-level tasks only (parent_task_id == "").
 	Roots bool
 	// LatestPerSession keeps one task per session: the newest by
@@ -103,6 +109,8 @@ type SessionFilter struct {
 	SpawnedBy string
 	Status    core.SessionStatus
 	AliveOnly bool
+	// Named keeps the sessions that have a title.
+	Named bool
 	// ProjectDir keeps sessions whose workspace is that folder or below it.
 	ProjectDir string
 	// Descending reverses the (created_at, id) order; Page is compared

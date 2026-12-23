@@ -55,8 +55,8 @@ var _ runtime.SessionSpawner = (*spawner)(nil)
 // spawnEnabled reports whether runs get spawn_session: settings
 // spawnSessions (default on), and only on a daemon that works in the
 // user's project folders (a shared server never opens paths a caller names).
-func (s *Server) spawnEnabled() bool {
-	return s.ext != nil && s.ext.localProjects && config.SpawnSessionsEnabled()
+func (s *Server) spawnEnabled(on config.Switches) bool {
+	return s.ext != nil && s.ext.localProjects && on.SpawnSessions
 }
 
 func (sp *spawner) Spawn(ctx context.Context, req runtime.SpawnRequest) (*runtime.SpawnResult, error) {
