@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
-
-	"github.com/go-chi/chi/v5/middleware"
 )
 
 const (
@@ -39,7 +37,7 @@ func (s *Server) limitLoad(next http.Handler) http.Handler {
 		}
 		defer open.Add(-1)
 		if open.Add(1) > limit {
-			refuseOverload(w, r, what)
+			refuseOverload(w, what)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -51,13 +49,15 @@ func (s *Server) refuseTurn(w http.ResponseWriter, r *http.Request) bool {
 	if s.ActiveTasks == nil || int64(s.ActiveTasks()) < s.load.maxTurns {
 		return false
 	}
-	refuseOverload(w, r, "turns")
+	refuseOverload(w, "turns")
 	return true
 }
 
-func refuseOverload(w http.ResponseWriter, r *http.Request, what string) {
-	body := errorBody("overloaded", "the server has too many "+what+" at once; nothing was done, try again shortly", middleware.GetReqID(r.Context()))
-	body["error"].(map[string]any)["retry_after_ms"] = overloadRetryMS
+func refuseOverload(w http.ResponseWriter, what string) {
 	w.Header().Set("Retry-After", "1")
-	writeJSON(w, http.StatusServiceUnavailable, body)
+	writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": map[string]any{
+		"code":           "overloaded",
+		"message":        "the server has too many " + what + " at once; nothing was done, try again shortly",
+		"retry_after_ms": overloadRetryMS,
+	}})
 }
