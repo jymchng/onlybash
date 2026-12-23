@@ -134,6 +134,18 @@ func TestOnlyTypedPathsAreNamed(t *testing.T) {
 		})
 	}
 
+	// ctrl+v reads the clipboard itself: no paste reaches the program.
+	defer func(f func() (string, error)) { readClipboard = f }(readClipboard)
+	for _, c := range []struct{ text, want string }{{"open " + a + " now", ""}, {a, a}} {
+		readClipboard = func() (string, error) { return c.text, nil }
+		m := newModel(plainOpts())
+		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlV})
+		m = update(t, next.(model), cmd())
+		if got := m.namedFiles(m.composedInput()); m.composedInput() != c.text || got != c.want {
+			t.Errorf("ctrl+v: %q names %q, want %q", m.composedInput(), got, c.want)
+		}
+	}
+
 	o := plainOpts()
 	o.Client, o.AgentID, o.InitialPrompt = client.New(srv.URL), "agt_1", "look at "+a
 	m := newModel(o)
