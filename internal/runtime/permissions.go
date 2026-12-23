@@ -11,6 +11,9 @@ package runtime
 //	plan          refused      read-only only                     web runs, MCP asks
 //	bypass        run          run                                run
 //
+// Removing the home folder, the disk or the working folder is asked in every
+// mode that can ask, bypass and auto included (critical.go).
+//
 // "Ask" is Claude Code's permission prompt, shown through the question
 // dialog: Yes / Yes, and don't ask again … / No. "Don't ask again" lasts
 // for the session (for edits it switches the session to accept edits, as
@@ -200,10 +203,16 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 	mode := effectiveMode(cfg)
 	decision, rule := cfg.Rules.decide(tool, detail, cfg.Workspace)
 	decision = hookedRule(ctx, decision)
+	critical := ""
+	if class == permExec && decision != ruleDeny {
+		critical = criticalRemoval(cfg, detail)
+	}
 	switch {
 	case decision == ruleDeny:
 		r := errorResult("Permission to use %s has been denied by the rule %q in %s. Do not try to get the same effect another way; tell the user what you needed.", tool, rule, cfg.Rules.source(rule))
 		return &r
+	case critical != "":
+		return e.permitCritical(ctx, cfg, detail, critical)
 	case mode == core.PermBypass:
 		return nil
 	case decision == ruleAsk:
