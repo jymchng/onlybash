@@ -71,7 +71,16 @@ decide goals. A prompt argument beside `--goal-max` is a usage error.
   background shells still running are reported as with plain `-p`
   (`background_shells`, or one line on stderr);
   `stream-json` prints every run event as `{"type":"system","subtype":"workflow","event":…}`
-  and the result last. Exit 0 completed, 1 failed or cancelled, 130 on
+  and the result last. With `--verbose`, text output also shows on stderr the
+  new output lines of running commands, as plain `-p --verbose` does, each
+  with the phase and goal it belongs to, and the subagent if one runs it:
+  `⎿ [implement 2/5 · run tests] ok ./api`. When several commands of one
+  agent run at once the command is named too (`#2 go test ./…`). While
+  several print, each prints at most every 2 seconds, its newest lines, and
+  `…` stands for lines left out. The output of goal checks is not shown.
+  When the connection to the daemon is lost, a line on stderr says so (in
+  every format); it is retried for 30 seconds and the run is followed from
+  where it was. Exit 0 completed, 1 failed or cancelled, 130 on
   ctrl+c (the run is cancelled). With `--no-session-persistence` the session
   is deleted before the command returns, however the run ended: its phases,
   transcript, goal list and background shells go with it, so `goal-max show`
@@ -135,7 +144,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `-p`, `--print` | Print the response and exit |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
-| `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged; not for `--goal-max` runs). Required by `stream-json`; changes nothing in `json` |
+| `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
 | `-c`, `--continue` / `-r`, `--resume` | Continue or resume a conversation |
 | `--bg`, `--background`; `-n`, `--name` | Start in the background; name the session |
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |

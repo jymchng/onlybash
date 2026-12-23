@@ -136,6 +136,10 @@ After 046. One PR across `internal/runtime`, `internal/api`,
   late by a few calls still gets a command's last lines. Sequence numbers are
   assigned as before; readers see gaps. A ten-minute command that prints all
   the time stored 2,400 events (2.1 to 5 MB) and now stores one.
-- Limits: `-p --goal-max` does not show the tail. A client that was away gets
-  the newest lines, not those that went by.
+- Limits: a client that was away gets the newest lines, not those that went by.
+- `-p --goal-max --verbose` (card #175) follows each phase's task and its
+  subagents (`tui.LiveTasks`, `TestLiveTasks…`, `TestGoalFlowPrintLive`):
+  every line starts with its owner, and while several commands print, each
+  has one turn every 2 s. Goal checks send no `tool.output`, so they are not
+  shown.
 - Not done: no tmux capture yet.
