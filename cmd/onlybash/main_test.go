@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -25,6 +26,12 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	_ = os.Setenv("ONLYBASH_HOME", dir)
+	// The tests start in this repository, where --bg needs its trust.
+	if q, err := config.AskAboutFolder("."); err == nil && q != nil {
+		if err := q.Answer(true); err != nil {
+			panic(err)
+		}
+	}
 	// Never start a per-user daemon from tests.
 	if os.Getenv("ONLYBASH_SERVER") == "" {
 		_ = os.Setenv("ONLYBASH_SERVER", "http://127.0.0.1:1")
