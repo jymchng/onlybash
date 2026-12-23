@@ -20,7 +20,7 @@ import (
 
 // testPostgresDSN returns the test database URL and a private schema created
 // for one test (dropped at cleanup), so tests run in parallel.
-func testPostgresDSN(t *testing.T) (dsn, schemaName string) {
+func testPostgresDSN(t testing.TB) (dsn, schemaName string) {
 	t.Helper()
 	dsn = os.Getenv("ONLYBASH_TEST_DB_URL")
 	if dsn == "" {
@@ -689,6 +689,7 @@ type countingDriver struct {
 	base driver.Driver
 	mu   sync.Mutex
 	got  []string
+	args []driver.NamedValue // of the last query
 }
 
 func (d *countingDriver) Open(name string) (driver.Conn, error) {
@@ -732,10 +733,21 @@ func (c *countingConn) ExecContext(ctx context.Context, q string, args []driver.
 
 func (c *countingConn) QueryContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, error) {
 	c.d.record(q)
+	c.d.mu.Lock()
+	c.d.args = args
+	c.d.mu.Unlock()
 	if e, ok := c.Conn.(driver.QueryerContext); ok {
 		return e.QueryContext(ctx, q, args)
 	}
 	return nil, driver.ErrSkip
+}
+
+// CheckNamedValue keeps lib/pq's own conversions (string slices).
+func (c *countingConn) CheckNamedValue(v *driver.NamedValue) error {
+	if n, ok := c.Conn.(driver.NamedValueChecker); ok {
+		return n.CheckNamedValue(v)
+	}
+	return driver.ErrSkip
 }
 
 func (c *countingConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {

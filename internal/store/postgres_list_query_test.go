@@ -64,6 +64,10 @@ func TestPostgresListFiltersMatchMemory(t *testing.T) {
 		{Descending: true, Limit: 3},
 		{LatestPerSession: true, Descending: true, Limit: 2},
 		{ProjectDir: "/p", LatestPerSession: true, Page: page, Limit: 1},
+		// The page applies after the newest task per session is chosen: an
+		// older task of a session already listed must not come back.
+		{LatestPerSession: true, Page: page, Descending: true},
+		{LatestPerSession: true, Page: &Page{AfterCreatedAt: base.Add(5 * time.Second), AfterID: "tsk_5"}, Descending: true},
 	} {
 		want, err := m.ListTasks(ctx, f)
 		if err != nil {
