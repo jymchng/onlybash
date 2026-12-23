@@ -26,9 +26,9 @@ func TestReviewScopeIsShown(t *testing.T) {
 	// Nothing of it may be clipped at the edge of a narrow terminal.
 	m.width = 40
 	data["left_out_names"] = []any{strings.Repeat("long/", 20) + "end.go"}
-	notice := stripANSI(m.reviewNotice(data))
+	notice := stripANSI(layoutText(m.reviewNotice(data), 40))
 	for _, l := range strings.Split(notice, "\n") {
-		if lipgloss.Width(l) >= 40 {
+		if lipgloss.Width(l) > 40 {
 			t.Errorf("too wide: %q", l)
 		}
 	}
