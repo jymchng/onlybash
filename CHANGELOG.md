@@ -11,6 +11,35 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.157] - 2026-12-23
+
+### Fixed
+- **A finished goal check is always reported.** The event for a finished check was lost when a check passed in the same instant as the failure before it. The run itself was right. (card #152)
+
+## [0.8.156] - 2026-12-23
+
+### Fixed
+- **A project can turn off web tools and other switches for its own runs.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` set to `false` in a project's settings file had no effect. Now they hold for the runs in that project. A project's file still cannot turn on what your own or the managed settings turn off.
+
+## [0.8.155] - 2026-12-23
+
+### Security
+- **A switch that is off stays off when a settings file is broken, and managed rules always apply.** `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace` and `subagentWorktrees` counted as on when the settings file that turns them off could not be read. Now they are off until the file is corrected, and the session says so once; where that would decide in which folder the agent works, the run stops instead. An administrator's permission settings now also hold with `--bare`, in subagents too. A skill that you switched off no longer comes back when a settings file cannot be read. `SECURITY.md` lists what each setting does when it cannot be read.
+
+## [0.8.154] - 2026-12-23
+
+### Security
+- **A settings file that cannot be read no longer switches its rules off.** After a typo in a `settings.json`, or when the file could not be opened, its `deny` and `ask` rules silently stopped applying. Now no turn starts until the file is corrected, in bypass mode too, and the message names the file and the reason. Schedules, subagents and goal-max do the same. An agent that breaks a settings file is told in its next tool result. `onlybash config` and `onlybash config check` show what is wrong. An unknown key does not stop a turn: it is reported, with the likely right name, and the rest of the file applies. Before, a project's file with such a key was ignored as a whole, its deny rules too.
+
+## [0.8.153] - 2026-12-23
+
+### Fixed
+- **`--no-session-persistence` never deletes an existing conversation.** `-p --resume` or `-p --continue` with this flag deleted the conversation it was given. The run now works on a copy, and only the copy is deleted. The daemon also refuses to delete a session that had earlier turns, whatever the client asks. (card #126)
+- **`--no-session-persistence` leaves nothing of the run behind.** Plain `-p` kept the prompt and the answer in its task record, and `--goal-max` ignored the flag. Now the session, transcript, tasks, events, subagents and background shells are gone when the command returns, also after a failure or ctrl+c. A goal-max run with the flag cannot be paused, only cancelled. (cards #126, #132)
+- **Several messages with `--input-format stream-json` work with `--no-session-persistence` and with `--session-id`.** The second message failed or lost the conversation. Ctrl+c now also ends a run that is waiting for its next message. (card #126)
+- **Deleting a session stops everything it runs.** Its background shells and subagents are stopped, in the agents hub too. (cards #126, #132)
+- **`--fork-session` keeps the conversation's `/model` choice.** (card #126)
+
 ## [0.8.152] - 2026-12-23
 
 ### Fixed

@@ -2135,6 +2135,8 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.
 		m.applyUserMessage(ev)
+	case "settings.switches_off":
+		m.applySwitchesOff(ev)
 	case "hooks.withheld", "hook.finished":
 		m.applyHookEvent(ev)
 	case "model.delta":
@@ -2771,7 +2773,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.PrintResult && opts.InputFormat == "stream-json" {
 		in := stdinReader
 		if in == nil {
-			in = defaultStdin
+			in = os.Stdin
 		}
 		return runStreamInput(ctx, opts, in)
 	}
@@ -2809,6 +2811,9 @@ func runPlain(ctx context.Context, opts Options) error {
 	}, "")
 	if err != nil {
 		return err
+	}
+	if opts.PrintResult && opts.NoPersistence {
+		defer forgetRun(opts, opts.SessionID, ref.TaskID)
 	}
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
@@ -2909,7 +2914,7 @@ var stdinReader io.Reader
 func readAllStrings() (string, error) {
 	r := stdinReader
 	if r == nil {
-		r = defaultStdin
+		r = os.Stdin
 	}
 	b, err := io.ReadAll(r)
 	if err != nil {
