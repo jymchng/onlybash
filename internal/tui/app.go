@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -3016,7 +3016,7 @@ func (m *model) resetErrors() {
 	m.ctrlOErr = false
 }
 
-var errMarkerRE = regexp.MustCompile("\x00err:([0-9]+)\x00")
+var errMarkerRE = lazyregexp.New("\x00err:([0-9]+)\x00")
 
 // errorFoldLines is the most rows a long error takes before ctrl+o expands
 // it, as in Claude Code's transcript (ten wrapped rows).

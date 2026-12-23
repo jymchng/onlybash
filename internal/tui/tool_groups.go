@@ -13,10 +13,11 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // toolGroupAct is one call: its header row and, once it ended, its ⎿ block.
@@ -44,7 +45,7 @@ type toolRun struct {
 
 func toolGroupMarker(id string) string { return "\x00tools:" + id + "\x00" }
 
-var toolGroupMarkerRE = regexp.MustCompile("\x00tools:([^\x00]*)\x00")
+var toolGroupMarkerRE = lazyregexp.New("\x00tools:([^\x00]*)\x00")
 
 // startToolRow adds a call's header to the transcript, folding it into the
 // run of calls just before it.

@@ -13,11 +13,11 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // toolAct is one tool call of the current turn, for the summary line.
@@ -77,7 +77,7 @@ func TurnSummary(acts []toolAct) string {
 // listingWords start a command that only lists files.
 var listingWords = map[string]bool{"ls": true, "find": true, "tree": true, "fd": true}
 
-var stepRE = regexp.MustCompile(`&&|;|\|\|`)
+var stepRE = lazyregexp.New(`&&|;|\|\|`)
 
 // isListing reports whether a shell command lists directories: its first
 // real step (after pwd / cd) is ls, find, tree or fd.
@@ -163,7 +163,7 @@ type agentRow struct {
 // agentRowMarker stands in the history for a row drawn at view time.
 func agentRowMarker(callID string) string { return "\x00agent:" + callID + "\x00" }
 
-var agentMarkerRE = regexp.MustCompile("\x00agent:([^\x00]*)\x00")
+var agentMarkerRE = lazyregexp.New("\x00agent:([^\x00]*)\x00")
 
 // expandAgentRows replaces row markers with the rows' current rendering.
 func (m model) expandAgentRows(body string) string {

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // Events a hook can be attached to.
@@ -241,11 +243,11 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 }
 
 // validRule accepts "Name" and "Name(specifier)".
-var ruleRE = regexp.MustCompile(`(?s)^\s*[A-Za-z0-9_*-]+(\(.*\))?\s*$`)
+var ruleRE = lazyregexp.New(`(?s)^\s*[A-Za-z0-9_*-]+(\(.*\))?\s*$`)
 
 func validRule(rule string) bool { return ruleRE.MatchString(rule) }
 
-var exactMatcher = regexp.MustCompile(`^[A-Za-z0-9_\-, |]*$`)
+var exactMatcher = lazyregexp.New(`^[A-Za-z0-9_\-, |]*$`)
 
 // compileMatcher returns the matcher's test for one tool name. Empty and *
 // match all; a list of plain names matches exactly; anything else is an
