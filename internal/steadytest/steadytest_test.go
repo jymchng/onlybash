@@ -6,7 +6,25 @@ import (
 	"net/http/httptrace"
 	"strings"
 	"testing"
+	"time"
 )
+
+// The clock moves in steps that are small beside one try. With steps of 16 ms
+// work of three times the cost was measured as 1.5 and 2 times.
+func TestCPUTimeStep(t *testing.T) {
+	step := time.Hour
+	for range 20 {
+		start := cpuTime()
+		now := start
+		for now == start {
+			now = cpuTime()
+		}
+		step = min(step, now-start)
+	}
+	if step > tryTime/50 {
+		t.Errorf("the clock moves in steps of %v, one try takes %v", step, tryTime)
+	}
+}
 
 // Work of three times the cost is told from work of the same cost.
 func TestRatio(t *testing.T) {

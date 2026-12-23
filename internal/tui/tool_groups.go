@@ -13,10 +13,11 @@ package tui
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
 // toolGroupAct is one call: its header row and, once it ended, its ⎿ block.
@@ -29,6 +30,7 @@ type toolGroupAct struct {
 
 type toolGroup struct {
 	acts []*toolGroupAct
+	rev  int // counts the changes, for the render cache
 }
 
 // toolRun tracks the calls that can still fold together: the last
@@ -43,7 +45,7 @@ type toolRun struct {
 
 func toolGroupMarker(id string) string { return "\x00tools:" + id + "\x00" }
 
-var toolGroupMarkerRE = regexp.MustCompile("\x00tools:([^\x00]*)\x00")
+var toolGroupMarkerRE = lazyregexp.New("\x00tools:([^\x00]*)\x00")
 
 // startToolRow adds a call's header to the transcript, folding it into the
 // run of calls just before it.
@@ -60,6 +62,7 @@ func (m *model) startToolRow(callID, name, command, preview string) {
 		g := m.toolGroups[r.group]
 		act.group = r.group
 		g.acts = append(g.acts, act)
+		g.rev++
 	case contiguous && r.last != nil && r.lastStart < len(m.history) && m.history[r.lastStart] == r.last.head:
 		if m.toolGroups == nil {
 			m.toolGroups = map[string]*toolGroup{}
@@ -91,6 +94,9 @@ func (m *model) endToolRow(callID, block string, failed bool) {
 	}
 	delete(m.toolActsByCall, callID)
 	act.block, act.failed, act.done = block, failed, true
+	if g := m.toolGroups[act.group]; g != nil {
+		g.rev++
+	}
 	if act.group != "" || block == "" {
 		return
 	}

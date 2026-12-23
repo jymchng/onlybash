@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -66,12 +65,13 @@ type Memory struct {
 	streamBytes map[string]int
 	pruned      map[string]bool
 
-	// encodeMu guards encodeCache/encodeSpare, the per-record JSON cache
-	// used by Save, and encBuf, the reused encode buffer.
-	encodeMu    sync.Mutex
-	encodeCache map[encKey]json.RawMessage
-	encodeSpare map[encKey]json.RawMessage
+	// encodeCache/encodeSpare is Save's cache of encoded records, encBuf its
+	// reused buffer and encodes how many records the last save had to
+	// encode. Guarded by save: a write to a record never touches them.
+	encodeCache map[encKey]encoded
+	encodeSpare map[encKey]encoded
 	encBuf      []byte
+	encodes     int
 }
 
 // Compile-time assertion that Memory satisfies the full Store interface.
@@ -147,18 +147,6 @@ func (m *Memory) initLocked() {
 	if m.pruned == nil {
 		m.pruned = make(map[string]bool)
 	}
-}
-
-// invalidateEncodeLocked drops cached encoded JSON for one record so a
-// concurrent Save cannot keep an old version forever. Hold mu.
-func (m *Memory) invalidateEncodeLocked(kind byte, id string) {
-	m.encodeMu.Lock()
-	for k := range m.encodeCache {
-		if k.kind == kind && k.id == id {
-			delete(m.encodeCache, k)
-		}
-	}
-	m.encodeMu.Unlock()
 }
 
 // indexEventLocked adds an event to its per-task slice. Events arrive in
@@ -293,7 +281,6 @@ func (m *Memory) CreateAgent(ctx context.Context, a *core.Agent) error {
 		return fmt.Errorf("agent %s already exists: %w", a.ID, ErrConflict)
 	}
 	m.agents[a.ID] = cloneAgent(a)
-	m.invalidateEncodeLocked('a', a.ID)
 	return nil
 }
 
@@ -331,7 +318,6 @@ func (m *Memory) UpdateAgent(ctx context.Context, a *core.Agent, expectedVersion
 	next := cloneAgent(a)
 	next.Version = expectedVersion + 1
 	m.agents[a.ID] = next
-	m.invalidateEncodeLocked('a', a.ID)
 	return nil
 }
 
@@ -346,7 +332,6 @@ func (m *Memory) DeleteAgent(ctx context.Context, id string) error {
 		return fmt.Errorf("agent %s: %w", id, ErrNotFound)
 	}
 	delete(m.agents, id)
-	m.invalidateEncodeLocked('a', id)
 	return nil
 }
 
@@ -432,7 +417,6 @@ func (m *Memory) reapAgentsLocked(opts AgentReapOptions) []string {
 		out = append(out, id)
 		if !opts.DryRun {
 			delete(m.agents, id)
-			m.invalidateEncodeLocked('a', id)
 		}
 	}
 	sort.Strings(out)
@@ -458,7 +442,6 @@ func (m *Memory) CreateSession(ctx context.Context, s *core.Session) error {
 	}
 	m.sessions[s.ID] = cloneSession(s)
 	m.indexSessionLocked(m.sessions[s.ID])
-	m.invalidateEncodeLocked('s', s.ID)
 	return nil
 }
 
@@ -497,7 +480,6 @@ func (m *Memory) UpdateSession(ctx context.Context, s *core.Session, expectedVer
 	next.Version = expectedVersion + 1
 	m.sessions[s.ID] = next
 	m.indexSessionLocked(next)
-	m.invalidateEncodeLocked('s', s.ID)
 	return nil
 }
 
@@ -519,7 +501,6 @@ func (m *Memory) HeartbeatSession(ctx context.Context, id string, at time.Time, 
 	next.Version++
 	m.sessions[id] = next
 	m.indexSessionLocked(next)
-	m.invalidateEncodeLocked('s', id)
 	return nil
 }
 
@@ -536,7 +517,6 @@ func (m *Memory) DeleteSession(ctx context.Context, id string) error {
 		delete(m.sessionsByAgent[s.AgentID], id)
 	}
 	delete(m.sessions, id)
-	m.invalidateEncodeLocked('s', id)
 	return nil
 }
 
@@ -571,7 +551,6 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 	if !found && len(tasks) == 0 {
 		return nil, fmt.Errorf("session %s: %w", id, ErrNotFound)
 	}
-	var encoded []encKey // the cached JSON of what goes
 	removed := make([]string, 0, len(sessions))
 	for sid := range sessions {
 		s, ok := m.sessions[sid]
@@ -580,15 +559,12 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		}
 		if ok {
 			delete(m.sessionsByAgent[s.AgentID], sid)
-			encoded = append(encoded, encKey{'s', sid, s.Version})
 		}
 		delete(m.sessions, sid)
 		delete(m.tasksBySession, sid)
 	}
 	for tid := range tasks {
-		t := m.tasks[tid]
-		m.unindexTaskLocked(t)
-		encoded = append(encoded, encKey{'t', tid, t.Version})
+		m.unindexTaskLocked(m.tasks[tid])
 		delete(m.tasksByParent, tid)
 		delete(m.eventsByTask, tid)
 		delete(m.tasks, tid)
@@ -600,7 +576,6 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			kept = append(kept, e)
 			continue
 		}
-		encoded = append(encoded, encKey{'e', e.ID, e.Seq})
 		delete(m.pruned, e.ID)
 	}
 	for i := len(kept); i < len(m.events); i++ {
@@ -630,15 +605,13 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 			delete(m.workflowRuns, rid)
 		}
 	}
-	m.encodeMu.Lock()
-	for _, key := range encoded {
-		delete(m.encodeCache, key)
-	}
-	m.encodeMu.Unlock()
 	if m.logs != nil {
 		for sid := range sessions {
 			_ = m.logs.Delete(sid)
 		}
+		// Events from before a task had its session (a subagent's
+		// task.accepted).
+		_ = m.logs.dropTasks(unassignedLog, tasks)
 	}
 	// The sessions' own auto-created agents go with them, unless something
 	// that remains still references them (PRD-035).
@@ -724,7 +697,6 @@ func (m *Memory) ExpireSessions(ctx context.Context, now time.Time) ([]string, e
 		next.Version++
 		m.sessions[id] = next
 		m.indexSessionLocked(next)
-		m.invalidateEncodeLocked('s', id)
 		expired = append(expired, id)
 	}
 	sort.Strings(expired)
@@ -750,7 +722,6 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
-	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 
@@ -793,7 +764,6 @@ func (m *Memory) CompareAndSwapTask(ctx context.Context, t *core.Task, expectedS
 	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
-	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 
@@ -819,7 +789,6 @@ func (m *Memory) UpdateTask(ctx context.Context, t *core.Task, expectedVersion i
 	m.unindexTaskLocked(m.tasks[t.ID])
 	m.tasks[t.ID] = next
 	m.indexTaskLocked(next)
-	m.invalidateEncodeLocked('t', t.ID)
 	return nil
 }
 
@@ -1022,7 +991,7 @@ func (m *Memory) sessionOfLocked(e *core.Event) string {
 	if t := m.tasks[e.TaskID]; t != nil && t.SessionID != "" {
 		return t.SessionID
 	}
-	return "_unassigned"
+	return unassignedLog
 }
 
 // retainLocked bounds the live stream-frame tail of an event's task to the

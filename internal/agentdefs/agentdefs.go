@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -21,6 +20,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/frontmatter"
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/plugins"
 	"github.com/jymchng/onlybash/internal/rulecheck"
@@ -275,7 +275,7 @@ func load(root *os.Root, name string) (Definition, error) {
 	return def, err
 }
 
-var nameRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+var nameRE = lazyregexp.New(`^[A-Za-z0-9_-]{1,64}$`)
 
 // Parse reads one file. With an error, the result has at most the name.
 func Parse(text string) (Definition, error) {
@@ -471,8 +471,8 @@ func items(field, raw string) ([]string, error) {
 }
 
 var (
-	toolRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+\*?$`)
-	ruleRE = regexp.MustCompile(`^([A-Za-z0-9_.*-]+)(\([^\n]+\))?$`)
+	toolRE = lazyregexp.New(`^[A-Za-z0-9_.-]+\*?$`)
+	ruleRE = lazyregexp.New(`^([A-Za-z0-9_.*-]+)(\([^\n]+\))?$`)
 )
 
 // aliases are Claude Code's tool names that differ from OnlyBash's by more

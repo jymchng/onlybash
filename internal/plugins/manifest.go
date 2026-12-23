@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -539,7 +540,7 @@ func (l *loader) hooks(where string, raw json.RawMessage) {
 	})
 }
 
-var leftoverRE = regexp.MustCompile(`\$\{user_config\.([^}]*)\}`)
+var leftoverRE = lazyregexp.New(`\$\{user_config\.([^}]*)\}`)
 
 func (l *loader) servers(out map[string]Server, raw json.RawMessage) {
 	l.each("mcpServers", "manifest", raw, func(file string, obj json.RawMessage) {
