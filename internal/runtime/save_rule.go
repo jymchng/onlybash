@@ -55,6 +55,12 @@ func projectRule(cfg *Config, class permClass, tool, detail string, decided func
 			return ""
 		}
 		rule = commandRule(detail)
+		if w := blockedWrites(cfg, detail); w != nil && rule != "" {
+			if w.unknown || w.protected {
+				return ""
+			}
+			rule = "Bash(" + strings.TrimSpace(detail) + ")" // the file is part of it
+		}
 	case permWeb:
 		if tool == "web_search" {
 			rule = "WebSearch"

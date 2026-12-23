@@ -1148,6 +1148,9 @@ The `permissions` block is Claude Code's:
   and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
   `Edit` here) also apply to a command that names the file: see
   [below](#what-path-rules-see-in-a-command).
+  **Files an allowed command writes.** An `allow` rule or a "don't ask again"
+  answer is about the command, not about the file it writes: see
+  [below](#allowed-commands-that-write-a-file).
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
   as `Bahs(rm *)` or `Bash( )`, is named with its file and the likely
   right spelling when a conversation starts, in `/permissions` and by
@@ -1175,6 +1178,74 @@ The `permissions` block is Claude Code's:
   keep pictures of a folder closed even then, deny it from the root or your home:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
+
+### Allowed commands that write a file
+
+`Bash(go test:*)` runs `go test 2>&1` and `go test > /dev/null` without a question.
+`go test > FILE` (`>>`, `>|`, `2>`, `&>`, `<>` and the files of `tee` alike)
+needs approval of the file too, as in Claude Code:
+
+| File | `manual`, `dontAsk` | `acceptEdits` |
+| --- | --- | --- |
+| in the project or an additional folder | asks | runs |
+| elsewhere | asks | asks |
+| protected: in `.git`, `.onlybash`, `.vscode`, `.husky` and the like, `.bashrc`, `.envrc`, `.npmrc`, `.mcp.json` … | asks | asks |
+| not known beforehand: `$LOG`, `*.log`, after `cd "$DIR"` or two `cd`; `cd web && go test > ../x`, as the `cd` may fail | asks | asks |
+
+In `dontAsk` "asks" means refused. The question says that the command is allowed and
+which file is not. "Don't ask again" then covers exactly that line. To allow it
+beforehand:
+
+* `Edit(build.log)` or `Edit(~/logs/**)` next to the rule for the command. It does not
+  open protected files, and a bare `Edit` counts in the project only;
+* the whole line without `*`: `Bash(go test > ~/x.log)`;
+* `Bash` alone allows every command with every file.
+
+Auto mode judges such a line as if there were no rule. Bypass mode, a
+`PreToolUse` hook that allows the call, and `sandbox.autoAllow`, where the
+sandbox limits the files, work as before. Files a program writes by itself
+(`go test -coverprofile=FILE`, `cp`, a script) are not checked: that is what the
+[command sandbox](#command-sandbox) is for.
+
+### What path rules see in a command
+
+A `Read(path)` or `Edit(path)` rule in `deny` or `ask` applies to a `bash`
+command when one of these names the file:
+
+| Seen as | In |
+| --- | --- |
+| read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
+| changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
+
+Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
+the path as written and to the file it leads to. A bare `Read` or `Edit` is about
+the tool only.
+
+**This is not a wall.** It stops the commands a model usually writes. It does
+not see:
+
+* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
+  `$'…'`, the output of another command;
+* a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
+  `tar c .`, `git show HEAD:.env`, `git add -A`;
+* files named in an option (`--file=…`), or by a program not in the table: `python3
+  read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
+  `patch`;
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
+* the place a link leads to, when only the rule goes through the link.
+
+What a command must never reach belongs in the [command
+sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
+`denyWrite` protects it.
+
+**Different from Claude Code.** Not supported: rules for one parameter
+(`Bash(run_in_background:true)`, `Agent(model:opus)`; on an MCP tool such a deny
+rule refuses every call), rules for one subagent (`Agent(Explore)`), and `!` to
+take paths out of a rule. `/path` is always from the project, also in user
+settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
+`Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
+match as described in Claude Code's documentation of 2026-12-23; the full
+comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
 ### What auto mode blocks
 
@@ -1237,46 +1308,6 @@ Two environment variables turn questions off. They count only in the environment
 `ONLYBASH_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1` runs these commands without a
 question in bypass mode, and only there (`--bg` sessions and schedules do not get
 it). `ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT=1` leaves mounted drives out.
-
-### What path rules see in a command
-
-A `Read(path)` or `Edit(path)` rule in `deny` or `ask` applies to a `bash`
-command when one of these names the file:
-
-| Seen as | In |
-| --- | --- |
-| read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
-| changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
-
-Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
-the path as written and to the file it leads to. A bare `Read` or `Edit` is about
-the tool only.
-
-**This is not a wall.** It stops the commands a model usually writes. It does
-not see:
-
-* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
-  `$'…'`, the output of another command;
-* a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
-  `tar c .`, `git show HEAD:.env`, `git add -A`;
-* files named in an option (`--file=…`), or by a program not in the table: `python3
-  read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
-  `patch`;
-* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
-* the place a link leads to, when only the rule goes through the link.
-
-What a command must never reach belongs in the [command
-sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
-`denyWrite` protects it.
-
-**Different from Claude Code.** Not supported: rules for one parameter
-(`Bash(run_in_background:true)`, `Agent(model:opus)`; on an MCP tool such a deny
-rule refuses every call), rules for one subagent (`Agent(Explore)`), and `!` to
-take paths out of a rule. `/path` is always from the project, also in user
-settings. An `ask` rule for a tool that never needs approval (`TodoWrite`,
-`Task`) does not ask. `WebFetch(domain:*.x.org)` covers `x.org` too. Other rules
-match as described in Claude Code's documentation of 2026-12-23; the full
-comparison is the table in `internal/runtime/rules_table_internal_test.go`.
 
 ## Command sandbox
 

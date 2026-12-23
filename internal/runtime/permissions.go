@@ -205,6 +205,9 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
 	mode := effectiveMode(cfg)
 	decision, rule := cfg.Rules.decide(tool, detail, cfg.Workspace)
+	if class == permExec && decision == ruleAllow && !cfg.Rules.allowsLine(detail) && blockedWrites(cfg, detail) != nil {
+		decision = ruleNone // the rule is about the command, not the file it writes
+	}
 	decision = hookedRule(ctx, decision)
 	critical := ""
 	if class == permExec && decision != ruleDeny {
@@ -284,15 +287,27 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		sessionID = cfg.Session.ID
 	}
 	keys, scope := ruleKeys(class, tool, detail, cfg.Workspace)
+	why := "" // an allowed command is asked about
 	if class == permExec {
-		if commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace) {
+		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
+		writes := blockedWrites(cfg, detail)
+		if allowed && writes == nil || cfg.Modes.allowed(sessionID, exactLine+detail) {
 			return nil
+		}
+		if writes != nil {
+			if d, _ := cfg.Rules.decide(tool, detail, cfg.Workspace); d == ruleAllow || allowed && !ruled {
+				why = writes.text()
+			}
+			keys, scope = []string{exactLine + detail}, scopeExact
+			if writes.unknown || hasSubstitution(detail) {
+				keys, scope = nil, "" // the same text may write another file
+			}
 		}
 	} else if len(keys) == 1 && cfg.Modes.allowed(sessionID, keys[0]) {
 		return nil
 	}
 	if effectiveMode(cfg) == core.PermDontAsk {
-		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. An allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.")
+		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. %sAn allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.", strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
 	if r, done := e.permissionHook(ctx, cfg, ruled); done {
@@ -310,10 +325,10 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			}
 			return nil
 		}
-		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. Report what you need to do instead of doing it.", modeWord(effectiveMode(cfg)))
+		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. %sReport what you need to do instead of doing it.", modeWord(effectiveMode(cfg)), strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
-	q, always := permissionQuestion(class, tool, detail, scope, cfg)
+	q, always := permissionQuestion(class, tool, detail, scope, why, cfg)
 	file := ""
 	rule := projectRule(cfg, class, tool, detail, func(d ruleDecision) ruleDecision { return hookedRule(ctx, d) })
 	if rule != "" {
@@ -361,7 +376,7 @@ func stopResult() *toolResult {
 
 // permissionQuestion is the prompt for one action, and the label of its
 // "don't ask again" choice, "" when there is none (no scope to show).
-func permissionQuestion(class permClass, tool, detail, scope string, cfg *Config) (core.Question, string) {
+func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *Config) (core.Question, string) {
 	var header, what, always string
 	switch class {
 	case permEdit:
@@ -374,6 +389,12 @@ func permissionQuestion(class permClass, tool, detail, scope string, cfg *Config
 	case permExec:
 		header, what = "Bash command", detail
 		always = fmt.Sprintf("Yes, and don't ask again for %s commands this session", scope)
+		if scope == scopeExact {
+			always = "Yes, and don't ask again for exactly this command this session"
+		}
+		if why != "" {
+			what += "\n\n" + why
+		}
 	case permWeb:
 		header, what = "Web", fmt.Sprintf("%s %s", toolTitle(tool), detail)
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", scope)
@@ -425,6 +446,13 @@ func modeWord(m core.PermissionMode) string {
 	}
 	return "auto"
 }
+
+// exactLine starts the key of an answer for one command line as written, and
+// scopeExact stands for it in the prompt.
+const (
+	exactLine  = "line:"
+	scopeExact = "exact"
+)
 
 // ruleKeys are what a "don't ask again" answer covers: command prefixes
 // ("git status", "npm"), a web host, or a tool.
