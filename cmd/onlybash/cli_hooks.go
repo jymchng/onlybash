@@ -11,6 +11,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() { subcommands["hooks"] = runHooks }
@@ -149,7 +150,7 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	switch {
 	case hash != "":
 		if hash != src.ApprovalHash {
-			fmt.Fprintf(stderr, "onlybash hooks: not approved: the content's hash is %s, not %s\n", src.ApprovalHash, hooks.Printable(hash))
+			fmt.Fprintf(stderr, "onlybash hooks: not approved: the content's hash is %s, not %s\n", src.ApprovalHash, termtext.Printable(hash))
 			return exitError
 		}
 	case in == nil:
@@ -191,7 +192,7 @@ func hooksList(set *hooks.Set, asJSON bool, stdout io.Writer) int {
 		}
 	}
 	for _, p := range set.Problems {
-		fmt.Fprintf(stdout, "\nProblem: %s\n", hooks.Printable(p))
+		fmt.Fprintf(stdout, "\nProblem: %s\n", termtext.Printable(p))
 	}
 	return exitOK
 }
@@ -214,16 +215,16 @@ func hookProblems() []string {
 			if src.Error != "" {
 				line += " (" + src.Error + ")"
 			}
-			out = append(out, hooks.Printable(line))
+			out = append(out, termtext.Printable(line))
 		}
 		for _, h := range src.Handlers {
 			if h.State != "" {
-				out = append(out, hooks.Printable(fmt.Sprintf("%s: %s hook is %s: %s", src.Path, h.Event, h.State, h.Problem)))
+				out = append(out, termtext.Printable(fmt.Sprintf("%s: %s hook is %s: %s", src.Path, h.Event, h.State, h.Problem)))
 			}
 		}
 	}
 	for _, p := range set.Problems {
-		out = append(out, hooks.Printable(p))
+		out = append(out, termtext.Printable(p))
 	}
 	return out
 }

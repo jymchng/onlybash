@@ -379,6 +379,101 @@ func TestConfinedWorktree(t *testing.T) {
 	)
 }
 
+// linkedRepos makes root/main with the submodule sub and the linked worktrees
+// root/one, root/two and main/in; one and main have the submodule checked out.
+func linkedRepos(t *testing.T, root string) {
+	t.Helper()
+	for _, d := range []string{"/lib", "/main"} {
+		if err := os.Mkdir(root+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		gitRepo(t, root+d)
+	}
+	main := root + "/main"
+	git(t, main, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", root+"/lib", "sub")
+	git(t, main, "commit", "-qm", "sub")
+	for _, w := range []string{root + "/one", root + "/two", main + "/in"} {
+		git(t, main, "worktree", "add", "-q", w)
+	}
+	git(t, root+"/one", "-c", "protocol.file.allow=always", "submodule", "--quiet", "update")
+}
+
+// A command cannot choose the config of another checkout of the repository,
+// from a linked worktree or from the main one.
+func TestConfinedSiblingWorktrees(t *testing.T) {
+	for _, ws := range []string{"/one", "/main"} {
+		t.Run(ws, func(t *testing.T) {
+			b := newBox(t, 0, func(r string, c *Confinement) { linkedRepos(t, r); c.Workspace = r + ws })
+			main := b.root + "/main/.git"
+			dirs := []string{main, main + "/worktrees/two"}
+			if ws == "/main" {
+				dirs = append(dirs, main+"/worktrees/one")
+				b.fails("echo x >> " + main + "/worktrees/one/modules/sub/config")
+			} else {
+				dirs = append(dirs, main+"/worktrees/one")
+				b.fails("echo x >> "+main+"/modules/sub/config", "echo x > "+main+"/modules/sub/hooks/x", "echo . > "+main+"/modules/sub/commondir")
+			}
+			for _, dir := range dirs {
+				b.fails("echo x > "+dir+"/config.worktree", "mv "+dir+" "+dir+"2")
+				if dir != main {
+					b.fails("echo /tmp > "+dir+"/commondir", "echo /tmp > "+dir+"/gitdir", "rm "+dir+"/commondir")
+				}
+			}
+			// The person's work outside goes on, also while it is protected.
+			git(t, b.root+"/two", "status")
+			git(t, b.root+"/main", "worktree", "remove", "--force", b.root+"/two")
+			b.works("git status")
+		})
+	}
+}
+
+// What people do all day keeps working in every kind of checkout.
+func TestConfinedGitWork(t *testing.T) {
+	const file = "git -c protocol.file.allow=always "
+	work := []string{
+		"echo a > f && git add f && git commit -qm f", "git checkout -qb $(basename $PWD)-topic", "git branch other-$(basename $PWD)",
+		"echo b > f && git stash -q && git stash pop -q && git commit -qam b", "git rebase -q --force-rebase HEAD~1", "git gc -q", "git worktree prune",
+	}
+	for _, ws := range []string{"/main", "/one", "/two", "/main/in"} {
+		t.Run(ws, func(t *testing.T) {
+			b := newBox(t, 0, func(r string, c *Confinement) {
+				linkedRepos(t, r)
+				c.Workspace = r + ws
+				git(t, r+"/main", "worktree", "add", "-q", r+"/gone")
+				if err := os.RemoveAll(r + "/gone"); err != nil {
+					t.Fatal(err)
+				}
+			})
+			b.works(work...)
+			b.works(file+"submodule update", file+"submodule update", "cd sub && echo a > f && git add f && git -c user.name=t -c user.email=t@e commit -qm f",
+				"git add sub && git commit -qm sub", file+"submodule update", "git status")
+			b.works("git worktree prune --expire now && ! test -e \"$(git rev-parse --git-common-dir)/worktrees/gone\"")
+			if ws == "/main" {
+				b.works("git worktree remove --force in")
+			}
+		})
+	}
+	b := newBox(t, 0, func(r string, c *Confinement) {
+		linkedRepos(t, r)
+		if err := os.Mkdir(r+"/main/dir", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		c.Workspace, c.AllowWrite = r+"/main/dir", []string{r + "/main/.git"}
+	})
+	b.works(work[:4]...)
+	b.works("git status", "git gc -q")
+}
+
+// Another worktree may be removed after the plan was made.
+func TestConfinedWorktreeRemovedMeanwhile(t *testing.T) {
+	b := newBox(t, 0, func(r string, c *Confinement) { linkedRepos(t, r); c.Workspace = r + "/one" })
+	b.box.prober = NewProber(HelperCommand())
+	b.box.prober.probe = func(context.Context, []string, *Plan) error {
+		return os.RemoveAll(b.root + "/main/.git/worktrees/two")
+	}
+	b.works("git status")
+}
+
 // S60-4, network off: nothing listening on this machine can be reached.
 func TestConfinedNetworkOff(t *testing.T) {
 	for _, backend := range []string{BackendAuto, BackendLandlock} {

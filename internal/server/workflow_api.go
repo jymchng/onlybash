@@ -246,6 +246,10 @@ func (w workflowService) Get(ctx context.Context, runID string) (*core.WorkflowR
 }
 
 func (w workflowService) Pause(ctx context.Context, runID, reason string) (*core.WorkflowRun, error) {
+	if run, err := w.s.workflows.Get(runID); err == nil && run.Settings["no_session_persistence"] == "true" {
+		return nil, api.NewError(http.StatusConflict, "workflow_run_not_kept",
+			"this run was started with --no-session-persistence: it is deleted when it stops, so it cannot be paused and resumed; cancel it instead")
+	}
 	run, err := w.s.workflows.Pause(ctx, runID, reason)
 	return run, workflowErr(err)
 }

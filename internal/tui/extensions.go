@@ -77,6 +77,12 @@ func taskMetadata(o Options) map[string]string {
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
 	}
+	if o.SkipCriticalRm {
+		md["skip_critical_rm"] = "true"
+	}
+	if o.SkipMountedRm {
+		md["skip_mounted_rm"] = "true"
+	}
 	if o.Bare {
 		md["bare"] = "true"
 	}
@@ -206,10 +212,9 @@ func (m *model) applySkills(msg skillsLoadedMsg) {
 // applyMCP records an MCP fetch.
 func (m *model) applyMCP(msg mcpLoadedMsg) {
 	if p := m.mcpPanel; p != nil && msg.show {
-		p.loading = false
-		p.err = ""
+		p.loading, p.busy, p.err = false, "", ""
 		if msg.err != nil {
-			p.err = "mcp: " + msg.err.Error()
+			p.err = m.errText(msg.err, "/mcp")
 		} else if msg.list.Error != "" {
 			p.err = msg.list.Error
 		}

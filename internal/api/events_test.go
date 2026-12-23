@@ -15,7 +15,8 @@ import (
 )
 
 // TestStreamEventsPush verifies a subscriber receives an appended event
-// without waiting for a poll interval.
+// while the stream is open. TestPerformanceBudgetStreamLatency measures
+// how soon.
 func TestStreamEventsPush(t *testing.T) {
 	t.Parallel()
 	srv, mem := newTestAPI(t)
@@ -42,7 +43,6 @@ func TestStreamEventsPush(t *testing.T) {
 	}
 	// Give the handler a moment to subscribe, then append.
 	time.Sleep(30 * time.Millisecond)
-	start := time.Now()
 	if err := mem.AppendEvent(context.Background(), &core.Event{ID: "e1", TaskID: "tsk_push", Type: "note", At: now}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,9 +59,6 @@ func TestStreamEventsPush(t *testing.T) {
 	}()
 	select {
 	case payload := <-got:
-		if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
-			t.Fatalf("event delivered after %v; not push", elapsed)
-		}
 		var ev core.Event
 		if err := json.Unmarshal([]byte(payload), &ev); err != nil || ev.Type != "note" {
 			t.Fatalf("event payload %s: %v", payload, err)

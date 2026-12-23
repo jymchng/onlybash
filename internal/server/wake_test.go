@@ -494,8 +494,12 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	id := w.mustSubmit("", "start it", interactive)
 	k := waitTask(t, w.srv, id) // ends although the command keeps matching
 	w.quiet(k.SessionID)
-	// Only then the end: the turn may have read every line printed so far.
-	eventually(t, "wake scheduled", func() bool { return w.srv.turns.pending() == 1 })
+	// Only then the end: the turn may have read every line printed so far. A
+	// wake alone does not show a new line: one scheduled for a line that the
+	// turn then read stays scheduled, and starts nothing.
+	eventually(t, "a line for the wake", func() bool {
+		return w.srv.turns.pending() == 1 && w.srv.shells.PendingWake(k.SessionID) == core.WakeOutput
+	})
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

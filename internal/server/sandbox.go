@@ -105,23 +105,22 @@ func (e *Executor) sandboxNetwork(agent *core.Agent) bool {
 }
 
 // taskExtraDirs are the folders a task may use besides its own: the
-// settings' permissions.additionalDirectories (not with --bare) and Claude
-// Code's --add-dir (absolute paths, one per line in the metadata add_dirs).
-func taskExtraDirs(task *core.Task) []string {
+// settings' permissions.additionalDirectories (with --bare the managed ones)
+// and Claude Code's --add-dir (absolute paths, one per line in the metadata
+// add_dirs).
+func taskExtraDirs(task *core.Task, p *config.PermissionSettings) []string {
 	var dirs []string
 	add := func(d string) {
 		if filepath.IsAbs(d) {
 			dirs = append(dirs, filepath.Clean(d))
 		}
 	}
-	if task.Metadata["bare"] != "true" {
-		home, _ := os.UserHomeDir()
-		for _, d := range taskPermissionSettings(task).AdditionalDirectories {
-			if rest, ok := strings.CutPrefix(d, "~/"); ok && home != "" {
-				d = filepath.Join(home, rest)
-			}
-			add(d)
+	home, _ := os.UserHomeDir()
+	for _, d := range p.AdditionalDirectories {
+		if rest, ok := strings.CutPrefix(d, "~/"); ok && home != "" {
+			d = filepath.Join(home, rest)
 		}
+		add(d)
 	}
 	for _, d := range strings.Split(task.Metadata["add_dirs"], "\n") {
 		add(strings.TrimSpace(d))
