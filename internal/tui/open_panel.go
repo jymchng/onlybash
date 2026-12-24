@@ -17,6 +17,8 @@ type panel struct {
 // question that must wait, text typed in a burst) asks this and no list.
 func (m *model) openPanel() (panel, bool) {
 	switch {
+	case m.switchAsk != nil: // over the /model list
+		return panel{(*model).handleSwitchKey, (*model).renderSwitchAsk}, true
 	case m.picker != nil:
 		return panel{(*model).handlePickerKey, func(m *model, width int) string { return m.renderModelPicker(width, m.height) }}, true
 	case m.autocompact != nil:

@@ -251,7 +251,18 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 		p.status = providerHint(r.provider)
 		return nil
 	}
-	return m.setModel(r.provider.Name, r.model, scope)
+	provider, id, text := r.provider.Name, r.model, ""
+	if p.targetSession == "" || p.targetSession == m.sessionID { // another's last answer is not known here
+		text = m.modelSwitchCost(provider, id)
+	}
+	set := func(m *model) tea.Cmd { return m.setModel(provider, id, scope) }
+	if text == "" {
+		return set(m)
+	}
+	m.askSwitch(&switchAsk{title: "Change the model to " + id + "?", text: text, yes: set,
+		keep: firstNonEmptyStr(p.currentModel, m.opts.Model, "the model"),
+		no:   func(*model) tea.Cmd { return nil }}) // back to the list
+	return nil
 }
 
 // providerHint says what an unconfigured provider needs.

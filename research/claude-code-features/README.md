@@ -226,6 +226,18 @@ if the command cannot be parsed, the hook runs. All matching hooks run in parall
   both load, the nested one as `/apps/web:deploy`.
 - OnlyBash follows this since card #283. What it does differently is listed in `docs/skills-and-mcp.md`. [P]
 
+### 3.9 Changing the model or the effort (DOC/prompt-caching, read 2026-12-24)
+
+- Each model has its own cache, so after `/model` the next request reads the whole history without it. On most models the
+  same holds for each effort level.
+- `/model` asks to confirm "only while the cache is still warm and the new model isn't the one that produced the last
+  response". It is warm for one cache lifetime after the last request or response. `/effort` asks while it is warm.
+- With an API key or a subscription, Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5 and later keep the cache: the level goes in a
+  message of its own. OnlyBash sends one level for the whole request, so there the cache is lost, and it asks. [P]
+- Vendors: Anthropic's prompt-caching page has a table of what a new `output_config.effort` invalidates (the messages on
+  every model, tools and system on Opus 5, Sonnet 5, Fable 5 and earlier); naming the default level loses nothing.
+  OpenAI's says that another `reasoning.effort` can rewrite the hidden system instructions.
+
 ## 4. Gap table
 
 | Feature | OnlyBash today | Verdict |

@@ -749,6 +749,9 @@ count of the context), `autocompact_tokens` (the threshold) and
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
 written to it); the TUI's `/usage` sums them into the share read from cache.
+`provider` (the agent's, may be empty), `model` (the one that answered) and
+`effort` (the level asked for, may be empty) say whose cache that is;
+`effort_refused` is `true` when the provider takes no level for the model.
 
 `context.compacted` says the conversation was replaced by a summary:
 `trigger` (`auto` or `overflow`), `tokens_before`, `tokens_after`,
