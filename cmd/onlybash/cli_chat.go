@@ -51,9 +51,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	return withMoves(command, args, stdout, stderr)
 }
 
-// runChat is one start of the client. mv says where /cd came from, and gets
+// openChat is one start of the client. mv says where /cd came from, and gets
 // where it goes next.
-func runChat(command string, args []string, stdout, stderr io.Writer, mv *chatMove) int {
+func openChat(command string, args []string, stdout, stderr io.Writer, mv *chatMove) int {
 	startDir, _ := os.Getwd()
 	fs := flag.NewFlagSet("onlybash "+command, flag.ContinueOnError)
 	var all bool

@@ -62,7 +62,7 @@ func (mv *chatMove) started() {
 // not start there, it goes on in the folder it came from.
 func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 	mv := &chatMove{}
-	code := runChat(command, args, stdout, stderr, mv)
+	code := openChat(command, args, stdout, stderr, mv)
 	for mv.next != nil {
 		from, next := mv.next, mv.args
 		if from.Done != nil {
@@ -74,7 +74,7 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		if err == nil {
 			mv = &chatMove{from: from, held: &heldWriter{w: stderr}}
-			if code = runChat("root", next, stdout, mv.held, mv); mv.ran {
+			if code = openChat("root", next, stdout, mv.held, mv); mv.ran {
 				continue
 			}
 			from.Problem = strings.TrimSpace(mv.held.buf.String())
@@ -87,7 +87,7 @@ func withMoves(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		mv = &chatMove{from: from}
-		code = runChat("root", next, stdout, stderr, mv)
+		code = openChat("root", next, stdout, stderr, mv)
 	}
 	return code
 }
