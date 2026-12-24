@@ -271,7 +271,6 @@ type model struct {
 	toolActsByCall map[string]*toolGroupAct
 	toolRun        toolRun
 	expandTools    bool
-	ctrlOTools     bool
 	// inputHistory is what was typed before in this project (↑/↓);
 	// histPos is the entry shown (-1: none), histDraft the input it
 	// replaced. See input_history.go.
@@ -284,7 +283,17 @@ type model struct {
 	postSeq       int
 	steerPending  bool // ctrl+x ctrl+s pressed before the turn's ids were known
 	compacting    bool
-	chordX        bool            // ctrl+x pressed, awaiting ctrl+k
+	chordX        bool // ctrl+x pressed, awaiting the second key
+	chordAt       time.Time
+	escAt         time.Time // esc with nothing to stop: a second one clears or rewinds
+	todosHidden   bool      // ctrl+t
+	todosPinned   bool
+	undo          []draftState // ctrl+_
+	undone        bool
+	undoTyping    bool
+	kills         []string // deleted text, for ctrl+y and alt+y
+	yankAt        int
+	yanked        bool            // the last key was one of them
 	turnBlocked   bool            // auto mode blocked something this turn
 	stopped       *core.AutoBlock // offered above the input after such a turn
 	counting      bool            // a countdownMsg is on its way
@@ -294,10 +303,10 @@ type model struct {
 	errTexts      map[int]string // error marker id → the message it stands for
 	errNext       int            // last error marker id handed out
 	expandedErrs  map[int]bool   // errors ctrl+o expanded in place
-	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
-	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
-	teamList      bool           // todos is the list shared with the agents (team_tasks.go)
-	hideTasks     bool           // ctrl+t
+	errTimes      map[int]time.Time
+	transcript    *transcriptView // ctrl+o
+	todos         []todoItem      // the agent's todo list (todo.updated), drawn above the composer
+	teamList      bool            // todos is the list shared with the agents (team_tasks.go)
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge
 	remoteAgents  int       // of those, sessions on other hosts
@@ -608,7 +617,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// inserted as text in this one Update (PRD-006); otherwise the runes
 		// are fed one at a time, each through the key bindings.
 		if m.burstIsText(k.Runes) {
+			draft := m.draftState()
 			cmd := m.typeText(k.Runes)
+			m.noteDraft(draft, k)
 			m.finishUpdate(&was, &cmd, -1)
 			return m, cmd
 		}
@@ -623,19 +634,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Scrolled up, the lines on screen stay put while output arrives
 	// below them (the offset counts from the bottom).
 	before := -1
-	_, isKey := msg.(tea.KeyMsg)
 	_, isMouse := msg.(tea.MouseMsg)
 	// Earlier messages arrive above them, where the offset does not count.
 	_, isEarlier := msg.(earlierLoadedMsg)
 	// A resize puts what was in view back itself.
 	_, isResize := msg.(tea.WindowSizeMsg)
 	_, isReflow := msg.(reflowMsg)
-	if m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
+	if _, isKey := msg.(tea.KeyMsg); m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
+	}
+	var draft draftState
+	k, isKey := msg.(tea.KeyMsg)
+	if isKey {
+		draft = m.draftState()
 	}
 	_, cmd := m.update(msg)
 	if m.vim != nil {
 		m.vimSettle(msg)
+	}
+	if isKey {
+		m.noteDraft(draft, k)
 	}
 	m.finishUpdate(&was, &cmd, before)
 	return m, cmd
@@ -681,6 +699,9 @@ func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
 		if search := m.syncSearch(); search != nil {
 			cmd = tea.Batch(cmd, search)
 		}
+	}
+	if follow := m.followTranscript(was.running); follow != nil {
+		cmd = tea.Batch(cmd, follow)
 	}
 	if due := m.noticeDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
@@ -739,8 +760,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		return m, nil
 	case tea.KeyMsg:
+		escs := false
 		if msg.Type == tea.KeyEsc {
-			msg.Alt = false // two fast Escs that came as one
+			escs, msg.Alt = msg.Alt, false // two fast Escs that came as one
 		}
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
@@ -762,6 +784,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if cmd, ok := m.stoppedKey(key); ok {
 			return m, cmd
 		}
+		if !m.chordAt.IsZero() && time.Since(m.chordAt) > chordWait {
+			m.chordX, m.chordAt = false, time.Time{}
+		}
+		chord := m.chordX
 		if key != "ctrl+k" && key != "ctrl+s" && key != "ctrl+x" {
 			m.chordX = false
 		}
@@ -799,6 +825,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		if key == "ctrl+g" && !m.menuOpen && !m.mentionOpen {
 			return m, m.openExternalEditor()
 		}
+		if cmd, ok := m.promptKey(key, chord); ok {
+			return m, cmd
+		}
 		if m.bgFocus {
 			switch msg.String() {
 			case "enter":
@@ -819,10 +848,6 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 		} else if msg.String() == "ctrl+b" && m.commandRuns() {
 			return m, m.backgroundNow()
-		}
-		if msg.String() == "ctrl+t" && m.viewKey == "" && len(m.todos) > 0 {
-			m.hideTasks = !m.hideTasks
-			return m, nil
 		}
 		if m.panelFocus {
 			if cmd, ok := m.handlePanelKey(key); ok {
@@ -924,26 +949,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					return m, nil
 				}
 			}
-		case "ctrl+o":
-			// As in Claude Code, ctrl+o expands the newest foldable row.
-			// Precedence mirrors ctrlOTools/ctrlOErr, each cleared when a
-			// newer foldable row appears: a folded error, then folded tool
-			// groups, then the most recently spawned agent.
-			if m.ctrlOErr && m.toggleFoldedError() {
-				return m, nil
-			}
-			if m.ctrlOTools && len(m.toolGroups) > 0 {
-				m.expandTools = !m.expandTools
-				return m, nil
-			}
-			if n := len(m.subagents); n > 0 && m.viewKey == "" {
-				return m, m.viewAgent(m.subagents[n-1])
-			}
 		case "ctrl+x":
-			if len(m.queued)+len(m.posted) > 0 || m.hasAgentPending() || len(m.panelRows()) > 0 || m.stopped != nil {
-				m.chordX = true
-				return m, nil
-			}
+			m.startChord()
+			return m, nil
 		case "ctrl+s":
 			if m.chordX {
 				m.chordX = false
@@ -1015,6 +1023,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 				// after it, as when main's turn is interrupted.
 				return m, m.interrupt()
 			}
+			return m, m.escAgain(escs)
 		case "up":
 			if len(m.queued) > 0 && m.composedInput() == "" {
 				i := len(m.queued) - 1
@@ -1270,6 +1279,9 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case earlierLoadedMsg:
 		return m, m.applyEarlier(msg)
 
+	case transcriptMsg:
+		m.applyTranscript(msg)
+		return m, nil
 	case externalEditorMsg:
 		m.applyExternalEdit(msg)
 		return m, nil
@@ -1901,6 +1913,10 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
 		return m, nil
+	case forkedMsg:
+		return m, m.forked(&msg)
+	case subtaskMsg:
+		return m, m.subtaskStarted(&msg)
 	case clearedMsg:
 		if msg.conv == m.conv {
 			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
@@ -2385,8 +2401,6 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			desc := toolPreviewN(name, ev.Data, 200)
 			m.agentRows[callID] = &agentRow{CallID: callID, Description: desc, Started: time.Now()}
 			m.history = append(m.history, agentRowMarker(callID))
-			m.ctrlOTools = false // ctrl+o views this agent
-			m.ctrlOErr = false
 			break
 		}
 		// The header is one line, cut with "…" at the window's edge when it
@@ -2531,6 +2545,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "skill.model":
+		if said, problem := SkillModel(ev.Data); problem {
+			m.history = append(m.history, m.noticeLine(said))
+		} else {
+			m.history = append(m.history, RenderEvent(&m.opts, ev)+"\n")
+		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
 	case "budget.unpriced", "budget.warning", "storage.failed":
@@ -2711,6 +2731,9 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // agent panel) is laid out first so the transcript gets exactly the rows
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
+	if t := m.transcript; t != nil && t.printed {
+		return m.renderTranscriptBar(m.contentWidth())
+	}
 	out, _ := m.layout()
 	return termtext.NoWrap(termtext.Filter(out))
 }
@@ -2912,11 +2935,9 @@ func (m *model) layout() (string, []footerSpan) {
 		spans = append(spans, shiftSpans(panelSpans, statusLine+1)...)
 		bottom.WriteString(panel)
 	}
-	if tasks := m.todoBlock(); m.viewKey == "" && (tasks != "" || m.animationVisible()) {
-		status := tasks
-		if m.animationVisible() {
-			status = m.liveView() + tasks
-		}
+	if m.viewKey == "" && m.animationVisible() {
+		status := m.liveView()
+		status += m.todoBlock()
 		spans = shiftSpans(spans, strings.Count(status, "\n"))
 		return m.layoutBottom(status+bottom.String(), spans)
 	}
@@ -2925,7 +2946,8 @@ func (m *model) layout() (string, []footerSpan) {
 		spans = shiftSpans(spans, strings.Count(status, "\n"))
 		return m.layoutBottom(status+bottom.String(), spans)
 	}
-	return m.layoutBottom(bottom.String(), spans)
+	block := m.todoBlock()
+	return m.layoutBottom(block+bottom.String(), shiftSpans(spans, strings.Count(block, "\n")))
 }
 
 // conversationBody draws the conversation pane from the model's history and
@@ -3259,6 +3281,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			printLimit(os.Stderr, ev)
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+		case "skill.model":
+			if said, problem := SkillModel(ev.Data); problem {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+said)
+			}
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
@@ -3332,41 +3358,18 @@ func nextMode(m core.AutonomyMode) core.AutonomyMode {
 	return core.ModeAutonomous
 }
 
-// toggleFoldedError expands the newest error still folded, or folds it again
-// when it is the newest expanded one, and reports that it acted, as ctrl+o
-// toggles a folded row in Claude Code.
-func (m *model) toggleFoldedError() bool {
-	if n := len(m.errTexts); n > 0 && m.expandedErrs[m.errNext] {
-		m.expandedErrs[m.errNext] = false
-		return true
-	}
-	for id := m.errNext; id >= 1; id-- {
-		text, ok := m.errTexts[id]
-		if !ok || m.expandedErrs[id] {
-			continue
-		}
-		if len(m.foldedErrorLines(text)) <= errorFoldLines {
-			continue // fully shown already: nothing to expand
-		}
-		if m.expandedErrs == nil {
-			m.expandedErrs = map[int]bool{}
-		}
-		m.expandedErrs[id] = true
-		return true
-	}
-	return false
-}
-
 // errorLine records a failure for the transcript. As in Claude Code, a long
 // message is drawn wrapped to the screen, cut to errorFoldLines lines, and
-// ends in an ellipsis and "  (ctrl+o to expand)"; ctrl+o redraws it whole.
-// The message is kept in errTexts so the view can render it at the window's
-// current width and switch between the two forms.
+// ends in an ellipsis and "  (ctrl+o to expand)"; the transcript view shows it whole.
+// The message is kept in errTexts so that each can draw it at the window's
+// current width.
 func (m *model) errorLine(text string) string {
 	m.errNext++
 	m.errTexts[m.errNext] = strings.TrimSpace(text)
-	m.ctrlOErr = true // ctrl+o expands this error
-	m.ctrlOTools = false
+	if m.errTimes == nil {
+		m.errTimes = map[int]time.Time{}
+	}
+	m.errTimes[m.errNext] = time.Now()
 	return errMarker(m.errNext)
 }
 
@@ -3374,6 +3377,10 @@ func (m *model) errorLine(text string) string {
 // current width too, because its end says what to do.
 func (m *model) noticeLine(text string) string {
 	m.errNext++
+	if m.errTimes == nil {
+		m.errTimes = map[int]time.Time{}
+	}
+	m.errTimes[m.errNext] = time.Now()
 	m.errTexts[m.errNext] = noticeMark + strings.TrimSpace(text)
 	return errMarker(m.errNext)
 }
@@ -3390,7 +3397,6 @@ func (m *model) resetErrors() {
 	m.errTexts = map[int]string{}
 	m.expandedErrs = map[int]bool{}
 	m.errNext = 0
-	m.ctrlOErr = false
 }
 
 var errMarkerRE = lazyregexp.New("\x00err:([0-9]+)\x00")

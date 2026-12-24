@@ -24,6 +24,7 @@ import (
 
 // APIError is a non-2xx response from the OnlyBash API.
 type APIError struct {
+	_         [0]func()
 	Status    int    `json:"status"`
 	Code      string `json:"code"`
 	Message   string `json:"message"`
@@ -55,12 +56,16 @@ func (e *APIError) Error() string {
 }
 
 // IsNotFound reports whether the error is a 404.
+//
+//go:noinline
 func IsNotFound(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound
 }
 
 // IsConflict reports whether the error is a 409.
+//
+//go:noinline
 func IsConflict(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.Status == http.StatusConflict
@@ -70,6 +75,8 @@ func IsConflict(err error) bool {
 type Option func(*Client)
 
 // WithToken sets the bearer token.
+//
+//go:noinline
 func WithToken(token string) Option { return func(c *Client) { c.token = token } }
 
 // WithReconnect names how to find the server again (the per-user daemon's

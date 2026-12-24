@@ -37,6 +37,7 @@ func TestTeamTasksOnScreen(t *testing.T) {
 	if m = update(t, m, ctrlT); !strings.Contains(m.View(), "Build") {
 		t.Error("ctrl+t did not bring it back")
 	}
+	m.todosPinned = false // by itself, not by ctrl+t
 	if out = show(teamtask.Completed); strings.Contains(out, "Build") {
 		t.Errorf("all is done, but the list stays:\n%s", out)
 	}

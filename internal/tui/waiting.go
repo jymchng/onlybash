@@ -24,6 +24,8 @@ var waitTexts = map[string]struct {
 	"/restart-daemon": {"Asking the daemon what it runs…", false},
 	"/goal-max":       {"Asking the daemon…", true},
 	"/branch":         {"Copying the conversation…", true},
+	"/fork":           {"Copying the conversation…", true},
+	"/subtask":        {"Starting the subagent…", true},
 	"/background":     {"Moving the session to the background…", true},
 }
 

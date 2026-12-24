@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-408/run/p…
+
+[38;5;205m[48;5;236m❯ [39m/clear [49m
+[38;5;245m  ⎿  New conversation, with an empty context. The earlier[39m
+     [38;5;245mone is kept; to go back to it:[39m
+     [38;5;245m/resume ses_my1tgrlq90ccb13eb4147539[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: /data/workspace/wt/tmp-408/ob -p hello --settings [49m
+[48;5;236m  ../one.json                                            [49m
+
+[38;5;205m● [39mBash[38;5;245m(/data/workspace/wt/tmp-408/ob -p hello --settings .…)
+[39m  [38;5;245m⎿ [39m [38;5;203mError: Exit code 1[39m
+     [38;5;203monlybash: --settings: env and hooks count only when you
+[39m     [38;5;203mstart OnlyBash yourself, not in a command that it runs[39m
+[38;5;245mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":20,"exit_code":1,"ok":true,"output_truncate
+  d":false,"stderr":"onlybash: --settings: env and hooks
+  count only when you start OnlyBash yourself, not in a
+  command that it runs\n","stdout":
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

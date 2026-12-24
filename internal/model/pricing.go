@@ -29,6 +29,8 @@ type Pricing struct {
 
 // HasPrice reports whether spend can be measured with p. A rate above zero
 // is a price even when the caller did not set Known.
+//
+//go:noinline
 func (p Pricing) HasPrice() bool {
 	return p.Known || p.InputPerMTok > 0 || p.OutputPerMTok > 0 || p.CacheReadPerMTok > 0 || p.CacheWritePerMTok > 0
 }

@@ -1,0 +1,8 @@
+$ onlybash -p "run: echo stage $STAGE"
+The command said: {"duration_ms":83,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"stage\n","timed_out":false}
+
+$ onlybash -p "run: echo stage $STAGE" --settings one.json
+The command said: {"duration_ms":9,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"stage test\n","timed_out":false}
+
+$ onlybash -p hello --settings '{"env":{"ANTHROPIC_BASE_URL":"http://127.0.0.1:1"}}'
+onlybash: --settings cannot change ANTHROPIC_BASE_URL in env for one conversation, because OnlyBash reads it itself: put it in /data/workspace/wt/tmp-408/run/home/.onlybash/settings.json

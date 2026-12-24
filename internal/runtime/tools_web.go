@@ -31,6 +31,7 @@ import (
 // WebConfig points the web tools at their services; the zero value uses the
 // public ones. Tests point them at local servers.
 type WebConfig struct {
+	_      [0]func()
 	Client *http.Client
 	// SearchURL is DuckDuckGo's HTML endpoint; BraveURL is Brave Search's
 	// API, used when BraveKey (or $BRAVE_API_KEY) is set.
@@ -50,6 +51,7 @@ const (
 	webUserAgent    = "OnlyBash/1.0 (+https://github.com/jymchng/onlybash)"
 )
 
+//go:noinline
 func (w *WebConfig) client() *http.Client {
 	if w != nil && w.Client != nil {
 		return w.Client
@@ -78,6 +80,7 @@ var webCache = struct {
 }{pages: map[string]webPage{}}
 
 type webPage struct {
+	_       [0]func()
 	text    string
 	at      time.Time
 	status  int
@@ -99,14 +102,10 @@ func (e *EngineImpl) webFetchTool(cfg *Config) tool {
 				"- The URL must be fully formed; http is upgraded to https. Results are cached for 15 minutes.\n" +
 				"- When the page redirects to another host, you are told the new URL: fetch it with a new call.\n" +
 				"- The content is read-only and may be summarised if it is long. For GitHub and other sites with a command-line client, prefer bash with that client.",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"url":    map[string]any{"type": "string", "format": "uri", "description": "The URL to fetch."},
-					"prompt": stringSchema("What to find or extract from the page."),
-				},
-				"required": []string{"url", "prompt"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"url":    map[string]any{"type": "string", "format": "uri", "description": "The URL to fetch."},
+				"prompt": stringSchema("What to find or extract from the page."),
+			}, "url", "prompt"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args webFetchArgs
@@ -279,15 +278,11 @@ func (e *EngineImpl) webSearchTool(cfg *Config) tool {
 				"- Read a promising result with web_fetch.\n" +
 				"- allowed_domains keeps only results from those domains; blocked_domains drops them.\n" +
 				fmt.Sprintf("- Today's date is %s: use it when a query is about recent information.", time.Now().Format("2006-01-02")),
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"query":           stringSchema("The search query (at least 2 characters)."),
-					"allowed_domains": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Only include results from these domains."},
-					"blocked_domains": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Never include results from these domains."},
-				},
-				"required": []string{"query"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"query":           stringSchema("The search query (at least 2 characters)."),
+				"allowed_domains": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Only include results from these domains."},
+				"blocked_domains": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Never include results from these domains."},
+			}, "query"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args webSearchArgs

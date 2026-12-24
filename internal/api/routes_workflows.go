@@ -83,6 +83,7 @@ func (g *GoalInput) UnmarshalJSON(b []byte) error {
 
 // GoalOp is one person-side goal operation (020 §3, 021 §5).
 type GoalOp struct {
+	_ [0]func()
 	// Op is add, edit, move, postpone, skip, delete, bring_forward,
 	// check_set or check_cleared.
 	Op      string
@@ -159,6 +160,10 @@ func (s *Server) startWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.TrimSpace(req.Intent) == "" {
 		respondError(w, r, NewError(http.StatusBadRequest, "intent_empty", "intent is required"))
+		return
+	}
+	if err := s.personal(r, req.Settings); err != nil {
+		respondError(w, r, err)
 		return
 	}
 	if req.Workflow == "" {

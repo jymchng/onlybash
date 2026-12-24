@@ -73,6 +73,8 @@ func readSettled(path string, tries int, check func(data []byte) error) error {
 // projectDir (see taskPermissions). An error says which files cannot be
 // read; the settings that come with it lack their rules, so nothing may run
 // under them.
+//
+//go:noinline
 func ReadTaskPermissions(projectDir string, sources []string, flag ...*Settings) (*PermissionSettings, error) {
 	return readTaskPermissions(projectDir, sources, settleTries, flag)
 }

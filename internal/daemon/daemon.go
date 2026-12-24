@@ -100,15 +100,20 @@ type Manager struct {
 	Notice func(string)
 }
 
+//go:noinline
 func (m Manager) dir() string { return filepath.Join(m.Home, "daemon") }
 
 // LockPath is daemon.lock.
+//
+//go:noinline
 func (m Manager) LockPath() string { return filepath.Join(m.Home, "daemon.lock") }
 
 // KeyPath is the control key.
 func (m Manager) KeyPath() string { return filepath.Join(m.dir(), "control.key") }
 
 // LogPath is the daemon log.
+//
+//go:noinline
 func (m Manager) LogPath() string { return filepath.Join(m.Home, "daemon.log") }
 
 func (m Manager) startLockPath() string { return filepath.Join(m.dir(), "starting") }

@@ -28,6 +28,7 @@ const (
 // without a transition (PRD-023). It is persisted with the run, so a
 // restart does not refill the budget.
 type AttemptState struct {
+	_          [0]func()
 	Phase      string `json:"phase"`
 	GoalID     string `json:"goal_id,omitempty"`
 	Idle       int    `json:"idle"`    // no tool ran
@@ -500,6 +501,8 @@ func progressLine(l *GoalList) string {
 }
 
 // saved persists the flow when bound.
+//
+//go:noinline
 func (f *Flow) saved() error {
 	if f.save == nil || f.batching {
 		return nil
@@ -508,6 +511,8 @@ func (f *Flow) saved() error {
 }
 
 // enter moves to state s and starts a new visit's attempts.
+//
+//go:noinline
 func (f *Flow) enter(s State) {
 	f.c.State = s
 	f.c.PhaseIteration++

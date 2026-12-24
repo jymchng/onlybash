@@ -167,8 +167,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Intel: jobs for the ARM Macs (macos-latest) waited until they expired.
-        os: [macos-15-intel, windows-latest]
+        # No Mac: waiting for a runner held up every merge and release. The job
+        # that builds for each platform still compiles for it.
+        os: [windows-latest]
     defaults:
       run:
         shell: bash

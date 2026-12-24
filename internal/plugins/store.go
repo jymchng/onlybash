@@ -29,7 +29,7 @@ type Store struct {
 
 // HookVersion counts the times OnlyBash learned to run more hooks
 // (internal/hooks, Handler.version).
-const HookVersion = 4
+const HookVersion = 5
 
 // Record is one approved plugin.
 type Record struct {
@@ -52,12 +52,17 @@ type Record struct {
 	// answer recorded here stops the hooks of a plugin they have on.
 	HooksOff   []string  `json:"hooks_off,omitempty"`
 	ApprovedAt time.Time `json:"approved_at"`
+	// Helpers says that the cwd and headersHelper of its MCP servers were
+	// shown, which an older OnlyBash did not do.
+	Helpers bool `json:"helpers,omitempty"`
 	// HookVersion is OnlyBash's at the approval: a kind of hook it did not run
 	// then waits for another one.
 	HookVersion int `json:"hook_version,omitempty"`
 }
 
 // ApprovedIn reports whether a person allowed the plugin for a project.
+//
+//go:noinline
 func (r Record) ApprovedIn(project string) bool { return slices.Contains(r.Projects, project) }
 
 // HooksOffIn reports whether the person switched the plugin off there.
@@ -79,6 +84,7 @@ type State struct {
 
 const stateVersion = 1
 
+//go:noinline
 func (s Store) statePath() string { return filepath.Join(s.Root, "installed.json") }
 
 // State reads installed.json. A file that is missing holds nothing; one that
@@ -184,7 +190,7 @@ func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
 	if err != nil {
 		return nil, errs.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
 	}
-	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry})
+	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry, unseen: !r.Helpers})
 }
 
 // Staged is a fetched plugin waiting for a person's decision.
@@ -221,6 +227,8 @@ func (g *Staged) Text() []string {
 }
 
 // Discard removes the staged copy.
+//
+//go:noinline
 func (g *Staged) Discard() {
 	if g != nil && g.tree != nil {
 		_ = os.RemoveAll(g.tree.Root)
@@ -350,7 +358,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		p.ID, p.Data = id, DataDir(s.Root, id)
 	}
 	g := &Staged{ID: id, Plugin: p, DefaultOff: p.defaultOff, tree: t, store: s, rec: Record{
-		Name: p.Name, Version: p.Version, Source: src, Commit: commit, Hash: t.Hash(), Files: t.Files, Entry: entry,
+		Name: p.Name, Version: p.Version, Source: src, Commit: commit, Hash: t.Hash(), Files: t.Files, Entry: entry, Helpers: true,
 	}}
 	old, ok := st.Plugins[id]
 	if !ok {
@@ -364,7 +372,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	if terr == nil {
 		terr = oldTree.verify()
 	}
-	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry)
+	g.Unchanged = terr == nil && old.Hash == g.rec.Hash && sameJSON(old.Entry, entry) && (old.Helpers || !p.helpers)
 	if g.Unchanged && len(p.Hooks) > 0 && old.HookVersion < HookVersion {
 		g.Unchanged = false
 		g.changes = []string{"The plugin is the same, but OnlyBash runs more kinds of hooks than when you approved it. Read all of it:"}
@@ -374,7 +382,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		return g, nil
 	}
 	if terr == nil {
-		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry}); err == nil {
+		if oldP, err := load(oldTree, loadOptions{id: id, data: p.Data, entry: old.Entry, unseen: !old.Helpers}); err == nil {
 			g.changes = Changes(oldP, p, oldTree, t)
 			return g, nil
 		}

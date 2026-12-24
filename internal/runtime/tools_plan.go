@@ -32,13 +32,9 @@ func (e *EngineImpl) exitPlanModeTool(cfg *Config) tool {
 			Description: "Present your plan to the user and ask to leave plan mode. Use it only in plan mode, when the plan for a task that changes code is ready; not for research-only tasks, where you simply answer.\n" +
 				"- The plan should be concise and concrete: what you will change, in which files, and how you will check it.\n" +
 				"- If the user approves, plan mode ends and you carry out the plan. If not, keep researching and refine the plan; ask the user if something is unclear.",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"plan": stringSchema("The plan, in markdown."),
-				},
-				"required": []string{"plan"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"plan": stringSchema("The plan, in markdown."),
+			}, "plan"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args exitPlanArgs

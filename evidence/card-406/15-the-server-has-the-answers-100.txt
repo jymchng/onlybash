@@ -1,0 +1,40 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-406/r100/proj
+
+❯ resource: {}
+
+● git - release (MCP)
+
+● Answered the MCP server git:
+  ⎿  · Which release shall I make? Branch: where it is made from → main
+     · Which release shall I make? Days of notes → many
+     · Which release shall I make? Push it → Yes
+
+● Answered the MCP server git:
+  ⎿  · Not accepted: Days of notes must be a whole number. Which release shall I make? Branch: where
+     it is made from → main
+     · Not accepted: Days of notes must be a whole number. Which release shall I make? Days of notes
+     → 7
+     · Not accepted: Days of notes must be a whole number. Which release shall I make? Push it → Yes
+
+  ⎿  The server got: {"action": "accept", "content": {"branch": "main", "days": 7, "push": true}}
+Thought for 8s, used 1 tool
+
+● The tool said: {"content":"The server got: {\"action\": \"accept\", \"content\": {\"branch\":
+  \"main\", \"days\": 7, \"push\": true}}","ok":true,"server":"git"}
+
+✻ Brewed for 8s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

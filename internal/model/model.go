@@ -81,6 +81,9 @@ type Request struct {
 	// leaves the provider's default. A model with fewer levels gets the
 	// nearest below (TakenEffort).
 	Effort string
+	// NoThinking asks for a reply without thinking, where the model and the
+	// settings (reasoning.off) allow it.
+	NoThinking bool
 }
 
 // Response is a completion response.

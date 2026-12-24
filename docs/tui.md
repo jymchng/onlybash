@@ -240,17 +240,14 @@ nothing between them (no text, prompt or agent row), as in Claude Code's
 collapsed groups, they become `● Ran 3 shell commands · 1 failed (ctrl+o to
 expand)` (the same verbs as the turn summary: read, listed, wrote, edited,
 ran, used) with the latest call under it (`⎿  Bash(ls /nope)`). The row grows
-in place as calls arrive. `ctrl+o` shows every call with its output and
-folds them back. When an agent row is newer than the groups, `ctrl+o` views
-that agent instead. A single call stays a normal row.
+in place as calls arrive. The [transcript view](#transcript-view) (`ctrl+o`)
+shows every call with its output. A single call stays a normal row.
 
 **Errors.** A failure starts a block at column 0 with a red `✗ ` and is
 wrapped with a two-space hanging indent. Short messages show whole; a long
 one (over 10 wrapped rows, as in Claude Code) is cut at 10 rows and ends in
-`…` on its own row and a dim `  (ctrl+o to expand)`. `ctrl+o` expands the
-newest folded error in place — the whole message, no hint — and folds it
-again on the next press. ctrl+o follows the newest foldable row: a folded
-error, then folded tool groups, then the latest agent. The provider error
+`…` on its own row and a dim `  (ctrl+o to expand)`: the
+[transcript view](#transcript-view) has the whole message. The provider error
 body bound is generous (8 kB) so expansion shows the real reason, not a
 pre-cut one.
 
@@ -340,7 +337,8 @@ descriptions, `t` sorts by tokens, `esc` closes and saves the changes to
 `skillOverrides` in `.onlybash/settings.local.json` (`⎿  Updated 1 skill in
 this project`, or `No changes`). `/mcp` lists the MCP
 servers (`✔ connected · N tools`, with `· on-demand` for such a server, `✘ failed: …`, `needs approval · /mcp approve
-NAME`); `/mcp approve|deny NAME` records the decision for a project server. At
+NAME`); `/mcp approve|deny NAME` records the decision for a project server;
+`/mcp reconnect|enable|disable NAME` (or `all`) acts on [any server](skills-and-mcp.md#reconnect-enable-disable). At
 start-up a dim line such as `1 MCP server failed · /mcp` points at servers that
 need attention, and `2 project hooks need approval · /hooks` at hooks waiting
 for a decision; it never waits for one. MCP calls render as `● server - tool (MCP)(key: "value")` with
@@ -520,18 +518,49 @@ fallback, no box drawing).
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
 | `←` (empty prompt) | Open the agent hub (sessions grouped Needs input / Working / Completed). Every session in this directory is listed — including named ones (`ctrl+r`, `--name`, `onlybash attach <name>`) and background ones whose turn ran elsewhere — so any conversation can be opened from the hub. There, as in Claude Code: `ctrl+r` renames the selected session in place (enter to save, esc to cancel; stored as the session's `title`), `space` opens a reply box under the list (the session's latest line, `waiting 2s`, `❯ reply`; enter sends the reply as that session's next turn without leaving the hub, space or esc closes it; while it is open the cursor is only in the reply box, not in the hub's own input bar), `ctrl+x` stops a running session and arms `ctrl+x again to remove`; the second `ctrl+x` deletes the session on the daemon (`DELETE /v1/sessions/{id}`: tasks, events, subagents, folder), whatever its state, so it is gone after a restart too; enter opens. |
 | `Ctrl+F` | Search the conversation: type to filter case-insensitively, `enter` jumps to the first match from the top of the screen, `n`/`N` (or `ctrl+n`/`ctrl+p`) walk the matches, `esc` closes and restores the view. See [Searching the transcript](#searching-the-transcript). |
-| `Ctrl+O` | View the most recently spawned subagent. |
+| `Ctrl+O` | Open and close the [transcript view](#transcript-view). |
+| `Ctrl+X A` | View the most recently spawned subagent. |
+| `Ctrl+T` | Hide or show the agent's task list above the prompt. It shows by itself while a turn runs, and a list shared with subagents also between turns while something in it is left. |
+| `Alt+P` | Open the model picker (`/model`); your draft stays. |
+| `Alt+T` | Turn the model's thinking off or on for this session. `t` on the Config tab of `/config` does the same. A model that cannot do without it says `Thinking can't be turned off for this model`: Claude from 5.5 on and Fable, and models of another provider without [`reasoning.off`](configuration.md#reasoning). |
+| `Shift+↑` / `Shift+↓`, or `Ctrl+X` then `=` / `-` | The next higher or lower effort level that the model takes, for this session. `/effort` keeps one for later sessions too. |
+| `Ctrl+G`, `Ctrl+X Ctrl+E` | Edit the prompt in `$VISUAL` or `$EDITOR`. |
+| `Ctrl+_` | Take back the last edit of the prompt, a typed word at a time. |
+| `Ctrl+K`, `Ctrl+U`, `Ctrl+W`, `Alt+D`; `Ctrl+Y`, `Alt+Y` | Delete to the end or the start of the line, the text back to a space, the word ahead (letters and digits). `Ctrl+Y` puts the deleted text back at the cursor; `Alt+Y` right after it changes it for what was deleted before. |
+| `Esc Esc` | Within a second, with nothing running: clear the draft (`↑` brings it back; not with vim keys), or on an empty prompt run `/rewind`. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), their [resources](skills-and-mcp.md#resources-and-prompts) as `@server:uri`, and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
-| `Ctrl+T` | Hide or show the task list above the prompt. |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
+
+### Transcript view
+
+`Ctrl+O` shows the conversation in full: each command and its whole output, the
+arguments of other tools, what the model thought where the provider sends it, and
+for each answer the time and the model. It is read from the stored conversation
+and follows a turn that runs. Your draft and the place in the conversation stay.
+
+| Key | |
+| --- | --- |
+| `/`, then `Enter` or `Esc`; `n`, `N` | search; next and previous match |
+| `j`, `k`, `↑`, `↓` | a line |
+| `Ctrl+U`, `Ctrl+D` | half a page |
+| `Space`, `b`, `Ctrl+F`, `Ctrl+B`, `PgUp`, `PgDn` | a page |
+| `g`, `G`, `Home`, `End` | top, bottom |
+| `{`, `}` | previous and next prompt |
+| `[` | print it all to the terminal, for its own search and copy; `Esc` returns |
+| `v` | open it as a file in `$VISUAL` or `$EDITOR` |
+| `?` | these keys |
+| `Ctrl+O`, `Esc`, `q`, `Ctrl+C` | close |
+
+Answers of commands such as `/status` are not in it. An answer from before
+OnlyBash kept the model with it shows only the time.
 
 ### Files in a prompt
 
@@ -700,7 +729,7 @@ The agent UX follows the observed Claude Code model; the research, captures
 and specification live in `research/claude-code-agent-ux/`.
 
 * **Spawn line.** A delegation renders `● Agent(<description>)`; a background
-  spawn's result reads `⎿  Backgrounded agent (↓ to manage · ctrl+o to view)`.
+  spawn's result reads `⎿  Backgrounded agent (↓ to manage · ctrl+x a to view)`.
 * **Panel.** Under the status line: `● main` plus one row per live agent —
   `◯ <name>  <current activity>   <elapsed> · ↓ <tokens> tokens`. `●` marks the
   agent on screen. Finished agents leave the panel; failed/stopped rows linger
@@ -757,6 +786,28 @@ and specification live in `research/claude-code-agent-ux/`.
 All values come from the API: `subagent.*` events on the parent stream,
 `GET /v1/tasks/{id}/subagents` (walked recursively), each child's events (for
 activity and tokens) and its session transcript.
+
+### `/fork` and `/subtask`
+
+Both start work that has this conversation, while you stay in it. They run
+at once, also during a turn: the copy then ends before the step the turn is in.
+
+| | `/fork [prompt]` | `/subtask <task>` |
+| --- | --- | --- |
+| Starts | a background session, a row in the agents hub | a subagent, a row in the agents panel |
+| Its answer | stays there; `onlybash attach ID` opens it | comes back here as a notification |
+| Without text | waits for its first prompt | says how to use it |
+
+The model, effort, permission mode, rules, folders and budget are this
+conversation's. A subtask's first request begins exactly like this
+conversation's last one, so the provider's prompt cache covers it. Its cost
+counts here, and a `defaultSessionBudgetUsd` ends it too. A rule that denies
+`Agent(fork)` refuses it.
+
+Both work in the project folder itself, beside you, not in a worktree. A copy
+that waits for its first prompt keeps the model and the permission mode;
+`--add-dir` and other flags of this start are only sent with a prompt.
+`/branch` copies the conversation and takes you into the copy.
 
 ## Slash commands
 
@@ -985,7 +1036,7 @@ Ctrl+S stashes the current draft. The composer clears and shows `draft stashed` 
 
 A background agent's permission prompt opens in place of the prompt box, titled with the agent (`Edit file · @writer`), whatever you are doing in main (with a draft in the prompt line it waits, like any prompt); answering it lets that agent go on, and esc refuses that one action without stopping main's turn.
 
-Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
+Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+x a to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
 Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 

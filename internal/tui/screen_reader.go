@@ -309,7 +309,9 @@ func (o *reader) newExtras(m *model, byKey bool) []string {
 	case m.overlay != nil:
 		t[0] = m.renderAgentHub(readerWidth, readerHeight)
 	case panel:
-		t[0] = p.view(m, readerWidth)
+		if t[0] = p.view(m, readerWidth); m.transcript != nil {
+			t[0] = strings.Join(m.displayLines(), "\n") + "\n" + t[0]
+		}
 	case m.question != nil && !m.questionWaits():
 		exact = true
 		m.height = 1 << 20 // all of what is asked

@@ -194,6 +194,8 @@ func slimObject(v any, drop ...string) (map[string]any, error) {
 func idempotencyKey(r *http.Request) string { return r.Header.Get("Idempotency-Key") }
 
 // list responds with a single-key object such as {"agents": [...]}.
+//
+//go:noinline
 func list(w http.ResponseWriter, key string, items any) {
 	writeJSON(w, http.StatusOK, map[string]any{key: items})
 }

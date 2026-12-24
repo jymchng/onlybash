@@ -79,10 +79,16 @@ func loadKeybindings() (map[string]string, error) {
 
 // keyMsgFor builds the key event a binding stands for.
 func keyMsgFor(name string) (tea.KeyMsg, bool) {
+	if rest, ok := strings.CutPrefix(name, "alt+"); ok {
+		k, ok := keyMsgFor(rest)
+		k.Alt = true
+		return k, ok
+	}
 	named := map[string]tea.KeyType{
 		"enter": tea.KeyEnter, "esc": tea.KeyEsc, "tab": tea.KeyTab, "shift+tab": tea.KeyShiftTab,
 		"backspace": tea.KeyBackspace, "up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft,
 		"right": tea.KeyRight, "home": tea.KeyHome, "end": tea.KeyEnd, "pgup": tea.KeyPgUp, "pgdown": tea.KeyPgDown,
+		"shift+up": tea.KeyShiftUp, "shift+down": tea.KeyShiftDown, "ctrl+_": tea.KeyCtrlUnderscore, "delete": tea.KeyDelete,
 	}
 	if t, ok := named[name]; ok {
 		return tea.KeyMsg{Type: t}, true
