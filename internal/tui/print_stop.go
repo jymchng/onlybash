@@ -15,7 +15,7 @@ const stopWait = 5 * time.Second
 
 // submitPrinted starts a print-mode turn. When ctx ends meanwhile the answer
 // is still waited for: a turn that has begun needs its id to be stopped.
-func submitPrinted(ctx context.Context, o Options, t client.TaskSubmit) (*client.TaskRef, error) {
+func submitPrinted(ctx context.Context, o *Options, t client.TaskSubmit) (*client.TaskRef, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func submitPrinted(ctx context.Context, o Options, t client.TaskSubmit) (*client
 // stopPrinted ends the turns of a print-mode command that was itself stopped,
 // with the subagents and background commands they started, as Claude Code
 // does: nobody is left to see what they do next.
-func stopPrinted(ctx context.Context, o Options, turns ...string) {
+func stopPrinted(ctx context.Context, o *Options, turns ...string) {
 	if ctx.Err() == nil || len(turns) == 0 {
 		return
 	}

@@ -43,7 +43,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 	}
 	defer func() { endPrinted(ctx, opts, opts.SessionID, lastTask) }()
 	var turns []string
-	defer func() { stopPrinted(ctx, opts, turns...) }()
+	defer func() { stopPrinted(ctx, &opts, turns...) }()
 	for {
 		var line string
 		more := false
@@ -81,7 +81,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 		// The daemon would delete the session after this message; it goes
 		// after the last one, from here.
 		delete(md, "no_session_persistence")
-		ref, err := submitPrinted(ctx, opts, client.TaskSubmit{
+		ref, err := submitPrinted(ctx, &opts, client.TaskSubmit{
 			Input: text, SessionID: opts.SessionID, Execution: &execution, Metadata: md,
 		})
 		if err != nil {
