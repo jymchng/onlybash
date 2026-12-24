@@ -73,6 +73,7 @@ type Options struct {
 	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	OutputStyle                   string // --settings outputStyle, until /output-style chooses one
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
 	HideVimIndicator              bool   // statusLine.hideVimModeIndicator

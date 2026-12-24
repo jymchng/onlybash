@@ -151,6 +151,9 @@ func readKnownLayer(path string) (*Settings, error) {
 		}
 	}
 	out := s.narrowed()
+	if s.OutputStyle != "" && TrustedRepository(folderOf(path)) {
+		out.OutputStyle = s.OutputStyle
+	}
 	if strings.HasPrefix(why, untrusted) {
 		out.MCPServers = nil // one question for the folder, not one per server
 	}

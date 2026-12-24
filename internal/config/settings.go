@@ -175,6 +175,8 @@ type Settings struct {
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
+	// OutputStyle names the style of the model's answers (output_styles.go).
+	OutputStyle string `json:"outputStyle,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -617,6 +619,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
+	str(&s.OutputStyle, o.OutputStyle)
 	for keys, to := range o.VimInsertModeRemaps {
 		if s.VimInsertModeRemaps == nil {
 			s.VimInsertModeRemaps = map[string]string{}

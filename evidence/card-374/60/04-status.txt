@@ -1,0 +1,36 @@
+     message.
+
+❯ hello again
+
+Thought for 0s
+
+● I was told to use the style: Pirate (told in: message 3;
+  Doing tasks in the system prompt: True; tools: 15)
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /output-style nope
+  ⎿  There is no output style nope. There are: default,
+     Proactive, Concise, Explanatory, Learning, Team,
+     Pirate.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my1jy0km13ab5d56f7580948
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-374/run/proj
+  Server:           http://127.0.0.1:43301
+  Control socket:   uds:/tmp/onlybash-socks-1000/
+                    ses_my1jy0km13ab5d56f7580948.sock
+  Agent:            agt_my1jxuq3b356037aaceef986
+  Model:            standin-1
+  Effort:           auto (the provider's default)
+  Mode:             autonomous
+  Output style:     Pirate
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings, Project local settings
+
+  ←/→ to switch · esc to close
+

@@ -160,6 +160,10 @@ type runState struct {
 	startedAt   time.Time            // when the run began
 	watch       func() time.Duration // since then, for the completion's elapsed_ms
 	clock       func() time.Time
+	// style is the output style in the system prompt, and styleMark names
+	// the one this run's prompt changes to (output_style.go).
+	style     core.OutputStyle
+	styleMark string
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
 	structured string
@@ -259,6 +263,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	styleNotice := st.openStyle()
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -292,6 +297,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+	}
+	if cfg.Reply != "" {
+		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
@@ -344,11 +352,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
-	prompt += block
+	prompt = styleNotice + prompt + block
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -850,6 +858,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		ExtraDirs:      cfg.ExtraDirs,
 		Todos:          st.ws.Todos(),
 		OmitVolatile:   true,
+		Style:          &st.style,
 	})
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and

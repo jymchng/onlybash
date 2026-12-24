@@ -1,0 +1,35 @@
+package server
+
+import (
+	"context"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
+)
+
+// outputStyle gives a run of a main conversation its output style. A subagent
+// has instructions of its own, and so has a phase of goal-max.
+func (e *Executor) outputStyle(ctx context.Context, task *core.Task, session *core.Session, cfg *runtime.Config) {
+	if x := e.srv.ext; x == nil || !x.localProjects || task.ParentTaskID != "" || task.Metadata[core.MetaWorkflowRunID] != "" {
+		return
+	}
+	dir := settingsDir(task)
+	name, args := skills.CutCommand(cfg.Prompt)
+	ours := name == "/output-style" && e.srv.ext.typedHere(task) && task.Metadata["disable_skills"] != "true"
+	for i := range cfg.Skills {
+		ours = ours && cfg.Skills[i].Name != "output-style"
+	}
+	if ours { // the terminal app does this itself; -p sends it on
+		text, err := config.OutputStyleCommand(dir, args)
+		if err != nil {
+			text = err.Error()
+		}
+		cfg.Reply = text
+		return
+	}
+	style, problem := config.ActiveOutputStyle(dir, ruleSources(task), task.Metadata[core.MetaOutputStyle])
+	cfg.OutputStyle = style
+	e.reportSettings(ctx, task, session, session.ID+"/style", problem)
+}

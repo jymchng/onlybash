@@ -297,12 +297,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var flagSettings *config.Settings
+	flagStyle := ""
 	if settingsArg != "" {
 		extra, err := config.ParseSettingsArg(settingsArg)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		flagSettings = extra
+		flagSettings, flagStyle = extra, extra.OutputStyle
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
@@ -765,6 +766,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			md := backgroundMetadata(ws)
+			if flagStyle != "" {
+				md[core.MetaOutputStyle] = flagStyle
+			}
 			if piped {
 				md["piped_input"] = "true"
 			}
@@ -877,6 +881,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
 		EditorMode:           editorMode,
+		OutputStyle:          flagStyle,
 		VimRemaps:            vimRemaps,
 		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,

@@ -64,6 +64,8 @@ type PromptContext struct {
 	// BuildTurnContext renders those parts for the newest message instead
 	// (PRD-044).
 	OmitVolatile bool
+	// Style is the output style the conversation started with, if any.
+	Style *core.OutputStyle
 }
 
 // BuildSystemPrompt renders the system prompt. Its sections follow the
@@ -84,10 +86,15 @@ func BuildSystemPrompt(p PromptContext) string {
 
 	b.WriteString(promptIdentity)
 	b.WriteString(promptSystem)
-	b.WriteString(promptDoingTasks)
+	if p.Style == nil || keepsCoding(p.Style) {
+		b.WriteString(promptDoingTasks)
+	}
 	b.WriteString(promptCare)
 	b.WriteString(promptToolUse)
 	b.WriteString(promptTone)
+	if p.Style != nil && p.Style.Prompt != "" {
+		b.WriteString("\n## Output style\n" + styleText(p.Style))
+	}
 
 	b.WriteString("\n## Environment\n")
 	fmt.Fprintf(&b, "Workspace root: %s\n", p.WorkspaceRoot)
