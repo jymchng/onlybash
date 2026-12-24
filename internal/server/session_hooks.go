@@ -216,6 +216,7 @@ func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) (*api.Se
 	}
 	e.ended[sessionID] = last.ID
 	e.mu.Unlock()
+	e.asyncHooks.End(sessionID)
 	session, err := e.srv.Store.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, err

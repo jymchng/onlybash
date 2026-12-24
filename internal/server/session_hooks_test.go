@@ -308,3 +308,29 @@ func TestSessionHooksKeepTheRunsRules(t *testing.T) {
 		t.Errorf("after an edit nobody approved, ran\n%s", got)
 	}
 }
+
+// Card #404: an async hook of a turn ends with the conversation.
+func TestAsyncHookEndsWithTheSession(t *testing.T) {
+	h := newHookHarness(t, texts(2))
+	dir := t.TempDir()
+	h.write(h.shared(), `{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","async":true,"command":"echo $$ > '`+dir+`/pid'; sleep 30; echo > '`+dir+`/done'"}]}]}}`)
+	h.approve()
+	id := h.turn("", "one", nil).SessionID
+	gone := func(name string) bool { _, err := os.Stat(filepath.Join(dir, name)); return err != nil }
+	for deadline := time.Now().Add(10 * time.Second); gone("pid"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("it did not start")
+		}
+	}
+	h.end(id, "other")
+	ended := make(chan struct{})
+	go func() { h.srv.executor.asyncHooks.Wait(); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("it goes on")
+	}
+	if !gone("done") {
+		t.Error("it ran to its end")
+	}
+}

@@ -1,0 +1,30 @@
+● Bash(echo deploy)
+  ⎿  Error: A PreToolUse hook refused this call. Its reason:
+     no deploys today
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"A PreToolUse hook refused this
+  call. Its reason: no deploys today","ok":false}
+
+✻ Brewed for 0s · 240 tokens
+
+❯ run: echo two
+
+  PreToolUse hook: http://127.0.0.1:25616/check got no
+  usable answer (dial tcp 127.0.0.1:25616: connect:
+  connection refused)
+
+● Bash(echo two)
+  ⎿  two
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":114,"exit_code":0,"ok":true,"output_truncat
+  ed":false,"stderr":"","stdout":"two\n","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

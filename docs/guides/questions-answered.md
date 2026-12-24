@@ -395,7 +395,9 @@ are asked again only when those settings change or the folder moves. See
 ## What happens when the provider is overloaded or limits the rate?
 
 OnlyBash sends the request again, up to ten times, and shows what it waits for.
-Name other models to go on with after that in your settings:
+A rate limit keeps your model: when it lasts, the turn ends, and you send the message
+again later or choose another model with `/model`. For a provider that is overloaded or
+down, name other models to go on with after that in your settings:
 
 ```json
 { "fallbackModel": ["model-b", "model-c"] }
