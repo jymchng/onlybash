@@ -1,0 +1,2 @@
+$ onlybash msg --wait box:scout "say: 12 GB are free."
+onlybash: no session matching "box:scout". Run 'onlybash agents' to list sessions

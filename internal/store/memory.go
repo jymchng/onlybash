@@ -24,6 +24,11 @@ type Memory struct {
 	sessions map[string]*core.Session
 	tasks    map[string]*core.Task
 	events   []*core.Event
+	// newTask wakes the autosave (nil without one).
+	newTask chan struct{}
+	// interrupted holds the tasks that restore found running, until
+	// FinishInterrupted.
+	interrupted []string
 	// Indexes: eventsByTask is per-task ordered by Seq, tasksBySession and
 	// tasksByParent narrow ListTasks, taskByKey answers idempotent replay in
 	// O(1), sessionsByAgent narrows ListSessions.
@@ -73,6 +78,11 @@ type Memory struct {
 	firstSeq    map[string]int64
 	streamBytes map[string]int
 	pruned      map[string]bool
+	// unloaded are the finished tasks whose events are in these session logs
+	// only (event_unload.go); unlogged are tasks with an event no log took.
+	unloaded  map[string][]string
+	unlogged  map[string]bool
+	migrating bool // events of the state file are not all in the logs yet; guarded by save
 
 	outputs outputEvents
 
@@ -154,6 +164,12 @@ func (m *Memory) initLocked() {
 	}
 	if m.pruned == nil {
 		m.pruned = make(map[string]bool)
+	}
+	if m.unloaded == nil {
+		m.unloaded = make(map[string][]string)
+	}
+	if m.unlogged == nil {
+		m.unlogged = make(map[string]bool)
 	}
 }
 
@@ -574,6 +590,8 @@ func (m *Memory) PurgeSession(ctx context.Context, id string) ([]string, error) 
 		delete(m.eventsByTask, tid)
 		delete(m.tasks, tid)
 		delete(m.eventSeq, tid)
+		delete(m.unloaded, tid)
+		delete(m.unlogged, tid)
 	}
 	kept := m.events[:0]
 	for _, e := range m.events {
@@ -722,6 +740,10 @@ func (m *Memory) CreateTask(ctx context.Context, t *core.Task) error {
 	}
 	m.tasks[t.ID] = cloneTask(t)
 	m.indexTaskLocked(m.tasks[t.ID])
+	select {
+	case m.newTask <- struct{}{}:
+	default:
+	}
 	return nil
 }
 
@@ -950,6 +972,7 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	m.appendMu.Lock()
 	defer m.appendMu.Unlock()
 	stored := make([]*core.Event, len(events))
+	logOf := make([]string, len(events))
 	last := make(map[string]int64, 1)
 	var sessions []string
 	bySession := map[string][]*core.Event{}
@@ -968,6 +991,7 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 		stored[i] = cp
 		if m.logs != nil {
 			sid := m.sessionOfLocked(cp)
+			logOf[i] = sid
 			if bySession[sid] == nil {
 				sessions = append(sessions, sid)
 			}
@@ -975,17 +999,26 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 		}
 	}
 	m.mu.RUnlock()
+	// A full disk is no error: the log keeps what it could not write, and goes
+	// on when there is room.
 	var err error
+	refused := map[string]bool{}
 	for _, sid := range sessions {
-		if e := m.logs.AppendAll(sid, bySession[sid]); e != nil && err == nil {
-			err = fmt.Errorf("append event to session log: %w", e)
+		if e := m.logs.AppendAll(sid, bySession[sid]); e != nil {
+			refused[sid] = true
+			if err == nil {
+				err = fmt.Errorf("append event to session log: %w", e)
+			}
 		}
 	}
 	m.mu.Lock()
 	m.initLocked()
 	for i, cp := range stored {
 		events[i].Seq = cp.Seq
-		m.appendEventLocked(cp)
+		m.appendEventLocked(cp, logOf[i])
+		if refused[logOf[i]] {
+			m.unlogged[cp.TaskID] = true
+		}
 	}
 	m.mu.Unlock()
 	for task := range last {
@@ -994,8 +1027,9 @@ func (m *Memory) AppendEvents(ctx context.Context, events []*core.Event) error {
 	return err
 }
 
-// appendEventLocked makes a stored event visible. Hold mu.
-func (m *Memory) appendEventLocked(cp *core.Event) {
+// appendEventLocked makes a stored event visible. log is the session log it
+// was written to. Hold mu.
+func (m *Memory) appendEventLocked(cp *core.Event, log string) {
 	m.eventSeq[cp.TaskID] = cp.Seq
 	m.events = append(m.events, cp)
 	m.indexEventLocked(cp)
@@ -1004,6 +1038,9 @@ func (m *Memory) appendEventLocked(cp *core.Event) {
 	}
 	if m.logs != nil {
 		m.retainLocked(cp)
+		if at, ok := m.unloaded[cp.TaskID]; ok && !slices.Contains(at, log) {
+			m.unloaded[cp.TaskID] = append(at, log)
+		}
 	}
 }
 
@@ -1170,6 +1207,24 @@ func readerPage(taskID string, events []*core.Event, afterSeq, first int64) []*c
 func (m *Memory) WaitEvents(ctx context.Context, taskID string, afterSeq int64, limit int) ([]*core.Event, error) {
 	for {
 		m.mu.RLock()
+		if logs, ok := m.unloaded[taskID]; ok {
+			more, w := m.eventSeq[taskID] > afterSeq, m.waiter(taskID)
+			m.mu.RUnlock()
+			if more {
+				after, first, err := m.loggedEvents(taskID, logs, afterSeq)
+				if err != nil || len(after) > 0 {
+					m.leave(taskID, w)
+					return pageEvents(taskID, after, afterSeq, first, limit), err
+				}
+			}
+			select {
+			case <-ctx.Done():
+				m.leave(taskID, w)
+				return nil, ctx.Err()
+			case <-w.ch:
+			}
+			continue
+		}
 		events, first := m.eventsAfterLocked(taskID, afterSeq, limit)
 		if len(events) > 0 {
 			m.mu.RUnlock()
@@ -1192,6 +1247,18 @@ func (m *Memory) ListEvents(ctx context.Context, taskID string, afterSeq int64, 
 		return nil, err
 	}
 	m.mu.RLock()
+	if logs, ok := m.unloaded[taskID]; ok {
+		more := m.eventSeq[taskID] > afterSeq
+		m.mu.RUnlock()
+		if !more {
+			return []*core.Event{}, nil
+		}
+		after, first, err := m.loggedEvents(taskID, logs, afterSeq)
+		if err != nil {
+			return nil, fmt.Errorf("list events of %s: %w", taskID, err)
+		}
+		return pageEvents(taskID, after, afterSeq, first, limit), nil
+	}
 	events, first := m.eventsAfterLocked(taskID, afterSeq, limit)
 	m.mu.RUnlock()
 	return readerPage(taskID, events, afterSeq, first), nil
@@ -1525,6 +1592,8 @@ func cloneSession(s *core.Session) *core.Session {
 	if s.Remote != nil {
 		r := *s.Remote
 		r.Notified = cloneStrings(s.Remote.Notified)
+		r.Askers = cloneStrings(s.Remote.Askers)
+		r.Joined = slices.Clone(s.Remote.Joined)
 		c.Remote = &r
 	}
 	return &c

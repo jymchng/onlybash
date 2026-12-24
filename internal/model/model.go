@@ -34,7 +34,7 @@ type Message struct {
 	// Reasoning is what the model thought before this assistant message,
 	// for providers that need it back (PRD-055); nil when none was kept.
 	Reasoning *Reasoning `json:"reasoning,omitempty"`
-	// Images belong to a tool result (PRD-073); other roles have none.
+	// Images belong to a tool result or a user's prompt (PRD-073).
 	Images []Image `json:"images,omitempty"`
 }
 
@@ -78,21 +78,9 @@ type Request struct {
 	// Cache controls prompt caching for this request (see PromptCache).
 	Cache PromptCache
 	// Effort is the reasoning effort: low, medium, high, xhigh or max; ""
-	// leaves the provider's default. Providers with fewer levels send the
-	// nearest (OpenAIEffort), unless their settings list the level.
+	// leaves the provider's default. A model with fewer levels gets the
+	// nearest below (TakenEffort).
 	Effort string
-}
-
-// OpenAIEffort maps an effort level onto the OpenAI and Responses API
-// levels (low, medium, high): xhigh and max become high.
-func OpenAIEffort(e string) string {
-	switch e {
-	case "low", "medium", "high":
-		return e
-	case "xhigh", "max":
-		return "high"
-	}
-	return ""
 }
 
 // Response is a completion response.
@@ -105,7 +93,13 @@ type Response struct {
 	// back when that made the provider turn thinking off for this request
 	// (PRD-055); 0 when it did not.
 	ReasoningOff int `json:"reasoning_off,omitempty"`
+	// EffortRefused is set when the provider does not take the effort the
+	// request asked for, so that it went without one (card #321).
+	EffortRefused *EffortRefusal `json:"-"`
 }
+
+// EffortRefusal is an effort a provider does not take for a model.
+type EffortRefusal struct{ Provider, Model, Effort string }
 
 // Provider is implemented by model backends (Anthropic, OpenAI-compatible,
 // scripted fake).

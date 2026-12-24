@@ -21,13 +21,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Lock is the daemon.lock file.
@@ -91,6 +94,9 @@ type Manager struct {
 	Home    string // ~/.onlybash
 	Version string // this binary's version, recorded by the daemon it starts
 	Exe     string // binary to launch; os.Executable() when empty
+	// Notice hears what the person should know about the last daemon when the
+	// next one starts. Optional.
+	Notice func(string)
 }
 
 func (m Manager) dir() string { return filepath.Join(m.Home, "daemon") }
@@ -108,11 +114,18 @@ func (m Manager) startLockPath() string { return filepath.Join(m.dir(), "startin
 
 // ControlKey returns the control key, creating it on first use.
 func (m Manager) ControlKey() (string, error) {
-	if b, err := os.ReadFile(m.KeyPath()); err == nil && len(strings.TrimSpace(string(b))) >= 32 {
-		return strings.TrimSpace(string(b)), nil
+	read := func() string {
+		b, _ := os.ReadFile(m.KeyPath())
+		if key := strings.TrimSpace(string(b)); len(key) >= 32 {
+			return key
+		}
+		return ""
+	}
+	if key := read(); key != "" {
+		return key, nil
 	}
 	if err := os.MkdirAll(m.dir(), 0o700); err != nil {
-		return "", err
+		return "", disk.Explain(err)
 	}
 	buf := make([]byte, 16)
 	if _, err := rand.Read(buf); err != nil {
@@ -121,16 +134,37 @@ func (m Manager) ControlKey() (string, error) {
 	key := hex.EncodeToString(buf)
 	f, err := os.OpenFile(m.KeyPath(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if errors.Is(err, os.ErrExist) {
-		// Another client created it first; use theirs.
-		b, rerr := os.ReadFile(m.KeyPath())
-		return strings.TrimSpace(string(b)), rerr
+		// Another client created it first; use theirs, once it is written.
+		for range 20 {
+			if key := read(); key != "" {
+				return key, nil
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		// Cut short, by a full disk or a crash: no daemon runs with it.
+		return key, disk.Replace(m.KeyPath(), []byte(key+"\n"), 0o600)
 	}
 	if err != nil {
-		return "", err
+		return "", disk.Explain(err)
 	}
-	defer func() { _ = f.Close() }()
 	_, err = f.WriteString(key + "\n")
-	return key, err
+	if err := errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(m.KeyPath())
+		return "", disk.Explain(err)
+	}
+	return key, nil
+}
+
+// checkWritable reports a home the daemon could not keep anything in. It
+// would not start, and could not even write to its log why.
+func (m Manager) checkWritable() error {
+	p := filepath.Join(m.dir(), "writable")
+	defer os.Remove(p)
+	err := disk.Replace(p, make([]byte, 8<<10), 0o600)
+	if reason, remedy := disk.Why(err); reason != "" {
+		return fmt.Errorf("OnlyBash cannot start, it has to save things in %s: %s; %s and try again", m.dir(), reason, remedy)
+	}
+	return err
 }
 
 // ReadLock returns the lock file, if present.
@@ -155,11 +189,7 @@ func (m Manager) WriteLock(l Lock) error {
 	if err != nil {
 		return err
 	}
-	tmp := m.LockPath() + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, m.LockPath())
+	return disk.Replace(m.LockPath(), append(b, '\n'), 0o600)
 }
 
 // RemoveLock deletes the lock if it still names pid.
@@ -201,14 +231,21 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 		return nil, nil, fmt.Errorf("daemon control key: %w", err)
 	}
 	deadline := time.Now().Add(20 * time.Second)
+	checked := false
 	for {
 		if st := m.Status(ctx); st.Running {
 			return client.New(st.Lock.URL, client.WithToken(key)), st.Lock, nil
 		}
+		if !checked {
+			if err := m.checkWritable(); err != nil {
+				return nil, nil, err
+			}
+			checked = true
+		}
 		if release, ok := m.tryStartLock(); ok {
-			err := m.spawn(label)
+			exited, from, err := m.spawn(label)
 			if err == nil {
-				err = m.waitRunning(ctx, deadline)
+				err = m.waitRunning(ctx, deadline, exited, from)
 			}
 			release()
 			if err != nil {
@@ -217,7 +254,7 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 			continue
 		}
 		if time.Now().After(deadline) {
-			return nil, nil, fmt.Errorf("the OnlyBash daemon did not start; see %s", m.LogPath())
+			return nil, nil, m.startError(math.MaxInt64)
 		}
 		select {
 		case <-ctx.Done():
@@ -228,11 +265,11 @@ func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lo
 }
 
 // tryStartLock takes the start mutex; a holder that died leaves a stale
-// file, which expires after 30 s.
+// file, which the next caller removes (after 30 s when it names no process).
 func (m Manager) tryStartLock() (func(), bool) {
 	_ = os.MkdirAll(m.dir(), 0o700)
 	p := m.startLockPath()
-	if fi, err := os.Stat(p); err == nil && time.Since(fi.ModTime()) > 30*time.Second {
+	if fi, err := os.Stat(p); err == nil && (time.Since(fi.ModTime()) > 30*time.Second || holderDied(p)) {
 		_ = os.Remove(p)
 	}
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -244,34 +281,68 @@ func (m Manager) tryStartLock() (func(), bool) {
 	return func() { _ = os.Remove(p) }, true
 }
 
-func (m Manager) spawn(label string) error {
+func holderDied(path string) bool {
+	b, err := os.ReadFile(path)
+	pid, perr := strconv.Atoi(strings.TrimSpace(string(b)))
+	return err == nil && perr == nil && !alive(pid)
+}
+
+func (m Manager) notice(text string) {
+	if m.Notice != nil {
+		m.Notice(text)
+	}
+}
+
+// spawn starts the daemon. exited closes when that process ends; from is
+// where its part of the log begins.
+func (m Manager) spawn(label string) (exited <-chan struct{}, from int64, err error) {
 	exe := m.Exe
 	if exe == "" {
-		var err error
 		if exe, err = os.Executable(); err != nil {
-			return err
+			return nil, 0, err
 		}
+	}
+	// Before the next daemon replaces the last one's traces.
+	if e := m.noteEnding(); e != nil {
+		m.notice(e.String())
 	}
 	logf, err := os.OpenFile(m.LogPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
 	defer func() { _ = logf.Close() }()
+	if fi, serr := logf.Stat(); serr == nil {
+		from = fi.Size()
+	}
+	// The daemon logs to its standard output. Only the Go runtime writes to
+	// the other, when it dies (see StderrPath).
+	errf, err := os.OpenFile(m.StderrPath(), os.O_CREATE|os.O_APPEND|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = errf.Close() }()
 	cwd, _ := os.Getwd()
 	cmd := exec.Command(exe, "server", "--daemon")
 	cmd.Dir = m.Home
-	cmd.Stdout, cmd.Stderr = logf, logf
+	cmd.Stdout, cmd.Stderr = logf, errf
 	cmd.Env = append(os.Environ(),
 		"ONLYBASH_HOME="+m.Home,
 		"ONLYBASH_DAEMON_SPAWNER="+fmt.Sprintf("%s|%d|%s", label, os.Getpid(), cwd))
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start daemon: %w", err)
+		return nil, 0, fmt.Errorf("start daemon: %w", err)
 	}
-	return cmd.Process.Release()
+	done := make(chan struct{})
+	go func() {
+		// A daemon that dies before this program does must not stay behind
+		// as a zombie, which looks alive.
+		_ = cmd.Wait()
+		close(done)
+	}()
+	return done, from, nil
 }
 
-func (m Manager) waitRunning(ctx context.Context, deadline time.Time) error {
+func (m Manager) waitRunning(ctx context.Context, deadline time.Time, exited <-chan struct{}, from int64) error {
 	for time.Now().Before(deadline) {
 		if m.Status(ctx).Running {
 			return nil
@@ -279,15 +350,22 @@ func (m Manager) waitRunning(ctx context.Context, deadline time.Time) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-exited:
+			// It also ends, content, when it finds another daemon running.
+			if m.Status(ctx).Running {
+				return nil
+			}
+			return m.startError(from)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	return fmt.Errorf("the OnlyBash daemon did not start; see %s", m.LogPath())
+	return m.startError(from)
 }
 
 // Stop terminates the daemon and waits for it to exit. It reports whether
 // one was running. Running tasks are cancelled; their state is kept.
 func (m Manager) Stop(ctx context.Context) (bool, error) {
+	m.noteEnding() // the lock is what tells of a crash
 	l, err := m.ReadLock()
 	if err != nil || l.PID == 0 || !alive(l.PID) {
 		_ = os.Remove(m.LockPath())

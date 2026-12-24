@@ -88,11 +88,15 @@ type openAIImage struct {
 // openAIImages is the message that carries the images of a round's tool
 // results: a tool message takes text only.
 func openAIImages(images []Image) openAIMessage {
-	parts := []openAIPart{{Type: "text", Text: "The images of the tool results above, in order:"}}
+	return openAIMessage{Role: RoleUser, Content: openAIParts("The images of the tool results above, in order:", images)}
+}
+
+func openAIParts(text string, images []Image) []openAIPart {
+	parts := []openAIPart{{Type: "text", Text: text}}
 	for _, img := range images {
 		parts = append(parts, openAIPart{Type: "image_url", ImageURL: &openAIImage{URL: img.dataURL()}})
 	}
-	return openAIMessage{Role: RoleUser, Content: parts}
+	return parts
 }
 
 type openAIToolCall struct {
@@ -210,7 +214,9 @@ func (o *OpenAI) Complete(ctx context.Context, req Request) (*Response, error) {
 // with 400, is read the whole-body way, so streaming is never required.
 func (o *OpenAI) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	return withoutRefusedImages(o.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+		return withoutRefusedTemperature(o.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(o.cfg, req, func(req Request) (*Response, error) { return o.completeStream(ctx, req, h) })
+		})
 	})
 }
 
@@ -297,7 +303,7 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 	if err != nil {
 		return nil, fmt.Errorf("openai: read response: %w", err)
 	}
-	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) {
+	if st != nil && resp.StatusCode == http.StatusBadRequest && !isContextOverflow(string(raw)) && !(body.ReasoningEffort != "" && refusesEffort(string(raw))) {
 		return nil, errStreamRefused
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -405,8 +411,12 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		if text, ok := contentReasoning(m, o.cfg.Name); ok && replay && m.Role == RoleAssistant {
 			msg.ReasoningContent = &text
 		}
+		if m.Role == RoleTool {
+			images = append(images, m.Images...)
+		} else if len(m.Images) > 0 {
+			msg.Content = openAIParts(withReminder(m.Content, m.Reminder), m.Images)
+		}
 		out.Messages = append(out.Messages, msg)
-		images = append(images, m.Images...)
 		if len(images) > 0 && (i+1 == len(req.Messages) || req.Messages[i+1].Role != RoleTool) {
 			// After the last result: the results must follow their calls.
 			out.Messages = append(out.Messages, openAIImages(images))

@@ -39,7 +39,7 @@ type hooksLoadedMsg struct {
 	startup bool // the start-up check: only hooks that wait are mentioned
 }
 
-func (m model) loadHooks(startup bool) tea.Cmd {
+func (m *model) loadHooks(startup bool) tea.Cmd {
 	c, dir := m.opts.Client, projectDir(m.opts)
 	if c == nil || (startup && m.opts.Bare) {
 		return nil
@@ -73,7 +73,7 @@ func (m *model) applyHooks(msg hooksLoadedMsg) {
 	}
 	p.loading, p.err = false, ""
 	if msg.err != nil {
-		p.err = m.errText(msg.err, "/hooks")
+		p.err = m.errText(msg.err, "")
 		return
 	}
 	p.list = msg.list
@@ -88,9 +88,9 @@ func hooksNotice(list *client.HookList) string {
 			continue
 		}
 		if s.Scope == "user" {
-			user += len(s.Handlers)
+			user += s.PendingHooks()
 		} else {
-			project += len(s.Handlers)
+			project += s.PendingHooks()
 		}
 	}
 	var parts []string
@@ -106,10 +106,10 @@ func hooksNotice(list *client.HookList) string {
 	return strings.Join(parts, " · ") + " · /hooks"
 }
 
-func (m model) hookActions(s *hooks.Source) []string {
+func (m *model) hookActions(s *hooks.Source) []string {
 	var acts []string
 	if !m.opts.RemoteServer && s.ApprovalHash != "" {
-		if s.Status != hooks.StatusApproved {
+		if s.Status != hooks.StatusApproved || s.Pending() {
 			acts = append(acts, "Approve")
 		}
 		if s.Status != hooks.StatusDenied {
@@ -121,7 +121,7 @@ func (m model) hookActions(s *hooks.Source) []string {
 
 // hookPageLines is the open page's text, wrapped so nothing is cut off, and
 // how many rows of it fit.
-func (m model) hookPageLines() ([]string, int) {
+func (m *model) hookPageLines() ([]string, int) {
 	var out []string
 	for _, l := range hooks.Describe(*m.hooksPanel.page) {
 		out = append(out, strings.Split(ansi.Hardwrap(l, max(20, m.width-6), true), "\n")...)
@@ -182,7 +182,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 			decision = hooks.Approved
 		}
 		if err := hooks.Decide(*p.page, decision); err != nil {
-			p.err = err.Error()
+			p.err = "Not saved. " + m.errText(err, "")
 			return nil
 		}
 		p.page, p.loading = nil, true
@@ -192,7 +192,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) renderHooksSheet(width int) string {
+func (m *model) renderHooksSheet(width int) string {
 	p, st := m.hooksPanel, m.styles
 	var b strings.Builder
 	line := func(s string) { b.WriteString("  " + s + "\n") }
@@ -241,10 +241,10 @@ func (m model) renderHooksSheet(width int) string {
 		for i, s := range p.list.Sources {
 			glyph := st.dim.Render("◯")
 			switch {
-			case s.Status == hooks.StatusApproved:
-				glyph = st.green.Render("✔")
 			case s.Pending():
 				glyph = st.yellow.Render("⚠")
+			case s.Status == hooks.StatusApproved:
+				glyph = st.green.Render("✔")
 			case s.Status == hooks.StatusUnreadable:
 				glyph = st.red.Render("✘")
 			}
@@ -252,7 +252,11 @@ func (m model) renderHooksSheet(width int) string {
 			if i == p.cursor {
 				prefix, name = st.cyan.Render("❯")+" ", st.cyan.Render(name)
 			}
-			line(prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+s.Status.StatusText()))
+			status := s.Status.StatusText()
+			if n := s.PendingHooks(); n > 0 && s.Status == hooks.StatusApproved {
+				status += fmt.Sprintf(", %d need approval again", n)
+			}
+			line(prefix + glyph + " " + name + "   " + st.dim.Render(plural(len(s.Handlers), "hook", "hooks")+" · "+status))
 		}
 		for _, pr := range p.list.Problems {
 			for _, l := range strings.Split(ansi.Wrap(termtext.Printable(pr), max(20, width-6), ""), "\n") {
@@ -261,7 +265,11 @@ func (m model) renderHooksSheet(width int) string {
 		}
 	}
 	b.WriteString("\n")
-	line(st.dim.Render("↑/↓ to navigate · enter to view · esc to close"))
+	hint := "↑/↓ to navigate · enter to view · esc to close"
+	if p.err != "" {
+		hint = retryHint
+	}
+	line(st.dim.Render(hint))
 	return b.String()
 }
 
@@ -277,12 +285,21 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	case ev.Type == "hook.finished" && str("outcome") == "cap_reached":
 		note = str("event") + " hook kept the turn going too often; it ended anyway"
 	case ev.Type == "hook.finished" && str("message") != "":
-		note = str("event") + " hook: " + str("message")
+		m.hookNote(str("event") + " hook: " + str("message"))
+		return
 	}
 	if note != "" {
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.dim.Render("  "+truncate(note, max(10, m.contentWidth()-2)))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render("  "+note)+"\n\n")
 	}
+}
+
+// hookNote shows what a hook had to say, whole: it may be why it failed.
+func (m *model) hookNote(note string) {
+	if m.running { // else what is left is an earlier turn's, shown already
+		m.flushAnswer()
+	}
+	m.history = append(m.history, m.styles.dim.Render("  "+wrapPrompt(termtext.Printable(note), m.contentWidth()-2))+"\n\n")
 }
 
 // applySwitchesOff shows why switches are off that the person did not turn
@@ -293,7 +310,7 @@ func (m *model) applySwitchesOff(ev *core.Event) {
 		return
 	}
 	m.flushAnswer()
-	m.history = append(m.history, m.styles.yellow.Render(ansi.Wrap(termtext.Printable(msg), max(20, m.contentWidth()-2), ""))+"\n\n")
+	m.history = append(m.history, m.styles.yellow.Render(termtext.Printable(msg))+"\n\n")
 }
 
 // withheldNote collects a print-mode run's hooks.withheld events into one
@@ -313,6 +330,15 @@ func (w *withheldNote) see(o Options, ev *core.Event) {
 		}
 		fmt.Fprintf(out, "onlybash: %s\n", termtext.Printable(msg))
 		return
+	}
+	if msg, _ := ev.Data["message"].(string); ev.Type == "hook.finished" && msg != "" {
+		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
+			out := o.Err
+			if out == nil {
+				out = os.Stderr
+			}
+			fmt.Fprintf(out, "onlybash: %s hook: %s\n", name, termtext.Printable(msg))
+		}
 	}
 	if ev.Type == "hooks.withheld" {
 		n, _ := ev.Data["count"].(float64)

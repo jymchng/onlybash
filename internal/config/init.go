@@ -7,6 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 //go:embed defaults/settings-init.json
@@ -33,9 +35,10 @@ func InitSettings() (string, error) {
 	if err != nil {
 		return path, err
 	}
-	if _, err := f.Write(initSettings); err != nil {
-		f.Close()
-		return path, err
+	_, err = f.Write(initSettings)
+	if err := errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(path) // half of it would not load, and would stay
+		return path, disk.Explain(err)
 	}
-	return path, f.Close()
+	return path, nil
 }

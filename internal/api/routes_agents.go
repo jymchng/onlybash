@@ -62,8 +62,8 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 		// No model named: the provider's default, or the first one its
 		// catalogue lists (a ChatGPT plan decides what it offers).
 		provider := in.Provider
-		if provider == "" && s.deps.Config != nil {
-			provider = s.deps.Config.Provider
+		if cfg := s.providers(); provider == "" && cfg != nil {
+			provider = cfg.Provider
 		}
 		var err error
 		if in.Model, err = s.defaultModel(r.Context(), provider); err != nil {
@@ -118,8 +118,8 @@ func (s *Server) createAgent(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:    now,
 		UpdatedAt:    now,
 	}
-	if agent.Provider == "" && s.deps.Config != nil {
-		agent.Provider = s.deps.Config.Provider
+	if cfg := s.providers(); agent.Provider == "" && cfg != nil {
+		agent.Provider = cfg.Provider
 	}
 	if err := s.deps.Store.CreateAgent(r.Context(), agent); err != nil {
 		respondError(w, r, err)

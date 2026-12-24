@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -50,7 +51,7 @@ type Options struct {
 	Tools                         string   // --tools: "" all, "none", or the built-in tools to offer
 	PartialMessages               bool     // stream-json: also print text deltas (--include-partial-messages)
 	NoPersistence                 bool     // --no-session-persistence: the daemon deletes the session after the run
-	Effort                        string   // --effort: reasoning effort for each turn
+	Effort                        string   // --effort, or /effort: reasoning effort for each turn
 	DisableSlashCommands          bool     // --disable-slash-commands: no commands or skills
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
@@ -59,10 +60,18 @@ type Options struct {
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
 	SettingSources                string   // --setting-sources: user,project,local
+	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
+	// are the levels in the settings files.
+	EffortPicked bool
+	SavedEffort  *config.EffortSettings
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
+	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
+	VimRemaps                     map[string]string
+	HideVimIndicator              bool   // statusLine.hideVimModeIndicator
 	PromptColor                   string // /color: the prompt bar's ANSI colour ("" dim)
 	ReplayUserMessages            bool   // stream-json input: echo each user line (--replay-user-messages)
 	replay                        map[string]any
@@ -70,6 +79,8 @@ type Options struct {
 	MaxCost                       float64
 	Attached                      bool // opened with onlybash attach; Ctrl+Z detaches the client
 	SessionTitle                  string
+	SessionStart                  string // how the conversation opened goes on: resume, fork; "" for a new one
+	TitleAuto                     bool   // SessionTitle is not a name the person gave
 	ResumeTask                    string
 	Client                        *client.Client
 	AgentID                       string
@@ -710,6 +721,8 @@ type footerState struct {
 	Status string
 	// BgFocus: ↓ focused that count ("enter to view tasks").
 	BgFocus bool
+	// Vim is vim mode's "-- INSERT --", before the rest.
+	Vim string
 }
 
 // agentsLabel renders the peer count with the right plural.
@@ -777,6 +790,9 @@ const cycleHint = " (shift+tab to cycle)"
 // agents" affordance stay whole; only then is the line ellipsised.
 func footerLine(fs footerState, width int) string {
 	line := footerStatusText(fs)
+	if fs.Vim != "" {
+		line = "  " + fs.Vim + line
+	}
 	if width <= 0 {
 		return line
 	}
@@ -845,11 +861,15 @@ func renderFooter(o Options, fs footerState, width int) string {
 	if o.Plain {
 		return line + "\n"
 	}
+	vim := ""
+	if rest, ok := strings.CutPrefix(line, "  "+fs.Vim+"  "); fs.Vim != "" && ok {
+		vim, line = "  "+st.dim.Render(fs.Vim), "  "+rest
+	}
 	// The mode is in its colour, the rest dim, as the reference.
 	if label, _ := permLabel(fs.Perm); fs.Hint == "" && strings.HasPrefix(line, "  "+label) {
-		return "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
+		return vim + "  " + permStyle(fs.Perm).Render(label) + footerRest(st, fs, strings.TrimPrefix(line, "  "+label)) + "\n"
 	}
-	return st.dim.Render(line) + "\n"
+	return vim + st.dim.Render(line) + "\n"
 }
 
 // footerShellFocus highlights the focused shell count: the cursor leaves
@@ -955,16 +975,84 @@ func RenderEvent(o Options, ev *core.Event) string {
 			replies = fmt.Sprintf("%d earlier replies have", int(n))
 		}
 		return st.dim.Render("✻ Thinking is off: "+replies+" no reasoning to send back · /compact restores it") + "\n"
+	case "model.effort_off":
+		return st.yellow.Render("⚠ "+EffortOff(ev.Data)) + "\n"
 	case "budget.unpriced":
 		name, _ := ev.Data["model"].(string)
 		limit, _ := ev.Data["max_cost"].(float64)
 		return st.yellow.Render("⚠ "+UnpricedBudget(name, limit)) + "\n"
+	case "storage.failed":
+		return st.yellow.Render("⚠ "+StorageFailed(ev)) + "\n"
+	case "snapshot.waiting":
+		return st.dim.Render("✻ Saving the project's files for /rewind…") + "\n"
+	case "snapshot.failed":
+		why, _ := ev.Data["reason"].(string)
+		return st.yellow.Render("⚠ /rewind cannot put this turn's files back: "+why) + "\n"
 	case "context.compact_failed":
 		msg, _ := ev.Data["error"].(string)
 		return st.yellow.Render("  ⚠ compaction failed: "+msg) + "\n"
 	default:
 		return ""
 	}
+}
+
+// StorageFailed words the storage.failed event: what happens is kept in
+// memory only.
+func StorageFailed(ev *core.Event) string {
+	reason, _ := ev.Data["reason"].(string)
+	remedy, _ := ev.Data["remedy"].(string)
+	return fmt.Sprintf("this conversation cannot be saved: %s. It goes on in memory. Please %s; it is then saved by itself. "+
+		"Until then, do not stop OnlyBash or this computer.", reason, remedy)
+}
+
+// reviewScope says what a review looks at, from the review.scope event.
+func reviewScope(d map[string]any) string {
+	what, _ := d["what"].(string)
+	files, _ := d["files"].(float64)
+	untracked, _ := d["untracked"].(float64)
+	return "Reviewing " + stripANSI(what) + " · " + plural(int(files+untracked), "file", "files")
+}
+
+// ReviewCut says what of a large diff the review.scope event left out; "" for
+// nothing.
+func ReviewCut(d map[string]any) string {
+	left, _ := d["left_out"].(float64)
+	if left == 0 {
+		return ""
+	}
+	limit, _ := d["limit_bytes"].(float64)
+	names, _ := d["left_out_names"].([]any)
+	var list []string
+	for _, n := range names {
+		if s, ok := n.(string); ok {
+			list = append(list, stripANSI(s))
+		}
+	}
+	if more := int(left) - len(list); more > 0 {
+		list = append(list, fmt.Sprintf("%d more", more))
+	}
+	return fmt.Sprintf("The diff is too large, so the model has to read these files itself: %s (at most %d kB are given)", strings.Join(list, ", "), int(limit)/1000)
+}
+
+// reviewNotice is the transcript's lines for a review.scope event.
+func (m *model) reviewNotice(d map[string]any) string {
+	lines := func(st style, sign, text string) string {
+		return st.Render(sign+strings.ReplaceAll(text, "\n", "\n  ")) + "\n"
+	}
+	out := lines(m.styles.dim, "✻ ", reviewScope(d))
+	if cut := ReviewCut(d); cut != "" {
+		out += lines(m.styles.yellow, "⚠ ", cut)
+	}
+	return out
+}
+
+// EffortOff words the model.effort_off event: the provider refused the
+// request because of the effort, and gets none from now on.
+func EffortOff(data map[string]any) string {
+	name, _ := data["provider"].(string)
+	id, _ := data["model"].(string)
+	effort, _ := data["effort"].(string)
+	return fmt.Sprintf("%s takes no effort level for %s, so effort %s is left out from now on. To never send one: onlybash config set providers.%s.reasoning.efforts '[]'", name, id, effort, name)
 }
 
 // UnpricedBudget words the budget.unpriced event: a dollar budget that cannot
@@ -1003,6 +1091,7 @@ func isFinalByte(b byte) bool { return b >= 0x40 && b <= 0x7e }
 // shortDuration formats a duration with a space between units, as Claude
 // Code: "4s", "4m 58s", "1h 2m".
 func shortDuration(d time.Duration) string {
+	d = max(0, d)
 	if d < time.Minute {
 		return fmt.Sprintf("%ds", int(d.Seconds()))
 	}
@@ -1150,6 +1239,9 @@ func sessionNoticeRow(o Options, data map[string]any) string {
 	}
 	outcome, _ := data["outcome"].(string)
 	head := fmt.Sprintf("Session %q finished: %s", name, outcome)
+	if data["kind"] == "message" {
+		head = fmt.Sprintf("Message from session %q", name)
+	}
 	row := "● " + head + "\n"
 	if !o.Plain {
 		row = st.accent.Render("● ") + head + "\n"

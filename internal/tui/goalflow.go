@@ -73,7 +73,8 @@ type (
 		err       error
 	}
 	flowFoundMsg struct {
-		run *core.WorkflowRun
+		conv int // model.conv when it was asked for
+		run  *core.WorkflowRun
 		// then re-runs a /goal-max command once the run is known.
 		then    *string
 		resumed bool
@@ -160,7 +161,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, m.flowStatusText(), false)
 		return nil
 	case "goals":
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.fetchFlowGoalsThen(func(l *client.GoalList) string { return m.renderGoalsBlock(l) })
 	case "pause", "resume", "cancel":
 		if f.run.State.Terminal() {
@@ -172,7 +173,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 			f.confirmCancel = true
 			return nil
 		}
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.flowRunAction(word)
 	}
 	// Goal changes.
@@ -180,7 +181,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, "The goal-max has "+string(f.run.State)+"; its goals can no longer change", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	return m.flowGoalCommand(word, rest)
 }
 
@@ -225,13 +226,16 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 		m.sessionReply(command, "Wait for this turn to finish (or esc it), then /goal-max", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
-	c, sid, agent, permission := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission
-	settings := taskMetadata(m.opts)
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+	c, sid, agent, permission, modelFrom := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission, m.modelFrom
+	settings, ending := startMetadata(taskMetadata(m.opts), m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
 			return flowStartedMsg{err: fmt.Errorf("no API client configured")}
 		}
+		wctx, stop := context.WithTimeout(context.Background(), endWait)
+		waitEnded(wctx, ending)
+		stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if sid == "" {
@@ -240,6 +244,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 				return flowStartedMsg{err: err}
 			}
 			sid = sess.ID
+			carryModel(ctx, c, modelFrom, sid)
 		}
 		if permission != "" {
 			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {
@@ -254,19 +259,19 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 
 // findFlow looks up the session's active run (another terminal's, or one
 // this terminal resumed); then re-runs a /goal-max command.
-func (m model) findFlow(then *string, resumed bool) tea.Cmd {
-	c, sid := m.opts.Client, m.sessionID
+func (m *model) findFlow(then *string, resumed bool) tea.Cmd {
+	c, sid, conv := m.opts.Client, m.sessionID, m.conv
 	return func() tea.Msg {
 		if c == nil || sid == "" {
-			return flowFoundMsg{then: then}
+			return flowFoundMsg{conv: conv, then: then}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
 		runs, err := c.ListSessionWorkflows(ctx, sid, "running,paused,failed")
 		if err != nil || len(runs) == 0 {
-			return flowFoundMsg{then: then, resumed: resumed, err: err}
+			return flowFoundMsg{conv: conv, then: then, resumed: resumed, err: err}
 		}
-		return flowFoundMsg{run: runs[0], then: then, resumed: resumed}
+		return flowFoundMsg{conv: conv, run: runs[0], then: then, resumed: resumed}
 	}
 }
 
@@ -288,13 +293,21 @@ func (m model) updateFlow(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.history = append(m.history, m.flowReply(text, true))
 			return m, nil
 		}
+		m.startSource, m.used = "", true
 		if m.sessionID == "" {
 			m.sessionID = msg.sessionID
 		}
+		var name tea.Cmd
+		if t := m.pendingTitle; t != "" && m.opts.Client != nil {
+			m.pendingTitle, name = "", m.saveTitle(m.sessionID, t)
+		}
 		m.flow = &flowState{run: msg.run, here: true, phase: msg.run.Phase, phaseAt: time.Now()}
 		m.history = append(m.history, m.flowReply("Goal-max started · "+phaseShort(msg.run.Phase), false))
-		return m, m.pollFlow()
+		return m, tea.Batch(name, m.pollFlow())
 	case flowFoundMsg:
+		if msg.conv != m.conv {
+			return m, nil
+		}
 		if msg.err != nil && msg.then != nil {
 			// Not knowing is not the same as having none: "add …" would
 			// start a second run.
@@ -449,7 +462,7 @@ func (f *flowState) applyContext(run *core.WorkflowRun) {
 	f.goalCount, f.goalIndex = n, idx
 }
 
-func (m model) lastFlowEvents(runID string) ([]*core.Event, error) {
+func (m *model) lastFlowEvents(runID string) ([]*core.Event, error) {
 	c := m.opts.Client
 	if c == nil {
 		return nil, fmt.Errorf("no client")
@@ -460,7 +473,7 @@ func (m model) lastFlowEvents(runID string) ([]*core.Event, error) {
 }
 
 // pollFlow long-polls the run's next events.
-func (m model) pollFlow() tea.Cmd {
+func (m *model) pollFlow() tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || f.polling || m.opts.Client == nil {
 		return nil
@@ -536,11 +549,11 @@ func (m *model) drainFlow() tea.Cmd {
 }
 
 // flowRow is an event's transcript row ("" for none).
-func (m model) flowRow(ev *core.Event) string {
-	row := flowEventRow(m.styles, ev, m.contentWidth(), m.flow.run)
+func (m *model) flowRow(ev *core.Event) string {
+	row := flowEventRow(m.styles, ev, flowWidth, m.flow.run)
 	if row != "" && ev.Type == "workflow.completed" {
 		if s, _ := ev.Data["summary"].(string); s != "" {
-			row += RenderAssistant(m.opts, s, m.contentWidth())
+			row += RenderAssistant(m.opts, s, flowWidth)
 		}
 		if files := strList(ev.Data["files_affected"]); len(files) > 0 {
 			row += m.styles.dim.Render("  Files: "+strings.Join(files, ", ")) + "\n\n"
@@ -570,7 +583,7 @@ func (m *model) flowTurnEnded(taskID string) tea.Cmd {
 }
 
 // followPhaseTask streams a phase task like a turn a message started.
-func (m model) followPhaseTask(taskID string) tea.Cmd {
+func (m *model) followPhaseTask(taskID string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -587,18 +600,18 @@ func (m model) followPhaseTask(taskID string) tea.Cmd {
 	}
 }
 
-func (m model) flowReply(text string, failed bool) string {
+func (m *model) flowReply(text string, failed bool) string {
 	style := m.styles.dim
 	if failed {
 		style = m.styles.red
 	}
 	const indent = "   "
-	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
+	wrapped := ansi.Wrap(text, flowWidth, "")
 	return m.styles.dim.Render("■  ") + style.Render(strings.ReplaceAll(wrapped, "\n", "\n"+indent)) + "\n\n"
 }
 
 // flowWhere is "implement · goal 3 of 7".
-func (m model) flowWhere() string {
+func (m *model) flowWhere() string {
 	f := m.flow
 	if f == nil || f.run == nil {
 		return ""
@@ -613,7 +626,7 @@ func (m model) flowWhere() string {
 	return s
 }
 
-func (m model) flowStatusText() string {
+func (m *model) flowStatusText() string {
 	f := m.flow
 	if f == nil || f.run == nil {
 		return "No goal-max on this session"
@@ -629,7 +642,7 @@ func (m model) flowStatusText() string {
 }
 
 // flowIndicator is the status-line segment, "" with no active run.
-func (m model) flowIndicator() string {
+func (m *model) flowIndicator() string {
 	f := m.flow
 	if !f.active() {
 		return ""
@@ -659,7 +672,7 @@ func (m model) flowIndicator() string {
 }
 
 // flowRunAction pauses, resumes or cancels the run.
-func (m model) flowRunAction(verb string) tea.Cmd {
+func (m *model) flowRunAction(verb string) tea.Cmd {
 	c, id := m.opts.Client, m.flow.run.ID
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -691,13 +704,13 @@ func (m *model) confirmFlowCancel(text string) tea.Cmd {
 	return nil
 }
 
-func (m model) fetchFlowGoals() tea.Cmd {
+func (m *model) fetchFlowGoals() tea.Cmd {
 	return m.fetchFlowGoalsThen(nil)
 }
 
 // fetchFlowGoalsThen reads the goal list; then, when set, renders a reply
 // from it into the transcript.
-func (m model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
+func (m *model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || m.opts.Client == nil {
 		return nil
@@ -720,7 +733,7 @@ func (m model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
 // flowGoalCommand runs add, edit, move, skip, postpone, delete and first.
 // N is the 1-based position the person saw; it resolves to a goal id with
 // the revision it was rendered at, sent as If-Match.
-func (m model) flowGoalCommand(word, rest string) tea.Cmd {
+func (m *model) flowGoalCommand(word, rest string) tea.Cmd {
 	f := m.flow
 	c, id := m.opts.Client, f.run.ID
 	shown := f.goals
@@ -896,7 +909,7 @@ func goalNote(g client.WorkflowGoal, phase string) string {
 }
 
 // goalsTab is the info sheet's Goals page.
-func (m model) goalsTab(width int) []string {
+func (m *model) goalsTab(width int) []string {
 	st, f := m.styles, m.flow
 	if f == nil || f.run == nil {
 		return []string{st.dim.Render("No goal-max on this session. /goal-max <intent> starts one.")}
@@ -955,7 +968,7 @@ func (m model) goalsTab(width int) []string {
 	return lines
 }
 
-func (m model) goalDetail(g client.WorkflowGoal, width int) []string {
+func (m *model) goalDetail(g client.WorkflowGoal, width int) []string {
 	st := m.styles
 	rows := [][2]string{{"Id", g.ID}, {"Text", g.Text}, {"Created", fmt.Sprintf("by %s at revision %d", g.CreatedBy, g.CreatedRevision)},
 		{"Attempts", strconv.Itoa(g.Attempts)}}
@@ -1002,6 +1015,7 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	prefill := func(s string) (tea.Cmd, bool) {
 		m.info = nil
 		m.input.SetValue(s)
+		m.notePaste("goal: " + s) // the model may have written it
 		m.input.CursorEnd()
 		return nil, true
 	}
@@ -1034,14 +1048,14 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		word := map[string]string{"s": "skip", "p": "postpone", "d": "delete", "f": "first"}[msg.String()]
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, m.contentWidth())), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, flowWidth)), "\n"))
 		return m.flowGoalCommand(word, n), true
 	}
 	return nil, false
 }
 
 // renderGoalsBlock is /goal-max goals: the list as a transcript block.
-func (m model) renderGoalsBlock(l *client.GoalList) string {
+func (m *model) renderGoalsBlock(l *client.GoalList) string {
 	st := m.styles
 	vis := l.Visible()
 	if len(vis) == 0 {
@@ -1086,7 +1100,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		return st.dim.Render("■  ") + strings.Join(lines, "\n"+indent) + "\n\n"
 	}
 	header := func(text string) string {
-		return st.goal.Render("◆ ") + st.bold.Render(truncate(text, max(10, width-2))) + "\n\n"
+		return st.goal.Render("◆ ") + st.bold.Render(text) + "\n\n"
 	}
 	goalN := func(idxKey string) string {
 		return fmt.Sprintf("%d of %d", intOf(d[idxKey])+1, intOf(d["goal_count"]))
@@ -1300,7 +1314,7 @@ func phaseTaskBrief(md map[string]string) string {
 
 // resumeFlowAfterPrompt resumes a paused goal-max once the person's
 // message has started (023 §5): the run waits for that turn, then goes on.
-func (m model) resumeFlowAfterPrompt() tea.Cmd {
+func (m *model) resumeFlowAfterPrompt() tea.Cmd {
 	f := m.flow
 	if !f.active() || f.run.State != core.WorkflowPaused || m.opts.Client == nil || m.viewKey != "" {
 		return nil
@@ -1310,7 +1324,7 @@ func (m model) resumeFlowAfterPrompt() tea.Cmd {
 
 // flowPhaseTask reports whether the turn on screen is a goal-max phase
 // task (followed, not started here).
-func (m model) flowPhaseTask() bool {
+func (m *model) flowPhaseTask() bool {
 	return m.running && m.autoTurn && m.taskID != "" && m.flow != nil && m.flow.run != nil && containsID(m.flow.run.PhaseTasks, m.taskID, m.flow.lastTask)
 }
 
@@ -1328,6 +1342,7 @@ func containsID(ids []string, id, extra string) bool {
 
 // flowDuration is "42m", "1h 5m" or "12s".
 func flowDuration(d time.Duration) string {
+	d = max(0, d)
 	switch {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds", int(d.Seconds()))

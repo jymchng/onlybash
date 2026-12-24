@@ -1,0 +1,42 @@
+[48;5;236m  - `nproc`: `4`                                                                           [49m
+[48;5;236m  - Secret word: `PELICAN-42`                                                              [49m
+[48;5;236m  This is a status update; no reply is needed. Only if you want more from it: send_message [49m
+[48;5;236m  to="box:ses_my0bu73fa60b37ab9b6c672f" continues it, session_status follows or stops it.  [49m
+
+[38;5;205m● [39mSession "scout" finished: completed
+  [38;5;241m⎿ [39m [38;5;241m- Hostname: `instabox-silver-glacier-7229`[39m
+[38;5;241mThought for 1s[39m
+
+[38;5;205m● [39mtask completed
+
+[38;5;241m✻ Pondered for 1s · 6.0k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mStart "octo" on codespace again, same job and same conditions. Then end your turn. [49m
+
+[38;5;205m● [39mSession[38;5;241m(octo · @codespace)[39m
+  [38;5;241m⎿ [39m [38;5;241mStarted "octo" (codespace:ses_my0bvkhi46017d2eac87c205) on codespace · onlybash attach codespace:octo[39m
+[38;5;241mThought for 10s, used 1 tool[39m
+
+[38;5;205m● [39mStarted **octo** on codespace with the same job.
+
+[38;5;241m✻ Noodled for 10s · 13.2k tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mSession "octo" (codespace:ses_my0bvkhi46017d2eac87c205) finished its turn: completed.         [49m
+[48;5;236m  - **hostname:** `codespaces-19e800`                                                           [49m
+[48;5;236m  - **nproc:** `2`                                                                              [49m
+[48;5;236m  - **secret word:** `PELICAN-42`                                                               [49m
+[48;5;236m  This is a status update; no reply is needed. Only if you want more from it: send_message      [49m
+[48;5;236m  to="codespace:ses_my0bvkhi46017d2eac87c205" continues it, session_status follows or stops it. [49m
+
+[38;5;205m● [39mSession "octo" finished: completed
+  [38;5;241m⎿ [39m [38;5;241m- **hostname:** `codespaces-19e800`[39m
+[38;5;241mThought for 1s[39m
+
+[38;5;205m● [39mtask completed
+
+[38;5;241m✻ Brewed for 1s · 6.3k tokens[39m
+[38;5;241m─────────────────────────────────────────────────────────────────────────────────────────────────────────────── boss ─
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

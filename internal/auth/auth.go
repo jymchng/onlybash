@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // FileName is the credential store inside the OnlyBash home.
@@ -84,11 +86,7 @@ func (s *Store) write(f fileShape) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return disk.Replace(s.path, append(data, '\n'), 0o600)
 }
 
 // Get returns the credential for provider, if any.

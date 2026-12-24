@@ -1,0 +1,42 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.8.164 · gpt-6-luna
+/data/workspace/wt/rt/proj
+
+  Updated from 0.8.163: 2 fixes, 2 security fixes, 1 other change
+  /changelog for details
+
+❯ Start two sessions, both with this project (git from_local), without effort or model: "octo" on codespace and
+  "scout" on box. The job of each: run hostname and nproc, find the secret word in README.md, and answer with all
+  three. Then end your turn.
+
+● Used 2 tools · 2 failed (ctrl+o to expand)
+  ⎿  Session(scout · @box)
+Thought for 19s, used 2 tools · 2 failed
+
+● Both session starts were refused because neither the Codespace nor the box host has a model provider configured. No
+  sessions were started.
+
+✻ Brewed for 19s · 18.4k tokens
+
+❯ The model is set up there now. Try again: "octo" on codespace and "scout" on box, both with this project (git
+  from_local), without effort or model. The job of each: run hostname and nproc, find the secret word in README.md,
+  and answer with all three. Then end your turn.
+
+● Session(octo · @codespace)
+
+
+* Spelunking… (2m 56s)
+  ⎿  Tip: Ask for a plan first in guided mode to steer smaller models
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents
+

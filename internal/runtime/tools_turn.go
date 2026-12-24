@@ -149,7 +149,7 @@ func (e *EngineImpl) commandRunner(cfg *Config, ws *Workspace) CommandRunner {
 		if effectiveMode(cfg) == core.PermPlan {
 			// Not in a read-only sandbox instead: a check that could not
 			// write its build cache would count as failed.
-			r = e.permit(ctx, cfg, permExec, "bash", command, commandSensitive(command, networkAllowed, ws.Workspace))
+			r = e.permit(ctx, cfg, permExec, "bash", command, commandSensitive(cfg, command, networkAllowed, ws.Workspace))
 		} else {
 			readOnly, r = e.permitCommand(ctx, cfg, command, networkAllowed, ws)
 		}

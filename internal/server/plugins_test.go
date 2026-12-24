@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/config"
@@ -39,7 +40,8 @@ func TestRunGetsOnlyApprovedPlugins(t *testing.T) {
 	// The repository asks for it, as a clone would.
 	_ = os.MkdirAll(filepath.Join(project, ".onlybash"), 0o755)
 	_ = os.WriteFile(filepath.Join(project, ".onlybash", "settings.json"), []byte(`{"enabledPlugins":{"demo@local":true}}`), 0o644)
-	if sk, tools := x.forRun(ctx, project, nil); len(sk) != 0 || len(tools) != 0 || len(x.MCP(ctx, project).Servers) != 0 {
+	notBundled := func(s skills.Skill) bool { return s.Scope != skills.ScopeBundled }
+	if sk, tools := x.forRun(ctx, project, nil); slices.ContainsFunc(sk, notBundled) || len(tools) != 0 || len(x.MCP(ctx, project).Servers) != 0 {
 		t.Fatalf("a repository's settings gave the run %v", sk)
 	}
 	if _, err := os.Stat(filepath.Join(config.Home(), "plugins")); err == nil {

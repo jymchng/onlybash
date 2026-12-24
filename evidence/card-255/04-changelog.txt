@@ -1,0 +1,30 @@
+       light             Light mode
+       dark-daltonized   Dark mode (colorblind-friendly)
+       light-daltonized  Light mode (colorblind-friendly)
+       dark-ansi         Dark mode (ANSI colors only)
+       light-ansi        Light mode (ANSI colors only)
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Changelog
+
+  ⌕ type to search
+
+  ❯ 0.8.164   2 fixes, 2 security fixes, 1 other change
+    0.8.163   11 features, 11 fixes, 3 security fixes, 4 other changes
+    0.8.162   1 feature, 2 fixes, 1 security fix, 4 other changes
+    0.8.161   2 features, 2 fixes, 2 security fixes, 4 other changes
+    0.8.160   1 fix
+    0.8.159   1 fix
+    0.8.158   1 feature, 1 fix
+    0.8.157   1 fix
+    0.8.156   1 fix
+    0.8.155   1 security fix
+    0.8.154   1 security fix
+    0.8.153   5 fixes
+    0.8.152   1 fix
+    0.8.151   1 security fix
+    0.8.150   1 feature
+    0.8.149   1 feature
+    ↓ 109 more
+
+  ↑/↓ to select · enter to read · esc to close
+

@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-func (m model) shortcutGuide(width int) string {
-	keys := []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o to view latest agent", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "? to toggle shortcuts"}
+func (m *model) shortcutGuide(width int) string {
+	keys := []string{"! for shell mode", "/ for commands", "ctrl+f to search", "ctrl+r to search history", "ctrl+g to edit in $EDITOR", "ctrl+v to paste images", "← for agents", "shift+tab to cycle modes", "ctrl+s to stash prompt", "ctrl+o to view latest agent", "esc to interrupt", "ctrl+x ctrl+s to send queued input", "? to toggle shortcuts"}
 	var b strings.Builder
 	cols := min(3, max(1, width/34))
 	cell := max(1, (width-2)/cols)
@@ -25,7 +25,7 @@ func (m model) shortcutGuide(width int) string {
 	return b.String()
 }
 
-func (m model) helpCommands() []slashCommand {
+func (m *model) helpCommands() []slashCommand {
 	var commands []slashCommand
 	switch m.info.tab {
 	case 1:
@@ -37,7 +37,7 @@ func (m model) helpCommands() []slashCommand {
 	return commands
 }
 
-func (m model) renderHelpSheet(width int) string {
+func (m *model) renderHelpSheet(width int) string {
 	s, st := m.info, m.styles
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n  " + st.bold.Render("Help") + "  ")

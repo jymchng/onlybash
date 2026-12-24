@@ -30,7 +30,7 @@ type panelRow struct {
 // start a new, empty session) nor a row for the opened session itself is
 // listed. That way returning to a backgrounded session shows it like Claude
 // Code's, not as a subagent of `main`.
-func (m model) panelRows() []panelRow {
+func (m *model) panelRows() []panelRow {
 	sessionView := m.opts.AgentHub || (m.viewEntry != nil && m.viewEntry.HubSession)
 	var rows []panelRow
 	if !sessionView {
@@ -74,7 +74,7 @@ func (m model) panelRows() []panelRow {
 // subagentInScope reports whether e is a descendant of one of roots (the
 // tasks of the conversation on screen). Rows the event stream reported
 // without a parent (or from an older snapshot) belong to the main view.
-func (m model) subagentInScope(e subagentEntry, roots []string) bool {
+func (m *model) subagentInScope(e subagentEntry, roots []string) bool {
 	sessionView := m.viewEntry != nil && m.viewEntry.HubSession
 	if e.ParentTaskID == "" {
 		return !sessionView
@@ -102,7 +102,7 @@ func (m model) subagentInScope(e subagentEntry, roots []string) bool {
 }
 
 // findEntry returns the index of the entry with task id key, or -1.
-func (m model) findEntry(key string) int {
+func (m *model) findEntry(key string) int {
 	for i, e := range m.subagents {
 		if e.TaskID == key {
 			return i
@@ -112,7 +112,7 @@ func (m model) findEntry(key string) int {
 }
 
 // rowEntry resolves a panel row to its entry (nil for main).
-func (m model) rowEntry(r panelRow) *subagentEntry {
+func (m *model) rowEntry(r panelRow) *subagentEntry {
 	switch {
 	case r.entry >= 0 && r.entry < len(m.subagents):
 		e := m.subagents[r.entry]
@@ -125,7 +125,7 @@ func (m model) rowEntry(r panelRow) *subagentEntry {
 }
 
 // viewedEntry is the entry whose transcript is on screen, if any.
-func (m model) viewedEntry() *subagentEntry {
+func (m *model) viewedEntry() *subagentEntry {
 	if m.viewKey == "" {
 		return nil
 	}
@@ -178,7 +178,7 @@ func (m *model) clampPanel() {
 
 // panelHint is the contextual hint that replaces the status line while the
 // panel has focus (verbatim from the reference).
-func (m model) panelHint() string {
+func (m *model) panelHint() string {
 	rows := m.panelRows()
 	if m.panelSel < 0 || m.panelSel >= len(rows) {
 		return "↑/↓ to select"
@@ -202,7 +202,7 @@ func (m model) panelHint() string {
 
 // renderAgentPanel renders the panel rows and their clickable spans (line
 // numbers relative to the first panel row).
-func (m model) renderAgentPanel(width int) (string, []footerSpan) {
+func (m *model) renderAgentPanel(width int) (string, []footerSpan) {
 	rows := m.panelRows()
 	if len(rows) == 0 {
 		return "", nil
@@ -586,6 +586,11 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	if e.Directory != "" {
 		o.Workspace = e.Directory
 	}
+	if m.findEntry(e.TaskID) >= 0 && !e.HubSession {
+		o.SavedEffort = nil // a subagent: its own level or the session's, not a saved one
+	} else if e.Model != "" {
+		o.Model = e.Model
+	}
 	c, meta := o.Client, taskMetadata(o)
 	if c == nil || e.AgentID == "" {
 		return nil
@@ -608,6 +613,17 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	}
 }
 
+// agentActionFailed says what did not happen, before errText's reason.
+var agentActionFailed = map[string]string{
+	"stop":       "Could not stop the agent. ",
+	"send":       "Your message was not sent. ",
+	"reply":      "Your reply was not sent. ",
+	"delete":     "The session is not deleted. ",
+	"start":      "The session did not start. ",
+	"rename":     "The new name is not saved. ",
+	"clear goal": "The goal is not cleared. ",
+}
+
 // applyAgentAction folds a stop/send result into the model.
 func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 	if msg.err != nil {
@@ -619,9 +635,14 @@ func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 				delete(m.overlay.removed, msg.key)
 			}
 		}
-		m.history = append(m.history, m.errorLine(msg.what+" failed: "+msg.err.Error()))
-		if m.view != nil && m.viewKey == msg.key {
-			m.view.err = msg.err
+		text := agentActionFailed[msg.what] + m.errText(msg.err, "")
+		switch {
+		case m.overlay != nil: // the hub covers the conversation
+			m.overlay.failed = text
+		case m.viewKey != "":
+			m.goalViewNote(m.errorLine(text))
+		default:
+			m.history = append(m.history, m.errorLine(text))
 		}
 		return nil
 	}

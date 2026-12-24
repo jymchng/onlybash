@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -65,6 +66,10 @@ type Config struct {
 	RepeatNotice []int
 	// complete makes a metered model call for this run (set by Run).
 	complete CompleteFunc
+	// effort replaces the task's for this run (/code-review high).
+	effort string
+	// Crashes keeps the stack of a tool that panicked. Optional.
+	Crashes *crash.Log
 	// DefaultTimeout applies when the model does not request one.
 	DefaultTimeout time.Duration
 
@@ -74,6 +79,9 @@ type Config struct {
 
 	Workspace      string // absolute workspace root
 	TranscriptPath string // editable working-memory file (transcript.json)
+	// Unsaved keeps the transcript when it cannot be written. Optional:
+	// without it the run fails.
+	Unsaved *Unsaved
 	// AutoCompactTokens compacts the transcript (see Compact) before a turn
 	// whose context has reached this many tokens; 0 disables it. A request
 	// the provider rejects as too long is compacted and retried either way.
@@ -148,11 +156,19 @@ type Config struct {
 	Modes *Modes
 	// Rules are the settings' permission rules (allow/ask/deny).
 	Rules *PermissionRules
+	// RuleStore keeps a rule the person saves from the prompt. Nil: the
+	// prompt does not offer it.
+	RuleStore RuleStore
 	// SettingsProblem, when set, is asked after each tool call and returns
 	// text for the model when a settings file has become unreadable.
 	SettingsProblem func() string
 	// Hooks are the person's approved command hooks (PRD-058); nil: none.
 	Hooks HookRunner
+	// SessionStart is how the conversation starts with this run (StartStartup
+	// …), for its hooks; empty when it just goes on.
+	SessionStart string
+	// SetTitle names the session, as a SessionStart hook may.
+	SetTitle func(title string)
 	// DefaultPermission is the mode when neither the session nor the task
 	// names one (settings permissions.defaultMode; empty: auto).
 	DefaultPermission core.PermissionMode
@@ -165,6 +181,12 @@ type Config struct {
 	// ExtraDirs are absolute folders outside the workspace that the file
 	// tools may use (permissions.additionalDirectories).
 	ExtraDirs []string
+	// NamedFiles are absolute paths the person wrote in this run's prompt.
+	// view_image may open these outside the workspace (PRD-073, section 2).
+	NamedFiles []string
+	// Images are the pictures pasted into the prompt, kept in StateDir
+	// (KeepImage).
+	Images []ImageRef
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool

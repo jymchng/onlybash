@@ -89,7 +89,7 @@ those:
 onlybash config set provider gw            # an Anthropic-API gateway
 onlybash -p "Remember the word PELICAN."   # conversation A, on gw
 onlybash auth login codex
-onlybash config set provider chatgpt && onlybash restart
+onlybash config set provider chatgpt
 onlybash -p --resume <A's id> "Which word?"
 #  PELICAN                                 # still answered by gw
 ```
@@ -114,12 +114,26 @@ exit.
 
 * **A turn running when the daemon stopped** comes back failed, with the
   reason. Resume the conversation to carry on.
-* **A damaged state file** is moved aside, and the daemon starts empty.
+* **A damaged state file** stays as it is and the daemon does not start. To go
+  on without it, run `onlybash daemon new-state`: the file is kept under
+  another name and the list of conversations starts empty.
+* **An update waits for running work**: the daemon switches to the new version
+  when its turns and background shells end. You can also go back one version:
+  see [Updating](../configuration.md#going-back-one-version).
 
 Before v0.8.61 the daemon kept everything in memory, so a restart lost every
 conversation and `--resume` answered "not found".
 
 <a id="subagent-view"></a>
+## OnlyBash says that its daemon crashed. What do I do?
+
+Send your next message: OnlyBash has started the daemon again and the
+conversation is kept. The turn that was running is marked as interrupted and is
+not repeated, so ask for what is still missing. The message names a log; it
+holds no prompt and no key, so you can attach it to a bug report. `onlybash
+doctor` shows the last crash and its log again. See
+[When the daemon crashes](../OPERATIONS.md#when-the-daemon-crashes).
+
 ## Does a subagent's screen show the same transcript as the main agent?
 
 *Yes, as of v0.8.60.* The agent view doesn't have its own renderer. It feeds
@@ -139,9 +153,19 @@ There is no `read`, `write` or `edit` tool: they were taken out of the model's t
 
 ## How do I show the agent a picture?
 
-Put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included. For a picture elsewhere, ask it to copy the file into the project first, or add its folder to `permissions.additionalDirectories`.
+Copy it and press `Ctrl+V` in the prompt (`Alt+V` on Windows and WSL if the terminal keeps `Ctrl+V`): `[Image #1]` appears at the cursor, and the picture goes with the prompt when you press Enter. Backspace right after the token takes the picture out again. If the model is known not to see pictures (its provider's model list says so, or it refused one since the daemon started), nothing is sent and OnlyBash says so; choose another with `/model`, bring the prompt back with `↑` and send it again. On Linux this needs `wl-clipboard` or `xclip`; over SSH the clipboard is on the other computer, so copy the file over and paste its path.
 
-A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that cannot, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
+Or put the file in the project and name it: `what is wrong in shot.png?`. The agent looks at PNG, JPEG, GIF and WebP files with its `view_image` tool, screenshots its own tests made included.
+
+A picture elsewhere, such as a screenshot on the desktop, opens when you write its full path in the prompt, or drop the file on the terminal: `what is wrong in ~/Desktop/shot.png?`. That holds for:
+
+- the prompt you type in OnlyBash's own window, for that turn, and for exactly the files you name. Say it again in a later turn if the agent should open the file again;
+- text you type, or a paste that is nothing but the path. A path inside other pasted text, a command's output, a web page or a file does not count, and neither does one in a subagent's, a schedule's or another session's prompt;
+- the file itself. If it is a link to another file, name that file.
+
+Deny rules and the sandbox still apply. In every other case (`onlybash -p`, `onlybash run`, the prompt given on the command line when you start OnlyBash, a message sent into a turn that is running), start with `--add-dir DIR`, add the folder to `permissions.additionalDirectories`, or have the file copied into the project.
+
+A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that turns out not to, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
 
 ### What does ctrl+x ctrl+s do while a tool is running?
 
@@ -159,6 +183,8 @@ Older daemons wrote the runtime's `task.completed` event before saving the task 
 ## What happens when I paste into the prompt?
 
 The same as in Claude Code: nothing is sent until you press Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor. Longer text shows as `[Pasted text #1 +12 lines]`, and the footer says `paste again to expand`; paste the same text again to see it in full. Backspace right after the token removes the whole paste, and `←`/`→` step over it. Enter sends the full text. `↑` brings the prompt back with the token.
+
+Characters that your terminal does not draw (zero-width spaces, tag characters, text-direction controls) are removed when you press Enter, and a line says how many. If the text is a command or a `!` line, it stays in the prompt so you can read it, and a second Enter runs it.
 
 ## What does Ctrl+C do with text in the prompt?
 
@@ -228,15 +254,16 @@ The message says what is wrong and which command gets further;
 | --- | --- |
 | `No model provider is set up` | `onlybash auth login codex` for a ChatGPT plan, `onlybash auth login anthropic` (or another name from `onlybash config providers`) for an API key |
 | `Several providers have a key` | `onlybash config set provider NAME` |
-| `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable or a settings file then needs `onlybash restart` |
+| `… refused the API key (HTTP 401)` | Correct the key where the message says it comes from; a variable then needs `onlybash restart` |
 | `… has no credit left for this key` | Add credit in your account there. `onlybash doctor` cannot see this: only a real request does |
 | `… does not have the model` | `/model`, or `onlybash --model ID` |
-| `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`), then `onlybash restart` |
+| `There is no openai API at …` | `onlybash config set providers.NAME.baseUrl URL` (an OpenAI-style address ends in `/v1`) |
 | `The certificate of … is not trusted` | Behind a company proxy: set `NODE_EXTRA_CA_CERTS` to its CA file, then `onlybash restart`. See [Company network](../network.md) |
 | `The proxy …` | Correct `HTTPS_PROXY`, then `onlybash restart`. See [Company network](../network.md) |
 
-The daemon reads the environment and the settings when it starts, so a
-variable set later needs `onlybash restart` from that shell.
+The daemon reads the environment when it starts, so a variable set later needs
+`onlybash restart` from that shell. A provider in the settings counts from the
+next turn on.
 
 ## Why does a turn look stuck when the provider has failed?
 

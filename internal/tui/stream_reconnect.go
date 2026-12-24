@@ -37,7 +37,10 @@ func (m model) reconnectOrFinish(cause error) (tea.Model, tea.Cmd) {
 		if err == nil {
 			err = fmt.Errorf("event stream closed before task completion")
 		}
-		err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
+		var gone *client.GoneError
+		if !errors.As(err, &gone) { // that one says it all
+			err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
+		}
 		m.clearReconnect()
 		m.finishTurn(nil, nil, err)
 		m.pauseGoalAfterFailure(err.Error())
@@ -51,7 +54,7 @@ func (m model) reconnectOrFinish(cause error) (tea.Model, tea.Cmd) {
 // reconnectStream reopens the task's event stream after the last sequence
 // rendered. It is a Bubble Tea command, so the wait and the request never
 // block the UI goroutine.
-func (m model) reconnectStream() tea.Cmd {
+func (m *model) reconnectStream() tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	afterSeq := m.streamSeq

@@ -1,0 +1,34 @@
+$ onlybash config set notifySpawner turn; echo '[done]'
+set notifySpawner in /tmp/walk/home/.onlybash/settings.json
+[done]
+$ onlybash config set daemonIdleMinutes 30; echo '[done]'
+set daemonIdleMinutes in /tmp/walk/home/.onlybash/settings.json
+The daemon (pid 912056) still uses the daemonIdleMinutes it started with. Apply it: onlybash restart
+[done]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

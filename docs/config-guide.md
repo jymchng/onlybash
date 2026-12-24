@@ -25,8 +25,9 @@ Answers to specific questions are in
   (`providers.gw.baseUrl`). `--project` or `--local` picks the project files.
 * `onlybash config check` validates every file. `onlybash doctor` tests the
   provider for real.
-* The daemon reads settings when it starts: after a change,
-  `onlybash restart`. Conversations survive the restart.
+* A running daemon uses a change from the next turn on. For the few settings
+  it reads only when it starts, `config set` says so: `onlybash restart`.
+  Conversations survive the restart.
 
 ## First setup
 
@@ -197,7 +198,7 @@ clamped and reported by `onlybash config check`.
 ```sh
 onlybash config check     # every settings file, the values in it, and whether the provider is ready
 onlybash doctor           # also calls the provider
-onlybash restart          # the daemon picks up the new settings
+onlybash restart          # only for the settings the daemon reads at its start
 ```
 
 `config set` refuses a value it knows is wrong, before writing anything:
@@ -217,7 +218,7 @@ and the key.
 | `provider "x" is not ready` (a launch warning, not a blocker) | `onlybash config check`: it says what is missing (key, base URL). Or pick another provider with `/model`. |
 | `No model provider is set up` | `onlybash auth login codex` (ChatGPT) or `onlybash auth login anthropic` (an API key). |
 | `… got no API key` though you have just set it | `onlybash restart` from the shell that has the variable: the daemon reads variables when it starts. A key stored with `auth login` counts at once.  |
-| `no model provider configured: …` | The daemon started without a usable provider; the message says why. Fix it, then `onlybash restart`. |
-| `this conversation runs on provider "x", which the daemon cannot use…` | Save that provider (`onlybash config add-provider x …`) and `onlybash restart`. |
-| Settings changes have no effect | `onlybash restart`. `config set` tells you when the daemon is running. |
+| `provider "x" is not defined in …` | Define it in the file the message names (`onlybash config add-provider x …`), or pick another with `/model`. The next turn uses it. |
+| `x takes no effort level for …` | Nothing: the request went without it. [To never send one](configuration.md#reasoning). |
+| A changed setting has no effect | Variables, `env` and a few daemon settings need `onlybash restart`; `config set` says so. |
 | `HTTP 429 usage_limit_reached` (ChatGPT) | Your plan's limit; switch provider or wait. |

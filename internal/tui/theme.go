@@ -102,7 +102,7 @@ func (m *model) themeCommand(args string) {
 	m.styles = newStyles(m.opts.Plain)
 	text := "Theme set to " + name + "."
 	if err := saveTheme(name); err != nil {
-		text += " Not saved: " + err.Error()
+		text += " Not saved. " + m.errText(err, command)
 	}
 	m.sessionReply(command, text, false)
 }

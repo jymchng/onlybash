@@ -239,6 +239,7 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 			"message":    fmt.Sprintf("Command running in background with ID: %s. You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with shell_output.", sh.info.ID),
 		}}
 	}
+	defer cfg.Shells.forget(sh)
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	// While the turn waits, the newest lines go to clients as tool.output

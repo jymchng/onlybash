@@ -23,7 +23,7 @@ func TestToolGroupsFoldRuns(t *testing.T) {
 	m.width = 100
 	m = toolEv(m, "tool.start", "a", "echo one", nil)
 	m = toolEv(m, "tool.end", "a", "", map[string]any{"summary": "one"})
-	if out := m.expandToolGroups(strings.Join(m.history, "")); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n") {
+	if out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth()); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n") {
 		t.Fatalf("one call stays a normal row:\n%s", out)
 	}
 	// Parallel: b and c start before either ends.
@@ -31,7 +31,7 @@ func TestToolGroupsFoldRuns(t *testing.T) {
 	m = toolEv(m, "tool.start", "c", "sed -n 1,2p f", nil)
 	m = toolEv(m, "tool.end", "b", "", map[string]any{"summary": "two"})
 	m = toolEv(m, "tool.end", "c", "", map[string]any{"summary": "Error: Exit code 1", "is_error": true})
-	out := m.expandToolGroups(strings.Join(m.history, ""))
+	out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
 	if strings.Count(out, "(ctrl+o to expand)") != 1 || !strings.Contains(out, "● Ran 3 shell commands · 1 failed (ctrl+o to expand)\n  ⎿  Bash(sed -n 1,2p f)\n") || strings.Contains(out, "echo one") {
 		t.Fatalf("three calls should be one row:\n%s", out)
 	}
@@ -39,17 +39,17 @@ func TestToolGroupsFoldRuns(t *testing.T) {
 	m.answer = "Now the docs."
 	m = toolEv(m, "tool.start", "d", "cat README.md", nil)
 	m = toolEv(m, "tool.end", "d", "", map[string]any{"summary": "# x"})
-	out = m.expandToolGroups(strings.Join(m.history, ""))
+	out = layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth())
 	if !strings.Contains(out, "Now the docs.") || !strings.Contains(out, "● Bash(cat README.md)\n  ⎿  # x\n") || strings.Count(out, "(ctrl+o to expand)") != 1 {
 		t.Fatalf("a call after text starts a new run:\n%s", out)
 	}
 	// ctrl+o expands every group and folds them back.
 	m = update(t, m, keyMsg("ctrl+o"))
-	if out := m.expandToolGroups(strings.Join(m.history, "")); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n● Bash(echo two)\n  ⎿  two\n● Bash(sed -n 1,2p f)\n  ⎿  Error: Exit code 1\n") {
+	if out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth()); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n● Bash(echo two)\n  ⎿  two\n● Bash(sed -n 1,2p f)\n  ⎿  Error: Exit code 1\n") {
 		t.Fatalf("expanded:\n%s", out)
 	}
 	m = update(t, m, keyMsg("ctrl+o"))
-	if !strings.Contains(m.expandToolGroups(strings.Join(m.history, "")), "(ctrl+o to expand)") {
+	if !strings.Contains(layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth()), "(ctrl+o to expand)") {
 		t.Fatal("second ctrl+o should fold them again")
 	}
 }

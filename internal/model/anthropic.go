@@ -108,6 +108,10 @@ func toolResultContent(m Message) any {
 	if strings.TrimSpace(m.Content) != "" {
 		parts = append(parts, anthropicPart{Type: "text", Text: m.Content})
 	}
+	return append(parts, imageParts(m)...)
+}
+
+func imageParts(m Message) (parts []anthropicPart) {
 	for _, img := range m.Images {
 		parts = append(parts, anthropicPart{Type: "image", Source: &anthropicImage{Type: "base64", MediaType: img.MediaType, Data: img.Data}})
 	}
@@ -146,7 +150,9 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (*Response, error
 // h.Text as it arrives.
 func (a *Anthropic) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
 	return withoutRefusedImages(a.cfg, req, func(req Request) (*Response, error) {
-		return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+		return withoutRefusedTemperature(a.cfg, req, func(req Request) (*Response, error) {
+			return withoutRefusedEffort(a.cfg, req, func(req Request) (*Response, error) { return a.completeStream(ctx, req, h) })
+		})
 	})
 }
 
@@ -244,8 +250,8 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		Temperature: req.Temperature,
 		StopSeqs:    req.Stop,
 	}
-	if req.Effort != "" {
-		out.OutputConfig = map[string]any{"effort": req.Effort}
+	if e := TakenEffort(WireAnthropic, nil, modelName, req.Effort); e != "" {
+		out.OutputConfig = map[string]any{"effort": e}
 	}
 	// Breakpoints follow Claude Code: the system prompt and the tool block
 	// are stable for a conversation, and the newest messages move the
@@ -299,6 +305,7 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 		if strings.TrimSpace(m.Content) != "" {
 			parts = append(parts, anthropicPart{Type: "text", Text: m.Content})
 		}
+		parts = append(parts, imageParts(m)...)
 		for _, tc := range m.ToolCalls {
 			parts = append(parts, anthropicPart{Type: "tool_use", ID: tc.ID, Name: tc.Name, Input: toolInput(tc.Arguments)})
 		}

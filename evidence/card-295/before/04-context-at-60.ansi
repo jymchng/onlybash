@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-295/run/p…
+
+[38;5;205m[48;5;236m❯ [39mjson [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":12,"stdout":"abcdefghijabcdefghijabcdefghij
+  abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefgh
+  ijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij","url
+  ":"https://example.com/path/path/path/path/path/path/path/
+  path/path/path/path/path/END"}
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/context [49m
+[38;5;241m  ⎿  Context usage[39m
+     [38;5;241m⛁[39m [38;5;37m⛁[39m ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   standin-1
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   120/400k[39m
+     [38;5;241mtokens (0%)[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   Estimated[39m
+     [38;5;241mtokens by category[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛁[39m System
+     prompt: 39 (<0.1%)
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   [38;5;37m⛁[39m System
+     tools: 80 (<0.1%)
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶   ⛶ Free space:
+[39m     [38;5;241m399.9k (100.0%)[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241mAuto-compact at 400k tokens · /autocompact to change[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

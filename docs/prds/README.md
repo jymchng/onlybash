@@ -394,10 +394,11 @@ Legend: ⏳ not started · 🚧 in progress · 🔍 in review (PR open) · ✅ m
 | 069 plugins | — | 🚀 | #245 | named in the PRD | ✅ | v0.8.141 |
 | 071 interactive terminals (part 1: prompt line; part 2: tool, not recommended yet) | — | ⏳ | — | — | — | — |
 | 070 folder trust | — | 🔍 | cards #120, #146 | named in the PRD | ✅ | — |
-| 072 tell the person when they are needed | — | ⏳ | — | — | — | — |
-| 073 images the model can see | — | 🔍 all but section 2 | card #142 | named in the PRD | ✅ | — |
-| 074 keep an approval for the project | — | ⏳ | — | — | — | — |
+| 072 tell the person when they are needed | — | 🔍 | card #141 | named in the PRD | ✅ | — |
+| 073 images the model can see | — | 🔍 | card #142, card #162 | named in the PRD | ✅ | — |
+| [074](074-keep-an-approval-for-the-project.md) keep an approval for the project | — | 🔍 | #302 | named in the PRD | ✅ | — |
 | [075](075-critical-removals.md) dangerous removals are always asked | — | 🔍 | #290 | named in the PRD | ✅ | — |
 | [076](076-allow-what-auto-mode-blocked.md) allowing what auto mode blocked | — | 🔍 | #293 | named in the PRD | ✅ | — |
 | 077 find a conversation by what was said | — | 🔍 | card #165 | named in the PRD | ✅ | — |
 | 078 spending per day and project | — | 🔍 | card #166 | named in the PRD | ✅ | — |
+| [079](079-vim-keys-in-the-prompt.md) vim keys in the prompt | — | 🔍 | card #213 | named in the PRD | ✅ | — |

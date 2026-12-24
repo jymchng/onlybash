@@ -459,3 +459,47 @@ func TestMessageDuringSnapshot(t *testing.T) {
 		t.Fatal("an ended turn takes messages")
 	}
 }
+
+// A snapshot that fails never stops a turn, and is reported once.
+func TestFailedSnapshotLeavesTheTurnAlone(t *testing.T) {
+	r := newRewindRig(t, "true", "true")
+	data, err := r.srv.DataDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "snapshots"), nil, 0o600); err != nil { // no store can be made
+		t.Fatal(err)
+	}
+	first := r.turn("", "a")
+	second := r.turn(first.SessionID, "b")
+	if first.State != core.TaskCompleted || second.State != core.TaskCompleted {
+		t.Fatalf("%s %s", first.State, second.State)
+	}
+	evs := taskEvents(t, r.srv, first.ID, "snapshot.failed")
+	if len(evs) != 1 || evs[0].Data["reason"] == "" || len(taskEvents(t, r.srv, second.ID, "snapshot.failed")) != 0 {
+		t.Fatalf("events %+v", evs)
+	}
+}
+
+// A turn that waits for its snapshot says so, and only then.
+func TestSlowSnapshotSaysSo(t *testing.T) {
+	r := newRewindRig(t, "true")
+	task := r.turn("", "a")
+	sess, err := r.srv.Store.GetSession(context.Background(), task.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := r.srv.executor
+	e.sayWhenSlow(context.Background(), task, sess, "before", time.Hour)()
+	stop := e.sayWhenSlow(context.Background(), task, sess, "after", 0)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		e.flushEvents(task.ID)
+		if len(taskEvents(t, r.srv, task.ID, "snapshot.waiting")) > 0 || time.Now().After(deadline) {
+			break
+		}
+	}
+	stop()
+	if evs := taskEvents(t, r.srv, task.ID, "snapshot.waiting"); len(evs) != 1 || evs[0].Data["when"] != "after" {
+		t.Fatalf("events %+v", evs)
+	}
+}

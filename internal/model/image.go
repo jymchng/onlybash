@@ -2,14 +2,15 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
-// Image is a picture sent with a tool result (PRD-073). Data is base64. It is
-// kept out of JSON and of printed values, so that no log or event holds it.
+// Image is a picture sent with a tool result or a prompt (PRD-073). Data is
+// base64. It is kept out of JSON and of printed values, so that no log or event holds it.
 type Image struct {
 	MediaType string `json:"media_type"`
 	Data      string `json:"-"`
@@ -33,6 +34,22 @@ const (
 // noTemperature does for temperatures: no list of models is kept.
 var noVision sync.Map
 
+func visionKey(cfg ProviderConfig, name string) string {
+	return cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
+}
+
+// RefusedImages are the provider's models that have refused images.
+func RefusedImages(cfg ProviderConfig) (names []string) {
+	noVision.Range(func(k, _ any) bool {
+		if name, ok := strings.CutPrefix(k.(string), visionKey(cfg, "")); ok {
+			names = append(names, name)
+		}
+		return true
+	})
+	slices.Sort(names)
+	return names
+}
+
 // withoutRefusedImages runs call with req, and once more with text in the
 // place of its images when the server refuses the request because of them. A
 // refusal comes before any text, so nothing is streamed twice.
@@ -44,7 +61,7 @@ func withoutRefusedImages(cfg ProviderConfig, req Request, call func(Request) (*
 	if name == "" {
 		name = cfg.Model
 	}
-	key := cfg.Name + "\x00" + cfg.BaseURL + "\x00" + name
+	key := visionKey(cfg, name)
 	if _, blind := noVision.Load(key); blind {
 		req.Messages = imagesAsText(req.Messages, noVisionText)
 		return call(req)

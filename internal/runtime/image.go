@@ -16,14 +16,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/model"
 )
 
 const (
-	// maxImageBytes is 5 MB in base64, the lowest limit Anthropic documents.
-	maxImageBytes = 3_750_000
+	// MaxImageBytes is 5 MB in base64, the lowest limit Anthropic documents.
+	MaxImageBytes = 3_750_000
 	maxImageSide  = 8000
 	// maxSentImages and maxSentBytes bound the images of one request. The
 	// second is 20 MB in base64: requests as a whole are limited too.
@@ -34,9 +36,10 @@ const (
 	keptImages = 11
 )
 
+// ImageGoneText stands for an image whose copy is missing.
 const (
 	imageDroppedText = "[image not sent again: open it again if you need it]"
-	imageGoneText    = "[image no longer available]"
+	ImageGoneText    = "[image no longer available]"
 )
 
 // ImageRef is an image in the transcript: what it is, and the name of its
@@ -130,14 +133,36 @@ func describeImage(data []byte) (ImageRef, error) {
 	switch {
 	case r.Width <= 0 || r.Height <= 0:
 		return r, fmt.Errorf("it starts like %s but is damaged or incomplete", r.MediaType)
-	case r.Bytes > maxImageBytes:
-		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, maxImageBytes, smaller)
+	case r.Bytes > MaxImageBytes:
+		return r, fmt.Errorf("the image has %d bytes and the limit is %d; %s", r.Bytes, MaxImageBytes, smaller)
 	case r.Width > maxImageSide || r.Height > maxImageSide:
 		return r, fmt.Errorf("the image is %d×%d and the limit is %d pixels a side; %s", r.Width, r.Height, maxImageSide, smaller)
 	}
 	sum := sha256.Sum256(data)
 	r.SHA256 = hex.EncodeToString(sum[:])
 	return r, nil
+}
+
+// CheckImage says what an image is, or why it cannot be sent.
+func CheckImage(data []byte) (ImageRef, error) {
+	if imageKind(data) == "" {
+		return ImageRef{}, errors.New("it is not a PNG, JPEG, GIF or WebP image")
+	}
+	ref, err := describeImage(data)
+	if err != nil {
+		why, _, _ := strings.Cut(err.Error(), ";") // the rest is advice for the model
+		return ref, errors.New(why)
+	}
+	return ref, nil
+}
+
+// KeepImage stores an image in state, a session's state folder, for a prompt.
+func KeepImage(state string, data []byte) (ImageRef, error) {
+	ref, err := CheckImage(data)
+	if err != nil {
+		return ref, err
+	}
+	return ref, storeImage(filepath.Join(state, "images"), ref, data)
 }
 
 // imageResult is the answer to a call that opens an image.
@@ -191,7 +216,7 @@ func loadImage(dir string, ref ImageRef) (data []byte, kind string, ok bool) {
 	}
 	path := filepath.Join(dir, ref.SHA256)
 	fi, err := os.Lstat(path)
-	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > maxImageBytes {
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(ref.Bytes) || fi.Size() > MaxImageBytes {
 		return nil, "", false
 	}
 	if data, err = os.ReadFile(path); err != nil {
@@ -233,7 +258,7 @@ func CopyImages(from, to string, entries []map[string]any) error {
 
 // entryImages are the images of an entry that go to the model.
 func entryImages(e TranscriptEntry) []ImageRef {
-	if e.Role != model.RoleTool {
+	if e.Role != model.RoleTool && e.Role != model.RoleUser {
 		return nil
 	}
 	return e.Images
@@ -312,7 +337,7 @@ func (st *runState) attachImages(msgs []model.Message) {
 			}
 		}
 		if !ok {
-			m.Content = model.JoinLine(m.Content, imageGoneText)
+			m.Content = model.JoinLine(m.Content, ImageGoneText)
 			continue
 		}
 		sent[p.ref.SHA256] = img
@@ -321,7 +346,43 @@ func (st *runState) attachImages(msgs []model.Message) {
 	st.images = sent
 }
 
-const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash, and copy an image from elsewhere into the workspace first.`
+// namedImage finds path among the files the person named in the prompt; named
+// is false when it is not there. The answer is the path the person wrote, so
+// the exception opens no other file, and the file itself must not be a link.
+// The caller checks the sandbox and the rules as for any file.
+func namedImage(cfg *Config, path string) (abs string, named bool, err error) {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, rest)
+		}
+	}
+	// macOS puts a narrow no-break space in the names of screenshots, and
+	// models write a plain one.
+	plain := strings.NewReplacer("\u202f", " ", "\u00a0", " ").Replace
+	i := slices.Index(cfg.NamedFiles, filepath.Clean(path))
+	if i < 0 {
+		i = slices.IndexFunc(cfg.NamedFiles, func(p string) bool { return plain(p) == plain(filepath.Clean(path)) })
+	}
+	if i < 0 {
+		return "", false, nil
+	}
+	abs = cfg.NamedFiles[i]
+	if s := filepath.ToSlash(abs); strings.HasPrefix(s, "//") || strings.HasPrefix(s, "/net/") {
+		// Looking there can reach another computer; on Windows it sends it
+		// the person's credentials.
+		return "", true, errors.New("it is on the network; copy it to this computer first")
+	}
+	if rel, err := filepath.Rel(cfg.Workspace, abs); err == nil && within(cfg.Workspace, abs) {
+		abs, err = resolveInside(cfg.Workspace, rel) // in the project, its rules hold
+		return abs, true, err
+	}
+	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return "", true, errors.New("it is a link to another file; only the file the user named may be opened")
+	}
+	return abs, true, nil
+}
+
+const viewImageDescription = `Look at an image file (PNG, JPEG, GIF or WebP) in the workspace: you see the picture itself. Use it for screenshots, designs and charts. It shows images only; read text files with bash. An image outside the workspace opens only when the user's prompt of this turn gives its full path; copy any other into the workspace first.`
 
 // viewImageName is Codex's name for the tool.
 const viewImageName = "view_image"
@@ -336,7 +397,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 			Description: viewImageDescription,
 			Parameters: map[string]any{
 				"type":       "object",
-				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root.")},
+				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")},
 				"required":   []string{"path"},
 			},
 		},
@@ -345,7 +406,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 			if err := decodeArgs(raw, &args); err != nil {
 				return errorResult("%v", err)
 			}
-			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, maxImageBytes)
+			data, refused := e.openForRead(ctx, cfg, ws, viewImageName, args.Path, MaxImageBytes)
 			if refused != nil {
 				return *refused
 			}

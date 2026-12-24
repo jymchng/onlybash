@@ -102,13 +102,13 @@ func parseFlags(fs *flag.FlagSet, args []string, stderr io.Writer) (int, bool, [
 
 // usageError prints a usage message and returns exitUsage.
 func usageError(stderr io.Writer, format string, args ...any) int {
-	fmt.Fprintf(stderr, "onlybash: "+format+"\n", args...)
+	say(stderr, "onlybash: "+format+"\n", args...)
 	return exitUsage
 }
 
 // fail prints err and returns exitError. API errors already carry context.
 func fail(stderr io.Writer, err error) int {
-	fmt.Fprintln(stderr, "onlybash:", err)
+	say(stderr, "onlybash: %v\n", err)
 	return exitError
 }
 
@@ -183,7 +183,11 @@ func daemonManager() daemon.Manager {
 // until then. settings daemonAutoUpgrade "prompt" or "off" only says so.
 func daemonClient(ctx context.Context) (*client.Client, error) {
 	mgr := daemonManager()
-	c, lock, err := mgr.Connect(ctx, "onlybash")
+	first := mgr
+	if os.Getenv("ONLYBASH_QUIET") == "" {
+		first.Notice = func(text string) { fmt.Fprintln(os.Stderr, "⚠ "+text) }
+	}
+	c, lock, err := first.Connect(ctx, "onlybash")
 	if err != nil {
 		return nil, err
 	}
@@ -197,6 +201,12 @@ func daemonClient(ctx context.Context) (*client.Client, error) {
 	// handover: refusals are retried and /restart-daemon rebinds (PRD-052).
 	return client.New(c.BaseURL(), client.WithToken(key), client.WithReconnect(func(ctx context.Context) (string, error) {
 		nc, _, err := mgr.Connect(ctx, "onlybash")
+		if err != nil {
+			return "", err
+		}
+		return nc.BaseURL(), nil
+	}), client.WithRecover(func(ctx context.Context) (string, error) {
+		nc, err := mgr.Recover(ctx, "onlybash")
 		if err != nil {
 			return "", err
 		}
@@ -246,8 +256,11 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 		}
 		return c
 	}
-	if mode == "idle" && err == nil {
-		_ = c.Handover(ctx) // switches once idle; older daemons 404
+	if mode == "idle" && err == nil && info.BackgroundShells == 0 {
+		// Switches once idle; older daemons 404. Not while a background
+		// shell runs: up to v0.8.156 a daemon then takes no prompt until
+		// it ends (card #209). A later start finds the daemon idle.
+		_ = c.Handover(ctx)
 	}
 	if quiet || mode == "off" {
 		return c
@@ -258,9 +271,9 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 	}
 	switch mode {
 	case "idle":
-		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
+		say(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
 	default:
-		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
+		say(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
 	}
 	return c
 }
@@ -269,7 +282,7 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 // because a repository could have set them.
 func warnDropped(stderr io.Writer) {
 	for _, d := range config.DroppedSettings() {
-		fmt.Fprintf(stderr, "⚠ %s\n", d)
+		say(stderr, "⚠ %s\n", d)
 	}
 }
 
@@ -278,7 +291,7 @@ func warnDropped(stderr io.Writer) {
 func warnUnused(stderr io.Writer, path, key string) {
 	for _, d := range config.DroppedSettings() {
 		if d.Path == path && d.Has(key) {
-			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			say(stderr, "⚠ %s\n", d)
 		}
 	}
 }

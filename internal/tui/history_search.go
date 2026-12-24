@@ -22,6 +22,7 @@ type historySearch struct {
 	entries []string // newest first, without repeats
 	pos     int      // index in entries of the shown match, -1 for none
 	draft   string
+	vim     bool // opened by / in vim's NORMAL mode
 }
 
 // openHistorySearch starts a search, keeping the draft to restore.
@@ -121,7 +122,7 @@ func (m *model) handleHistorySearchKey(msg tea.KeyMsg) tea.Cmd {
 
 // historySearchLine draws the search above the prompt, the matched text in
 // the accent colour.
-func (m model) historySearchLine(width int) string {
+func (m *model) historySearchLine(width int) string {
 	hs := m.histSearch
 	label := "(reverse-i-search)"
 	if hs.all {
@@ -132,10 +133,13 @@ func (m model) historySearchLine(width int) string {
 	}
 	match := strings.ReplaceAll(hs.match(), "\n", " ⏎ ")
 	head := label + "'" + hs.query + "': "
-	match = clipRunes(match, max(10, width-len([]rune(head))-1))
+	match = fitWidth(match, max(10, width-len([]rune(head))-1))
 	if i := strings.Index(strings.ToLower(match), strings.ToLower(hs.query)); hs.query != "" && i >= 0 {
 		match = match[:i] + m.styles.accent.Render(match[i:i+len(hs.query)]) + match[i+len(hs.query):]
 	}
 	hint := m.styles.dim.Render("  ctrl+r older · enter edit · tab scope · esc cancel")
+	if hs.vim && hs.query == "" {
+		hint = m.styles.dim.Render("  for commands: esc, then i, then /")
+	}
 	return m.styles.dim.Render(head) + match + "\n" + hint + "\n"
 }

@@ -24,17 +24,6 @@ func TestNoProviderNamesCause(t *testing.T) {
 	}
 }
 
-// An agent's provider other than the active one that cannot be built names
-// the provider and how to save it.
-func TestOtherProviderHint(t *testing.T) {
-	h := otherProviderHint("anthropic")
-	for _, want := range []string{`provider "anthropic"`, "onlybash config add-provider anthropic", "onlybash config check"} {
-		if !strings.Contains(h, want) {
-			t.Fatalf("hint %q lacks %q", h, want)
-		}
-	}
-}
-
 // A key stored while the daemon runs is used by the next turn, for the
 // provider it started with too; until then the message says what to run
 // (card #201).

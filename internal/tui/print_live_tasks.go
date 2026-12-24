@@ -241,3 +241,12 @@ func (w labelWriter) Write(p []byte) (int, error) {
 func liveName(s string) string {
 	return clipRunes(plainLine(strings.Join(strings.Fields(s), " ")), liveNameRunes)
 }
+
+// clipRunes cuts s to n runes, ending in "…" when cut.
+func clipRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n-1]) + "…"
+}

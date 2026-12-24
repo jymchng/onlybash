@@ -40,7 +40,7 @@ func (m *model) applyTodo(ev *core.Event) {
 }
 
 // todoCounts reports done and total for the turn summary ("3/7").
-func (m model) todoCounts() (done, total int) {
+func (m *model) todoCounts() (done, total int) {
 	for _, t := range m.todos {
 		if t.Status == "completed" {
 			done++

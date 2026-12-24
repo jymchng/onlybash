@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	goruntime "runtime"
 	"sort"
 	"strings"
 	"time"
@@ -485,10 +484,10 @@ func networkAllowed(cfg *Config) bool {
 }
 
 // commandSensitive reports whether a shell command matches the sensitive
-// policy: destructive commands, writes to absolute paths outside the
-// workspace, or network use when network is disabled.
-func commandSensitive(cmd string, networkAllowed bool, workspace string) bool {
-	if commandDangerous(cmd, workspace) || writesOutside(cmd, workspace) {
+// policy: destructive commands, writes to files outside the workspace or to
+// protected ones, or network use when network is disabled.
+func commandSensitive(cfg *Config, cmd string, networkAllowed bool, workspace string) bool {
+	if commandDangerous(cmd, workspace) || workspace != "" && writesElsewhere(cfg, cmd, workspace) != nil {
 		return true
 	}
 	if !networkAllowed {
@@ -512,72 +511,6 @@ func commandDangerous(cmd, root string) bool {
 		}
 	}
 	return goalCheckChange.MatchString(cmd) || touchesApprovals(cmd) && !readOnlyCommand(cmd, root)
-}
-
-// shellAbs reports whether p, as written in a command, is absolute, and gives
-// it in one spelling. On Windows C:\x, C:/x and Git Bash's /c/x are the same.
-func shellAbs(p string) (string, bool) {
-	if goruntime.GOOS != "windows" {
-		return p, strings.HasPrefix(p, "/")
-	}
-	p = strings.ToLower(strings.ReplaceAll(p, `\`, "/"))
-	if len(p) >= 2 && p[1] == ':' {
-		p = "/" + p[:1] + p[2:]
-	}
-	return p, strings.HasPrefix(p, "/")
-}
-
-// writesOutside is a conservative heuristic for shell output that targets an
-// absolute path outside the workspace. /dev/null and the workspace subtree are
-// ignored, and relative paths are left to the executor. It only looks at
-// redirections and obvious copy/dump targets, not at every argument, so it
-// never mistakes an input path for a write.
-func writesOutside(cmd, workspace string) bool {
-	if workspace == "" {
-		return false
-	}
-	ws, _ := shellAbs(strings.TrimSuffix(filepath.ToSlash(workspace), "/"))
-	fields := strings.Fields(cmd)
-	addTarget := func(targets *[]string, f string) {
-		if strings.HasPrefix(f, ">") {
-			t := strings.TrimLeft(f, ">0123456789&")
-			if t != "" {
-				*targets = append(*targets, t)
-			}
-		}
-	}
-	for i, f := range fields {
-		var targets []string
-		addTarget(&targets, f)
-		// A bare redirect operator takes the next field as its target.
-		if f == ">" || f == ">>" {
-			if i+1 < len(fields) {
-				targets = append(targets, fields[i+1])
-			}
-		}
-		for _, verb := range []string{"tee", "cp", "mv", "dd"} {
-			if f == verb && i+1 < len(fields) {
-				// For cp/mv the last argument is the destination.
-				targets = append(targets, fields[len(fields)-1])
-				break
-			}
-		}
-		for _, target := range targets {
-			target, ok := shellAbs(target)
-			if !ok {
-				continue
-			}
-			switch target {
-			case "/dev/null", "/dev/stdout", "/dev/stderr":
-				continue
-			}
-			if target == ws || strings.HasPrefix(target, ws+"/") {
-				continue
-			}
-			return true
-		}
-	}
-	return false
 }
 
 // gate consults the approval gate. A nil gate allows everything; a nil error

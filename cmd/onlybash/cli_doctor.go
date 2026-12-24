@@ -91,7 +91,8 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	fmt.Fprintln(stdout, "\nDaemon")
-	ds := daemonManager().Status(context.Background())
+	mgr := daemonManager()
+	ds := mgr.Status(context.Background())
 	switch {
 	case ds.Lock == nil:
 		fmt.Fprintln(stdout, "- not running (it starts with the next `onlybash`)")
@@ -102,6 +103,12 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "- running: pid %d, %s, %s\n", ds.Lock.PID, ds.Lock.Version, ds.Lock.URL)
 		if ds.Lock.Version != version {
 			issues = append(issues, fmt.Sprintf("the daemon runs %s, this binary is %s: `onlybash restart` switches it", ds.Lock.Version, version))
+		}
+	}
+	if e := mgr.LastEnding(); e != nil {
+		fmt.Fprintf(stdout, "- The last daemon to end unexpectedly: %s, version %s\n  %s\n", e.At.Local().Format("2006-01-02 15:04:05"), e.Version, e)
+		if e.Reason != "" {
+			fmt.Fprintf(stdout, "  Reason: %s\n", e.Reason)
 		}
 	}
 
@@ -209,7 +216,7 @@ func checkProvider(cfg *config.Config, daemonRuns bool, stdout io.Writer) []stri
 		}
 	}
 	if len(ids) == 0 && cfg.Model == "" && len(ps.Models) == 0 {
-		issues = append(issues, cfg.Provider+" lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID, then onlybash restart")
+		issues = append(issues, cfg.Provider+" lists no models. Name one: onlybash --model ID · or for every start: onlybash config set model ID")
 	}
 	fmt.Fprintln(stdout, "- not tested: credit and limits. Only a real request shows them: onlybash -p hi")
 	return issues

@@ -176,6 +176,9 @@ func stopConversation(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 	}
+	if len(tasks) > 0 {
+		tui.EndSession(ctx, c, selected.ID, "", "other", 70*time.Second, stderr)
+	}
 	if cf.json {
 		if err := emitJSON(stdout, map[string]string{"session_id": selected.ID}); err != nil {
 			return fail(stderr, err)
@@ -282,13 +285,32 @@ func runUpdate(args []string, stdout, stderr io.Writer) int {
 	m := daemonManager()
 	m.Exe = exe
 	if st := m.Status(ctx); st.Lock != nil {
-		rctx, rcancel := context.WithTimeout(context.Background(), time.Minute)
-		defer rcancel()
-		if l, err := m.Restart(rctx, "onlybash update"); err != nil {
-			fmt.Fprintf(stderr, "onlybash: restart the daemon with `onlybash restart`: %v\n", err)
-		} else {
-			fmt.Fprintf(stdout, "✓ daemon restarted on %s\n", l.Version)
-		}
+		switchDaemon(m, st, rel.Tag, stdout, stderr)
 	}
 	return exitOK
+}
+
+// switchDaemon makes the running daemon give way to m.Exe, just installed.
+// As in Claude Code, an update stops nothing: a daemon that works switches
+// once its turns and background shells end (PRD-052).
+func switchDaemon(m daemon.Manager, st daemon.Status, to string, stdout, stderr io.Writer) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if key, err := m.ControlKey(); err == nil && st.Running {
+		c := client.New(st.Lock.URL, client.WithToken(key))
+		info, err := c.RuntimeInfo(ctx)
+		if err == nil && info.RunningTasks+info.BackgroundShells > 0 {
+			if info.BackgroundShells == 0 { // else a later start switches; see upgradeDaemon
+				_ = c.Handover(ctx)
+			}
+			fmt.Fprintf(stdout, "The daemon stays on %s while %d %s and %d %s run, and switches to %s afterwards. `onlybash restart` switches now and stops them.\n",
+				st.Lock.Version, info.RunningTasks, plural(info.RunningTasks, "task", "tasks"), info.BackgroundShells, plural(info.BackgroundShells, "background shell", "background shells"), to)
+			return
+		}
+	}
+	if l, err := m.Restart(ctx, "onlybash update"); err != nil {
+		fmt.Fprintf(stderr, "onlybash: restart the daemon with `onlybash restart`: %v\n", err)
+	} else {
+		fmt.Fprintf(stdout, "✓ daemon restarted on %s\n", l.Version)
+	}
 }

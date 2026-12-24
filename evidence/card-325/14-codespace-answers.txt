@@ -1,0 +1,42 @@
+  - `nproc`: `4`
+  - Secret word: `PELICAN-42`
+  This is a status update; no reply is needed. Only if you want more from it: send_message
+  to="box:ses_my0bu73fa60b37ab9b6c672f" continues it, session_status follows or stops it.
+
+● Session "scout" finished: completed
+  ⎿  - Hostname: `instabox-silver-glacier-7229`
+Thought for 1s
+
+● task completed
+
+✻ Pondered for 1s · 6.0k tokens
+
+❯ Start "octo" on codespace again, same job and same conditions. Then end your turn.
+
+● Session(octo · @codespace)
+  ⎿  Started "octo" (codespace:ses_my0bvkhi46017d2eac87c205) on codespace · onlybash attach codespace:octo
+Thought for 10s, used 1 tool
+
+● Started **octo** on codespace with the same job.
+
+✻ Noodled for 10s · 13.2k tokens
+
+❯ Session "octo" (codespace:ses_my0bvkhi46017d2eac87c205) finished its turn: completed.
+  - **hostname:** `codespaces-19e800`
+  - **nproc:** `2`
+  - **secret word:** `PELICAN-42`
+  This is a status update; no reply is needed. Only if you want more from it: send_message
+  to="codespace:ses_my0bvkhi46017d2eac87c205" continues it, session_status follows or stops it.
+
+● Session "octo" finished: completed
+  ⎿  - **hostname:** `codespaces-19e800`
+Thought for 1s
+
+● task completed
+
+✻ Brewed for 1s · 6.3k tokens
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────── boss ─
+❯ Try "how does <filepath> work?"
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -276,7 +277,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	return disk.Overwrite(path, append(data, '\n'), 0o644)
 }
 
 // Approval is the project-server consent policy from settings, named as in

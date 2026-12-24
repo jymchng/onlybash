@@ -59,7 +59,7 @@ func (f *searchState) counter() string {
 
 // searchLines returns the lines the body area draws: the viewed agent's
 // transcript, or the main conversation.
-func (m model) searchLines() []string { return m.displayLines() }
+func (m *model) searchLines() []string { return m.displayLines() }
 
 // openSearch opens the search prompt, keeping the composer's draft. A query
 // fills it (the /search command); otherwise the last query is kept, so
@@ -165,7 +165,7 @@ func (m *model) recomputeSearchLines(lines []string) {
 }
 
 // viewportHeight is the transcript's visible height, as bodyView gets it.
-func (m model) viewportHeight() int {
+func (m *model) viewportHeight() int {
 	avail := m.height - 8
 	if m.metrics != nil && m.metrics.avail > 0 {
 		avail = m.metrics.avail
@@ -294,7 +294,7 @@ func (m *model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 
 // renderSearchPrompt draws the search line in the composer's place:
 // "⌕ query" with the match counter on the right.
-func (m model) renderSearchPrompt(width int) string {
+func (m *model) renderSearchPrompt(width int) string {
 	f := m.find
 	st := m.styles
 	glyph := "⌕ "
@@ -318,7 +318,7 @@ func (m model) renderSearchPrompt(width int) string {
 // highlightSearch styles the visible window's matching lines: the current
 // match with the accent background, the others subtly. Only the window is
 // copied; the cached line list is never touched.
-func (m model) highlightSearch(shown []string, start int) []string {
+func (m *model) highlightSearch(shown []string, start int) []string {
 	f := m.find
 	if f == nil || len(f.matches) == 0 || m.plain {
 		return shown

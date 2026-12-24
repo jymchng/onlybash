@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/jymchng/onlybash/internal/config"
 )
 
 // ModelCatalog is the GET /v1/models response: every provider the server can
@@ -33,12 +35,27 @@ type ProviderModels struct {
 	// provider's "models" list).
 	Source string `json:"source,omitempty"`
 	Error  string `json:"error,omitempty"`
+	// NoVision are the models known to take no images: the provider's list
+	// says so, or one refused an image since the daemon started.
+	NoVision []string `json:"no_vision,omitempty"`
 }
 
 // SetDefaultModel installs the resolver for agents created without a model.
 // Its error says why there is none, for the person.
 func (s *Server) SetDefaultModel(fn func(ctx context.Context, provider string) (string, error)) {
 	s.defaultModel = fn
+}
+
+// SetProviderSettings installs the source of the providers as the settings
+// files define them now; without it they are the ones of Deps.Config.
+func (s *Server) SetProviderSettings(fn func() *config.Config) { s.providerSettings = fn }
+
+// providers is the configuration to look providers up in, or nil.
+func (s *Server) providers() *config.Config {
+	if s.providerSettings != nil {
+		return s.providerSettings()
+	}
+	return s.deps.Config
 }
 
 // SetModelCatalog installs the catalog source for GET /v1/models.

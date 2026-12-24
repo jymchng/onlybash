@@ -1,0 +1,30 @@
+› Session ses_my06anf7bf5328bc599095db
+
+❯ say hello
+
+Thought for 0s
+
+● Hello. This request carried reasoning_effort: high
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────── say hello ─
+❯ Message @onlybash-cli…
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

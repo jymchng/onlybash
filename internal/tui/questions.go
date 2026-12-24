@@ -49,6 +49,7 @@ type questionSheet struct {
 	cursor    []int
 	picked    []map[int]bool // chosen option indices; other row = len(options)
 	other     []string       // free text per question
+	vim       *vimOther      // vim mode on the free-text row, nil elsewhere
 	reviewSel int
 	deadline  time.Time // the answer is due by then; zero: no limit
 	waited    bool      // something else had the keys when it came
@@ -167,6 +168,9 @@ func (m *model) handleQuestionKey(msg tea.KeyMsg) tea.Cmd {
 		// Keep the footer's permission cycle reachable while a goal-max
 		// phase waits on a question.
 		return m.cyclePermission()
+	}
+	if m.vimOtherKey(msg) {
+		return nil
 	}
 	if key == "esc" || key == "ctrl+c" {
 		if q := s.questions[0]; s.single() && q.Kind == core.QuestionPermission && len(q.Options) > 0 {
@@ -318,7 +322,7 @@ func questionNumber(msg tea.KeyMsg) (int, bool) {
 func (m *model) submitAnswers() tea.Cmd {
 	s := m.question
 	m.question = nil
-	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), m.contentWidth()))
+	m.history = append(m.history, renderAnswered(m.styles, s.questions, s.answers(), flowWidth))
 	m.markAnswered(s)
 	if s.questions[0].Action == actionAutoBlock {
 		m.turnBlocked = false // they have just decided: do not offer it again
@@ -338,7 +342,7 @@ func (m *model) submitAnswers() tea.Cmd {
 func (m *model) declineQuestions() tea.Cmd {
 	s := m.question
 	m.question = nil
-	m.history = append(m.history, renderDeclined(m.styles, s.questions, m.contentWidth()))
+	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))
 	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
 	if s.agent != "" {
@@ -358,6 +362,7 @@ func (m *model) declineQuestions() tea.Cmd {
 	if m.running {
 		m.closeStream()
 		m.running = false
+		m.notify.turnEnd = turnStopped
 	}
 	if c == nil {
 		return nil
@@ -380,7 +385,7 @@ func shownText(s string) string {
 }
 
 // renderQuestionSheet draws the dialog in the prompt box's place.
-func (m model) renderQuestionSheet(width int) string {
+func (m *model) renderQuestionSheet(width int) string {
 	s, st := m.question, m.styles
 	waits := m.questionWaits()
 	var b strings.Builder
@@ -496,13 +501,23 @@ func (m model) renderQuestionSheet(width int) string {
 			head = strings.Repeat(" ", lipgloss.Width(head))
 		}
 		if o.Description != "" {
-			b.WriteString(descIndent + st.dim.Render(truncate(shownText(o.Description), max(10, width-len(descIndent)-2))) + "\n")
+			desc := shownText(o.Description)
+			lines := []string{truncate(desc, max(10, width-len(descIndent)-2))}
+			if q.Kind == core.QuestionPermission { // the rule it saves: all of it
+				lines = wrapText(desc, max(10, width-len(descIndent)-2))
+			}
+			for _, l := range lines {
+				b.WriteString(descIndent + st.dim.Render(l) + "\n")
+			}
 		}
 	}
 	otherRow := s.otherRow(s.tab)
 	otherText := s.other[s.tab]
+	esc := "esc to cancel"
 	if otherRow < 0 {
 		// No free-text row (permission prompt).
+	} else if cur == otherRow && s.vim != nil && otherText != "" {
+		otherText, esc = s.vimOtherText()
 	} else if otherText == "" {
 		otherText = "Type something else"
 		if cur == otherRow {
@@ -537,13 +552,13 @@ func (m model) renderQuestionSheet(width int) string {
 	default:
 		hint += "enter to select · "
 	}
-	b.WriteString("\n" + m.questionHint(hint+"esc to cancel"))
+	b.WriteString("\n" + m.questionHint(hint+esc))
 	return b.String()
 }
 
 // questionHint is the sheet's last line: its keys, or how to get to them
 // while the person is writing something else.
-func (m model) questionHint(keys string) string {
+func (m *model) questionHint(keys string) string {
 	switch {
 	case !m.questionWaits():
 		return "  " + m.styles.dim.Render(keys) + "\n"
@@ -674,7 +689,7 @@ func (m *model) openAgentQuestion() {
 }
 
 // askingAgent names the subagent whose task asks, or "" for main.
-func (m model) askingAgent(taskID string) string {
+func (m *model) askingAgent(taskID string) string {
 	if taskID == "" || taskID == m.taskID {
 		return ""
 	}
@@ -699,4 +714,15 @@ func (m *model) markAnswered(s *questionSheet) {
 		m.answeredApprovals = map[string]bool{}
 	}
 	m.answeredApprovals[s.approvalID] = true
+}
+
+// renderRuleSaved says that a rule was saved from the permission prompt, or
+// why not (PRD-074).
+func renderRuleSaved(st *styles, ev *core.Event) string {
+	rule, _ := ev.Data["rule"].(string)
+	file, _ := ev.Data["file"].(string)
+	if why, _ := ev.Data["error"].(string); why != "" {
+		return st.yellow.Render("⚠ "+plainLine(rule)+" was not saved, so you will be asked again: "+plainLine(why)) + "\n"
+	}
+	return st.dim.Render("  Saved "+plainLine(rule)+" in "+plainLine(file)+" · /permissions to remove it") + "\n"
 }

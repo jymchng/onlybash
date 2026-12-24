@@ -1,0 +1,29 @@
+
+[38;5;205m[48;5;236m❯ [39mhello [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: hello
+
+[38;5;205m[48;5;236m❯ [39mrun: sleep 25; echo it finished > result.txt; echo it finished [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 25; echo it finished > result.txt; echo it finished)[39m
+  [38;5;241m⎿ [39m [38;5;241mit finished[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":25011,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"it
+  finished\n","timed_out":false}
+
+[38;5;205m[48;5;236m❯ [39mare you there [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: are you there
+
+[38;5;205m[48;5;236m❯ [39mand now [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: and now
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [91m⏵⏵ bypass permissions on[38;5;241m (shift+tab to cycle) · ← for agents[39m

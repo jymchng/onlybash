@@ -38,6 +38,7 @@ type notificationHub struct {
 	mu      sync.Mutex
 	subs    map[chan *noteBatch]struct{}
 	viewers map[*viewer]struct{} // viewers.go
+	end     chan struct{}        // closed when the server stops
 	// pending gathers what follows shortly after the last delivery. Guarded
 	// by mu, as is gathering, which says that a delivery is planned.
 	pending   *noteBatch
@@ -58,7 +59,16 @@ type noteBatch struct {
 }
 
 func newNotificationHub() *notificationHub {
-	return &notificationHub{subs: map[chan *noteBatch]struct{}{}, viewers: map[*viewer]struct{}{}}
+	return &notificationHub{subs: map[chan *noteBatch]struct{}{}, viewers: map[*viewer]struct{}{}, end: make(chan struct{})}
+}
+
+// EndNotificationStreams ends every notification stream, open or still to
+// come. They have no end of their own, and a stopping server would wait for
+// them. Call it once.
+func (s *Server) EndNotificationStreams() {
+	if s.notes != nil {
+		close(s.notes.end)
+	}
 }
 
 func (h *notificationHub) subscribe() chan *noteBatch {
@@ -197,6 +207,8 @@ func (s *Server) streamNotifications(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-r.Context().Done():
+			return
+		case <-s.notes.end:
 			return
 		case <-ping.C:
 			if v.terminal != "" {

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -34,21 +35,21 @@ func (m *model) queuePlaceholder() {
 // /resume, /branch, /init, skills, prompts) waits in the queue.
 var immediateCommands = map[string]bool{
 	"/help": true, "/model": true, "/status": true, "/config": true,
-	"/usage": true, "/cost": true, "/context": true, "/effort": true,
+	"/usage": true, "/context": true, "/effort": true,
 	"/hooks": true, "/mcp": true, "/memory": true, "/skills": true, "/plugin": true, "/tasks": true,
 	"/doctor": true, "/keybindings": true, "/statusline": true,
-	"/changelog": true, "/release-notes": true,
-	"/theme": true, "/color": true, "/permissions": true,
-	"/allowed-tools": true, "/diff": true, "/copy": true, "/btw": true,
+	"/changelog": true,
+	"/theme":     true, "/color": true, "/permissions": true,
+	"/diff": true, "/copy": true, "/btw": true,
 	"/autocompact": true, "/rename": true, "/export": true,
 	"/quit": true, "/exit": true,
 	// /search only moves the viewport's search, never the conversation.
 	"/search": true,
 	// /background frees the terminal and leaves the turn running.
-	"/background": true, "/bg": true,
+	"/background": true,
 }
 
-func immediateCommand(name string) bool { return immediateCommands[name] }
+func immediateCommand(name string) bool { return immediateCommands[fullCommandName(name)] }
 
 // sendQueuedNow is Claude Code's "send now" chord (ctrl+x ctrl+s): it
 // delivers the queued prompts to the running turn at its next tool boundary,
@@ -121,12 +122,20 @@ func (m *model) steerIfPending() tea.Cmd {
 func (m *model) takeSteerable() []postedMsg {
 	var posts []postedMsg
 	keep := make([]string, 0, len(m.queued))
-	for _, text := range m.queued {
-		if strings.HasPrefix(text, "!") {
+	for i, text := range m.queued {
+		if m.isClear(text) {
+			keep = append(keep, m.queued[i:]...) // the rest is for the new conversation
+			break
+		}
+		if strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 			keep = append(keep, text)
 			continue
 		}
 		if _, _, ok := m.slashLine(text); ok {
+			keep = append(keep, text)
+			continue
+		}
+		if m.unknownCommand(text) {
 			keep = append(keep, text)
 			continue
 		}
@@ -143,7 +152,7 @@ func (m *model) takeSteerable() []postedMsg {
 	return posts
 }
 
-func (m model) canDrainQueue() bool {
+func (m *model) canDrainQueue() bool {
 	return len(m.queued) > 0 && !m.running && !m.compacting && !m.shellRunning && m.question == nil && m.overlay == nil && m.picker == nil && m.memoryPanel == nil && m.skillsPanel == nil && m.pluginPanel == nil && m.info == nil && m.mcpPanel == nil && m.hooksPanel == nil && m.autocompact == nil && m.bg == nil && m.rewindPanel == nil && m.resumePanel == nil
 }
 
@@ -160,6 +169,13 @@ func (m *model) dispatchQueued() tea.Cmd {
 		}
 		return tea.Sequence(cmd, func() tea.Msg { return advanceQueue{} })
 	}
+	if m.unknownCommand(text) {
+		cmd := m.lookUpCommand(text)
+		if !m.canDrainQueue() {
+			return cmd
+		}
+		return tea.Sequence(cmd, func() tea.Msg { return advanceQueue{} })
+	}
 	if strings.HasPrefix(text, "!") && len(text) > 1 {
 		return m.startShell(strings.TrimSpace(text[1:]))
 	}
@@ -168,7 +184,7 @@ func (m *model) dispatchQueued() tea.Cmd {
 		m.goal.paused = false
 	}
 	m.startTurn()
-	return m.submit(text)
+	return m.submitTyped(text)
 }
 
 // postedMsg is a prompt handed to the running turn, awaiting its
@@ -193,13 +209,14 @@ type postResultsMsg struct {
 
 // postToTurn hands the prompt just queued to the running turn, which reads
 // it at its next tool boundary, as Claude Code. Commands, shell lines and
-// prompts while compacting stay in the local queue and go after the turn.
+// prompts while compacting stay in the local queue and go after the turn, and
+// so do prompts with pictures: a message to a running turn is text.
 func (m *model) postToTurn(text string) tea.Cmd {
 	c, sid, taskID := m.opts.Client, m.sessionID, m.taskID
-	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") {
+	if c == nil || sid == "" || taskID == "" || !m.running || m.compacting || strings.HasPrefix(text, "!") || len(m.picturesIn(text)) > 0 {
 		return nil
 	}
-	if _, _, ok := m.slashLine(text); ok {
+	if _, _, ok := m.slashLine(text); ok || slices.ContainsFunc(m.queued, m.isClear) {
 		return nil
 	}
 	n := len(m.queued)
@@ -285,7 +302,7 @@ func (m *model) reclaimPosted() {
 // mergeQueued lists posted prompts and local queued prompts in the order the
 // operator entered them: posted prompts carry the count of local items that
 // preceded them.
-func (m model) mergeQueued() []string {
+func (m *model) mergeQueued() []string {
 	posted := append([]postedMsg(nil), m.posted...)
 	sort.SliceStable(posted, func(i, j int) bool { return posted[i].before < posted[j].before })
 	out := make([]string, 0, len(posted)+len(m.queued))
@@ -306,4 +323,4 @@ func (m model) mergeQueued() []string {
 }
 
 // queuedTexts is what the queue block shows, in entry order.
-func (m model) queuedTexts() []string { return m.mergeQueued() }
+func (m *model) queuedTexts() []string { return m.mergeQueued() }

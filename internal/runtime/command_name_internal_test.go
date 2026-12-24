@@ -37,6 +37,7 @@ func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 		script(t, sys, n)
 	}
 	onPath(t, sys)
+	own := &Config{Workspace: root}
 	for _, cmd := range []string{
 		"./ls", "bin/cat f", "../ls", "$PWD/ls", "~/ls", filepath.Join(root, "ls"), "cat f | ./ls", "true && ./ls",
 		// variables that decide what runs, or that this reader does not know
@@ -56,12 +57,13 @@ func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 		if readOnlyCommand(cmd, root) {
 			t.Errorf("%q counts as read-only", cmd)
 		}
-		if simpleFileCommand(cmd, root) {
+		if changesOwnFiles(own, cmd) {
 			t.Errorf("accept edits runs %q", cmd)
 		}
 	}
-	for _, cmd := range []string{"./touch a", "bin/mkdir a", "PATH=. touch a", "LD_PRELOAD=./x cp a b", "mv () ( ./x )\nmv a b"} {
-		if simpleFileCommand(cmd, root) {
+	for _, cmd := range []string{"./touch a", "bin/mkdir a", "PATH=. touch a", "LD_PRELOAD=./x cp a b", "mv () ( ./x )\nmv a b",
+		"touch a && ./ls", "touch {PATH}>f; ls", "touch a; rg --pre=./x y", "touch a; ls > ../f"} {
+		if changesOwnFiles(own, cmd) {
 			t.Errorf("accept edits runs %q", cmd)
 		}
 	}
@@ -82,7 +84,7 @@ func TestReadOnlyNeedsTheRealProgram(t *testing.T) {
 		if other := script(t, t.TempDir(), "ls"); readOnlyCommand(other, root) {
 			t.Error("another program called ls is not ls")
 		}
-		if !simpleFileCommand(filepath.Join(sys, "touch")+" a", root) {
+		if !changesOwnFiles(own, filepath.Join(sys, "touch")+" a") {
 			t.Error("the system's touch by its path")
 		}
 	}

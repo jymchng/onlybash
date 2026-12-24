@@ -1,0 +1,34 @@
+$ onlybash remote test box; echo '[done]'
+✓ box: ready
+  version dev · machine other-host · api 1 · sessions, spawn, events.stream, messages, notices, bund
+les, session_wake
+  token: token
+  provider: gw, ready
+[done]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -76,12 +76,14 @@ type rawSnapshot struct {
 
 // interruptedError is the error of a task that was running when the daemon
 // stopped.
-const interruptedError = "the daemon stopped while this task ran (restart, update or idle exit); its conversation is kept: resume it to continue"
+const interruptedError = "The OnlyBash daemon stopped while this turn ran (restart, update or idle exit)."
 
 // OpenMemoryFile returns a Memory store saved to path, restored from it when
 // the file exists. Tasks that were still running are marked failed (they
 // cannot continue in a new process) and their sessions stopped, so they can
-// be resumed. A damaged file is moved aside and an empty store returned.
+// be resumed. A file that is damaged (ErrDamaged), that cannot be read, or that
+// a newer version wrote, is left alone and no store returned: an empty one
+// would be saved over it.
 func OpenMemoryFile(path string) (*Memory, error) {
 	m, err := openMemoryFile(path)
 	if m != nil {
@@ -94,24 +96,54 @@ func openMemoryFile(path string) (*Memory, error) {
 	m := NewMemory()
 	m.path = path
 	m.saved = m.fingerprintLocked() // nothing to save until something changes
-	data, err := os.ReadFile(path)
+	snap, err := readSnapshot(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return m, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var snap memorySnapshot
-	if err := json.Unmarshal(data, &snap); err != nil || snap.Version != snapshotVersion {
-		aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
-		_ = os.Rename(path, aside)
-		if err == nil {
-			err = fmt.Errorf("version %d", snap.Version)
-		}
-		return m, fmt.Errorf("session state %s unreadable (%v); moved to %s, starting empty", path, err, aside)
-	}
-	m.restore(&snap)
+	m.restore(snap)
 	return m, nil
+}
+
+// ErrDamaged is a state file that holds no conversations this or a newer
+// version can read.
+var ErrDamaged = errors.New("damaged")
+
+func readSnapshot(path string) (*memorySnapshot, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var snap memorySnapshot
+	err = json.Unmarshal(data, &snap)
+	if snap.Version > snapshotVersion { // also when its records do not decode
+		return nil, fmt.Errorf("%s was written by a newer onlybash (format %d, this one reads %d); nothing was changed: install that version again, or a newer one", path, snap.Version, snapshotVersion)
+	}
+	if err != nil || snap.Version != snapshotVersion {
+		if err == nil {
+			err = fmt.Errorf("format %d", snap.Version)
+		}
+		return nil, fmt.Errorf("the list of conversations, %s, is %w (%v); nothing was changed. To go on without it run `onlybash daemon new-state`: it keeps this file under another name and starts with an empty list", path, ErrDamaged, err)
+	}
+	return &snap, nil
+}
+
+// SetDamagedAside renames a damaged state file, so that the next daemon starts
+// with an empty one, and returns its new name. Any other file stays.
+func SetDamagedAside(path string) (string, error) {
+	_, err := readSnapshot(path)
+	switch {
+	case err == nil:
+		return "", fmt.Errorf("%s is not damaged; nothing was changed", path)
+	case errors.Is(err, fs.ErrNotExist):
+		return "", fmt.Errorf("there is no %s; nothing was changed", path)
+	case !errors.Is(err, ErrDamaged):
+		return "", err
+	}
+	aside := path + ".bad-" + time.Now().UTC().Format("20060102T150405")
+	return aside, os.Rename(path, aside)
 }
 
 // OpenMemoryFileWithSessionLogs is OpenMemoryFile with events kept in
@@ -122,14 +154,20 @@ func openMemoryFile(path string) (*Memory, error) {
 func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*Memory, error) {
 	m, openErr := openMemoryFile(path)
 	if m == nil {
-		m = NewMemory()
-		m.path = path
+		return nil, openErr
 	}
 	m.logs = NewSessionLogs(sessionsRoot, deltaBytes)
 	if err := m.hydrateSessionLogs(); err != nil {
+		if len(m.events) > 0 {
+			m.logs = nil // not moved: they stay in the state file until the next start
+		}
 		return m, err
 	}
-	return m, errors.Join(openErr, m.openSpending())
+	err := m.openSpending() // may add up the events of finished runs
+	m.mu.Lock()
+	m.unloadFinishedLocked()
+	m.mu.Unlock()
+	return m, errors.Join(openErr, err)
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs
@@ -157,6 +195,7 @@ func (m *Memory) hydrateSessionLogs() error {
 		migrate[sid] = append(migrate[sid], e)
 	}
 	if len(migrate) > 0 {
+		m.migrating = true // until Flush has written them all
 		for sid, evs := range migrate {
 			if err := m.logs.AppendAll(sid, evs); err != nil {
 				return err
@@ -217,7 +256,8 @@ func (m *Memory) restore(snap *memorySnapshot) {
 		if !t.State.Terminal() {
 			if next, err := t.State.TransitionTo(core.TaskFailed); err == nil {
 				t.State = next
-				t.Error = interruptedError
+				t.Error = core.InterruptedText(interruptedError, "")
+				m.interrupted = append(m.interrupted, t.ID)
 				t.FinishedAt = &now
 				t.Version++
 			}
@@ -256,6 +296,39 @@ func (m *Memory) restore(snap *memorySnapshot) {
 	m.saved = m.fingerprintLocked()
 }
 
+// FinishInterrupted ends the event stream of every task that the restore found
+// running, so a client that follows one learns that it is over. why (and its log)
+// replaces the reason, when the last daemon is known to have died. Call it once, before
+// the store is used.
+func (m *Memory) FinishInterrupted(why, log string) {
+	m.mu.Lock()
+	ids := m.interrupted
+	m.interrupted = nil
+	var events []*core.Event
+	for _, id := range ids {
+		t := m.tasks[id]
+		if t == nil {
+			continue
+		}
+		if why != "" {
+			t.Error = core.InterruptedText(why, log)
+			t.Version++
+		}
+		events = append(events, &core.Event{
+			// The crash may have lost the last events that a client has seen;
+			// one that resumes after them must still get this one.
+			Seq: m.eventSeq[t.ID] + 10_000,
+			ID:  core.NewID(core.PrefixEvent), TaskID: t.ID, SessionID: t.SessionID,
+			Type: "task.failed", At: core.Now(),
+			Data: map[string]any{"error": t.Error, core.EventInterrupted: true},
+		})
+	}
+	m.mu.Unlock()
+	for _, ev := range events {
+		_ = m.AppendEvent(context.Background(), ev)
+	}
+}
+
 // fingerprintLocked changes whenever a record is added or updated (every
 // update bumps a Version or appends an event). Hold mu.
 func (m *Memory) fingerprintLocked() string {
@@ -287,6 +360,18 @@ func (m *Memory) Save() error {
 	}
 	m.save.Lock()
 	defer m.save.Unlock()
+	var logErr error
+	if m.logs != nil {
+		if logErr = m.logs.Flush(); logErr != nil && m.migrating {
+			return logErr // the state file still has the only copy of the events
+		}
+		m.migrating = false
+	}
+	return errors.Join(m.saveState(), logErr)
+}
+
+// saveState writes the state file if it changed. Hold save.
+func (m *Memory) saveState() error {
 	m.mu.RLock()
 	print := m.fingerprintLocked()
 	if print == m.saved {
@@ -483,30 +568,22 @@ func (m *Memory) Save() error {
 	}
 	m.mu.Lock()
 	m.saved = print
-	if m.logs != nil && len(m.pruned) > 0 {
-		kept := m.events[:0]
-		for _, e := range m.events {
-			if !m.pruned[e.ID] {
-				kept = append(kept, e)
-			}
-		}
-		for i := len(kept); i < len(m.events); i++ {
-			m.events[i] = nil
-		}
-		m.events = kept
-		m.pruned = make(map[string]bool)
-		m.saved = m.fingerprintLocked()
-	}
+	m.unloadFinishedLocked()
 	m.mu.Unlock()
 	return nil
 }
 
 // StartAutosave saves the store every interval while it changes, until ctx
-// ends. Errors go to report (nil ignores them).
+// ends. report, unless nil, hears how each save went: nil when nothing is
+// left to save.
 func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, report func(error)) {
 	if m.path == "" {
 		return
 	}
+	wake := make(chan struct{}, 1)
+	m.mu.Lock()
+	m.newTask = wake
+	m.mu.Unlock()
 	go func() {
 		t := time.NewTicker(interval)
 		defer t.Stop()
@@ -515,9 +592,16 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := m.Save(); err != nil && report != nil {
+			case <-wake:
+				// A crash must not lose a prompt that was just sent, nor,
+				// a moment later, the task's first changes.
+				if err := m.Save(); report != nil {
 					report(err)
 				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			if err := m.Save(); report != nil {
+				report(err)
 			}
 		}
 	}()

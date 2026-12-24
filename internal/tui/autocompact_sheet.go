@@ -79,7 +79,7 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 			err = config.SetSetting("autoCompact", "true")
 		}
 		if err != nil {
-			s.status = "Could not save: " + err.Error()
+			s.status = "Not saved. " + m.errText(err, "press enter.")
 			return nil
 		}
 		m.autocompact = nil
@@ -90,7 +90,7 @@ func (m *model) handleAutocompactKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 // modelLabel names the session's model for the sheet's messages.
-func (m model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, "this model") }
+func (m *model) modelLabel() string { return firstNonEmptyStr(m.opts.Model, "this model") }
 
 // autocompactSummary describes a setting: "400k tokens (default)",
 // "300k tokens", or "off".
@@ -127,7 +127,7 @@ func stopLabel(v int) string {
 }
 
 // renderAutocompactSheet draws the slider in place of the prompt box.
-func (m model) renderAutocompactSheet(width int) string {
+func (m *model) renderAutocompactSheet(width int) string {
 	st := m.styles
 	if width <= 0 {
 		width = 80
@@ -172,29 +172,34 @@ func (m model) renderAutocompactSheet(width int) string {
 	}
 	b.WriteString("  Window: " + pick.Render(value) + "\n")
 
-	// The track: ▲ under the second cell of the selected label.
-	labels := make([]string, len(autocompactStops))
-	plainLen := 0
-	markAt := 0
-	for i, v := range autocompactStops {
-		if i == s.sel {
-			markAt = plainLen + 1
+	// The track: ▲ under the second cell of the selected label. In a narrow
+	// window it goes on in a second row.
+	for i := 0; i < len(autocompactStops); {
+		var labels []string
+		cells, markAt := 0, -1
+		for ; i < len(autocompactStops); i++ {
+			l := stopLabel(autocompactStops[i])
+			if len(labels) > 0 && 2+cells+len(l) > width {
+				break
+			}
+			if i == s.sel {
+				markAt = cells + 1
+				labels = append(labels, pick.Render(l))
+			} else {
+				labels = append(labels, st.dim.Render(l))
+			}
+			cells += len(l) + 2
 		}
-		l := stopLabel(v)
-		plainLen += len(l) + 2
-		if i == s.sel {
-			labels[i] = pick.Render(l)
-		} else {
-			labels[i] = st.dim.Render(l)
+		track := st.dim.Render(strings.Repeat("─", max(0, cells-3)))
+		if markAt >= 0 {
+			track = st.dim.Render(strings.Repeat("─", markAt)) + st.bold.Render("▲") +
+				st.dim.Render(strings.Repeat("─", max(0, cells-3-markAt-1)))
 		}
+		b.WriteString("  " + track + "\n  " + strings.Join(labels, "  ") + "\n")
 	}
-	trackLen := plainLen - 3
-	b.WriteString("  " + st.dim.Render(strings.Repeat("─", markAt)) + st.bold.Render("▲") +
-		st.dim.Render(strings.Repeat("─", max(0, trackLen-markAt-1))) + "\n")
-	b.WriteString("  " + strings.Join(labels, "  ") + "\n")
 	b.WriteString("\n")
 	if s.status != "" {
-		b.WriteString("  " + st.red.Render(s.status) + "\n")
+		b.WriteString(errorRows(st, s.status, width))
 	}
 	b.WriteString("  " + st.dim.Render("←/→ to adjust · enter to apply · esc to cancel") + "\n")
 	return b.String()

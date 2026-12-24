@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +42,8 @@ type ModelInfo struct {
 	Pricing *Pricing `json:"pricing,omitempty"`
 	// ContextLength is the context window in tokens, 0 when unknown.
 	ContextLength int `json:"context_length,omitempty"`
+	// NoVision is true when the provider says that the model takes no images.
+	NoVision bool `json:"no_vision,omitempty"`
 }
 
 // ListModels asks the provider for its model ids (GET {base}/models, which
@@ -103,7 +106,9 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 			ContextLength int    `json:"context_length"`
 			ContextWindow int    `json:"context_window"`
 			// OpenRouter-style prices: USD per token, as strings.
-			Pricing map[string]any `json:"pricing"`
+			Pricing      map[string]any  `json:"pricing"`
+			Architecture json.RawMessage `json:"architecture"`
+			Capabilities json.RawMessage `json:"capabilities"`
 		} `json:"data"`
 		Models []struct { // Gemini native shape, for completeness
 			Name            string `json:"name"`
@@ -126,7 +131,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 		}
 	}
 	for _, d := range body.Data {
-		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow), Pricing: perTokenPricing(d.Pricing)})
+		add(ModelInfo{ID: d.ID, ContextLength: max(d.ContextLength, d.ContextWindow), Pricing: perTokenPricing(d.Pricing), NoVision: noImageInput(d.Architecture, d.Capabilities)})
 	}
 	for _, m := range body.Models {
 		add(ModelInfo{ID: strings.TrimPrefix(m.Name, "models/"), ContextLength: m.InputTokenLimit})
@@ -172,4 +177,27 @@ func errNoModel(provider string) error {
 		provider = "provider"
 	}
 	return fmt.Errorf("%s: no model chosen: set \"model\" in settings (or providers.%s.model), pick one with /model, or enable discoverModels so the provider's /models list supplies one", provider, provider)
+}
+
+// noImageInput reads whether a model takes no images from its entry in a
+// model list: OpenRouter's architecture.input_modalities, Mistral's
+// capabilities.vision or Anthropic's capabilities.image_input.supported. A
+// list that has none of them says nothing.
+func noImageInput(architecture, capabilities json.RawMessage) bool {
+	var a struct {
+		Input []string `json:"input_modalities"`
+	}
+	if json.Unmarshal(architecture, &a) == nil && len(a.Input) > 0 {
+		return !slices.Contains(a.Input, "image")
+	}
+	var c struct {
+		Vision     *bool `json:"vision"`
+		ImageInput *struct {
+			Supported bool `json:"supported"`
+		} `json:"image_input"`
+	}
+	if json.Unmarshal(capabilities, &c) != nil {
+		return false // another server's meaning of the word
+	}
+	return c.Vision != nil && !*c.Vision || c.ImageInput != nil && !c.ImageInput.Supported
 }

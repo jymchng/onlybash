@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -16,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -153,7 +156,8 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 type runState struct {
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
-	startedAt   time.Time // when the run began, for the completion's elapsed_ms
+	startedAt   time.Time            // when the run began
+	watch       func() time.Duration // since then, for the completion's elapsed_ms
 	clock       func() time.Time
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
@@ -203,7 +207,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	e.runSerial.Lock()
 	defer e.runSerial.Unlock()
 	now := func() time.Time { return e.now(&cfg) }
-	startedAt := now()
+	startedAt, watch := now(), e.stopwatch(&cfg)
 
 	// A pause requested before Run begins holds the first turn until Resume,
 	// and a Cancel requested before the run starts is honoured by the loop
@@ -243,6 +247,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	st := &runState{
 		startedAt: startedAt,
+		watch:     watch,
 		clock:     now,
 		cfg:       &cfg,
 		exec:      exec,
@@ -272,18 +277,38 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 
 	hookAdd := ""
 	if cfg.Hooks != nil && !isSubagent(&cfg) {
-		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		start := e.sessionStart(runCtx, &cfg, st)
 		if berr := e.interruption(runCtx, st); berr != nil {
 			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		add, blocked := e.promptHook(runCtx, &cfg, st, cfg.Prompt)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 		}
 		if blocked != "" {
 			err := fmt.Errorf("%w: %s", errPromptBlocked, blocked)
 			e.failRun(st, err, "failed")
+			return &Result{Elapsed: watch()}, err
+		}
+		hookAdd = start + add
+	}
+	var prompt string
+	if name, args, ok := invokedReview(&cfg); ok {
+		text, said, err := e.reviewPrompt(runCtx, &cfg, ws.Workspace, name, args)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: now().Sub(startedAt), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
 			return &Result{Elapsed: now().Sub(startedAt)}, err
 		}
-		hookAdd = add
+		if said != "" {
+			return e.answerAlone(st, said)
+		}
+		prompt = text + hookAdd
+	} else {
+		prompt = userPrompt(&cfg) + hookAdd
 	}
-	prompt := userPrompt(&cfg) + hookAdd
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
@@ -293,6 +318,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		// no "present your plan" reminder.
 		prompt = planReminder + "\n\n" + prompt
 	}
+	prompt += unknownCommandNote(&cfg)
 	if cfg.Shells != nil && cfg.Session != nil {
 		// Background shells that ended since the last turn, as Claude Code
 		// tells the model.
@@ -304,7 +330,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
@@ -330,7 +356,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		result.Turns = st.meter.Turns()
 		result.Usage = st.meter.Usage()
 		result.Cost = st.meter.Cost()
-		result.Elapsed = now().Sub(startedAt)
+		result.Elapsed = watch()
 		result.Cancelled = errors.Is(err, ErrCancelled)
 		return result, err
 	}
@@ -467,6 +493,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
+		}
+		if r := resp.EffortRefused; r != nil {
+			// Once for a provider's model while this process runs.
+			if _, told := effortTold.LoadOrStore(r.Provider+"\x00"+r.Model, true); !told {
+				e.emit(&cfg, "model.effort_off", map[string]any{"turn": st.turn, "provider": r.Provider, "model": r.Model, "effort": r.Effort})
+			}
 		}
 
 		if err := e.charge(&cfg, st, req.Model, sentAt, resp.Usage); err != nil {
@@ -756,7 +788,7 @@ func (e *EngineImpl) openRun(cfg *Config, exec core.ExecutionConfig, now time.Ti
 		transcriptPath = ws.TranscriptPath()
 		cfg.TranscriptPath = transcriptPath
 	}
-	tr, err := loadOrCreateTranscript(transcriptPath)
+	tr, err := cfg.Unsaved.Open(transcriptPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("runtime: load transcript: %w", err)
 	}
@@ -978,6 +1010,24 @@ func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
 	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn})
+}
+
+// answerAlone completes a run with an answer that needed no model.
+func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
+	cfg, taskID := st.cfg, ""
+	if cfg.Task != nil {
+		taskID = cfg.Task.ID
+	}
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt, Timestamp: st.clock(), TaskID: taskID})
+	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: st.clock()})
+	if err := st.tr.Save(); err != nil {
+		return nil, fmt.Errorf("runtime: save transcript: %w", err)
+	}
+	e.emitDeltas(cfg, text, 0)
+	_ = e.checkpoint(context.WithoutCancel(st.callerCtx), st, "completed")
+	e.transitionTask(cfg, core.TaskCompleted, text, "")
+	e.emit(cfg, "task.completed", completionPayload(st, text))
+	return &Result{Output: text, Elapsed: st.clock().Sub(st.startedAt)}, nil
 }
 
 // budgetBreach reports an exhausted budget before a turn starts.
@@ -1260,9 +1310,9 @@ func completionPayload(st *runState, output string) map[string]any {
 		"output_tokens": st.meter.Usage().OutputTokens,
 		"cost_usd":      st.meter.Cost(),
 	}
-	if !st.startedAt.IsZero() && st.clock != nil {
+	if st.watch != nil {
 		// Clients time the turn from this, not from when they saw it.
-		data["elapsed_ms"] = st.clock().Sub(st.startedAt).Milliseconds()
+		data["elapsed_ms"] = st.watch().Milliseconds()
 	}
 	if st.endedByTool != "" {
 		data["ended_by_tool"] = st.endedByTool
@@ -1519,14 +1569,14 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		startData["via"] = via
 	}
 	e.emit(cfg, "tool.start", startData)
-	toolStart := e.now(cfg)
+	watch := e.stopwatch(cfg)
 	var out toolResult
 	if refused != nil {
 		out = *refused
 	} else {
-		out = st.tools.dispatch(ctx, call, st.reply.cutOff)
+		out = safeDispatch(ctx, cfg, st, call)
 	}
-	took := e.now(cfg).Sub(toolStart).Milliseconds()
+	took := watch().Milliseconds()
 	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
@@ -1563,6 +1613,19 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	e.emit(cfg, "tool.end", endData)
 	notes = append(notes, e.postToolUse(ctx, cfg, st, call, out, took)...)
 	return out, withHookNotes(payload, notes)
+}
+
+// safeDispatch runs a tool. One that panics fails like any other tool, and
+// the run and the daemon go on.
+func safeDispatch(ctx context.Context, cfg *Config, st *runState, call model.ToolCall) (out toolResult) {
+	defer func() {
+		if v := recover(); v != nil {
+			path := cfg.Crashes.Panic("the tool "+call.Name, v, debug.Stack())
+			slog.Error("a tool panicked", "tool", call.Name, "reason", crash.Reason(v), "log", path)
+			out = errorResult("%s", crash.Sentence("this tool call", path))
+		}
+	}()
+	return st.tools.dispatch(ctx, call, st.reply.cutOff)
 }
 
 // pendingCall is a tool call running alongside others.
@@ -1605,8 +1668,14 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	return out
 }
 
+// effortTold are the providers' models a person was told take no effort.
+var effortTold sync.Map
+
 // taskEffort is the task's reasoning effort (metadata effort, --effort).
 func taskEffort(cfg *Config) string {
+	if cfg.effort != "" {
+		return cfg.effort
+	}
 	if cfg.Task == nil {
 		return ""
 	}

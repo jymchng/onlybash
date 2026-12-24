@@ -1,0 +1,30 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-280/run/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort max [49m
+[38;5;241m  ⎿  Set effort level to max for this session only (max is never saved): the hardest problems, when[39m
+     [38;5;241mcost matters least. In force now: max (chosen in this session), which runs as high on this[39m
+     [38;5;241mmodel.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort low --session [49m
+[38;5;241m  ⎿  Set effort level to low for this session only: quick answers and simple edits; fewest tokens.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort auto [49m
+[38;5;241m  ⎿  Cleared the effort level of this session and the one saved for standin-1. Effort level: auto[39m
+     [38;5;241m(the provider's default).[39m
+
+
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

@@ -50,7 +50,7 @@ var toolGroupMarkerRE = lazyregexp.New("\x00tools:([^\x00]*)\x00")
 // startToolRow adds a call's header to the transcript, folding it into the
 // run of calls just before it.
 func (m *model) startToolRow(callID, name, command, preview string) {
-	act := &toolGroupAct{name: name, command: command, preview: preview, head: RenderTool(m.opts, name, preview)}
+	act := &toolGroupAct{name: name, command: command, preview: preview, head: clipLine(RenderTool(m.opts, name, preview))}
 	if m.toolActsByCall == nil {
 		m.toolActsByCall = map[string]*toolGroupAct{}
 	}
@@ -108,7 +108,7 @@ func (m *model) endToolRow(callID, block string, failed bool) {
 }
 
 // expandToolGroups replaces group markers with their current rendering.
-func (m model) expandToolGroups(body string) string {
+func (m *model) expandToolGroups(body string) string {
 	if !strings.Contains(body, "\x00tools:") {
 		return body
 	}
@@ -120,7 +120,7 @@ func (m model) expandToolGroups(body string) string {
 	})
 }
 
-func (m model) renderToolGroup(g *toolGroup) string {
+func (m *model) renderToolGroup(g *toolGroup) string {
 	if m.expandTools {
 		var b strings.Builder
 		for _, a := range g.acts {
@@ -135,7 +135,6 @@ func (m model) renderToolGroup(g *toolGroup) string {
 		acts = append(acts, toolAct{Name: a.name, Command: a.command, Failed: a.failed})
 	}
 	summary := capitalize(TurnSummary(acts))
-	w := m.contentWidth()
 	head := st.accent.Render("● ") + summary + st.dim.Render(" (ctrl+o to expand)") + "\n"
 	if st.plain {
 		head = "● " + summary + " (ctrl+o to expand)\n"
@@ -145,7 +144,7 @@ func (m model) renderToolGroup(g *toolGroup) string {
 	if last.preview != "" {
 		call += "(" + previewOneLine(last.preview) + ")"
 	}
-	return head + "  " + st.dim.Render("⎿  "+truncate(call, max(10, w-6))) + "\n"
+	return head + clipLine("  "+st.dim.Render("⎿  "+truncate(call, previewCells))) + "\n"
 }
 
 // capitalize upper-cases the first letter ("ran 3 …" → "Ran 3 …").

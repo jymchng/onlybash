@@ -10,6 +10,9 @@ OnlyBash keeps everything that belongs to a user in **`~/.onlybash`**
 | `daemon.lock` | The running per-user daemon: pid, version, URL, start time, who started it. |
 | `daemon/control.key` | Bearer token for the daemon (0600). |
 | `daemon.log` | The daemon's log (`onlybash logs`). |
+| `crashes/` | A log for each failure of OnlyBash itself: time, version, reason and stack, without the text of a panic (it could be private). The newest 20 are kept. |
+| `daemon/last-ending.json` | When and how the last daemon ended unexpectedly; `onlybash doctor` shows it. |
+| `daemon/stderr` | What Go prints as a daemon dies. The next start moves the safe part into `crashes/` and empties it. |
 | `sessions/` | Session workspaces (the default `dataDir`). |
 | `snapshots/` | File snapshots, one private git repository per project (mode 0700); see [File snapshots](#file-snapshots). |
 
@@ -128,7 +131,7 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `mcpServers`, `hooks` | Wait for your approval. |
-| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `disabledMcpjsonServers` | Applies. |
+| `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
 
 `settings.local.json` is yours, and applies in full, in a git checkout that
 lists the file as untracked. When git tracks it, is missing or fails, or the
@@ -188,8 +191,7 @@ onlybash trust --revoke             # forget the answer
   not trusted: then nothing is written and you are told what to run.
 * Outside git a file with nothing risky in it is never asked about. Hooks and plugins keep
   their own approval.
-* A running daemon takes environment variables and provider settings over with
-  `onlybash restart`.
+* A running daemon takes environment variables over with `onlybash restart`.
 * The answer covers the settings, not the scripts they name.
 * **An archive can contain a `.git` folder.** It then looks like a checkout of
   yours, and OnlyBash does not ask. Look at `.onlybash` in such a folder first.
@@ -231,8 +233,13 @@ onlybash trust --revoke             # forget the answer
   "autoCompactTokens": 400000,        // context size that triggers it
   "compactMethod": "text",            // text | warm: warm reuses the provider's prompt cache (see Compaction)
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
+  "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
+  "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
+  "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
+  "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
+  "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
@@ -456,12 +463,63 @@ and requests carry no reasoning:
 | Field | Meaning |
 | --- | --- |
 | `replay` | `none` (default); `reasoning_content` (`api` `openai`): every assistant message carries its reasoning; `thinking` (`api` `anthropic`): the reply's content blocks go back unchanged, to the same model only, and without any thinking when the entry was edited. Works with servers that do not sign their thinking, such as llama.cpp. |
-| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). Others are sent as the nearest of `low`, `medium` and `high`. Only for `api` `openai`; Anthropic always gets the level as it is. |
+| `efforts` | Effort levels sent unchanged (`low`, `medium`, `high`, `xhigh`, `max`). `low`, `medium` and `high` always are; any other falls to the nearest level below it. Only for `api` `openai`: for Anthropic the model decides (see "Reasoning effort"). Empty (`[]`), for every `api`: no effort is ever sent. |
 | `off` | Request fields that turn thinking off. With `reasoning_content`, a conversation holding replies without reasoning (from an older version or another provider) is sent with these fields, and without an effort, until those replies leave it (`/compact`, `/clear`). Empty: the request goes without the reasoning and nothing else changes. |
 
 The built-in `deepseek` provider has the block above. Every other provider
 starts with none, `anthropic` included. Settings files merge the block field by
-field; `"efforts": []` and `"off": {}` clear a lower layer's value.
+field; `"off": {}` clears a lower layer's value.
+
+**A gateway that takes no effort level** answers HTTP 400 and names the field
+(`output_config` on `api` `anthropic`, `reasoning_effort` on `api` `openai`).
+OnlyBash then sends the request again once without it, says so once, and sends
+that provider and model none until the daemon starts again. To never send one:
+
+```sh
+onlybash config set providers.my-gateway.reasoning.efforts '[]'
+```
+
+### Reasoning effort
+
+`/effort high` sets how much the model thinks and keeps it for the model in
+use, in your user settings. The level of a turn is the first of:
+
+1. `ONLYBASH_EFFORT_LEVEL` (`auto` or `unset`: no level is sent, whatever the
+   rest says);
+2. the level chosen with `/effort` in this session;
+3. `--effort`;
+4. the settings: the highest file that has a level for the model decides, in
+   the order at the top of this page, with `--settings` right below managed
+   settings. In one file, `modelSettings.MODEL.effortLevel` comes before
+   `effortLevel`;
+5. none: the provider's default.
+
+`/effort` and `/status` say the level and where it comes from.
+
+```json
+{"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
+```
+
+The settings take `low`, `medium`, `high` and `xhigh`. `max` lasts for one
+session: choose it with `/effort max`, `--effort max` or the variable. All
+spellings of one Claude model (with a date, `[1m]` or a provider's prefix) share
+an entry; other models are matched by their full name. As in Claude Code,
+`effortLevel` in your **user** settings is not used for Opus, Sonnet and
+Haiku 5.5, Fable 5.2 and newer: save a level for those with `/effort`.
+
+A level the model does not take falls to the nearest one below: `xhigh` runs as
+`high` on Opus 4.6. Older Claude models that take no level are sent none, and
+neither is a provider that refused one (see above): your level stays saved and
+goes to the other models.
+
+New sessions, `-p`, `--bg` and `onlybash agents` follow this order; they read the
+settings of the folder they start in, once, at the start. What does not:
+
+* **schedules** and sessions an agent starts (`spawn_session`) run at their own
+  `--effort` or `effort`, else at the provider's default;
+* **subagents** run at the `effort` of their [definition](agents.md), else at the
+  provider's default. A message you send to one carries the variable's level,
+  or the one from `/effort` or `--effort`, never a saved one.
 
 The reasoning is stored with its reply in the session's `transcript.json` and
 goes only to the provider that wrote it. It counts as context (`/context`).
@@ -624,7 +682,7 @@ onlybash server --addr …`) behind https, or on loopback reached through
 onlybash remote add box --url https://box.example.com:8443 --allow-spawn --max-sessions 3 \
   --description "build box (x86_64, 32 cores)"
 onlybash remote login box        # the host's API token → ~/.onlybash/auth.json (0600)
-onlybash remote test box         # ✓ box: ready · version · machine · api 1
+onlybash remote test box         # ✓ box: ready · version · machine · api 1, and whether a provider is ready there
 onlybash remote list             # NAME URL STATUS VERSION MACHINE SPAWN RUNNING
 ```
 
@@ -744,14 +802,16 @@ talk to **one daemon per user**, as Claude Code's do:
   binary, told apart by `buildId` in the lock) replaces the daemon: at once
   when no task or background shell runs in it (`↻ daemon upgraded A → B`),
   otherwise it asks the daemon to exit once idle (`POST
-  /v1/runtime/handover`) and prints `⚠ the daemon runs A (this is B) with …
+  /v1/runtime/handover`; not while a background shell runs, when a later
+  `onlybash` does it) and prints `⚠ the daemon runs A (this is B) with …
   running; it will switch when idle`. `daemonAutoUpgrade: "prompt"` only
   prints the notice; `"off"` does neither. `onlybash restart`, or
   `/restart-daemon` in the TUI, switches at once.
-- While a handover drains, the daemon refuses new tasks and goal-max runs
-  with `503 daemon_handover`; daemon clients wait, reconnect (starting the
+- While a handover drains and no background shell runs, the daemon refuses new
+  tasks and goal-max runs with `503 daemon_handover`; daemon clients wait, reconnect (starting the
   newer daemon once the old one has exited) and retry, so a prompt typed
-  meanwhile is sent to the new daemon. `ONLYBASH_HANDOVER_MAX_WAIT`
+  meanwhile is sent to the new daemon. While a background shell runs it goes on
+  taking prompts. `ONLYBASH_HANDOVER_MAX_WAIT`
   (default `30m`, `0` for none) bounds the drain: past it, a daemon running
   only background shells exits anyway, and one with running tasks stops
   draining and keeps serving.
@@ -763,15 +823,32 @@ onlybash stop
 onlybash logs
 ```
 
-Settings and keys are read when the daemon starts, so run `onlybash restart`
-after changing them. A ChatGPT session and `auth.json` keys are re-read on use.
+The daemon reads the settings files again for each turn: a provider added,
+changed or removed there counts from the next turn on, and a running turn keeps
+the one it has. While a file cannot be read, the last good settings go on.
+Environment variables, `env`, and the settings the daemon itself runs with
+(`dataDir`, `transport`, `natsUrl`, `dbUrl`, `executor`, `sandboxImage`,
+`sandboxNetwork`, `logLevel`, `logFormat`, `daemonIdleMinutes`,
+`agentRetentionDays`, `goalFlow`) it reads when it starts: run `onlybash
+restart` after changing one of them (`config set` says so). A ChatGPT session
+and `auth.json` keys are re-read on use.
 The daemon keeps its conversations (agents with their provider and model,
 sessions, tasks, events) in `~/.onlybash/daemon/state.json` (mode 0600),
 saved within seconds of a change and on exit, so they survive `restart`,
 `update` and the idle exit. A turn that was running when the daemon stopped
 is marked failed with the reason; resume the conversation to go on. A
-damaged file is moved aside (`state.json.bad-<time>`) and the daemon starts
-empty. With `dbUrl` set, Postgres holds them instead.
+file that is damaged, that a newer OnlyBash than yours wrote, or that cannot be
+read is left as it is: the daemon does not start and the command says why. To
+go on without a damaged one, run `onlybash daemon new-state`: it keeps the file
+as `state.json.bad-<time>`, and the next start has an empty list of
+conversations. With `dbUrl` set, Postgres holds them instead.
+
+When the disk is full, over quota or read-only, a conversation goes on in
+memory, says so once, and is saved by itself when there is room again; no
+restart is needed. Until then the daemon does not exit by itself, but what is
+in memory only is lost if you stop it or the computer. A setting, a permission
+rule, an approval or a trust answer that cannot be saved is an error, and the
+file keeps what it had.
 
 Each conversation runs on the provider and model its agent started with, not
 on the current default: a conversation begun on a gateway resumes there
@@ -785,7 +862,7 @@ To use a server elsewhere instead, set `"server"` (or `--server`,
 
 ```sh
 onlybash update --check
-onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, restarts the daemon
+onlybash update            # downloads the latest release, verifies checksums.txt, replaces the binary, switches the daemon
 ```
 
 or re-run the installer:
@@ -793,6 +870,14 @@ or re-run the installer:
 ```sh
 curl -fsSL https://onlybash.uvwx.ai/install.sh | sh
 ```
+
+An update stops nothing. An idle daemon restarts on the new version at once;
+one with running turns or background shells switches after they end, and the
+command says so. `onlybash restart` switches now and stops them.
+Open terminals stay on the version they were started with and reconnect to the
+new daemon. An update without a network, on a full disk or killed half-way
+leaves the program you had. On Windows, if `onlybash.exe` is missing after a
+kill, rename `onlybash.exe.old` beside it back.
 
 `onlybash update` prints the titles of what changed, at most 40 lines. The
 first start of the terminal app after an update, by whatever way, says it once
@@ -814,6 +899,19 @@ the CHANGELOG.md of your build and needs no network.
 `~/.onlybash/last-version.json` holds the version whose terminal app ran last
 and the one before. Without it, or when it is damaged, nothing is said and it
 is written again.
+
+### Going back one version
+
+```sh
+curl -fsSL https://onlybash.uvwx.ai/install.sh | ONLYBASH_VERSION=v0.8.155 sh
+```
+
+Name the version you want; `onlybash version` shows the one you have. On Windows
+take that version's `.zip` from the releases page. Conversations, subagents,
+schedules, file snapshots, settings and approvals stay, whether they are in
+files or in PostgreSQL: this was tried between v0.8.141 and v0.8.155 in both
+directions. To be safe, run `onlybash stop` and copy `~/.onlybash` first.
+`onlybash update` brings you forward again.
 
 ## Project memory
 
@@ -948,16 +1046,24 @@ settings files count, so a repository can opt out.
 - **No snapshot is taken** without git, for `/`, your home folder or a folder
   that contains the data directory, for a project of more than 100,000 files,
   and when more than 10,000 files or 100 MB changed at once (a first snapshot
-  of a folder without git counts all of its files). One that takes longer than
-  5 s turns snapshots of that project off until the daemon restarts. The turn
-  always goes on, and `/rewind` gives the reason.
+  of a folder without git counts all of its files). When one takes longer than
+  5 s, as the first of a very large project can, the turn goes on without it,
+  and one is taken in the background (up to 2 minutes); later turns have
+  snapshots again once that worked. After that failed, or happened more than
+  three times, snapshots of the project are off until the daemon restarts.
+- **A turn never fails because of a snapshot**, not even on a full disk. You
+  are told once per project and reason, and `/rewind` gives the reason.
 - **They hold copies of your files**, untracked ones that are not ignored
   included, such as a forgotten `.env`. The folder is private to you.
   Deleting a session drops its snapshots; their contents leave the disk with
   the store when it was the project's last session, else at the next clean-up
   while the daemon is idle.
-- The newest 100 turns of a session are kept, and a project's store is held
-  under 1 GB by dropping the oldest turns.
+- **Old snapshots are removed by number and size, never by age:** the newest
+  100 turns of a session are kept; a project over 1 GB loses its oldest turns,
+  an eighth at a time, until it fits (its newest turn stays); all projects
+  together over 5 GB lose the oldest turns of any. Sizes are checked every 10
+  minutes while nothing runs, and before an idle daemon exits. `/rewind` says
+  when a prompt's snapshot is gone; the conversation can still be rewound.
 
 Unchanged files are borrowed from your repository's object store instead of
 copied. If you rewrite history and run `git gc --prune=now`, the old content
@@ -1170,6 +1276,20 @@ The `permissions` block is Claude Code's:
   `Bash(git push *)` does not cover `git push o; rm -rf x`,
   `git push o & rm -rf x` or `git push $(rm -rf x)`. Separators inside
   quotes are text. A rule without `*` covers exactly the command it spells
+  out. "Don't ask again this session" covers the programs it names, and a
+  `cd` to a folder of the project in front of them; the daemon forgets it when it
+  stops.
+  **Saving a rule from the prompt.** `Yes, and don't ask again in this project`
+  adds an allow rule to `.onlybash/settings.local.json`; the line below it
+  shows the rule and the file. For `go test ./...` it is `Bash(go test:*)`,
+  for `cd web && go test ./...` it is `Bash(cd web && go test:*)`. A
+  program without a subcommand, and a subcommand that runs or installs whatever it
+  is given (`go run`, `npm exec`, `npm install`, `docker run`), is saved exactly as
+  written. `Bash(npm run:*)` allows every script in `package.json`, also one the
+  agent writes later. The choice is missing when a rule cannot say what you see
+  (`*`, `$(…)`, several lines), for destructive commands, commands outside the
+  sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
+  allowed for the session only. `/permissions` lists and removes saved rules.
   out. "Don't ask again" answers work the same way.
   **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
   mode, but only as the program of that name outside the project. `./ls`, a
@@ -1202,6 +1322,9 @@ The `permissions` block is Claude Code's:
   and `Edit(path)` rules in `deny` and `ask` (and `Write(path)`, the same as
   `Edit` here) also apply to a command that names the file: see
   [below](#what-path-rules-see-in-a-command).
+  **Files an allowed command writes.** An `allow` rule or a "don't ask again"
+  answer is about the command, not about the file it writes: see
+  [below](#allowed-commands-that-write-a-file).
   **Rules that never match.** A `deny` or `ask` rule that can match nothing, such
   as `Bahs(rm *)` or `Bash( )`, is named with its file and the likely
   right spelling when a conversation starts, in `/permissions` and by
@@ -1223,7 +1346,12 @@ The `permissions` block is Claude Code's:
   no `exit_plan_mode`. After 20 refusals in a row the turn ends. It counts in
   your user settings and in managed settings, not in a project's files.
 * **`additionalDirectories`** are folders outside the project the file
-  tools may read and edit.
+  tools may read and edit. A single picture outside needs no entry when you
+  type its full path in the prompt
+  ([how](guides/questions-answered.md#how-do-i-show-the-agent-a-picture)). To
+  keep pictures of a folder closed even then, deny it from the root or your home:
+  `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
+  about the project.
 
 ### What auto mode blocks
 
@@ -1247,6 +1375,57 @@ the refusal stays, unless a `PermissionRequest` hook or
 rule refuses is never offered, nor is a dangerous removal (below): it always
 has its own question. With `denyInsteadOfPrompting` it is refused in every mode. Restarting the daemon forgets the list and the
 approvals. To let a command through from now on, add an allow rule.
+
+### Allowed commands that write a file
+
+`Bash(go test:*)` runs `go test 2>&1` and `go test > /dev/null` without a question.
+`go test > FILE` (`>>`, `>|`, `2>`, `&>`, `<>` and the files of `tee` alike)
+needs approval of the file too, as in Claude Code:
+
+| File | `manual`, `dontAsk` | `acceptEdits` |
+| --- | --- | --- |
+| in the project or an additional folder | asks | runs |
+| elsewhere | asks | asks |
+| protected: in `.git`, `.onlybash`, `.vscode`, `.husky` and the like, `.bashrc`, `.envrc`, `.npmrc`, `.mcp.json` … | asks | asks |
+| not known beforehand: `$LOG`, `*.log`, after `cd "$DIR"` or two `cd`; `cd web && go test > ../x`, as the `cd` may fail | asks | asks |
+
+In `dontAsk` "asks" means refused. The question says that the command is allowed and
+which file is not. "Don't ask again" then covers exactly that line. To allow it
+beforehand:
+
+* `Edit(build.log)` or `Edit(~/logs/**)` next to the rule for the command. It does not
+  open protected files, and a bare `Edit` counts in the project only;
+* the whole line without `*`: `Bash(go test > ~/x.log)`;
+* `Bash` alone allows every command with every file.
+
+Auto mode judges such a line [as if there were no rule](#files-that-auto-and-acceptedits-let-a-command-write). Bypass mode, a
+`PreToolUse` hook that allows the call, and `sandbox.autoAllow`, where the
+sandbox limits the files, work as before. Files a program writes by itself
+(`go test -coverprofile=FILE`, `cp`, a script) are not checked: that is what the
+[command sandbox](#command-sandbox) is for.
+
+### Files that `auto` and `acceptEdits` let a command write
+
+| The command writes | `acceptEdits` | `auto` |
+| --- | --- | --- |
+| a file of the project or an additional folder | runs, for the commands below | runs |
+| a file elsewhere (`> ~/x`, `2>/tmp/x`, `cp a ../b`) | asks | [blocked](#what-auto-mode-blocks) |
+| a protected file (`.git/config`, `.envrc`, as above) | asks | blocked |
+| a redirection to a name not known beforehand (`> "$LOG"`) | asks | blocked |
+| the same as an argument (`cp a "$DIR"`) | asks | runs |
+
+As in Claude Code, `acceptEdits` runs without a question: commands that only read, also with
+a redirection or a here-document (`echo x > notes.txt`, `cat > a.go <<'EOF'`), and
+`mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp` and `sed -i` on files of the project. It asks
+about any other program, `tee`, scripts for `sed` that do more than `s/…/…/`, `d` and `p`,
+options it does not know, loops and `$(…)`. An `Edit(path)` allow rule opens a file elsewhere in both
+modes, not a protected one.
+
+Seen are redirections, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `sed -i` and the others in
+the [table below](#what-path-rules-see-in-a-command), and `sort -o`, `git … --output`. Not seen are the
+files a program or a script writes by itself, `sed` scripts with `w`, and what is inside
+a folder that is copied or removed. For that there is the [command
+sandbox](#command-sandbox); with `sandbox.autoAllow` it takes the place of this check.
 
 ### What path rules see in a command
 
@@ -1272,8 +1451,7 @@ not see:
 * files named in an option (`--file=…`), or by a program not in the table: `python3
   read.py`, `node`, `vim`, `curl -d @.env`, `make`, `find … -exec`, `env cat .env`,
   `patch`;
-* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`;
-* the place a link leads to, when only the rule goes through the link.
+* scripts and strings that are run: `sh -c 'cat .env'`, `eval`, `./script.sh`.
 
 What a command must never reach belongs in the [command
 sandbox](#command-sandbox): `sandbox.denyRead` hides a file from every program and
@@ -1453,6 +1631,8 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
+| `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
+| `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
 | `$schema` | ignored, as in Claude Code |
@@ -1466,8 +1646,8 @@ under "Ignored Claude Code keys". The complete list is
 
 ## Hooks
 
-A hook is a shell command OnlyBash runs at a point in a turn; it can refuse,
-allow or change what happens. The `hooks` block is Claude Code's:
+A hook is a shell command OnlyBash runs at a point in a turn or a session; it
+can refuse, allow or change what happens, or give the model context. The `hooks` block is Claude Code's:
 
 ```jsonc
 {
@@ -1488,6 +1668,10 @@ allow or change what happens. The `hooks` block is Claude Code's:
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+| `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
+| `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
+| `SessionEnd` | when you leave a conversation | nothing |
+| `Notification` | when OnlyBash waits for you | nothing |
 
 **Nothing runs before you approve it**, wherever it is written: your own
 `~/.onlybash/settings.json`, a project's shared or local file. This holds in
@@ -1518,6 +1702,37 @@ everyone else's off, plugins' included. `disableAllHooks` turns off every hook i
 file, user and project hooks in the user's file, and only its own in a
 project's file.
 
+**Session events.** The matcher is tested against:
+
+| Event | Matcher values |
+| --- | --- |
+| `SessionStart` (`source`) | `startup`; `resume` (`--resume`, `--continue`, `/resume`); `clear` (`/clear`); `fork` (`--fork-session`, `/branch`, `--bg` with a copy); `compact` |
+| `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
+| `PreCompact` (`trigger`) | `manual`, `auto` |
+| `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
+
+```jsonc
+{ "hooks": {
+    "SessionStart": [ { "matcher": "startup|clear", "hooks": [ { "type": "command", "command": "git log --oneline -5" } ] } ],
+    "Notification": [ { "hooks": [ { "type": "command", "command": "jq -r .message | mail -s OnlyBash me@example.com" } ] } ]
+} }
+```
+
+- `SessionStart` runs with the first prompt you send, not when the terminal
+  opens: a conversation you only look at runs none, and then no `SessionEnd`.
+  The prompt waits for the hooks. One can also name the session
+  (`sessionTitle`).
+- `SessionEnd` hooks have 1.5 seconds together. A longer `timeout` on a hook in
+  a settings file raises that, up to 60 seconds;
+  `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` sets it. When you quit while a turn
+  works, it goes on in the background and the hooks run after it. `/background`
+  ends nothing. The hooks do not run when the daemon is stopped or killed first.
+- `Notification` hooks do not depend on `preferredNotifChannel`.
+- A session hook that fails, prints to stderr with an error, or takes too long
+  is reported with its reason (not `Notification`), and the session goes on.
+- A file approved before OnlyBash ran these events keeps its other hooks; the
+  new ones wait until you approve it again.
+
 **Plugins.** An installed plugin's hooks are approved with the plugin and listed
 here as `plugin NAME`. A project's settings cannot switch them off
 ([plugins.md](plugins.md#hooks)).
@@ -1540,8 +1755,9 @@ goes ahead, unless it sets `"onFailure": "block"`.
 cannot allow what an ask rule sends to you; matchers are RE2 (no lookaround);
 the environment above; `onFailure` and `enableHooks`. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
-is another one in a worktree. `SessionStart`, `SessionEnd`, `PreCompact`,
-`Notification` and hook types other than `command` are listed as unsupported.
+is another one in a worktree. Other events and hook types than those above are
+listed as unsupported, and so are not run. `SessionStart` has no
+`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`.
 
 ## Skills and MCP servers
 

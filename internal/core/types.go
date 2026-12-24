@@ -378,14 +378,25 @@ type RemoteRef struct {
 	Reason        string    `json:"reason,omitempty"`
 	// Notified lists remote task ids whose completion notice was already
 	// delivered, so a reconnect never sends one twice.
-	Notified  []string  `json:"notified,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Notified []string `json:"notified,omitempty"`
+	// Askers are the sessions here that wrote to it: with the one that started
+	// it, those that get its answers and may hear from it. Joined are messages
+	// into a running turn, whose answer goes to their writers too.
+	Askers    []string     `json:"askers,omitempty"`
+	Joined    []JoinedTurn `json:"joined,omitempty"`
+	UpdatedAt time.Time    `json:"updated_at"`
 	// Via is "fabric" for a session started through the cluster fabric
 	// (PRD-014): Host is then a machine id, and updates arrive as response
 	// envelopes instead of over the host's API.
 	Via string `json:"via,omitempty"`
 	// LastOutput is the latest answer a fabric session reported (capped).
 	LastOutput string `json:"last_output,omitempty"`
+}
+
+// JoinedTurn is a session's message into a running turn on another host.
+type JoinedTurn struct {
+	TaskID    string `json:"task_id"`
+	SessionID string `json:"session_id"`
 }
 
 type SpawnOrigin struct {
@@ -397,6 +408,8 @@ type SpawnOrigin struct {
 	// Notify: the spawner gets a notice when one of this session's turns
 	// ends (spawn_session notify, default true).
 	Notify bool `json:"notify"`
+	// ReadsMessages: Host fetches what this session sends to its sessions.
+	ReadsMessages bool `json:"reads_messages,omitempty"`
 }
 
 // Goal statuses: the loop works toward it, checks it, or waits for a message.
@@ -454,6 +467,24 @@ type Event struct {
 	Type      string         `json:"type"`
 	Data      map[string]any `json:"data,omitempty"`
 	At        time.Time      `json:"at"`
+}
+
+// EventInterrupted marks, in its data, a task.failed event written for a run
+// that a crash cut short: the run itself never got to end.
+const EventInterrupted = "interrupted"
+
+// InterruptedNext tells the person what a run cut short by a crash left, and
+// what to do.
+const InterruptedNext = "This turn was interrupted and is not started again by itself; the conversation is kept, so send a message to go on."
+
+// InterruptedText is the error of a task that a crash or a stop cut short:
+// why, what to do now, and the log that says more ("" without one).
+func InterruptedText(why, log string) string {
+	s := why + " " + InterruptedNext
+	if log != "" {
+		s += " Log: " + log
+	}
+	return s
 }
 
 // EventIsStreamFrame reports whether e is a display frame that can be

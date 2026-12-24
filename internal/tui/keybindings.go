@@ -11,6 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // keyActions name the TUI's keys by what they do, for keybindings.json.
@@ -96,7 +97,7 @@ func keyMsgFor(name string) (tea.KeyMsg, bool) {
 
 // remapKey applies the keybindings to a key event: the bound action's key,
 // or ok false when the key is disabled.
-func (m model) remapKey(msg tea.KeyMsg) (tea.KeyMsg, bool) {
+func (m *model) remapKey(msg tea.KeyMsg) (tea.KeyMsg, bool) {
 	to, bound := m.keymap[msg.String()]
 	if !bound {
 		return msg, true
@@ -115,12 +116,12 @@ func (m *model) keybindingsCommand() {
 	created := false
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err == nil {
-			created = os.WriteFile(path, []byte(keybindingsTemplate), 0o600) == nil
+			created = disk.Replace(path, []byte(keybindingsTemplate), 0o600) == nil
 		}
 	}
 	km, err := loadKeybindings()
 	if err != nil {
-		m.sessionReply("/keybindings", err.Error(), true)
+		m.sessionReply("/keybindings", m.errText(err, "/keybindings"), true)
 		return
 	}
 	m.keymap = km

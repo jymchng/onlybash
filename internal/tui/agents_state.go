@@ -232,6 +232,7 @@ func (e *subagentEntry) absorbEvents(task string, evs []*core.Event) {
 
 // subagentsLoadedMsg carries a fresh snapshot of the agent tree.
 type subagentsLoadedMsg struct {
+	conv    int // model.conv when it was asked for
 	entries []subagentEntry
 	names   map[string]string
 	err     error
@@ -261,7 +262,7 @@ func notifyPollTick() tea.Cmd {
 // conversation's, or — while a session opened from the agents hub is on
 // screen — that session's tasks, so its subagents show in the panel just as
 // main's do.
-func (m model) rootTaskIDs() []string {
+func (m *model) rootTaskIDs() []string {
 	if e := m.viewedEntry(); e != nil && e.HubSession {
 		var ids []string
 		if m.view != nil && m.view.replay != nil {
@@ -309,6 +310,7 @@ func (m *model) loadSubagents() tea.Cmd {
 		return nil
 	}
 	m.loading = true
+	conv := m.conv
 	prev := make(map[string]subagentEntry, len(m.subagents))
 	for _, e := range m.subagents {
 		prev[e.TaskID] = e
@@ -321,7 +323,7 @@ func (m *model) loadSubagents() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
 		entries, err := fetchAgentTree(ctx, c, roots, prev, names)
-		return subagentsLoadedMsg{entries: entries, names: names, err: err}
+		return subagentsLoadedMsg{conv: conv, entries: entries, names: names, err: err}
 	}
 }
 
@@ -406,7 +408,7 @@ func (m *model) ensurePolling() tea.Cmd {
 }
 
 // needsPolling reports whether anything on screen can still change.
-func (m model) needsPolling() bool {
+func (m *model) needsPolling() bool {
 	if m.running || m.viewKey != "" || m.overlay != nil {
 		return true
 	}

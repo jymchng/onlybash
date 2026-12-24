@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-280/run/p…
+
+❯ /effort
+  ⎿  Effort level: the provider's default. Usage: /effort
+     low|medium|high|xhigh|max
+
+❯ hello again
+
+Thought for 0s
+
+● Hello. This request carried reasoning_effort: (none)
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-280/run/p…
+
+❯ /effort
+  ⎿  Effort level: high (user settings, for this model).
+     Usage: /effort LEVEL [--session]. LEVEL is low, medium,
+     high, xhigh, max or auto.
+
+❯ hello again
+
+Thought for 0s
+
+● Hello. This request carried reasoning_effort: high
+
+✻ Brewed for 0s · 120 tokens
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

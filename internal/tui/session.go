@@ -12,7 +12,7 @@ type sessionLearnedMsg struct{ taskID, sessionID string }
 
 // learnSession reads the task once to discover its session. The executor
 // creates the session asynchronously, so this retries briefly.
-func (m model) learnSession(taskID string) tea.Cmd {
+func (m *model) learnSession(taskID string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || taskID == "" {
 		return nil

@@ -484,7 +484,7 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	w := newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
 		switch last := lastMessage(req); {
 		case last == "start it":
-			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; touch "+filepath.ToSlash(gate)+".done; sleep 600",
+			return bashCall("c1", "while [ ! -e "+filepath.ToSlash(gate)+" ]; do echo ready; sleep 0.01; done; touch go.done; sleep 600",
 				map[string]any{"run_in_background": true, "notify_on": "^ready$"}), nil
 		case strings.Contains(last, core.WakeOutputInput):
 			got.Store(last)
@@ -503,7 +503,16 @@ func TestWakeForMatchingOutput(t *testing.T) {
 	if err := os.WriteFile(gate, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the last line", func() bool { _, err := os.Stat(gate + ".done"); return err == nil })
+	sess, err := w.srv.Store.GetSession(context.Background(), k.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the project: auto mode lets a command write nowhere else.
+	project, err := w.srv.executor.workspace(sess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the last line", func() bool { _, err := os.Stat(filepath.Join(project, "workspace", "go.done")); return err == nil })
 	w.clock.Advance(wakeGather)
 	wakes := w.wakes(k.SessionID)
 	if len(wakes) != 1 || wakes[0].Metadata[core.MetaWake] != core.WakeOutput {

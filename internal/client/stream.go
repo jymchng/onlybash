@@ -246,6 +246,9 @@ func (c *Client) StreamEventsFrom(ctx context.Context, taskID string, afterSeq i
 	if resp.StatusCode >= 400 {
 		defer resp.Body.Close()
 		cancel()
+		if resp.StatusCode == http.StatusNotFound && c.recover != nil {
+			return nil, &GoneError{errLost}
+		}
 		return nil, decodeError(resp)
 	}
 
@@ -342,6 +345,8 @@ func (c *Client) FollowEvents(ctx context.Context, taskID string, afterSeq int64
 				backoff = followRetryBase
 			}
 			err = out.err
+		} else if errors.Is(err, errLost) {
+			return err
 		}
 		if windowEnd.IsZero() {
 			windowEnd = time.Now().Add(followRetryWindow)

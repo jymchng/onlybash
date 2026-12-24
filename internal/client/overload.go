@@ -17,7 +17,7 @@ var overloadRetryLimit = 30 * time.Second
 func roundTrip(hc *http.Client, req *http.Request) (*http.Response, error) {
 	deadline := time.Now().Add(overloadRetryLimit)
 	for {
-		resp, err := hc.Do(req)
+		resp, err := sendOnce(hc, req)
 		if err != nil || resp.StatusCode != http.StatusServiceUnavailable {
 			return resp, err
 		}

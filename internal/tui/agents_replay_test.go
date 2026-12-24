@@ -79,7 +79,7 @@ func TestAgentViewMatchesMain(t *testing.T) {
 		viewer.styles, viewer.plain = base.styles, base.plain
 		viewer.viewKey = "t1"
 		viewer.view = &agentView{loading: true}
-		viewer = update(t, viewer, agentViewMsg{key: "t1", tasks: turns, width: viewer.width})
+		viewer = update(t, viewer, agentViewMsg{key: "t1", tasks: turns})
 		if viewer.view.replay == nil {
 			t.Fatal("no replay")
 		}
@@ -142,7 +142,7 @@ func TestAgentViewCtrlB(t *testing.T) {
 	m := agentModel(subagentEntry{TaskID: "t1", AgentID: "a", SessionID: "s", State: core.TaskRunning, Name: "x"})
 	m.viewKey = "t1"
 	m.view = &agentView{}
-	m = update(t, m, agentViewMsg{key: "t1", width: m.width, tasks: []replayTask{{ID: "t1", Input: "sleep", State: core.TaskRunning, Events: parityEvents("t1", false)}}})
+	m = update(t, m, agentViewMsg{key: "t1", tasks: []replayTask{{ID: "t1", Input: "sleep", State: core.TaskRunning, Events: parityEvents("t1", false)}}})
 	if m.view.replay.m.fgShell == "" {
 		t.Fatal("the shell in flight should be foreground")
 	}

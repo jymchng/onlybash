@@ -33,7 +33,7 @@ type mention struct {
 // repositories from the session's workspace and working directories, MCP
 // servers from the last GET /v1/mcp, and files are the workspace listing. A
 // failure on any side is silent — the menu simply shows what it could resolve.
-func (m model) mentionTargets(filter string) []mention {
+func (m *model) mentionTargets(filter string) []mention {
 	f := strings.ToLower(strings.TrimPrefix(filter, "@"))
 	var out []mention
 
@@ -242,7 +242,7 @@ type agentSummary struct {
 // loadMentionSources fetches agents and scans workspace files and
 // repositories for the @ menu. The filesystem walk runs here, off the UI
 // goroutine, never in Update.
-func (m model) loadMentionSources() tea.Cmd {
+func (m *model) loadMentionSources() tea.Cmd {
 	c := m.opts.Client
 	workspace := m.opts.Workspace
 	addDirs := slices.Clone(m.opts.AddDirs)
@@ -420,7 +420,7 @@ func activeToken(input string) string {
 }
 
 // selectedMention returns the token under the mention menu cursor.
-func (m model) selectedMention() (string, bool) {
+func (m *model) selectedMention() (string, bool) {
 	matches := m.mentionTargets(activeToken(m.input.Value()))
 	if m.mentionSel < 0 || m.mentionSel >= len(matches) {
 		return "", false

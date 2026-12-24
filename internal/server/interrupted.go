@@ -95,8 +95,8 @@ func (e *Executor) interruptedCalls(ctx context.Context, s *core.Session, curren
 				walked = err
 				return false
 			}
-			t := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-			if err := t.Load(); err != nil {
+			t, err := e.srv.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+			if err != nil {
 				walked = err
 				return false
 			}
@@ -213,6 +213,9 @@ func runEnded(events []*core.Event) bool {
 				return true
 			}
 		case "task.failed":
+			if cut, _ := ev.Data[core.EventInterrupted].(bool); cut {
+				continue // written for a run that crashed, not by it
+			}
 			msg, _ := ev.Data["error"].(string)
 			if started && !strings.Contains(msg, core.ErrInvalidTransition.Error()) {
 				return true

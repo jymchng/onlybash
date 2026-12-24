@@ -101,8 +101,8 @@ func taskMetadata(o Options) map[string]string {
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
-	if o.Effort != "" {
-		md["effort"] = o.Effort
+	if level := o.EffortLevel(); level != "" {
+		md["effort"] = level
 	}
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
@@ -146,10 +146,11 @@ type mcpLoadedMsg struct {
 	err     error
 	show    bool // render the list (/mcp)
 	startup bool // the start-up check: only problems are mentioned
+	panel   bool // for the /mcp panel, which may be closed by now
 }
 
 // loadSkills fetches the skills for this project.
-func (m model) loadSkills(show bool) tea.Cmd {
+func (m *model) loadSkills(show bool) tea.Cmd {
 	c, dir := m.opts.Client, projectDir(m.opts)
 	if c == nil {
 		return nil
@@ -168,8 +169,8 @@ func (m model) loadSkills(show bool) tea.Cmd {
 }
 
 // loadMCP fetches the MCP servers' state; the daemon connects each server.
-func (m model) loadMCP(show, startup bool) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(m.opts)
+func (m *model) loadMCP(show, startup bool) tea.Cmd {
+	c, dir, panel := m.opts.Client, projectDir(m.opts), m.mcpPanel != nil
 	if c == nil {
 		return nil
 	}
@@ -177,7 +178,7 @@ func (m model) loadMCP(show, startup bool) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
 		list, err := c.ListMCP(ctx, dir)
-		return mcpLoadedMsg{list: list, err: err, show: show, startup: startup}
+		return mcpLoadedMsg{list: list, err: err, show: show, startup: startup, panel: panel}
 	}
 }
 
@@ -197,15 +198,15 @@ func skillCommands(list []skills.Skill) []slashCommand {
 // applySkills records a skills fetch.
 func (m *model) applySkills(msg skillsLoadedMsg) {
 	if msg.err != nil {
-		if msg.show {
-			m.history = append(m.history, m.errorLine("skills: "+msg.err.Error()))
+		if s := m.skillsPanel; msg.show && s != nil {
+			s.loading, s.err = false, m.errText(msg.err, "")
 		}
 		return
 	}
 	m.agentDefs = msg.agents
 	m.skillList = msg.list.Skills
 	m.skillCmds = skillCommands(append(m.pluginDirSkills(), msg.list.Skills...))
-	if msg.show {
+	if msg.show && m.skillsPanel != nil { // not closed meanwhile
 		m.openSkillsSheet(msg.list.Skills, msg.list.Problems)
 	}
 }
@@ -215,14 +216,17 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 	if p := m.mcpPanel; p != nil && msg.show {
 		p.loading, p.busy, p.err = false, "", ""
 		if msg.err != nil {
-			p.err = m.errText(msg.err, "/mcp")
+			p.err = m.errText(msg.err, "")
 		} else if msg.list.Error != "" {
 			p.err = msg.list.Error
 		}
 	}
+	if msg.panel && m.mcpPanel == nil {
+		msg.show = false
+	}
 	if msg.err != nil {
 		if msg.show && m.mcpPanel == nil {
-			m.history = append(m.history, m.errorLine("mcp: "+msg.err.Error()))
+			m.history = append(m.history, m.errorLine("Could not read the MCP servers. "+m.errText(msg.err, "/mcp")))
 		}
 		return
 	}
@@ -231,7 +235,7 @@ func (m *model) applyMCP(msg mcpLoadedMsg) {
 	case msg.show && m.mcpPanel != nil:
 		// The panel draws the fresh state.
 	case msg.show:
-		m.history = append(m.history, renderMCPList(m.styles, msg.list, m.contentWidth()))
+		m.history = append(m.history, renderMCPList(m.styles, msg.list, flowWidth))
 	case msg.startup:
 		if n := mcpNotice(msg.list.Servers); n != "" {
 			m.history = append(m.history, m.styles.dim.Render("  "+n)+"\n\n")
@@ -318,7 +322,7 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 	if (fields[0] == "approve" || fields[0] == "deny") && len(fields) == 2 {
 		dir := projectDir(m.opts)
 		if dir == "" {
-			m.history = append(m.history, m.errorLine("mcp: no project directory"))
+			m.history = append(m.history, m.errorLine("The current folder cannot be read. Start onlybash in the project, then decide."))
 			return nil
 		}
 		shown := ""
@@ -328,7 +332,7 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 			}
 		}
 		if err := config.ApproveProjectMCP(dir, fields[1], fields[0] == "approve", shown); err != nil {
-			m.history = append(m.history, m.errorLine("mcp: "+err.Error()))
+			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/mcp "+args)))
 			return nil
 		}
 		verb := map[string]string{"approve": "Approved", "deny": "Refused"}[fields[0]]
@@ -348,5 +352,5 @@ func (m *model) runSkill(name, args string) tea.Cmd {
 	text := strings.TrimSpace(name + " " + args)
 	m.addPrompt(text)
 	m.startTurn()
-	return m.submit(text)
+	return m.submitTyped(text)
 }

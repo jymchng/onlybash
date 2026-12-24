@@ -357,35 +357,8 @@ Register-ArgumentCompleter -Native -CommandName onlybash -ScriptBlock {
 `,
 }
 
-// suggest returns the known word closest to word: a unique prefix match,
-// else the nearest within distance 2 (ties: none).
-func suggest(word string, known []string) string {
-	if word == "" {
-		return ""
-	}
-	var prefix []string
-	for _, k := range known {
-		if strings.HasPrefix(k, word) {
-			prefix = append(prefix, k)
-		}
-	}
-	if len(prefix) == 1 {
-		return prefix[0]
-	}
-	best, bestD, tie := "", 3, false
-	for _, k := range known {
-		switch dist := editdist.Distance(word, k); {
-		case dist < bestD:
-			best, bestD, tie = k, dist, false
-		case dist == bestD:
-			tie = true
-		}
-	}
-	if tie || len([]rune(word)) <= bestD {
-		return ""
-	}
-	return best
-}
+// suggest returns the known word closest to word, or "".
+func suggest(word string, known []string) string { return editdist.Closest(word, known) }
 
 // didYouMean is the "did you mean" sentence for an unknown subcommand of
 // cmd ("" when nothing is close).
@@ -450,7 +423,7 @@ func confirmTypo(args []string, in io.Reader, interactive bool, stderr io.Writer
 	}
 	first := strings.Fields(args[0])[0]
 	if !interactive {
-		fmt.Fprintf(stderr, "onlybash: %q looks like the command %q; run `onlybash %s`, or quote a prompt: onlybash %q\n", first, cmd, cmd, strings.Join(args, " "))
+		say(stderr, "onlybash: %q looks like the command %q; run `onlybash %s`, or quote a prompt: onlybash %q\n", first, cmd, cmd, strings.Join(args, " "))
 		return 2, nil, true
 	}
 	fmt.Fprintf(stderr, "%q looks like the command %q. Run it? [Y/n/p=send as prompt] ", first, cmd)

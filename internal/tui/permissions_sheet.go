@@ -108,7 +108,7 @@ func unreadSettings() []string {
 			err = config.CheckSettings(data)
 		}
 		if err != nil {
-			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then /permissions.", p, rootCause(err)))
+			out = append(out, fmt.Sprintf("Rules in %s are not shown, the file cannot be read: %s. Correct it (onlybash config check), then ctrl+r.", p, rootCause(err)))
 		}
 	}
 	return out
@@ -128,7 +128,7 @@ func permList(tab int) string {
 
 // ruleSources are the settings files whose rules apply here besides the
 // managed ones, as the server's ruleSources.
-func (m model) ruleSources() []string {
+func (m *model) ruleSources() []string {
 	if m.opts.Bare {
 		return []string{"none"}
 	}
@@ -143,7 +143,7 @@ func (m model) ruleSources() []string {
 
 // permRules lists the rules of one list that apply here: the settings
 // files', then this conversation's flags.
-func (m model) permRules(list string) []config.PermissionRule {
+func (m *model) permRules(list string) []config.PermissionRule {
 	dir, _ := os.Getwd()
 	sources := m.ruleSources()
 	var out []config.PermissionRule
@@ -171,7 +171,7 @@ func (m model) permRules(list string) []config.PermissionRule {
 // permRows is the current tab's list: for a rules tab the rules (filtered
 // by the search), after "Add a new rule…" when not searching; for Workspace
 // "Add directory…" and the directories added this session.
-func (m model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd bool) {
+func (m *model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd bool) {
 	s := m.permPanel
 	switch s.tab {
 	case permTabWorkspace:
@@ -192,7 +192,7 @@ func (m model) permRows() (rules []config.PermissionRule, dirs []string, hasAdd 
 	return rules, nil, false
 }
 
-func (m model) permRowCount() int {
+func (m *model) permRowCount() int {
 	if m.permPanel.tab == permTabBlocked {
 		return len(m.blockRows())
 	}
@@ -407,7 +407,7 @@ func (m *model) permSave() {
 	dir, _ := os.Getwd()
 	changed, err := config.EditPermissionRule(config.PermissionScopePath(dir, scope), f.list, f.rule, true)
 	if err != nil {
-		f.err = err.Error()
+		f.err = "Not saved. " + m.errText(err, "press enter.")
 		return
 	}
 	if changed {
@@ -443,7 +443,7 @@ func (m *model) permConfirmKey(key string) {
 		} else {
 			changed, err := config.EditPermissionRule(c.rule.Path, c.rule.List, c.rule.Rule, false)
 			if err != nil {
-				s.failed = "Could not delete " + c.rule.Rule + ": " + err.Error()
+				s.failed = "Could not delete " + c.rule.Rule + ". " + m.errText(err, "")
 			} else if changed {
 				s.failed = ""
 				s.dead = m.deadRules("")
@@ -524,7 +524,7 @@ func scopeOption(scope string) (name, where string) {
 }
 
 // renderPermissionsSheet draws the dialog.
-func (m model) renderPermissionsSheet(width int) string {
+func (m *model) renderPermissionsSheet(width int) string {
 	s, st := m.permPanel, m.styles
 	var b strings.Builder
 	line := func(text string) { b.WriteString("  " + text + "\n") }

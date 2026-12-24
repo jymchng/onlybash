@@ -68,7 +68,7 @@ func (c *Codex) headers(ctx context.Context, r *http.Request) error {
 type codexItem struct {
 	Type      string           `json:"type"`
 	Role      string           `json:"role,omitempty"`
-	Content   []codexContent   `json:"content,omitempty"`
+	Content   any              `json:"content,omitempty"` // []codexContent, or []codexPart with images
 	Name      string           `json:"name,omitempty"`
 	Arguments string           `json:"arguments,omitempty"`
 	CallID    string           `json:"call_id,omitempty"`
@@ -81,15 +81,15 @@ type codexContent struct {
 	Text string `json:"text"`
 }
 
-// codexPart is one part of a tool result that has images.
+// codexPart is one part of a tool result or prompt that has images.
 type codexPart struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
 }
 
-// codexOutput is a tool result's text, in a list with its images when it
-// has any.
+// codexOutput is a tool result's or prompt's text, in a list with its images
+// when it has any.
 func codexOutput(m Message) any {
 	text := withReminder(m.Content, m.Reminder)
 	if len(m.Images) == 0 {
@@ -113,7 +113,9 @@ func (c *Codex) Complete(ctx context.Context, req Request) (*Response, error) {
 // CompleteStream performs one Responses API turn, passing each output text
 // delta to h.Text as it arrives.
 func (c *Codex) CompleteStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
-	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+	return withoutRefusedImages(c.cfg, req, func(req Request) (*Response, error) {
+		return withoutRefusedEffort(c.cfg, req, func(req Request) (*Response, error) { return c.completeStream(ctx, req, h) })
+	})
 }
 
 func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler) (*Response, error) {
@@ -133,7 +135,7 @@ func (c *Codex) completeStream(ctx context.Context, req Request, h StreamHandler
 		"tool_choice":         "auto",
 		"parallel_tool_calls": false,
 	}
-	if e := OpenAIEffort(req.Effort); e != "" {
+	if e := TakenEffort(WireCodex, nil, "", req.Effort); e != "" {
 		body["reasoning"] = map[string]any{"effort": e}
 	}
 	if k := req.Cache.Key; k != "" && !req.Cache.Disabled && c.cfg.PromptCache != CacheOff {
@@ -214,8 +216,11 @@ func codexInput(msgs []Message) []codexItem {
 				in = append(in, codexItem{Type: "function_call", Name: tc.Name, Arguments: objectArguments(tc.Arguments), CallID: tc.ID})
 			}
 		default:
-			in = append(in, codexItem{Type: "message", Role: "user",
-				Content: []codexContent{{Type: "input_text", Text: withReminder(m.Content, m.Reminder)}}})
+			item := codexItem{Type: "message", Role: "user", Content: codexOutput(m)}
+			if text, ok := item.Content.(string); ok {
+				item.Content = []codexContent{{Type: "input_text", Text: text}}
+			}
+			in = append(in, item)
 		}
 	}
 	return in
@@ -508,7 +513,7 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 	}
 	lower := strings.ToLower(code + " " + msg)
 	switch {
-	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && strings.Contains(lower, "image"):
+	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):

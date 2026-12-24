@@ -244,6 +244,9 @@ func (e *EngineImpl) permit(ctx context.Context, cfg *Config, class permClass, t
 func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, tool, detail string, sensitive bool) *toolResult {
 	mode := effectiveMode(cfg)
 	decision, rule := cfg.Rules.decide(tool, detail, cfg.Workspace)
+	if class == permExec && decision == ruleAllow && !cfg.Rules.allowsLine(detail) && blockedWrites(cfg, detail) != nil {
+		decision = ruleNone // the rule is about the command, not the file it writes
+	}
 	decision = hookedRule(ctx, decision)
 	critical := ""
 	if class == permExec && decision != ruleDeny {
@@ -285,7 +288,7 @@ func (e *EngineImpl) judge(ctx context.Context, cfg *Config, class permClass, to
 		case class == permEdit:
 			return nil
 		case class == permExec:
-			if readOnlyCommand(detail, cfg.Workspace) || simpleFileCommand(detail, cfg.Workspace) {
+			if readOnlyCommand(detail, cfg.Workspace) || changesOwnFiles(cfg, detail) {
 				return nil
 			}
 		}
@@ -322,16 +325,34 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	if cfg.Session != nil {
 		sessionID = cfg.Session.ID
 	}
-	key, scope := ruleKey(class, tool, detail)
+	keys, scope := ruleKeys(class, tool, detail, cfg.Workspace)
+	why := "" // an allowed command is asked about
 	if class == permExec {
-		if commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace) {
+		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
+		writes := blockedWrites(cfg, detail)
+		if effectiveMode(cfg) == core.PermAcceptEdits {
+			// Here echo x > file and cp ask because of the file they write.
+			if writes = blockedFiles(cfg, core.PermAcceptEdits, detail, written); writes != nil {
+				why = "It would write to " + writes.list() + "."
+			}
+		}
+		if allowed && writes == nil || cfg.Modes.allowed(sessionID, exactLine+detail) {
 			return nil
 		}
-	} else if key != "" && cfg.Modes.allowed(sessionID, key) {
+		if writes != nil {
+			if d, _ := cfg.Rules.decide(tool, detail, cfg.Workspace); d == ruleAllow || allowed && !ruled {
+				why = writes.text()
+			}
+			keys, scope = []string{exactLine + detail}, scopeExact
+			if writes.unknown || hasSubstitution(detail) {
+				keys, scope = nil, "" // the same text may write another file
+			}
+		}
+	} else if len(keys) == 1 && cfg.Modes.allowed(sessionID, keys[0]) {
 		return nil
 	}
 	if effectiveMode(cfg) == core.PermDontAsk {
-		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. An allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.")
+		r := errorResult("This action needs permission and the session is in dontAsk mode, so it was refused. %sAn allow rule in the settings (permissions.allow) can permit it; tell the user what you needed.", strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
 	if r, done := e.permissionHook(ctx, cfg, ruled); done {
@@ -349,10 +370,17 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 			}
 			return nil
 		}
-		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. Report what you need to do instead of doing it.", modeWord(effectiveMode(cfg)))
+		r := errorResult("This action needs the user's permission (%s mode), and nobody can be asked here. %sReport what you need to do instead of doing it.", modeWord(effectiveMode(cfg)), strings.TrimPrefix(why+" ", " "))
 		return &r
 	}
-	q, always := permissionQuestion(class, tool, detail, scope, cfg)
+	q, always := permissionQuestion(class, tool, detail, scope, why, cfg)
+	file := ""
+	rule := projectRule(cfg, class, tool, detail, func(d ruleDecision) ruleDecision { return hookedRule(ctx, d) })
+	if rule != "" {
+		if file = cfg.RuleStore.File(); file != "" {
+			offerRule(cfg, &q, rule, file)
+		}
+	}
 	answers, err := permissionPrompt(cfg)(ctx, []core.Question{q})
 	if err != nil {
 		if errors.Is(err, ErrDeclined) {
@@ -361,15 +389,19 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 		r := errorResult("permission prompt failed: %v", err)
 		return &r
 	}
-	switch answers[q.Question] {
-	case "Yes":
+	switch a := answers[q.Question]; {
+	case a == "Yes":
 		return nil
-	case always:
+	case a == always && always != "":
 		if class == permEdit {
 			e.setPermissionMode(cfg, core.PermAcceptEdits)
-		} else if key != "" {
+		}
+		for _, key := range keys {
 			cfg.Modes.allow(sessionID, key)
 		}
+		return nil
+	case a == alwaysInProject && file != "":
+		e.saveRule(cfg, rule, file)
 		return nil
 	}
 	if a := answers[q.Question]; a != "" && !strings.HasPrefix(a, "No") {
@@ -388,8 +420,8 @@ func stopResult() *toolResult {
 }
 
 // permissionQuestion is the prompt for one action, and the label of its
-// "don't ask again" choice.
-func permissionQuestion(class permClass, tool, detail, scope string, cfg *Config) (core.Question, string) {
+// "don't ask again" choice, "" when there is none (no scope to show).
+func permissionQuestion(class permClass, tool, detail, scope, why string, cfg *Config) (core.Question, string) {
 	var header, what, always string
 	switch class {
 	case permEdit:
@@ -402,6 +434,12 @@ func permissionQuestion(class permClass, tool, detail, scope string, cfg *Config
 	case permExec:
 		header, what = "Bash command", detail
 		always = fmt.Sprintf("Yes, and don't ask again for %s commands this session", scope)
+		if scope == scopeExact {
+			always = "Yes, and don't ask again for exactly this command this session"
+		}
+		if why != "" {
+			what += "\n\n" + why
+		}
 	case permWeb:
 		header, what = "Web", fmt.Sprintf("%s %s", toolTitle(tool), detail)
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", scope)
@@ -409,15 +447,15 @@ func permissionQuestion(class permClass, tool, detail, scope string, cfg *Config
 		header, what = "Tool use", fmt.Sprintf("%s %s", tool, previewDetail(detail))
 		always = fmt.Sprintf("Yes, and don't ask again for %s this session", tool)
 	}
+	options := []core.QuestionOption{{Label: "Yes"}, {Label: always}, {Label: "No, and tell OnlyBash what to do differently (esc)"}}
+	if class == permExec && scope == "" {
+		options, always = append(options[:1], options[2]), ""
+	}
 	return core.Question{
 		Kind:     core.QuestionPermission,
 		Header:   header,
 		Question: what + "\n\nDo you want to proceed?",
-		Options: []core.QuestionOption{
-			{Label: "Yes"},
-			{Label: always},
-			{Label: "No, and tell OnlyBash what to do differently (esc)"},
-		},
+		Options:  options,
 	}, always
 }
 
@@ -454,40 +492,47 @@ func modeWord(m core.PermissionMode) string {
 	return "auto"
 }
 
-// ruleKey is what a "don't ask again" answer covers: a command prefix
+// exactLine starts the key of an answer for one command line as written, and
+// scopeExact stands for it in the prompt.
+const (
+	exactLine  = "line:"
+	scopeExact = "exact"
+)
+
+// ruleKeys are what a "don't ask again" answer covers: command prefixes
 // ("git status", "npm"), a web host, or a tool.
-func ruleKey(class permClass, tool, detail string) (key, scope string) {
+func ruleKeys(class permClass, tool, detail, root string) (keys []string, scope string) {
 	switch class {
 	case permEdit:
-		return "", ""
+		return nil, ""
 	case permExec:
-		p := commandPrefix(firstSegment(detail))
-		if p == "" {
-			return "", ""
+		prefixes := sessionPrefixes(detail, root)
+		for _, p := range prefixes {
+			keys = append(keys, "bash:"+p)
 		}
-		return "bash:" + p, "`" + p + "`"
+		return keys, joinWords(prefixes)
 	case permWeb:
 		host := detail
 		if u, err := url.Parse(detail); err == nil && u.Host != "" {
 			host = u.Hostname()
 		} else if tool == "web_search" {
-			return "web_search", "web searches"
+			return []string{"web_search"}, "web searches"
 		}
-		return "web:" + host, host
+		return []string{"web:" + host}, host
 	}
-	return "tool:" + tool, tool
+	return []string{"tool:" + tool}, tool
 }
 
 // commandAllowedBySession allows a command when every part of it is
-// read-only or covered by a "don't ask again" answer.
+// read-only, covered by a "don't ask again" answer, or a cd into the project.
 func commandAllowedBySession(m *Modes, sessionID, cmd, root string) bool {
 	parts := splitCommand(cmd)
 	if len(parts) == 0 {
 		return false
 	}
 	changed := changesLookup(parts)
-	for _, s := range parts {
-		if !changed && readOnlyCommand(s.text, root) {
+	for i, s := range parts {
+		if !changed && readOnlyCommand(s.text, root) || i == 0 && entersProject(cmd, parts, root) {
 			continue
 		}
 		if p := commandPrefix(s.text); s.subst || p == "" || definesFunction(s.text) || !m.allowed(sessionID, "bash:"+p) {
@@ -580,6 +625,11 @@ func readOnlySegment(seg, root string) bool {
 	if t, ok := strings.CutPrefix(strings.TrimSpace(seg), ">"); ok && strings.TrimSpace(t) == "/dev/null" {
 		return true // what is left of "cmd &>/dev/null"
 	}
+	for _, c := range readCommands(seg) {
+		if len(outputFiles(c)) > 0 {
+			return false
+		}
+	}
 	f := programWords(seg, root)
 	if len(f) == 0 || !readOnlyPrograms[f[0]] || setsByName(f) {
 		return false
@@ -605,30 +655,6 @@ func redirectsToFile(seg string) bool {
 		return true
 	}
 	return false
-}
-
-// simpleFileCommand is what accept-edits mode also runs without asking,
-// as Claude Code does: creating, copying and moving files.
-func simpleFileCommand(cmd, root string) bool {
-	segs := commandSegments(cmd)
-	if len(segs) == 0 {
-		return false
-	}
-	for _, s := range segs {
-		if readOnlySegment(s, root) {
-			continue
-		}
-		f := programWords(s, root)
-		if len(f) == 0 || redirectsToFile(s) {
-			return false
-		}
-		switch f[0] {
-		case "mkdir", "touch", "cp", "mv":
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 // permitRead applies deny and ask rules to file reads (Read(…) rules);

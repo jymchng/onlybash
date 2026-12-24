@@ -256,6 +256,54 @@ func TestSSHTunnelRestartsAfterDrop(t *testing.T) {
 	}
 }
 
+// A helper of ssh (ProxyCommand, ProxyJump) keeps ssh's output open after ssh
+// has ended. A GitHub Codespace is reached that way: renewing its connection
+// waited for the helper for ever, and with it every use of remote hosts.
+func TestSSHHelperDoesNotHoldUpTheHost(t *testing.T) {
+	f := newSSHFixture(t)
+	stub := filepath.Join(t.TempDir(), "ssh")
+	// #nosec G306 -- a script to run
+	if err := os.WriteFile(stub, []byte(strings.Replace(sshtest.Script, "#!/bin/sh\n", "#!/bin/sh\nsleep 25 &\n", 1)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.reg.now = time.Now
+	t.Cleanup(SetSSHCommand(stub))
+	h := f.hosts["gpu"]
+	tn, err := f.reg.openTunnel(context.Background(), "gpu", h, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { tn.close(); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(15 * time.Second):
+		t.Fatal("ending the tunnel waits for the helper of ssh")
+	}
+	if out, err := f.reg.run(context.Background(), h, "echo fine"); err != nil || out != "fine\n" {
+		t.Fatalf("a command that ended well: %q, %v", out, err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if _, err := f.reg.run(ctx, h, "sleep 24"); err == nil || time.Since(start) > 15*time.Second {
+		t.Fatalf("a command out of time: %v after %s", err, time.Since(start))
+	}
+}
+
+// Who waits for a host that another call is connecting gives up when its own
+// time is over.
+func TestSSHWaitForTheHostEnds(t *testing.T) {
+	f := newSSHFixture(t)
+	f.reg.hostLock("gpu") <- struct{}{}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, _, err := f.reg.ensureSSH(ctx, "gpu", f.hosts["gpu"], false); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("got %v", err)
+	}
+	<-f.reg.hostLock("gpu")
+}
+
 func TestSSHNeverPassesProxyCommand(t *testing.T) {
 	for _, opt := range []string{"ProxyCommand=nc %h %p", "proxycommand nc", "LocalCommand=touch /tmp/x", "PermitLocalCommand=yes", "ControlPath=/tmp/x", "Match exec true"} {
 		if err := ValidateSSH("me@gpu", []string{opt}); err == nil {

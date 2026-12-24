@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -42,10 +43,19 @@ type skillsSheet struct {
 	searching bool
 	byTokens  bool
 	problems  []string
+	loading   bool
+	err       string // why the skills could not be read
+}
+
+// ownSkills leaves out the bundled ones, as Claude Code's /skills does: the
+// panel and the counts show whether the person's own were found.
+func ownSkills(list []skills.Skill) []skills.Skill {
+	return slices.DeleteFunc(slices.Clone(list), func(k skills.Skill) bool { return k.Scope == skills.ScopeBundled })
 }
 
 func (m *model) openSkillsSheet(list []skills.Skill, problems []string) {
-	s := &skillsSheet{all: append([]skills.Skill(nil), list...), start: map[string]string{}, problems: problems}
+	own := ownSkills(list)
+	s := &skillsSheet{all: own, start: map[string]string{}, problems: problems}
 	for _, k := range s.all {
 		s.start[k.Name] = k.Mode
 	}
@@ -97,6 +107,10 @@ func (m *model) handleSkillsKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	switch key {
 	case "esc", "ctrl+c", "q":
+		if s.loading || s.err != "" {
+			m.skillsPanel = nil // nothing was shown, so nothing changed
+			return nil
+		}
 		return m.closeSkillsSheet()
 	case "up", "k":
 		if s.cursor > 0 {
@@ -138,7 +152,7 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 		return nil
 	default:
 		if err := config.SetSkillOverrides(projectDir(m.opts), changes); err != nil {
-			m.history = append(m.history, m.errorLine("skills: "+err.Error()))
+			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/skills")))
 			return nil
 		}
 		where := "in this project"
@@ -182,12 +196,20 @@ func skillOrigin(k *skills.Skill, project string) string {
 	return file
 }
 
-func (m model) renderSkillsSheet(width int) string {
+func (m *model) renderSkillsSheet(width int) string {
 	s, st := m.skillsPanel, m.styles
 	vis := s.visible()
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	b.WriteString("  " + st.bold.Render("Skills") + "\n")
+	if s.loading || s.err != "" {
+		if s.loading {
+			b.WriteString("  " + st.dim.Render("Loading…") + "\n\n  " + st.dim.Render("esc to close") + "\n")
+		} else {
+			b.WriteString(errorRows(st, s.err, width) + "\n  " + st.dim.Render(retryHint) + "\n")
+		}
+		return b.String()
+	}
 	count := plural(len(s.all), "skill", "skills")
 	if s.query != "" {
 		count = fmt.Sprintf("%d of %s", len(vis), count)

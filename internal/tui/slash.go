@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // slashCommand is one entry in the command menu. It mirrors the two-column
@@ -21,6 +23,8 @@ type slashCommand struct {
 	// once the command name is complete and a space is typed, and completing
 	// a skill that takes arguments leaves a space for them.
 	Hint string
+	// Aliases are other names of a builtin; a skill of that name goes first.
+	Aliases []string
 }
 
 // slashCommands is the command surface exposed by the client. Commands are
@@ -32,20 +36,20 @@ var slashCommands = []slashCommand{
 	{Name: "/goal", Description: "Set a Goal OnlyBash Checks Before Stopping", Hint: "[<condition> | clear]"},
 	{Name: "/goal-max", Description: "Clarify, Plan Goals, Then Implement and Verify Each", Hint: flowHint},
 	{Name: "/status", Description: "Show Version, Session, Model and Connections"},
-	{Name: "/usage", Description: "Show Context and Session Usage"},
+	{Name: "/usage", Description: "Show Context and Session Usage (also /cost)", Aliases: []string{"/cost"}},
 	{Name: "/config", Description: "Show the Effective Settings"},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
 	{Name: "/hooks", Description: "Review and approve command hooks"},
 	{Name: "/mcp", Description: "Manage MCP Servers", Hint: "[approve|deny NAME]"},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
-	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | enable | disable | uninstall NAME]"},
+	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | enable | disable | uninstall NAME]", Aliases: []string{"/plugins"}},
 	{Name: "/skills", Description: "List Available Skills"},
-	{Name: "/clear", Description: "Clear the Visible Transcript"},
+	{Name: "/clear", Description: "Start a New Conversation (also /reset, /new)", Hint: "[name for this one]", Aliases: []string{"/reset", "/new"}},
 	{Name: "/search", Description: "Search the Conversation", Hint: "[text]"},
 	{Name: "/rename", Description: "Rename the Current Conversation", Hint: "[name]"},
 	{Name: "/export", Description: "Save the Conversation to a File or the Clipboard", Hint: "[--all] [filename]"},
-	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal"},
-	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto]"},
+	{Name: "/background", Description: "Send This Session to the Background and Free the Terminal (also /bg)", Aliases: []string{"/bg"}},
+	{Name: "/effort", Description: "Set the Model's Effort Level", Hint: "[low|medium|high|xhigh|max|auto|status] [--session]"},
 	{Name: "/context", Description: "Show How Much of the Context Is in Use"},
 	{Name: "/btw", Description: "Ask a Side Question Without Adding It to the Conversation", Hint: "[question]"},
 	{Name: "/recap", Description: "Recap Where This Conversation Stands"},
@@ -56,16 +60,16 @@ var slashCommands = []slashCommand{
 	{Name: "/schedule", Description: "List Scheduled Prompts, or Add One (/schedule add …)"},
 	{Name: "/restart-daemon", Description: "Restart the Background Daemon on This Build"},
 	{Name: "/color", Description: "Set the Prompt Bar Colour for This Session", Hint: "[red|blue|green|yellow|purple|orange|pink|cyan|default]"},
-	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)"},
+	{Name: "/changelog", Description: "See What Changed in Each Release (also /release-notes)", Aliases: []string{"/release-notes"}},
 	{Name: "/keybindings", Description: "Create or Reload Your Keybindings File"},
 	{Name: "/statusline", Description: "Set a Command Whose Output Shows Under the Footer", Hint: "[command]"},
 	{Name: "/theme", Description: "Change the Colour Theme", Hint: "[name]"},
-	{Name: "/rewind", Description: "Rewind the Conversation, and Files if Asked, to Before an Earlier Prompt", Hint: "[n [files|both] | undo]"},
-	{Name: "/resume", Description: "Resume Another Conversation From This Project", Hint: "[session ID or search term]"},
-	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There", Hint: "[name]"},
+	{Name: "/rewind", Description: "Rewind the Conversation, and Files if Asked, to Before an Earlier Prompt (also /undo, /checkpoint)", Hint: "[n [files|both] | undo]", Aliases: []string{"/checkpoint", "/undo"}},
+	{Name: "/resume", Description: "Resume Another Conversation From This Project (also /continue)", Hint: "[session ID or search term]", Aliases: []string{"/continue"}},
+	{Name: "/branch", Description: "Branch the Conversation Into a New Session and Continue There (also /fork)", Hint: "[name]", Aliases: []string{"/fork"}},
 	{Name: "/diff", Description: "Show the Uncommitted Changes"},
 	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
-	{Name: "/permissions", Description: "Show the Permission Rules in Effect", Hint: "[allow|ask|deny <rule>]"},
+	{Name: "/permissions", Description: "Show the Permission Rules in Effect (also /allowed-tools)", Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
 	{Name: "/add-dir", Description: "Add a Working Directory", Hint: "<path>"},
 	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)", Hint: "[n]"},
 	{Name: "/exit", Description: "Exit OnlyBash"},
@@ -168,7 +172,7 @@ func filterCommands(all []slashCommand, filter string) []slashCommand {
 	}
 	var out []slashCommand
 	for _, c := range all {
-		if strings.Contains(strings.ToLower(c.Name), f) {
+		if strings.Contains(strings.ToLower(c.Name), f) || slices.ContainsFunc(c.Aliases, func(a string) bool { return strings.HasPrefix(a, "/"+f) }) {
 			out = append(out, c)
 		}
 	}
@@ -193,13 +197,26 @@ func parseSlashLine(text string, extra ...slashCommand) (name, args string, ok b
 	if !strings.HasPrefix(text, "/") {
 		return "", "", false
 	}
-	name, args, _ = strings.Cut(text, " ")
+	name, args = skills.CutCommand(text)
 	for _, c := range append(append([]slashCommand{}, slashCommands...), extra...) {
 		if c.Name == name {
-			return name, strings.TrimSpace(args), true
+			return name, args, true
 		}
 	}
+	if full := fullCommandName(name); full != name {
+		return full, args, true
+	}
 	return "", "", false
+}
+
+// fullCommandName is the builtin an alias stands for; other names stay.
+func fullCommandName(name string) string {
+	for _, c := range slashCommands {
+		if slices.Contains(c.Aliases, name) {
+			return c.Name
+		}
+	}
+	return name
 }
 
 // slashLine is parseSlashLine with the session's skills, or never a command
@@ -272,7 +289,7 @@ func acceptSlashToken(value string, start, end int, name string, addSpace bool) 
 
 // menuFilter is the filter the slash menu renders for the token under the
 // caret (with its leading slash, which filterSlash strips).
-func (m model) menuFilter() string {
+func (m *model) menuFilter() string {
 	if q, _, _, ok := slashToken(m.input.Value(), m.input.Position()); ok {
 		return "/" + q
 	}
@@ -283,7 +300,7 @@ func (m model) menuFilter() string {
 // is exactly one completed command name followed by a space: its syntax,
 // from a skill's argument-hint frontmatter or a builtin's table. It describes
 // what comes next, so it disappears as soon as an argument is typed.
-func (m model) commandArgumentHint() string {
+func (m *model) commandArgumentHint() string {
 	if m.opts.DisableSlashCommands || m.shellMode || m.menuOpen || m.mentionOpen || len(m.pasteHead) > 0 || len(m.pasteTail) > 0 {
 		return ""
 	}

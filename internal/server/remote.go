@@ -53,6 +53,7 @@ type remoteHub struct {
 
 	mu        sync.Mutex
 	followers map[string]*follower
+	readTo    map[string]int64 // mirror + remote task → last event read for messages
 	ctx       context.Context
 	cancel    context.CancelFunc
 	wg        sync.WaitGroup
@@ -60,7 +61,7 @@ type remoteHub struct {
 
 func newRemoteHub(s *Server, reg *remote.Registry) *remoteHub {
 	ctx, cancel := context.WithCancel(context.Background())
-	h := &remoteHub{srv: s, reg: reg, followers: map[string]*follower{}, ctx: ctx, cancel: cancel}
+	h := &remoteHub{srv: s, reg: reg, followers: map[string]*follower{}, readTo: map[string]int64{}, ctx: ctx, cancel: cancel}
 	h.wg.Add(1)
 	go h.reapTunnels()
 	return h
@@ -232,6 +233,8 @@ type remoteSpawnBody struct {
 		SessionID  string `json:"session_id"`
 		TaskID     string `json:"task_id"`
 		ToolCallID string `json:"tool_call_id"`
+		// ReadsMessages is sent only to a host that knows it ("messages.back").
+		ReadsMessages bool `json:"reads_messages,omitempty"`
 	} `json:"origin"`
 }
 
@@ -261,8 +264,8 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 	if err := acceptsSpawn(""); err != nil {
 		return nil, err
 	}
-	if h.srv.executor == nil || h.srv.Provider == nil {
-		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider configured")
+	if why := h.srv.cannotRun(); why != "" {
+		return nil, api.NewError(http.StatusServiceUnavailable, "no_provider", "this host has no model provider that is ready: "+why)
 	}
 	var body remoteSpawnBody
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
@@ -277,7 +280,7 @@ func (h *remoteHub) AcceptSpawn(ctx context.Context, raw []byte, key string) (an
 		return nil, api.NewError(http.StatusBadRequest, "invalid_request", "origin.host and origin.session_id are required")
 	}
 	sp := &spawner{exec: h.srv.executor, task: &core.Task{Metadata: map[string]string{}}, session: &core.Session{}}
-	origin := core.SpawnOrigin{Host: body.Origin.Host, SessionID: body.Origin.SessionID, TaskID: body.Origin.TaskID, ToolCallID: body.Origin.ToolCallID}
+	origin := core.SpawnOrigin{Host: body.Origin.Host, SessionID: body.Origin.SessionID, TaskID: body.Origin.TaskID, ToolCallID: body.Origin.ToolCallID, ReadsMessages: body.Origin.ReadsMessages}
 	find := func() *runtime.SpawnResult { return h.findAccepted(ctx, origin) }
 	claim := ""
 	if key != "" {

@@ -407,6 +407,13 @@ Output lines are untrusted text.
 | LSP tool | The agent can run compilers and linters in the shell |
 | Agent teams, cloud schedules, artifacts | Overlap with existing messaging, or depend on vendor services |
 
+### Names that are no command (read 2026-12-23)
+
+From the public pages `errors.md` ("Unknown command") and `commands.md`: in a terminal session Claude Code answers
+`Unknown command: /hepl. Did you mean /help?` and sends nothing; elsewhere (`-p`, the SDK) the text goes to the model with a
+note that the command did not run. A first word that is a path or starts with punctuation is an ordinary prompt. OnlyBash does
+the same. Its `/fork` differs: here it is `/branch`; Claude Code's copies the conversation into a background session.
+
 ## Addendum (2026-12-23): imports in CLAUDE.md (card #278)
 
 Sources: DOC/memory ("Import additional files", "HTML comments") and the changelog. No product was run.
@@ -421,3 +428,18 @@ Sources: DOC/memory ("Import additional files", "HTML comments") and the changel
 - [P] OnlyBash adds: `Read` deny and ask rules, the sandbox's hidden files and OnlyBash's own files hold for imports; an
   import made by a project's file is the project's, also when the person's own file imported that one; imports appear as
   sections of their own after the importing file; left-out ones are named by `/memory` and on stderr with `-p`.
+
+## Addendum (2026-12-23): /code-review and /security-review (card #251)
+
+Sources: DOC/commands, DOC/skills, DOC/code-review-local and the changelog. No product was run.
+
+- [V] `/code-review [effort] [--fix] [--comment] [--include-nits] [--include-pre-existing] [--max-findings n] [pr#|branch|path]` is
+  a bundled skill; `/review` is its alias. Without a target it takes the branch's commits ahead of `origin`'s default branch
+  plus uncommitted changes to tracked files. Ranges such as `main...my-feature` are targets too. Without `--fix` the instructions
+  ask for a report only; edits go through the permission mode.
+- [V] `/security-review` is a built-in command without documented arguments; it reviews the diff to `origin`'s default branch.
+- [V] A personal or project skill of the same name replaces the bundled one; the alias still runs the bundled one. `/skills` omits
+  bundled skills. `skillOverrides` can switch one off.
+- [P] OnlyBash differs: untracked files count as changes; without an `origin` the local `main` or `master` is the base;
+  `/security-review` takes targets; only a person can start them; they run as an ordinary turn, not in a background subagent;
+  no pull request numbers, `--comment`, `ultra`, nit or count options.

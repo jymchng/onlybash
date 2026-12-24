@@ -41,14 +41,17 @@ const configUsage = `Usage:
   onlybash config env [--all]        Environment variables OnlyBash reads (Claude Code's included)
                                      and which are set; --all maps every Claude Code variable
   onlybash config path               Print the user settings file path
-The daemon reads settings when it starts: after a change, run onlybash restart.
+A running daemon uses a change from the next turn on; for the few settings it reads only at its
+start, config set says so: onlybash restart.
 
 Keys (camelCase, as in Claude Code's settings.json):
   provider, model, mode, server, apiToken, apiAddr, dataDir, executor, sandboxImage,
   sandboxNetwork, sandbox.mode (off|read-only|workspace-write; user and managed files only), transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
   compactMethod (text|warm), compactKeepTokens,
+  effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
+  preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool
@@ -375,17 +378,18 @@ func configEdit(verb string, args []string, stdout, stderr io.Writer) int {
 	if verb == "set" {
 		warnUnused(stderr, path, args[0])
 	}
-	restartHint(stdout)
+	if config.NeedsRestart(args[0]) {
+		restartHint(stdout, args[0])
+	}
 	return exitOK
 }
 
-// restartHint tells that a running daemon keeps the settings it started
-// with (it reads them once).
-func restartHint(w io.Writer) {
+// restartHint tells that a running daemon keeps the key it started with.
+func restartHint(w io.Writer, key string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if st := daemonManager().Status(ctx); st.Running && st.Lock != nil {
-		fmt.Fprintf(w, "The daemon (pid %d) still uses the settings it started with; apply with: onlybash restart\n", st.Lock.PID)
+		fmt.Fprintf(w, "The daemon (pid %d) still uses the %s it started with. Apply it: onlybash restart\n", st.Lock.PID, key)
 	}
 }
 
@@ -560,6 +564,5 @@ func configAddProvider(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	restartHint(stdout)
 	return exitOK
 }

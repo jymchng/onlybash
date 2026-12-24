@@ -15,7 +15,6 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	onlybash "github.com/jymchng/onlybash"
 	"github.com/jymchng/onlybash/internal/changelog"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/update"
@@ -103,7 +102,7 @@ func runChangelog(args []string, stdout, stderr io.Writer) int {
 			return exitUsage
 		}
 	}
-	text, ok := changelogText(changelog.Parse(onlybash.Changelog), version, readLastVersion().Previous, fs.Arg(0), *since, *all, *brief, notesWidth())
+	text, ok := changelogText(changelog.Releases(), version, readLastVersion().Previous, fs.Arg(0), *since, *all, *brief, notesWidth())
 	if !ok {
 		fmt.Fprintln(stderr, "onlybash: "+text)
 		return exitError

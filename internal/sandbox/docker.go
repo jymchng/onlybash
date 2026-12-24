@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // DefaultDockerImage is used when the policy does not name an image.
@@ -132,11 +134,11 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 		}
 		pid := cmd.Process.Pid
 		d.track(pid, cmd)
-		return &ExecResult{PID: pid, Duration: time.Since(started)}, nil
+		return &ExecResult{PID: pid, Duration: max(0, time.Since(started))}, nil
 	}
 
 	err := cmd.Run()
-	duration := time.Since(started)
+	duration := max(0, time.Since(started)) // a virtual machine's clock can step back
 	result := &ExecResult{
 		Stdout:    stdout.String(),
 		Stderr:    stderr.String(),
@@ -219,7 +221,7 @@ func (d *Docker) WriteFile(ctx context.Context, relPath string, data []byte) err
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return fmt.Errorf("write file: mkdir: %w", err)
 	}
-	if err := os.WriteFile(target, data, 0o644); err != nil {
+	if err := disk.Overwrite(target, data, 0o644); err != nil {
 		return fmt.Errorf("write file: %w", err)
 	}
 	return nil

@@ -36,7 +36,7 @@ var WorkingTips = []string{
 }
 
 // animTick schedules the next animation frame.
-func (m model) animTick() tea.Cmd {
+func (m *model) animTick() tea.Cmd {
 	d := time.Duration(frameMillis[m.animFrame]) * time.Millisecond
 	return tea.Tick(d, func(time.Time) tea.Msg { return animTickMsg{} })
 }
@@ -64,7 +64,7 @@ func nextRotating(current string, list []string) string {
 }
 
 // spinnerGlyph returns the current animation frame.
-func (m model) spinnerGlyph() string {
+func (m *model) spinnerGlyph() string {
 	if m.animFrame < 0 || m.animFrame >= len(AnimFrames) {
 		return AnimFrames[0]
 	}
@@ -73,7 +73,7 @@ func (m model) spinnerGlyph() string {
 
 func randomVerb() string { return WorkingVerbs[rand.Intn(len(WorkingVerbs))] }
 
-func (m model) animationVisible() bool {
+func (m *model) animationVisible() bool {
 	if m.overlay != nil || m.info != nil || m.question != nil || m.picker != nil || m.memoryPanel != nil || m.skillsPanel != nil || m.pluginPanel != nil || m.autocompact != nil || m.mcpPanel != nil || m.hooksPanel != nil || m.bg != nil || m.rewindPanel != nil || m.resumePanel != nil {
 		return false
 	}

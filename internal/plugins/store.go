@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Store is ~/.onlybash/plugins:
@@ -117,7 +119,7 @@ func (s Store) update(ctx context.Context, edit func(*State) error) error {
 			break
 		}
 		if !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) {
-			return err
+			return disk.Explain(err)
 		}
 		// The lock is held only while a small file is rewritten.
 		if st, serr := os.Stat(lock); serr == nil && time.Since(st.ModTime()) > time.Minute {
@@ -145,23 +147,7 @@ func (s Store) update(ctx context.Context, edit func(*State) error) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(s.statePath(), append(data, '\n'))
-}
-
-func writeAtomic(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*") // mode 0600
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return disk.Replace(s.statePath(), append(data, '\n'), 0o600)
 }
 
 // tree is the approved file list over the installed copy.

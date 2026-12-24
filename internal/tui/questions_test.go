@@ -345,6 +345,36 @@ func TestOutsideSandboxIsMarked(t *testing.T) {
 	}
 }
 
+// S74-6: with the choice that saves a rule, all of the rule is drawn in a
+// narrow window and esc still means "No". What happened to it is told.
+func TestPermissionPromptShowsSavedRule(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 40
+	rule := "Bash(cd packages/some-long-name/web && go test -run TestSomething ./internal/config)"
+	pq := q("x\n\nDo you want to proceed?", "Bash command", false,
+		"Yes", "Yes, and don't ask again for `go test` commands this session", "Yes, and don't ask again in this project", "No, and tell OnlyBash what to do differently (esc)")
+	pq["kind"] = core.QuestionPermission
+	pq["options"].([]any)[2].(map[string]any)["description"] = "saves " + rule + " in .onlybash/settings.local.json"
+	mm, _ := m.handleEvent(questionEvent(pq))
+	m = mm.(model)
+	if v := strings.Join(strings.Fields(m.View()), " "); !strings.Contains(v, "saves "+rule+" in .onlybash/settings.local.json") {
+		t.Fatalf("the rule is cut:\n%s", m.View())
+	}
+	s := m.question
+	m = pressKeys(t, m, kEsc)
+	if a := s.answers()[pq["question"].(string)]; !strings.HasPrefix(a, "No") {
+		t.Fatalf("esc answered %q", a)
+	}
+	for _, c := range []struct{ err, want string }{{"", "Saved Bash(make) in f"}, {"disk full", "Bash(make) was not saved, so you will be asked again: disk full"}} {
+		mm, _ = m.handleEvent(&core.Event{Type: "permission.saved", Data: map[string]any{"rule": "Bash(make)", "file": "f", "error": c.err}})
+		m = mm.(model)
+		if h := strings.Join(m.history, ""); !strings.Contains(h, c.want) {
+			t.Errorf("no %q in:\n%s", c.want, h)
+		}
+	}
+}
+
 // An answer that is wider than the window wraps: what "don't ask again" is
 // about stays readable.
 func TestWideAnswerWraps(t *testing.T) {

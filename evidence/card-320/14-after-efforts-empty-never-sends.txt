@@ -1,0 +1,34 @@
+$ onlybash restart; onlybash config set providers.gw.reasoning.efforts '[]'; : > ~/log; echo '[done]
+'
+✓ daemon restarted (pid 915441, dev, http://127.0.0.1:33035)
+set providers.gw.reasoning.efforts in /tmp/walk/home/.onlybash/settings.json
+[done]
+$ onlybash -p --effort low hi; cat ~/log; echo '[done]'
+Hello from gateway two.
+two: without output_config: 200
+[done]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

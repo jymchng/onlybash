@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -176,6 +177,42 @@ func TestBackgroundResumeCopiesRunningSession(t *testing.T) {
 	var result map[string]string
 	if err := json.Unmarshal([]byte(out), &result); err != nil || code != 0 || !copied || !submitted || result["session_id"] != "ses_copy" || result["copied_from"] != "ses_old" {
 		t.Fatalf("exit %d, out %q, err %q", code, out, errOut)
+	}
+}
+
+// Card #280: a --bg task carries the effort level, --effort's before the one
+// in the settings.
+func TestBackgroundTaskCarriesEffort(t *testing.T) {
+	home := t.TempDir()
+	t.Chdir(t.TempDir())
+	t.Setenv("ONLYBASH_HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"effortLevel":"low"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/tasks"):
+			var body struct{ Metadata map[string]string }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			got = body.Metadata["effort"]
+			fmt.Fprint(w, `{"task_id":"tsk_1"}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/agents":
+			fmt.Fprint(w, `{"agents":[]}`)
+		default:
+			fmt.Fprint(w, `{"id":"x_1","model":"gpt-5.6","provider":"openai"}`)
+		}
+	}))
+	defer srv.Close()
+	for want, args := range map[string][]string{"low": nil, "high": {"--effort", "high"}, "medium": {"--settings", `{"effortLevel":"medium"}`}} {
+		got = ""
+		if code, out, errOut := run(append([]string{"--server", srv.URL, "--bg", "--json"}, append(args, "a task")...)...); code != 0 || got != want {
+			t.Errorf("%v: effort %q, want %q (exit %d, %s %s)", args, got, want, code, out, errOut)
+		}
+	}
+	t.Setenv("ONLYBASH_EFFORT_LEVEL", "hihg")
+	if code, _, errOut := run("--server", srv.URL, "--bg", "a task"); code != exitUsage || !strings.Contains(errOut, "ONLYBASH_EFFORT_LEVEL") {
+		t.Errorf("a wrong value: exit %d, %s", code, errOut)
 	}
 }
 

@@ -154,7 +154,7 @@ func TestSendNowKeepsCommandsQueued(t *testing.T) {
 	t.Parallel()
 	var l sendNowLog
 	m := newSendNowModel(t, &l)
-	m.queued = []string{"/clear", "now", "!echo hi"}
+	m.queued = []string{"/compact", "now", "!echo hi"}
 	m.input.SetValue("")
 	next, _ := m.Update(keyMsg("ctrl+x"))
 	m = next.(model)
@@ -171,10 +171,10 @@ func TestSendNowKeepsCommandsQueued(t *testing.T) {
 	if len(posts) != 1 || posts[0] != "now" {
 		t.Fatalf("only the prompt is steered, got %v", posts)
 	}
-	if len(m.queued) != 2 || m.queued[0] != "/clear" || m.queued[1] != "!echo hi" {
+	if len(m.queued) != 2 || m.queued[0] != "/compact" || m.queued[1] != "!echo hi" {
 		t.Fatalf("queued %q", m.queued)
 	}
-	if got := m.queuedTexts(); len(got) != 3 || got[0] != "/clear" || got[1] != "now" || got[2] != "!echo hi" {
+	if got := m.queuedTexts(); len(got) != 3 || got[0] != "/compact" || got[1] != "now" || got[2] != "!echo hi" {
 		t.Fatalf("block order %q", got)
 	}
 	// The turn reads "now": only the command and shell line remain.
@@ -182,13 +182,13 @@ func TestSendNowKeepsCommandsQueued(t *testing.T) {
 	next, _ = m.Update(eventMsg{ev: &core.Event{TaskID: "tsk_live", SessionID: "ses_live", Type: "user.message",
 		Data: map[string]any{"ids": []any{id}, "texts": []any{"now"}}}})
 	m = next.(model)
-	if got := m.queued; len(got) != 2 || got[0] != "/clear" || got[1] != "!echo hi" {
+	if got := m.queued; len(got) != 2 || got[0] != "/compact" || got[1] != "!echo hi" {
 		t.Fatalf("queued after read %q", got)
 	}
 
 	// A post refused when the turn has ended goes back into the queue at its
 	// original position.
-	m.queued = []string{"/clear", "second"}
+	m.queued = []string{"/compact", "second"}
 	l.mu.Lock()
 	l.refuse = true
 	l.mu.Unlock()
@@ -197,7 +197,7 @@ func TestSendNowKeepsCommandsQueued(t *testing.T) {
 	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
 	m = next.(model)
 	m = run(t, m, cmd)
-	if got := m.queued; len(got) != 2 || got[0] != "/clear" || got[1] != "second" {
+	if got := m.queued; len(got) != 2 || got[0] != "/compact" || got[1] != "second" {
 		t.Fatalf("refused post back in queue: %q (posted %v)", got, m.posted)
 	}
 }

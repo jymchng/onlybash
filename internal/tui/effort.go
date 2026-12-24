@@ -1,0 +1,154 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/envvar"
+)
+
+// effortAbout is what each level of config.EffortLevels is for.
+var effortAbout = map[string]string{
+	"low":    "quick answers and simple edits; fewest tokens",
+	"medium": "most everyday tasks",
+	"high":   "careful work on harder problems",
+	"xhigh":  "long, difficult coding and agent work",
+	"max":    "the hardest problems, when cost matters least",
+}
+
+// effortInForce is a reasoning effort level, where it comes from, and what
+// the model runs at.
+type effortInForce struct{ level, from, taken string }
+
+// effortFor is the level for a model, by the first of: the variable, /effort
+// in this session, --effort, the settings.
+func (o Options) effortFor(id string) effortInForce {
+	switch v := strings.ToLower(envvar.Get(envvar.EffortLevel)); {
+	case v == "auto" || v == "unset":
+		return effortInForce{from: envvar.EffortLevel}
+	case effortAbout[v] != "":
+		return effortInForce{level: v, from: envvar.EffortLevel}
+	}
+	switch {
+	case o.Effort != "" && o.EffortPicked:
+		return effortInForce{level: o.Effort, from: "chosen in this session"}
+	case o.Effort != "":
+		return effortInForce{level: o.Effort, from: "--effort"}
+	}
+	if s := o.SavedEffort.For(id); s.Level != "" {
+		return effortInForce{level: s.Level, from: savedIn(s)}
+	}
+	return effortInForce{}
+}
+
+// savedIn names the file first: a narrow /status cuts the end.
+func savedIn(s config.SavedEffort) string {
+	where := s.Path
+	if where != "--settings" {
+		name := settingsSourceName(where)
+		where = strings.ToLower(name[:1]) + name[1:]
+	}
+	if s.Key == "modelSettings" {
+		return where + ", for this model"
+	}
+	return where + ", " + s.Key
+}
+
+// EffortLevel is the level this conversation's turns ask for, or "".
+func (o Options) EffortLevel() string { return o.effortFor(o.Model).level }
+
+// effortFor is Options.effortFor with what the model runs at.
+func (m *model) effortFor(provider, id string) effortInForce {
+	e := m.opts.effortFor(id)
+	e.taken = m.opts.SavedEffort.Taken(provider, id, e.level)
+	return e
+}
+
+func (e effortInForce) String() string {
+	switch {
+	case e.level == "" && e.from != "":
+		return "auto: no level is sent (" + e.from + ")"
+	case e.level == "":
+		return "auto (the provider's default)"
+	case e.taken == "":
+		return e.level + " (" + e.from + "), but this model takes no level, so none is sent"
+	case e.taken != e.level:
+		return e.level + " (" + e.from + "), which runs as " + e.taken + " on this model"
+	}
+	return e.level + " (" + e.from + ")"
+}
+
+// effortCommand runs /effort: a level is for this session's next turns and,
+// except max and with --session, kept in the settings for the model in use.
+func (m *model) effortCommand(args string) {
+	command := strings.TrimSpace("/effort " + args)
+	id, provider := m.currentModelName(), m.provider
+	if e := m.viewedEntry(); e != nil && e.Provider != "" {
+		provider = e.Provider
+	}
+	level, session := "", false
+	for _, w := range strings.Fields(strings.ToLower(args)) {
+		switch {
+		case w == "--session":
+			session = true
+		case level == "":
+			level = w
+		default:
+			level += " " + w
+		}
+	}
+	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " or auto."
+	var said []string
+	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+	failed := false
+	switch {
+	case (level == "" || level == "status") && !session:
+		say("Effort level: %s.", m.effortFor(provider, id))
+		if low := m.opts.SavedEffort.Passed(id); low != "" && m.opts.effortFor(id).from == "" {
+			say("effortLevel (%s) in user settings is not used for %s: choose a level here to save one for it.", low, id)
+		}
+		if level == "" {
+			say("Usage: %s", usage)
+		}
+	case effortAbout[level] != "":
+		m.opts.Effort, m.opts.EffortPicked = level, true
+		switch {
+		case level == "max":
+			say("Set effort level to max for this session only (max is never saved): %s.", effortAbout[level])
+		case session:
+			say("Set effort level to %s for this session only: %s.", level, effortAbout[level])
+		default:
+			next, err := m.opts.SavedEffort.Save(id, level)
+			if err != nil {
+				say("Set effort level to %s for this session only: it could not be saved: %v", level, err)
+				failed = true
+				break
+			}
+			m.opts.SavedEffort = next
+			say("Set effort level to %s, saved for %s in new sessions: %s.", level, id, effortAbout[level])
+			if s := next.For(id); s.Key != "modelSettings" || s.Path != config.SettingsPath() {
+				say("In this folder new sessions still start with %s (%s).", s.Level, savedIn(s))
+			}
+		}
+		if e := m.effortFor(provider, id); e.from == envvar.EffortLevel || e.taken != level {
+			say("In force now: %s.", e)
+		}
+	case level == "auto" || level == "default" || level == "reset":
+		m.opts.Effort, m.opts.EffortPicked = "", false
+		if session {
+			say("Cleared this session's effort level.")
+		} else if next, err := m.opts.SavedEffort.Save(id, ""); err != nil {
+			say("Cleared this session's effort level, but not the saved one: %v", err)
+			failed = true
+		} else {
+			m.opts.SavedEffort = next
+			say("Cleared the effort level of this session and the one saved for %s.", id)
+		}
+		say("Effort level: %s.", m.effortFor(provider, id))
+	default:
+		say("Unknown effort level %q. Usage: %s", level, usage)
+		failed = true
+	}
+	m.sessionReply(command, strings.Join(said, " "), failed)
+}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -49,6 +50,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
 	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
+	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
 	r.Post("/sessions/{session_id}/rewind", s.postRewind)
 	r.Post("/sessions/{session_id}/goal/check", s.checkGoal)
@@ -427,6 +429,16 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := filepath.Join(dir, "transcript.json")
+	q := r.URL.Query()
+	if b, ok := s.deps.Unsaved.Get(path); ok { // the file is behind
+		if q.Has("tail") || q.Has("offset") || q.Has("limit") {
+			s.transcriptWindow(w, r, bytes.NewReader(b), q)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(b)
+		return
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -442,7 +454,6 @@ func (s *Server) getTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	q := r.URL.Query()
 	if q.Has("tail") || q.Has("offset") || q.Has("limit") {
 		s.transcriptWindow(w, r, f, q)
 		return
@@ -629,7 +640,7 @@ func (s *Server) putTranscript(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := s.deps.Unsaved.Replace(path, func() error { return os.Rename(tmp, path) }); err != nil {
 		respondError(w, r, err)
 		return
 	}
@@ -665,9 +676,9 @@ func (s *Server) patchSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Provider != nil {
 		*in.Provider = strings.TrimSpace(*in.Provider)
-		if *in.Provider != "" && s.deps.Config != nil {
-			if _, _, ok := s.deps.Config.LookupProvider(*in.Provider); !ok {
-				respondError(w, r, errBadRequest("provider "+*in.Provider+" is not defined; see `onlybash config providers`"))
+		if cfg := s.providers(); *in.Provider != "" && cfg != nil {
+			if _, _, ok := cfg.LookupProvider(*in.Provider); !ok {
+				respondError(w, r, errBadRequest(config.NotDefined(*in.Provider)))
 				return
 			}
 		}

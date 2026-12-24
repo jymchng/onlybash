@@ -41,6 +41,10 @@ func IsDaemonHandover(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Code == "daemon_handover"
 }
 
+// Reconnects reports a client of the per-user daemon, which it can start and
+// follow, and not of a server elsewhere.
+func (c *Client) Reconnects() bool { return c.reconnect != nil }
+
 // Error implements error.
 func (e *APIError) Error() string {
 	if e.RequestID != "" {
@@ -83,6 +87,7 @@ func WithHTTPClient(hc *http.Client) Option { return func(c *Client) { c.http = 
 
 // Client talks to an OnlyBash server.
 type Client struct {
+	recover   func(ctx context.Context) (string, error)
 	loc       *baseLoc
 	prefix    string
 	token     string
@@ -121,6 +126,11 @@ func New(baseURL string, opts ...Option) *Client {
 	}
 	for _, o := range opts {
 		o(c)
+	}
+	if c.recover != nil {
+		hc := *c.http
+		hc.Transport = &recovering{next: hc.Transport, c: c}
+		c.http = &hc
 	}
 	return c
 }
