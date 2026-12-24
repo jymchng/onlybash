@@ -217,8 +217,12 @@ func TestShiftTabCyclesMode(t *testing.T) {
 			t.Fatalf("cycle = %v, want %v", got, want)
 		}
 	}
-	if nextPerm(core.PermPlan, true) != core.PermBypass || nextPerm(core.PermBypass, true) != core.PermAuto {
+	if nextPerm(core.PermPlan, true, false) != core.PermBypass || nextPerm(core.PermBypass, true, false) != core.PermAuto {
 		t.Fatal("bypass not in the allowed cycle")
+	}
+	// Card #393: disableAutoMode takes auto out of the cycle.
+	if nextPerm(core.PermPlan, false, true) != core.PermManual || nextPerm(core.PermBypass, true, true) != core.PermManual {
+		t.Fatal("auto in the cycle although the settings forbid it")
 	}
 }
 

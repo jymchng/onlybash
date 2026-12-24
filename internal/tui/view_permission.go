@@ -60,7 +60,7 @@ func (m *model) applyViewPermission(msg viewPermissionMsg) {
 	if msg.mode == "" || msg.sessionID != m.permissionSession() || msg.gen != m.permGen || len(m.permOut) > 0 {
 		return
 	}
-	if msg.mode == core.PermBypass && !m.opts.AllowBypass {
+	if msg.mode == core.PermBypass && !m.opts.AllowBypass || msg.mode == core.PermAuto && m.opts.NoAuto {
 		msg.mode = core.PermManual // what the settings make of it
 	}
 	m.opts.Permission = msg.mode

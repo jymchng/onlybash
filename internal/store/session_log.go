@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"maps"
@@ -25,6 +24,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const (
@@ -95,7 +95,7 @@ func NewSessionLogs(root string, deltaBytes int) *SessionLogs {
 // Path is the session's event file: <root>/<sessionID>/events.jsonl.
 func (l *SessionLogs) Path(sessionID string) (string, error) {
 	if sessionID == "" || sessionID == "." || sessionID == ".." || strings.ContainsAny(sessionID, `/\`) {
-		return "", fmt.Errorf("session log: unsafe session id %q", sessionID)
+		return "", errs.Errorf("session log: unsafe session id %q", sessionID)
 	}
 	return filepath.Join(l.Root, sessionID, sessionEventsFile), nil
 }
@@ -147,7 +147,7 @@ func (l *SessionLogs) AppendAll(sessionID string, evs []*core.Event) error {
 		}
 		line, err := json.Marshal(ev)
 		if err != nil {
-			return fmt.Errorf("session log: encode event: %w", err)
+			return errs.Errorf("session log: encode event: %w", err)
 		}
 		l := logLine{output: isOutputEvent(ev), frame: core.EventIsStreamFrame(ev), data: append(line, '\n')}
 		if l.output || ev.Type == "tool.end" {

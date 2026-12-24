@@ -7,13 +7,15 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
-// DeadRule is a deny or ask rule that can never match (card #135).
+// DeadRule is a deny or ask rule that can never match (card #135), or another
+// restriction that has no effect (card #393).
 type DeadRule struct {
-	List string // deny or ask
+	List string // deny or ask; "" for what is no rule
 	Text string // the rule, where it is, why, and the likely right spelling
 }
 
@@ -61,6 +63,13 @@ func DeadRules(from RuleSources) []DeadRule {
 			add(r.List, r.Rule, r.Path, rulecheck.Explain(r.List, r.Rule))
 		}
 	}
+	limits := config.Limits(files, sources)
+	if files {
+		limits = append(limits, hooks.FileHooks(hooks.Load(from.Dir, sources))...)
+	}
+	for _, l := range limits {
+		out = append(out, DeadRule{Text: termtext.Printable(l)})
+	}
 	for _, r := range from.Deny {
 		add("deny", r, "--disallowedTools", rulecheck.Explain("deny", r))
 	}
@@ -90,7 +99,7 @@ func DeadRuleLines(dead []DeadRule) []string {
 	var out []string
 	for i, d := range dead {
 		if i == maxDeadRules {
-			return append(out, "More rules match nothing. To see them all: onlybash config check")
+			return append(out, "There is more that has no effect. To see it all: onlybash config check")
 		}
 		out = append(out, d.Text)
 	}

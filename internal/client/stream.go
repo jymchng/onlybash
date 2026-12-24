@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // newJSONRequest builds a request with a JSON body (used where headers such as
@@ -58,7 +58,7 @@ func (c *Client) send(req *http.Request, out any) error {
 		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && err != io.EOF {
-		return fmt.Errorf("decode %s %s: %w", req.Method, req.URL.Path, err)
+		return errs.Errorf("decode %s %s: %w", req.Method, req.URL.Path, err)
 	}
 	return nil
 }
@@ -166,7 +166,7 @@ func (s *NotificationStream) pump() {
 		}
 		var n Notification
 		if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &n); err != nil {
-			s.Errs <- fmt.Errorf("decode notification: %w", err)
+			s.Errs <- errs.Errorf("decode notification: %w", err)
 			return
 		}
 		s.Notifications <- n
@@ -284,7 +284,7 @@ func (s *EventStream) pump() {
 		payload := strings.TrimPrefix(line, "data: ")
 		var ev core.Event
 		if err := json.Unmarshal([]byte(payload), &ev); err != nil {
-			s.Errs <- fmt.Errorf("decode event: %w", err)
+			s.Errs <- errs.Errorf("decode event: %w", err)
 			return
 		}
 		if ev.Seq == 0 {
@@ -383,7 +383,7 @@ func consumeEvents(s *EventStream, cursor *int64, onEvent func(*core.Event)) str
 			if err != nil {
 				return streamOutcome{err: err, delivered: delivered}
 			}
-			return streamOutcome{err: fmt.Errorf("event stream for task closed before a terminal event"), delivered: delivered}
+			return streamOutcome{err: errs.Errorf("event stream for task closed before a terminal event"), delivered: delivered}
 		}
 		if ev.Type != "events.gap" {
 			if ev.Seq != 0 && ev.Seq <= *cursor {

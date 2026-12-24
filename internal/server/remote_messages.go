@@ -26,6 +26,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -88,7 +89,7 @@ func (m *messenger) fromElsewhere() bool {
 
 func (m *messenger) sendBack(ctx context.Context, r *recipient, message string) (*runtime.Delivery, error) {
 	if len(message) > noticeAnswerMax {
-		return nil, fmt.Errorf("the message has %d bytes; to a session on another machine at most %d can go", len(message), noticeAnswerMax)
+		return nil, errs.Errorf("the message has %d bytes; to a session on another machine at most %d can go", len(message), noticeAnswerMax)
 	}
 	if r.origin.fabric {
 		return m.sendFabricBack(ctx, r, message)
@@ -98,7 +99,7 @@ func (m *messenger) sendBack(ctx context.Context, r *recipient, message string) 
 	ev := &core.Event{ID: core.NewID(core.PrefixEvent), TaskID: m.task.ID, SessionID: m.session.ID, Type: sessionMessageEvent, At: core.Now(),
 		Data: map[string]any{"to": r.origin.address(), "message": message}}
 	if err := e.srv.Store.AppendEvent(context.WithoutCancel(ctx), ev); err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	if e.onChange != nil {
 		e.onChange(api.Notification{Type: sessionMessageEvent, TaskID: m.task.ID, SessionID: m.session.ID, AgentID: m.task.AgentID, State: string(core.TaskRunning), Seq: ev.Seq})
@@ -125,18 +126,18 @@ func (m *messenger) sendFabricBack(ctx context.Context, r *recipient, message st
 		Timestamp:   core.Now(),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
 	select {
 	case ans := <-wait:
 		if ans.Type != core.MsgTaskAccepted {
-			return nil, fmt.Errorf("message %s: %s", r.Name, firstNonEmpty(payloadString(ans.Payload, "error"), "refused"))
+			return nil, errs.Errorf("message %s: %s", r.Name, firstNonEmpty(payloadString(ans.Payload, "error"), "refused"))
 		}
 		return &runtime.Delivery{To: r.Name, SessionID: r.SessionID, Status: "queued"}, nil
 	case <-timer.C:
-		return nil, fmt.Errorf("machine %q did not confirm the message; the answer of a turn it asked for goes back by itself", r.origin.machine)
+		return nil, errs.Errorf("machine %q did not confirm the message; the answer of a turn it asked for goes back by itself", r.origin.machine)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}

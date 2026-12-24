@@ -1,0 +1,40 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.168[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-393/w1/pr…
+
+[38;5;214m⚠ deniedMcpServers in[39m
+[38;5;214m  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  has no effect in OnlyBash. Use permissions.deny: mcp__NAME
+
+⚠ maxEffortLevel in[39m
+[38;5;214m  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  has no effect in OnlyBash. Set effortLevel, or[39m
+[38;5;214m  modelSettings for one model; it can still be raised with[39m
+[38;5;214m  /effort[39m
+
+[38;5;214m⚠ The PreToolUse hook on Edit|Write in[39m
+[38;5;214m  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json
+  does not see file changes: OnlyBash makes them with bash.[39m
+[38;5;214m  Use the matcher Bash[39m
+
+[38;5;245m  1 user hook needs approval · /hooks[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;245m⏸ manual mode on · ? for shortcuts · ← for agents[39m
+

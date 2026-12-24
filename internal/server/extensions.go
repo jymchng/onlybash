@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -60,9 +60,13 @@ func (x *extensions) skills(projectDir string, flag *config.Settings) ([]skills.
 	overrides, err := config.SkillOverrides(projectDir, flag)
 	if err != nil {
 		// Which of them are switched off is not known.
-		return nil, append(problems, fmt.Errorf("no skills are offered: %w", err))
+		return nil, append(problems, errs.Errorf("no skills are offered: %w", err))
 	}
-	return skills.WithBundled(skills.ApplyOverrides(found, overrides), overrides), problems
+	found = skills.ApplyOverrides(found, overrides)
+	if config.BundledSkillsOff(projectDir, flag) {
+		return found, problems
+	}
+	return skills.WithBundled(found, overrides), problems
 }
 
 // serverDir is where stdio MCP servers run: the project, else home.

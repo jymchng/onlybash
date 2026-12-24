@@ -13,6 +13,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -33,11 +34,11 @@ var closingTag = lazyregexp.New(`(?i)<(\s*/?\s*task-notification)`)
 
 func compileNotify(pattern string) (*regexp.Regexp, error) {
 	if len(pattern) > notifyPatternMax {
-		return nil, fmt.Errorf("notify_on is longer than %d bytes", notifyPatternMax)
+		return nil, errs.Errorf("notify_on is longer than %d bytes", notifyPatternMax)
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("notify_on: %w", err)
+		return nil, errs.Errorf("notify_on: %w", err)
 	}
 	return re, nil
 }

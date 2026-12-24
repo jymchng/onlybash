@@ -1,0 +1,40 @@
+/data/workspace/wt/tmp-393/w1/proj
+
+⚠ deniedMcpServers in /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json has no effect
+  in OnlyBash. Use permissions.deny: mcp__NAME
+
+⚠ maxEffortLevel in /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json has no effect in
+  OnlyBash. Set effortLevel, or modelSettings for one model; it can still be raised with /effort
+
+⚠ The PreToolUse hook on Edit|Write in
+  /data/workspace/wt/tmp-393/w1/home/.onlybash/settings.json does not see file changes: OnlyBash
+  makes them with bash. Use the matcher Bash
+
+  1 user hook needs approval · /hooks
+
+❯ Hello
+
+⚠ The settings do not allow the model standin-1 (availableModels, deniedModels). This conversation
+  uses small-1
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /locked
+
+● Bash(echo ran)
+  ⎿  Error: The rule "Bash" in the skill locked refuses bash. Go on without it.
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"The rule \"Bash\" in the skill locked refuses bash. Go on without
+  it.","ok":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

@@ -255,6 +255,14 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+	// DeniedModels are models nobody may use, also when AvailableModels has
+	// them. Managed settings only.
+	DeniedModels []string `json:"deniedModels,omitempty"`
+	// RequiredMinimumVersion is the oldest OnlyBash that may start a
+	// conversation. Managed settings only.
+	RequiredMinimumVersion string `json:"requiredMinimumVersion,omitempty"`
+	// DisableBundledSkills turns the skills that come with OnlyBash off.
+	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in
 	// order, when the model is not available (Claude Code's key).
 	FallbackModel []string `json:"fallbackModel,omitempty"`
@@ -277,6 +285,9 @@ type Settings struct {
 	// Ignored lists the Claude Code keys this file had that OnlyBash does
 	// not use (not written back).
 	Ignored []string `json:"-"`
+	// limits are the restrictions among them, and the managed ones that do
+	// not count in this file (Limits).
+	limits []string
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
 	Dropped []Dropped     `json:"-"`
@@ -313,6 +324,10 @@ type PermissionSettings struct {
 	// DenyInsteadOfPrompting refuses a call that would wait for the
 	// person's answer. It counts in user and managed settings only.
 	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
+	// BlockReads and BlockWrites are Claude Code's and do nothing here;
+	// Limits says so.
+	BlockReads  bool `json:"blockReadsOutsideWorkingDirectories,omitempty"`
+	BlockWrites bool `json:"blockWritesOutsideWorkingDirectories,omitempty"`
 }
 
 // ProviderSettings defines or overrides one provider.
@@ -623,6 +638,9 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		}
 		own := merged.Sandbox
 		merged.merge(s)
+		if p == ManagedSettingsPath() {
+			merged.DeniedModels = s.DeniedModels // no other file counts
+		}
 		if p == FlagPath && s.Sandbox != nil {
 			merged.Sandbox = own.tightened(s.Sandbox)
 		}
@@ -800,6 +818,7 @@ func (s *Settings) merge(o *Settings) {
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
 	}
+	s.DisableBundledSkills = s.DisableBundledSkills || o.DisableBundledSkills
 	if o.FallbackModel != nil {
 		s.FallbackModel = o.FallbackModel // the order counts: never mixed
 	}
@@ -816,6 +835,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&p.DisableBypassPermissionsMode, q.DisableBypassPermissionsMode)
 		str(&p.DisableAutoMode, q.DisableAutoMode)
 		p.DenyInsteadOfPrompting = p.DenyInsteadOfPrompting || q.DenyInsteadOfPrompting
+		p.BlockReads, p.BlockWrites = p.BlockReads || q.BlockReads, p.BlockWrites || q.BlockWrites
 	}
 	for k, v := range o.ModelPricing {
 		if s.ModelPricing == nil {
@@ -1306,6 +1326,9 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		full(p)
 		if p != nil && p.DenyInsteadOfPrompting {
 			out.DenyInsteadOfPrompting = true
+		}
+		if p != nil {
+			out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
 		}
 	}
 	if use(SourceUser) {

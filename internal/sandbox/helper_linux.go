@@ -18,6 +18,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // probeArg makes the helper program try to break out (see probePlan).
@@ -80,7 +82,7 @@ func RunHelper(args []string) int {
 	if _, err := io.WriteString(status, statusReady); err != nil {
 		return 125
 	}
-	return fail("exec", fmt.Errorf("%s: %w", o.Path, syscall.Exec(o.Path, o.Argv, os.Environ())))
+	return fail("exec", errs.Errorf("%s: %w", o.Path, syscall.Exec(o.Path, o.Argv, os.Environ())))
 }
 
 // setMounts gives this mount namespace the plan's view of the file system.
@@ -93,29 +95,29 @@ func setMounts(p *Plan) error {
 		}
 	}
 	if err := unix.Mount("", "/", "", unix.MS_REC|unix.MS_PRIVATE, ""); err != nil {
-		return fmt.Errorf("make mounts private: %w", err)
+		return errs.Errorf("make mounts private: %w", err)
 	}
 	if err := setReadOnly("/", true); err != nil {
-		return fmt.Errorf("make / read-only: %w", err)
+		return errs.Errorf("make / read-only: %w", err)
 	}
 	// Folders before what they contain: a later mount lies on top.
 	pins, rules := p.Pins, p.Rules
 	for len(pins) > 0 || len(rules) > 0 {
 		if len(rules) == 0 || (len(pins) > 0 && pins[0] < rules[0].Path) {
 			if _, err := bindSelf(pins[0]); err != nil && !p.removed(pins[0], err) {
-				return fmt.Errorf("pin %s: %w", pins[0], err)
+				return errs.Errorf("pin %s: %w", pins[0], err)
 			}
 			pins = pins[1:]
 			continue
 		}
 		if err := applyRule(rules[0]); err != nil && !p.removed(rules[0].Path, err) {
-			return fmt.Errorf("%s: %w", rules[0].Path, err)
+			return errs.Errorf("%s: %w", rules[0].Path, err)
 		}
 		rules = rules[1:]
 	}
 	for _, s := range sockets {
 		if err := maskSocket(p, s); err != nil {
-			return fmt.Errorf("hide socket %s: %w", s, err)
+			return errs.Errorf("hide socket %s: %w", s, err)
 		}
 	}
 	return nil
@@ -324,14 +326,14 @@ func restrictLandlock(p *Plan) error {
 	abi := LandlockABI()
 	switch {
 	case p.Backend == BackendLandlock && abi < abiTruncate:
-		return fmt.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2)", abi, abiTruncate)
+		return errs.Errorf("the kernel has Landlock ABI %d, backend \"landlock\" needs %d (Linux 6.2)", abi, abiTruncate)
 	case p.Network && abi < abiScopes:
-		return fmt.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12)", abi, abiScopes)
+		return errs.Errorf("the kernel has Landlock ABI %d, the sandbox with network access needs %d (Linux 6.12)", abi, abiScopes)
 	case abi < abiRefer:
 		// The mounts carry the file rules. They do not cover device
 		// nodes, which a root user could write.
 		if os.Geteuid() == 0 {
-			return fmt.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19)", abi, abiRefer)
+			return errs.Errorf("the kernel has Landlock ABI %d, the sandbox for a root user needs %d (Linux 5.19)", abi, abiRefer)
 		}
 		return nil
 	}
@@ -346,7 +348,7 @@ func restrictLandlock(p *Plan) error {
 	}
 	set, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), unsafe.Sizeof(attr), 0)
 	if errno != 0 {
-		return fmt.Errorf("create ruleset: %w", errno)
+		return errs.Errorf("create ruleset: %w", errno)
 	}
 	defer func() { _ = unix.Close(int(set)) }()
 	for _, r := range p.Rules {
@@ -365,11 +367,11 @@ func restrictLandlock(p *Plan) error {
 		_, _, errno := unix.Syscall6(unix.SYS_LANDLOCK_ADD_RULE, set, unix.LANDLOCK_RULE_PATH_BENEATH, uintptr(unsafe.Pointer(&rule)), 0, 0, 0)
 		_ = unix.Close(fd)
 		if errno != 0 {
-			return fmt.Errorf("allow %s: %w", r.Path, errno)
+			return errs.Errorf("allow %s: %w", r.Path, errno)
 		}
 	}
 	if _, _, errno := unix.Syscall(unix.SYS_LANDLOCK_RESTRICT_SELF, set, 0, 0); errno != 0 {
-		return fmt.Errorf("restrict: %w", errno)
+		return errs.Errorf("restrict: %w", errno)
 	}
 	return nil
 }

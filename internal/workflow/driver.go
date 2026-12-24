@@ -3,13 +3,13 @@ package workflow
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -813,7 +813,7 @@ func (d *Driver) saveLocked(a *active, fromTool bool) error {
 				slog.Warn("workflow: lost the run to another daemon", "run", r.ID)
 				return ErrOwnerConflict
 			}
-			return fmt.Errorf("save workflow run: %w", err)
+			return errs.Errorf("save workflow run: %w", err)
 		}
 		r.Version = rec.Version
 	}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 var (
@@ -67,7 +67,7 @@ func Save(path string, replace bool, write func(io.Writer) error) (size int64, e
 	fi, statErr := os.Stat(path)
 	switch {
 	case statErr == nil && !fi.Mode().IsRegular():
-		return 0, fmt.Errorf("%s is not a file; choose another name", path)
+		return 0, errs.Errorf("%s is not a file; choose another name", path)
 	case statErr == nil && !replace:
 		return 0, ErrExists
 	case statErr == nil:
@@ -133,13 +133,13 @@ func inWords(path string, err error) error {
 	switch {
 	case errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT),
 		runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(112)): // ERROR_DISK_FULL
-		return fmt.Errorf("the disk with %s is full; nothing was saved", dir)
+		return errs.Errorf("the disk with %s is full; nothing was saved", dir)
 	case errors.Is(err, fs.ErrExist):
 		return ErrExists
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-		return fmt.Errorf("there is no folder %s; make it first or choose another name", dir)
+		return errs.Errorf("there is no folder %s; make it first or choose another name", dir)
 	case errors.Is(err, fs.ErrPermission):
-		return fmt.Errorf("you may not write %s; choose another folder", path)
+		return errs.Errorf("you may not write %s; choose another folder", path)
 	}
-	return fmt.Errorf("cannot save %s: %w", path, err)
+	return errs.Errorf("cannot save %s: %w", path, err)
 }

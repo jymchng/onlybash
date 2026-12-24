@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -92,7 +93,7 @@ func saveTodos(path string, todos []TodoItem) error {
 		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return fmt.Errorf("create todo dir: %w", err)
+		return errs.Errorf("create todo dir: %w", err)
 	}
 	payload, err := json.MarshalIndent(todos, "", "  ")
 	if err != nil {
@@ -100,7 +101,7 @@ func saveTodos(path string, todos []TodoItem) error {
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".todo-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create todo temp file: %w", err)
+		return errs.Errorf("create todo temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	cleanup := func() {
@@ -109,19 +110,19 @@ func saveTodos(path string, todos []TodoItem) error {
 	}
 	if _, err := tmp.Write(payload); err != nil {
 		cleanup()
-		return fmt.Errorf("write todo: %w", err)
+		return errs.Errorf("write todo: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		cleanup()
-		return fmt.Errorf("close todo: %w", err)
+		return errs.Errorf("close todo: %w", err)
 	}
 	if err := os.Chmod(tmpName, 0o600); err != nil {
 		_ = os.Remove(tmpName)
-		return fmt.Errorf("chmod todo: %w", err)
+		return errs.Errorf("chmod todo: %w", err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
-		return fmt.Errorf("rename todo: %w", err)
+		return errs.Errorf("rename todo: %w", err)
 	}
 	return nil
 }

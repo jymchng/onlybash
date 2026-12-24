@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -110,7 +111,7 @@ func (r *registry) persist(ctx context.Context, s *core.Session) error {
 				if errors.Is(err, store.ErrConflict) {
 					continue
 				}
-				return fmt.Errorf("fabric: update session %s registration: %w", s.ID, err)
+				return errs.Errorf("fabric: update session %s registration: %w", s.ID, err)
 			}
 			s.Version = existing.Version + 1
 			return nil
@@ -122,14 +123,14 @@ func (r *registry) persist(ctx context.Context, s *core.Session) error {
 				if errors.Is(err, store.ErrConflict) {
 					continue
 				}
-				return fmt.Errorf("fabric: create session %s registration: %w", s.ID, err)
+				return errs.Errorf("fabric: create session %s registration: %w", s.ID, err)
 			}
 			return nil
 		default:
-			return fmt.Errorf("fabric: load session %s registration: %w", s.ID, err)
+			return errs.Errorf("fabric: load session %s registration: %w", s.ID, err)
 		}
 	}
-	return fmt.Errorf("fabric: register session %s: %w", s.ID, store.ErrConflict)
+	return errs.Errorf("fabric: register session %s: %w", s.ID, store.ErrConflict)
 }
 
 // Heartbeat extends a session lease and refreshes its heartbeat timestamp.
@@ -142,9 +143,9 @@ func (r *registry) Heartbeat(ctx context.Context, sessionID string, ttl time.Dur
 
 	if err := r.st.HeartbeatSession(ctx, sessionID, now, ttl); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return fmt.Errorf("%w: session %q", ErrNoRoute, sessionID)
+			return errs.Errorf("%w: session %q", ErrNoRoute, sessionID)
 		}
-		return fmt.Errorf("fabric: heartbeat session %q: %w", sessionID, err)
+		return errs.Errorf("fabric: heartbeat session %q: %w", sessionID, err)
 	}
 
 	r.mu.Lock()
@@ -186,10 +187,10 @@ func (r *registry) Unregister(ctx context.Context, sessionID string) error {
 		sess.Status = core.SessionStopped
 		sess.UpdatedAt = r.now()
 		if uerr := r.st.UpdateSession(ctx, sess, sess.Version); uerr != nil && !errors.Is(uerr, store.ErrConflict) && !errors.Is(uerr, store.ErrNotFound) {
-			return fmt.Errorf("fabric: unregister session %q: %w", sessionID, uerr)
+			return errs.Errorf("fabric: unregister session %q: %w", sessionID, uerr)
 		}
 	} else if !errors.Is(err, store.ErrNotFound) {
-		return fmt.Errorf("fabric: unregister session %q: %w", sessionID, err)
+		return errs.Errorf("fabric: unregister session %q: %w", sessionID, err)
 	}
 	r.mu.Lock()
 	r.removeLocked(sessionID)
@@ -202,7 +203,7 @@ func (r *registry) Unregister(ctx context.Context, sessionID string) error {
 // live falls through to agent resolution.
 func (r *registry) Resolve(ctx context.Context, dest core.Party) (core.Endpoint, *core.Session, error) {
 	if dest.SessionID == "" && dest.AgentID == "" {
-		return core.Endpoint{}, nil, fmt.Errorf("%w: empty destination party", ErrNoRoute)
+		return core.Endpoint{}, nil, errs.Errorf("%w: empty destination party", ErrNoRoute)
 	}
 	now := r.now()
 
@@ -224,7 +225,7 @@ func (r *registry) Resolve(ctx context.Context, dest core.Party) (core.Endpoint,
 			return ep, s, nil
 		}
 	}
-	return core.Endpoint{}, nil, fmt.Errorf("%w: %s", ErrNoRoute, describeParty(dest))
+	return core.Endpoint{}, nil, errs.Errorf("%w: %s", ErrNoRoute, describeParty(dest))
 }
 
 // resolveSession returns (endpoint, session, nil) when the exact session is
@@ -245,7 +246,7 @@ func (r *registry) resolveSession(ctx context.Context, sessionID string, now tim
 		if errors.Is(err, store.ErrNotFound) {
 			return core.Endpoint{}, nil, nil
 		}
-		return core.Endpoint{}, nil, fmt.Errorf("fabric: resolve session %q: %w", sessionID, err)
+		return core.Endpoint{}, nil, errs.Errorf("fabric: resolve session %q: %w", sessionID, err)
 	}
 	if !sessionLive(stored, now) {
 		return core.Endpoint{}, nil, nil
@@ -277,7 +278,7 @@ func (r *registry) resolveAgent(ctx context.Context, agentID string, now time.Ti
 	// Index miss: ask durable state so sessions on other machines resolve.
 	stored, err := r.st.ListSessions(ctx, store.SessionFilter{AgentID: agentID, AliveOnly: true})
 	if err != nil {
-		return core.Endpoint{}, nil, fmt.Errorf("fabric: resolve agent %q: %w", agentID, err)
+		return core.Endpoint{}, nil, errs.Errorf("fabric: resolve agent %q: %w", agentID, err)
 	}
 	live := make([]*core.Session, 0, len(stored))
 	for _, s := range stored {
@@ -303,7 +304,7 @@ func (r *registry) resolveAgent(ctx context.Context, agentID string, now time.Ti
 func (r *registry) Sweep(ctx context.Context, now time.Time) ([]string, error) {
 	storedIDs, err := r.st.ExpireSessions(ctx, now)
 	if err != nil {
-		return nil, fmt.Errorf("fabric: sweep sessions: %w", err)
+		return nil, errs.Errorf("fabric: sweep sessions: %w", err)
 	}
 
 	expired := make(map[string]struct{}, len(storedIDs))
@@ -334,7 +335,7 @@ func (r *registry) List(ctx context.Context) ([]*core.Session, error) {
 	now := r.now()
 	stored, err := r.st.ListSessions(ctx, store.SessionFilter{AliveOnly: true})
 	if err != nil {
-		return nil, fmt.Errorf("fabric: list sessions: %w", err)
+		return nil, errs.Errorf("fabric: list sessions: %w", err)
 	}
 
 	r.mu.Lock()
@@ -365,20 +366,20 @@ func (r *registry) UpdateStatus(ctx context.Context, sessionID string, status co
 		return errors.New("fabric: update status: session id is required")
 	}
 	if !validStatus(status) {
-		return fmt.Errorf("fabric: update status: unknown session status %q", status)
+		return errs.Errorf("fabric: update status: unknown session status %q", status)
 	}
 	stored, err := r.st.GetSession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return fmt.Errorf("%w: session %q", ErrNoRoute, sessionID)
+			return errs.Errorf("%w: session %q", ErrNoRoute, sessionID)
 		}
-		return fmt.Errorf("fabric: update status session %q: %w", sessionID, err)
+		return errs.Errorf("fabric: update status session %q: %w", sessionID, err)
 	}
 	upd := cloneSession(stored)
 	upd.Status = status
 	upd.UpdatedAt = r.now()
 	if err := r.st.UpdateSession(ctx, upd, stored.Version); err != nil {
-		return fmt.Errorf("fabric: update status session %q: %w", sessionID, err)
+		return errs.Errorf("fabric: update status session %q: %w", sessionID, err)
 	}
 	upd.Version = stored.Version + 1
 	r.mu.Lock()

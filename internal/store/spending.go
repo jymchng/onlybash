@@ -11,7 +11,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // SpendingStore adds up what model replies cost.
@@ -93,7 +93,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 		return b.rewriteLocked()
 	}
 	if err != nil {
-		b.err = fmt.Errorf("spending: %w", err)
+		b.err = errs.Errorf("spending: %w", err)
 		return b.err
 	}
 	lines := 0
@@ -107,7 +107,7 @@ func (b *spendingBook) open(path string, earlier func() []core.Spending) error {
 		}
 	}
 	if sc.Err() != nil {
-		b.err = fmt.Errorf("spending: %s: %w", path, sc.Err())
+		b.err = errs.Errorf("spending: %s: %w", path, sc.Err())
 		return b.err
 	}
 	if lines > 1000+2*len(b.sums) || len(data) > 0 && data[len(data)-1] != '\n' {
@@ -122,11 +122,11 @@ func (b *spendingBook) rewriteLocked() error {
 	enc := json.NewEncoder(&buf)
 	for _, s := range b.listLocked("") {
 		if err := enc.Encode(s); err != nil {
-			return fmt.Errorf("spending: %w", err)
+			return errs.Errorf("spending: %w", err)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(b.path), 0o700); err != nil {
-		return fmt.Errorf("spending: %w", err)
+		return errs.Errorf("spending: %w", err)
 	}
 	// On disk before the rename: a power cut must not leave an empty file,
 	// which open would read as "nothing was spent".
@@ -141,7 +141,7 @@ func (b *spendingBook) rewriteLocked() error {
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
-		return fmt.Errorf("spending: %w", err)
+		return errs.Errorf("spending: %w", err)
 	}
 	return nil
 }
@@ -180,7 +180,7 @@ func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
 		return err
 	}
 	if s.Day == "" {
-		return fmt.Errorf("spending: day is required: %w", ErrInvalidArgument)
+		return errs.Errorf("spending: day is required: %w", ErrInvalidArgument)
 	}
 	b := &m.spending
 	b.mu.Lock()
@@ -194,7 +194,7 @@ func (m *Memory) AddSpending(ctx context.Context, s core.Spending) error {
 		err = appendLine(b.path, line)
 	}
 	if err != nil {
-		return fmt.Errorf("spending: %w", err)
+		return errs.Errorf("spending: %w", err)
 	}
 	return nil
 }
@@ -334,7 +334,7 @@ func (p *Postgres) migrateSpending(ctx context.Context) error {
 // AddSpending implements SpendingStore.
 func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 	if s.Day == "" {
-		return fmt.Errorf("spending: day is required: %w", ErrInvalidArgument)
+		return errs.Errorf("spending: day is required: %w", ErrInvalidArgument)
 	}
 	_, err := p.db.ExecContext(ctx, `INSERT INTO spending AS o VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 		ON CONFLICT (day, project, model) DO UPDATE SET input = o.input + EXCLUDED.input, output = o.output + EXCLUDED.output,
@@ -342,7 +342,7 @@ func (p *Postgres) AddSpending(ctx context.Context, s core.Spending) error {
 		usd = o.usd + EXCLUDED.usd, unpriced = o.unpriced + EXCLUDED.unpriced`,
 		s.Day, s.Project, s.Model, s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens, s.CostUSD, s.UnpricedTokens)
 	if err != nil {
-		return fmt.Errorf("spending: %w", err)
+		return errs.Errorf("spending: %w", err)
 	}
 	return nil
 }
@@ -352,14 +352,14 @@ func (p *Postgres) ListSpending(ctx context.Context, since string) ([]core.Spend
 	rows, err := p.db.QueryContext(ctx, `SELECT day, project, model, input, output, cache_read, cache_write, usd, unpriced
 		FROM spending WHERE day >= $1 ORDER BY day COLLATE "C", project COLLATE "C", model COLLATE "C"`, since)
 	if err != nil {
-		return nil, fmt.Errorf("spending: %w", err)
+		return nil, errs.Errorf("spending: %w", err)
 	}
 	defer rows.Close()
 	out := []core.Spending{}
 	for rows.Next() {
 		var s core.Spending
 		if err := rows.Scan(&s.Day, &s.Project, &s.Model, &s.InputTokens, &s.OutputTokens, &s.CacheReadTokens, &s.CacheWriteTokens, &s.CostUSD, &s.UnpricedTokens); err != nil {
-			return nil, fmt.Errorf("spending: %w", err)
+			return nil, errs.Errorf("spending: %w", err)
 		}
 		out = append(out, s)
 	}

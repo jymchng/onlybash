@@ -9,7 +9,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
 
@@ -43,22 +43,22 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 	if !ok && sp.exec.srv.inbox != nil {
 		names := hub.reg.Names()
 		if len(names) == 0 {
-			return nil, fmt.Errorf("no remote host %q (none are configured in settings remoteHosts), and no machine %q answered on the cluster fabric", host, host)
+			return nil, errs.Errorf("no remote host %q (none are configured in settings remoteHosts), and no machine %q answered on the cluster fabric", host, host)
 		}
-		return nil, fmt.Errorf("no remote host %q (hosts: %s), and no machine %q answered on the cluster fabric", host, strings.Join(names, ", "), host)
+		return nil, errs.Errorf("no remote host %q (hosts: %s), and no machine %q answered on the cluster fabric", host, strings.Join(names, ", "), host)
 	}
 	if !ok {
 		names := hub.reg.Names()
 		if len(names) == 0 {
-			return nil, fmt.Errorf("no remote host %q: none are configured (settings remoteHosts in ~/.onlybash/settings.json)", host)
+			return nil, errs.Errorf("no remote host %q: none are configured (settings remoteHosts in ~/.onlybash/settings.json)", host)
 		}
-		return nil, fmt.Errorf("no remote host %q; hosts: %s", host, strings.Join(names, ", "))
+		return nil, errs.Errorf("no remote host %q; hosts: %s", host, strings.Join(names, ", "))
 	}
 	if !cfg.AllowSpawn {
-		return nil, fmt.Errorf("host %q does not allow spawning sessions: the user can set remoteHosts.%s.allowSpawn to true", host, host)
+		return nil, errs.Errorf("host %q does not allow spawning sessions: the user can set remoteHosts.%s.allowSpawn to true", host, host)
 	}
 	if cfg.MaxSessions > 0 && hub.activeMirrors(ctx, host) >= cfg.MaxSessions {
-		return nil, fmt.Errorf("host %q already runs %d sessions started from here (maxSessions %d); wait for one to finish or stop one", host, cfg.MaxSessions, cfg.MaxSessions)
+		return nil, errs.Errorf("host %q already runs %d sessions started from here (maxSessions %d); wait for one to finish or stop one", host, cfg.MaxSessions, cfg.MaxSessions)
 	}
 	if req.ToolCallID != "" {
 		if prev := sp.findRemoteSpawned(ctx, host, req.ToolCallID); prev != nil {
@@ -86,7 +86,7 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 	if ws.Git != nil && ws.Git.FromLocal {
 		id, ref, err := sp.uploadBundle(ctx, c, ws.Git.IncludeUncommitted)
 		if err != nil {
-			return nil, fmt.Errorf("send this project to %s: %w", host, err)
+			return nil, errs.Errorf("send this project to %s: %w", host, err)
 		}
 		if ws.Git.Ref == "" {
 			ws.Git.Ref = ref
@@ -111,9 +111,9 @@ func (sp *spawner) spawnRemote(ctx context.Context, req runtime.SpawnRequest) (*
 	if err := c.RemoteSpawn(ctx, body, key, &res); err != nil {
 		var ae *client.APIError
 		if errors.As(err, &ae) {
-			return nil, fmt.Errorf("host %q refused the session: %s", host, ae.Message)
+			return nil, errs.Errorf("host %q refused the session: %s", host, ae.Message)
 		}
-		return nil, fmt.Errorf("host %q: %w", host, err)
+		return nil, errs.Errorf("host %q: %w", host, err)
 	}
 	mirror, err := sp.ensureMirror(ctx, host, &res, req)
 	if err != nil {
@@ -162,7 +162,7 @@ func (sp *spawner) ensureMirror(ctx context.Context, host string, res *runtime.S
 		if existing, gerr := st.GetSession(ctx, id); gerr == nil {
 			return existing, nil
 		}
-		return nil, fmt.Errorf("record the session on %s: %w", host, err)
+		return nil, errs.Errorf("record the session on %s: %w", host, err)
 	}
 	if sp.exec.onChange != nil {
 		sp.exec.onChange(apiSessionChanged(m.ID))
@@ -209,9 +209,9 @@ func pickMirror(list []*core.Session, host, rest string) (*core.Session, error) 
 	case 1:
 		return hits[0], nil
 	case 0:
-		return nil, fmt.Errorf("no session %q on %s among the sessions you spawned; call session_status action=list", rest, host)
+		return nil, errs.Errorf("no session %q on %s among the sessions you spawned; call session_status action=list", rest, host)
 	}
-	return nil, fmt.Errorf("%q names %d of your sessions on %s; use the id", rest, len(hits), host)
+	return nil, errs.Errorf("%q names %d of your sessions on %s; use the id", rest, len(hits), host)
 }
 
 // describeMirror is session_status's view of a mirror, from what the
@@ -287,12 +287,12 @@ func (sp *spawner) remoteStop(ctx context.Context, m *core.Session) (*runtime.Sp
 	}
 	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": m.Remote.SessionID})
 	if err != nil {
-		return nil, fmt.Errorf("host %q: %w", m.Remote.Host, err)
+		return nil, errs.Errorf("host %q: %w", m.Remote.Host, err)
 	}
 	for _, t := range tasks {
 		if t.ParentTaskID == "" && !t.State.Terminal() {
 			if err := c.CancelTask(ctx, t.ID); err != nil && !client.IsConflict(err) {
-				return nil, fmt.Errorf("stop %s on %s: %w", t.ID, m.Remote.Host, err)
+				return nil, errs.Errorf("stop %s on %s: %w", t.ID, m.Remote.Host, err)
 			}
 		}
 	}
@@ -376,12 +376,12 @@ func (sp *spawner) uploadBundle(ctx context.Context, c *client.Client, uncommitt
 	git := func(args ...string) (string, error) {
 		out, err := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
 		if err != nil {
-			return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+			return "", errs.Errorf("git %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 		}
 		return strings.TrimSpace(string(out)), nil
 	}
 	if _, err := git("rev-parse", "--verify", "HEAD"); err != nil {
-		return "", "", fmt.Errorf("%s is not a git repository with a commit", dir)
+		return "", "", errs.Errorf("%s is not a git repository with a commit", dir)
 	}
 	refs := []string{"HEAD"}
 	checkout := ""
@@ -415,7 +415,7 @@ func (sp *spawner) uploadBundle(ctx context.Context, c *client.Client, uncommitt
 		return "", "", err
 	}
 	if fi.Size() > maxBundleUpload {
-		return "", "", fmt.Errorf("the bundle is %d MiB, over the %d MiB limit", fi.Size()>>20, maxBundleUpload>>20)
+		return "", "", errs.Errorf("the bundle is %d MiB, over the %d MiB limit", fi.Size()>>20, maxBundleUpload>>20)
 	}
 	f, err := os.Open(path)
 	if err != nil {

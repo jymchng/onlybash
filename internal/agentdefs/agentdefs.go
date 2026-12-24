@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -161,7 +162,7 @@ func (s Set) Find(name string) (*Definition, error) {
 	}
 	for _, p := range s.Problems {
 		if p.Name != "" && strings.EqualFold(p.Name, name) {
-			return nil, fmt.Errorf("the agent file %s cannot be used: %s", p.Path, p.Error)
+			return nil, errs.Errorf("the agent file %s cannot be used: %s", p.Path, p.Error)
 		}
 	}
 	return nil, nil
@@ -270,7 +271,7 @@ func load(root *os.Root, name string) (Definition, error) {
 	}
 	def, err := Parse(text)
 	if truncated {
-		return def, fmt.Errorf("larger than %d KiB", maxFileBytes>>10)
+		return def, errs.Errorf("larger than %d KiB", maxFileBytes>>10)
 	}
 	return def, err
 }
@@ -308,7 +309,7 @@ func Parse(text string) (Definition, error) {
 	if raw, ok := meta["permissionMode"]; ok {
 		mode, valid := core.ParsePermissionMode(plain(raw))
 		if !valid || mode == "" {
-			return bad(fmt.Errorf("permissionMode %q: use default, manual, acceptEdits, plan, auto, dontAsk or bypassPermissions", plain(raw)))
+			return bad(errs.Errorf("permissionMode %q: use default, manual, acceptEdits, plan, auto, dontAsk or bypassPermissions", plain(raw)))
 		}
 		def.PermissionMode = mode
 	}
@@ -380,10 +381,10 @@ func checkRestrictions(text string) error {
 		if indented || (item && block == "list") {
 			switch {
 			case current != "" && (block == "" || block == "list" && !item):
-				return fmt.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
+				return errs.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
 			case current == "" && block == "":
 				if _, want := restrictingField(trimmed); want != "" {
-					return fmt.Errorf("%s must not be indented", want)
+					return errs.Errorf("%s must not be indented", want)
 				}
 			}
 			continue
@@ -391,16 +392,16 @@ func checkRestrictions(text string) error {
 		field, want := restrictingField(line)
 		if field == "" {
 			if current != "" {
-				return fmt.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
+				return errs.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
 			}
 			continue
 		}
 		if want != "" {
 			if strings.TrimSpace(line[:strings.IndexByte(line, ':')]) != want {
-				return fmt.Errorf("unknown field %q: did you mean %s?", field, want)
+				return errs.Errorf("unknown field %q: did you mean %s?", field, want)
 			}
 			if count[want]++; count[want] > 1 {
-				return fmt.Errorf("%s is given twice", want)
+				return errs.Errorf("%s is given twice", want)
 			}
 		}
 		current = want
@@ -431,13 +432,13 @@ func items(field, raw string) ([]string, error) {
 	raw = strings.TrimSpace(raw)
 	inline := strings.HasPrefix(raw, "[")
 	if inline != strings.HasSuffix(raw, "]") {
-		return nil, fmt.Errorf("%s: the list is not closed", field)
+		return nil, errs.Errorf("%s: the list is not closed", field)
 	}
 	if inline {
 		raw = strings.TrimSpace(raw[1 : len(raw)-1])
 	}
 	if strings.HasSuffix(raw, ",") {
-		return nil, fmt.Errorf("%s ends with a comma", field)
+		return nil, errs.Errorf("%s ends with a comma", field)
 	}
 	var out []string
 	depth, start := 0, 0
@@ -462,10 +463,10 @@ func items(field, raw string) ([]string, error) {
 	}
 	add(raw[start:])
 	if depth != 0 {
-		return nil, fmt.Errorf("%s: unbalanced parentheses", field)
+		return nil, errs.Errorf("%s: unbalanced parentheses", field)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("%s is empty: name tools, or leave the field out", field)
+		return nil, errs.Errorf("%s is empty: name tools, or leave the field out", field)
 	}
 	return out, nil
 }
@@ -530,9 +531,9 @@ func parseTools(raw string) ([]string, error) {
 		case n == "*":
 			all = true // everything the parent has
 		case strings.Contains(n, "("):
-			return nil, fmt.Errorf("tools: %q: name whole tools here; put a rule such as Bash(git push *) in disallowedTools", cut(n, 80))
+			return nil, errs.Errorf("tools: %q: name whole tools here; put a rule such as Bash(git push *) in disallowedTools", cut(n, 80))
 		case !toolRE.MatchString(n) || strings.HasSuffix(n, "*") && !strings.HasPrefix(n, "mcp__"):
-			return nil, fmt.Errorf("tools: %q is not a tool name", cut(n, 80))
+			return nil, errs.Errorf("tools: %q is not a tool name", cut(n, 80))
 		default:
 			out = appendNew(out, canonical(n)...)
 		}
@@ -567,7 +568,7 @@ func parseDisallowed(raw string) (out, warnings []string, err error) {
 	for _, r := range rules {
 		m := ruleRE.FindStringSubmatch(r)
 		if m == nil || strings.Contains(m[1], "*") && m[2] != "" {
-			return nil, nil, fmt.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
+			return nil, nil, errs.Errorf("disallowedTools: %q is not a tool name or rule", cut(r, 80))
 		}
 		names := canonical(m[1])
 		if why := rulecheck.Check("deny", names[0]+m[2]); why != "" {
@@ -582,7 +583,7 @@ func parseDisallowed(raw string) (out, warnings []string, err error) {
 			case "bash", "BashUnsandboxed", "read", "view_image", "edit", "write", "web_fetch", "web_search":
 				out = appendNew(out, n+m[2])
 			default:
-				return nil, nil, fmt.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
+				return nil, nil, errs.Errorf("disallowedTools: %q: rules in parentheses work for Bash, BashUnsandboxed, Read, Edit, Write, WebFetch and WebSearch only", cut(r, 80))
 			}
 		}
 	}

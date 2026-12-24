@@ -50,8 +50,8 @@ func (r *PermissionRules) decideCall(tool, named string, args map[string]any) (r
 		return ruleNone, ""
 	}
 	matches := func(rule string) bool { return callMatches(rule, tool, named, args) }
-	if i := slices.IndexFunc(r.Deny, matches); i >= 0 {
-		return ruleDeny, r.Deny[i]
+	if deny := r.denies(); slices.ContainsFunc(deny, matches) {
+		return ruleDeny, deny[slices.IndexFunc(deny, matches)]
 	}
 	if i := slices.IndexFunc(r.Ask, matches); i >= 0 {
 		return ruleAsk, r.Ask[i]

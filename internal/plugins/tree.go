@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // File is one regular file of a plugin.
@@ -71,17 +73,17 @@ func within(p, dir string) bool { return dir == "." || strings.HasPrefix(p, dir+
 func (t *Tree) read(p string) ([]byte, error) {
 	f, ok := t.Files[p]
 	if !ok {
-		return nil, fmt.Errorf("%s: %w", Clean(p), fs.ErrNotExist)
+		return nil, errs.Errorf("%s: %w", Clean(p), fs.ErrNotExist)
 	}
 	if f.Size > maxText {
-		return nil, fmt.Errorf("%s is larger than %d KiB", Clean(p), maxText>>10)
+		return nil, errs.Errorf("%s is larger than %d KiB", Clean(p), maxText>>10)
 	}
 	data, err := os.ReadFile(filepath.Join(t.Root, filepath.FromSlash(p)))
 	if err != nil {
 		return nil, err
 	}
 	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != f.SHA256 {
-		return nil, fmt.Errorf("%s changed while it was read", Clean(p))
+		return nil, errs.Errorf("%s changed while it was read", Clean(p))
 	}
 	return data, nil
 }
@@ -97,10 +99,10 @@ func (t *Tree) verify() error {
 		want := t.Files[p]
 		st, err := root.Lstat(filepath.FromSlash(p))
 		if err != nil || !st.Mode().IsRegular() || st.Size() != want.Size {
-			return fmt.Errorf("%s changed", Clean(p))
+			return errs.Errorf("%s changed", Clean(p))
 		}
 		if sum, err := hashFile(root, p); err != nil || sum != want.SHA256 {
-			return fmt.Errorf("%s changed", Clean(p))
+			return errs.Errorf("%s changed", Clean(p))
 		}
 	}
 	return nil
@@ -130,9 +132,9 @@ func (b *budget) add(size int64) error {
 	b.bytes += size
 	switch {
 	case b.files > MaxFiles:
-		return fmt.Errorf("the plugin has more than %d files", MaxFiles)
+		return errs.Errorf("the plugin has more than %d files", MaxFiles)
 	case size < 0 || b.bytes > MaxBytes:
-		return fmt.Errorf("the plugin is larger than %d MiB", MaxBytes>>20)
+		return errs.Errorf("the plugin is larger than %d MiB", MaxBytes>>20)
 	}
 	return nil
 }
@@ -240,7 +242,7 @@ func writeFile(root *os.Root, p string, exec bool, r io.Reader, size int64) erro
 		err = errors.New("size changed while copying")
 	}
 	if err != nil {
-		return fmt.Errorf("%s: %w", Clean(p), err)
+		return errs.Errorf("%s: %w", Clean(p), err)
 	}
 	return nil
 }
