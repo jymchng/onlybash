@@ -148,7 +148,7 @@ func (m *model) renderAutocompactSheet(width int) string {
 		return "  " + strings.ReplaceAll(block, "\n", "\n  ") + "\n"
 	}
 
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	b.WriteString("  " + st.bold.Render("Auto-compact window") + "\n")
 	b.WriteString(indent(st.dim.Render(wrap(fmt.Sprintf("Current setting for %s: %s",

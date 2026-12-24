@@ -225,26 +225,30 @@ func keysInOrder(raw json.RawMessage) (names []string, err error) {
 // answer is the reply to a request of the server. ctx is that of the call it
 // came with, or has no asker when the transport cannot tell: then the only
 // call that may ask is taken, so that no conversation gets another's question.
-func (c *Client) answer(ctx context.Context, m message) message {
-	reply := message{JSONRPC: "2.0", ID: m.ID, Result: json.RawMessage("{}")}
-	switch m.Method {
-	case "ping":
-		return reply
-	case "elicitation/create":
-	default:
-		reply.Result, reply.Error = nil, &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
-		return reply
+func (c *Client) answer(ctx context.Context, m *message) *message {
+	result, err := c.result(ctx, m)
+	reply := &message{JSONRPC: "2.0", ID: m.ID, Error: err}
+	if err == nil {
+		reply.Result, _ = json.Marshal(result)
+	}
+	return reply
+}
+
+func (c *Client) result(ctx context.Context, m *message) (map[string]any, *rpcError) {
+	if m.Method == "ping" {
+		return map[string]any{}, nil
+	}
+	if m.Method != "elicitation/create" {
+		return nil, &rpcError{Code: -32601, Message: "method not supported by client: " + m.Method}
 	}
 	if !c.busy.CompareAndSwap(false, true) {
-		reply.Result, reply.Error = nil, &rpcError{Code: -32600, Message: "another question is open"}
-		return reply
+		return nil, &rpcError{Code: -32600, Message: "another question is open"}
 	}
 	defer c.busy.Store(false)
 	raw, _ := json.Marshal(m.Params)
 	form, err := parseForm(raw)
 	if err != nil {
-		reply.Result, reply.Error = nil, &rpcError{Code: -32602, Message: err.Error()}
-		return reply
+		return nil, &rpcError{Code: -32602, Message: err.Error()}
 	}
 	ask, _ := ctx.Value(askerKey{}).(Asker)
 	if ask == nil {
@@ -260,32 +264,24 @@ func (c *Client) answer(ctx context.Context, m message) message {
 	result := map[string]any{"action": "decline"}
 	if ask != nil {
 		if values, ok := ask(ctx, form); ok {
-			result = map[string]any{"action": "accept", "content": values}
+			result["action"], result["content"] = "accept", values
 		} else if ctx.Err() != nil {
 			result["action"] = "cancel"
 		}
 	}
-	reply.Result, _ = json.Marshal(result)
-	return reply
-}
-
-// notified hears that a list of the server changed.
-func (c *Client) notified(method string) {
-	if strings.HasSuffix(method, "/list_changed") {
-		c.changed.Store(true)
-	}
+	return result, nil
 }
 
 // inbound handles what a server sends of its own accord: ctx is as for answer,
 // send takes the reply. It reports whether m was that.
-func (c *Client) inbound(ctx context.Context, m message, send func(message)) bool {
-	if m.Method == "" {
+func (c *Client) inbound(ctx context.Context, m *message, send func(*message)) bool {
+	switch {
+	case m.Method == "":
 		return false
-	}
-	if len(m.ID) == 0 {
-		c.notified(m.Method)
-	} else {
+	case len(m.ID) > 0:
 		go func() { send(c.answer(ctx, m)) }() // the call goes on meanwhile
+	case strings.HasSuffix(m.Method, "/list_changed"):
+		c.changed.Store(true)
 	}
 	return true
 }

@@ -2,10 +2,10 @@ package config
 
 import (
 	"encoding/json"
-	"fmt"
 	"path/filepath"
 	"slices"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
 
@@ -140,7 +140,7 @@ func MCPEntry(projectDir, name string) (mcp.ServerConfig, bool) {
 // settings.local.json, project writes the project's .mcp.json.
 func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfig) error {
 	if !mcp.ValidName(name) {
-		return fmt.Errorf("invalid server name %q (letters, digits, - and _; no __)", name)
+		return errs.Errorf("invalid server name %q (letters, digits, - and _; no __)", name)
 	}
 	if cfg != nil {
 		if err := cfg.Validate(); err != nil {
@@ -164,7 +164,7 @@ func SetMCPServer(scope mcp.Scope, projectDir, name string, cfg *mcp.ServerConfi
 	case mcp.ScopeProject:
 		return mcp.WriteProjectFile(projectDir, name, cfg)
 	}
-	return fmt.Errorf("unknown scope %q (want user, project or local)", scope)
+	return errs.Errorf("unknown scope %q (want user, project or local)", scope)
 }
 
 // SwitchMCP switches a server that is not a project's off or on in one project

@@ -19,7 +19,7 @@ func (m *model) liveTailBlock() string {
 		lines = lines[len(lines)-liveTailRows:]
 	}
 	width := max(1, m.contentWidth()-6)
-	var b strings.Builder
+	var b textBuilder
 	for i, l := range lines {
 		l = fitWidth(stripANSI(l), width)
 		prefix := "     "

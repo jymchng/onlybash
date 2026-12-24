@@ -275,6 +275,7 @@ type loader struct {
 	unseen  bool
 }
 
+//go:noinline
 func (l *loader) problem(format string, a ...any) {
 	l.p.Problems = append(l.p.Problems, fmt.Sprintf(format, a...))
 }

@@ -144,7 +144,7 @@ func findPaths(text string) (paths []foundPath, only bool) {
 // returns where it ends. An unquoted one loses the punctuation behind it.
 func shellWord(s string, i int) (string, int) {
 	if i < len(s) && strings.IndexByte("'\"`", s[i]) >= 0 {
-		var b strings.Builder
+		var b textBuilder
 		q := s[i]
 		for at := i + 1; ; {
 			n := strings.IndexByte(s[at:], q)
@@ -161,7 +161,7 @@ func shellWord(s string, i int) (string, int) {
 			return b.String(), at
 		}
 	}
-	var b strings.Builder
+	var b textBuilder
 	at := i
 	for ; at < len(s) && strings.IndexByte(" \t\r\n", s[at]) < 0; at++ {
 		if s[at] == '\\' && runtime.GOOS != "windows" && at+1 < len(s) && s[at+1] != '\n' {

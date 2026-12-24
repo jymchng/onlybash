@@ -6,13 +6,14 @@ package tui
 // file left empty, keeps the input as it was.
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // externalEditorMsg carries the edited text back.
@@ -47,7 +48,7 @@ func (m *model) openExternalEditor() tea.Cmd {
 	editor := editorCommand()
 	exe, err := exec.LookPath(editor[0])
 	if err != nil {
-		return func() tea.Msg { return externalEditorMsg{err: fmt.Errorf("open editor: %w", err)} }
+		return func() tea.Msg { return externalEditorMsg{err: errs.Errorf("open editor: %w", err)} }
 	}
 	f, err := os.CreateTemp("", "onlybash-prompt-*.md")
 	if err != nil {
@@ -57,12 +58,12 @@ func (m *model) openExternalEditor() tea.Cmd {
 	_, werr := f.WriteString(strings.Join(m.inputLines(), "\n"))
 	if cerr := f.Close(); werr != nil || cerr != nil {
 		_ = os.Remove(path)
-		return func() tea.Msg { return externalEditorMsg{err: fmt.Errorf("write prompt file: %v %v", werr, cerr)} }
+		return func() tea.Msg { return externalEditorMsg{err: errs.Errorf("write prompt file: %v %v", werr, cerr)} }
 	}
 	return tea.ExecProcess(onTerminal(exec.Command(exe, append(editor[1:], path)...)), func(err error) tea.Msg {
 		defer os.Remove(path)
 		if err != nil {
-			return externalEditorMsg{err: fmt.Errorf("editor: %w", err)}
+			return externalEditorMsg{err: errs.Errorf("editor: %w", err)}
 		}
 		data, rerr := os.ReadFile(path)
 		if rerr != nil {

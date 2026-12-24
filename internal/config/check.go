@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -17,9 +18,9 @@ import (
 // `onlybash config set` refuses a typo before it is written and
 // `onlybash config check` finds one in a hand-edited file.
 func (s *Settings) Check() []error {
-	var errs []error
+	var found []error
 	bad := func(key, val, want string) {
-		errs = append(errs, fmt.Errorf("%s: %q is not valid (want %s)", key, val, want))
+		found = append(found, errs.Errorf("%s: %q is not valid (want %s)", key, val, want))
 	}
 	oneOf := func(key, val string, fold bool, want ...string) {
 		if val == "" {
@@ -62,7 +63,7 @@ func (s *Settings) Check() []error {
 		}
 	}
 	if s.Sandbox != nil {
-		errs = append(errs, s.Sandbox.check()...)
+		found = append(found, s.Sandbox.check()...)
 	}
 	if s.AgentRetentionDays != nil && *s.AgentRetentionDays < -1 {
 		bad("agentRetentionDays", fmt.Sprint(*s.AgentRetentionDays), "-1 (never), 0 (immediately) or a positive number of days")
@@ -75,10 +76,10 @@ func (s *Settings) Check() []error {
 			bad("repeatCallNotice", fmt.Sprint(n), "counts of 2 or more, such as [3, 5, 8]")
 		}
 	}
-	errs = append(errs, checkPrices("modelPricing", s.ModelPricing)...)
+	found = append(found, checkPrices("modelPricing", s.ModelPricing)...)
 	if s.GoalFlow != nil {
 		_, gf := s.ResolveGoalFlow()
-		errs = append(errs, gf...)
+		found = append(found, gf...)
 	}
 	names := make([]string, 0, len(s.Providers))
 	for n := range s.Providers {
@@ -105,7 +106,7 @@ func (s *Settings) Check() []error {
 			if style, err := model.ParseReplayStyle(r.Replay); err != nil {
 				bad(key+".reasoning.replay", r.Replay, "none, reasoning_content or thinking")
 			} else if w := style.Wire(); w != "" && api != "" && api != string(w) {
-				errs = append(errs, fmt.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
+				found = append(found, errs.Errorf("%s.reasoning.replay: %q needs api %q, not %q", key, r.Replay, w, api))
 			}
 			for _, e := range r.Efforts {
 				if e == "" {
@@ -114,10 +115,10 @@ func (s *Settings) Check() []error {
 				oneOf(key+".reasoning.efforts", e, false, "low", "medium", "high", "xhigh", "max")
 			}
 		}
-		errs = append(errs, checkPrices(key+".modelPricing", p.ModelPricing)...)
+		found = append(found, checkPrices(key+".modelPricing", p.ModelPricing)...)
 		if b := p.BaseURL; b != "" && !strings.HasPrefix(b, "http://") && !strings.HasPrefix(b, "https://") {
 			bad(key+".baseUrl", b, "an http:// or https:// URL")
 		}
 	}
-	return errs
+	return found
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/rogpeppe/go-internal/lockedfile"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
 )
@@ -93,13 +94,13 @@ func readMCPApprovals() (s mcpApprovals, path string, err error) {
 		return mcpApprovals{Version: mcpApprovalsVersion}, path, nil
 	}
 	if err != nil {
-		return s, path, fmt.Errorf("MCP approvals: %w", err)
+		return s, path, errs.Errorf("MCP approvals: %w", err)
 	}
 	if err := json.Unmarshal(data, &s); err != nil {
-		return s, path, fmt.Errorf("MCP approvals %s: %w (delete it to start again)", path, err)
+		return s, path, errs.Errorf("MCP approvals %s: %w (delete it to start again)", path, err)
 	}
 	if s.Version != mcpApprovalsVersion {
-		return s, path, fmt.Errorf("MCP approvals %s: version %d is not known to this OnlyBash", path, s.Version)
+		return s, path, errs.Errorf("MCP approvals %s: version %d is not known to this OnlyBash", path, s.Version)
 	}
 	return s, path, nil
 }
@@ -274,14 +275,14 @@ func ApproveProjectMCP(projectDir, name string, approve bool, hash string) error
 		}
 		i := slices.IndexFunc(entries, func(e mcp.Entry) bool { return e.Name == name && e.Scope == mcp.ScopeProject })
 		if i < 0 {
-			return fmt.Errorf("no project server named %q", name)
+			return errs.Errorf("no project server named %q", name)
 		}
 		now := entries[i].ApprovalHash
 		if now == "" {
-			return fmt.Errorf("server %q: a script it runs cannot be read", name)
+			return errs.Errorf("server %q: a script it runs cannot be read", name)
 		}
 		if hash != "" && hash != now {
-			return fmt.Errorf("server %q changed since it was shown; look at it again", name)
+			return errs.Errorf("server %q changed since it was shown; look at it again", name)
 		}
 		hash = now
 	}
