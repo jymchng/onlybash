@@ -3,8 +3,8 @@
 What Claude Code documents, and what OnlyBash does. This is the one table to keep
 up to date: a change that closes a gap changes its row in the same pull request.
 
-- Checked on 24 December 2026 at commit `bb8273e7` (v0.8.168 with cards 357,
-  374 and 392), in the source and with the built program against a stand-in
+- Checked on 24 December 2026 at commit `bb8273e7`, which is v0.8.169 without card
+  391, in the source and with the built program against a stand-in
   model. Later work is not in here.
 - Claude Code: its public documentation of the same day
   (<https://code.claude.com/docs>), nothing else.
