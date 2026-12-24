@@ -183,16 +183,16 @@ func (m *model) resourceMentions(query string) []mention {
 			if !ok {
 				continue
 			}
-			at := len(out)
-			for at > 0 && scores[at-1] < score {
-				at--
-			}
 			about := r.Name
 			if r.Description != "" {
 				about += " · " + r.Description
 			}
-			scores = slices.Insert(scores, at, score)
-			out = slices.Insert(out, at, mention{Token: "@" + word, Description: strings.TrimPrefix(about, " · ") + " (MCP)", Kind: "mcp"})
+			out = append(out, mention{Token: "@" + word, Description: strings.TrimPrefix(about, " · ") + " (MCP)", Kind: "mcp"})
+			scores = append(scores, score)
+			for at := len(out) - 1; at > 0 && scores[at-1] < score; at-- {
+				out[at-1], out[at] = out[at], out[at-1]
+				scores[at-1], scores[at] = scores[at], scores[at-1]
+			}
 			if len(out) > mentionFileRows {
 				out, scores = out[:mentionFileRows], scores[:mentionFileRows]
 			}

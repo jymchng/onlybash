@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"mime"
 	"net/http"
 	"os"
@@ -229,7 +228,17 @@ func (c *Client) call(ctx context.Context, method string, params, out any) error
 
 // ListTools returns every tool, following pagination.
 func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
-	return listAll[Tool](ctx, c, "tools/list", "tools", math.MaxInt)
+	var all []Tool
+	err := c.listAll(ctx, "tools/list", "tools", func(raw json.RawMessage) (bool, error) {
+		var t Tool
+		err := json.Unmarshal(raw, &t)
+		all = append(all, t)
+		return true, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return all, nil
 }
 
 // CallTool invokes a tool.
