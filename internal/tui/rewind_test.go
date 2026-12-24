@@ -249,6 +249,7 @@ func TestRewindMenu(t *testing.T) {
 		}
 		return m
 	}
+	sheet := func(m model, width int) string { return stripANSI(m.renderRewindSheet(width)) }
 	typed := func(m model, text string) model {
 		for _, r := range text {
 			next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
@@ -256,13 +257,13 @@ func TestRewindMenu(t *testing.T) {
 		}
 		return m
 	}
-	view := stripANSI(open("2").renderRewindSheet(100))
+	view := sheet(open("2"), 100)
 	for _, want := range []string{"❯ 1. Restore files and conversation", "2. Restore conversation", "3. Restore files", "4. Summarize from here · add context (optional)", "5. Summarize up to here", "6. Never mind"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("no %q:\n%s", want, view)
 		}
 	}
-	if view := stripANSI(open("1").renderRewindSheet(100)); strings.Contains(view, "up to here") {
+	if view := sheet(open("1"), 100); strings.Contains(view, "up to here") {
 		t.Errorf("nothing is before the first prompt:\n%s", view)
 	}
 	if left := pressKey(t, open("2"), tea.KeyEsc); left.rewindPanel != nil || s.puts != 0 || len(s.posts)+len(s.summaries) != 0 {
@@ -275,7 +276,7 @@ func TestRewindMenu(t *testing.T) {
 		o = pressKey(t, o, tea.KeyDown)
 	}
 	o = typed(o, "keep 2 names")
-	if view := stripANSI(o.renderRewindSheet(60)); !strings.Contains(view, "keep 2 names") {
+	if view := sheet(o, 60); !strings.Contains(view, "keep 2 names") {
 		t.Errorf("the wish does not show:\n%s", view)
 	}
 	o = pressKey(t, o, tea.KeyEnter)
@@ -299,7 +300,7 @@ func TestRewindMenu(t *testing.T) {
 	o.rewindPanel.sel, o.rewindPanel.menu.wish = 3, "wait"
 	next, cmd := o.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	o = next.(model)
-	if !strings.Contains(stripANSI(o.renderRewindSheet(100)), "esc to cancel") {
+	if !strings.Contains(sheet(o, 100), "esc to cancel") {
 		t.Error("does not say how to stop")
 	}
 	o = pressKey(t, o, tea.KeyEsc)
