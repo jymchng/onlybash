@@ -334,6 +334,14 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
+	files, block := e.mentionFiles(runCtx, &cfg, st, cfg.FileMentions, cfg.NamedFiles)
+	if berr := e.interruption(runCtx, st); berr != nil {
+		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+	}
+	prompt += block
+	if len(files) > 0 {
+		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
+	}
 	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
@@ -1757,13 +1765,24 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 	if len(kept) == 0 {
 		return false
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add, Timestamp: e.now(cfg)})
+	var mentions, named []string
+	if cfg.TypedHere {
+		for _, m := range kept {
+			mentions, named = append(mentions, m.FileMentions...), append(named, m.NamedFiles...)
+		}
+	}
+	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg)})
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {
 		ids = append(ids, m.ID)
 		texts = append(texts, m.Text)
 	}
-	e.emit(cfg, "user.message", map[string]any{"ids": ids, "texts": texts})
+	data := map[string]any{"ids": ids, "texts": texts}
+	if len(files) > 0 {
+		data["files"] = files
+	}
+	e.emit(cfg, "user.message", data)
 	return true
 }

@@ -22,6 +22,10 @@ const (
 	SkipMountedRm  = "ONLYBASH_DISABLE_MOUNTED_DRIVE_RM_PROMPT"
 )
 
+// FileMentions turns off that "@file" in a prompt brings the file along. A
+// project's settings cannot set it.
+const FileMentions = "ONLYBASH_DISABLE_FILE_MENTIONS"
+
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
@@ -42,6 +46,7 @@ var Vars = []Var{
 	{"ONLYBASH_GOAL_FLOW_MAX_PHASE_ATTEMPTS", "", "goal-max idle attempts per phase visit (default 5, at most 20); overrides settings goalFlow.maxPhaseAttempts"},
 	{"ONLYBASH_GOAL_FLOW_MAX_GOALS", "", "most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals"},
 	{"ONLYBASH_HANDOVER_MAX_WAIT", "", "how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up"},
+	{FileMentions, "CLAUDE_CODE_DISABLE_FILE_MENTIONS", "`@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's)"},
 	{"ONLYBASH_MENTION_MAX_FILES", "", "most workspace files the @ picker indexes (default 100000)"},
 	{"ONLYBASH_HISTORY_MAX_BYTES", "", "size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304)"},
 	{"ONLYBASH_STOP_HOOK_BLOCK_CAP", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50)"},

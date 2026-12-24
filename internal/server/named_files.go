@@ -5,7 +5,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // notTyped are the marks of tasks that a person did not write.
@@ -33,4 +35,17 @@ func (x *extensions) namedFiles(task *core.Task) []string {
 		}
 	}
 	return out
+}
+
+// fileMentions are the "@file" mentions the person typed in the prompt of
+// task, under the conditions of namedFiles. The name of an agent or of an MCP
+// server means that, also when a file has it.
+func (x *extensions) fileMentions(task *core.Task, agents []agentdefs.Definition, tools []runtime.ExternalTool) []string {
+	if task.Metadata[core.MetaFileMentions] == "" || !x.typedHere(task) {
+		return nil
+	}
+	return slices.DeleteFunc(strings.Split(task.Metadata[core.MetaFileMentions], "\n"), func(w string) bool {
+		return slices.ContainsFunc(agents, func(d agentdefs.Definition) bool { return d.Name == w }) ||
+			slices.ContainsFunc(tools, func(t runtime.ExternalTool) bool { return t.Server == w })
+	})
 }

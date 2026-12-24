@@ -492,7 +492,7 @@ func (m model) Init() tea.Cmd {
 	} else if m.isCommand(m.opts.InitialPrompt) {
 		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
-		resume = m.submit(m.opts.InitialPrompt)
+		resume = m.submitWith(m.opts.InitialPrompt, "", strings.Join(m.fileMentions(m.opts.InitialPrompt), "\n"), nil)
 	}
 	if m.opts.GoalFlow != nil && resume == nil {
 		resume = func() tea.Msg { return startFlowAtLaunch{} }
@@ -1851,7 +1851,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			}
 			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
 			m.input.SetValue(msg.prompt)
-			m.notePaste("restored: " + msg.prompt) // it may be a message from elsewhere
+			m.notePaste("restored: " + withoutRead(msg.prompt, msg.files)) // it may be a message from elsewhere
 			m.input.CursorEnd()
 		}
 		return m, nil
@@ -2154,15 +2154,16 @@ func (m *model) applyMode() tea.Cmd {
 }
 
 // submit starts a task with a prompt this client made or was given.
-func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", nil) }
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", "", nil) }
 
 // submitTyped starts a task with a prompt the person wrote here: view_image
-// may open the pictures it names, and it carries those pasted into it.
+// may open the pictures it names, and it carries those pasted into it and the
+// files it mentions.
 func (m *model) submitTyped(text string) tea.Cmd {
-	return m.submitWith(text, m.namedFiles(text), m.picturesIn(text))
+	return m.submitWith(text, m.namedFiles(text), strings.Join(m.fileMentions(text), "\n"), m.picturesIn(text))
 }
 
-func (m *model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
+func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
@@ -2175,6 +2176,9 @@ func (m *model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 	metadata["interactive"] = "true"
 	if named != "" {
 		metadata[core.MetaNamedFiles] = named
+	}
+	if mentions != "" {
+		metadata[core.MetaFileMentions] = mentions
 	}
 	var pictures [][]byte
 	for _, id := range pictureIDs {
@@ -2489,6 +2493,8 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			}
 			m.liveTails[id] = tail
 		}
+	case "prompt.files":
+		m.addPromptFiles(ev)
 	case "instructions.imports":
 		m.imports = importRows(ev.Data)
 	case "instructions.cut":
@@ -3144,11 +3150,15 @@ func runPlain(ctx context.Context, opts Options) error {
 		return fmt.Errorf("no API client configured")
 	}
 	execution := opts.turnExecution()
+	md := taskMetadata(opts)
+	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
+		md[core.MetaFileMentions] = words
+	}
 	ref, err := opts.Client.SubmitTask(ctx, opts.AgentID, client.TaskSubmit{
 		Input:     text,
 		SessionID: opts.SessionID,
 		Execution: &execution,
-		Metadata:  startMetadata(taskMetadata(opts), opts.SessionStart),
+		Metadata:  startMetadata(md, opts.SessionStart),
 	}, "")
 	if err != nil {
 		return err
@@ -3194,6 +3204,12 @@ func runPlain(ctx context.Context, opts Options) error {
 		switch ev.Type {
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
+		case "prompt.files":
+			if opts.PrintResult {
+				sayFilesLeftOut(ev.Data)
+			} else {
+				fmt.Fprint(out, promptFiles(opts, anyStrings(ev.Data["files"]), width))
+			}
 		case "instructions.cut":
 			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
 		case "tool.start":

@@ -19,6 +19,10 @@ type UserMessage struct {
 	// TaskID names the turn it was typed into; "" is the session's newest.
 	// Two terminals can each have a turn in one session.
 	TaskID string `json:"-"`
+	// FileMentions and NamedFiles are what the person typed in Text, as in
+	// Config.
+	FileMentions []string `json:"-"`
+	NamedFiles   []string `json:"-"`
 }
 
 // inbox is one running turn's.

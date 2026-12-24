@@ -69,6 +69,8 @@ type Options struct {
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool
+	MentionsOff                   bool   // @file names a file and does not bring it along
+	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt

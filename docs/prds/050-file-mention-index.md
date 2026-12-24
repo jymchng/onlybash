@@ -38,7 +38,9 @@ first, with no UI stall on large trees.
 - Content search (that is ctrl+f in the transcript, or the model's tools).
 - A daemon-side index shared across clients (the TUI runs where the files
   are; a remote attach keeps today's behaviour, see Compatibility).
-- Changing what a mention inserts (`@path`).
+- Changing what a mention inserts (`@path`). Since card #287 a path with
+  spaces is inserted in quotes, and the file goes along with the prompt
+  (docs/tui.md, "Files in a prompt").
 
 ## Design
 

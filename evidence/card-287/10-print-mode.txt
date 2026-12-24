@@ -1,0 +1,32 @@
+BEFORE
+
+$ onlybash -p 'Explain @docs/note.txt and @.env' < /dev/null
+Hello from the stand-in. You said: Explain @docs/note.txt and @.env
+  request: 26456 bytes, 2 messages, note text 0 times
+
+$ echo 'log: @docs/note.txt' | onlybash -p 'Explain'
+Hello from the stand-in. You said: Explain
+log: @docs/note.txt
+  request: 26454 bytes, 2 messages, note text 0 times
+
+$ ONLYBASH_DISABLE_FILE_MENTIONS=1 onlybash -p 'Explain @docs/note.txt' < /dev/null
+Hello from the stand-in. You said: Explain @docs/note.txt
+  request: 26446 bytes, 2 messages, note text 0 times
+
+AFTER
+
+$ onlybash -p 'Explain @docs/note.txt and @.env' < /dev/null
+⚠ Not read .env (denied by the rule "Read(./.env)")
+Hello from the stand-in. You said: Explain @docs/note.txt and @.env
+  request: 27208 bytes, 2 messages, note text 1 times
+
+$ echo 'log: @docs/note.txt' | onlybash -p 'Explain'
+Hello from the stand-in. You said: Explain
+log: @docs/note.txt
+  request: 26454 bytes, 2 messages, note text 0 times
+
+$ ONLYBASH_DISABLE_FILE_MENTIONS=1 onlybash -p 'Explain @docs/note.txt' < /dev/null
+⚠ Not read docs/note.txt (mentions are turned off)
+Hello from the stand-in. You said: Explain @docs/note.txt
+  request: 26810 bytes, 2 messages, note text 0 times
+

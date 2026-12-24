@@ -344,6 +344,7 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 		case "user":
 			if strings.TrimSpace(content) != "" {
 				b.WriteString(RenderUserTurn(o, wrapPrompt(skills.Typed(content), width)))
+				b.WriteString(promptFiles(o, skills.Mentioned(content), width))
 			}
 		case "tool":
 			id, _ := en["tool_call_id"].(string)
