@@ -136,19 +136,36 @@ func envOr(key, def string) string {
 	return def
 }
 
+// flagProblem is the flag package's error with the option as it is typed.
+func flagProblem(err error) string {
+	msg := err.Error()
+	for _, p := range [][2]string{
+		{"flag provided but not defined: -", "unknown option -"},
+		{"flag needs an argument: -", "a value is missing after -"},
+	} {
+		if name, ok := strings.CutPrefix(msg, p[0]); ok {
+			if len(name) > 1 {
+				name = "-" + name
+			}
+			return p[1] + name + " (`onlybash --help` lists the options)"
+		}
+	}
+	return strings.Replace(msg, " for flag -", " for --", 1)
+}
+
 // parseFlags parses fs, mapping parsing errors to exit codes. It returns the
 // exit code, whether parsing succeeded, and the positional arguments.
 func parseFlags(fs *flag.FlagSet, args []string, stderr io.Writer) (int, bool, []string) {
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
+	fs.SetOutput(io.Discard) // it would print every option after an error
+	fs.Usage = func() {}
+	if err := fs.Parse(args); err != nil {
+		if !errors.Is(err, flag.ErrHelp) {
+			return usageError(stderr, "%s", flagProblem(err)), false, nil
+		}
+		fs.SetOutput(stderr)
 		fmt.Fprintf(stderr, "usage: %s\n\n", fs.Name())
 		fs.PrintDefaults()
-	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK, false, nil
-		}
-		return exitUsage, false, nil
+		return exitOK, false, nil
 	}
 	return exitOK, true, fs.Args()
 }

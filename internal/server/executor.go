@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/errs"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -60,7 +61,8 @@ type Executor struct {
 	toldSwitches map[string]string
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
-	endDue, ended map[string]string
+	endDue, ended map[string]*sessionEnd
+	asyncHooks    hooks.Async
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -73,8 +75,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
-		endDue:       map[string]string{},
-		ended:        map[string]string{},
+		endDue:       map[string]*sessionEnd{},
+		ended:        map[string]*sessionEnd{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -264,6 +266,7 @@ func (e *Executor) Close() {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	e.asyncHooks.Close()
 	if e.events != nil {
 		_ = e.events.Close()
 	}
