@@ -11,6 +11,41 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.166] - 2026-12-24
+
+### Security
+- Rules such as `Read(~/secret/**)` now also cover `$HOME/secret`, and auto mode blocks commands that change your own settings, such as `git config --global`. (card #300)
+
+### Added
+- **`/model` and `/effort` say what a change costs.** In a long conversation the provider reads most of the text from its cache at a low price. Another model, and with Claude and OpenAI models another effort, cannot use that cache. OnlyBash now asks first and says how many tokens will be read again and, if your settings have the prices, about how much that is. Enter changes, Esc leaves everything as it was. Short conversations and expired caches are not asked about. (card #281)
+- **Tell the agent why when you answer a permission prompt.** Press Tab on "Yes" or "No" to add a comment. With "Yes" the action runs and the agent reads your comment with the result. With "No" your comment is the reason, and the agent goes on without a new prompt from you. "No" without a comment still stops the turn. The conversation shows what you said, also after `/resume`. (card #285)
+- **Commands know your home folder, name and language.** The agent's commands now get your environment, as in Claude Code: `git commit` uses the identity in `~/.gitconfig`, `go build` finds its cache, and `~` is your home folder instead of a folder called `~` in the project. API keys, tokens and passwords are taken out, except `GITHUB_TOKEN` and `GH_TOKEN`, which `gh` needs. (card #300)
+- **Skills can run commands before the model reads them.** A line such as ``Branch: !`git branch --show-current` `` in a skill or custom command, or a block that starts with ` ```! `, now runs first, and its output takes its place, as in Claude Code. Nothing is asked: your permission rules and the skill's `allowed-tools` decide. A command they do not cover stops the skill, or in auto mode is left to the model. A project's skill runs nothing until you trust the repository. Arguments are put in quotes, so `/fix 1; rm x` cannot become a second command. `"disableSkillShellExecution": true` switches it off. `onlybash -p` ends with exit code 1 when a skill cannot be loaded. (card #284)
+- **`@file` in a prompt brings the file along.** Write `explain @docs/note.txt` and the file goes with your prompt, so the agent need not read it first. A line shows what was sent: `Read docs/note.txt (12 lines)`. Files over 25,000 tokens and files that are not text are named with their size, and a folder gives its list of names. Your `Read` rules hold: a denied file is not sent, and OnlyBash says so. Only what you type counts, not an `@` in pasted or piped text. It works in `-p` and in messages you type while the agent works. To turn it off, set `ONLYBASH_DISABLE_FILE_MENTIONS=1`. (card #287)
+
+### Changed
+- **A long `CLAUDE.md` is loaded whole.** Before, each instruction file was cut at 16 KiB without a word to you. Now all of them together may have 200,000 bytes. If something still does not fit, OnlyBash tells you with the first message, in `/memory` and in `/status`: which file, how large, and what to do. Long files cost tokens in every request; files over 40,000 characters are marked as large. (card #279)
+- Rules without `paths` in `.claude/rules`, `.onlybash/rules` and your own `~/.claude/rules` are loaded at the start, as in Claude Code. Rules with `paths` stay in the list the model reads on demand, which now includes those of `~/.claude/rules`. (card #279)
+- For API clients: an answer to a permission prompt that is none of its options now counts as "No" with that text as the comment, and no longer stops the turn. (card #285)
+- **A project's command that replaces a built-in one says so,** in the menu and the first time you use it in a session. (card #313)
+- **When a session that your conversation started ends, you see it at once,** as in Claude Code: an idle conversation starts a turn so that the agent can react. Set `"notifySpawner": "queue"` to have the agent wait for your next message, as before. (card #322)
+- `onlybash attach box:name` says that it is connecting, and opens about three times faster. (card #322)
+- `onlybash session list` shows names. When several sessions on another machine match a name, the error lists their ids as `box:<id>`. (card #322)
+
+### Performance
+- **Hundreds of turns at once.** In our tests with 500 turns at the same time, OnlyBash finished about a quarter more turns per second, with a third less processor time and half the memory traffic for each. Turns now share their connections to the model instead of opening a new one almost every time, and after a "too many requests" answer they no longer all come back in the same moment. (card #291)
+- Turns that start together in one project share a file snapshot. With 100 at once, about half more finish per second. (card #291)
+- The program is 300 KB smaller, and the terminal app uses a third less memory for each key press. (card #341)
+
+### Fixed
+- `/rewind` also works after many turns at once in one project: before, the last ones waited too long and got no snapshot. (card #291)
+- Cancelling a turn at the moment it starts now stops it. Before, the request could be refused while the turn went on. (card #291)
+- **Texts that a narrow window still cut are whole.** `/memory` shows every path to its end, "Recently blocked" the whole reason, and the commands to copy when no provider is set up stay in one piece. In `/usage` the keys for today, 7 and 30 days are always in sight. (card #313)
+- `onlybash --resume`: the list of conversations ends at once when the program is told to stop (SIGTERM, SIGINT or SIGHUP). Before, it could hang until it was killed, or leave the terminal unusable after SIGHUP. (card #335)
+- Sessions on other machines use a few connections instead of a new one for each request. Before, each request left a connection open for 90 seconds, so a script or several terminals could hold hundreds. (card #322)
+- The end of a turn on another machine is no longer sometimes shown up to 30 seconds late, and the overview shows the time of a remote session's last turn, not the age of the session. (card #322)
+- A session whose turn failed or was cancelled is no longer listed as running. (card #322)
+
 ## [0.8.165] - 2026-12-24
 
 ### Security
