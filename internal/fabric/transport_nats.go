@@ -3,7 +3,6 @@ package fabric
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/nats-io/nats.go/jetstream"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const (
@@ -66,11 +66,11 @@ func NewNATSTransport(url, machineID string) (Transport, error) {
 		nats.ReconnectWait(250*time.Millisecond),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("fabric: nats connect %q: %w", url, err)
+		return nil, errs.Errorf("fabric: nats connect %q: %w", url, err)
 	}
 	if err := conn.FlushTimeout(natsDialTimeout); err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("fabric: nats server %q did not respond: %w", url, err)
+		return nil, errs.Errorf("fabric: nats server %q did not respond: %w", url, err)
 	}
 
 	t := &natsTransport{
@@ -124,9 +124,9 @@ func (t *natsTransport) ensureStream(ctx context.Context) error {
 	if err != nil {
 		if errors.Is(err, jetstream.ErrJetStreamNotEnabled) ||
 			errors.Is(err, jetstream.ErrJetStreamNotEnabledForAccount) {
-			return fmt.Errorf("%w: %v", errJetStreamUnavailable, err)
+			return errs.Errorf("%w: %v", errJetStreamUnavailable, err)
 		}
-		return fmt.Errorf("fabric: ensure nats stream: %w", err)
+		return errs.Errorf("fabric: ensure nats stream: %w", err)
 	}
 	t.mu.Lock()
 	t.streamOK = true
@@ -155,7 +155,7 @@ func (t *natsTransport) Publish(ctx context.Context, e core.Endpoint, m *core.Me
 	}
 	data, err := m.Marshal()
 	if err != nil {
-		return fmt.Errorf("fabric: nats transport: marshal message: %w", err)
+		return errs.Errorf("fabric: nats transport: marshal message: %w", err)
 	}
 
 	// Only session and machine inboxes have a work-queue stream; broadcasts always use
@@ -169,13 +169,13 @@ func (t *natsTransport) Publish(ctx context.Context, e core.Endpoint, m *core.Me
 			return err
 		}
 		if _, err := t.js.Publish(ctx, durableSubject(subject), data, jetstream.WithMsgID(m.MessageID)); err != nil {
-			return fmt.Errorf("fabric: nats publish durable %q: %w", subject, err)
+			return errs.Errorf("fabric: nats publish durable %q: %w", subject, err)
 		}
 		return nil
 	}
 
 	if err := t.conn.Publish(subject, data); err != nil {
-		return fmt.Errorf("fabric: nats publish %q: %w", subject, err)
+		return errs.Errorf("fabric: nats publish %q: %w", subject, err)
 	}
 	return nil
 }
@@ -234,7 +234,7 @@ func (t *natsTransport) Subscribe(ctx context.Context, e core.Endpoint, h Handle
 		if sub.consume != nil {
 			sub.consume.Stop()
 		}
-		return nil, fmt.Errorf("fabric: nats subscribe %q: %w", subject, err)
+		return nil, errs.Errorf("fabric: nats subscribe %q: %w", subject, err)
 	}
 	sub.core = nsub
 	t.track(sub)
@@ -284,7 +284,7 @@ func (t *natsTransport) consumeDurable(ctx context.Context, subject string, h Ha
 		MaxAckPending: 1024,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("fabric: nats durable consumer %q: %w", subject, err)
+		return nil, errs.Errorf("fabric: nats durable consumer %q: %w", subject, err)
 	}
 
 	cc, err := consumer.Consume(func(msg jetstream.Msg) {
@@ -302,7 +302,7 @@ func (t *natsTransport) consumeDurable(ctx context.Context, subject string, h Ha
 		_ = msg.Ack()
 	})
 	if err != nil {
-		return nil, fmt.Errorf("fabric: nats consume %q: %w", subject, err)
+		return nil, errs.Errorf("fabric: nats consume %q: %w", subject, err)
 	}
 	return cc, nil
 }
@@ -340,7 +340,7 @@ func (t *natsTransport) Close() error {
 	if t.conn != nil {
 		if err := t.conn.FlushTimeout(natsDialTimeout); err != nil && !errors.Is(err, nats.ErrConnectionClosed) {
 			t.conn.Close()
-			return fmt.Errorf("fabric: nats close: %w", err)
+			return errs.Errorf("fabric: nats close: %w", err)
 		}
 		t.conn.Close()
 	}
@@ -366,7 +366,7 @@ func (s *natsSubscription) Unsubscribe() error {
 	}
 	if s.core != nil {
 		if err := s.core.Unsubscribe(); err != nil && !errors.Is(err, nats.ErrBadSubscription) {
-			return fmt.Errorf("fabric: nats unsubscribe %q: %w", s.subject, err)
+			return errs.Errorf("fabric: nats unsubscribe %q: %w", s.subject, err)
 		}
 	}
 	return nil

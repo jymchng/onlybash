@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/workflow"
 )
 
@@ -180,22 +181,22 @@ func newFlowWith(intent string, opts workflow.StartOptions, lim Limits, newID fu
 func Restore(raw json.RawMessage, lim Limits) (*Flow, error) {
 	var c Context
 	if err := json.Unmarshal(raw, &c); err != nil {
-		return nil, fmt.Errorf("goal_flow: decode context: %w", err)
+		return nil, errs.Errorf("goal_flow: decode context: %w", err)
 	}
 	if c.Version != ContextVersion {
-		return nil, fmt.Errorf("goal_flow: context version %d not supported", c.Version)
+		return nil, errs.Errorf("goal_flow: context version %d not supported", c.Version)
 	}
 	if !c.State.Valid() {
-		return nil, fmt.Errorf("goal_flow: unknown state %q", c.State)
+		return nil, errs.Errorf("goal_flow: unknown state %q", c.State)
 	}
 	if c.Limits != nil {
 		lim = *c.Limits // the bounds the run started with
 	}
 	if err := c.Goals.Validate(lim); err != nil {
-		return nil, fmt.Errorf("goal_flow: %w", err)
+		return nil, errs.Errorf("goal_flow: %w", err)
 	}
 	if err := c.validateRequests(); err != nil {
-		return nil, fmt.Errorf("goal_flow: %w", err)
+		return nil, errs.Errorf("goal_flow: %w", err)
 	}
 	if c.Attempts.IdleLimit <= 0 {
 		c.Attempts.IdleLimit = MaxAttempts
@@ -207,10 +208,10 @@ func Restore(raw json.RawMessage, lim Limits) (*Flow, error) {
 // control request only while a goal phase runs (022 §5).
 func (c *Context) validateRequests() error {
 	if a := c.Goals.Active(); a != nil && a.ControlRequest != nil && c.State != ImplementGoal && c.State != VerifyGoal {
-		return fmt.Errorf("control request on %s while in %s", a.ID, c.State)
+		return errs.Errorf("control request on %s while in %s", a.ID, c.State)
 	}
 	if (c.State == Summarize || c.State == Complete) && c.Goals.Unresolved() > 0 {
-		return fmt.Errorf("state %s with %d unresolved goals", c.State, c.Goals.Unresolved())
+		return errs.Errorf("state %s with %d unresolved goals", c.State, c.Goals.Unresolved())
 	}
 	return nil
 }
@@ -286,7 +287,7 @@ func (f *Flow) Spec() (workflow.PhaseSpec, error) {
 	s := f.c.State
 	info, ok := phases[s]
 	if !ok {
-		return workflow.PhaseSpec{}, fmt.Errorf("goal_flow: no phase runs in state %s", s)
+		return workflow.PhaseSpec{}, errs.Errorf("goal_flow: no phase runs in state %s", s)
 	}
 	if (s == ImplementGoal || s == VerifyGoal) && f.c.Goals.Active() == nil {
 		// Entering a goal phase with no active goal (after a control or a
@@ -722,7 +723,7 @@ func srcOf(by string) string {
 // checkRevision answers ErrStaleRevision when ifMatch is set and stale.
 func (f *Flow) checkRevision(ifMatch *int64) error {
 	if ifMatch != nil && *ifMatch != f.c.Goals.Revision {
-		return fmt.Errorf("%w: the list is at revision %d", ErrStaleRevision, f.c.Goals.Revision)
+		return errs.Errorf("%w: the list is at revision %d", ErrStaleRevision, f.c.Goals.Revision)
 	}
 	if f.c.State == Complete {
 		return ErrRunFinished

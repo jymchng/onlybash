@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Server states reported by Status.
@@ -247,7 +248,7 @@ func (m *Manager) connect(ctx context.Context, e Entry, dir string) (*conn, stri
 		err = errors.New("timed out starting the server (raise MCP_TIMEOUT, in ms)")
 	}
 	if errors.Is(err, ErrSignInAgain) {
-		err = fmt.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
+		err = errs.Errorf("needs sign-in: run `onlybash mcp login %s` (or /mcp → Sign in)", e.Name)
 	}
 	c.err, c.failedAt = err, time.Now()
 	return nil, key, err

@@ -1,0 +1,53 @@
+
+### settings: "maxEffortLevel":"low","deniedMcpServers":[{"serverName":"x"}],"spinnerTipsEnabled":false
+$ onlybash -p Hello
+⚠ deniedMcpServers in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Use permissions.deny: mcp__NAME
+⚠ maxEffortLevel in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Set effortLevel, or modelSettings for one model; it can still be raised with /effort
+Hello from the stand-in. You said: Hello
+exit 0
+$ onlybash config check
+✓ /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json
+⚠ deniedMcpServers in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Use permissions.deny: mcp__NAME
+⚠ maxEffortLevel in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Set effortLevel, or modelSettings for one model; it can still be raised with /effort
+✓ provider standin (api openai, http://127.0.0.1:25800/v1) ready
+To test the provider itself: onlybash doctor
+exit 0
+$ onlybash doctor
+Without effect
+- deniedMcpServers in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Use permissions.deny: mcp__NAME
+- maxEffortLevel in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Set effortLevel, or modelSettings for one model; it can still be raised with /effort
+
+Daemon
+- running: pid 2871193, v0.8.168, http://127.0.0.1:39769
+
+### settings: "permissions":{"blockReadsOutsideWorkingDirectories":true}
+$ onlybash -p Hello
+⚠ permissions.blockReadsOutsideWorkingDirectories in /data/workspace/wt/tmp-393/w2/home/.onlybash/settings.json has no effect in OnlyBash. Use permissions.deny: Read(~/FOLDER/**), or the sandbox with sandbox.filesystem.denyRead
+Hello from the stand-in. You said: Hello
+exit 0
+
+### settings: "availableModels":["small-1"]
+$ onlybash -p Hello
+⚠ The settings do not allow the model standin-1 (availableModels, deniedModels). This conversation uses small-1
+Hello from the stand-in. You said: Hello
+exit 0
+$ onlybash -p --model big-1 Hello
+⚠ The settings do not allow the model big-1 (availableModels, deniedModels). This conversation uses small-1
+Hello from the stand-in. You said: Hello
+exit 0
+
+### settings: "disableAutoMode":"disable"
+$ onlybash -p run: touch ran
+The command said: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+exit 0
+
+### settings: "sandbox":{"enabled":true}
+$ onlybash -p --dangerously-skip-permissions run: touch /data/workspace/wt/tmp-393/w2/home/outside
+The command said: {"duration_ms":19,"exit_code":1,"ok":true,"output_truncated":false,"sandbox":{"likely_denied":true,"mode":"workspace-write","network":false},"stderr":"touch: cannot touch '/data/workspace/wt/tmp-393/w
+exit 0
+
+### settings: "theme":"dark"
+### managed settings: {"requiredMinimumVersion":"99.0.0"}
+$ onlybash -p Hello
+onlybash: this is version v0.8.168, and requiredMinimumVersion in /data/workspace/wt/tmp-393/w2/home/managed.json asks for 99.0.0 or newer. To update: onlybash update
+exit 1

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -282,7 +283,7 @@ func (a *attempt) claim(ctx context.Context) error {
 	}
 	a.s, a.claimed = s, true
 	if err := a.h.save(); err != nil {
-		return fmt.Errorf("save the claim: %w", err)
+		return errs.Errorf("save the claim: %w", err)
 	}
 	return nil
 }
@@ -595,7 +596,7 @@ func (h *scheduler) Create(ctx context.Context, in core.ScheduleRequest, dryRun 
 	if s.SessionID != "" {
 		sess, err := h.srv.Store.GetSession(ctx, s.SessionID)
 		if errors.Is(err, store.ErrNotFound) || (err == nil && sess.Remote != nil) {
-			return nil, fmt.Errorf("%w: no session %s on this machine", core.ErrInvalidSchedule, s.SessionID)
+			return nil, errs.Errorf("%w: no session %s on this machine", core.ErrInvalidSchedule, s.SessionID)
 		}
 		if err != nil {
 			return nil, err
@@ -614,7 +615,7 @@ func (h *scheduler) Create(ctx context.Context, in core.ScheduleRequest, dryRun 
 		}
 	}
 	if n >= core.MaxSchedules {
-		return nil, fmt.Errorf("%w: there are %d schedules already, the most there may be; remove one first", core.ErrInvalidSchedule, n)
+		return nil, errs.Errorf("%w: there are %d schedules already, the most there may be; remove one first", core.ErrInvalidSchedule, n)
 	}
 	if dryRun {
 		return h.view(s), nil
@@ -656,7 +657,7 @@ func (h *scheduler) Get(ctx context.Context, id string) (*core.ScheduleView, err
 func (h *scheduler) get(ctx context.Context, id string) (*core.Schedule, error) {
 	s, err := h.srv.Store.GetSchedule(ctx, id)
 	if err == nil && s.MachineID != h.machine() {
-		err = fmt.Errorf("schedule %s belongs to machine %s: %w", id, s.MachineID, store.ErrNotFound)
+		err = errs.Errorf("schedule %s belongs to machine %s: %w", id, s.MachineID, store.ErrNotFound)
 	}
 	return s, err
 }

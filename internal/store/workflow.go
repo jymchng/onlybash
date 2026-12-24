@@ -2,10 +2,10 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"sort"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // WorkflowRunFilter narrows ListWorkflowRuns.
@@ -47,10 +47,10 @@ func (f WorkflowRunFilter) match(r *core.WorkflowRun) bool {
 
 func checkRun(r *core.WorkflowRun) error {
 	if r == nil || r.ID == "" || r.SessionID == "" || r.Workflow == "" {
-		return fmt.Errorf("workflow run: id, session_id and workflow are required: %w", ErrInvalidArgument)
+		return errs.Errorf("workflow run: id, session_id and workflow are required: %w", ErrInvalidArgument)
 	}
 	if !r.State.Valid() {
-		return fmt.Errorf("workflow run %s: state %q: %w", r.ID, r.State, ErrInvalidArgument)
+		return errs.Errorf("workflow run %s: state %q: %w", r.ID, r.State, ErrInvalidArgument)
 	}
 	return nil
 }
@@ -66,12 +66,12 @@ func (m *Memory) CreateWorkflowRun(ctx context.Context, r *core.WorkflowRun) err
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, dup := m.workflowRuns[r.ID]; dup {
-		return fmt.Errorf("workflow run %s exists: %w", r.ID, ErrConflict)
+		return errs.Errorf("workflow run %s exists: %w", r.ID, ErrConflict)
 	}
 	if !r.State.Terminal() {
 		for _, o := range m.workflowRuns {
 			if o.SessionID == r.SessionID && !o.State.Terminal() {
-				return fmt.Errorf("session %s already has an active workflow run: %w", r.SessionID, ErrConflict)
+				return errs.Errorf("session %s already has an active workflow run: %w", r.SessionID, ErrConflict)
 			}
 		}
 	}
@@ -88,7 +88,7 @@ func (m *Memory) GetWorkflowRun(ctx context.Context, id string) (*core.WorkflowR
 	defer m.mu.RUnlock()
 	r, ok := m.workflowRuns[id]
 	if !ok {
-		return nil, fmt.Errorf("workflow run %s: %w", id, ErrNotFound)
+		return nil, errs.Errorf("workflow run %s: %w", id, ErrNotFound)
 	}
 	return r.Clone(), nil
 }
@@ -105,13 +105,13 @@ func (m *Memory) UpdateWorkflowRun(ctx context.Context, r *core.WorkflowRun, exp
 	defer m.mu.Unlock()
 	cur, ok := m.workflowRuns[r.ID]
 	if !ok {
-		return fmt.Errorf("workflow run %s: %w", r.ID, ErrNotFound)
+		return errs.Errorf("workflow run %s: %w", r.ID, ErrNotFound)
 	}
 	if cur.Version != expected {
-		return fmt.Errorf("workflow run %s at version %d, not %d: %w", r.ID, cur.Version, expected, ErrConflict)
+		return errs.Errorf("workflow run %s at version %d, not %d: %w", r.ID, cur.Version, expected, ErrConflict)
 	}
 	if r.Version <= expected {
-		return fmt.Errorf("workflow run %s: version must grow past %d: %w", r.ID, expected, ErrInvalidArgument)
+		return errs.Errorf("workflow run %s: version must grow past %d: %w", r.ID, expected, ErrInvalidArgument)
 	}
 	m.workflowRuns[r.ID] = r.Clone()
 	return nil
@@ -151,5 +151,5 @@ func (m *Memory) ActiveWorkflowRun(ctx context.Context, sessionID string) (*core
 			return r.Clone(), nil
 		}
 	}
-	return nil, fmt.Errorf("session %s has no active workflow run: %w", sessionID, ErrNotFound)
+	return nil, errs.Errorf("session %s has no active workflow run: %w", sessionID, ErrNotFound)
 }

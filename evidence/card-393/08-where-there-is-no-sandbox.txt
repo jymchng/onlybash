@@ -1,0 +1,11 @@
+
+### on a system without user namespaces, settings: "sandbox":{"enabled":true}
+$ onlybash -p "run: echo ran"
+⚠ Commands run without the sandbox. To stop the start instead: sandbox.failIfUnavailable. Reason: the command sandbox does not work here, so nothing was run: this system does not allow unprivileged user namespaces (fork/exec /proc/self/exe: no space left on device). Choices: allow them, set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), use the docker executor, or set sandbox.mode to "off" (executor unavailable)
+The command said: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ran\n","timed_out":false}
+exit 0
+
+### on a system without user namespaces, settings: "sandbox":{"enabled":true,"failIfUnavailable":true}
+$ onlybash -p "run: echo ran"
+onlybash: the command sandbox does not work here, so nothing was run: this system does not allow unprivileged user namespaces (fork/exec /proc/self/exe: no space left on device). Choices: allow them, set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), use the docker executor, or set sandbox.mode to "off" (executor unavailable)
+exit 1

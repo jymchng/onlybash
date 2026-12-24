@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -73,11 +74,11 @@ func NewWorkspace(root, sessionID string) (*Workspace, error) {
 		return nil, errors.New("runtime: session id is required")
 	}
 	if !safeSegment(sessionID) {
-		return nil, fmt.Errorf("runtime: unsafe session id %q", sessionID)
+		return nil, errs.Errorf("runtime: unsafe session id %q", sessionID)
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return nil, fmt.Errorf("runtime: resolve workspace root: %w", err)
+		return nil, errs.Errorf("runtime: resolve workspace root: %w", err)
 	}
 	base := filepath.Join(absRoot, sessionID)
 	w := &Workspace{
@@ -89,7 +90,7 @@ func NewWorkspace(root, sessionID string) (*Workspace, error) {
 	}
 	for _, dir := range []string{w.Workspace, w.Artifact, w.Memory} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, fmt.Errorf("runtime: create %s: %w", dir, err)
+			return nil, errs.Errorf("runtime: create %s: %w", dir, err)
 		}
 	}
 	return w, nil
@@ -116,34 +117,34 @@ func (w *Workspace) WriteArtifact(name string, data []byte) (ref, checksum strin
 	}
 	clean := filepath.Clean(name)
 	if !safeSegment(clean) || clean == "." {
-		return "", "", fmt.Errorf("runtime: unsafe artifact name %q", name)
+		return "", "", errs.Errorf("runtime: unsafe artifact name %q", name)
 	}
 	if err := os.MkdirAll(w.Artifact, 0o755); err != nil {
-		return "", "", fmt.Errorf("runtime: create artifact dir: %w", err)
+		return "", "", errs.Errorf("runtime: create artifact dir: %w", err)
 	}
 	target := filepath.Join(w.Artifact, clean)
 	tmp, err := os.CreateTemp(w.Artifact, ".artifact-*.tmp")
 	if err != nil {
-		return "", "", fmt.Errorf("runtime: create artifact: %w", err)
+		return "", "", errs.Errorf("runtime: create artifact: %w", err)
 	}
 	tmpName := tmp.Name()
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return "", "", fmt.Errorf("runtime: write artifact: %w", err)
+		return "", "", errs.Errorf("runtime: write artifact: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
 		_ = tmp.Close()
 		_ = os.Remove(tmpName)
-		return "", "", fmt.Errorf("runtime: sync artifact: %w", err)
+		return "", "", errs.Errorf("runtime: sync artifact: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return "", "", fmt.Errorf("runtime: close artifact: %w", err)
+		return "", "", errs.Errorf("runtime: close artifact: %w", err)
 	}
 	if err := os.Rename(tmpName, target); err != nil {
 		_ = os.Remove(tmpName)
-		return "", "", fmt.Errorf("runtime: rename artifact: %w", err)
+		return "", "", errs.Errorf("runtime: rename artifact: %w", err)
 	}
 	sum := sha256.Sum256(data)
 	checksum = "sha256:" + hex.EncodeToString(sum[:])
@@ -160,7 +161,7 @@ func safeSegment(name string) bool {
 // following symlinks of the longest existing prefix.
 func resolveInside(root, rel string) (string, error) {
 	if sandbox.Rooted(rel) {
-		return "", fmt.Errorf("path %q must be relative to the workspace", rel)
+		return "", errs.Errorf("path %q must be relative to the workspace", rel)
 	}
 	joined := filepath.Join(root, rel)
 	absRoot, err := filepath.Abs(root)
@@ -172,7 +173,7 @@ func resolveInside(root, rel string) (string, error) {
 		return "", err
 	}
 	if !within(absRoot, absJoined) {
-		return "", fmt.Errorf("path %q escapes the workspace", rel)
+		return "", errs.Errorf("path %q escapes the workspace", rel)
 	}
 	// Walk up to the nearest existing ancestor and confirm its real path is
 	// still inside the real root, so symlinks cannot smuggle writes outside.
@@ -196,7 +197,7 @@ func resolveInside(root, rel string) (string, error) {
 		realExisting = existing
 	}
 	if !within(realRoot, realExisting) {
-		return "", fmt.Errorf("path %q escapes the workspace via symlink", rel)
+		return "", errs.Errorf("path %q escapes the workspace via symlink", rel)
 	}
 	return absJoined, nil
 }

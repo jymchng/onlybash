@@ -8,7 +8,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -109,7 +109,7 @@ func (t *turnGates) create(ctx context.Context, task *core.Task, admit func() er
 		}
 	}
 	if err := t.srv.Store.CreateTask(ctx, task); err != nil {
-		return fmt.Errorf("create task: %w", err)
+		return errs.Errorf("create task: %w", err)
 	}
 	if daemonTurn(task) {
 		t.link(task.SessionID, task)

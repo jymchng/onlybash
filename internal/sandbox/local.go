@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -72,12 +73,12 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	l.mu.Lock()
 	if l.closed {
 		l.mu.Unlock()
-		return nil, fmt.Errorf("local executor closed: %w", ErrDenied)
+		return nil, errs.Errorf("local executor closed: %w", ErrDenied)
 	}
 	l.mu.Unlock()
 
 	if strings.TrimSpace(req.Command) == "" {
-		return nil, fmt.Errorf("empty command: %w", ErrDenied)
+		return nil, errs.Errorf("empty command: %w", ErrDenied)
 	}
 	dir, err := l.resolveDir(req.Dir)
 	if err != nil {
@@ -120,7 +121,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 
 	var g *guard
 	if req.ReadOnly && (l.box == nil || req.Unsandboxed) {
-		return nil, fmt.Errorf("a read-only command needs the sandbox: %w", ErrUnavailable)
+		return nil, errs.Errorf("a read-only command needs the sandbox: %w", ErrUnavailable)
 	}
 	if l.box != nil && !req.Unsandboxed {
 		plan, err := l.box.plan(ctx, req.ReadOnly)
@@ -139,7 +140,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			if g != nil {
 				err = g.startFailed(err)
 			}
-			return nil, fmt.Errorf("start background command: %w", err)
+			return nil, errs.Errorf("start background command: %w", err)
 		}
 		if g != nil {
 			if err := g.started(); err != nil {
@@ -191,7 +192,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 			result.ExitCode = exitErr.ExitCode()
 			return result, nil
 		}
-		return result, fmt.Errorf("run command: %w", err)
+		return result, errs.Errorf("run command: %w", err)
 	}
 	result.ExitCode = 0
 	return result, nil
@@ -206,17 +207,17 @@ func (l *Local) WriteFile(ctx context.Context, relPath string, data []byte) erro
 	closed := l.closed
 	l.mu.Unlock()
 	if closed {
-		return fmt.Errorf("local executor closed: %w", ErrDenied)
+		return errs.Errorf("local executor closed: %w", ErrDenied)
 	}
 	target, err := ResolvePath(l.root, relPath)
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("write file: mkdir: %w", err)
+		return errs.Errorf("write file: mkdir: %w", err)
 	}
 	if err := disk.Overwrite(target, data, 0o644); err != nil {
-		return fmt.Errorf("write file: %w", err)
+		return errs.Errorf("write file: %w", err)
 	}
 	return nil
 }
@@ -232,7 +233,7 @@ func (l *Local) ReadFile(ctx context.Context, relPath string) ([]byte, error) {
 	}
 	data, err := os.ReadFile(target)
 	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
+		return nil, errs.Errorf("read file: %w", err)
 	}
 	return data, nil
 }
@@ -261,7 +262,7 @@ func (l *Local) track(pid int) {
 // resolveDir maps req.Dir to an absolute directory inside the workspace.
 func (l *Local) resolveDir(dir string) (string, error) {
 	if l.root == "" {
-		return "", fmt.Errorf("no workspace configured: %w", ErrDenied)
+		return "", errs.Errorf("no workspace configured: %w", ErrDenied)
 	}
 	if dir == "" {
 		return l.root, nil
@@ -274,7 +275,7 @@ func (l *Local) resolveDir(dir string) (string, error) {
 		if l.policy.AllowHostFS {
 			return clean, nil
 		}
-		return "", fmt.Errorf("working directory %q outside workspace: %w", dir, ErrDenied)
+		return "", errs.Errorf("working directory %q outside workspace: %w", dir, ErrDenied)
 	}
 	resolved, err := ResolvePath(l.root, dir)
 	if err != nil {

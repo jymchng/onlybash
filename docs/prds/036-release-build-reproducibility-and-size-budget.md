@@ -255,9 +255,10 @@ back.
 | `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
 | more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 | copies of the TUI's `Options` (968 B) at every call of 34 functions that only read them (card #343) | value parameters | `o *Options`; `TestOptionsAreNotCopied` | 28,672 B |
+| `fmt.Errorf` and `errors.New` at each of some 950 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `internal/tui`, `internal/config` and `cmd/onlybash` still use `fmt.Errorf` | 106,496 B |
 
 The second and third row were measured on the branch with all queued changes; the
-last four (cards #341 and #343) with Go 1.26.12, one after the other.
+last five (cards #341, #343 and #396) with Go 1.26.12, one after the other.
 
 ### What a build is made of
 

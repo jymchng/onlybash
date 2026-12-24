@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -37,7 +38,7 @@ func CheckGoal(ctx context.Context, complete CompleteFunc, modelName string, tr 
 	}
 	goal = strings.TrimSpace(goal)
 	if goal == "" {
-		return nil, fmt.Errorf("goal: the condition is empty")
+		return nil, errs.Errorf("goal: the condition is empty")
 	}
 	conversation := renderForSummary(tr.Entries())
 	if len(conversation) > goalWindow {
@@ -52,7 +53,7 @@ func CheckGoal(ctx context.Context, complete CompleteFunc, modelName string, tr 
 		}},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("goal: %w", err)
+		return nil, errs.Errorf("goal: %w", err)
 	}
 	out := parseGoalCheck(resp.Message.Content)
 	// Both come from the call, never from the JSON the model wrote.

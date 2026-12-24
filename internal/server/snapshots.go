@@ -7,7 +7,6 @@ package server
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -36,7 +36,7 @@ func (s *Server) newSnapshots() (*snapshot.Manager, error) {
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return nil, fmt.Errorf("snapshots: %w", err)
+		return nil, errs.Errorf("snapshots: %w", err)
 	}
 	return snapshot.New(abs, snapshot.DefaultLimits(), s.Logger), nil
 }
@@ -247,7 +247,7 @@ func (r *rewinder) Rewind(ctx context.Context, sessionID string, req api.RewindR
 		}
 		switch {
 		case at < 0:
-			return fmt.Errorf("prompt of task %s: %w", req.TaskID, store.ErrNotFound)
+			return errs.Errorf("prompt of task %s: %w", req.TaskID, store.ErrNotFound)
 		case at == 0:
 			out.Conversation = api.ConversationNewSession
 			return nil

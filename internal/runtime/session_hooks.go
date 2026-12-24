@@ -10,10 +10,10 @@ package runtime
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 )
@@ -87,10 +87,10 @@ func (c *CompactHooks) before(ctx context.Context, trigger CompactTrigger, instr
 	req.Kind, req.Instructions = kind, strings.TrimSpace(instructions)
 	out := c.Hooks.Run(ctx, req, c.Emit)
 	if err := ctx.Err(); err != nil {
-		return "", fmt.Errorf("compact: %w", err)
+		return "", errs.Errorf("compact: %w", err)
 	}
 	if out.Decision == hooks.Block {
-		return "", fmt.Errorf("%w: %s", ErrCompactBlocked, truncateRunes(out.Reason, hookTextMax))
+		return "", errs.Errorf("%w: %s", ErrCompactBlocked, truncateRunes(out.Reason, hookTextMax))
 	}
 	for i, t := range out.Context {
 		if short := truncateRunes(t, hookTextMax); short != t {

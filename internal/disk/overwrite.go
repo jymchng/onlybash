@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Dir is a folder whose files are written; *os.Root is one.
@@ -128,7 +130,7 @@ func (s swap) do(tmp, name string, mode *fs.FileMode) error {
 		return err
 	}
 	if !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s is not a regular file", name)
+		return errs.Errorf("%s is not a regular file", name)
 	}
 	// Opened for writing, so that a file that may not be written is refused
 	// here even where its folder would let it be replaced.
@@ -138,7 +140,7 @@ func (s swap) do(tmp, name string, mode *fs.FileMode) error {
 	}
 	defer func() { _ = old.Close() }()
 	if now, err := old.Stat(); err != nil || !os.SameFile(fi, now) {
-		return errors.Join(fmt.Errorf("%s was changed meanwhile", name), err)
+		return errors.Join(errs.Errorf("%s was changed meanwhile", name), err)
 	}
 	want := fi.Mode()
 	if mode != nil {
@@ -157,7 +159,7 @@ func (s swap) do(tmp, name string, mode *fs.FileMode) error {
 			return Explain(err)
 		}
 		if now, err := old.Stat(); err != nil || !os.SameFile(fi, now) {
-			return errors.Join(fmt.Errorf("%s was changed meanwhile", name), err)
+			return errors.Join(errs.Errorf("%s was changed meanwhile", name), err)
 		}
 	}
 	if err := s.inPlace(from, old); err != nil {

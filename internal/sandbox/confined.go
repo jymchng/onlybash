@@ -3,12 +3,13 @@ package sandbox
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // HelperArg is the first argument that makes a binary act as the sandbox
@@ -49,24 +50,24 @@ type box struct {
 // tries out first; no command ever runs unconfined instead.
 func NewConfined(ctx context.Context, p Policy, c Confinement, prober *Prober) (*Confined, error) {
 	if limits := UnenforcedForAgent("local", p.Config); len(limits) > 0 {
-		return nil, fmt.Errorf("sandbox: %s cannot be enforced for local commands; remove it from the agent or use the docker executor: %w", limits[0], ErrUnavailable)
+		return nil, errs.Errorf("sandbox: %s cannot be enforced for local commands; remove it from the agent or use the docker executor: %w", limits[0], ErrUnavailable)
 	}
 	switch c.Backend {
 	case "":
 		c.Backend = BackendAuto
 	case BackendAuto, BackendLandlock:
 	default:
-		return nil, fmt.Errorf("sandbox: backend %q: want %s or %s", c.Backend, BackendAuto, BackendLandlock)
+		return nil, errs.Errorf("sandbox: backend %q: want %s or %s", c.Backend, BackendAuto, BackendLandlock)
 	}
 	switch c.ProtectGit {
 	case "":
 		c.ProtectGit = ProtectGitHooks
 	case ProtectGitHooks, ProtectGitAll:
 	default:
-		return nil, fmt.Errorf("sandbox: protectGit %q: want %s or %s", c.ProtectGit, ProtectGitHooks, ProtectGitAll)
+		return nil, errs.Errorf("sandbox: protectGit %q: want %s or %s", c.ProtectGit, ProtectGitHooks, ProtectGitAll)
 	}
 	if prober == nil {
-		return nil, fmt.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
+		return nil, errs.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
 	}
 	b := &box{want: c, prober: prober}
 	if _, err := b.plan(ctx, false); err != nil {
@@ -98,7 +99,7 @@ func (c *Confined) Confinement() Confinement { return c.box.want }
 // has been seen to work. readOnly narrows it to reading, without network.
 func (b *box) plan(ctx context.Context, readOnly bool) (*Plan, error) {
 	if !supported {
-		return nil, fmt.Errorf("sandbox: not supported on %s/%s (only linux/amd64 and linux/arm64); set sandbox.mode to \"off\" or use the docker executor: %w", runtime.GOOS, runtime.GOARCH, ErrUnavailable)
+		return nil, errs.Errorf("sandbox: not supported on %s/%s (only linux/amd64 and linux/arm64); set sandbox.mode to \"off\" or use the docker executor: %w", runtime.GOOS, runtime.GOARCH, ErrUnavailable)
 	}
 	want := b.want
 	if readOnly {
@@ -132,9 +133,9 @@ func (p *Plan) checkFile(path string, write bool) (string, error) {
 	}
 	switch a := p.Access(real); {
 	case a == AccessHidden:
-		return "", fmt.Errorf("the sandbox hides %s: %w", real, ErrDenied)
+		return "", errs.Errorf("the sandbox hides %s: %w", real, ErrDenied)
 	case write && a != AccessWrite:
-		return "", fmt.Errorf("the sandbox keeps %s read-only: %w", real, ErrDenied)
+		return "", errs.Errorf("the sandbox keeps %s read-only: %w", real, ErrDenied)
 	}
 	return real, nil
 }
@@ -219,7 +220,7 @@ func HelperCommand() []string { return []string{"/proc/self/exe", HelperArg} }
 // Check returns nil once the plan is known to be enforced here.
 func (p *Prober) Check(ctx context.Context, plan *Plan) error {
 	if len(p.helper) == 0 {
-		return fmt.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
+		return errs.Errorf("sandbox: no helper is configured: %w", ErrUnavailable)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -249,5 +250,5 @@ func unavailable(p *Plan, cause error) error {
 	if p.Backend != BackendLandlock {
 		choices = `allow them, set sandbox.backend to "landlock" (network off only; .git and .onlybash are then not protected and no file is hidden), ` + choices
 	}
-	return fmt.Errorf("the command sandbox does not work here, so nothing was run: %w. Choices: %s (%w)", cause, choices, ErrUnavailable)
+	return errs.Errorf("the command sandbox does not work here, so nothing was run: %w. Choices: %s (%w)", cause, choices, ErrUnavailable)
 }

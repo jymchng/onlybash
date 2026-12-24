@@ -1,11 +1,12 @@
 package sandbox
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // ResolvePath joins rel to root and rejects any result that escapes root,
@@ -13,20 +14,20 @@ import (
 // cleaned absolute path. root itself must be non-empty.
 func ResolvePath(root, rel string) (string, error) {
 	if strings.TrimSpace(root) == "" {
-		return "", fmt.Errorf("resolve path: empty root")
+		return "", errs.Errorf("resolve path: empty root")
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		return "", fmt.Errorf("resolve path: root: %w", err)
+		return "", errs.Errorf("resolve path: root: %w", err)
 	}
 	absRoot = filepath.Clean(absRoot)
 
 	if Rooted(rel) {
-		return "", fmt.Errorf("resolve path: absolute path %q escapes workspace: %w", rel, ErrDenied)
+		return "", errs.Errorf("resolve path: absolute path %q escapes workspace: %w", rel, ErrDenied)
 	}
 	target := filepath.Clean(filepath.Join(absRoot, rel))
 	if target != absRoot && !strings.HasPrefix(target, absRoot+string(os.PathSeparator)) {
-		return "", fmt.Errorf("resolve path: %q escapes workspace: %w", rel, ErrDenied)
+		return "", errs.Errorf("resolve path: %q escapes workspace: %w", rel, ErrDenied)
 	}
 
 	// Resolve symlinks on the longest existing ancestor so that a symlink inside
@@ -42,7 +43,7 @@ func ResolvePath(root, rel string) (string, error) {
 		return "", err
 	}
 	if !withinWorkspace(realRoot, resolved) {
-		return "", fmt.Errorf("resolve path: %q resolves outside workspace: %w", rel, ErrDenied)
+		return "", errs.Errorf("resolve path: %q resolves outside workspace: %w", rel, ErrDenied)
 	}
 	return target, nil
 }
@@ -67,14 +68,14 @@ func resolveExistingAncestor(target string) (string, error) {
 		}
 		parent := filepath.Dir(existing)
 		if parent == existing {
-			return "", fmt.Errorf("resolve path: %q: %w", target, ErrDenied)
+			return "", errs.Errorf("resolve path: %q: %w", target, ErrDenied)
 		}
 		suffix = append([]string{filepath.Base(existing)}, suffix...)
 		existing = parent
 	}
 	real, err := filepath.EvalSymlinks(existing)
 	if err != nil {
-		return "", fmt.Errorf("resolve path: %w", err)
+		return "", errs.Errorf("resolve path: %w", err)
 	}
 	return filepath.Join(append([]string{real}, suffix...)...), nil
 }

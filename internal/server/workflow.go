@@ -2,10 +2,10 @@ package server
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/workflow"
@@ -63,11 +63,11 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	s := h.s
 	sess, err := s.Store.GetSession(ctx, sessionID)
 	if err != nil {
-		return fmt.Errorf("load session %s: %w", sessionID, err)
+		return errs.Errorf("load session %s: %w", sessionID, err)
 	}
 	ag, err := s.Store.GetAgent(ctx, sess.AgentID)
 	if err != nil {
-		return fmt.Errorf("load agent %s: %w", sess.AgentID, err)
+		return errs.Errorf("load agent %s: %w", sess.AgentID, err)
 	}
 	last := newestTopLevelTask(ctx, s.Store, sessionID)
 	exec := ag.Execution
@@ -135,7 +135,7 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	err = s.Store.CreateTask(ctx, t)
 	unlock()
 	if err != nil {
-		return fmt.Errorf("create phase task: %w", err)
+		return errs.Errorf("create phase task: %w", err)
 	}
 	if s.executor.onChange != nil {
 		s.executor.onChange(api.Notification{Type: "task.changed", TaskID: t.ID, SessionID: t.SessionID, AgentID: t.AgentID, State: string(t.State)})

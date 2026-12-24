@@ -19,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -369,7 +370,7 @@ func (s *Server) PurgeSession(ctx context.Context, id string) error {
 		}
 		if dir, derr := s.transcriptDir(sid); derr == nil && sid != "" {
 			if derr = os.RemoveAll(filepath.Dir(dir)); derr != nil {
-				err = fmt.Errorf("%w: %w", errFolderLeft, derr)
+				err = errs.Errorf("%w: %w", errFolderLeft, derr)
 			}
 		}
 	}
@@ -794,7 +795,7 @@ func (s *Server) setSessionPermissionMode(ctx context.Context, id string, m core
 		set = s.modes.SetDuringWorkflow
 	}
 	if err := set(id, m); err != nil {
-		return fmt.Errorf("%s applies now but could not be stored, so a restart may lose it: %w", m, err)
+		return errs.Errorf("%s applies now but could not be stored, so a restart may lose it: %w", m, err)
 	}
 	return nil
 }

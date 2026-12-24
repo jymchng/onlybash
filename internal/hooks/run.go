@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -514,7 +515,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	}
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(text), &top); err != nil {
-		return a, fmt.Errorf("not one JSON object: %w", err)
+		return a, errs.Errorf("not one JSON object: %w", err)
 	}
 	var firstErr error
 	take := func(m map[string]json.RawMessage, key string, dst any) {
@@ -522,7 +523,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		delete(m, key)
 		if ok && string(v) != "null" {
 			if err := json.Unmarshal(v, dst); err != nil && firstErr == nil {
-				firstErr = fmt.Errorf("%s: %w", key, err)
+				firstErr = errs.Errorf("%s: %w", key, err)
 			}
 		}
 	}
@@ -557,7 +558,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		return a, firstErr
 	}
 	if hookEvent != "" && hookEvent != event {
-		return a, fmt.Errorf("hookSpecificOutput is for %s", hookEvent)
+		return a, errs.Errorf("hookSpecificOutput is for %s", hookEvent)
 	}
 	a.context = strings.TrimSpace(extra)
 
@@ -577,7 +578,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 			set(Allow, reason)
 		}
 	default:
-		return a, fmt.Errorf("decision %q is not known", decision)
+		return a, errs.Errorf("decision %q is not known", decision)
 	}
 	if !goOn {
 		set(Block, firstOf(stopReason, reason))
@@ -591,7 +592,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	case "deny":
 		set(Block, permissionReason)
 	default:
-		return a, fmt.Errorf("permissionDecision %q is not known", permission)
+		return a, errs.Errorf("permissionDecision %q is not known", permission)
 	}
 	if updated != nil {
 		in, ok := ownInput(tool, updated)
@@ -613,7 +614,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		case "deny":
 			set(Block, message)
 		default:
-			return a, fmt.Errorf("decision.behavior %q is not known", behavior)
+			return a, errs.Errorf("decision.behavior %q is not known", behavior)
 		}
 		for k := range verdict {
 			a.ignored = append(a.ignored, "hookSpecificOutput.decision."+k)

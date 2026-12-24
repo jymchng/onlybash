@@ -48,9 +48,10 @@ run does not start and says why. Without the setting, runs behave as today, and 
 ```
 
 - Network access keeps its existing switch: `sandboxNetwork`, or the agent's `sandbox.network`. No second one is added.
-- `filesystem` names follow Claude Code's. Its `sandbox` object is accepted and ignored today
+- `filesystem` names follow Claude Code's. Its `sandbox` object was accepted and ignored at first
   (`internal/config/claudecode.go:52`), and **an upgrade must not switch a sandbox on**: an object without `mode` stays ignored
-  and listed by `onlybash config`. With `mode`, unknown keys are errors.
+  and listed by `onlybash config`. With `mode`, unknown keys are errors. Since card #393 `"enabled": true` in it
+  does turn this sandbox on: whoever wrote it asked for one ([configuration.md](../configuration.md#command-sandbox)).
 - Read per run from **user and managed settings only**, as `remoteHosts` is. A project's files cannot loosen or enable it;
   `onlybash config` says so if one tries. A managed `mode` cannot be lowered by the user.
 - Applies to `local` runs, subagents and `run --local`. Bypass mode removes prompts, not the sandbox. Docker ignores it.

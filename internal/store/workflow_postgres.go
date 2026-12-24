@@ -9,6 +9,7 @@ import (
 	"github.com/lib/pq"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // isUniqueViolation reports a Postgres unique-constraint error (23505).
@@ -29,16 +30,16 @@ func (p *Postgres) CreateWorkflowRun(ctx context.Context, r *core.WorkflowRun) e
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
-		return fmt.Errorf("create workflow run: encode: %w", err)
+		return errs.Errorf("create workflow run: encode: %w", err)
 	}
 	_, err = p.db.ExecContext(ctx,
 		`INSERT INTO workflow_runs (id, session_id, workflow, state, version, created_at, data) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
 		r.ID, r.SessionID, r.Workflow, string(r.State), r.Version, r.CreatedAt, data)
 	if isUniqueViolation(err) {
-		return fmt.Errorf("workflow run %s: exists or session %s has an active run: %w", r.ID, r.SessionID, ErrConflict)
+		return errs.Errorf("workflow run %s: exists or session %s has an active run: %w", r.ID, r.SessionID, ErrConflict)
 	}
 	if err != nil {
-		return fmt.Errorf("create workflow run: %w", err)
+		return errs.Errorf("create workflow run: %w", err)
 	}
 	return nil
 }
@@ -51,7 +52,7 @@ func (p *Postgres) GetWorkflowRun(ctx context.Context, id string) (*core.Workflo
 	}
 	var r core.WorkflowRun
 	if err := json.Unmarshal(data, &r); err != nil {
-		return nil, fmt.Errorf("workflow run %s: decode: %w", id, err)
+		return nil, errs.Errorf("workflow run %s: decode: %w", id, err)
 	}
 	return &r, nil
 }
@@ -62,26 +63,26 @@ func (p *Postgres) UpdateWorkflowRun(ctx context.Context, r *core.WorkflowRun, e
 		return err
 	}
 	if r.Version <= expected {
-		return fmt.Errorf("workflow run %s: version must grow past %d: %w", r.ID, expected, ErrInvalidArgument)
+		return errs.Errorf("workflow run %s: version must grow past %d: %w", r.ID, expected, ErrInvalidArgument)
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
-		return fmt.Errorf("update workflow run: encode: %w", err)
+		return errs.Errorf("update workflow run: encode: %w", err)
 	}
 	tag, err := p.db.ExecContext(ctx,
 		`UPDATE workflow_runs SET state=$3, version=$4, data=$5 WHERE id=$1 AND version=$2`,
 		r.ID, expected, string(r.State), r.Version, data)
 	if isUniqueViolation(err) {
-		return fmt.Errorf("session %s already has an active workflow run: %w", r.SessionID, ErrConflict)
+		return errs.Errorf("session %s already has an active workflow run: %w", r.SessionID, ErrConflict)
 	}
 	if err != nil {
-		return fmt.Errorf("update workflow run: %w", err)
+		return errs.Errorf("update workflow run: %w", err)
 	}
 	if rowsAffected(tag) == 0 {
 		if _, gerr := p.GetWorkflowRun(ctx, r.ID); gerr != nil {
 			return gerr
 		}
-		return fmt.Errorf("workflow run %s is not at version %d: %w", r.ID, expected, ErrConflict)
+		return errs.Errorf("workflow run %s is not at version %d: %w", r.ID, expected, ErrConflict)
 	}
 	return nil
 }
@@ -109,7 +110,7 @@ func (p *Postgres) ListWorkflowRuns(ctx context.Context, f WorkflowRunFilter) ([
 	q += " ORDER BY created_at, id"
 	rows, err := p.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, fmt.Errorf("list workflow runs: %w", err)
+		return nil, errs.Errorf("list workflow runs: %w", err)
 	}
 	defer rows.Close()
 	var out []*core.WorkflowRun
@@ -120,7 +121,7 @@ func (p *Postgres) ListWorkflowRuns(ctx context.Context, f WorkflowRunFilter) ([
 		}
 		var r core.WorkflowRun
 		if err := json.Unmarshal(data, &r); err != nil {
-			return nil, fmt.Errorf("list workflow runs: decode: %w", err)
+			return nil, errs.Errorf("list workflow runs: decode: %w", err)
 		}
 		out = append(out, &r)
 	}
@@ -135,7 +136,7 @@ func (p *Postgres) ActiveWorkflowRun(ctx context.Context, sessionID string) (*co
 		return nil, err
 	}
 	if len(runs) == 0 {
-		return nil, fmt.Errorf("session %s has no active workflow run: %w", sessionID, ErrNotFound)
+		return nil, errs.Errorf("session %s has no active workflow run: %w", sessionID, ErrNotFound)
 	}
 	return runs[0], nil
 }

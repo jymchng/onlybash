@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -133,14 +134,14 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 			continue // some other tool's plugin.json
 		}
 		if err := json.Unmarshal(data, &m); err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+			return nil, errs.Errorf("%s: %w", f, err)
 		}
 		where = f
 		break
 	}
 	if len(o.entry) > 0 {
 		if err := json.Unmarshal(o.entry, &entry); err != nil {
-			return nil, fmt.Errorf("marketplace entry: %w", err)
+			return nil, errs.Errorf("marketplace entry: %w", err)
 		}
 	}
 	extra := []json.RawMessage{} // skills, commands, agents from the entry
@@ -173,7 +174,7 @@ func load(t *Tree, o loadOptions) (*Plugin, error) {
 		m.Name = filepath.Base(t.Root)
 	}
 	if !ValidName(m.Name) {
-		return nil, fmt.Errorf("invalid plugin name %q (letters, digits, '.', '_' and '-')", Clean(m.Name))
+		return nil, errs.Errorf("invalid plugin name %q (letters, digits, '.', '_' and '-')", Clean(m.Name))
 	}
 	p.Name, p.Version, p.Description = m.Name, m.Version, m.Description
 	p.defaultOff = m.DefaultEnabled != nil && !*m.DefaultEnabled
@@ -620,7 +621,7 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 		c.Headers = headers
 	}
 	if missing != "" {
-		return Server{}, fmt.Errorf("it needs the option %q, and plugin options are not supported yet", missing)
+		return Server{}, errs.Errorf("it needs the option %q, and plugin options are not supported yet", missing)
 	}
 	s.Config = c
 	return s, nil

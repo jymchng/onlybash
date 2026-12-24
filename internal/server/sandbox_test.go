@@ -227,7 +227,7 @@ func TestSandboxFailsClosed(t *testing.T) {
 // With the setting absent, or Claude Code's object in its place, nothing is
 // confined, created or refused.
 func TestSandboxAbsentChangesNothing(t *testing.T) {
-	for _, settings := range []string{`{}`, `{"sandbox":{"enabled":true}}`, `{"sandbox":{"mode":"off"}}`} {
+	for _, settings := range []string{`{}`, `{"sandbox":{"enabled":false}}`, `{"sandbox":{"mode":"off"}}`} {
 		outside := filepath.ToSlash(t.TempDir())
 		task, project, results := sandboxRun(t, settings, nil, nil, bash("echo x > '"+outside+"/new' && echo x > .git/hooks/h"))
 		if task.State != core.TaskCompleted {
