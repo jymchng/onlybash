@@ -179,6 +179,9 @@ servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
 (`docs/plugins.md`) have `"scope":"plugin"`, those that come with OnlyBash `"scope":"bundled"` and no `dir`; a skill also has `"plugin"`, its
 plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
+The task metadata `agents` is the JSON object of `--agents`; its agents go before those
+of files, also for the subagents of the task. A server that reads it has `agents` in the
+`capabilities` of `GET /v1/runtime/info`.
 
 ```json
 GET /v1/skills?project_dir=/home/me/app

@@ -22,15 +22,22 @@ import (
 // or the subagent it descends from, was started with (PRD-066).
 const agentDefinitionKey = "agent_definition"
 
+// agentsKey is the task metadata with the definitions of --agents, as JSON.
+const agentsKey = "agents"
+
 // agentDefs reads the agent definition files that apply to a task: those of
-// its settings folder, limited to its setting_sources; none with --bare.
+// its settings folder, limited to its setting_sources; none with --bare. Those
+// of --agents go before them, and count always.
 func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
-	x := e.srv.ext
-	if x == nil || task == nil || task.Metadata["bare"] == "true" {
+	if task == nil {
 		return agentdefs.Set{}
 	}
+	own, x := agentdefs.ParseJSON(task.Metadata[agentsKey]), e.srv.ext
+	if x == nil || task.Metadata["bare"] == "true" {
+		return own
+	}
 	dir := settingsDir(task)
-	return x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)
+	return own.Over(x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...))
 }
 
 // pluginAgents are the agent files of the plugins that are on, a --plugin-dir
@@ -261,7 +268,7 @@ func readOnlyDefinition(def *agentdefs.Definition) bool {
 // not decide where code is sent.
 func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
 	next := subagentModel(parentModel)
-	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser
+	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser || def.Scope == agentdefs.ScopeFlag
 	if want == "" || strings.EqualFold(want, "inherit") {
 		return next, provider, ""
 	}

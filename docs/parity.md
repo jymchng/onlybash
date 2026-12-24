@@ -131,12 +131,12 @@ prints `usage: onlybash root`; card 401.
 | `onlybash "prompt"`, `-p`, piped text, `-c`, `-r` | partly | `-r ID` finds a conversation only from its own folder; card 400 |
 | `--add-dir`, `--append-system-prompt`, `--system-prompt`, `--fork-session`, `--name`, `--session-id`, `--no-session-persistence` | same | `cli_chat.go` |
 | `--agent` | same | an unknown name is refused (run) |
-| `--agents` | missing | run; card 401 |
-| `--append-system-prompt-file`, `--system-prompt-file` | missing | run; card 401 |
+| `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
+| `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
 | `--append-subagent-system-prompt`, `…-file`, `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | P18 |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
-| `--autocompact` | missing | run; card 401 |
+| `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
 | `--betas` | missing | `ANTHROPIC_BETAS` does it; P18 |

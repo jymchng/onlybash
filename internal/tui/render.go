@@ -41,7 +41,8 @@ type Options struct {
 	// AppendSystemPrompt is added after it (Claude Code's flags).
 	SystemPrompt       string
 	AppendSystemPrompt string
-	MaxTurns           int // with PrintResult: the most model turns (0: the agent's limit)
+	Agents             string // --agents, as JSON
+	MaxTurns           int    // with PrintResult: the most model turns (0: the agent's limit)
 	// AllowedTools and DisallowedTools are permission rules for this
 	// conversation (Claude Code's --allowedTools / --disallowedTools).
 	AllowedTools, DisallowedTools []string
