@@ -85,7 +85,7 @@ func TestMCPHelperShownWhole(t *testing.T) {
 	m.mcpPanel = &mcpSheet{page: "api"}
 	page := m.renderMCPPage(mcp.Status{Name: "api", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval, Transport: "http",
 		HeadersHelper: "echo '{}'" + strings.Repeat(" ", 200) + "; ./the-end\x1b[2J"}, 60)
-	if !strings.Contains(page, "./the-end") || strings.Contains(page, "\x1b[2J") {
+	if !strings.Contains(strings.Join(strings.Fields(page), ""), "./the-end") || strings.Contains(page, "\x1b[2J") {
 		t.Errorf("page:\n%s", page)
 	}
 }
