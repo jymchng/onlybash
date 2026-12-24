@@ -1607,7 +1607,7 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
 2. What only reads, and commands that only write files of the project (`cat > x.go`, `mkdir`, `sed -i`), run at once.
    Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
 3. The fixed rules refuse what must not run by itself: `rm -rf`, `sudo`, `dd` and the like, writing protected files, OnlyBash's own
-   settings and approvals, or a file whose name is not known beforehand.
+   settings and approvals, or redirecting to a file whose name is not known beforehand (`> "$F"`).
 4. Everything else goes to the judge: other commands, also those that reach the network or write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
    starts, and each call of a subagent. The judge lets it run or blocks it.
 

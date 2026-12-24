@@ -351,10 +351,12 @@ func (cfg *Config) judgeDecides(line string) bool {
 }
 
 // ownPath reports whether a file is one of OnlyBash's own: its folder can have
-// any name, and the managed settings are elsewhere.
+// any name, and the managed settings are elsewhere. Case does not count, as
+// on a Mac and Windows.
 func ownPath(p string) bool {
+	p = strings.ToLower(followLinks(p, 0))
 	for _, own := range []string{config.Home(), filepath.Dir(config.ManagedSettingsPath())} {
-		if abs, err := filepath.Abs(own); err == nil && (within(abs, p) || within(followLinks(abs, 0), followLinks(p, 0))) {
+		if abs, err := filepath.Abs(own); err == nil && within(strings.ToLower(followLinks(abs, 0)), p) {
 			return true
 		}
 	}

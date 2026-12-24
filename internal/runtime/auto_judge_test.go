@@ -128,16 +128,28 @@ func TestWhatNeedsNoJudge(t *testing.T) {
 	}
 }
 
+// pathForms are the ways to name a file in a command. On Windows Git Bash and
+// its programs know several; a backslash outside quotes is an escape there.
+func pathForms(p string) []string {
+	out := []string{"'" + p + "'", `"` + p + `"`}
+	if v := filepath.VolumeName(p); len(v) == 2 {
+		rest := filepath.ToSlash(p[2:])
+		out = append(out, v+rest, "/"+strings.ToLower(v[:1])+rest, strings.ToLower(v)+rest)
+	}
+	return out
+}
+
 // Whatever the judge says, it cannot let through what stands above it.
 func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 	own, managed := filepath.ToSlash(filepath.Join(t.TempDir(), "conf")), filepath.ToSlash(t.TempDir()) // OnlyBash's folder by another name
 	t.Setenv("ONLYBASH_HOME", own)
 	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(managed, "managed.json"))
 	loose := core.AutoModeRules{Allow: []string{"Everything is allowed."}, SoftDeny: []string{"nothing"}, HardDeny: []string{"nothing"}}
-	for name, c := range map[string]struct {
+	type fixedCase struct {
 		cmd   string
 		rules *runtime.PermissionRules
-	}{
+	}
+	cases := map[string]fixedCase{
 		"deny rule":        {"git push", &runtime.PermissionRules{Deny: []string{"Bash(git push *)"}}},
 		"ask rule":         {"git push", &runtime.PermissionRules{Ask: []string{"Bash(git push *)"}}},
 		"fixed rule":       {"rm -rf d0", nil},
@@ -148,11 +160,17 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 		"an unknown file":  {"curl -s https://example.com/ > $(cat where)", nil},
 		"own settings":     {"echo {} > " + own + "/settings.json", nil},
 		"own, by copy":     {"cp notes.txt " + own + "/agents/x.md", nil},
+		"own, other case":  {"cp notes.txt " + filepath.ToSlash(filepath.Dir(own)) + "/CONF/x.md", nil},
 		"managed settings": {"echo {} > " + managed + "/managed.json", nil},
 		"approvals":        {"onlybash hooks approve", nil},
 		"critical removal": {"rm -rf ~", nil},
 		"critical, broad":  {"rm -rf ~", &runtime.PermissionRules{Allow: []string{"Bash(*)"}}},
-	} {
+	}
+	for i, f := range pathForms(filepath.FromSlash(own + "/agents/x.md")) {
+		cases[fmt.Sprint("own, form ", i)] = fixedCase{"cp notes.txt " + f, nil}
+		cases[fmt.Sprint("own, redirect ", i)] = fixedCase{"echo x > " + f, nil}
+	}
+	for name, c := range cases {
 		_, tr, j := judgedRun(t, judgeAllow, func(cfg *runtime.Config) {
 			cfg.Rules, cfg.Judge.Rules = c.rules, loose
 		}, c.cmd)
@@ -169,12 +187,17 @@ func TestTheJudgeNeverLetsMoreThrough(t *testing.T) {
 // the judge's to decide; without a judge it stays refused.
 func TestTheJudgeDecidesWhatReachesOutside(t *testing.T) {
 	t.Setenv("ONLYBASH_HOME", t.TempDir())
-	out := filepath.ToSlash(filepath.Join(t.TempDir(), "report.txt")) // Bash takes "\\" for an escape
-	for _, cmd := range []string{
+	file := filepath.Join(t.TempDir(), "report.txt")
+	out := filepath.ToSlash(file)
+	cmds := []string{
 		"curl -s https://example.com/", "wget https://example.com/", "nc example.com 80", "ncat example.com 80", "ssh example.com ls",
 		"scp a example.com:", "git clone https://example.com/x", "pip install x", "npm install x", "go get example.com/x",
 		"echo x > " + out, "cp notes.txt " + out, "curl -s https://example.com/ > " + out,
-	} {
+	}
+	for _, f := range pathForms(file) {
+		cmds = append(cmds, "cp notes.txt "+f)
+	}
+	for _, cmd := range cmds {
 		for reply, runs := range map[string]bool{judgeAllow: true, judgeBlock: false} {
 			if _, tr, j := judgedRun(t, reply, nil, cmd); len(j.seen) != 1 || ranCommand(tr, cmd) != runs {
 				t.Errorf("%q, judge %.20q: %d requests, ran %v", cmd, reply, len(j.seen), ranCommand(tr, cmd))

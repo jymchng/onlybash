@@ -41,7 +41,7 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
   card said): the words `curl`, `wget`, `nc`, `ncat`, `ssh`, `scp`, `git clone`, `pip install`, `npm install` and `go get`, which
   were refused while the network setting is off, and writes to files outside the project whose names are known. Claude Code leaves both to its classifier. Without a judge, without an answer from it, and
   for API tasks with an approval gate, the checks are as before. Not moved: destructive commands and `sudo`, protected files, OnlyBash's own
-  folder and the managed settings under any name, approvals and trust, files not known beforehand (`judgeDecides`).
+  folder and the managed settings under any name, approvals and trust, redirections to files not known beforehand (`judgeDecides`).
 - **What the person said** is kept by the daemon (`Modes.said`), from prompts, messages typed during a turn and answers to questions; after a restart,
   from the stored prompts and `user.message` events (`typed_ids`). What was typed to a subagent, in `/subtask` or while it works, is kept
   with its session and goes to the judge of that subagent and of those below it, as `user_messages_to_subagent`. It is not read from the transcript, which the model can edit with a tool. Messages of
