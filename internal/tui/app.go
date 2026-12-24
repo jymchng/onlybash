@@ -331,18 +331,20 @@ type model struct {
 	previous     string
 	modelFrom    string
 	parked       map[string]parkedAgents
-	answers      []string           // each turn's final answer, for /copy
-	ctxUsed      int                // context tokens of the last model call, for /context
-	answered     *lastAnswer        // what /model and /effort would cost (switch_cost.go)
-	switchAsk    *switchAsk         // the question about it
-	ctxLimit     int                // the autocompact threshold it is measured against
-	ctxParts     map[string]int     // estimated tokens by category, for /context
-	saidCut      string             // the last warning about cut instructions
-	imports      []importRow        // what the last run's instruction files imported, for /context
-	statusText   string             // the statusLine command's last output
-	notify       *notifier          // terminal notifications (PRD-072)
-	outChars     int                // model output this turn, for the working line's ↓ tokens
-	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
+	answers      []string          // each turn's final answer, for /copy
+	ctxUsed      int               // context tokens of the last model call, for /context
+	answered     *lastAnswer       // what /model and /effort would cost (switch_cost.go)
+	switchAsk    *switchAsk        // the question about it
+	ctxLimit     int               // the autocompact threshold it is measured against
+	ctxParts     map[string]int    // estimated tokens by category, for /context
+	saidCut      string            // the last warning about cut instructions
+	imports      []importRow       // what the last run's instruction files imported, for /context
+	statusText   string            // the statusLine command's last output
+	notify       *notifier         // terminal notifications (PRD-072)
+	outChars     int               // model output this turn, for the working line's ↓ tokens
+	keymap       map[string]string // keybindings.json (keyFile.keys)
+	chordKey     string            // the first key of a chord bound there
+	chordKeyAt   time.Time
 	backgrounded *BackgroundedError // set by /background; Run returns it
 	skillList    []skills.Skill     // this project's skills (extensions.go)
 	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
@@ -450,8 +452,8 @@ func (m *model) setUp(o *Options) {
 	m.tip = WorkingTips[0]
 	m.tipStart = now
 
-	if km, err := loadKeybindings(); err == nil {
-		m.keymap = km
+	if f, err := readKeybindings(); err == nil {
+		m.keymap = f.keys
 	}
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
@@ -784,12 +786,11 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		}
 		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
-			mapped, ok := m.remapKey(msg)
-			if !ok {
-				return m, nil
+			var cmd tea.Cmd
+			var done bool
+			if msg, bound, cmd, done = m.boundKey(msg); done {
+				return m, cmd
 			}
-			_, bound = m.keymap[msg.String()]
-			msg = mapped
 		}
 		key := msg.String()
 		if key == "ctrl+z" && m.opts.Attached {
@@ -2038,7 +2039,7 @@ func (m *model) burstIsText(runes []rune) bool {
 			return false // control runes take the per-key path
 		}
 		if len(m.keymap) > 0 {
-			if _, bound := m.keymap[string(r)]; bound {
+			if _, bound := m.binding(string(r), []string{"Chat", "Global"}); bound || m.chordKey != "" {
 				return false
 			}
 		}
