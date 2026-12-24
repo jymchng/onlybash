@@ -1,0 +1,40 @@
+  Deploy main to [].
+  checked main with effort high
+  Skill: /tmp/ob-403/w/home/.claude/skills/deploy
+  Project: /tmp/ob-403/w/home/proj
+
+  Files in the skill's directory (read them with the skill tool's "file" argument): scripts/check.sh
+
+✻ Brewed for 0s · 120 tokens
+
+❯ hello again
+
+Thought for 0s
+
+● I am standin-1, effort not set. You said:
+
+  hello again
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /far
+
+⚠ /far: the model gone-9 is not in the /model list of this provider and has no entry in the setting
+  agentModels. This turn uses standin-1
+
+Thought for 0s
+
+● I am standin-1, effort not set. You said:
+
+  <command-name>/far</command-name>
+  The user invoked the "far" skill (directory: /tmp/ob-403/w/home/.claude/skills/far). Its
+  instructions:
+
+  Say hello.
+
+✻ Noodled for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

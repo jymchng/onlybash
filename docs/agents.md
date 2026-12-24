@@ -41,6 +41,22 @@ Agent files are not read with `--bare`, by a shared server, or with
 `"agentDefinitions": false` in your settings. `--setting-sources` limits them to
 your folders (`user`) or the project's (`project`).
 
+## From the command line
+
+`--agents` defines agents for one conversation; nothing is saved.
+
+```bash
+onlybash --agents '{"reviewer": {"description": "Reviews a change", "prompt": "Look for bugs.", "tools": ["Read", "Grep"]}}'
+onlybash -p --agents ./agents.json "Review my changes"
+```
+
+Each key is a name; `prompt` is what is the body in a file, and may be empty. The other
+fields are those below; `tools` and `disallowedTools` are a list or text. They only
+narrow, like an agent file. They go before files of the same name, and count with
+`--bare`, `--setting-sources` and `"agentDefinitions": false` too. A path works only
+with `-p`. OnlyBash does not start with a definition it cannot read, and names each
+problem; it warns about a field without effect. `color` is ignored.
+
 ## Fields
 
 | Field | Effect |
@@ -53,7 +69,13 @@ your folders (`user`) or the project's (`project`).
 | `model` | see below |
 | `effort` | `low`, `medium`, `high`, `xhigh`, `max`; without it the provider's default, not the level saved with `/effort` |
 | `isolation` | `worktree` or `none`, when the call does not say |
-| `background`, `color` | accepted, no effect |
+| `maxTurns` | the agent stops after so many turns. Its answer is then marked as partial and has its last words; a message lets it go on, with the same limit again. Not a number above 0: the file is invalid |
+| `skills` | names of skills whose text the agent starts with, at most 32. Not those with `disable-model-invocation`. It can load others itself |
+| `omitClaudeMd` | `true`: it starts without your and the project's instruction files. The list of [nested ones](configuration.md) stays |
+| `memory` | `user`, `project` or `local`: [notes of its own](#notes-of-its-own) |
+| `mcpServers` | names of [MCP servers](skills-and-mcp.md) that are configured and approved: the agent has them also when `tools` does not name them |
+| `color` | `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `pink` or `cyan`: its mark and name in the agent panel |
+| `background` | accepted, no effect |
 | any other | accepted with a warning |
 
 The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
@@ -61,7 +83,11 @@ The body is placed before the normal system prompt (at most 32 KiB). A `tools`,
 invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 [says so](configuration.md#permissions) with the likely right spelling.
 
-**Only narrower.** An agent file cannot add a tool, widen a mode, start an MCP
+**Servers written out.** Claude Code also starts a server that `mcpServers` describes.
+OnlyBash does not, and says so: a file of a project would start a command. Put the server
+into the MCP configuration, and its name here.
+
+**Only narrower.** An agent file cannot give a tool its parent lacks, widen a mode, start an MCP
 server or run a hook. Its limits also bind the agent's own subagents, and such an
 agent is not offered `spawn_session`, which starts sessions with their own
 permissions.
@@ -81,6 +107,24 @@ include `Read`, `Grep`, `Glob` or `LS` but not `Bash`, `Edit` or `Write` gets
 `bash` limited to read-only commands; `Read` also gives it `view_image`. One with `Edit` or `Write` but no `Bash`
 cannot start: add `Bash`. `disallowedTools: Edit, Write` alone does not stop
 `bash` from changing files; use `permissionMode: plan`.
+
+## Notes of its own
+
+With `memory` an agent has notes that stay from one conversation to the next, in
+`MEMORY.md` in the folder Claude Code uses:
+
+| Value | Folder |
+| --- | --- |
+| `user` | `~/.claude/agent-memory/NAME/` |
+| `project` | `.claude/agent-memory/NAME/`, to commit |
+| `local` | `.claude/agent-memory-local/NAME/`, not to commit |
+
+It reads them at the start and changes them with the tool `auto_memory`; the project's
+own notes it does not get. At most 8 KB. In a worktree the folder is still that of the main
+checkout. A read-only agent (`permissionMode: plan`) reads its notes and cannot change
+them. With auto memory [off](configuration.md) there are none. An agent file
+of a repository gets `memory: user` only when you trust the repository, and a link in the
+project that leads elsewhere is not followed.
 
 ## Model
 
