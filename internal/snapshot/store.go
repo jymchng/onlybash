@@ -31,15 +31,17 @@ type Limits struct {
 	NewFiles  int           // changed or new files in one snapshot
 	NewBytes  int64         // their total size
 	Time      time.Duration // git time for one snapshot
+	Prepare   time.Duration // git time for one in the background, after one took longer than Time
 	Turns     int           // records kept per session
 	StoreSize int64         // one project's store
+	TotalSize int64         // all stores together
 }
 
 // DefaultLimits are the PRD's bounds.
 func DefaultLimits() Limits {
 	return Limits{
 		Files: 100_000, FileBytes: 10 << 20, NewFiles: 10_000, NewBytes: 100 << 20,
-		Time: 5 * time.Second, Turns: 100, StoreSize: 1 << 30,
+		Time: 5 * time.Second, Prepare: 2 * time.Minute, Turns: 100, StoreSize: 1 << 30, TotalSize: 5 << 30,
 	}
 }
 
@@ -86,10 +88,20 @@ type store struct {
 	sem  chan struct{} // held by whoever uses the index
 
 	mu       sync.Mutex
-	off      string             // why the project is off until the daemon restarts
+	off      string             // why the project is off for now
+	slow     int                // snapshots that took too long
 	bigHead  string             // the HEAD tree known to be over Limits.Files
 	stopGC   context.CancelFunc // set while gc holds sem
 	alternes string             // the object store it borrows from
+
+	// large are the files over Limits.FileBytes known to differ from the
+	// index, as they were then: git need not read them again to say so.
+	// Whoever holds sem uses it.
+	large map[string]fileStamp
+
+	// indexTime is the time doubt or trust gave the index file, and doubted
+	// when doubt did, or zero. Whoever holds sem uses them.
+	indexTime, doubted time.Time
 }
 
 // storeMeta remembers what a store belongs to.
@@ -320,6 +332,7 @@ func (s *store) snapshot(ctx context.Context, p *project, budget time.Duration, 
 var errTooSlow = errors.New("the snapshot took too long")
 
 func (s *store) take(ctx context.Context, p *project, durable bool) (*state, error) {
+	start := time.Now()
 	lim := s.m.limits
 	s.mu.Lock()
 	big := s.bigHead
@@ -348,12 +361,20 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 		_ = os.Remove(index) // so a smaller HEAD is looked at afresh
 		return nil, tooMany
 	}
-	if indexed > 0 {
-		// Exit 1 only says that some files differ, which is found below.
-		if _, _, err := s.call(ctx, p.Root, false, nil, nil, "update-index", "-q", "--refresh"); err != nil && exitCode(err) != 1 {
+	// Written by git since: by a daemon that died, or one without doubt.
+	if fi, err := os.Stat(index); err == nil && !fi.ModTime().Equal(s.indexTime) {
+		if err := s.doubt(fi.ModTime().Add(-restoreTime)); err != nil {
 			return nil, err
 		}
 	}
+	// Also after an error: git may have written the index before it.
+	defer func() {
+		if fi, err := os.Stat(index); err == nil && !fi.ModTime().Equal(s.indexTime) {
+			if err := s.doubt(start); err != nil {
+				s.m.log.Warn("snapshot index", "store", s.key, "err", err)
+			}
+		}
+	}()
 	stale, err := s.dropMissing(ctx, p)
 	if err != nil {
 		return nil, err
@@ -379,6 +400,9 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 		return nil, err
 	}
 	st.Tree = strings.TrimSpace(out)
+	if err := s.trust(start); err != nil {
+		return nil, err
+	}
 	if len(p.excludes) > 0 {
 		out, _, err := s.call(ctx, "", false, nil, nil, "hash-object", "-w", "--no-filters", s.excludesPath())
 		if err != nil {
@@ -387,6 +411,70 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 		st.Excludes = strings.TrimSpace(out)
 	}
 	return st, nil
+}
+
+// clockSlack is how far a file's time may be off: clocks step back, and some
+// filesystems count in two seconds.
+const clockSlack = 2 * time.Second
+
+// doubt makes git compare the contents of the files that may have been
+// edited since it last looked without a new time or size to show for it.
+//
+// git takes a file for unchanged when its size and time, in whole seconds,
+// are those in the index, unless the time is not before that of the index
+// file itself; then it compares contents ("racy git"). That relies on an
+// edit never getting a time before the index's. It can: the clock steps back,
+// the project is on a disk of another machine, or the edit is made after git
+// looked and before it writes the index. So the index gets a time just before
+// its newest file's and before start, when the look began.
+func (s *store) doubt(start time.Time) error {
+	index := filepath.Join(s.path, "index")
+	newest, err := newestEntry(index, s.format(), time.Now())
+	if err != nil {
+		return err
+	}
+	if newest.IsZero() || start.Before(newest) {
+		newest = start
+	}
+	if err := s.setIndexTime(newest.Add(-clockSlack)); err != nil {
+		return err
+	}
+	s.doubted = time.Now()
+	return nil
+}
+
+// trust ends doubt after a look that began at start, once an edit can no
+// longer get the time of a file in the index. An unchanged project is then
+// not read again.
+func (s *store) trust(start time.Time) error {
+	if s.doubted.IsZero() || start.Sub(s.doubted) < clockSlack {
+		return nil
+	}
+	fi, err := os.Stat(filepath.Join(s.path, "index"))
+	if err != nil {
+		return err
+	}
+	if !fi.ModTime().Equal(s.indexTime) {
+		return nil // this look changed it
+	}
+	if err := s.setIndexTime(start); err != nil {
+		return err
+	}
+	s.doubted = time.Time{}
+	return nil
+}
+
+func (s *store) setIndexTime(t time.Time) error {
+	index := filepath.Join(s.path, "index")
+	if err := os.Chtimes(index, t, t); err != nil {
+		return err
+	}
+	fi, err := os.Stat(index) // as the disk rounds it
+	if err != nil {
+		return err
+	}
+	s.indexTime = fi.ModTime()
+	return nil
 }
 
 func durableEnv(on bool) []string {
@@ -429,9 +517,28 @@ func (s *store) seed(ctx context.Context, p *project) error {
 				return err
 			}
 		}
+		// The new index has no file times yet: compare every file once.
+		// Unless there are too many, which take finds next.
+		if n, err := indexEntries(tmp); err != nil {
+			return err
+		} else if n > 0 && n <= s.m.limits.Files {
+			if err := s.refresh(ctx, p, env); err != nil {
+				return err
+			}
+		}
 		s.saveBorrowed(lookBorrowed(p.objects, borrowed{}))
 	}
 	return os.Rename(tmp, filepath.Join(s.path, "index"))
+}
+
+// refresh compares the files whose times differ from the index with it, and
+// brings the times of the equal ones up to date.
+func (s *store) refresh(ctx context.Context, p *project, env []string) error {
+	// Exit 1 only says that some files differ.
+	if _, _, err := s.call(ctx, p.Root, false, nil, env, "update-index", "-q", "--refresh"); err != nil && exitCode(err) != 1 {
+		return err
+	}
+	return nil
 }
 
 // indexEntries reads the entry count from an index's header.
@@ -446,6 +553,45 @@ func indexEntries(path string) (int, error) {
 		return 0, errors.New("the snapshot index is damaged")
 	}
 	return int(binary.BigEndian.Uint32(h[8:])), nil
+}
+
+// newestEntry is the latest time of a file in an index, leaving out those
+// after now: git always compares them.
+func newestEntry(path, format string, now time.Time) (newest time.Time, err error) {
+	damaged := errors.New("the snapshot index is damaged")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return newest, err
+	}
+	// Version 4 has shortened names; git writes it only when told to.
+	if len(b) < 12 || string(b[:4]) != "DIRC" || binary.BigEndian.Uint32(b[4:]) > 3 {
+		return newest, damaged
+	}
+	flags := 40 + 20 // after the file's times, owner and size, and its hash
+	if format == "sha256" {
+		flags = 40 + 32
+	}
+	n := binary.BigEndian.Uint32(b[8:])
+	for b = b[12:]; n > 0; n-- {
+		if len(b) < flags+4 {
+			return newest, damaged
+		}
+		t := time.Unix(int64(binary.BigEndian.Uint32(b[8:])), int64(binary.BigEndian.Uint32(b[12:])))
+		if t.After(newest) && !t.After(now) {
+			newest = t
+		}
+		name := flags + 2
+		if b[flags]&0x40 != 0 {
+			name += 2 // more flags
+		}
+		end := bytes.IndexByte(b[name:], 0)
+		size := (name + end + 8) &^ 7 // one to eight zeros up to a multiple of eight
+		if end < 0 || size > len(b) {
+			return newest, damaged
+		}
+		b = b[size:]
+	}
+	return newest, nil
 }
 
 func (s *store) borrowedPath() string { return filepath.Join(s.path, "borrowed") }
@@ -597,14 +743,22 @@ var (
 func (s *store) update(ctx context.Context, p *project, stale []string, durable bool, tooMany error) (*state, error) {
 	st := &state{}
 	specs := p.pathspecs()
-	changed, warn1, err := s.call(ctx, p.Root, false, nil, nil, append([]string{"diff-files", "-z", "--name-only", "--"}, specs...)...)
+	// Both walk the whole project and only read: side by side.
+	var others, warn2 string
+	var othersErr error
+	walked := make(chan struct{})
+	go func() {
+		defer close(walked)
+		others, warn2, othersErr = s.call(ctx, p.Root, false, nil, nil,
+			append([]string{"-c", s.excludesArg(), "ls-files", "-z", "-o", "--exclude-standard", "--"}, specs...)...)
+	}()
+	changed, warn1, err := s.changed(ctx, p, specs)
+	<-walked
 	if err != nil {
 		return nil, err
 	}
-	others, warn2, err := s.call(ctx, p.Root, false, nil, nil,
-		append([]string{"-c", s.excludesArg(), "ls-files", "-z", "-o", "--exclude-standard", "--"}, specs...)...)
-	if err != nil {
-		return nil, err
+	if othersErr != nil {
+		return nil, othersErr
 	}
 	// What git could not look into may hold anything: say so, or files that
 	// become readable later would seem new.
@@ -623,7 +777,7 @@ func (s *store) update(ctx context.Context, p *project, stale []string, durable 
 	if indexed+len(otherPaths) > lim.Files {
 		return nil, tooMany
 	}
-	add, remove, err := s.sort(p, st, append(append(stale, splitZ(changed)...), otherPaths...))
+	add, remove, err := s.sort(p, st, append(append(stale, changed...), otherPaths...))
 	if err != nil {
 		return nil, err
 	}
@@ -638,6 +792,70 @@ func (s *store) update(ctx context.Context, p *project, stale []string, durable 
 		}
 	}
 	return st, nil
+}
+
+// refreshOver and refreshBytes are how many files, and how much, may look
+// changed before git is asked to compare them with the index first. Less is
+// simply stored.
+const (
+	refreshOver  = 200
+	refreshBytes = 1 << 20
+)
+
+// fileStamp tells one state of a file from another without reading it.
+type fileStamp struct {
+	size  int64
+	mtime time.Time
+}
+
+// changed lists the files that differ from the index. git goes by the times
+// in the index, so an unchanged project is walked once and no file is read.
+// Only when much looks changed (a checkout touches everything), or a large
+// file does, are contents compared.
+func (s *store) changed(ctx context.Context, p *project, specs []string) ([]string, string, error) {
+	large := map[string]fileStamp{}
+	look := func() (names []string, warn string, doubt bool, err error) {
+		clear(large)
+		out, warn, err := s.call(ctx, p.Root, false, nil, nil, append([]string{"diff-files", "-z", "--name-only", "--"}, specs...)...)
+		if err != nil {
+			return nil, "", false, err
+		}
+		names = splitZ(out)
+		if len(names) > refreshOver {
+			doubt = true
+		}
+		var total int64
+		for _, n := range names {
+			fi, err := os.Lstat(filepath.Join(p.Root, filepath.FromSlash(n)))
+			if err != nil || !fi.Mode().IsRegular() {
+				continue
+			}
+			if fi.Size() <= s.m.limits.FileBytes {
+				if total += fi.Size(); total > refreshBytes {
+					doubt = true
+				}
+				continue
+			}
+			now := fileStamp{fi.Size(), fi.ModTime()}
+			large[n] = now
+			if was, ok := s.large[n]; !ok || was.size != now.size || !was.mtime.Equal(now.mtime) {
+				doubt = true
+			}
+		}
+		return names, warn, doubt, nil
+	}
+	names, warn, doubt, err := look()
+	if err == nil && doubt {
+		if err := s.refresh(ctx, p, nil); err != nil {
+			return nil, "", err
+		}
+		names, warn, _, err = look()
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	s.large = large
+	return names, warn, nil
 }
 
 // pathspecs limit a snapshot to the project folder, plus the .gitignore

@@ -15,6 +15,7 @@ import (
 	"github.com/rogpeppe/go-internal/lockedfile"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // StoreFile is the approval store, in the user's OnlyBash folder and never
@@ -100,7 +101,7 @@ func changeStore(edit func(*approvals)) error {
 	}
 	unlock, err := lockedfile.MutexAt(path + ".lock").Lock()
 	if err != nil {
-		return fmt.Errorf("lock hook approvals: %w", err)
+		return fmt.Errorf("lock hook approvals: %w", disk.Explain(err))
 	}
 	defer unlock()
 	s, err := readStore()
@@ -112,16 +113,7 @@ func changeStore(edit func(*approvals)) error {
 	if err != nil {
 		return fmt.Errorf("hook approvals: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".hook-approvals-*.tmp") // mode 0600
-	if err != nil {
-		return fmt.Errorf("hook approvals: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.Write(append(data, '\n'))
-	if err := errors.Join(werr, tmp.Close()); err != nil {
-		return fmt.Errorf("hook approvals: %w", err)
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := disk.Replace(path, append(data, '\n'), 0o600); err != nil {
 		return fmt.Errorf("hook approvals: %w", err)
 	}
 	return nil
@@ -156,10 +148,12 @@ func (s *approvals) remove(project, file string) {
 }
 
 // contentHash is the pinned hash of a file's hooks. The file's name is part
-// of it, so an approval of one file never covers another.
-func contentHash(file string, canon []byte) string {
+// of it, so an approval of one file never covers another. version is 2 for a
+// file with session events: who approved it before OnlyBash had them was told
+// that they do not run.
+func contentHash(version int, file string, canon []byte) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "onlybash-hooks-v1\n%s\n", file)
+	fmt.Fprintf(h, "onlybash-hooks-v%d\n%s\n", version, file)
 	h.Write(canon)
 	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }

@@ -231,3 +231,30 @@ func TestEscapeLenOSC(t *testing.T) {
 		t.Errorf("incompleteEscapeTail ST OSC = (%v,%v), want (0,false)", w, inc)
 	}
 }
+
+// A focus report split across reads is handed over whole (PRD-072, S72-6), so
+// its tail is never typed into the composer.
+func TestEscapeReaderFocusReports(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("waitReadable does not wait there: the console sends whole events")
+	}
+	for _, report := range []string{"\x1b[I", "\x1b[O"} {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		er := newEscapeReader(r)
+		go func() {
+			_, _ = w.Write([]byte(report[:2]))
+			time.Sleep(10 * time.Millisecond)
+			_, _ = w.Write([]byte(report[2:]))
+		}()
+		buf := make([]byte, 8)
+		n, err := er.Read(buf)
+		if err != nil || string(buf[:n]) != report {
+			t.Errorf("read %q, %v; want %q", buf[:n], err, report)
+		}
+		r.Close()
+		w.Close()
+	}
+}

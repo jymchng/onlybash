@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // ScopePath is the settings file of a scope: "user" (~/.onlybash/
@@ -136,7 +138,7 @@ func WriteExample() (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return path, err
 	}
-	return path, os.WriteFile(path, initSettings, 0o600)
+	return path, disk.Overwrite(path, initSettings, 0o600)
 }
 
 // ProviderEntry is a provider definition built from `config add-provider`

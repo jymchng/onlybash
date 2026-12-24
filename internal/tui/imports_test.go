@@ -32,8 +32,6 @@ func TestMemoryPanelListsImports(t *testing.T) {
 	}
 }
 
-func squeeze(s string) string { return strings.Join(strings.Fields(s), " ") }
-
 func TestImportsEvent(t *testing.T) {
 	data := map[string]any{"files": []any{
 		map[string]any{"named": "in.md", "from": "/p/CLAUDE.md", "tokens": 12.0},

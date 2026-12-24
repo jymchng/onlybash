@@ -29,6 +29,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ANTHROPIC_BETAS` | same name | anthropic-beta header value for the anthropic provider |
 | `ANTHROPIC_MODEL` | same name | model for the anthropic provider (the default model when it is active) |
 | `ANTHROPIC_DEFAULT_MODEL` | same name | same as ANTHROPIC_MODEL, which wins |
+| `ONLYBASH_EFFORT_LEVEL` | `CLAUDE_CODE_EFFORT_LEVEL` | reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `API_TIMEOUT_MS` | same name | timeout of one model request in ms (default 300000) |
 | `ONLYBASH_MAX_RETRIES` | `CLAUDE_CODE_MAX_RETRIES` | retries of a refused model request (429, 408, 5xx, 529) or failed connection, with jittered backoff from 1s to 32s honouring Retry-After (default 9; a broken response stream: default 4) |
 | `ONLYBASH_DISABLE_GOAL_FLOW` | (OnlyBash's own) | set to 1 to turn goal-max off: no /goal-max, no --goal-max, and the start route refuses (existing runs stay readable) |
@@ -38,6 +39,7 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_STOP_HOOK_BLOCK_CAP` | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
+| `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` | `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000) |
 | `ONLYBASH_TOOL_CONCURRENCY` | (OnlyBash's own) | most read-only tool calls of one turn run at once (default 8; 1 runs every call in order) |
 | `ONLYBASH_TOOL_OUTPUT_SPILL_MAX` | (OnlyBash's own) | largest file, in bytes, kept for a command whose output outgrew its tool result (default 67108864) |
 | `ONLYBASH_MAX_RETRY_WAIT_MS` | (OnlyBash's own) | most time a model request spends waiting between retries, in ms (default 300000); a provider asking for longer fails at once |
@@ -204,7 +206,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_ACCESSIBILITY` | — screen-reader tuning of Claude Code's own UI |
 | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` | — use permissions.additionalDirectories |
 | `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT` | — terminal behaviour of Claude Code's own UI |
-| `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT` | — effort levels are Claude-specific |
+| `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT` | — a model OnlyBash does not know gets the level as it is |
 | `CLAUDE_CODE_API_KEY_HELPER_TTL_MS` | ✅ `ONLYBASH_API_KEY_HELPER_TTL_MS`: how long an apiKeyHelper result is reused, in ms (default 300000) |
 | `CLAUDE_CODE_ARTIFACT_AUTO_OPEN` | — no claude.ai artifacts |
 | `CLAUDE_CODE_ARTIFACT_COMMENTS` | — no claude.ai artifacts |
@@ -296,7 +298,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_DISABLE_WEB_FETCH` | ✅ `ONLYBASH_DISABLE_WEB_FETCH`: no web_fetch tool |
 | `CLAUDE_CODE_DISABLE_WINDOWS_SHELL_LAUNCHER` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
 | `CLAUDE_CODE_DISABLE_WORKFLOWS` | — a Claude Code feature OnlyBash does not have, or terminal behaviour of its own UI |
-| `CLAUDE_CODE_EFFORT_LEVEL` | — effort levels are Claude-specific |
+| `CLAUDE_CODE_EFFORT_LEVEL` | ✅ `ONLYBASH_EFFORT_LEVEL`: reasoning effort of the conversations started with it: `low`, `medium`, `high`, `xhigh` or `max`; `auto` or `unset` sends none. Wins over `/effort`, `--effort` and the settings |
 | `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` | — Agent SDK behaviour |
 | `CLAUDE_CODE_ENABLE_AUTO_MODE` | — a Claude Code feature OnlyBash does not have |
 | `CLAUDE_CODE_ENABLE_AWAY_SUMMARY` | — a Claude Code feature OnlyBash does not have |
@@ -402,7 +404,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_SCRIPT_CAPS` | — no script caps |
 | `CLAUDE_CODE_SCROLL_SPEED` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_SEND_FEEDBACK` | — no feedback drafts |
-| `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | — no SessionEnd hooks |
+| `CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS` | ✅ `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS`: time limit in ms for SessionEnd hooks together, and for each without a timeout of its own (default 1500, or the longest timeout in a settings file, at most 60000) |
 | `CLAUDE_CODE_SESSION_ID` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_SHELL` | ✅ `ONLYBASH_SHELL`: shell that runs bash commands (default /bin/sh; Git Bash on Windows) |
 | `CLAUDE_CODE_SHELL_PREFIX` | ✅ `ONLYBASH_SHELL_PREFIX`: wrapper command each bash command is passed to, for auditing |
@@ -551,4 +553,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-57 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+59 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

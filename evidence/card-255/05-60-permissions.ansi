@@ -1,0 +1,24 @@
+     [38;5;241m  light-ansi        Light mode (ANSI colors only)[39m
+
+[38;5;205m[48;5;236m❯ [39m/rewind [49m
+[38;5;241m  ⎿  Rewind the conversation to before a prompt with /rewind
+[39m     [38;5;241m<n>; /rewind <n> files puts back the files changed[39m
+     [38;5;241msince, /rewind <n> both does both:[39m
+     [38;5;241m 1. run: echo one[39m
+     [38;5;241m 2. long please[39m
+
+[38;5;205m[48;5;236m❯ [39m/resume [49m
+[38;5;241m  ⎿  No other conversations in this project.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort [49m
+[38;5;241m  ⎿  Effort level: auto (the provider's default). Usage:[39m
+     [38;5;241m/effort LEVEL [--session]. LEVEL is low, medium, high,[39m
+     [38;5;241mxhigh, max or auto.[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mPermissions[0m  Recently blocked  [1;7m Allow [0m  Ask   Deny
+  Workspace
+  [38;5;241mOnlyBash won't ask for these.[39m
+  [38;5;241m⌕ type to search[39m
+  [38;5;205m❯ Add a new rule…[39m
+  [38;5;241m↓ to navigate · ←/→ to switch · / to search · esc to close
+

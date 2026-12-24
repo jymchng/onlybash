@@ -1,6 +1,6 @@
 # PRD-072: Tell the person when OnlyBash needs them
 
-Status: proposed · Wave: — · Depends on: — · Enables: —
+Status: implemented · Wave: — · Depends on: — · Enables: —
 
 Research: [054, update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23);
 Claude Code [notifications](https://code.claude.com/docs/en/terminal-config) and
@@ -118,7 +118,7 @@ conversation is included, since notifications show on lock screens.
 | S72-3 | Focus lost, then a turn ends: one notification. Focused: none. Focus back and lost again: one more | `internal/tui/notify_test.go` |
 | S72-4 | No focus report ever: only after 30 s without a key (fake clock) | `internal/tui/notify_test.go` |
 | S72-5 | A queued message, an active goal, an interrupt and an agent replay do not notify; a permission prompt does | `internal/tui/notify_test.go` |
-| S72-6 | Focus reports split across reads never reach the composer as text | the existing `escapeReader` tests |
+| S72-6 | Focus reports split across reads never reach the composer as text | `internal/tui/input_escape_test.go` |
 
 ## Acceptance
 
@@ -129,4 +129,30 @@ After exit the terminal no longer reports focus.
 ## Rollout
 
 One PR. Docs: `configuration.md` (the setting), `tui.md` (tmux). **Later:**
-Windows, the `Notification` hook, a time before a prompt notifies.
+Windows, the `Notification` hook (added with card #263), a time before a prompt notifies.
+
+## Implementation notes
+
+`internal/tui/notify.go`. What differs from the design above:
+
+- **Where.** `finishUpdate` compares the model before and after each update. Work
+  that ends (turn, goal, goal-max, compaction, `!` command, background agent) and
+  a question that opens are both seen there, so no path had to be hooked one by
+  one. Agent replays never pass through it.
+- **"Finished" waits 3 seconds**, because a waiting message or a background
+  agent's answer may start the next turn at once.
+- **A recognised terminal outside tmux is taken to have the focus** until it
+  reports otherwise. The 30-second rule would notify people who are watching.
+- **Output goes to the client's own output**, not `/dev/tty`, so nothing can be
+  written when that is not a terminal. Windows needs no exception then:
+  `terminal_bell` is sent there too, but that is untested.
+- **An unknown value** acts as `auto`; `onlybash config check` and `config set`
+  name it. There is no message at start.
+- **`auto` in GNU screen** sends nothing: it does not pass the sequences on.
+  Inside tmux, Ghostty is recognised by `GHOSTTY_RESOURCES_DIR`.
+- In a terminal that never reports focus, someone who watches for 30 seconds
+  without a key is taken for absent.
+- **Checked** by running the binary on a pseudo-terminal with a fake provider: one
+  sequence in Kitty, Ghostty and (wrapped) tmux, none in a plain xterm or when
+  switched off, with a folder name that carries an escape sequence; focus
+  reporting is off again after exit. No real terminal or tmux was available.

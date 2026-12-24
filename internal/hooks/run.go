@@ -22,6 +22,7 @@ import (
 const (
 	maxParallel = 8
 	maxOutput   = 1 << 20
+	maxTold     = 500 // characters of a failure said to the person
 )
 
 // Request is one event of a run.
@@ -45,6 +46,18 @@ type Request struct {
 	Prompt      string // UserPromptSubmit
 	StopActive  bool   // Stop, SubagentStop
 	LastMessage string
+
+	// Kind is what a session event's matcher is tested against: the source
+	// of SessionStart, the reason of SessionEnd, the trigger of PreCompact,
+	// the type of Notification.
+	Kind string
+	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
+	// SessionStart hook about the conversation; the last two on resume only.
+	SessionTitle  string
+	SinceResponse int64
+	ContextTokens int
+	Instructions  string // PreCompact: what the person typed after /compact
+	Message       string // Notification
 }
 
 // Decision is what the hooks of one event decided together.
@@ -66,6 +79,8 @@ type Outcome struct {
 	Input json.RawMessage
 	// Context is text for the model.
 	Context []string
+	// Title is the name a SessionStart hook gives the session.
+	Title string
 }
 
 // Emit records an event of the run (hook.started, hook.finished,
@@ -92,11 +107,13 @@ func NewRunner(set *Set, cwd string, match RuleMatch) *Runner {
 }
 
 type job struct {
-	src *Source
-	h   Handler
+	src   *Source
+	h     Handler
+	limit time.Duration
 }
 
-// jobs are the approved handlers an event concerns, in file order.
+// jobs are the approved handlers an event concerns, in file order. For a
+// session event, tool is the Kind.
 func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 	var out []job
 	seen := map[string]bool{}
@@ -106,11 +123,14 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			continue
 		}
 		for _, h := range src.Handlers {
-			if h.Event != event || h.State == StateUnsupported || h.State == StateInvalid && !h.failsClosed() {
+			if h.Event != event || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
 			if toolEvent(event) && (!h.matchesTool(tool) ||
 				h.If != "" && h.State == "" && r.match != nil && !r.match(h.If, tool, input)) {
+				continue
+			}
+			if sessionEvent(event) && h.match != nil && !h.match(tool) {
 				continue
 			}
 			// Identical hooks run once.
@@ -120,10 +140,28 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				continue
 			}
 			seen[key] = true
-			out = append(out, job{src, h})
+			out = append(out, job{src, h, h.timeout()})
 		}
 	}
+	if event == SessionEnd {
+		limitSessionEnd(out)
+	}
 	return out
+}
+
+// limitSessionEnd gives SessionEnd hooks their shared budget, as Claude Code:
+// 1.5 seconds, or the longest timeout in a settings file (a plugin's does not
+// count), at most a minute; the environment variable overrides both.
+func limitSessionEnd(jobs []job) {
+	budget, set := sessionEndTimeout()
+	for _, j := range jobs {
+		if !set && j.src.Scope != ScopePlugin {
+			budget = max(budget, min(j.limit, sessionEndMax))
+		}
+	}
+	for i := range jobs {
+		jobs[i].limit = min(jobs[i].limit, budget)
+	}
 }
 
 // Matches reports whether any hook concerns the event.
@@ -137,12 +175,17 @@ type result struct {
 	reason   string
 	input    json.RawMessage
 	context  string
+	title    string
 }
 
 // Run runs the event's hooks, at most eight at once, and combines them:
 // block wins over ask, ask over allow. It returns when all have finished.
 func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
-	jobs := r.jobs(req.Event, req.Tool, req.Input)
+	about := req.Tool
+	if sessionEvent(req.Event) {
+		about = req.Kind
+	}
+	jobs := r.jobs(req.Event, about, req.Input)
 	if len(jobs) == 0 {
 		return Outcome{}
 	}
@@ -172,6 +215,9 @@ func combine(results []result) Outcome {
 		}
 		if res.context != "" {
 			out.Context = append(out.Context, res.context)
+		}
+		if res.title != "" {
+			out.Title = res.title
 		}
 	}
 	if rewriter >= 0 {
@@ -226,6 +272,23 @@ func (r *Runner) document(req Request) json.RawMessage {
 		doc["prompt"] = req.Prompt
 	case Stop, SubagentStop:
 		doc["stop_hook_active"], doc["last_assistant_message"] = req.StopActive, req.LastMessage
+	case SessionStart:
+		doc["source"] = req.Kind
+		if req.SessionTitle != "" {
+			doc["session_title"] = req.SessionTitle
+		}
+		if req.ContextTokens > 0 {
+			doc["seconds_since_last_response"], doc["context_tokens"] = req.SinceResponse, req.ContextTokens
+		}
+	case SessionEnd:
+		doc["reason"] = req.Kind
+	case PreCompact:
+		doc["trigger"], doc["custom_instructions"] = req.Kind, nil
+		if req.Instructions != "" {
+			doc["custom_instructions"] = req.Instructions
+		}
+	case Notification:
+		doc["notification_type"], doc["message"] = req.Kind, req.Message
 	}
 	return encode(doc)
 }
@@ -265,6 +328,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{}
 	}
+	// What went wrong with a session event's hook is said to the person: no
+	// tool call or prompt shows it.
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact
 	base := func() map[string]any {
 		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": termtext.Printable(h.Line())}
 		if req.ToolCallID != "" {
@@ -295,7 +361,19 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	started := time.Now()
 	res, err := r.exec(ctx, j, stdin)
 	d := base()
-	d["duration_ms"] = time.Since(started).Milliseconds()
+	d["duration_ms"] = max(0, time.Since(started).Milliseconds())
+	tell := func(what string, res *sandbox.ExecResult) {
+		if !told {
+			return
+		}
+		if res != nil && strings.TrimSpace(res.Stderr) != "" {
+			what += ": " + strings.Join(strings.Fields(res.Stderr), " ")
+		}
+		if r := []rune(what); len(r) > maxTold {
+			what = string(r[:maxTold]) + "…"
+		}
+		d["message"] = what
+	}
 	finish := func(outcome string) {
 		d["outcome"] = outcome
 		emit("hook.finished", d)
@@ -306,16 +384,23 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return result{decision: Block, reason: "the run was cancelled"}
 	case err != nil:
 		d["error"] = err.Error()
+		tell("could not be started ("+err.Error()+")", nil)
 		finish("error")
 		return fail("could not be started")
 	case res.TimedOut:
+		tell(fmt.Sprintf("was stopped after %s, its time limit", j.limit), nil)
 		finish("timeout")
-		return fail(fmt.Sprintf("took longer than %s", h.timeout()))
+		return fail(fmt.Sprintf("took longer than %s", j.limit))
 	}
 	d["exit_code"] = res.ExitCode
 	switch res.ExitCode {
 	case 0:
 	case 2:
+		if sessionEvent(h.Event) && h.Event != PreCompact { // nothing to block
+			tell("failed (exit code 2)", res)
+			finish("error")
+			return result{}
+		}
 		finish("block")
 		reason := strings.TrimSpace(res.Stderr)
 		if reason == "" {
@@ -323,19 +408,25 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		return result{decision: Block, reason: reason}
 	default:
+		tell(fmt.Sprintf("failed (exit code %d)", res.ExitCode), res)
 		finish("error")
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
+	}
+	if h.Event == SessionEnd || h.Event == Notification { // output is not read
+		finish("ok")
+		return result{}
 	}
 	ans, err := readAnswer(h.Event, req.Tool, res.Stdout)
 	if err != nil {
 		d["error"] = err.Error()
+		tell("printed JSON that cannot be used ("+err.Error()+")", nil)
 		finish("bad_output")
 		return fail("answered with JSON that cannot be used")
 	}
 	if len(ans.ignored) > 0 {
 		d["ignored_fields"] = ans.ignored
 	}
-	if ans.message != "" {
+	if ans.message != "" && h.Event != PreCompact { // as in Claude Code
 		d["message"] = ans.message
 	}
 	if ans.decision != None {
@@ -388,7 +479,7 @@ func (r *Runner) exec(ctx context.Context, j job, stdin string) (*sandbox.ExecRe
 	local := sandbox.NewLocal(sandbox.Policy{Workspace: r.cwd, AllowedEnv: allowed})
 	defer local.Close()
 	res, err := local.Exec(ctx, sandbox.ExecRequest{
-		Command: command, Stdin: stdin, Timeout: h.timeout(), MaxOutput: maxOutput,
+		Command: command, Stdin: stdin, Timeout: j.limit, MaxOutput: maxOutput,
 		Env: env,
 	})
 	if errors.Is(err, exec.ErrWaitDelay) && res != nil {
@@ -404,12 +495,13 @@ type answer struct {
 }
 
 // readAnswer reads the stdout of a hook that exited 0: one JSON object, or
-// plain text, which is context for UserPromptSubmit and dropped otherwise.
+// plain text, which is context for UserPromptSubmit and SessionStart,
+// instructions for PreCompact, and dropped otherwise.
 func readAnswer(event, tool, stdout string) (answer, error) {
 	var a answer
 	text := strings.TrimSpace(stdout)
 	if !strings.HasPrefix(text, "{") {
-		if event == UserPromptSubmit {
+		if event == UserPromptSubmit || event == SessionStart || event == PreCompact {
 			a.context = text
 		}
 		return a, nil
@@ -451,6 +543,9 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "decision", &verdict)
 	case PostToolUse, PostToolUseFailure, UserPromptSubmit:
 		take(specific, "additionalContext", &extra)
+	case SessionStart:
+		take(specific, "additionalContext", &extra)
+		take(specific, "sessionTitle", &a.title)
 	}
 	if firstErr != nil {
 		return a, firstErr
@@ -468,7 +563,9 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		set(Block, reason)
+		if event != SessionStart { // it cannot be blocked
+			set(Block, reason)
+		}
 	case "approve": // Claude Code's older name for allow
 		if event == PreToolUse {
 			set(Allow, reason)

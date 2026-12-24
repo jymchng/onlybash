@@ -138,6 +138,8 @@ are cached for 10 minutes; `ONLYBASH_GATEWAY_MODEL_DISCOVERY_TIMEOUT_MS`
 bounds each request (default 4000). `error` explains a failed discovery.
 `default_model` appears only when settings name one: otherwise a new agent
 gets the first model of `models`, and top-level `"model"` is that model.
+`no_vision` lists the provider's models known to take no images: its list says
+so, or one refused an image since the daemon started; most lists say nothing.
 The settings' `availableModels` filters every list (exact ids, or prefixes
 ending in `*`).
 
@@ -159,7 +161,7 @@ compactions and `web_fetch` answers included.
 `project_dir` is honoured only by the per-user daemon (`onlybash server
 --daemon`); a shared server ignores it and reports user-level skills and
 servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
-(`docs/plugins.md`) have `"scope":"plugin"`; a skill also has `"plugin"`, its
+(`docs/plugins.md`) have `"scope":"plugin"`, those that come with OnlyBash `"scope":"bundled"` and no `dir`; a skill also has `"plugin"`, its
 plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
 
@@ -212,6 +214,7 @@ and `problem` says why. A shared server runs no hooks and lists none.
 | `GET` | `/v1/sessions/{session_id}/transcript` | Model-editable working memory: the stored file as is, with an `ETag` (`If-None-Match` → 304). `?tail=N` or `?offset=O&limit=L` return `{"entries": [...], "total": T, "offset": O}`: some entries and where the first sits; memory follows the window, not the file. A malformed file is a 400 either way. An assistant entry may hold `reasoning` (`text` or `native`, `provider`, `model`): what the model thought, kept only for providers that need it back; clients that write the transcript should keep it unchanged with its entry or leave it out. |
 | `PUT` | `/v1/sessions/{session_id}/transcript` | Replace transcript (model/prune). `images_from` names the session the entries were copied from: the images they show are copied too. |
 | `POST` | `/v1/sessions/{session_id}/compact` | Summarise the transcript in place; body `{"instructions": "…"}` optional. 409 while a task runs, or when the summary would not be smaller than the conversation. The result has `tokens` (what the call used), `cost_usd` (absent when the model has no known price) and `kept_entries` (messages kept word for word; absent when none). When it fails after the model replied (an empty summary, or one that is not smaller), the error object also has `usage: {"tokens": 1200, "cost_usd": 0.004}`: what the call used, with `cost_usd` absent when the model has no known price. Without `usage`, no usage is known. |
+| `POST` | `/v1/sessions/{session_id}/hooks` | Say that a session ended or a person is needed, for their [hooks](configuration.md#hooks): `{"event":"SessionEnd","kind":"clear"}` (`clear`, `resume`, `prompt_input_exit`, `other`) or `{"event":"Notification","kind":"idle_prompt","message":"…"}` (`permission_prompt`, `idle_prompt`, `agent_needs_input`, `agent_completed`). The body names no command: only approved hooks of the session's own project run. Answers after they ran, with `messages` of failed ones, or at once with `"later": true` when a turn still works; `SessionEnd` then runs after it. It runs once for each time a session is used. |
 | `GET` | `/v1/sessions/{session_id}/rewind` | The prompts the session can be rewound to and what their turns changed. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/rewind` | Rewind the conversation, the project's files, or both. See [Rewind](#rewind). |
 | `POST` | `/v1/sessions/{session_id}/heartbeat` | Extend the session lease. |
@@ -485,7 +488,9 @@ reads it with `shell_output` (`shell_id`, optional `block` + `timeout_seconds`
 to wait for the end) and stops it with `kill_shell`. A foreground command can
 be moved to the background while the turn waits on it. When a background shell
 ends, the session's next turn starts with a `<task-notification>` naming it.
-Shells live in the server, per session, and stop when it does.
+Shells live in the server, per session, and stop when it does. A foreground
+command is listed only while it runs: when it ends, its result is in the turn
+and the server drops its log.
 
 | Method | Path | Description |
 | --- | --- | --- |
@@ -626,7 +631,10 @@ through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to 
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
 modes as `manual`. See [configuration.md](configuration.md#permissions).
 
-"Ask" is a `question.asked` with `kind:"permission"`. "Don't ask again"
+"Ask" is a `question.asked` with `kind:"permission"`. On the per-user daemon it
+may have the option `Yes, and don't ask again in this project`, whose
+`description` shows the rule and the file it is saved in; `permission.saved`
+(`rule`, `file`, and `error` when it failed) follows. "Don't ask again … this session"
 lasts for the session: for edits it switches the session to `acceptEdits`;
 for commands it covers the program (and subcommand, e.g. `git push`); for
 web fetches the host. Where nobody can answer (no interactive client, a
@@ -671,11 +679,12 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
-`approval.required`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
-`hook.started`, `hook.finished`, `hooks.withheld`, `settings.switches_off`.
+`snapshot.waiting`, `snapshot.failed`,
+`hook.started`, `hook.finished`, `hooks.withheld`, `session.titled` (`title`, given by a hook), `settings.switches_off`.
 
 With settings `sandbox.mode` on (PRD-060) a task on the local executor fails
 before any command runs when the sandbox cannot be enforced, or when its agent
@@ -716,7 +725,8 @@ dropped and the model did not see it.
 
 `hook.started` and `hook.finished` (`event`, `source`, `command`,
 `tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
-adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`) and
+adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a
+session event's hook failed) and
 `outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
@@ -770,9 +780,30 @@ by an older version, by another provider or through the `transcript` tool),
 so thinking is turned off for these requests (a provider's `reasoning.off`
 setting). It is sent once per run. Reasoning itself is never in an event.
 
+`review.scope` says what a `/code-review` or `/security-review` looks at, before
+the model is asked: `command`, `what` (words for a person), `files` (in the
+diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
+`left_out` with up to five `left_out_names` for the files that did not fit. A
+review without changes sends no such event: the task completes with a sentence
+as its output and no model call.
+
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
 end the run. It is sent once per run and model; the run goes on.
+
+`storage.failed` (`reason`, `remedy`: plain words, such as "the disk is full"
+and "free some space") says the server cannot save the conversation now. The
+run goes on in memory; the server tries again every five seconds and needs no
+restart. It is sent once per session while that lasts, to a top-level run.
+Until all is saved the per-user daemon counts one more in `running_tasks` and
+does not exit by itself, and `GET /v1/sessions/{id}/transcript` answers from
+memory, without an `ETag`.
+
+`snapshot.waiting` (`when`: `before` or `after`) says a turn has waited 2 s
+for a file snapshot and still waits. `snapshot.failed` (`reason`) says the
+project's files could not be saved, so `/rewind` cannot put this turn's files
+back; the turn goes on. It is sent once per project and reason while the
+server runs.
 
 `tool.repeated` (`tool`, `count`, `turn`) says the model made the same call
 (tool and arguments) `count` times in a row. It is only sent at the counts in
@@ -812,7 +843,8 @@ them. When the command's output outgrew the result, the complete output
 in `tool-output/<shell id>.log` in the session's state folder and the result
 names it in `output_path`; the `view_image` tool may open that folder, read-only.
 
-The `view_image` tool shows the model a picture. Its transcript entry has
+The `view_image` tool shows the model a picture. Its transcript entry, like that
+of a prompt with pasted pictures, has
 `images: [{"sha256","media_type","width","height","bytes"}]`; the bytes are in
 `images/<sha256>` in the session's state folder, never in the transcript or in
 events.
@@ -872,6 +904,10 @@ The daemon reads project settings from the task's `settings_dir`, else its
 the permission rules of the project it came from, whose untracked
 `settings.local.json` is not in the worktree. Later turns there keep it.
 
+Task metadata `session_start` (`resume`, `clear` or `fork`) says how the
+conversation starts with this prompt, for `SessionStart` hooks; a session's first
+prompt is a `startup` without it.
+
 Task metadata `require_hooks: "true"` fails the run before its first model
 call when a configured hook would not run: not approved, changed, denied,
 switched off, invalid or unsupported, or on a server that runs none.
@@ -889,7 +925,8 @@ Task metadata `disable_skills: "true"` removes the `skill` tool
 (`--disable-slash-commands`).
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
-model call in the task.
+model call in the task. The server does not read `effortLevel` or
+`modelSettings`: the client that starts a conversation does, and sends the level.
 
 Task metadata `tools` limits the built-in tools offered: `none`, or tool
 names (Claude Code or OnlyBash names, comma or space separated). MCP tools,
@@ -898,6 +935,21 @@ names (Claude Code or OnlyBash names, comma or space separated). MCP tools,
 Task metadata `add_dirs` (absolute folders, one per line) adds folders the
 file tools may use for that task, like `permissions.additionalDirectories`;
 the system prompt names them.
+
+Task metadata `named_files` (absolute paths, one per line, at most 20) lists the
+files a person named in this prompt; `view_image` may open them outside the
+project in this task, if they are images and no rule, sandbox or link stands
+against it. The TUI sends it. A client should send only what a person typed or
+dropped, never a path from a file, a page or a program's output. Ignored by a
+server without local projects and for tasks marked as a subagent's, a message's,
+a wake's, a schedule's or a workflow's.
+
+Task metadata `pasted_images` (one name per line) lists pictures a person pasted
+into this prompt. A name is 32 lower-case hex digits, of a file that the client
+wrote to `~/.onlybash/pasted/` (mode 0600). The daemon sends the pictures with
+the prompt, keeps them as `images` of the prompt's transcript entry, and deletes
+the files. A picture that is missing or over the limits becomes
+`[image no longer available]`. Ignored where `named_files` is.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 tries, in order, when a turn's model call is rate limited or fails with a

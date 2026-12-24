@@ -14,12 +14,15 @@ package tui
 // queue) is laid out against its last two lines only (card #176).
 
 import (
+	"math"
 	"strconv"
 	"strings"
 )
 
 type cachedEntry struct {
 	raw          string
+	width        int // the width it is laid out for, 0 for not yet
+	wide         int // static: its widest line
 	dynamic      bool
 	key          dynKey   // dynamic: what expanded was drawn from
 	expanded     string   // dynamic: the last expansion, to detect changes
@@ -30,8 +33,8 @@ type cachedEntry struct {
 	endsNL       bool
 }
 
-// dynKey is what one marker entry's expansion depends on: the window, and
-// the state behind the marker. Two equal keys draw the same text.
+// dynKey is what one marker entry's expansion depends on besides the
+// window's width: the state behind the marker. Two equal keys draw the same text.
 type dynKey struct {
 	env    uint64
 	styles *styles
@@ -55,18 +58,27 @@ type renderCache struct {
 	body      string
 	bodyValid bool
 	answer    answerLayout // the streamed answer's lines
+	// width is what the entries are laid out for. After a resize the ones
+	// from next on down to the first follow in pieces: behind says so,
+	// touched is the first one done since the last frame, laid counts them.
+	width   int
+	behind  bool
+	next    int
+	touched int
+	laid    int
 }
 
 // markerEntry reports whether raw needs view-time expansion.
 func markerEntry(raw string) bool { return strings.IndexByte(raw, 0) >= 0 }
 
 // newCachedEntry builds a static entry's spaced layout and boundary flags.
-func newCachedEntry(raw string, dynamic bool) cachedEntry {
+func newCachedEntry(raw string, dynamic bool, width int) cachedEntry {
 	ce := cachedEntry{raw: raw, dynamic: dynamic}
 	if dynamic {
 		return ce
 	}
-	ce.spaced = spaceBlocks(raw)
+	ce.width, ce.wide = width, wideOf(raw)
+	ce.spaced = spaceBlocks(layoutText(raw, width))
 	ce.fillFlags()
 	return ce
 }
@@ -104,7 +116,8 @@ func (m *model) prepareCache() *renderCache {
 		rc = &renderCache{}
 		m.rc = rc
 	}
-	rc.dirty = min(len(rc.entries), len(m.history))
+	rc.dirty = min(len(rc.entries), len(m.history), rc.touched)
+	rc.touched = math.MaxInt
 	if cap(rc.entries) < len(m.history) {
 		grown := make([]cachedEntry, len(m.history), len(m.history)+len(m.history)/4+16)
 		copy(grown, rc.entries)
@@ -117,8 +130,18 @@ func (m *model) prepareCache() *renderCache {
 		if ce.raw == raw && (ce.dynamic || raw == "" || ce.lines != nil) {
 			continue
 		}
-		*ce = newCachedEntry(raw, markerEntry(raw))
+		*ce = newCachedEntry(raw, markerEntry(raw), m.contentWidth())
+		rc.laid++
 		rc.dirty = min(rc.dirty, i)
+	}
+	if width := m.contentWidth(); rc.width != width {
+		// A width that did not come through resizeConversation.
+		rc.width, rc.behind = width, false
+		for i := range rc.entries {
+			rc.layout(i)
+		}
+		rc.dirty = min(rc.dirty, rc.touched)
+		rc.touched = math.MaxInt
 	}
 	return rc
 }
@@ -126,7 +149,7 @@ func (m *model) prepareCache() *renderCache {
 // expansionKey is the key of an entry that is one marker and nothing else.
 // ok is false for what is drawn afresh on every frame: the header, and an
 // agent row that still counts its time.
-func (m model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
+func (m *model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
 	kind, id, found := strings.Cut(strings.TrimPrefix(raw, "\x00"), ":")
 	id, closed := strings.CutSuffix(id, "\x00")
 	if !found || !closed || raw[0] != 0 || strings.IndexByte(id, 0) >= 0 {
@@ -160,7 +183,7 @@ func (m model) expansionKey(raw string, env uint64) (k dynKey, ok bool) {
 // expandEntry applies view-time marker replacement to one dynamic entry.
 // headerDone enforces the legacy first-header replacement over the joined
 // body.
-func (m model) expandEntry(raw string, headerDone *bool) string {
+func (m *model) expandEntry(raw string, headerDone *bool) string {
 	out := raw
 	if !*headerDone && strings.Contains(out, headerMarker) {
 		out = strings.Replace(out, headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
@@ -183,10 +206,10 @@ func fnv1a(h uint64, s string) uint64 {
 	return h
 }
 
-// flatEnvKey hashes the global inputs every dynamic expansion depends on.
-func flatEnvKey(m model) uint64 {
+// flatEnvKey hashes the global inputs every dynamic expansion depends on,
+// but for the width.
+func flatEnvKey(m *model) uint64 {
 	h := uint64(14695981039346656037)
-	h = fnv1a(h, strconv.Itoa(m.contentWidth()))
 	if m.plain {
 		h = fnv1a(h, "p")
 	}
@@ -204,7 +227,7 @@ func flatEnvKey(m model) uint64 {
 // from the first changed entry.
 func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	rc := m.prepareCache()
-	env := flatEnvKey(m)
+	env := flatEnvKey(&m)
 	headerDone := false
 	dirty := rc.dirty
 	for i := range rc.entries {
@@ -215,14 +238,14 @@ func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 		// Tool groups, agent rows and error folds can change while the raw
 		// entry stays the same: their key tells.
 		key, keyed := m.expansionKey(ce.raw, env)
-		if keyed && key == ce.key {
+		if keyed && key == ce.key && (ce.width == rc.width || rc.behind && ce.width != 0) {
 			continue
 		}
-		ce.key = key
+		ce.key, ce.width = key, rc.width
 		if !keyed {
 			ce.key = dynKey{}
 		}
-		if expanded := m.expandEntry(ce.raw, &headerDone); expanded != ce.expanded {
+		if expanded := layoutText(m.expandEntry(ce.raw, &headerDone), rc.width); expanded != ce.expanded {
 			ce.expanded = expanded
 			ce.spaced = spaceBlocks(expanded)
 			ce.fillFlags()
@@ -295,16 +318,16 @@ func legacyHistoryBody(m model) string {
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
 	body = m.expandToolGroups(m.expandAgentRows(body))
 	body, _ = m.expandErrors(body)
-	return spaceBlocks(body)
+	return spaceBlocks(layoutText(body, m.contentWidth()))
 }
 
 // cachedHistoryBody is the history part of conversationBody (everything up to
 // the live shell/answer/queue tail). ok is false when the legacy joined body
 // is needed.
-func (m model) cachedHistoryBody() (string, bool) {
+func (m *model) cachedHistoryBody() (string, bool) {
 	flat, endsNL, ok := m.historyFlatLines()
 	if !ok {
-		return legacyHistoryBody(m), false
+		return legacyHistoryBody(*m), false
 	}
 	rc := m.rc
 	if rc != nil && rc.bodyValid {
@@ -352,26 +375,31 @@ func trimTrailingBlank(lines []string) []string {
 }
 
 // hasTail reports whether conversationBody appends anything after history.
-func (m model) hasTail() bool {
+func (m *model) hasTail() bool {
 	return (m.running && m.fgShell != "") || m.shellRunning || (m.running && m.answer != "") || len(m.queued) > 0 || len(m.posted) > 0
 }
 
 // appendTail appends the post-history blocks to body exactly as
 // conversationBody always has.
-func (m model) appendTail(body string) string {
+func (m *model) appendTail(body string) string {
 	body = m.appendLive(body)
 	if m.running && m.answer != "" {
-		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
+		body += m.streamedAnswer()
 	}
 	return m.appendQueue(body)
 }
 
+// streamedAnswer is the answer so far, laid out for the window.
+func (m *model) streamedAnswer() string {
+	return layoutText(RenderAssistant(m.opts, m.answer, flowWidth), m.contentWidth())
+}
+
 // appendLive appends what stands before a streamed answer: the running
 // command.
-func (m model) appendLive(body string) string {
+func (m *model) appendLive(body string) string {
 	if m.running && m.fgShell != "" {
 		body += m.liveTailBlock()
-		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
+		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}
 	if m.shellRunning {
 		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
@@ -380,7 +408,7 @@ func (m model) appendLive(body string) string {
 }
 
 // appendQueue appends what stands after it: the prompts not yet read.
-func (m model) appendQueue(body string) string {
+func (m *model) appendQueue(body string) string {
 	if len(m.queued) > 0 || len(m.posted) > 0 {
 		// The queue is one block after the transcript, set off by a blank
 		// line like every other block; its prompts share one hint.
@@ -388,16 +416,16 @@ func (m model) appendQueue(body string) string {
 			body += "\n"
 		}
 		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())), "\n") + "\n"
+			body += strings.TrimRight(m.userTurn(text), "\n") + "\n"
 		}
-		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"
+		body += layoutText(m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now")+"\n", m.contentWidth())
 	}
 	return body
 }
 
 // conversationBodyCached returns the full conversation body from the cache
 // when the tail is empty.
-func (m model) conversationBodyCached() (string, bool) {
+func (m *model) conversationBodyCached() (string, bool) {
 	if m.hasTail() {
 		return "", false
 	}
@@ -409,7 +437,7 @@ func (m model) conversationBodyCached() (string, bool) {
 // string path (an unterminated block followed by more content); callers then
 // use conversationBody + TrimRight + Split. The returned slice may alias the
 // cache and must not be mutated.
-func (m model) conversationLines() (lines []string, ok bool) {
+func (m *model) conversationLines() (lines []string, ok bool) {
 	flat, endsNL, ok := m.historyFlatLines()
 	if !ok {
 		return nil, false
@@ -425,7 +453,7 @@ func (m model) conversationLines() (lines []string, ok bool) {
 // Nothing looks further back than the last two lines, so a frame does not
 // read the history. The result may use flat's spare capacity: it holds until
 // the next call.
-func (m model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
+func (m *model) withTail(flat []string, endsNL, spaced bool, extra string) []string {
 	rc := m.rc
 	if rc == nil {
 		rc = &renderCache{}
@@ -444,7 +472,7 @@ func (m model) withTail(flat []string, endsNL, spaced bool, extra string) []stri
 			lines, nl = rc.answer.appendTo(lines, m.answer, width, answerMark(m.opts), spaced), true
 		} else {
 			lines, nl = extendLines(lines, nl, func(end string) string {
-				return join(end, RenderAssistant(m.opts, m.answer, m.contentWidth()))
+				return join(end, m.streamedAnswer())
 			})
 		}
 	} else {
@@ -485,7 +513,7 @@ func extendLines(lines []string, endsNL bool, join func(end string) string) ([]s
 
 // displayLines returns the body area's lines: the viewed agent's
 // conversation or the main one. They must not be changed or kept.
-func (m model) displayLines() []string {
+func (m *model) displayLines() []string {
 	var body string
 	if m.viewKey != "" {
 		if lines, ok := m.agentViewLines(); ok {

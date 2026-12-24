@@ -102,13 +102,13 @@ func parseFlags(fs *flag.FlagSet, args []string, stderr io.Writer) (int, bool, [
 
 // usageError prints a usage message and returns exitUsage.
 func usageError(stderr io.Writer, format string, args ...any) int {
-	fmt.Fprintf(stderr, "onlybash: "+format+"\n", args...)
+	say(stderr, "onlybash: "+format+"\n", args...)
 	return exitUsage
 }
 
 // fail prints err and returns exitError. API errors already carry context.
 func fail(stderr io.Writer, err error) int {
-	fmt.Fprintln(stderr, "onlybash:", err)
+	say(stderr, "onlybash: %v\n", err)
 	return exitError
 }
 
@@ -271,9 +271,9 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 	}
 	switch mode {
 	case "idle":
-		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
+		say(w, "⚠ the daemon runs %s (this is %s)%s; it will switch when idle · `onlybash restart` switches now\n", from, version, busy)
 	default:
-		fmt.Fprintf(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
+		say(w, "⚠ the daemon runs %s (this is %s)%s; `onlybash restart` switches\n", from, version, busy)
 	}
 	return c
 }
@@ -282,7 +282,7 @@ func upgradeDaemon(ctx context.Context, mgr daemon.Manager, c *client.Client, lo
 // because a repository could have set them.
 func warnDropped(stderr io.Writer) {
 	for _, d := range config.DroppedSettings() {
-		fmt.Fprintf(stderr, "⚠ %s\n", d)
+		say(stderr, "⚠ %s\n", d)
 	}
 }
 
@@ -291,7 +291,7 @@ func warnDropped(stderr io.Writer) {
 func warnUnused(stderr io.Writer, path, key string) {
 	for _, d := range config.DroppedSettings() {
 		if d.Path == path && d.Has(key) {
-			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			say(stderr, "⚠ %s\n", d)
 		}
 	}
 }

@@ -102,7 +102,9 @@ To go back to before prompt *n*, with dropped turns *n…last*:
 5. With conflicts and no choice made, nothing is written and the answer lists them. The person then
    picks `skip` (restore the rest) or `force`.
 6. Write through `os.Root` on the project folder, so a symlinked parent cannot lead outside. Each
-   file goes to a temporary name and is renamed. Mode and symlinks are restored. Files the turns
+   file goes to a temporary name and is renamed; one with other hard links, another owner,
+   attributes a new file cannot be given, or a mount of its own is written in place, after a copy of
+   it was made (card #224, `internal/disk`). Mode and symlinks are restored. Files the turns
    created are deleted, then directories left empty that were absent from the old tree.
 7. Report `restored`, `deleted`, `skipped` and `failed`. One failure does not stop the others.
 
@@ -203,6 +205,8 @@ the time and disk space above.
 | S59-10 | Two sessions in one project mark each other in `shared_with`; restore while busy is 409 | `internal/server/rewind_test.go` |
 | S59-11 | `both` with a conflict leaves the transcript uncut; deleting the session drops its refs | same |
 | S59-12 | `/rewind n` is unchanged; `both` previews first; with git missing the reason is shown | `internal/tui/rewind_test.go` |
+| S59-13 | An edit that keeps size and time is in every snapshot, conflicts, and is seen in a large file | `internal/snapshot/samesize_test.go` |
+| S59-14 | Only files written around the last snapshot are compared again; an unchanged project is not read | same |
 
 ## Acceptance
 
@@ -259,3 +263,25 @@ snapshot 1.3-1.5 s with a 5.7 MB store; 100 files changed 220-264 ms and restore
 **Not done or not verified:** macOS and Windows are only cross-compiled; cold caches and network disks were
 not measured; an empty folder a turn put its first file in is removed with that file; `.gitignore` files
 above a subfolder project are honoured, but a `.gitignore` that is itself a symlink is not.
+
+**Changed later (card #139), after measuring large projects**
+
+- An unchanged project is walked once per snapshot, not twice: `update-index --refresh` runs only when
+  more than 200 files or an unknown large file look changed. A large file that stays edited is not read again.
+- The clean-up packs with `pack-objects --missing=allow-any` instead of `git gc`, which refuses to run once
+  the project pruned a borrowed blob. The size limit had also dropped every turn, because `gc` kept what was
+  dropped for an hour; now the oldest eighth goes at a time and its space is freed at once.
+- All stores together are held under 5 GB. A project whose snapshot took over 5 s gets one in the background
+  instead of going off at once. The events `snapshot.waiting` and `snapshot.failed` tell the person.
+
+**Changed later (card #167): an edit of the same size is always seen**
+
+- git takes a file for unchanged when size and time (in whole seconds) are those in the index, unless its
+  time is not before the index file's; then it compares contents (git's `racy-git` document). An edit was
+  missed when the clock stepped back, the project was on another machine's disk, or a person edited a file
+  between git's look at it and the end of the index write; the last needs no odd clock.
+- The index file now gets a time two seconds before that of its newest file, so git compares what was
+  written around then. Two seconds later, at the next snapshot that finds nothing changed, it gets the
+  present time and an unchanged project of any size is not read again. No git command was added.
+- Not seen: an edit that keeps the size and sets the old time again, where the change time does not show it
+  (within one second, or on Windows, where git has no change time).

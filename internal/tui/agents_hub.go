@@ -34,7 +34,8 @@ type overlayState struct {
 	sessions   []hubSession
 	sel        int
 	err        error
-	loaded     bool // the list was read once, so empty means none
+	failed     string // what the last key could not do
+	loaded     bool   // the list was read once, so empty means none
 	shortcuts  bool
 	input      string
 	searching  bool
@@ -513,7 +514,7 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 		return m.confirmExit()
 	}
 	m.exitArmed = time.Time{}
-	o.notice = ""
+	o.notice, o.failed = "", ""
 	if key != "esc" {
 		o.clearArmed = time.Time{}
 	}
@@ -700,7 +701,11 @@ func (m *model) handleHubKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		}
 		if !o.searching && strings.TrimSpace(o.input) != "" {
-			text := o.input
+			text, again := m.cleanHubText(o.input)
+			if again {
+				o.input = text
+				return nil
+			}
 			o.input = ""
 			return m.startHubSession(text)
 		}
@@ -817,7 +822,7 @@ func (m *model) startHubSession(text string) tea.Cmd {
 }
 
 // renderAgentHub renders the full-screen hub.
-func (m model) renderAgentHub(width, height int) string {
+func (m *model) renderAgentHub(width, height int) string {
 	st := m.styles
 	o := m.overlay
 	if width <= 0 {
@@ -859,6 +864,9 @@ func (m model) renderAgentHub(width, height int) string {
 	b.WriteString("  " + st.dim.Render(fitWidth(hint, width-2)) + "\n")
 	if o.err != nil {
 		b.WriteString(errorRows(st, "✗ "+m.errText(o.err, ""), width))
+	}
+	if o.failed != "" {
+		b.WriteString(errorRows(st, "✗ "+o.failed, width))
 	}
 	if o.notice != "" {
 		b.WriteString("  " + st.yellow.Render(fitWidth(o.notice, width-2)) + "\n")
@@ -1137,7 +1145,11 @@ func (m *model) handleHubReply(msg tea.KeyMsg, flat []int) (tea.Cmd, bool) {
 			return nil, true
 		}
 		h := o.sessions[flat[o.sel]]
-		text := o.replyText
+		text, again := m.cleanHubText(o.replyText)
+		if again {
+			o.replyText = text
+			return nil, true
+		}
 		o.replyText = ""
 		return m.replyToSession(h, text), true
 	case "backspace":
@@ -1180,6 +1192,9 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 	if h.Directory != "" {
 		o.Workspace = h.Directory
 	}
+	if h.Model != "" {
+		o.Model = h.Model
+	}
 	execution, meta := o.turnExecution(), taskMetadata(o)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1195,7 +1210,7 @@ func (m *model) replyToSession(h hubSession, text string) tea.Cmd {
 
 // renderHubReply is the reply box: the session's latest line, how long it
 // has waited, and the reply prompt.
-func (m model) renderHubReply(h hubSession, width int, now time.Time) string {
+func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 	st := m.styles
 	inner := max(10, width-4)
 	line := func(s string) string {

@@ -291,3 +291,46 @@ func TestLiveOutputAtEnd(t *testing.T) {
 		t.Errorf("burst sent %d bytes", len(tail))
 	}
 }
+
+// printer is an executor whose commands print n bytes.
+type printer struct {
+	sandbox.Executor
+	n int
+}
+
+func (p printer) Exec(_ context.Context, req sandbox.ExecRequest) (*sandbox.ExecResult, error) {
+	_, _ = req.Output.Write(make([]byte, p.n))
+	return &sandbox.ExecResult{Stdout: strings.Repeat("x", 64<<10)}, nil
+}
+
+// Each finished foreground command kept its log, up to 1 MiB, for an hour
+// although its turn had the result: a day of builds and tests filled the
+// daemon's memory (card #236).
+func TestFinishedCommandsLeaveNoLog(t *testing.T) {
+	const commands = 32
+	cfg := &Config{Shells: NewShells(), Session: &core.Session{ID: "ses"}, Task: &core.Task{ID: "tsk"},
+		Executor: printer{n: shellLogLimit}}
+	e := NewEngine(Options{})
+	for range commands {
+		if r := e.runShell(context.Background(), cfg, sandbox.ExecRequest{Command: "build"}, "", false, 30*time.Second, ""); r.Data["exit_code"] != 0 {
+			t.Fatalf("result %v", r.Data)
+		}
+	}
+	held := 0
+	cfg.Shells.mu.Lock()
+	for _, sh := range cfg.Shells.shells {
+		held += cap(sh.log.ring) + len(sh.result.Stdout)
+	}
+	cfg.Shells.mu.Unlock()
+	if left := cfg.Shells.List("ses"); len(left) != 0 || held != 0 {
+		t.Errorf("%d commands ended: %d still listed, holding %d bytes", commands, len(left), held)
+	}
+
+	// A background one stays readable.
+	e.runShell(context.Background(), cfg, sandbox.ExecRequest{Command: "serve"}, "", true, 30*time.Second, "")
+	id := cfg.Shells.List("ses")[0].ID
+	cfg.Shells.wait(context.Background(), id, 30*time.Second)
+	if info, ok := cfg.Shells.Get(id); !ok || len(info.Output) != shellLogLimit {
+		t.Errorf("the background shell's output: %v, %d bytes", ok, len(info.Output))
+	}
+}

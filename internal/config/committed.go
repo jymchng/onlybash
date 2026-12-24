@@ -50,7 +50,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.
@@ -195,11 +195,12 @@ func (s *Settings) narrowed() *Settings {
 		// Which provider and model, by name. narrowTo drops unknown ones.
 		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels,
 		// Harmless either way.
-		Theme: s.Theme, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
+		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
-		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens,
+		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
+		EffortLevel: s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
 		// LoadSettings takes only what is lower than the person's.
@@ -482,12 +483,41 @@ func askOwn(path string) string {
 			return untrusted
 		}
 	}
+	const tracks = "git tracks this file, so it counts as the repository's (git rm --cached makes it yours)"
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		// Not there (yet): it would be theirs unless the repository has it,
+		// or has the folder as a link or a submodule.
+		out, err := lsFiles("--", filepath.Base(dir))
+		if err != nil {
+			return unsure + " (git failed)"
+		}
+		for _, f := range strings.Split(string(out), "\x00") {
+			if f == rel || f == filepath.Base(dir) {
+				return tracks
+			}
+		}
+		return ""
+	}
 	out, err := lsFiles("--others", "--", rel)
 	if err != nil {
 		return unsure + " (git failed)"
 	}
 	if !bytes.Equal(out, []byte(rel+"\x00")) {
-		return "git tracks this file, so it counts as the repository's (git rm --cached makes it yours)"
+		return tracks
+	}
+	return ""
+}
+
+// LocalSettingsProblem says why an allow rule written to the
+// settings.local.json of projectDir would not count, or "". That the folder
+// must be trusted first is left to EditPermissionRule.
+func LocalSettingsProblem(projectDir string) string {
+	path, err := filepath.Abs(LocalProjectSettingsPath(projectDir))
+	if err != nil {
+		return err.Error()
+	}
+	if why := askOwn(path); why != untrusted {
+		return why
 	}
 	return ""
 }

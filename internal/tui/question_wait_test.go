@@ -183,3 +183,32 @@ func TestInterruptKeepsTheDraft(t *testing.T) {
 		t.Fatalf("the turn's end took the draft: %q", m.input.Value())
 	}
 }
+
+// With vim keys, in INSERT and in NORMAL mode, neither 2, Enter nor esc meant
+// for the draft answers the prompt, and a cleared draft leaves no half
+// command behind.
+func TestPromptWaitsForAVimDraft(t *testing.T) {
+	for _, mode := range []string{"INSERT", "NORMAL"} {
+		drafting := func() model {
+			m := vimModel(t, nil)
+			m.running, m.taskID = true, "tsk_1"
+			m = vimType(t, m, "a draft")
+			if mode == "NORMAL" {
+				m = vimType(t, m, "<esc>")
+			}
+			m = arriving(t, m, "tsk_1")
+			if m = vimType(t, m, "2<esc>2"); m.question == nil || !m.running || !m.hasDraft() {
+				t.Fatalf("%s: question open %v, running %v, draft %q", mode, m.question != nil, m.running, m.input.Value())
+			}
+			return m
+		}
+		cleared := vimSend(drafting(), tea.KeyMsg{Type: tea.KeyCtrlC})
+		if cleared.question == nil || cleared.hasDraft() || len(cleared.vim.pend) != 0 {
+			t.Fatalf("%s: after ctrl+c: question open %v, draft %q, keys %q", mode, cleared.question != nil, cleared.input.Value(), cleared.vim.pend)
+		}
+		m := vimType(t, drafting(), "<esc><enter>2<enter>")
+		if m.question == nil || m.hasDraft() || len(m.queued)+len(m.posted) != 1 {
+			t.Fatalf("%s: after sending: question open %v, draft %q, queued %q", mode, m.question != nil, m.input.Value(), m.queuedTexts())
+		}
+	}
+}

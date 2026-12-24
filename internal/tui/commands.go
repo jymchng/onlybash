@@ -22,6 +22,15 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	if hasCommand(m.skillCmds, name) { // before the builtins and their aliases
 		return m.runSkill(name, args)
 	}
+	if err := m.takesPictures(name, args); err != nil {
+		m.history = append(m.history, m.errorLine(err.Error()))
+		return nil
+	}
+	name = fullCommandName(name) // aliases are named in slashCommands only
+	return m.waitFor(name, args, m.runCommand(name, args))
+}
+
+func (m *model) runCommand(name, args string) tea.Cmd {
 	switch name {
 	case "/help":
 		m.info = &infoSheet{help: true, tabs: []string{"General", "Commands", "Custom commands"}}
@@ -44,7 +53,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/config":
 		m.openInfo("Config")
 		return m.fetchControlSocket()
-	case "/usage", "/cost":
+	case "/usage":
 		m.openInfo("Usage")
 		return tea.Batch(m.fetchControlSocket(), m.loadSpending(0))
 	case "/autocompact":
@@ -61,23 +70,21 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/memory":
 		m.openMemory()
 		return nil
-	case "/plugin", "/plugins":
+	case "/plugin":
 		return m.pluginCommand(args)
 	case "/skills":
+		m.skillsPanel = &skillsSheet{loading: true}
+		m.menuOpen, m.mentionOpen = false, false
 		return m.loadSkills(true)
 	case "/clear":
-		m.history = m.history[:0]
-		m.resetErrors()
-		m.scroll = 0
-		m.history = append(m.history, headerMarker)
-		return nil
+		return m.clearCommand(args)
 	case "/search":
 		return m.openSearch(strings.TrimSpace(args))
 	case "/rename":
 		return m.renameCommand(args)
 	case "/export":
 		return m.exportCommand(args)
-	case "/background", "/bg":
+	case "/background":
 		return m.backgroundCommand()
 	case "/effort":
 		m.effortCommand(args)
@@ -114,7 +121,7 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 		return nil
 	case "/doctor":
 		return m.doctorCommand()
-	case "/changelog", "/release-notes":
+	case "/changelog":
 		m.openChangelog()
 		return nil
 	case "/keybindings":
@@ -125,11 +132,11 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 	case "/theme":
 		m.themeCommand(args)
 		return nil
-	case "/rewind", "/checkpoint", "/undo":
+	case "/rewind":
 		return m.rewindCommand(args)
-	case "/resume", "/continue":
+	case "/resume":
 		return m.resumeCommand(args)
-	case "/branch", "/fork":
+	case "/branch":
 		return m.branchCommand(args)
 	case "/diff":
 		m.diffCommand()
@@ -139,15 +146,15 @@ func (m *model) execCommandArgs(name, args string) tea.Cmd {
 			m.sessionReply("/init", "Wait for the turn to finish.", true)
 			return nil
 		}
-		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", m.contentWidth())))
+		m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt("/init", flowWidth)))
 		m.startTurn()
 		return m.submit(initPrompt)
-	case "/permissions", "/allowed-tools":
+	case "/permissions":
 		return m.permissionsCommand(args)
 	case "/quit", "/exit":
 		return tea.Quit
 	default:
-		m.history = append(m.history, m.styles.red.Render("  unknown command "+name)+"\n\n")
+		m.reportUnknownCommand(strings.TrimSpace(name + " " + args))
 		return nil
 	}
 }
@@ -163,6 +170,13 @@ func (m *model) listCommand(label string, fetch func(context.Context) (string, e
 		}
 		return commandResultMsg{label: label, text: text}
 	}
+}
+
+// commandFailed says what did not happen, before errText's reason.
+var commandFailed = map[string]string{
+	"compact":    "Could not compact the conversation. ",
+	"rename":     "The new name is not saved. ",
+	"background": "Could not move the session to the background. ",
 }
 
 // commandResultMsg carries the outcome of a slash command fetch.
@@ -227,7 +241,7 @@ func (m *model) autocompactCommand(args string) {
 		}
 	}
 	if err != nil {
-		m.history = append(m.history, m.errorLine(err.Error()))
+		m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/autocompact "+args)))
 		return
 	}
 	state := "off"

@@ -57,6 +57,47 @@ func TestImageRequests(t *testing.T) {
 	}
 }
 
+// A picture pasted into the prompt goes with the prompt's own text.
+func TestPromptImageRequests(t *testing.T) {
+	msgs := []Message{{Role: RoleUser, Content: "see [Image #1]", Reminder: "note", Images: []Image{{MediaType: "image/png", Data: pixel}}}}
+	a := (&Anthropic{}).buildRequest(Request{Messages: msgs, Cache: PromptCache{Disabled: true}})
+	o := (&OpenAI{}).buildRequest(Request{Messages: msgs})
+	for name, c := range map[string]struct{ got, want string }{
+		"anthropic": {asJSON(t, a.Messages), `[{"role":"user","content":[{"type":"text","text":"see [Image #1]"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"DATA"}},{"type":"text","text":"note"}]}]`},
+		"openai":    {asJSON(t, o.Messages), `[{"role":"user","content":[{"type":"text","text":"see [Image #1]\n\nnote"},{"type":"image_url","image_url":{"url":"data:image/png;base64,DATA"}}]}]`},
+		"codex":     {asJSON(t, codexInput(msgs)), `[{"type":"message","role":"user","content":[{"type":"input_text","text":"see [Image #1]\n\nnote"},{"type":"input_image","image_url":"data:image/png;base64,DATA"}]}]`},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, c.got, c.want)
+		}
+	}
+}
+
+// What each provider's list says about images; most say nothing.
+func TestModelListsThatNameImages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"data":[{"id":"plain"},
+			{"id":"or-text","architecture":{"input_modalities":["text"]}},{"id":"or-image","architecture":{"input_modalities":["text","image"]}},
+			{"id":"mi-text","capabilities":{"vision":false}},{"id":"mi-image","capabilities":{"vision":true}},
+			{"id":"an-text","capabilities":{"image_input":{"supported":false}}},{"id":"an-image","capabilities":{"image_input":{"supported":true}}},
+			{"id":"other","capabilities":["chat"],"architecture":"llama"}]}`)
+	}))
+	defer srv.Close()
+	infos, err := ListModelInfo(context.Background(), ProviderConfig{Name: "x", Wire: WireOpenAI, BaseURL: srv.URL, APIKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var blind []string
+	for _, m := range infos {
+		if m.NoVision {
+			blind = append(blind, m.ID)
+		}
+	}
+	if got := strings.Join(blind, " "); len(infos) != 8 || got != "an-text mi-text or-text" && got != "or-text mi-text an-text" {
+		t.Errorf("%d models, without images: %s", len(infos), got)
+	}
+}
+
 type visionServer struct {
 	calls   atomic.Int64
 	bodies  []string

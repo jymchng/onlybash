@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/shell"
 )
 
@@ -150,7 +151,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 		pid := cmd.Process.Pid
 		l.track(pid)
 		_ = cmd.Process.Release()
-		return &ExecResult{PID: pid, Duration: time.Since(started)}, nil
+		return &ExecResult{PID: pid, Duration: max(0, time.Since(started))}, nil
 	}
 
 	var confineErr error
@@ -166,7 +167,7 @@ func (l *Local) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error) 
 	} else if g != nil {
 		confineErr = g.startFailed(err)
 	}
-	duration := time.Since(started)
+	duration := max(0, time.Since(started)) // a virtual machine's clock can step back
 	result := &ExecResult{
 		Stdout:    stdout.String(),
 		Stderr:    stderr.String(),
@@ -214,7 +215,7 @@ func (l *Local) WriteFile(ctx context.Context, relPath string, data []byte) erro
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return fmt.Errorf("write file: mkdir: %w", err)
 	}
-	if err := os.WriteFile(target, data, 0o644); err != nil {
+	if err := disk.Overwrite(target, data, 0o644); err != nil {
 		return fmt.Errorf("write file: %w", err)
 	}
 	return nil

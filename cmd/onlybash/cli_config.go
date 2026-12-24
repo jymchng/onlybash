@@ -49,7 +49,9 @@ Keys (camelCase, as in Claude Code's settings.json):
   sandboxNetwork, sandbox.mode (off|read-only|workspace-write; user and managed files only), transport, natsUrl, dbUrl, logLevel, logFormat, daemonIdleMinutes,
   autoCompact (autoCompactEnabled), autoCompactTokens, promptCaching, promptCacheTTL,
   compactMethod (text|warm), compactKeepTokens,
+  effortLevel (low|medium|high|xhigh), modelSettings.MODEL.effortLevel (what /effort saves)
   fileSnapshots, repeatCallNotice ([3,5,8]: mark identical tool calls in a row; off by default)
+  preferredNotifChannel (auto|terminal_bell|iterm2|iterm2_with_bell|ghostty|kitty|notifications_disabled)
   maxOutputTokens, apiKeyHelper, availableModels (["prefix*", "id"]: what /model offers)
   permissions.allow|ask|deny     rules: Bash(npm run *), Read(./.env), Edit(src/**),
                                  WebFetch(domain:x.com), mcp__server__tool

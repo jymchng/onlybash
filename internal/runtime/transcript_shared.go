@@ -41,9 +41,9 @@ func turnParts(entries []TranscriptEntry) []turnPart {
 	return out
 }
 
-// loadedLocked notes the file t.entries came from.
-func (t *Transcript) loadedLocked(info os.FileInfo) {
-	t.onDisk = info
+// loadedLocked notes the file, or the unsaved state, t.entries came from.
+func (t *Transcript) loadedLocked(info os.FileInfo, kept []byte) {
+	t.onDisk, t.kept = info, kept
 	t.others = nil
 	t.own = map[string]bool{}
 	t.known = map[string]bool{}
@@ -60,11 +60,9 @@ func (t *Transcript) loadedLocked(info os.FileInfo) {
 func (t *Transcript) sharedPayload(path string, payload []byte) ([]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if info, err := os.Stat(path); err == nil && t.known != nil && (t.onDisk == nil || !sameFile(info, t.onDisk)) {
-		if data, err := os.ReadFile(path); err == nil {
-			if entries, err := decodeTranscript(data); err == nil {
-				t.noteOthersLocked(entries)
-			}
+	if data := t.changedLocked(path); data != nil && t.known != nil {
+		if entries, err := decodeTranscript(data); err == nil {
+			t.noteOthersLocked(entries)
 		}
 	}
 	if len(t.others) == 0 {
@@ -73,6 +71,24 @@ func (t *Transcript) sharedPayload(path string, payload []byte) ([]byte, error) 
 	both := &Transcript{}
 	both.resetCacheLocked(t.withOthersLocked())
 	return both.payloadLocked()
+}
+
+// changedLocked is the conversation as it was last written, by any turn, when
+// that is not what this transcript read or wrote last; nil otherwise. What
+// could not be saved is newer than the file.
+func (t *Transcript) changedLocked(path string) []byte {
+	if kept, ok := t.unsaved.Get(path); ok {
+		if len(kept) > 0 && len(t.kept) > 0 && &kept[0] == &t.kept[0] {
+			return nil
+		}
+		return kept
+	}
+	info, err := os.Stat(path)
+	if err != nil || t.onDisk != nil && sameFile(info, t.onDisk) {
+		return nil
+	}
+	data, _ := os.ReadFile(path)
+	return data
 }
 
 // sameFile: every write renames a new file into place.

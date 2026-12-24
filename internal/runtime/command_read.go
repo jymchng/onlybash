@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,6 +19,10 @@ type simpleCommand struct {
 	text   string // from its first word on, without wrappers
 	words  []shellWord
 	redirs []redirection
+	nested bool // inside a substitution
+	// prefixed is set when an assignment or a wrapper stood before the
+	// program; loaded when that can change what runs (LD_PRELOAD=, xargs).
+	prefixed, loaded bool
 }
 
 type shellWord struct {
@@ -26,7 +31,8 @@ type shellWord struct {
 	quoted bool
 	// open is set when the shell puts something in the place of a part of
 	// the word: a variable, a substitution, a glob or braces.
-	open bool
+	open  bool
+	subst bool // the output of a command is part of it; text lacks it
 }
 
 type redirection struct {
@@ -40,6 +46,10 @@ const maxNesting = 50
 type commandReader struct {
 	s    string
 	cmds []simpleCommand
+	// odd is set where shells differ or this reader may be wrong. It does
+	// not matter to a refusal, but such a line is not approved for what is
+	// read here.
+	odd bool
 }
 
 // readCommands are the simple commands of a line.
@@ -47,6 +57,17 @@ func readCommands(line string) []simpleCommand {
 	r := &commandReader{s: line}
 	r.list(0, 0, 0)
 	return r.cmds
+}
+
+// oddVariable reports a ${…} that is more than a name: quotes in it nest in
+// ways this reader does not follow.
+func oddVariable(s string) bool {
+	rest, ok := strings.CutPrefix(s, "${")
+	if !ok {
+		return false
+	}
+	name, _, ok := strings.Cut(rest, "}")
+	return !ok || !isVarName(name)
 }
 
 // hereDoc is a here-document whose body starts at the next line.
@@ -82,8 +103,10 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 			cmd.words = append(cmd.words, w)
 		case "<<", "<<-":
 			if parens > 1 {
+				r.odd = true
 				break // ((x << 2))
 			}
+			r.odd = r.odd || w.open || parens > 0
 			docs = append(docs, hereDoc{end: w.text, tabs: op == "<<-", quoted: w.quoted})
 		case "<<<":
 		case "<&", ">&":
@@ -99,6 +122,7 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 		endWord()
 		redir = ""
 		if len(cmd.words)+len(cmd.redirs) > 0 {
+			cmd.nested = depth > 0
 			if unwrap(&cmd); len(cmd.words) > 0 {
 				cmd.text = strings.TrimSpace(r.s[cmd.words[0].start:at])
 			}
@@ -128,6 +152,7 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 			begin(i)
 			word.quoted = true
 			if c == '$' { // $'…' has escapes
+				r.odd = true
 				word.open = true
 				for i += 2; i < len(r.s) && r.s[i] != '\''; i++ {
 					if r.s[i] == '\\' {
@@ -149,11 +174,11 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 			i = r.double(i+1, '"', depth, word, &text)
 		case (c == '$' || c == '<' || c == '>') && next == '(' && depth < maxNesting:
 			begin(i)
-			word.open = true
+			word.open, word.subst = true, true
 			i = r.list(i+2, ')', depth+1)
 		case c == '`' && depth < maxNesting:
 			begin(i)
-			word.open = true
+			word.open, word.subst = true, true
 			i = r.list(i+1, '`', depth+1)
 		case c == '#' && word == nil:
 			for i < len(r.s) && r.s[i] != '\n' {
@@ -179,6 +204,8 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 				}
 			}
 		case strings.IndexByte(";&|()", c) >= 0:
+			// ls () (…) gives ls another meaning.
+			r.odd = r.odd || c == '(' && (word != nil || len(cmd.words) > 0)
 			endCommand(i)
 			if c == '(' {
 				parens++
@@ -191,6 +218,7 @@ func (r *commandReader) list(i int, closing byte, depth int) int {
 			if strings.IndexByte("$*?[{", c) >= 0 {
 				word.open = true
 			}
+			r.odd = r.odd || c < ' ' || c == '$' && oddVariable(r.s[i:])
 			text = append(text, c)
 			i++
 		}
@@ -220,14 +248,15 @@ func (r *commandReader) double(i int, closing byte, depth int, word *shellWord, 
 			}
 			i += 2
 		case c == '$' && next == '(' && depth < maxNesting:
-			word.open = true
+			word.open, word.subst = true, true
 			i = r.list(i+2, ')', depth+1)
 		case c == '`' && depth < maxNesting:
-			word.open = true
+			word.open, word.subst = true, true
 			i = r.list(i+1, '`', depth+1)
 		default:
 			if c == '$' {
 				word.open = true
+				r.odd = r.odd || oddVariable(r.s[i:])
 			}
 			*text = append(*text, c)
 			i++
@@ -255,8 +284,11 @@ func (r *commandReader) bodies(i int, docs []hereDoc, depth int) int {
 			}
 		}
 		if !d.quoted && depth < maxNesting {
+			// A line that ends in \ hides the delimiter after it.
+			r.odd = r.odd || strings.Contains(r.s[start:end], "\\\n")
 			sub := &commandReader{s: r.s[start:end]}
 			sub.double(0, 0, depth+1, &shellWord{}, new([]byte))
+			r.odd = r.odd || sub.odd
 			r.cmds = append(r.cmds, sub.cmds...)
 		}
 	}
@@ -276,7 +308,12 @@ func unwrap(c *simpleCommand) {
 	for len(c.words) > 0 {
 		w := c.words[0]
 		name, _, assign := strings.Cut(w.text, "=")
-		if slices.Contains(shellWords, w.text) || assign && isVarName(strings.TrimSuffix(name, "+")) {
+		assign = assign && isVarName(strings.TrimSuffix(name, "+"))
+		if slices.Contains(shellWords, w.text) || assign {
+			if assign {
+				c.prefixed = true
+				c.loaded = c.loaded || name != "NO_COLOR" && name != "LANG" && !strings.HasPrefix(name, "LC_")
+			}
 			c.words = c.words[1:]
 			continue
 		}
@@ -301,7 +338,8 @@ func unwrap(c *simpleCommand) {
 		if len(rest) == 0 {
 			return
 		}
-		c.words = rest
+		c.words, c.prefixed = rest, true
+		c.loaded = c.loaded || w.text == "xargs" // more words come from its input
 	}
 }
 
@@ -385,7 +423,6 @@ func filesOf(cmds []simpleCommand, root string) []fileUse {
 			continue
 		}
 		name := filepath.Base(c.words[0].text)
-		use := filePrograms[name]
 		if name == "cd" && len(c.words) == 2 && !c.words[1].open && len(dirs) < maxDirs {
 			to := c.words[1].text
 			if !c.words[1].quoted {
@@ -396,47 +433,90 @@ func filesOf(cmds []simpleCommand, root string) []fileUse {
 			}
 			dirs = append(dirs, to)
 		}
-		if name == "dd" {
-			for _, w := range c.words[1:] {
-				for prefix, read := range map[string]bool{"if=": true, "of=": false} {
-					if p, ok := strings.CutPrefix(w.text, prefix); ok {
-						w := w
-						w.text = p
-						add(w, read, !read)
-					}
+		programFiles(c, add)
+	}
+	return out
+}
+
+// programFiles are the files that a well-known program gets as arguments.
+func programFiles(c simpleCommand, add func(w shellWord, read, write bool)) {
+	name := filepath.Base(c.words[0].text)
+	use := filePrograms[name]
+	for _, w := range outputFiles(c) {
+		add(w, false, true)
+	}
+	if name == "dd" {
+		for _, w := range c.words[1:] {
+			for prefix, read := range map[string]bool{"if=": true, "of=": false} {
+				if p, ok := strings.CutPrefix(w.text, prefix); ok {
+					w := w
+					w.text = p
+					add(w, read, !read)
 				}
 			}
 		}
-		if use == 0 {
-			continue
+	}
+	if use == 0 {
+		return
+	}
+	files, opts := operands(c.words[1:], use == readsRest)
+	if (use == readsRest && !opts.pattern || use == writesAfter) && len(files) > 0 {
+		files = files[1:]
+	}
+	for i, w := range files {
+		last := i == len(files)-1 && i > 0
+		switch use {
+		case readsAll, readsRest:
+			add(w, true, name == "sed" && opts.inPlace)
+		case writesAll, writesAfter:
+			add(w, false, true)
+		case moves:
+			add(w, !last, true)
+		case copies:
+			// With -t the last operand is one more source.
+			add(w, !last || opts.target, last || opts.target)
 		}
-		files, opts := operands(c.words[1:], use == readsRest)
-		if (use == readsRest && !opts.pattern || use == writesAfter) && len(files) > 0 {
-			files = files[1:]
-		}
-		for i, w := range files {
-			last := i == len(files)-1 && i > 0
-			switch use {
-			case readsAll, readsRest:
-				add(w, true, name == "sed" && opts.inPlace)
-			case writesAll, writesAfter:
-				add(w, false, true)
-			case moves:
-				add(w, !last, true)
-			case copies:
-				// With -t the last operand is one more source.
-				add(w, !last || opts.target, last || opts.target)
-			}
-			if last && (use == copies || use == moves) {
-				// The last operand may be a folder to put the others in.
-				for _, src := range files[:i] {
-					if !src.open {
-						in := w
-						in.text = filepath.Join(w.text, filepath.Base(src.text))
-						add(in, false, true)
-					}
+		if last && (use == copies || use == moves) {
+			// The last operand may be a folder to put the others in.
+			for _, src := range files[:i] {
+				if !src.open {
+					in := w
+					in.text = path.Join(w.text, filepath.Base(src.text)) // as the shell writes it
+					add(in, false, true)
 				}
 			}
+		}
+	}
+}
+
+// outputFiles are the files that programs which otherwise only read write
+// when an option or a second operand says so.
+func outputFiles(c simpleCommand) (out []shellWord) {
+	if len(c.words) == 0 {
+		return nil
+	}
+	name, args := filepath.Base(c.words[0].text), c.words[1:]
+	switch name {
+	case "sort", "tree", "git":
+		for i, w := range args {
+			rest, long := strings.CutPrefix(w.text, "--output")
+			if !long && name != "git" {
+				rest, long = strings.CutPrefix(w.text, "-o")
+			}
+			if !long || strings.HasPrefix(rest, "-") {
+				continue // --output-indicator-new
+			}
+			if w.text = strings.TrimPrefix(rest, "="); w.text != "" {
+				out = append(out, w)
+			} else if i+1 < len(args) {
+				out = append(out, args[i+1])
+			}
+		}
+	case "uniq", "xxd":
+		files, _ := operands(args, false)
+		files = slices.DeleteFunc(files, func(w shellWord) bool { return strings.Trim(w.text, "0123456789") == "" && !w.open })
+		if len(files) > 1 {
+			out = files[1:]
 		}
 	}
 	return out

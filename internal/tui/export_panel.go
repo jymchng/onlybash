@@ -60,7 +60,7 @@ func (m *model) exportCommand(args string) tea.Cmd {
 	}
 	path, err := exportPath(name)
 	if err != nil {
-		m.sessionReply(command, "Export failed: "+err.Error(), true)
+		m.sessionReply(command, "Export failed: "+m.errText(err, "/export <file>"), true)
 		return nil
 	}
 	return m.exportTo(command, path, all, false)
@@ -106,6 +106,7 @@ func (m *model) unfinished() string {
 func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 	c, o, note := m.opts.Client, m.exportOptions(all), m.unfinished()
 	o.Markdown = export.IsMarkdown(path)
+	say := m.errTextLater()
 	return func() tea.Msg {
 		size, err := export.Save(path, replace, func(w io.Writer) error {
 			return export.Conversation(context.Background(), c, w, o)
@@ -114,7 +115,7 @@ func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 		case errors.Is(err, export.ErrExists):
 			return exportDoneMsg{command, path + " is already there and was not changed. Type /export to choose another name or replace it.", true}
 		case err != nil:
-			return exportDoneMsg{command, "Export failed: " + err.Error(), true}
+			return exportDoneMsg{command, "Export failed: " + say(err, "/export <file>"), true}
 		}
 		return exportDoneMsg{command, fmt.Sprintf("Conversation exported to %s (%s).%s", path, export.Size(size), note), false}
 	}
@@ -134,10 +135,11 @@ func (b *limitedText) Write(p []byte) (int, error) {
 
 func (m *model) exportToClipboard(command string, all bool) tea.Cmd {
 	c, o, note := m.opts.Client, m.exportOptions(all), m.unfinished()
+	say := m.errTextLater()
 	return func() tea.Msg {
 		var b limitedText
 		if err := export.Conversation(context.Background(), c, &b, o); err != nil {
-			return exportDoneMsg{command, "Export failed: " + err.Error(), true}
+			return exportDoneMsg{command, "Export failed: " + say(err, "/export <file>"), true}
 		}
 		if via := copyToClipboard(b.String()); via != "" {
 			return exportDoneMsg{command, fmt.Sprintf("Conversation copied to the clipboard%s, %s.%s", via, export.Size(int64(b.Len())), note), false}
@@ -239,7 +241,7 @@ func cleanLine(s string) string {
 	}, stripANSI(s))
 }
 
-func (m model) exportTab(width int) []string {
+func (m *model) exportTab(width int) []string {
 	v, st := m.info.export, m.styles
 	wrap := func(s string) []string { return wrapText(s, max(20, width-4)) }
 	switch {

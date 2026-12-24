@@ -33,6 +33,7 @@ type pluginSheet struct {
 	cursor  int
 	note    string // the last outcome
 	failed  bool
+	partial bool // a file of the list could not be read: ctrl+r reads again
 	unread  bool // the list could not be read, so it is not known to be empty
 
 	// busy says what is being fetched; cancel stops it.
@@ -182,12 +183,12 @@ func (m *model) applyPluginDone(msg pluginDoneMsg) tea.Cmd {
 		if msg.listErr == nil || len(msg.list) > 0 {
 			s.list, s.markets = msg.list, msg.markets
 		}
-		s.note, s.failed = msg.note, msg.err != nil
+		s.note, s.failed, s.partial = msg.note, msg.err != nil, msg.listErr != nil
 		if msg.err != nil {
-			s.note = msg.err.Error()
+			s.note = m.errText(msg.err, "")
 		}
 		if msg.listErr != nil {
-			s.note = strings.TrimSpace(s.note + "\nCould not read every plugin setting: " + msg.listErr.Error() + ". Correct that file, then /plugin.")
+			s.note = strings.TrimSpace(s.note + "\nCould not read every plugin setting. " + m.errText(msg.listErr, ""))
 			s.failed = true
 		}
 		s.cursor = min(s.cursor, max(0, len(s.list)-1))
@@ -263,7 +264,7 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) pluginRows() int { return max(5, m.height-10) }
+func (m *model) pluginRows() int { return max(5, m.height-10) }
 
 func (s *pluginSheet) review(width int) []string {
 	var out []string
@@ -294,7 +295,7 @@ func hardWrap(s string, width int) []string {
 	return append(out, line)
 }
 
-func (m model) renderPluginSheet(width int) string {
+func (m *model) renderPluginSheet(width int) string {
 	s, st := m.pluginPanel, m.styles
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
@@ -358,6 +359,9 @@ func (m model) renderPluginSheet(width int) string {
 			b.WriteString("\n  " + st.dim.Render("This project suggests "+plural(n, "marketplace", "marketplaces")+": onlybash plugin list") + "\n")
 		}
 		hint = "↑/↓ to navigate · space to switch on or off · u to update · esc to close"
+	}
+	if s.partial && s.busy == "" && s.staged == nil {
+		hint = "↑/↓ to navigate · " + retryHint
 	}
 	if s.note != "" && s.busy == "" && s.staged == nil {
 		text := st.dim.Render

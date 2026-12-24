@@ -304,7 +304,7 @@ func TestOpenAIAndCodexReminder(t *testing.T) {
 	}
 	in := codexInput(msgs)
 	last := in[len(in)-1]
-	if got := last.Content[0].Text; got != "and now?\n\n<system-reminder>x</system-reminder>" {
+	if got := last.Content.([]codexContent)[0].Text; got != "and now?\n\n<system-reminder>x</system-reminder>" {
 		t.Fatalf("codex: %q", got)
 	}
 	if withReminder("", "r") != "r" || withReminder("c", "") != "c" {

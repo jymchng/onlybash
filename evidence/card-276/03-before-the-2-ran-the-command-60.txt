@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-276/w/proj
+
+❯ after 3s run: touch made.txt
+
+● Bash(touch made.txt)
+  ⎿  (No output)
+Thought for 5s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated
+
+✻ Brewed for 5s · 240 tokens
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ I think that in the test folder there files missing
+────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+

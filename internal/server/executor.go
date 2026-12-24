@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/model"
@@ -56,6 +57,9 @@ type Executor struct {
 	checked map[string]bool
 	// toldSwitches is what reportSwitches last said, by session.
 	toldSwitches map[string]string
+	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
+	// end, and ended the last task they ran after, both by session.
+	endDue, ended map[string]string
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -68,6 +72,8 @@ func (s *Server) NewExecutor() *Executor {
 		engineOpts: runtime.Options{},
 
 		toldSwitches: map[string]string{},
+		endDue:       map[string]string{},
+		ended:        map[string]string{},
 	}
 	e.events = newEventWriter(func() store.Store { return s.Store }, eventWriterOptions{})
 	return e
@@ -332,6 +338,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		defer release()
 	}
 	e.inheritSettingsDir(ctx, task)
+	if depth == 0 { // after the workflow has started its next phase
+		defer func() { e.turnOver(ctx, task.SessionID) }()
+	}
 	if depth == 0 && s.workflows != nil {
 		// A workflow phase (or a person's prompt that carried its tools)
 		// ends here, whatever the outcome (PRD-018).
@@ -362,10 +371,16 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		if task.Metadata[SessionStartKey] != "" {
+			e.sessionContinues(session.ID)
+		}
 	}
 	if depth == 0 && task.Metadata["no_session_persistence"] == "true" && e.onlyTask(ctx, session.ID, task.ID) {
 		// Claude Code's --no-session-persistence: nothing is kept to resume.
-		defer e.forgetSession(ctx, session)
+		defer func() {
+			_, _ = e.endSession(context.WithoutCancel(ctx), session.ID, "other") // it cannot come later
+			e.forgetSession(ctx, session)
+		}()
 	}
 	takenUp := task.State == core.TaskRunning
 	if takenUp {
@@ -496,6 +511,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Workspace:      workdir,
 		StateDir:       ws,
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
+		Unsaved:        s.transcripts,
 		// Read per run so /autocompact applies from the next turn.
 		AutoCompactTokens: config.AutoCompactThreshold(),
 		CompactWarm:       config.CompactWarm(),
@@ -514,6 +530,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		ControlSocket:     s.ctl.ensure(session.ID),
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
+		RuleStore:         e.ruleStore(task),
 		SettingsProblem:   settingsWatch(task),
 		ExternalTools:     runTools,
 		Checkpoints:       &checkpointAdapter{st: s.Store},
@@ -523,8 +540,14 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Network:           network,
 		Sandbox:           SandboxInfo(executor),
 		ExtraDirs:         extraDirs,
+		NamedFiles:        s.ext.namedFiles(task),
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
+	images, lost := s.ext.pastedImages(task, ws)
+	cfg.Images = images
+	for range lost {
+		cfg.Prompt += "\n" + runtime.ImageGoneText
+	}
 	if depth == 0 && s.workflows != nil {
 		cfg.TurnTools = s.workflows.TurnTools(task)
 	}
@@ -545,10 +568,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.TaskAgents = agentdefs.List(e.agentDefs(task).Definitions)
 	applyPermissionSettings(&cfg, perms)
+	if cfg.RuleStore != nil && cfg.Rules == nil {
+		cfg.Rules = &runtime.PermissionRules{}
+	}
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
+	}
+	if cfg.Hooks != nil && depth == 0 && !takenUp {
+		cfg.SessionStart = e.sessionStart(ctx, task, session)
+		cfg.SetTitle = func(title string) { e.setTitle(ctx, task, session, title) }
 	}
 
 	// Each run gets its own engine so a delegated child can execute while the
@@ -583,10 +613,16 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// The turn takes messages from here on: a snapshot can take seconds, and
 	// a message refused meanwhile would start a second turn.
 	s.shells.OpenInbox(session.ID, task.ID)
+	if depth == 0 {
+		as := *task // told from the goroutine that saves
+		defer s.disk.watch(session.ID, func(reason, remedy string) {
+			e.recordEvent(ctx, &as, session, core.Event{Type: "storage.failed", Data: map[string]any{"reason": reason, "remedy": remedy}})
+		})()
+	}
 	snap := e.beginSnapshot(ctx, task, session, depth)
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
-	s.snapshots.End(ctx, snap)
+	e.endSnapshot(ctx, task, session, snap)
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -600,7 +636,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.flushEvents(task.ID)
 		_ = e.transition(context.WithoutCancel(ctx), task, core.TaskCancelled)
 		e.recordEvent(ctx, task, session, core.Event{
-			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": time.Since(started).Milliseconds()},
+			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": max(0, time.Since(started).Milliseconds())},
 		})
 		e.notifySpawner(ctx, task, session, "cancelled", "")
 		e.replyFabric(ctx, task, session, "cancelled", "cancelled")
@@ -980,7 +1016,7 @@ func (e *Executor) workspace(sess *core.Session) (string, error) {
 	dir := filepath.Join(root, "sessions", sess.ID)
 	for _, sub := range []string{"workspace", "memory", "artifact"} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			return "", err
+			return "", fmt.Errorf("the conversation has no folder: %w", disk.Explain(err))
 		}
 	}
 	return dir, nil
@@ -1111,16 +1147,22 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	}
 	// Compare with the event log while the transcript still has its calls.
 	e.noteInterrupted(ctx, session, "")
-	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-	if err := tr.Load(); err != nil {
+	tr, err := s.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+	if err != nil {
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
+	run, req, err := e.sessionHooks(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	if err != nil {
+		return nil, err
+	}
+	var said []string
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
 		Instructions:      instructions,
 		KeepTokens:        config.CompactKeepTokens(),
 		AutoCompactTokens: config.AutoCompactThreshold(),
+		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
 		var failed *runtime.CompactError
@@ -1129,7 +1171,7 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		}
 		return nil, err
 	}
-	res.CostUSD = cost()
+	res.CostUSD, res.HookMessages = cost(), said
 	return res, nil
 }
 
@@ -1157,8 +1199,8 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 	if err != nil {
 		return nil, err
 	}
-	tr := runtime.NewTranscript(filepath.Join(ws, "memory", "transcript.json"))
-	if err := tr.Load(); err != nil {
+	tr, err := s.transcripts.Open(filepath.Join(ws, "memory", "transcript.json"))
+	if err != nil {
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)

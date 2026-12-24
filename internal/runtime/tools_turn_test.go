@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -260,9 +261,20 @@ func TestTurnToolCommandRunsForReal(t *testing.T) {
 		if r := runCheck(t, context.Background(), local(), "sleep 60", 200*time.Millisecond); !strings.Contains(r.NotRun, "timed out") {
 			t.Fatalf("%+v", r)
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		// Stopped once the command runs, however long that takes to come.
+		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		if r := runCheck(t, ctx, local(), "sleep 60", 50*time.Second); !strings.Contains(r.NotRun, "stopped") {
+		run := local()
+		started := filepath.Join(run.workdir, "started")
+		go func() {
+			for ctx.Err() == nil {
+				if _, err := os.Stat(started); err == nil {
+					cancel()
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		}()
+		if r := runCheck(t, ctx, run, "echo x > '"+filepath.ToSlash(started)+"'; sleep 60", 50*time.Second); !strings.Contains(r.NotRun, "stopped") {
 			t.Fatalf("%+v", r)
 		}
 	})

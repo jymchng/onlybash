@@ -60,10 +60,12 @@ func (a *answerLayout) add(line string) {
 	a.lines = append(a.lines, line)
 }
 
-// wrapLine returns the first line wrap makes of s and where the next one
-// starts. full is false when s ends before the line does.
+// wrapLine returns the first line of s at width and where the next one
+// starts, breaking as layoutText does. full is false when s ends before the
+// line does.
 func wrapLine(s string, width int) (line string, next int, full bool) {
 	var b strings.Builder
+	cells := 0
 	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])
 		if r == '\n' {
@@ -77,13 +79,21 @@ func wrapLine(s string, width int) (line string, next int, full bool) {
 		if n := strings.IndexFunc(s[i:], unicode.IsSpace); n >= 0 {
 			end = i + n
 		}
-		if b.Len() > 0 {
-			if b.Len()+1+end-i > width {
+		w := cellsOf(s[i:end])
+		if cells > 0 {
+			if cells+1+w > width {
 				return b.String(), i, true
 			}
 			b.WriteByte(' ')
+			cells++
+		} else if w > width {
+			// A word longer than the line fills it.
+			if n := cutWord(s[i:end], width); i+n < end {
+				return s[i : i+n], i + n, true
+			}
 		}
 		b.WriteString(s[i:end])
+		cells += w
 		i = end
 	}
 	return b.String(), len(s), false

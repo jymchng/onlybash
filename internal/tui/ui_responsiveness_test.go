@@ -201,7 +201,7 @@ func TestAgentViewSpacedOnce(t *testing.T) {
 	viewer.viewKey = "t1"
 	viewer.view = &agentView{loading: true}
 	viewer.viewNotes = []string{"● a note\n"}
-	viewer = update(t, viewer, agentViewMsg{key: "t1", tasks: turns, width: viewer.width})
+	viewer = update(t, viewer, agentViewMsg{key: "t1", tasks: turns})
 	if viewer.view.replay == nil {
 		t.Fatal("no replay")
 	}

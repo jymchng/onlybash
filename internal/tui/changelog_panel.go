@@ -12,7 +12,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	onlybash "github.com/jymchng/onlybash"
 	"github.com/jymchng/onlybash/internal/changelog"
 	updater "github.com/jymchng/onlybash/internal/update"
 )
@@ -25,7 +24,7 @@ type changelogView struct {
 }
 
 func (m *model) openChangelog() {
-	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{all: changelog.Parse(onlybash.Changelog)}}
+	m.info = &infoSheet{tabs: []string{"Changelog"}, log: &changelogView{all: changelog.Releases()}}
 	m.menuOpen, m.mentionOpen = false, false
 }
 
@@ -106,7 +105,7 @@ func (m *model) handleChangelogKey(msg tea.KeyMsg) {
 }
 
 // changelogTab is the open page, or the list with the cursor kept in view.
-func (m model) changelogTab(width int) []string {
+func (m *model) changelogTab(width int) []string {
 	v, st := m.info.log, m.styles
 	if v.page != nil {
 		title := v.page.Version
@@ -135,26 +134,43 @@ func (m model) changelogTab(width int) []string {
 		return append(out, st.dim.Render(fmt.Sprintf("No release mentions %q.", v.query)))
 	}
 	// The sheet shows max(5, height-10) lines: search, blank, "updated from"
-	// and "more" are four of them.
-	fit := max(1, m.height-14)
-	first := max(0, min(v.sel, len(rows)-1)-fit+1)
+	// and "more" are four of them. A long row takes several.
+	room := max(1, m.height-14)
+	line := func(i int) string {
+		l := fmt.Sprintf("%-9s", rows[i].Version)
+		if i == v.sel {
+			l = st.accent.Render("❯ " + l)
+		} else {
+			l = "  " + l
+		}
+		l += " " + st.dim.Render(changelog.Summary(rows[i]))
+		if room == 1 {
+			l = clipMark + l // no place for a second line
+		}
+		return l
+	}
+	height := func(i int) int { return 1 + rowsOf(line(i), max(10, width-4)) }
+	// The cursor's row is the last one of a list that is scrolled down.
+	sel := max(0, min(v.sel, len(rows)-1))
+	first, end, used := 0, 0, 0
+	for ; end < len(rows) && (end <= sel || used+height(end) <= room); end++ {
+		used += height(end)
+		for used > room && first < min(end, sel) {
+			used -= height(first)
+			first++
+		}
+	}
 	marked := v.query != "" || m.opts.UpdatedFrom == ""
-	for i := first; i < min(len(rows), first+fit); i++ {
+	for i := first; i < end; i++ {
 		if !marked && !updater.Newer(rows[i].Version, m.opts.UpdatedFrom) {
 			marked = true
 			if i > 0 {
 				out = append(out, st.dim.Render("  ── You updated from "+m.opts.UpdatedFrom+" ──"))
 			}
 		}
-		line := fmt.Sprintf("%-9s", rows[i].Version)
-		if i == v.sel {
-			line = st.accent.Render("❯ " + line)
-		} else {
-			line = "  " + line
-		}
-		out = append(out, line+" "+st.dim.Render(changelog.Summary(rows[i])))
+		out = append(out, line(i))
 	}
-	if n := len(rows) - first - fit; n > 0 {
+	if n := len(rows) - end; n > 0 {
 		out = append(out, st.dim.Render(fmt.Sprintf("  ↓ %d more", n)))
 	}
 	return out
@@ -172,7 +188,7 @@ func (v *changelogView) hint() string {
 
 // updateNotice is what the first start after an update says.
 func updateNotice(st *styles, from, version string) string {
-	rels := changelog.Between(changelog.Parse(onlybash.Changelog), from, version)
+	rels := changelog.Between(changelog.Releases(), from, version)
 	what := changelog.Summary(rels...)
 	if what == "" {
 		return ""

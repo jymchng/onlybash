@@ -328,6 +328,55 @@ func TestReasoningEfforts(t *testing.T) {
 	}
 }
 
+// Card #280: a level the model does not take falls to the nearest below, and
+// a Claude that takes none gets none.
+func TestTakenEffort(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		wire           Wire
+		efforts        []string
+		id, want, sent string
+	}{
+		{WireAnthropic, nil, "claude-opus-5-5", "max", "max"},
+		{WireAnthropic, nil, "claude-sonnet-5", "xhigh", "xhigh"},
+		{WireAnthropic, nil, "claude-opus-4-7", "xhigh", "xhigh"},
+		{WireAnthropic, nil, "claude-opus-4-6", "xhigh", "high"},
+		{WireAnthropic, nil, "us.anthropic.claude-sonnet-4-6-v1:0", "max", "max"},
+		{WireAnthropic, nil, "claude-opus-4-5-20251101", "max", "high"},
+		{WireAnthropic, nil, "claude-sonnet-4-5", "high", ""},
+		{WireAnthropic, nil, "claude-opus-4-20250514", "high", ""},
+		{WireAnthropic, nil, "claude-3-5-haiku-20241022", "low", ""},
+		{WireAnthropic, nil, "claude-haiku-4-5", "low", ""},
+		{WireAnthropic, nil, "another-model", "max", "max"},
+		{WireOpenAI, []string{"xhigh"}, "gpt", "max", "xhigh"},
+		{WireOpenAI, nil, "gpt", "max", "high"},
+		{WireCodex, nil, "gpt", "xhigh", "high"},
+		{WireOpenAI, nil, "gpt", "bogus", ""},
+	} {
+		if got := TakenEffort(c.wire, c.efforts, c.id, c.want); got != c.sent {
+			t.Errorf("%s %s: %s -> %q, want %q", c.wire, c.id, c.want, got, c.sent)
+		}
+	}
+	for in, want := range map[string]string{
+		"claude-opus-5-5": "claude-opus-5-5", "claude-opus-4-6-20260101[1m]": "claude-opus-4-6",
+		"anthropic/claude-opus-4.6": "claude-opus-4-6", "claude-opus-4-20250514": "claude-opus-4",
+		"gpt-5.6-luna": "gpt-5.6-luna", "qwen3:8b": "qwen3:8b", "": "",
+	} {
+		if got := CanonicalName(in); got != want {
+			t.Errorf("CanonicalName(%q) = %q, want %q", in, got, want)
+		}
+	}
+	a := &Anthropic{cfg: ProviderConfig{Model: "claude-opus-4-6"}}
+	raw, _ := json.Marshal(a.buildRequest(Request{Effort: "xhigh"}))
+	if !strings.Contains(string(raw), `"output_config":{"effort":"high"}`) {
+		t.Errorf("request: %s", raw)
+	}
+	raw, _ = json.Marshal(a.buildRequest(Request{Model: "claude-haiku-4-5", Effort: "low"}))
+	if strings.Contains(string(raw), "output_config") {
+		t.Errorf("a model without effort levels got one: %s", raw)
+	}
+}
+
 func newAnthropicTest(t *testing.T, url string, replay ReplayStyle) *Anthropic {
 	t.Helper()
 	p, err := NewAnthropic(ProviderConfig{Name: "claude-gw", BaseURL: url, Model: "m1", APIKey: "k", Reasoning: ReasoningConfig{Replay: replay}})

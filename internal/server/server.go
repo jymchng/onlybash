@@ -57,6 +57,10 @@ type Server struct {
 	turns      *turnGates        // per-session turn gate and wakes (PRD-065)
 	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
+	// transcripts keeps the conversations that cannot be saved, and disk
+	// knows about it.
+	transcripts *runtime.Unsaved
+	disk        diskHealth
 	// sandboxProber remembers which sandbox policies work here (PRD-060).
 	sandboxProber *sandbox.Prober
 }
@@ -112,8 +116,16 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	} else {
 		s.Logger = slog.Default()
 	}
+	s.disk.log = s.Logger
+	s.transcripts = &runtime.Unsaved{Report: s.disk.failed}
+	s.closers = append(s.closers, func() error { // after everything that saves
+		if err := s.transcripts.Retry(); err != nil {
+			return fmt.Errorf("%d conversations could not be saved: %w", s.transcripts.Len(), err)
+		}
+		return nil
+	})
 
-	st := opts.Store
+	st, autosaved := opts.Store, false
 	if st == nil {
 		var err error
 		if cfg.DBURL != "" {
@@ -135,7 +147,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 				s.Logger.Warn("session state", "err", err)
 			}
 			mem.FinishInterrupted(opts.Interrupted, opts.InterruptedLog)
-			mem.StartAutosave(ctx, 5*time.Second, func(err error) { s.Logger.Warn("save session state", "err", err) })
+			mem.StartAutosave(ctx, saveEvery, s.saveRound)
+			autosaved = true
 			st = mem
 			s.closers = append(s.closers, st.Close)
 		} else {
@@ -144,6 +157,9 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		}
 	}
 	s.Store = st
+	if !autosaved {
+		go s.saveTranscripts(ctx)
+	}
 
 	fab := opts.Fabric
 	if fab == nil {
@@ -186,6 +202,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		Fabric:   s.Fabric,
 		Version:  opts.Version,
 		Provider: cfg.Provider,
+		Unsaved:  s.transcripts,
 		Crashes:  opts.Crashes,
 	})
 	s.crashes = opts.Crashes
@@ -210,6 +227,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		return nil, err
 	}
 	s.snapshots = snaps
+	s.closers = append(s.closers, func() error { snaps.Close(); return nil })
 	exec := s.NewExecutor()
 	s.executor = exec
 	// Wire the executor's change notifications into the API hub so
@@ -220,9 +238,11 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.TaskActive = exec.active
 	apiSrv.ActiveTasks = exec.Active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
+	apiSrv.SetSessionHooks(exec.SessionHook)
 	apiSrv.SetGoalChecker(exec.CheckGoal)
 	apiSrv.SetRewinder(&rewinder{srv: s})
 	s.providers = newProviderSet(s)
+	config.SweepPastedImages()
 	apiSrv.SetProviderSettings(s.settings)
 	apiSrv.SetModelCatalog(s.providers.Catalog)
 	apiSrv.SetDefaultModel(s.providers.defaultModel)
@@ -306,6 +326,9 @@ func (s *Server) Activity() (tasks, backgroundShells int) {
 	if s.shells != nil {
 		backgroundShells = s.shells.RunningBackground()
 	}
+	if s.unsaved() {
+		tasks++ // the next daemon would not know of it
+	}
 	return tasks, backgroundShells
 }
 
@@ -326,6 +349,9 @@ func (s *Server) IdleFor() time.Duration {
 	}
 	if s.HasSchedules() {
 		return 0 // a timer in a daemon that exits never fires
+	}
+	if s.unsaved() {
+		return 0
 	}
 	return time.Since(time.Unix(0, s.lastSeen.Load()))
 }

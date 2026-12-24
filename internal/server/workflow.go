@@ -95,6 +95,11 @@ func (h workflowHost) SubmitTask(ctx context.Context, sessionID, taskID string, 
 	if runErr == nil && run.Settings[NoSpendingKey] == "true" {
 		md[NoSpendingKey] = "true" // also when the run works on a copied conversation
 	}
+	if runErr == nil && (last == nil || last.Metadata[core.MetaWorkflowRunID] != run.ID) {
+		if v := run.Settings[SessionStartKey]; v != "" { // its first phase
+			md[SessionStartKey] = v
+		}
+	}
 	for k, v := range meta {
 		md[k] = v
 	}

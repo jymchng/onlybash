@@ -32,7 +32,6 @@ const (
 // its tasks has been applied.
 type agentReplay struct {
 	m     model
-	width int
 	seq   map[string]int64 // task id → last applied event seq
 	begun map[string]bool
 	ended map[string]bool
@@ -85,7 +84,7 @@ func (r *agentReplay) unsettled() bool {
 	return false
 }
 
-// newAgentReplay starts an empty replay drawn like main at its width.
+// newAgentReplay starts an empty replay drawn like main.
 func newAgentReplay(main model) *agentReplay {
 	o := main.opts
 	o.Client = nil // the replay only draws; it never talks to the daemon
@@ -93,7 +92,7 @@ func newAgentReplay(main model) *agentReplay {
 	rm.width, rm.height = main.width, main.height
 	rm.styles, rm.plain = main.styles, main.plain
 	rm.history = nil // no header: the view starts at the session's first prompt
-	return &agentReplay{m: rm, width: main.width, seq: map[string]int64{}, begun: map[string]bool{}, ended: map[string]bool{}}
+	return &agentReplay{m: rm, seq: map[string]int64{}, begun: map[string]bool{}, ended: map[string]bool{}}
 }
 
 // loadReplayTasks lists the session's tasks in order with the events each
@@ -217,15 +216,16 @@ func (r *agentReplay) event(t replayTask, ev *core.Event) {
 }
 
 // view returns the replay model ready to draw with main's animation state.
-func (r *agentReplay) view(main model) model {
+func (r *agentReplay) view(main *model) model {
 	rm := r.m
+	rm.width, rm.height = main.width, main.height
 	rm.animFrame, rm.tip, rm.tipStart = main.animFrame, main.tip, main.tipStart
 	return rm
 }
 
 // agentLiveStatus is the viewed agent's spinner and tip, drawn by liveView
 // above the composer where the main conversation draws its own.
-func (m model) agentLiveStatus() string {
+func (m *model) agentLiveStatus() string {
 	if m.viewKey == "" || m.view == nil || m.view.replay == nil {
 		return ""
 	}

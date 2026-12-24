@@ -15,10 +15,12 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/term"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -79,7 +81,10 @@ type notifyEndMsg struct {
 	stream *client.NotificationStream
 }
 
-// model is the Bubble Tea model for the chat client.
+// model is the Bubble Tea model for the chat client. It has over 8 KB, so its
+// methods take a pointer: a copy at each call made the program 400 KB larger
+// (PRD-036). Those with a value receiver change their copy and return it. A
+// command runs outside the update loop: give it values, not the pointer.
 type model struct {
 	// sockets caches each session's control-socket address for /status.
 	sockets map[string]string
@@ -104,6 +109,8 @@ type model struct {
 	// find is the transcript search (ctrl+f), kept behind a pointer like
 	// the other rarely-used structures.
 	find *searchState
+	// waiting is the command whose answer is awaited (waiting.go).
+	waiting *waitState
 	// answeredApprovals are prompts already answered here (see
 	// openAgentQuestion).
 	answeredApprovals map[string]bool
@@ -122,7 +129,16 @@ type model struct {
 	cost       float64
 	turn       int
 	interrupts int
-	exitArmed  time.Time // first ctrl+c on an idle prompt; see exitWindow
+	// startSource is said with the next prompt, for the SessionStart hooks;
+	// used: this terminal sent a prompt in the conversation, so leaving it
+	// ends it; ending is closed when the SessionEnd hooks of the one before
+	// are through; hooksOf is the event whose hooks the turn waits for.
+	startSource string
+	startedAs   string // the last one sent, to say again when Esc stops its hooks
+	used        bool
+	ending      chan struct{}
+	hooksOf     string
+	exitArmed   time.Time // first ctrl+c on an idle prompt; see exitWindow
 	// detachArmed: the armed ctrl+c detaches an attached session's
 	// running turn instead of exiting an idle prompt.
 	detachArmed bool
@@ -285,28 +301,40 @@ type model struct {
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int
-	pasteHead     []string           // prompt rows above the row being edited
-	pasteTail     []string           // prompt rows below the row being edited
-	pastes        map[int]string     // "[Pasted text #N]" tokens: N → the pasted text
-	pasteSeq      int                // last N given to a paste token this session
-	sessionID     string             // conversation session, reused across turns
-	pendingTitle  string             // /rename before the session existed
-	answers       []string           // each turn's final answer, for /copy
-	ctxUsed       int                // context tokens of the last model call, for /context
-	ctxLimit      int                // the autocompact threshold it is measured against
-	ctxParts      map[string]int     // estimated tokens by category, for /context
-	imports       []importRow        // what the last run's instruction files imported, for /context
-	statusText    string             // the statusLine command's last output
-	outChars      int                // model output this turn, for the working line's ↓ tokens
-	keymap        map[string]string  // keybindings.json: key → key it stands for, or "none"
-	backgrounded  *BackgroundedError // set by /background; Run returns it
-	skillList     []skills.Skill     // this project's skills (extensions.go)
-	skillCmds     []slashCommand     // their slash-menu rows
-	mcpStatus     []mcp.Status       // MCP servers, as last fetched
-	shellMode     bool               // "!" typed on an empty prompt; see shell.go
-	shellRunning  bool               // a shell-mode command is running
-	shellCancel   context.CancelFunc // stops it
-	ctxPercent    int                // context used, as a share of the auto-compact threshold
+	pasteHead     []string       // prompt rows above the row being edited
+	pasteTail     []string       // prompt rows below the row being edited
+	pastes        map[int]string // "[Pasted text #N]" tokens: N → the pasted text
+	pasteSeq      int            // last N given to a paste token this session
+	sessionID     string         // conversation session, reused across turns
+	pendingTitle  string         // /rename before the session existed
+	titleAuto     bool           // the title is not one the person gave
+	// /clear (clear_cmd.go): conv counts the conversations of this terminal,
+	// so late answers for one it left are dropped; convSince is when this one
+	// was opened; previous is the one /clear left; modelFrom is the one whose
+	// /model choice the next one takes over; parked is what is shown of the
+	// agents of conversations left.
+	conv         int
+	convSince    time.Time
+	previous     string
+	modelFrom    string
+	parked       map[string]parkedAgents
+	answers      []string           // each turn's final answer, for /copy
+	ctxUsed      int                // context tokens of the last model call, for /context
+	ctxLimit     int                // the autocompact threshold it is measured against
+	ctxParts     map[string]int     // estimated tokens by category, for /context
+	imports      []importRow        // what the last run's instruction files imported, for /context
+	statusText   string             // the statusLine command's last output
+	notify       *notifier          // terminal notifications (PRD-072)
+	outChars     int                // model output this turn, for the working line's ↓ tokens
+	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
+	backgrounded *BackgroundedError // set by /background; Run returns it
+	skillList    []skills.Skill     // this project's skills (extensions.go)
+	skillCmds    []slashCommand     // their slash-menu rows
+	mcpStatus    []mcp.Status       // MCP servers, as last fetched
+	shellMode    bool               // "!" typed on an empty prompt; see shell.go
+	shellRunning bool               // a shell-mode command is running
+	shellCancel  context.CancelFunc // stops it
+	ctxPercent   int                // context used, as a share of the auto-compact threshold
 	// promptIn, promptCacheRead and promptCacheWrite sum the prompt tokens
 	// of this session's requests by how the provider billed them (PRD-044).
 	promptIn, promptCacheRead, promptCacheWrite int64
@@ -328,6 +356,8 @@ type model struct {
 	confirmSchedule *core.ScheduleRequest
 	// histSearch is the open ctrl+r search (PRD-051).
 	histSearch *historySearch
+	// vim is vim mode, nil while it is off (vim_prompt.go).
+	vim *vimPrompt
 	// mentionCache holds the last @ filter's file rows (PRD-050).
 	mentionCache *mentionFileCache
 
@@ -338,6 +368,8 @@ type model struct {
 	animScheduled bool
 	tip           string
 	tipStart      time.Time
+
+	*provenance // what in the prompt was not typed
 }
 
 // newModel builds the initial model.
@@ -354,12 +386,17 @@ func newModel(o Options) model {
 		o.headerDir, _ = os.Getwd()
 	}
 	m := model{
+		provenance:   &provenance{},
 		mentionCache: &mentionFileCache{n: -1},
+		notify:       &notifier{},
 		metrics:      &viewMetrics{},
 		rc:           &renderCache{},
 		launched:     time.Now(),
+		convSince:    time.Now(),
+		titleAuto:    o.TitleAuto,
 		opts:         o,
 		sessionID:    o.SessionID,
+		startSource:  o.SessionStart,
 		styles:       newStyles(plain),
 		plain:        plain,
 		input:        ti,
@@ -371,6 +408,18 @@ func newModel(o Options) model {
 		errTexts:      map[int]string{},
 		expandedErrs:  map[int]bool{},
 		provider:      o.Provider,
+	}
+	if isTTY(o.Out) {
+		n := newNotifier(o.NotifChannel, os.Getenv)
+		m.notify = &n
+	}
+	// A resumed conversation is drawn below, before the first window size
+	// message: at the default width its lines would break elsewhere than
+	// those of earlier messages loaded later.
+	if f, ok := termtext.File(o.Out); ok && f != nil {
+		if w, _, err := term.GetSize(f.Fd()); err == nil && w > 0 {
+			m.width = w
+		}
 	}
 	// Animation state: seed the verb and tip so the working view is complete
 	// from the first frame.
@@ -395,7 +444,7 @@ func newModel(o Options) model {
 		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))
 	}
 	if len(o.History) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, m.contentWidth()))
+		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -406,12 +455,15 @@ func newModel(o Options) model {
 		m.taskID = o.ResumeTask
 		m.rootTasks = append(m.rootTasks, o.ResumeTask)
 	}
+	m.cleanInitialPrompt()
+	o.InitialPrompt = m.opts.InitialPrompt
 	if o.InitialPrompt != "" {
 		m.recordInput(o.InitialPrompt)
+		m.notePaste("argument: " + o.InitialPrompt) // a script may have written it
 		if m.running {
 			m.enqueue(o.InitialPrompt)
-		} else {
-			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, m.contentWidth())))
+		} else if !m.isCommand(o.InitialPrompt) { // a command: Init
+			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, flowWidth)))
 			m.startTurn()
 		}
 	}
@@ -420,6 +472,7 @@ func newModel(o Options) model {
 	}
 	m.animScheduled = m.animationVisible()
 	m.clientID = newClientID()
+	m.setEditorMode(o.EditorMode)
 	if o.Client != nil {
 		m.opts.Client = o.Client.AsTerminal(m.clientID)
 	}
@@ -431,6 +484,8 @@ func (m model) Init() tea.Cmd {
 	var resume tea.Cmd
 	if m.opts.ResumeTask != "" {
 		resume = m.openStream(m.opts.ResumeTask)
+	} else if m.isCommand(m.opts.InitialPrompt) {
+		resume = func() tea.Msg { return launchCommand{} }
 	} else if m.opts.InitialPrompt != "" {
 		resume = m.submit(m.opts.InitialPrompt)
 	}
@@ -453,7 +508,7 @@ func (m model) Init() tea.Cmd {
 
 // openNotes subscribes to GET /v1/events/stream once. When the server is too
 // old (404) the TUI keeps its existing polling loops unchanged.
-func (m model) openNotes() tea.Cmd {
+func (m *model) openNotes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil || m.notes != nil || m.notesOff {
 		return nil
@@ -463,7 +518,7 @@ func (m model) openNotes() tea.Cmd {
 
 // dialNotes opens the stream, which also tells the server the session on
 // screen (two_places.go).
-func (m model) dialNotes() tea.Cmd {
+func (m *model) dialNotes() tea.Cmd {
 	c, session := m.opts.Client, m.shownSession()
 	filter := map[string]string{}
 	if session != "" {
@@ -487,7 +542,7 @@ func (m model) dialNotes() tea.Cmd {
 }
 
 // readNote waits for the next notification.
-func (m model) readNote() tea.Cmd {
+func (m *model) readNote() tea.Cmd {
 	s := m.notes
 	if s == nil {
 		return nil
@@ -509,6 +564,9 @@ func (m model) readNote() tea.Cmd {
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.metrics != nil {
 		m.metrics.updates++
+	}
+	if cmd, done := m.presence(msg); done {
+		return m, cmd
 	}
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
@@ -559,18 +617,25 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	_, isMouse := msg.(tea.MouseMsg)
 	// Earlier messages arrive above them, where the offset does not count.
 	_, isEarlier := msg.(earlierLoadedMsg)
-	if m.scroll > 0 && !isKey && !isMouse && !isEarlier {
+	// A resize puts what was in view back itself.
+	_, isResize := msg.(tea.WindowSizeMsg)
+	_, isReflow := msg.(reflowMsg)
+	if m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
 	next, cmd := m.update(msg)
-	return m.finishUpdate(next.(model), cmd, before)
+	updated := next.(model)
+	if updated.vim != nil {
+		updated.vimSettle(msg)
+	}
+	return m.finishUpdate(updated, cmd, before)
 }
 
 // finishUpdate is Update's common tail: it keeps a scrolled-up view in
 // place as the transcript changes (before is the line count measured
 // before the update, or -1), and drains the queue, arms the animation and
 // syncs goals for the updated model.
-func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
+func (m *model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
 	if before >= 0 && updated.scroll > 0 && updated.viewKey == m.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
@@ -605,6 +670,12 @@ func (m model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, 
 			cmd = tea.Batch(cmd, search)
 		}
 	}
+	if due := updated.noticeDue(m); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
+	if due := updated.hookNotice(m); due != nil {
+		cmd = tea.Batch(cmd, due)
+	}
 	return updated, cmd
 }
 
@@ -619,31 +690,49 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return next, cmd
 
 	case tea.WindowSizeMsg:
-		m.width, m.height = msg.Width, msg.Height
+		reflow := m.resizeConversation(msg.Width, msg.Height)
 		if msg.Width > 4 {
 			m.input.Width = msg.Width - 4
 		} else {
 			m.input.Width = msg.Width
 		}
-		if cmd := m.maybeLoadEarlier(); cmd != nil {
-			// A short tail that leaves the screen half empty loads more.
-			return m, cmd
+		// A short tail that leaves the screen half empty loads more.
+		return m, tea.Batch(reflow, m.maybeLoadEarlier())
+
+	case reflowMsg:
+		return m, m.reflowNext()
+
+	case waitShowMsg:
+		msg.w.shown = true
+		return m, nil
+	case waitedMsg:
+		if msg.w.left {
+			return m, nil
 		}
+		if m.waiting == msg.w {
+			m.waiting = nil
+		}
+		if b, ok := msg.msg.(tea.BatchMsg); ok {
+			return m, tea.Batch(b...)
+		}
+		return m.update(msg.msg)
 
 	case memoryEditorMsg:
 		if m.memoryPanel != nil && msg.err != nil {
-			m.memoryPanel.problem = msg.err.Error()
+			m.memoryPanel.problem = m.errText(msg.err, "")
 		} else if m.memoryPanel != nil && msg.path != "" {
 			m.memoryPanel = nil
 			m.history = append(m.history, m.styles.dim.Render("  Opened "+stripANSI(msg.path))+"\n\n")
 		}
 		return m, nil
 	case tea.KeyMsg:
+		bound := false // keybindings.json gave the key an action: not vim's
 		if len(m.keymap) > 0 {
 			mapped, ok := m.remapKey(msg)
 			if !ok {
 				return m, nil
 			}
+			_, bound = m.keymap[msg.String()]
 			msg = mapped
 		}
 		key := msg.String()
@@ -662,6 +751,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.overlay != nil {
 			return m, m.handleHubKey(msg)
+		}
+		if key == "ctrl+r" {
+			if cmd, ok := m.retryPanel(); ok {
+				return m, cmd
+			}
 		}
 		if p, ok := m.openPanel(); ok {
 			next := m // p.key takes a pointer: only this copy goes to the heap
@@ -717,9 +811,17 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+		if m.vim != nil && !msg.Paste && !bound {
+			next, cmd, done := m.vimKey(msg)
+			if done {
+				return m, cmd
+			}
+			msg, key = next, next.String()
+		}
 		// A bracketed paste stays in the prompt, as in Claude Code: short
 		// text as typed (line breaks kept), long text as one
 		// "[Pasted text #N +K lines]" token; nothing is sent until Enter.
+		m.noteInput(msg, time.Now())
 		if msg.Paste && m.handlePaste(string(msg.Runes)) {
 			return m, nil
 		}
@@ -728,6 +830,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if cmd, ok := m.handleShellKey(key); ok {
 			return m, cmd
+		}
+		if systemClipboard.pasteKey(key) {
+			return m, m.pasteClipboard()
+		}
+		if key == "enter" && m.pasting {
+			return m, nil // the picture belongs to this prompt
 		}
 		switch msg.String() {
 		case "ctrl+c":
@@ -772,9 +880,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, tea.Quit
 			}
 		case "ctrl+l":
-			m.history = m.history[:0]
-			m.resetErrors()
-			m.scroll = 0
+			return m, tea.ClearScreen // draws it again; /clear starts anew
 		case "tab":
 			// Tab completes the highlighted slash command, replacing only the
 			// /token the caret is in (mid-prompt completion, as Claude Code).
@@ -866,6 +972,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			if m.showHelp {
 				m.showHelp = false
+				return m, nil
+			}
+			if m.leaveWait() {
 				return m, nil
 			}
 			// Viewing an agent: esc stops it while it works, otherwise
@@ -993,7 +1102,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.menuOpen = false
 					return m, nil
 				}
-				m.menuOpen = false
+				m.menuOpen = false // nothing matches: Enter submits the text
+			}
+			// Nothing is sent that the person could not see.
+			if m.cleanDraft() {
 				return m, nil
 			}
 			// History keeps the paste tokens, as Claude Code's does; what
@@ -1035,6 +1147,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, m.execCommandArgs(name, args)
 				}
 			}
+			if !m.shellMode && m.unknownCommand(text) {
+				m.input.Reset()
+				m.pasteHead, m.pasteTail = nil, nil
+				return m, m.lookUpCommand(text)
+			}
 			if (m.running || m.compacting) && m.viewKey == "" && text != "" {
 				if m.shellMode {
 					text = "!" + text
@@ -1064,6 +1181,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// While an agent is viewed, typed text goes to that agent.
 			if e := m.viewedEntry(); e != nil && text != "" {
+				if len(m.picturesIn(text)) > 0 {
+					m.pictureNotice("A pasted picture goes to the main conversation only; esc returns to it")
+					return m, nil
+				}
 				m.input.Reset()
 				m.pasteHead, m.pasteTail = nil, nil
 				if g := m.viewDrive; g != nil && g.session == e.SessionID {
@@ -1093,7 +1214,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.startTurn()
 			// A message while the goal-max is paused resumes it after
 			// this turn (023 §5).
-			return m, tea.Batch(m.submit(text), m.resumeFlowAfterPrompt())
+			return m, tea.Batch(m.submitTyped(text), m.resumeFlowAfterPrompt())
 		}
 
 	case shellDoneMsg:
@@ -1149,7 +1270,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case questionAnsweredMsg:
 		if msg.err != nil {
-			m.history = append(m.history, m.errorLine("answer: "+msg.err.Error()))
+			m.history = append(m.history, m.errorLine("Your answer did not arrive. "+m.errText(msg.err, "")))
 		}
 		return m, nil
 
@@ -1180,6 +1301,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case turnStartedMsg:
 		m.taskID = msg.taskID
+		if m.startedAs = m.startSource; m.startedAs == "" {
+			m.startedAs = "startup"
+		}
+		m.startSource, m.used = "", true
 		m.rootTasks = append(m.rootTasks, msg.taskID)
 		// Capture the session id so later turns continue this conversation.
 		return m, tea.Batch(m.openStream(msg.taskID), m.learnSession(msg.taskID), m.ensurePolling(), m.steerIfPending())
@@ -1241,7 +1366,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		cmds := []tea.Cmd{notifyPollTick(), m.loadSubagents(), m.loadHub(true)}
-		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled() || m.view.err != nil) {
 			cmds = append(cmds, m.loadView())
 		}
 		return m, tea.Batch(cmds...)
@@ -1304,7 +1429,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionID = msg.sessionID
 			if t := m.pendingTitle; t != "" && m.opts.Client != nil {
 				m.pendingTitle = ""
-				return m, m.saveTitle(m.sessionID, t)
+				return m, tea.Batch(m.saveTitle(m.sessionID, t), m.steerIfPending())
 			}
 			if cmd := m.steerIfPending(); cmd != nil {
 				return m, cmd
@@ -1314,6 +1439,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case subagentsLoadedMsg:
 		m.loading = false
+		if msg.conv != m.conv {
+			return m, nil
+		}
 		for k, v := range msg.names {
 			m.agentNames[k] = v
 		}
@@ -1343,7 +1471,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay != nil || m.notes == nil || m.notes.Status != 200 {
 			cmds = append(cmds, m.loadHub(true))
 		}
-		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled()) {
+		if e := m.viewedEntry(); e != nil && (e.live() || m.view == nil || m.view.loading || m.view.replay.unsettled() || m.view.err != nil) {
 			cmds = append(cmds, m.loadView())
 		}
 		return m, tea.Batch(cmds...)
@@ -1358,13 +1486,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.err == nil {
 				m.view.entries = msg.entries
 				if len(msg.tasks) > 0 {
-					if m.view.replay == nil || m.view.replay.width != msg.width || msg.width != m.width {
-						// First load, or the window was resized: replay
-						// from the start at the new width.
+					if m.view.replay == nil {
 						m.view.replay = newAgentReplay(m)
-						if msg.width != m.width {
-							return m, m.loadView()
-						}
 					}
 					m.view.replay.apply(msg.tasks)
 					// A prompt the child's turn has now read appears in its
@@ -1448,7 +1571,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case modelSetMsg:
 		if msg.err != nil {
 			if m.picker != nil {
-				m.picker.status = "Could not switch: " + msg.err.Error()
+				m.picker.failed = "Could not switch. " + m.errText(msg.err, "press enter.")
 			}
 			return m, nil
 		}
@@ -1468,6 +1591,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		mainTarget := msg.target == "" || msg.target == m.sessionID
 		if mainTarget {
 			m.opts.Model, m.provider = msg.model, msg.provider
+			if msg.target == "" {
+				m.modelFrom = "" // chosen for the conversation to come
+			}
 		} else {
 			if m.viewEntry != nil && m.viewEntry.SessionID == msg.target {
 				m.viewEntry.Model, m.viewEntry.Provider = msg.model, msg.provider
@@ -1498,6 +1624,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.overlay == nil {
 			m.overlay = &overlayState{hubPreferences: m.hubPreferences}
 		}
+		var notices tea.Cmd
 		o := m.overlay
 		o.err, o.loaded = msg.err, o.loaded || msg.err == nil
 		if msg.err == nil {
@@ -1513,10 +1640,13 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if o.sel < len(flat) {
 				selected = o.sessions[flat[o.sel]].SessionID
 			}
+			if !msg.refresh || o.loaded {
+				notices = m.hubNotices(o.sessions, msg.sessions)
+			}
 			o.sessions = msg.sessions
 			o.selectSession(selected)
 		}
-		return m, m.ensurePolling()
+		return m, tea.Batch(m.ensurePolling(), notices)
 
 	case hubRefreshMsg:
 		return m, m.loadHub(true)
@@ -1582,7 +1712,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case interruptFailMsg:
 		// The local view already says interrupted; telling the operator the
 		// server could not stop it keeps the two from diverging silently.
-		m.history = append(m.history, m.errorLine("could not stop the turn on the server: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("The turn may still run: it could not be stopped. "+m.errText(msg.err, "")))
 		return m, nil
 	case compactDoneMsg:
 		m.addSessionCost(msg.res.CostUSD)
@@ -1592,6 +1722,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf(
 			"✻ Conversation compacted · %s → %s tokens · the next turn starts from the summary",
 			humanTokens(int64(msg.res.TokensBefore)), humanTokens(int64(msg.res.TokensAfter))))+"\n\n")
+		for _, s := range msg.res.HookMessages {
+			m.hookNote(s)
+		}
 		return m, nil
 
 	case skillsReloadedMsg:
@@ -1604,6 +1737,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pluginDoneMsg:
 		return m, m.applyPluginDone(msg)
 
+	case launchCommand:
+		return m, m.runCommandLine(m.opts.InitialPrompt)
+	case commandLookedUpMsg:
+		return m, m.applyLookedUp(msg)
 	case skillsLoadedMsg:
 		m.applySkills(msg)
 		return m, nil
@@ -1638,11 +1775,11 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case sideAnswerMsg:
 		text, failed := msg.text, msg.err != nil
 		if failed {
-			text = msg.err.Error()
+			text = m.errText(msg.err, msg.command)
 		}
 		n := len(m.history)
 		m.sessionReply(msg.command, text, failed)
-		if msg.at >= 0 && msg.at+2 <= n {
+		if msg.at >= 0 && msg.at+2 <= n && strings.Contains(stripANSI(m.history[msg.at]), strings.Fields(msg.command)[0]) {
 			// Put the answer where "asking aside…" was.
 			m.history = append(append(m.history[:msg.at:msg.at], m.history[n:]...), m.history[msg.at+2:n]...)
 		}
@@ -1678,6 +1815,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 		case msg.prompt == "":
 			text := rewindListText(msg.list)
+			if m.previous != "" {
+				text = "/resume " + m.previous + " (previous session) goes back to before /clear.\n" + text
+			}
 			if msg.filesNo != "" && len(msg.list) > 0 {
 				text += "\nFiles cannot be restored: " + msg.filesNo + "."
 			}
@@ -1689,7 +1829,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
 			m.history, m.scroll = []string{headerMarker}, 0
 			if len(msg.entries) > 0 {
-				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
+				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
 			}
 			m.rewound = msg.target
 			if strings.HasSuffix(msg.command, " both") {
@@ -1697,6 +1837,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.sessionReply(msg.command, firstNonEmptyStr(msg.note, "Rewound the conversation to before this prompt; it is back in the input. Files the agent changed are not restored."), false)
 			m.input.SetValue(msg.prompt)
+			m.notePaste("restored: " + msg.prompt) // it may be a message from elsewhere
 			m.input.CursorEnd()
 		}
 		return m, nil
@@ -1706,19 +1847,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.updateResumePicker(msg)
 	case resumedMsg:
 		if msg.err != nil {
-			m.sessionReply(msg.command, msg.err.Error(), true)
+			m.sessionReply(msg.command, m.errText(msg.err, msg.command), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle = msg.id, msg.title
-		m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
-		m.history, m.scroll = []string{headerMarker}, 0
-		m.earlierAt = 0
+		ended := m.endConversation("resume")
+		m.startSource = "resume"
+		m.leaveConversation()
+		m.previous, m.modelFrom, m.pendingTitle = "", "", ""
+		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.id, msg.title, msg.auto
+		back := m.enterConversation()
 		if msg.earlier > 0 && len(msg.entries) > 0 {
 			m.earlierAt = len(m.history)
 			m.history = append(m.history, earlierRow(m.styles, msg.earlier))
 		}
 		if len(msg.entries) > 0 {
-			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, m.contentWidth()))
+			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
 		}
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
@@ -1728,14 +1871,25 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.mode != "" {
 			mode = core.NarrowPermissionMode(mode, msg.mode)
 		}
-		return m, tea.Batch(m.choosePermission(mode), m.maybeLoadEarlier())
+		return m, tea.Batch(back, m.choosePermission(mode), m.maybeLoadEarlier(), ended)
+	case sessionEndedMsg:
+		for _, s := range msg.messages {
+			m.hookNote(s)
+		}
+		return m, nil
 	case branchedMsg:
 		if msg.err != nil {
-			m.sessionReply("/branch", "Could not branch: "+msg.err.Error(), true)
+			m.sessionReply("/branch", "Could not branch. "+m.errText(msg.err, "/branch"), true)
 			return m, nil
 		}
-		m.sessionID, m.opts.SessionTitle = msg.to, msg.title
+		m.sessionID, m.opts.SessionTitle, m.titleAuto = msg.to, msg.title, false
+		m.startSource, m.used = "fork", false
 		m.sessionReply("/branch", fmt.Sprintf("Branched conversation. You're now in the new one (%s). Back to the original: onlybash --resume %s in a new terminal.", msg.to, msg.from), false)
+		return m, nil
+	case clearedMsg:
+		if msg.conv == m.conv {
+			m.history = append(m.history, m.styles.dim.Render(wrapPrompt("     "+msg.text, flowWidth))+"\n\n")
+		}
 		return m, nil
 	case exportDoneMsg:
 		m.sessionReply(msg.command, msg.text, msg.failed)
@@ -1750,7 +1904,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if msg.err != nil {
-			m.history = append(m.history, m.errorLine(msg.err.Error()))
+			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
@@ -1759,7 +1913,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// separator here or the next ❯ glues to the output.
 		m.history = append(m.history,
 			RenderStatusSummary(m.opts, "Ran", elapsed, msg.label)+
-				RenderAssistant(m.opts, msg.text, m.contentWidth())+"\n")
+				RenderAssistant(m.opts, msg.text, flowWidth)+"\n")
 		return m, nil
 
 	case streamEndMsg:
@@ -1775,10 +1929,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case clipboardMsg:
+		return m, m.applyClipboard(msg)
+
 	case turnErrMsg:
 		m.running = false
+		m.notify.turnEnd = turnFailed
 		m.err = msg.err
-		m.history = append(m.history, m.errorLine(msg.err.Error()))
+		m.history = append(m.history, m.errorLine(m.errText(msg.err, "")))
 		m.pauseGoalAfterFailure(msg.err.Error())
 		return m, nil
 	}
@@ -1806,11 +1964,14 @@ func (m *model) typeText(runes []rune) tea.Cmd {
 // in one step with the same result as typing it rune by rune: no sheet,
 // panel or menu is taking keys, no rune is rebound in keybindings.json, and
 // it cannot start shell mode ("!") or toggle help ("?") on an empty prompt.
-func (m model) burstIsText(runes []rune) bool {
+func (m *model) burstIsText(runes []rune) bool {
 	if _, open := m.openPanel(); open || m.overlay != nil || m.question != nil && !m.questionWaits() {
 		return false
 	}
 	if m.bgFocus || m.panelFocus || m.showHelp || m.menuOpen || m.mentionOpen || m.find != nil {
+		return false
+	}
+	if m.vim != nil && !m.vimTakesText(runes) {
 		return false
 	}
 	// Only the first rune meets an empty prompt: every printable rune is
@@ -1875,6 +2036,8 @@ func (m *model) syncMenus() {
 func (m *model) startTurn() {
 	m.running = true
 	m.turnBlocked, m.stopped = false, nil
+	m.hooksOf = ""
+	m.notify.turnEnd = turnEndedWell
 	if m.goal != nil {
 		m.goal.checking = false
 		m.goal.rateLimited = false
@@ -1924,6 +2087,10 @@ func (m *model) interrupt() tea.Cmd {
 	taskID, c := m.taskID, m.opts.Client
 	m.dropQuestion(taskID)
 	m.running = false
+	if m.hooksOf == hooks.SessionStart { // the model has not got their context
+		m.startSource = m.startedAs
+	}
+	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
 	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
@@ -1945,7 +2112,7 @@ type interruptFailMsg struct{ err error }
 
 // applyMode persists a mode change best-effort. Failure is non-fatal because
 // the local mode still governs the next turn's request.
-func (m model) applyMode() tea.Cmd {
+func (m *model) applyMode() tea.Cmd {
 	agentID := m.opts.AgentID
 	mode := m.opts.Mode
 	c := m.opts.Client
@@ -1969,24 +2136,66 @@ func (m model) applyMode() tea.Cmd {
 	}
 }
 
-// submit starts a task.
-func (m model) submit(text string) tea.Cmd {
+// submit starts a task with a prompt this client made or was given.
+func (m *model) submit(text string) tea.Cmd { return m.submitWith(text, "", nil) }
+
+// submitTyped starts a task with a prompt the person wrote here: view_image
+// may open the pictures it names, and it carries those pasted into it.
+func (m *model) submitTyped(text string) tea.Cmd {
+	return m.submitWith(text, m.namedFiles(text), m.picturesIn(text))
+}
+
+func (m *model) submitWith(text, named string, pictureIDs []int) tea.Cmd {
 	c := m.opts.Client
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
-	sessionID := m.sessionID
+	sessionID, modelFrom := m.sessionID, m.modelFrom
 	metadata := taskMetadata(m.opts)
 	if metadata == nil {
 		metadata = map[string]string{}
 	}
 	// Someone is watching: the agent may ask questions (ask_user_question).
 	metadata["interactive"] = "true"
+	if named != "" {
+		metadata[core.MetaNamedFiles] = named
+	}
+	var pictures [][]byte
+	for _, id := range pictureIDs {
+		pictures = append(pictures, m.pictures[id])
+	}
+	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
 			return turnErrMsg{err: fmt.Errorf("no API client configured")}
 		}
+		wctx, stop := context.WithTimeout(context.Background(), endWait)
+		waitEnded(wctx, ending)
+		stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
+		made := ""
+		if sessionID == "" && modelFrom != "" {
+			var err error
+			if made, err = sessionWithModel(ctx, c, agentID, modelFrom); err != nil {
+				return turnErrMsg{err: err}
+			}
+			sessionID = made
+		}
+		unmake := func() {
+			if made != "" {
+				_ = c.DeleteSession(context.WithoutCancel(ctx), made)
+			}
+		}
+		undo := func() {}
+		if len(pictures) > 0 {
+			var names string
+			var err error
+			if names, undo, err = handOver(ctx, c, sessionID, agentID, pictureIDs, pictures); err != nil {
+				unmake()
+				return turnErrMsg{err: err}
+			}
+			metadata[core.MetaPastedImages] = names
+		}
 		ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{
 			Input:     text,
 			Execution: &execution,
@@ -1997,6 +2206,8 @@ func (m model) submit(text string) tea.Cmd {
 			Metadata: metadata,
 		}, "")
 		if err != nil {
+			undo()
+			unmake()
 			return turnErrMsg{err: err}
 		}
 		return turnStartedMsg{taskID: ref.TaskID}
@@ -2004,7 +2215,7 @@ func (m model) submit(text string) tea.Cmd {
 }
 
 // openStream opens the SSE stream for a task.
-func (m model) openStream(taskID string) tea.Cmd {
+func (m *model) openStream(taskID string) tea.Cmd {
 	c := m.opts.Client
 	return func() tea.Msg {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -2018,7 +2229,7 @@ func (m model) openStream(taskID string) tea.Cmd {
 }
 
 // readEvent reads exactly one event (or a stream end) from the open stream.
-func (m model) readEvent() tea.Cmd {
+func (m *model) readEvent() tea.Cmd {
 	s := m.stream
 	taskID := m.taskID
 	if s == nil {
@@ -2067,7 +2278,7 @@ func readStream(s *client.EventStream) (*core.Event, error, bool) {
 }
 
 // fetchResult retrieves the final task result after a terminal event.
-func (m model) fetchResult(ev *core.Event) tea.Cmd {
+func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 	c := m.opts.Client
 	taskID := m.taskID
 	return func() tea.Msg {
@@ -2148,10 +2359,9 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 			m.ctrlOErr = false
 			break
 		}
-		// The header fills the window and ends in "…" when cut; calls in a
-		// row fold into one group row (tool_groups.go).
-		avail := m.contentWidth() - len(toolDisplayName(name)) - 5
-		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, max(10, avail)))
+		// The header is one line, cut with "…" at the window's edge when it
+		// is drawn; calls in a row fold into one group row (tool_groups.go).
+		m.startToolRow(callID, name, command, toolPreviewN(name, ev.Data, previewCells))
 		m.openTool = callID
 	case "tool.end":
 		callID, _ := ev.Data["tool_call_id"].(string)
@@ -2217,7 +2427,17 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.applyUserMessage(ev)
 	case "settings.switches_off":
 		m.applySwitchesOff(ev)
+	case "session.titled": // a SessionStart hook named it
+		if t, _ := ev.Data["title"].(string); t != "" {
+			m.opts.SessionTitle, m.titleAuto, m.pendingTitle = termtext.Printable(t), false, ""
+			return m, tea.Batch(m.readEvent(), tea.SetWindowTitle(m.opts.SessionTitle))
+		}
+	case "hook.started":
+		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
+			m.hooksOf = name
+		}
 	case "hooks.withheld", "hook.finished":
+		m.hooksOf = ""
 		m.applyHookEvent(ev)
 	case "model.delta":
 		if text, ok := ev.Data["text"].(string); ok {
@@ -2255,10 +2475,18 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if line := RenderEvent(m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
+	case "review.scope":
+		m.history = append(m.history, m.reviewNotice(ev.Data))
+	case "permission.saved":
+		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
-	case "model.reasoning_off", "budget.unpriced":
+	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(m.opts, ev))
+	case "budget.unpriced", "storage.failed":
+		// All of it: what to do about it stands at the end.
+		text := strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev)))
+		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
 	case "task.completed":
 		m.flushNotices()
 		return m, m.fetchResult(ev)
@@ -2271,6 +2499,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		if strings.TrimSpace(msg) == "" {
 			msg = "Task failed without an error message; inspect the task events for details."
 		}
+		m.notify.turnEnd = turnFailed
 		m.history = append(m.history, m.errorLine(msg))
 		m.pauseGoalAfterFailure(msg)
 		return m, m.readEvent()
@@ -2278,6 +2507,7 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		m.pauseGoal()
 		m.flushNotices()
 		m.running = false
+		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
 		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
@@ -2352,6 +2582,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	m.clearReconnect()
 	m.closeStream()
 	if err != nil {
+		m.notify.turnEnd = turnFailed
 		m.flushAnswer()
 		m.history = append(m.history, m.errorLine(err.Error()))
 		return
@@ -2391,7 +2622,7 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 	}
 	m.history = append(m.history,
 		RenderStatusSummary(m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(m.opts, output, m.contentWidth())+
+			RenderAssistant(m.opts, output, flowWidth)+
 			RenderCost(m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
 }
 
@@ -2410,7 +2641,7 @@ func (m *model) closeStream() {
 }
 
 // contentWidth is the usable body width.
-func (m model) contentWidth() int {
+func (m *model) contentWidth() int {
 	if m.width <= 0 {
 		return 80
 	}
@@ -2435,9 +2666,9 @@ func (m model) layout() (string, []footerSpan) {
 	width := m.contentWidth()
 	if m.overlay != nil {
 		if note := m.questionBehind(); note != "" {
-			return m.renderAgentHub(width, m.height-2) + "\n" + note, nil
+			return layoutText(m.renderAgentHub(width, m.height-2)+"\n"+note, width), nil
 		}
-		return m.renderAgentHub(width, m.height-1), nil
+		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
 	}
 	var bottom strings.Builder
 	if m.histSearch != nil {
@@ -2457,7 +2688,7 @@ func (m model) layout() (string, []footerSpan) {
 	var spans []footerSpan
 	if p, ok := m.openPanel(); ok {
 		// It takes the prompt box's place.
-		bottom.WriteString(p.view(m, width))
+		bottom.WriteString(p.view(&m, width))
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}
@@ -2465,11 +2696,9 @@ func (m model) layout() (string, []footerSpan) {
 		// So do the agent's questions.
 		bottom.WriteString(m.renderQuestionSheet(width))
 	} else {
-		sheet := ""
 		if m.question != nil {
 			// The person is writing: the prompt line stays, below it.
-			sheet = m.renderQuestionSheet(width)
-			bottom.WriteString(sheet)
+			bottom.WriteString(m.renderQuestionSheet(width))
 		}
 		panel, panelSpans := m.renderAgentPanel(width)
 		var inputRows []string
@@ -2477,8 +2706,6 @@ func (m model) layout() (string, []footerSpan) {
 			// The search prompt takes the composer's place; its draft stays.
 			inputRows = []string{m.renderSearchPrompt(width)}
 		} else {
-			// Stack completed paste rows above the live input line.
-			inputRows = append(inputRows, m.pasteHead...)
 			if m.viewKey == "" && len(m.queued) == 0 && m.goal != nil {
 				if m.goal.paused && m.input.Placeholder == defaultPlaceholder {
 					m.input.Placeholder = "Send a message to resume"
@@ -2497,7 +2724,7 @@ func (m model) layout() (string, []footerSpan) {
 				// input bar shows no cursor until ↑ or esc brings it back.
 				input.Blur()
 			}
-			// The live input wraps onto as many rows as it needs; textinput's own
+			// Every line wraps onto as many rows as it needs; textinput's own
 			// View scrolls horizontally instead. The usable width per row is
 			// textinput's Width (the prompt glyph sits outside it), so the fit
 			// test matches exactly what textinput would show. A value that fits
@@ -2522,31 +2749,33 @@ func (m model) layout() (string, []footerSpan) {
 				}
 				return rows
 			}
-			if len(inputRows) > 0 {
-				// A prompt of several lines has the glyph on its first row and
-				// the rest indented under it, as Claude Code draws it.
-				prompt := input.Prompt
-				if !m.plain {
-					prompt = input.PromptStyle.Render(prompt)
-				}
-				inputRows[0] = prompt + inputRows[0]
-				input.Prompt, input.Placeholder = "", ""
+			prompt := input.Prompt
+			if !m.plain {
+				prompt = input.PromptStyle.Render(prompt)
 			}
-			if input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "" {
-				inputRows = append(inputRows, input.View())
+			several, cursorRow := len(m.pasteHead)+len(m.pasteTail) > 0, 0
+			if several {
+				input.Placeholder = ""
+			}
+			edited := prompt
+			if len(m.pasteHead) > 0 {
+				edited, input.Prompt = "", "" // the glyph is on the first line
+			}
+			if !m.vimSelecting() && (input.Value() == "" || inputFitsOnOneRow(input.Value(), input.Width) && hint == "") {
+				inputRows = []string{input.View()}
 			} else {
-				prompt := input.Prompt
-				if !m.plain {
-					prompt = input.PromptStyle.Render(prompt)
+				inputRows, cursorRow = wrapInput(input.Value(), input.Position(), edited, input.Width, input.Focused(), m.plain, m.styles)
+				if m.vimSelecting() {
+					inputRows, cursorRow = m.vimWrap(edited, input.Width)
 				}
-				rows, cursorRow := wrapInput(input.Value(), input.Position(), prompt, input.Width, input.Focused(), m.plain, m.styles)
-				rows = appendHint(rows)
-				// Cap the wrapped rows to what the terminal height leaves after
-				// the fixed chrome: two rules, the footer (and the status line),
-				// any notes above the prompt, the live spinner/tip, the agent
-				// panel, and at least one transcript line.
-				overhead := 2 + 1 + 1 // rules + footer + body
-				overhead += strings.Count(sheet, "\n")
+				inputRows = appendHint(inputRows)
+			}
+			if several || len(inputRows) > 1 {
+				// Cap the rows to what the terminal height leaves after the
+				// fixed chrome: two rules, the footer (and the status line),
+				// menus and notes above the prompt, the live spinner/tip, the
+				// agent panel, and at least one transcript line.
+				overhead := 2 + 1 + 1 + rowsOf(bottom.String(), width) // rules + footer + body + menus
 				if m.statusText != "" {
 					overhead++
 				}
@@ -2562,18 +2791,14 @@ func (m model) layout() (string, []footerSpan) {
 					live = s
 				}
 				if live != "" {
-					overhead += strings.Count(live, "\n")
+					overhead += rowsOf(live, width)
 				}
-				overhead += len(m.pasteHead) + len(m.pasteTail) // prompt rows above and below the edited one
-				if m.stashedDraft != nil || (time.Now().Before(m.toastUntil) && m.toast != "") || m.goalIndicator() != "" || m.others > 0 {
-					overhead++ // the notes line above the prompt
+				overhead += rowsOf(m.stoppedLines(width)+m.notesLine(width), width)
+				limit := max(1, m.height-overhead)
+				if m.height <= 0 {
+					limit = 1000 // the size is not known yet
 				}
-				overhead += len(m.stoppedNote(width))
-				maxRows := max(1, m.height-overhead)
-				if len(rows) > maxRows {
-					rows = windowRows(rows, cursorRow, maxRows)
-				}
-				inputRows = append(inputRows, rows...)
+				inputRows = m.promptRows(inputRows, cursorRow, prompt, limit)
 			}
 		}
 		viewed := m.viewedEntry()
@@ -2592,33 +2817,9 @@ func (m model) layout() (string, []footerSpan) {
 			Shells:     len(m.backgroundShells()),
 			BgFocus:    m.bgFocus,
 			Status:     m.statusText,
+			Vim:        m.vimIndicator(),
 		}
-		// Claude Code's passing notice, then the goal, flush right above
-		// the prompt.
-		var notes []string
-		if m.stashedDraft != nil {
-			notes = append(notes, m.styles.dim.Render("draft stashed"))
-		}
-		if time.Now().Before(m.toastUntil) && m.toast != "" {
-			notes = append(notes, m.styles.dim.Render(m.toast))
-		}
-		if g := m.goalIndicator(); g != "" {
-			notes = append(notes, m.styles.goal.Render(g))
-		}
-		if m.others > 0 {
-			room := width
-			if len(notes) > 0 {
-				room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
-			}
-			notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
-		}
-		for _, l := range m.stoppedNote(width) {
-			bottom.WriteString(l + "\n")
-		}
-		if len(notes) > 0 {
-			t := strings.Join(notes, m.styles.dim.Render(" · "))
-			bottom.WriteString(strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n")
-		}
+		bottom.WriteString(m.stoppedLines(width) + m.notesLine(width))
 		if m.panelFocus {
 			fs.Hint = m.panelHint()
 		}
@@ -2642,9 +2843,6 @@ func (m model) layout() (string, []footerSpan) {
 		title = termtext.Printable(title)
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
-		}
-		if m.find == nil || !m.find.active {
-			inputRows = append(inputRows, m.pasteTail...) // prompt rows below the edited one
 		}
 		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
@@ -2677,43 +2875,56 @@ func (m model) layout() (string, []footerSpan) {
 // it on the main model, and the agent view on a replay model fed the agent's
 // recorded events through handleEvent (agents_replay.go), so anything changed
 // here or in the event handling shows in both.
-func (m model) conversationBody() string {
+func (m *model) conversationBody() string {
 	// The header is drawn at view time so it fits the window and shows
 	// the current model after /model. Static blocks come from the render
 	// cache (PRD-001); marker blocks are expanded per render.
 	body, _ := m.cachedHistoryBody()
-	if m.running && m.fgShell != "" {
-		body += m.liveTailBlock()
-		body += "     " + m.styles.dim.Render(ctrlBHint()) + "\n"
-	}
-	if m.shellRunning {
-		body += "  " + m.styles.dim.Render("⎿  Running…") + "\n"
-	}
-	// The spinner rests while the agent waits on the user's answers.
-	if m.running && m.answer != "" {
-		body += RenderAssistant(m.opts, m.answer, m.contentWidth())
-	}
-	if len(m.queued) > 0 || len(m.posted) > 0 {
-		// The queue is one block after the transcript, set off by a blank
-		// line like every other block, its prompts together under one hint.
-		if body != "" && !strings.HasSuffix(body, "\n\n") {
-			body += "\n"
-		}
-		for _, text := range m.queuedTexts() {
-			body += strings.TrimRight(RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())), "\n") + "\n"
-		}
-		body += m.styles.dim.Render("  ⎿  Queued · ctrl+x ctrl+s to send now") + "\n"
-	}
-	return body
+	return m.appendTail(body)
 }
 
 // addPrompt adds a prompt the operator sent to the conversation, as the
 // start of a turn (shared with the agent view's replay).
 func (m *model) addPrompt(text string) {
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, m.contentWidth())))
+	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
 }
 
-func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+// notesLine is what stands above the prompt, flush right: Claude Code's
+// passing notice, then the goal. "" for nothing; layoutBottom wraps it in a
+// narrow window.
+func (m *model) notesLine(width int) string {
+	var notes []string
+	if m.stashedDraft != nil {
+		notes = append(notes, m.styles.dim.Render("draft stashed"))
+	}
+	if n := m.notice(); n != "" {
+		notes = append(notes, m.styles.dim.Render(n))
+	}
+	if g := m.goalIndicator(); g != "" {
+		notes = append(notes, m.styles.goal.Render(g))
+	}
+	if m.others > 0 {
+		room := width
+		if len(notes) > 0 {
+			room -= lipgloss.Width(strings.Join(notes, " · ")) + 3
+		}
+		if room < 20 {
+			room = width // a row of its own
+		}
+		notes = append([]string{m.styles.dim.Render(m.othersNotice(room))}, notes...)
+	}
+	if len(notes) == 0 {
+		return ""
+	}
+	t := strings.Join(notes, m.styles.dim.Render(" · "))
+	return strings.Repeat(" ", max(0, width-lipgloss.Width(t)-1)) + t + "\n"
+}
+
+// rowsOf is how many rows text takes in the window.
+func rowsOf(text string, width int) int { return strings.Count(layoutText(text, width), "\n") }
+
+func (m *model) layoutBottom(bottomText string, spans []footerSpan) (string, []footerSpan) {
+	bottomText, spans = m.wrapBottom(bottomText, spans)
 	bottomLines := strings.Count(bottomText, "\n")
 	avail := m.height - bottomLines - 1
 	if m.metrics != nil {
@@ -2728,7 +2939,7 @@ func (m model) layoutBottom(bottomText string, spans []footerSpan) (string, []fo
 // bodyView renders the transcript area: the main conversation, or the viewed
 // agent's. It trims the top so the newest lines stay visible, honouring the
 // scroll offset, and pads below so the prompt stays anchored to the bottom.
-func (m model) bodyView(avail int, _ string) string {
+func (m *model) bodyView(avail int, _ string) string {
 	lines := m.displayLines()
 	if avail < 1 {
 		avail = 1
@@ -2758,7 +2969,7 @@ func (m model) bodyView(avail int, _ string) string {
 		if _, open := m.openPanel(); open {
 			how = "scroll down" // the panel has the keys
 		}
-		notice := m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · %s to follow", below, plural1(below, "line", "lines"), how))
+		notice := clipTo(m.styles.dim.Render(fmt.Sprintf("  ↓ %d more %s below · %s to follow", below, plural1(below, "line", "lines"), how)), m.contentWidth())
 		visible = strings.Join(shown[:len(shown)-1], "\n") + "\n" + notice
 	} else {
 		visible = strings.Join(shown, "\n")
@@ -2771,7 +2982,7 @@ func (m model) bodyView(avail int, _ string) string {
 
 // liveView renders the working state: the animated glyph + verb, a rotating
 // tip line above the composer.
-func (m model) liveView() string {
+func (m *model) liveView() string {
 	st := m.styles
 	var b strings.Builder
 	glyph := m.spinnerGlyph()
@@ -2781,6 +2992,8 @@ func (m model) liveView() string {
 	tip := m.tip
 	if line := m.retryLine(time.Now()); line != "" {
 		tip = line
+	} else if m.hooksOf != "" {
+		tip = "Running the " + m.hooksOf + " hooks…"
 	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
@@ -2819,7 +3032,6 @@ func Run(ctx context.Context, opts Options) error {
 	// Alternate screen: the TUI owns the viewport and restores the operator's
 	// scrollback on exit, as the reference does.
 	programOpts := []tea.ProgramOption{
-		tea.WithContext(ctx),
 		tea.WithAltScreen(),
 		tea.WithMouseCellMotion(),
 	}
@@ -2829,15 +3041,34 @@ func Run(ctx context.Context, opts Options) error {
 		defer cleanup()
 		programOpts = append(programOpts, tea.WithInput(in))
 	}
-	p := tea.NewProgram(newModel(opts), programOpts...)
+	m := newModel(opts)
+	if m.notify.channel != "" {
+		programOpts = append(programOpts, tea.WithReportFocus())
+	}
+	run, signalled, hungUp, stop := watchSignals(ctx)
+	defer stop()
+	// Not Bubble Tea's own signal handler: it waits for ever to say that a
+	// SIGTERM came when the context, which the same signal or a hangup ends,
+	// has stopped the program first.
+	programOpts = append(programOpts, tea.WithContext(run), tea.WithoutSignalHandler())
+	p := tea.NewProgram(m, programOpts...)
 	final, err := p.Run()
-	if err == nil {
-		if fm, ok := final.(model); ok {
-			pauseGoalsOnExit(fm)
-			if fm.backgrounded != nil {
-				return fm.backgrounded
-			}
-		}
+	fm, ok := final.(model)
+	ended := signalled.Load() || ctx.Err() != nil // the latter also by SIGINT
+	if ended {
+		ctx = client.WithoutRecovery(ctx)
+	}
+	if ok && (err == nil || ended && !hungUp.Load()) {
+		pauseGoalsOnExit(ctx, fm)
+	}
+	if ok {
+		endOnExit(ctx, fm, signalled.Load() || err != nil, hungUp.Load())
+	}
+	if ok && err == nil && fm.backgrounded != nil {
+		return fm.backgrounded
+	}
+	if hungUp.Load() {
+		return nil // nobody is left to tell
 	}
 	return err
 }
@@ -2853,11 +3084,15 @@ func runPlain(ctx context.Context, opts Options) error {
 		return runStreamInput(ctx, opts, in)
 	}
 	out := termtext.Terminal(opts.Out)
+	width := 80
+	if w := termtext.Width(out); w > 0 {
+		width = min(width, w)
+	}
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
-		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, 80))
+		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, width))
 		if opts.Warning != "" {
-			fmt.Fprintln(out, "⚠ "+opts.Warning)
+			fmt.Fprintln(out, termtext.Fold(out, "⚠ "+opts.Warning))
 		}
 		if text == "" {
 			var err error
@@ -2882,7 +3117,7 @@ func runPlain(ctx context.Context, opts Options) error {
 		Input:     text,
 		SessionID: opts.SessionID,
 		Execution: &execution,
-		Metadata:  taskMetadata(opts),
+		Metadata:  startMetadata(taskMetadata(opts), opts.SessionStart),
 	}, "")
 	if err != nil {
 		return err
@@ -2890,6 +3125,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if opts.PrintResult && opts.NoPersistence {
 		defer forgetRun(opts, opts.SessionID, ref.TaskID)
 	}
+	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -2938,15 +3174,19 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
-		case "budget.unpriced", "model.effort_off":
+		case "budget.unpriced", "storage.failed", "model.effort_off":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+		case "review.scope":
+			if cut := ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
+			}
 		case "task.completed":
 			if opts.PrintResult {
 				res, err := opts.Client.Result(ctx, ref.TaskID)
 				if err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, res.Output)
+				_, err = fmt.Fprintln(out, res.Output) // unbroken: it is there to be copied
 				return err
 			}
 			var tokens int64
@@ -2970,7 +3210,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			fmt.Fprint(out,
 				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, 80)+
+					RenderAssistant(opts, output, width)+
 					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
@@ -3079,16 +3319,12 @@ const errorFoldLines = 10
 // renderError draws one error from its message: wrapped with a hanging
 // indent, the shortest messages whole, longer ones folded to errorFoldLines
 // rows with a "…" and the expand hint until expanded.
-func (m model) renderError(id int, text string) string {
-	w := m.contentWidth()
-	if w <= 0 {
-		w = 80
-	}
+func (m *model) renderError(id int, text string) string {
 	mark, style := "✗ ", m.styles.red
-	if notice, ok := strings.CutPrefix(text, noticeMark); ok {
-		mark, style, text = noticeMark, m.styles.yellow, notice
+	if strings.HasPrefix(text, noticeMark) {
+		mark, style = noticeMark, m.styles.yellow
 	}
-	lines := strings.Split(wrapPrompt(text, w), "\n")
+	lines := m.foldedErrorLines(text)
 	expanded := m.expandedErrs[id]
 	shown := lines
 	if !expanded && len(lines) > errorFoldLines {
@@ -3114,7 +3350,7 @@ const warningMarker = "\x00warning\x00"
 
 // expandErrors draws the start's warning and every error marker in body and, for ctrl+o, reports
 // whether any error was long enough to expand.
-func (m model) expandErrors(body string) (string, bool) {
+func (m *model) expandErrors(body string) (string, bool) {
 	if strings.Contains(body, warningMarker) {
 		parts := strings.Split("⚠ "+m.opts.Warning, "\n\n")
 		for i, p := range parts {
@@ -3137,12 +3373,10 @@ func (m model) expandErrors(body string) (string, bool) {
 }
 
 // foldedErrorLines is an error's wrapped rows at the window's width.
-func (m model) foldedErrorLines(text string) []string {
-	w := m.contentWidth()
-	if w <= 0 {
-		w = 80
-	}
-	return strings.Split(wrapPrompt(text, w), "\n")
+func (m *model) foldedErrorLines(text string) []string {
+	text = strings.TrimPrefix(text, noticeMark)
+	rows := layoutText("✗ "+wrapPrompt(text, flowWidth), m.contentWidth())
+	return strings.Split(strings.TrimPrefix(rows, "✗ "), "\n")
 }
 
 // exitWindow is how long a first ctrl+c stays armed.
@@ -3206,7 +3440,7 @@ func (o Options) turnExecution() core.ExecutionConfig {
 // workingStatus is the parenthetical after the verb. As in Claude Code it
 // appears once the model has produced tokens ("(7s · ↓ 129 tokens)"), or
 // after workingQuiet with none, so a silent wait still shows its length.
-func (m model) workingStatus(elapsed time.Duration) string {
+func (m *model) workingStatus(elapsed time.Duration) string {
 	out := int64((m.outChars + 3) / 4) // estimated output tokens
 	if out <= 0 {
 		if elapsed < workingQuiet {
@@ -3238,15 +3472,15 @@ func (m *model) scrollBy(n int) {
 }
 
 // bodyLines counts the transcript's lines as drawn.
-func (m model) bodyLines() int { return len(m.displayLines()) }
+func (m *model) bodyLines() int { return len(m.displayLines()) }
 
 // maxScroll is the offset that shows the transcript's first line at the top.
-func (m model) maxScroll() int {
+func (m *model) maxScroll() int {
 	return max(0, m.bodyLines()-m.viewportHeight())
 }
 
 // page is a PgUp/PgDn step: the visible height less two lines of overlap.
-func (m model) page() int {
+func (m *model) page() int {
 	return max(1, m.viewportHeight()-2)
 }
 
@@ -3254,7 +3488,7 @@ func (m model) page() int {
 // block, so tool calls and later text follow it in order.
 func (m *model) flushAnswer() {
 	if strings.TrimSpace(m.answer) != "" {
-		m.history = append(m.history, RenderAssistant(m.opts, m.answer, m.contentWidth()))
+		m.history = append(m.history, RenderAssistant(m.opts, m.answer, flowWidth))
 	}
 	m.answer = ""
 }

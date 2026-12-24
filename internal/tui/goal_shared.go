@@ -127,7 +127,7 @@ func (m *model) applyGoalSynced(msg goalSyncedMsg) {
 	if !msg.cleared {
 		return
 	}
-	note := m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth())) + "\n\n"
+	note := m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n"
 	switch g {
 	case m.goal:
 		m.history = append(m.history, note)
@@ -149,7 +149,7 @@ func (m *model) forgetGoal(view bool) {
 }
 
 // fetchGoal reads the stored goal of session sid.
-func (m model) fetchGoal(sid string) tea.Cmd {
+func (m *model) fetchGoal(sid string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil || sid == "" {
 		return nil
@@ -179,7 +179,7 @@ func (m *model) applyRemoteGoal(msg goalRemoteMsg) {
 }
 
 // viewedSessionID is the session of the agent on screen, if any.
-func (m model) viewedSessionID() string {
+func (m *model) viewedSessionID() string {
 	if e := m.viewedEntry(); e != nil {
 		return e.SessionID
 	}
@@ -188,7 +188,7 @@ func (m model) viewedSessionID() string {
 
 // shownGoal is the goal of the conversation on screen: one this terminal
 // drives (local), or one stored by another terminal (remote).
-func (m model) shownGoal() (*goalState, *core.SessionGoal) {
+func (m *model) shownGoal() (*goalState, *core.SessionGoal) {
 	if m.viewKey != "" {
 		if g := m.viewDrive; g != nil && g.session != "" && g.session == m.viewedSessionID() {
 			return g, nil
@@ -220,12 +220,18 @@ func (m *model) goalViewNote(line string) {
 	m.viewNotes = append(m.viewNotes, line)
 }
 
+// viewNoteText is those lines as drawn, errors written out.
+func (m *model) viewNoteText() string {
+	s, _ := m.expandErrors(strings.Join(m.viewNotes, ""))
+	return s
+}
+
 // viewGoalCommand runs /goal clear or /goal <condition> while a session is
 // viewed: the goal is that session's, not main's.
 func (m *model) viewGoalCommand(args string, reply func(string) string) tea.Cmd {
 	e := m.viewedEntry()
 	sid := m.viewedSessionID()
-	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
+	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
 	if args == "clear" || args == "off" || args == "stop" {
 		m.goalViewNote(command)
 		local, remote := m.shownGoal()
@@ -317,12 +323,12 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	g.checking = false
 	switch {
 	case msg.cleared:
-		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth())) + "\n\n")
+		m.goalViewNote(m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth)) + "\n\n")
 		m.forgetGoal(true)
 		return nil
 	case msg.err != nil:
 		g.paused = true
-		m.goalViewNote(m.errorLine("goal check: " + msg.err.Error()))
+		m.goalViewNote(m.errorLine("The goal is paused: it could not be checked. " + m.errText(msg.err, "send a message.")))
 		return nil
 	}
 	g.tokens += msg.res.Tokens
@@ -343,7 +349,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // pauseGoalsOnExit marks the goals this terminal drives paused, so other
 // terminals do not show them as running once nothing drives them.
-func pauseGoalsOnExit(fm model) {
+func pauseGoalsOnExit(ctx context.Context, fm model) {
 	c := fm.opts.Client
 	if c == nil {
 		return
@@ -355,8 +361,8 @@ func pauseGoalsOnExit(fm model) {
 		if d.g == nil || d.sid == "" || !d.g.acked {
 			continue
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		_ = c.UpdateSessionGoal(ctx, d.sid, core.SessionGoal{Condition: d.g.cond, Status: core.GoalPaused,
+		pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		_ = c.UpdateSessionGoal(pctx, d.sid, core.SessionGoal{Condition: d.g.cond, Status: core.GoalPaused,
 			Driver: fm.clientID, Turns: d.g.turns, Tokens: d.g.tokens, SetAt: d.g.set})
 		cancel()
 	}

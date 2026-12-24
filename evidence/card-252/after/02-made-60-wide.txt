@@ -1,0 +1,44 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-252/run/p…
+
+❯ para w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
+  w16 w17 w18 w19 w20 w21 w22 w23 w24 w25
+
+Thought for 0s
+
+● Answer: ans0 ans1 ans2 ans3 ans4 ans5 ans6 ans7 ans8 ans9
+  ans10 ans11 ans12 ans13 ans14 ans15 ans16 ans17 ans18
+  ans19 ans20 ans21 ans22 ans23 ans24 ans25 ans26 ans27
+  ans28 ans29 ANSEND
+
+  - item it0 it1 it2 it3 it4 it5 it6 it7 it8 it9 it10 it11
+  it12 it13 it14 it15 it16 it17 it18 it19 it20 it21 it22
+  it23 it24 it25 it26 it27 it28 it29 ITEMEND
+
+  /very/long/path/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/PATHEND
+
+✻ Brewed for 0s · 120 tokens
+
+❯ run: echo w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13
+  w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25; echo w0
+  w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17
+  w18 w19 w20 w21 w22 w23 w24 w25 >&2; exit 3
+
+● Bash(echo w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 …)
+  ⎿  Error: Exit code 3
+     w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
+     w16 w17 w18 w19 w20 w21 w22 w23 w24 w25
+     w0 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15
+     w16 w17 w18 w19 w20 w21 w22 w23 w24 w25
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: ok TOOLDONE
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

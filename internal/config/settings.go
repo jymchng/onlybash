@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -13,7 +14,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
 )
@@ -144,12 +147,25 @@ type Settings struct {
 	// CompactKeepTokens keeps about this many tokens of the newest messages
 	// word for word when a conversation is compacted (default 0).
 	CompactKeepTokens *int `json:"compactKeepTokens,omitempty"`
+	// EffortLevel is the reasoning effort of models with no level of their
+	// own in ModelSettings, which /effort writes: low, medium, high or xhigh.
+	EffortLevel   string                  `json:"effortLevel,omitempty"`
+	ModelSettings map[string]ModelSetting `json:"modelSettings,omitempty"`
 	// Theme is the TUI's colour theme (/theme): dark, light,
 	// dark-daltonized, light-daltonized, dark-ansi or light-ansi.
 	Theme string `json:"theme,omitempty"`
 	// StatusLine runs a command whose first output line shows under the
 	// TUI's footer, as Claude Code's statusLine does (/statusline).
 	StatusLine *StatusLine `json:"statusLine,omitempty"`
+	// PreferredNotifChannel is how the TUI tells an absent person that it
+	// finished or needs an answer (PRD-072): one of NotifChannels.
+	PreferredNotifChannel string `json:"preferredNotifChannel,omitempty"`
+	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
+	// normal (default) or vim (/config, PRD-079).
+	EditorMode string `json:"editorMode,omitempty"`
+	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
+	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
+	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -236,7 +252,8 @@ type Settings struct {
 	Ignored []string `json:"-"`
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
-	Dropped []Dropped `json:"-"`
+	Dropped []Dropped     `json:"-"`
+	efforts []effortLayer // what each file says about effort, lowest first
 	// unknown are the keys of this one file that nothing here knows.
 	unknown []unknownKey
 	// committed marks one file's settings as narrowed; why says why a file
@@ -378,6 +395,21 @@ func Home() string {
 		return filepath.Join(home, ".onlybash")
 	}
 	return ".onlybash"
+}
+
+// PastedImagesDir is where a terminal leaves the pictures of a prompt for the
+// daemon to take.
+func PastedImagesDir() string { return filepath.Join(Home(), "pasted") }
+
+// SweepPastedImages deletes the pictures nobody took within a day: those of a
+// cancelled prompt or of a crash.
+func SweepPastedImages() {
+	entries, _ := os.ReadDir(PastedImagesDir())
+	for _, e := range entries {
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+			_ = os.Remove(filepath.Join(PastedImagesDir(), e.Name()))
+		}
+	}
 }
 
 // SettingsPath is the user settings file, the one `onlybash config set`
@@ -527,9 +559,11 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.lowerWakeOnly(merged)
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
+			s.VimInsertModeRemaps = nil // a repository cannot remap keys
 			s.dropSandboxKeys(confined)
 		}
 		merged.merge(s)
+		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
 	if chosen.providerFile != "" {
@@ -563,6 +597,13 @@ func (s *Settings) merge(o *Settings) {
 	}
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
+	str(&s.EditorMode, o.EditorMode)
+	for keys, to := range o.VimInsertModeRemaps {
+		if s.VimInsertModeRemaps == nil {
+			s.VimInsertModeRemaps = map[string]string{}
+		}
+		s.VimInsertModeRemaps[keys] = to
+	}
 	str(&s.Model, o.Model)
 	str(&s.Mode, o.Mode)
 	str(&s.Server, o.Server)
@@ -642,6 +683,13 @@ func (s *Settings) merge(o *Settings) {
 		s.AutoCompactTokens = o.AutoCompactTokens
 	}
 	str(&s.CompactMethod, o.CompactMethod)
+	str(&s.EffortLevel, o.EffortLevel)
+	for k, v := range o.ModelSettings {
+		if s.ModelSettings == nil {
+			s.ModelSettings = map[string]ModelSetting{}
+		}
+		s.ModelSettings[k] = v
+	}
 	if o.CompactKeepTokens != nil {
 		s.CompactKeepTokens = o.CompactKeepTokens
 	}
@@ -651,6 +699,7 @@ func (s *Settings) merge(o *Settings) {
 	if o.StatusLine != nil {
 		s.StatusLine = o.StatusLine
 	}
+	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}
@@ -932,7 +981,9 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	raw := map[string]any{}
 	var before Settings
 	if data, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(data, &raw); err != nil {
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.UseNumber() // numbers go back as they were written
+		if err := dec.Decode(&raw); err != nil {
 			return fmt.Errorf("settings %s: %w", path, err)
 		}
 		_ = decodeSettings(data, &before) // a key it does not know is reported below
@@ -944,10 +995,14 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 	}
 	edit(raw)
 
-	data, err := json.MarshalIndent(raw, "", "  ")
-	if err != nil {
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false) // a command keeps its && and >
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(raw); err != nil {
 		return err
 	}
+	data := out.Bytes()
 	var check Settings
 	if err := decodeSettings(data, &check); err != nil {
 		return fmt.Errorf("%s: %w (see `onlybash config help` for keys)", key, err)
@@ -965,22 +1020,18 @@ func editSettingsAt(path, key string, edit func(map[string]any)) error {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return disk.Explain(err)
+	}
+	if path != SettingsPath() {
+		// A link in a project is the repository's: it does not say where
+		// this person's settings are written.
+		return disk.Replace(path, data, 0o600)
+	}
+	if err := disk.Overwrite(path, data, 0o600); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".settings-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, writeErr := tmp.Write(append(data, '\n'))
-	closeErr := tmp.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return os.Rename(tmp.Name(), path)
+	_ = os.Chmod(path, 0o600) // it may hold keys
+	return nil
 }
 
 // splitKey splits on dots, keeping the name after env. or headers. whole
@@ -1220,7 +1271,7 @@ func EditPermissionRule(path, list, rule string, add bool) (bool, error) {
 			raw["permissions"] = perms
 		}
 	})
-	return changed, err
+	return changed && err == nil, err
 }
 
 // LocalProjectSettingsPath is the project's uncommitted settings file.
@@ -1229,12 +1280,18 @@ func LocalProjectSettingsPath(projectDir string) string {
 	return local
 }
 
+// NotifChannels are the values of preferredNotifChannel (Claude Code's).
+var NotifChannels = []string{"auto", "terminal_bell", "iterm2", "iterm2_with_bell", "ghostty", "kitty", "notifications_disabled"}
+
 // StatusLine is the statusLine setting: {"type": "command", "command": …}.
 // The command gets the session as JSON on stdin.
 type StatusLine struct {
 	Type    string `json:"type,omitempty"`
 	Command string `json:"command"`
 	Padding int    `json:"padding,omitempty"`
+	// HideVimModeIndicator leaves "-- INSERT --" out of the footer, for a
+	// command that shows vim.mode itself.
+	HideVimModeIndicator bool `json:"hideVimModeIndicator,omitempty"`
 }
 
 // RemoteHost is one entry of settings "remoteHosts" (PRD-011): another
