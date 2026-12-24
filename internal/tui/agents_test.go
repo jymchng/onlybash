@@ -1222,3 +1222,20 @@ func TestHubPinIsStored(t *testing.T) {
 		t.Fatal("a pin that was not taken off is not shown")
 	}
 }
+
+// The colour of an agent file is on the mark and the name, not on the rest.
+func TestPanelAgentColour(t *testing.T) {
+	prev := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256)
+	defer lipgloss.SetColorProfile(prev)
+	e := running("t1", "alpha", "Count words")
+	e.Color = "purple"
+	m := agentModel(e, running("t2", "beta", "Read"))
+	m.styles = newStyles(false)
+	panel, _ := m.renderAgentPanel(100)
+	lines := strings.Split(panel, "\n")
+	name := coloured(agentColour("purple"), "").Render("◯ alpha")
+	if !strings.HasPrefix(lines[1], "  "+name) || !strings.Contains(name, "141") || strings.Contains(lines[2], "141") {
+		t.Errorf("%q\n%q", lines[1], lines[2])
+	}
+}

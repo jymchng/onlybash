@@ -10,6 +10,7 @@ import (
 
 // artifactCreate is the body for POST /v1/artifacts.
 type artifactCreate struct {
+	_           [0]func()
 	URI         string `json:"uri"`
 	ContentType string `json:"content_type"`
 	SizeBytes   int64  `json:"size_bytes"`

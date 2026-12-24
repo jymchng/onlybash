@@ -487,7 +487,7 @@ func (d *diffFiles) end() {
 
 // invokedReview is the bundled review a prompt asks for.
 func invokedReview(cfg *Config) (name, args string, ok bool) {
-	sk, args, ok := invokedSkill(cfg)
+	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
 	if !ok || sk.Scope != skills.ScopeBundled {
 		return "", "", false
 	}

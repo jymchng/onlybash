@@ -110,9 +110,12 @@ func TestCLIUnknownOption(t *testing.T) {
 func TestCLIOptionProblems(t *testing.T) {
 	t.Parallel()
 	for want, args := range map[string][]string{
-		`onlybash: invalid value "/no/such" for --add-dir: /no/such is not a folder`:       {"-p", "--add-dir", "/no/such", "hi"},
-		"onlybash: a value is missing after --model (`onlybash --help` lists the options)": {"-p", "--model"},
-		"onlybash: unknown option --frob (`onlybash --help` lists the options)":            {"agent", "list", "--frob"},
+		`onlybash: invalid value "/no/such" for --add-dir: /no/such is not a folder`:                       {"-p", "--add-dir", "/no/such", "hi"},
+		"onlybash: a value is missing after --model (`onlybash --help` lists the options)":                 {"-p", "--model"},
+		"onlybash: unknown option --frob (`onlybash --help` lists the options)":                            {"agent", "list", "--frob"},
+		"onlybash: unknown option --agnts; did you mean --agents? (`onlybash --help` lists the options)":   {"--agnts", "{}"},
+		"onlybash: unknown option --verbos; did you mean --verbose? (`onlybash --help` lists the options)": {"-p", "-verbos", "hi"},
+		"onlybash: unknown option --limt; did you mean --limit? (`onlybash --help` lists the options)":     {"agent", "list", "--limt=3"},
 	} {
 		if code, _, errOut := run(args...); code != exitUsage || errOut != want+"\n" {
 			t.Errorf("%v: %d %q", args, code, errOut)

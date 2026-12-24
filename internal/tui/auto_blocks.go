@@ -210,6 +210,9 @@ func (m *model) closeAnswered(ev *core.Event) {
 		return
 	}
 	m.markAnswered(m.question)
+	if ev.Data["withdrawn"] == true {
+		m.history = append(m.history, m.styles.dim.Render("  ⎿  "+shownText(m.question.questions[0].From)+" no longer waits for an answer")+"\n\n")
+	}
 	m.question = nil
 	if ev.Data["expired"] == true {
 		m.history = append(m.history, m.styles.dim.Render("  ⎿  Nobody answered in time: blocked · /permissions to approve it")+"\n\n")

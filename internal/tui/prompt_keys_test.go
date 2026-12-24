@@ -181,7 +181,7 @@ func TestTranscriptView(t *testing.T) {
 		at = i
 	}
 	view := func() string { o, _ := m.layout(); return o }
-	if !strings.Contains(view(), "❯ second prompt") || !strings.Contains(view(), "ctrl+o to close") {
+	if !strings.Contains(view(), "❯ second prompt") || !strings.Contains(view(), "ctrl+o or esc to close") {
 		t.Fatalf("opens at the end:\n%s", view())
 	}
 	m = pressAll(t, m, "{", "{")

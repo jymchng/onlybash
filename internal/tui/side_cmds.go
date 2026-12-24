@@ -110,7 +110,7 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 			entries = append(entries, e)
 		}
 	}
-	if len(entries) > 0 {
+	if entries = finishedSteps(entries); len(entries) > 0 {
 		if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
 			return "", err
 		}
@@ -118,7 +118,28 @@ func copySession(ctx context.Context, c *client.Client, agentID, ws, sessionID s
 	return created.ID, nil
 }
 
-// branchCommand runs /branch [name] (also /fork): the conversation so far
+// finishedSteps leaves out the step a running turn is in: a model takes no
+// tool call without its result.
+func finishedSteps(entries []map[string]any) []map[string]any {
+	done := map[any]bool{}
+	for i := len(entries) - 1; i >= 0; i-- {
+		switch e := entries[i]; e["role"] {
+		case "tool":
+			done[e["tool_call_id"]] = true
+		case "assistant":
+			calls, _ := e["tool_calls"].([]any)
+			for _, c := range calls {
+				if call, _ := c.(map[string]any); !done[call["id"]] {
+					return entries[:i]
+				}
+			}
+			return entries
+		}
+	}
+	return entries
+}
+
+// branchCommand runs /branch [name]: the conversation so far
 // is copied to a new session, which this terminal goes on in; the original
 // stays as it was.
 func (m *model) branchCommand(args string) tea.Cmd {

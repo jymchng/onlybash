@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -61,5 +63,36 @@ func TestSkillsPanel(t *testing.T) {
 	m = pressKeys(t, m, kEsc)
 	if h := strings.Join(m.history, ""); !strings.Contains(h, "⎿  No changes") {
 		t.Fatalf("history:\n%s", h)
+	}
+}
+
+// Card #403: what a skill's header has and OnlyBash does not use is named.
+func TestSkillsPanelNamesUnusedFields(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 40
+	m.openSkillsSheet([]skills.Skill{{Name: "a", Unused: []string{"context", "metadata"}}, {Name: "b"}}, nil)
+	if s := stripANSI(m.renderSkillsSheet(60)); !strings.Contains(s, "fields without effect here: context, metadata\n") {
+		t.Errorf("%s", s)
+	}
+	m.skillsPanel.cursor = 1
+	if s := stripANSI(m.renderSkillsSheet(60)); strings.Contains(s, "without effect") {
+		t.Errorf("%s", s)
+	}
+}
+
+// A skill's effort does not replace the environment's.
+func TestEffortOfTheEnvironmentIsMarked(t *testing.T) {
+	for env, want := range map[string]string{"": "low ", "high": "high true", "auto": " true"} {
+		t.Setenv("ONLYBASH_EFFORT_LEVEL", env)
+		md := TaskMetadata(&Options{Effort: "low"})
+		if got := md["effort"] + " " + md[runtime.EffortFixedKey]; got != want {
+			t.Errorf("%q: %q, want %q", env, got, want)
+		}
+	}
+	for data, want := range map[string]string{"": "✻ /s uses m for this turn\n", "is gone": "⚠ /s: the model x is gone. This turn uses m\n"} {
+		ev := &core.Event{Type: "skill.model", Data: map[string]any{"skill": "s", "model": "m", "asked": "x", "problem": data}}
+		if got := RenderEvent(&Options{Plain: true}, ev); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }

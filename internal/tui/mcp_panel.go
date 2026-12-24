@@ -116,8 +116,13 @@ func mcpActions(s mcp.Status) []string {
 			acts = append(acts, "Disable in this project")
 		}
 	}
-	acts = append(acts, "Reconnect", "Back")
-	return acts
+	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval {
+		acts = append(acts, "Reconnect")
+	}
+	if s.Scope != mcp.ScopeProject {
+		acts = append(acts, map[bool]string{true: "Enable", false: "Disable"}[s.State == mcp.StateDisabled])
+	}
+	return append(acts, "Back")
 }
 
 func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
@@ -159,6 +164,13 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				return m.mcpSignOut(s)
 			case "Reconnect":
 				p.loading, p.busy, p.err = true, "Connecting again…", ""
+				return m.reconnectMCP(s.Name)
+			case "Disable", "Enable":
+				if err := config.SwitchMCP(projectDir(&m.opts), s.Name, acts[p.action] == "Enable"); err != nil {
+					p.err = m.errText(err, "")
+					return nil
+				}
+				p.loading, p.action = true, 0
 				return m.loadMCP(true, false)
 			default:
 				approve := strings.HasPrefix(acts[p.action], "Approve")
@@ -318,6 +330,9 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		rows = append(rows, [2]string{"Config", s.Source})
 	}
 	rows = append(rows, [2]string{strings.TrimSuffix(target, ":"), s.Target})
+	if s.Cwd != "" {
+		rows = append(rows, [2]string{"Folder", s.Cwd})
+	}
 	if s.Server != "" {
 		rows = append(rows, [2]string{"Server", s.Server})
 	}
@@ -333,6 +348,14 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+	}
+	if s.HeadersHelper != "" { // whole: an approval covers it
+		b.WriteString("\n  Runs for its headers:\n")
+		for _, para := range strings.Split(s.HeadersHelper, "\n") {
+			for _, l := range commandLines(shownText(para), max(10, width-6)) {
+				b.WriteString("    " + l + "\n")
+			}
+		}
 	}
 	if s.Error != "" {
 		b.WriteString("\n" + errorRows(st, "Error: "+s.Error, width))

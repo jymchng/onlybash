@@ -20,6 +20,7 @@ import (
 
 // Ending is a daemon that ended without being asked to.
 type Ending struct {
+	_       [0]func()
 	PID     int       `json:"pid"`
 	Version string    `json:"version"`
 	Started time.Time `json:"started"`

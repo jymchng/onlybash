@@ -25,6 +25,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -41,6 +42,9 @@ const FileName = "SKILL.md"
 const (
 	MaxNameLen        = 64
 	MaxDescriptionLen = 1024
+	// MaxListed bounds description and when_to_use together, as in Claude Code.
+	MaxListed = 1536
+	maxPaths  = 512
 	// MaxBodyBytes bounds a skill body loaded into context.
 	MaxBodyBytes = 256 << 10
 	// maxDocument bounds a SKILL.md or command file.
@@ -75,6 +79,25 @@ type Skill struct {
 	// DisallowedTools is the frontmatter's disallowed-tools: rules that
 	// refuse calls for the rest of the turn that uses the skill.
 	DisallowedTools []string `json:"disallowed_tools,omitempty"`
+	// WhenToUse follows the description where the model reads it.
+	WhenToUse string `json:"when_to_use,omitempty"`
+	// Arguments are the names of $name placeholders, in the order of the
+	// arguments they stand for.
+	Arguments []string `json:"arguments,omitempty"`
+	// Model and Effort count for the turn in which a person types /<name>.
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	// Paths are the files the skill is for. The model reads them with the
+	// description; nothing matches them.
+	Paths string `json:"paths,omitempty"`
+	// Fork (context: fork) gives the skill to a subagent of its own instead
+	// of the conversation; Agent is the subagent's name and Wait
+	// (background: false) keeps the turn until it has answered.
+	Fork  bool   `json:"fork,omitempty"`
+	Agent string `json:"agent,omitempty"`
+	Wait  bool   `json:"wait,omitempty"`
+	// Unused are the frontmatter's fields that do nothing in OnlyBash.
+	Unused []string `json:"unused_fields,omitempty"`
 	// ArgumentHint is shown after /<name> in a client's command menu.
 	ArgumentHint string `json:"argument_hint,omitempty"`
 	// UserInvocable is false when the frontmatter says
@@ -282,16 +305,57 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 			}
 		}
 	}
-	sk.Description = termtext.Printable(strings.Join(strings.Fields(sk.Description), " "))
-	if r := []rune(sk.Description); len(r) > MaxDescriptionLen {
-		sk.Description = string(r[:MaxDescriptionLen])
-	}
+	sk.Description = oneLine(sk.Description, MaxDescriptionLen)
 	sk.AllowedTools, sk.DisallowedTools = toolRules(meta["allowed-tools"]), toolRules(meta["disallowed-tools"])
+	sk.WhenToUse = oneLine(meta["when_to_use"], MaxListed-len([]rune(sk.Description)))
+	sk.Paths = oneLine(strings.Join(frontmatter.List(meta["paths"]), ", "), maxPaths)
+	sk.Arguments = strings.FieldsFunc(meta["arguments"], func(r rune) bool { return !nameRune(r) && r != '-' })
+	if m := oneLine(meta["model"], 200); !strings.EqualFold(m, "inherit") {
+		sk.Model = m
+	}
+	sk.Fork = strings.EqualFold(strings.TrimSpace(meta["context"]), "fork")
+	if sk.Fork {
+		sk.Agent = oneLine(meta["agent"], MaxNameLen*2)
+		background, ok := frontmatter.Bool(meta["background"])
+		sk.Wait = ok && !background
+	}
+	for key, v := range meta {
+		switch key {
+		case "context", "agent", "background":
+			if _, ok := frontmatter.Bool(v); sk.Fork && (ok || key != "background") {
+				continue
+			}
+			key += ": " + v
+		case "name", "description", "argument-hint", "user-invocable", "disable-model-invocation",
+			"allowed-tools", "disallowed-tools", "when_to_use", "paths", "arguments", "model":
+			continue
+		case "effort":
+			if e := strings.ToLower(strings.TrimSpace(v)); slices.Contains(efforts, e) {
+				sk.Effort = e
+				continue
+			}
+			key += ": " + v
+		}
+		sk.Unused = append(sk.Unused, oneLine(key, 80))
+	}
+	sort.Strings(sk.Unused)
 	if v := meta["disallowed-tools"]; strings.HasPrefix(v, "[") != strings.HasSuffix(v, "]") || strings.Count(v, "(") != strings.Count(v, ")") {
 		misread("disallowed-tools: %q is not complete, so no tool is allowed", v)
 		sk.DisallowedTools = []string{"*"}
 	}
 	return sk, meta, body, err
+}
+
+// efforts are the values of the effort field.
+var efforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// oneLine is at most most characters of s, fit for a line of a terminal.
+func oneLine(s string, most int) string {
+	s = termtext.Printable(strings.Join(strings.Fields(s), " "))
+	if r := []rune(s); len(r) > most {
+		s = string(r[:most])
+	}
+	return s
 }
 
 // toolRules reads allowed-tools and disallowed-tools: tool names and rules between commas or
@@ -419,6 +483,8 @@ var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 func validName(n string) bool { return len(n) <= MaxNameLen && nameRE.MatchString(n) }
 
 // Find returns the skill named name.
+//
+//go:noinline
 func Find(all []Skill, name string) (Skill, bool) {
 	for _, s := range all {
 		if s.Name == name {

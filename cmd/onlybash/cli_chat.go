@@ -63,6 +63,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var name string
 	var printResult, allowBypass, verbose bool
 	outputFormat, inputFormat := "text", "text"
+	var systemPromptFile, appendSystemPromptFile, agentsArg, autocompact string
 	var systemPrompt, appendSystemPrompt, fallbackModel, jsonSchema, newSessionID, effort string
 	var maxTurns int
 	var allowedTools, disallowedTools toolRuleList
@@ -89,6 +90,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&verbose, "verbose", false, "with --print: show running commands' new output lines on stderr (text), or emit every event (stream-json)")
 		fs.StringVar(&systemPrompt, "system-prompt", "", "replace OnlyBash's system prompt for this conversation")
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
+		fs.StringVar(&systemPromptFile, "system-prompt-file", "", "the same from a file; with --system-prompt both count, the file first")
+		fs.StringVar(&appendSystemPromptFile, "append-system-prompt-file", "", "the same from a file; with --append-system-prompt both count, the file first")
+		fs.StringVar(&agentsArg, "agents", "", "subagents for this conversation, as JSON: {\"NAME\": {\"description\": …, \"prompt\": …}}; with --print also a file")
+		fs.StringVar(&autocompact, "autocompact", "", "compact this conversation at so many tokens (200000, 200k, 1m), or auto; nothing is saved")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
 		fs.StringVar(&jsonSchema, "json-schema", "", "with --print: a JSON Schema (an object) the result must match")
 		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is overloaded or not available (comma separated; setting fallbackModel)")
@@ -201,6 +206,22 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		out, ok := termtext.File(stdout)
 		printResult = printResult || !ok || !terminalFile(out)
 	}
+	var problem error
+	if systemPrompt, problem = withFile("system-prompt", systemPromptFile, systemPrompt); problem != nil {
+		return fail(stderr, problem)
+	}
+	if appendSystemPrompt, problem = withFile("append-system-prompt", appendSystemPromptFile, appendSystemPrompt); problem != nil {
+		return fail(stderr, problem)
+	}
+	agents, agentNotes, problem := agentsFlag(agentsArg, printResult)
+	if problem != nil {
+		return fail(stderr, problem)
+	}
+	if printResult || background {
+		for _, n := range agentNotes {
+			say(stderr, "⚠ %s\n", n)
+		}
+	}
 	switch outputFormat {
 	case "text", "json", "stream-json":
 	default:
@@ -304,10 +325,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	var flagSettings *config.Settings
 	flagTask := ""
-	if settingsArg != "" {
-		extra, err := config.ParseSettingsArg(settingsArg)
-		if err != nil {
-			return fail(stderr, err)
+	if settingsArg != "" || autocompact != "" {
+		extra := &config.Settings{}
+		var err error
+		if settingsArg != "" {
+			if extra, err = config.ParseSettingsArg(settingsArg); err != nil {
+				return fail(stderr, err)
+			}
+		}
+		if autocompact != "" {
+			if err := autoCompactFlag(autocompact, extra); err != nil {
+				return usageError(stderr, "%v", err)
+			}
 		}
 		if err := config.FlagProblem(extra); err != nil {
 			return fail(stderr, err)
@@ -409,6 +438,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if !printResult {
+		for _, n := range agentNotes {
+			warning = strings.TrimPrefix(warning+"\n\n⚠ "+n, "\n\n⚠ ")
+		}
 		// What runCLI printed is behind the TUI's screen.
 		for _, d := range config.DroppedSettings() {
 			if d.Refused() {
@@ -427,13 +459,22 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	if flagTask != "" {
+	if flagTask != "" || agents != "" {
 		info, err := c.RuntimeInfo(ctx)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		if !slices.Contains(info.Capabilities, api.CapabilitySettings) {
-			return fail(stderr, errors.New("--settings needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart"))
+		option := ""
+		switch {
+		case flagTask != "" && !slices.Contains(info.Capabilities, api.CapabilitySettings):
+			if option = "--settings"; settingsArg == "" {
+				option = "--autocompact"
+			}
+		case agents != "" && !slices.Contains(info.Capabilities, api.CapabilityAgents):
+			option = "--agents"
+		}
+		if option != "" {
+			return fail(stderr, errors.New(option+" needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart"))
 		}
 	}
 
@@ -781,7 +822,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			run.AllowedTools, run.DisallowedTools, run.Tools = allowedTools, disallowedTools, toolsFlag.metadata()
 			run.DisableSlashCommands, run.MCPConfig, run.StrictMCPConfig = noSlash, mcpConfig, strictMCP
 			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
-			run.SystemPrompt, run.AppendSystemPrompt = systemPrompt, appendSystemPrompt
+			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
 			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
@@ -789,9 +830,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				md["piped_input"] = "true"
 			}
 			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
-			if level := run.EffortLevel(); level != "" {
-				md["effort"] = level
-			}
+			run.PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
 				// --bg --goal-max: the daemon drives the run (PRD-026).
@@ -878,6 +917,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		InputFormat:          inputFormat,
 		SystemPrompt:         systemPrompt,
 		AppendSystemPrompt:   appendSystemPrompt,
+		Agents:               agents,
 		MaxTurns:             maxTurns,
 		AllowedTools:         allowedTools,
 		FallbackModel:        fallbackModel,

@@ -214,6 +214,8 @@ func Terminal(w io.Writer) io.Writer {
 
 // File returns the file under w, for code that asks about the terminal or
 // draws on it by itself.
+//
+//go:noinline
 func File(w io.Writer) (*os.File, bool) {
 	if t, ok := w.(*Writer); ok {
 		return t.file, t.file != nil

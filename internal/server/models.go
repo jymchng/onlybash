@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // modelCatalogTTL bounds how long a provider's live model list is reused.
@@ -75,12 +76,16 @@ func newProviderSet(s *Server) *providerSet {
 
 // config is the configuration with the providers the settings files define
 // now; nil on a server without one.
+//
+//go:noinline
 func (p *providerSet) config() *config.Config {
 	cfg, _ := p.live.Config()
 	return cfg
 }
 
 // sameProvider reports whether a client built from a serves b.
+//
+//go:noinline
 func sameProvider(a, b model.ProviderConfig) bool {
 	a.KeySource, b.KeySource = "", ""
 	a.TokenSource, b.TokenSource = nil, nil // it reads the credential store on each use
@@ -96,6 +101,8 @@ func (s *Server) startedWith() model.ProviderConfig {
 
 // settings is the server's configuration with the providers as the settings
 // files define them now.
+//
+//go:noinline
 func (s *Server) settings() *config.Config {
 	if s.providers == nil {
 		return s.Config
@@ -306,6 +313,7 @@ func (p *providerSet) pricing(ctx context.Context, provider, modelID string) mod
 	return model.Pricing{}
 }
 
+//go:noinline
 func contains(list []string, s string) bool {
 	for _, v := range list {
 		if v == s {
@@ -365,6 +373,8 @@ func (s *Server) providerFor(name string) (model.Provider, error) {
 // the configured default, else the first model the provider's catalogue
 // lists (the ChatGPT backend's list depends on the plan, so no fixed default
 // is right for every account); "" when there is none.
+//
+//go:noinline
 func (p *providerSet) DefaultModel(ctx context.Context, provider string) string {
 	id, _ := p.defaultModel(ctx, provider)
 	return id
@@ -489,4 +499,63 @@ func (e *Executor) allowedModel(ctx context.Context, task *core.Task, session *c
 	a := *agent
 	a.Model = to
 	return &a, nil
+}
+
+// skillModel puts the model of a skill that a person started as /name in the
+// place of the conversation's, for this turn. One that cannot be used changes
+// nothing, and that is said. A project's skill cannot send the conversation to
+// another provider.
+func (e *Executor) skillModel(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent, list []skills.Skill) *core.Agent {
+	sk, _, ok := skills.Invoked(list, task.Input)
+	if name := task.Metadata[forkedSkillKey]; name != "" {
+		sk, ok = skills.Find(list, name)
+	} else if sk.Fork {
+		return agent // its subagent's
+	}
+	if !ok || sk.Model == "" || e.srv.providers == nil {
+		return agent
+	}
+	cfg := e.srv.settings()
+	st, err := config.ModelSettings(settingsDir(task), taskFlag(task))
+	if cfg == nil || err != nil {
+		return agent
+	}
+	a := *agent
+	a.Model = e.srv.providers.offered(ctx, cfg, agent.Provider, sk.Model)
+	why := ""
+	if a.Model == "" {
+		a.Model, a.Provider, why = namedModel(cfg, st, sk.Model, sk.Scope == skills.ScopeUser, agent.Provider)
+	}
+	switch {
+	case why == noSuchModel:
+		why = "is not in the /model list of this provider and has no entry in the setting agentModels"
+	case why == "" && len(st.AllowedModels([]string{a.Model})) == 0:
+		why = "is not allowed by the settings (availableModels, deniedModels)"
+	case why == "" && a.Model == agent.Model && a.Provider == agent.Provider:
+		return agent
+	}
+	data := map[string]any{"skill": sk.Name, "asked": sk.Model, "model": a.Model}
+	if why != "" {
+		data["model"], data["problem"] = agent.Model, why
+	}
+	e.recordEvent(ctx, task, session, core.Event{Type: "skill.model", Data: data})
+	if why != "" {
+		return agent
+	}
+	return &a
+}
+
+// offered finds a model that a person could choose in /model for provider: its
+// id, or for a Claude family ("haiku") the newest of it. "" when there is none.
+func (p *providerSet) offered(ctx context.Context, cfg *config.Config, provider, want string) string {
+	found, newest := "", 0
+	for _, id := range p.entry(ctx, cfg, firstNonEmpty(provider, cfg.Provider)).Models {
+		if id == want {
+			return id
+		}
+		if family, version := model.ClaudeVersion(id); family != "" && version > newest && strings.EqualFold(family, want) {
+			found, newest = id, version
+		}
+	}
+	return found
 }

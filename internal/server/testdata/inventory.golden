@@ -60,6 +60,7 @@ POST /v1/approvals/{approval_id}/decision
 POST /v1/approvals/{approval_id}/hold
 POST /v1/artifacts
 POST /v1/fabric/messages
+POST /v1/mcp/{server}/reconnect
 POST /v1/remote/bundles
 POST /v1/remote/hosts/{host}/*
 POST /v1/remote/spawn
@@ -78,6 +79,7 @@ POST /v1/sessions/{session_id}/hooks
 POST /v1/sessions/{session_id}/messages
 POST /v1/sessions/{session_id}/pause
 POST /v1/sessions/{session_id}/rewind
+POST /v1/sessions/{session_id}/subtasks
 POST /v1/sessions/{session_id}/workflows
 POST /v1/shells/{shell_id}/kill
 POST /v1/tasks/{task_id}/background

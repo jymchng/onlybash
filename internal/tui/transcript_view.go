@@ -455,15 +455,15 @@ func (m *model) renderTranscriptBar(width int) string {
 	if m.find != nil && m.find.active {
 		return rule + m.renderSearchPrompt(width) + "\n"
 	}
-	text := "Transcript · ctrl+o to close · ? for keys"
+	text := "Transcript · ctrl+o or esc to close · ? for keys"
 	if m.find != nil {
-		text = fmt.Sprintf("Transcript · %s · n/N for the next/previous match · ctrl+o to close", m.find.counter())
+		text = fmt.Sprintf("Transcript · %s · n/N for the next/previous match · esc to close", m.find.counter())
 	}
 	switch {
 	case t.problem != "":
 		text = "Could not read the whole transcript. " + t.problem
 	case t.loading && !t.loaded:
-		text = "Reading the transcript… · ctrl+o to close"
+		text = "Reading the transcript… · ctrl+o or esc to close"
 	}
 	out := rule + st.dim.Render(layoutText("  "+text, width)) + "\n"
 	if t.help {

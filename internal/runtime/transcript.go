@@ -412,6 +412,8 @@ func (t *Transcript) saveNewest() error {
 // payloadVersionLocked encodes the transcript and reports the version it
 // encodes. mu must be held: every mutation bumps version under mu, so the
 // payload and the version always describe the same entries.
+//
+//go:noinline
 func (t *Transcript) payloadVersionLocked() ([]byte, uint64, error) {
 	payload, err := t.payloadLocked()
 	return payload, t.version.Load(), err
@@ -756,6 +758,8 @@ func (t *Transcript) Prune(maxBytes int) error {
 }
 
 // truncateBytes returns at most n bytes of s without splitting a UTF-8 rune.
+//
+//go:noinline
 func truncateBytes(s string, n int) string {
 	if n <= 0 {
 		return ""

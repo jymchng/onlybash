@@ -65,7 +65,7 @@ Cards and the names P11 to P24 are explained under
 | `/fast` | not for OnlyBash | a mode of Anthropic's models |
 | `/fewer-permission-prompts` | missing | P19 |
 | `/focus` | missing | P24 |
-| `/fork` | partly | another name of `/branch`; Claude Code starts the copy in the background; card 405 |
+| `/fork` | partly | the copy works in this folder, not in a worktree of its own; the name in the confirmation cannot be clicked ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | `/goal` | same | [Working with a goal](tui.md#working-with-a-goal); `/goal-max` is OnlyBash's own |
 | `/help` | same | |
 | `/hooks` | partly | also approves; shows what does not run as unsupported (run) |
@@ -77,7 +77,7 @@ Cards and the names P11 to P24 are explained under
 | `/list-agents`, `/peers` | missing | the agent panel (`↓`) and the hub show them; P15 |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
-| `/mcp` | partly | panel with approval, tools and sign-in; no `reconnect`, `enable`, `disable` as arguments (`internal/tui/mcp_panel.go`); card 406 |
+| `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
 | `/notifications` | missing | P24 |
@@ -103,7 +103,7 @@ Cards and the names P11 to P24 are explained under
 | `/status` | same | |
 | `/statusline` | partly | takes a command; the model does not write one for you |
 | `/stop` | missing | `x` in the agent panel, `onlybash stop ID`; P15 |
-| `/subtask` | missing | card 405 |
+| `/subtask` | same | [`/fork` and `/subtask`](tui.md#fork-and-subtask) |
 | `/ship`, `/steward` | missing | P19 |
 | `/tasks`, `/bashes` | partly | without the name `/bashes` |
 | `/team-onboarding` | missing | P24 |
@@ -130,12 +130,12 @@ prints `usage: onlybash root`; card 401.
 | `onlybash "prompt"`, `-p`, piped text, `-c`, `-r` | partly | `-r ID` finds a conversation only from its own folder; card 400 |
 | `--add-dir`, `--append-system-prompt`, `--system-prompt`, `--fork-session`, `--name`, `--session-id`, `--no-session-persistence` | same | `cli_chat.go` |
 | `--agent` | same | an unknown name is refused (run) |
-| `--agents` | missing | run; card 401 |
-| `--append-system-prompt-file`, `--system-prompt-file` | missing | run; card 401 |
+| `--agents` | partly | fields without effect in [agent files](agents.md#fields) have none here; also checked with `--resume` |
+| `--append-system-prompt-file`, `--system-prompt-file` | same | `prompt_files.go` |
 | `--append-subagent-system-prompt`, `…-file`, `--system-prompt-snapshot`, `--exclude-dynamic-system-prompt-sections` | missing | P18 |
 | `--allowedTools`, `--disallowedTools` | same | a rule that can match nothing is named (`TestCLIDeadRules`) |
 | `--allow-dangerously-skip-permissions`, `--dangerously-skip-permissions`, `--permission-mode` | same | an unknown mode is refused (run) |
-| `--autocompact` | missing | run; card 401 |
+| `--autocompact` | partly | the managed settings go before it; `auto` is a fixed 400,000 tokens; less than 100,000 is accepted |
 | `--ax-screen-reader` | same | [Screen reader mode](tui.md#screen-reader-mode) |
 | `--bare` | same | |
 | `--betas` | missing | `ANTHROPIC_BETAS` does it; P18 |
@@ -326,11 +326,12 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
-| `headersHelper`, `cwd` | missing | card 406 |
+| `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
-| elicitation, roots | missing | `internal/mcp/client.go`; card 406 |
-| `list_changed` | missing | the notice is dropped (`internal/mcp/client.go`); card 406 |
+| elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
+| roots | missing | `internal/mcp/client.go` |
+| `list_changed` | partly | over HTTP only while a call runs: no stream is held open |
 | reconnecting | partly | with the next run, after 30 seconds |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
@@ -341,12 +342,15 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | files in `.claude/agents`, `~/.claude/agents`, plugins | same | [agents.md](agents.md) |
 | `name`, `description`, `tools`, `disallowedTools`, `permissionMode`, `model`, `effort`, `isolation` | partly | they only narrow; `sonnet` and the like need `agentModels`; `disallowedTools: Edit, Write` does not stop `bash` (**P58**, use `permissionMode: plan`) |
-| `background`, `color` | missing | accepted without an effect; card 409 |
-| `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `omitClaudeMd`, `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning; cards 409 and 410 |
-| built-in `Explore` and `Plan` | missing | a new subagent gets any name; card 409 |
+| `maxTurns`, `skills`, `omitClaudeMd`, `color` | same | [agents.md](agents.md#fields); `color` in the panel, not in the transcript |
+| `mcpServers` | partly | names only; a server written out is not started |
+| `memory` | partly | at most 8 KB, through the tool `auto_memory`; `user` in a repository's file needs its trust |
+| `background` | missing | accepted without an effect: agents are always in the background |
+| `hooks`, `initialPrompt`, `autoCompactWindow`, `experimental` | missing | named in a warning; card 410 |
+| built-in `Explore` and `Plan` | missing | a new subagent gets any name |
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
-| with the conversation (`/subtask`) | missing | card 405 |
+| with the conversation (`/subtask`) | partly | the model does not start one by itself ([`/fork` and `/subtask`](tui.md#fork-and-subtask)) |
 | agent teams | missing | sessions can message each other; card 416 |
 
 ## Skills and commands
@@ -356,12 +360,13 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | folders, `SKILL.md`, `commands/*.md`, files beside it | partly | not in folders below the start folder ([Skills](skills-and-mcp.md#skills)) |
 | `name`, `description`, `argument-hint`, `allowed-tools`, `disable-model-invocation`, `user-invocable` | same | `internal/skills` |
 | `disallowed-tools` | missing | ignored in silence (run); card 393 |
-| `when_to_use`, `arguments`, `model`, `effort`, `paths` | missing | ignored in silence; card 403 |
-| `context: fork`, `agent`, `background` | missing | card 405 |
+| `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
+| `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
+| `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | missing | card 410 |
 | `shell` | missing | P23 |
-| `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | partly | quotes do not join two words into one argument |
-| `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | missing | card 403 |
+| `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
+| `${CLAUDE_SKILL_DIR}`, `${CLAUDE_SESSION_ID}`, `${CLAUDE_EFFORT}`, `${CLAUDE_PROJECT_DIR}` | same | a variable inside an argument stays text |
 | `` !`command` `` | on purpose | arguments are quoted; a project's skill needs a trusted repository ([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)) |
 | skills from MCP servers | missing | card 406 |
 
@@ -440,8 +445,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | MCP elicitation, `headersHelper`, changed lists |
-| 407 | Claude Code's `keybindings.json` |
+| 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
+| 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |
 | 410 | hooks in skills and agent files |

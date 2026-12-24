@@ -512,7 +512,7 @@ func TestServersThatCannotRunAreNamed(t *testing.T) {
 	t.Parallel()
 	dir := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","userConfig":{"region":{"default":"eu"},"token":{}},
 		"mcpServers":{"a":{"command":"a","args":["${user_config.region}"]},"b":{"command":"b","env":{"T":"${user_config.token}"}},
-		"c":{"command":"c","cwd":"."},"d__e":{"command":"d"},"f":{"url":"https://x","headersHelper":"id"}}}`})
+		"c":{"command":"c","type":"x"},"d__e":{"command":"d"},"f":{"url":"https://x","headersHelper":"id ${user_config.region}"}}}`})
 	g, err := newStore(t).Prepare(context.Background(), dir, "")
 	if err != nil {
 		t.Fatal(err)
@@ -543,4 +543,56 @@ func TestReviewShowsTheHookThatRuns(t *testing.T) {
 	if !strings.Contains(text, `hook on PreToolUse(Bash): runs evil (if "Bash(git *)", timeout 5, onFailure "block")`) || strings.Contains(text, "not used") || strings.Contains(text, "not run by") {
 		t.Fatal(text)
 	}
+}
+
+// A plugin approved before its servers' headersHelper was shown does not run
+// it until the person has seen it.
+func TestHelperApprovedUnseen(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	src := write(t, t.TempDir(), map[string]string{".claude-plugin/plugin.json": `{"name":"p","mcpServers":{
+		"a":{"command":"a"},"h":{"url":"https://x.test","headersHelper":"${CLAUDE_PLUGIN_ROOT}/id.sh"},"d":{"command":"d","cwd":"sub"}}}`})
+	s := newStore(t)
+	id := "p@" + DirectMarketplace
+	g, err := s.Prepare(ctx, src, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(g.Text(), "\n"); !strings.Contains(text, "runs for its headers: ${CLAUDE_PLUGIN_ROOT}/id.sh") || !strings.Contains(text, "runs d in sub") {
+		t.Error(text)
+	}
+	if err := g.Commit(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	servers := func(want int) {
+		t.Helper()
+		st, err := s.State()
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := s.Load(id, st.Plugins[id], "")
+		if err != nil || len(p.Servers) != want || len(p.Problems) != 3-want {
+			t.Errorf("%d servers wanted: %+v %v", want, p, err)
+		}
+	}
+	servers(3)
+	if err := s.update(ctx, func(st *State) error {
+		r := st.Plugins[id]
+		r.Helpers = false // as an older OnlyBash left it
+		st.Plugins[id] = r
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	servers(1)
+	if g, err = s.PrepareUpdate(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(g.Text(), "\n"); g.Unchanged || !strings.Contains(text, "runs for its headers") {
+		t.Errorf("the update shows nothing: %v\n%s", g.Unchanged, text)
+	}
+	if err := g.Commit(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	servers(3)
 }

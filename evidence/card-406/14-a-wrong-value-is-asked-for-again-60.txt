@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-406/r60/p…
+
+❯ resource: {}
+
+● git - release (MCP)
+
+● Answered the MCP server git:
+  ⎿  · Which release shall I make? Branch: where it is made
+     from → main
+     · Which release shall I make? Days of notes → many
+     · Which release shall I make? Push it → Yes
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+  MCP server git asks
+  Answers go to this server. Do not enter passwords.
+    Branch   Days of note   Push it   Submit
+
+  Not accepted: Days of notes must be a whole number.
+
+  Which release shall I make?
+
+  Branch: where it is made from
+
+  ❯ 1. main
+       the server's default
+    2. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to
+  cancel
+

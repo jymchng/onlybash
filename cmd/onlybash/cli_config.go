@@ -69,6 +69,7 @@ Keys (camelCase, as in Claude Code's settings.json):
   mcpServers.NAME                an MCP server entry (JSON); see "onlybash mcp help"
   enableAllProjectMcpServers, enabledMcpjsonServers, disabledMcpjsonServers
                                  approve project (.mcp.json) MCP servers
+  disabledMcpServers             other MCP servers that are off
   providers.NAME.FIELD           define or override a provider. FIELD: title, api
                                  (openai|anthropic|codex), baseUrl, auth (apiKey|optional|
                                  none|chatgpt-oauth), apiKey, apiKeyEnv, apiKeyHelper,

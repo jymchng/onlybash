@@ -28,3 +28,14 @@ func CommandName(text string) (string, bool) {
 	}
 	return name, true
 }
+
+// Invoked is the skill that a "/<name> [args]" prompt runs.
+func Invoked(all []Skill, prompt string) (sk Skill, args string, ok bool) {
+	word, args := CutCommand(prompt)
+	name, ok := strings.CutPrefix(word, "/")
+	if !ok {
+		return sk, "", false
+	}
+	sk, ok = Find(all, name)
+	return sk, args, ok && sk.UserInvocable && sk.Enabled()
+}
