@@ -39,6 +39,7 @@ func (s GoalStatus) valid() bool {
 // ControlRequest is a phase control asked for on the active goal, applied
 // at the next safe boundary (PRD-021).
 type ControlRequest struct {
+	_         [0]func()
 	Operation string    `json:"operation"`
 	Reason    string    `json:"reason"`
 	Source    string    `json:"source"`
@@ -64,6 +65,7 @@ type Goal struct {
 
 // MutationReceipt records one change to the list.
 type MutationReceipt struct {
+	_              [0]func()
 	Revision       int64     `json:"revision"`
 	Operation      string    `json:"operation"`
 	GoalID         string    `json:"goal_id"`

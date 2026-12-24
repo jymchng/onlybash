@@ -19,6 +19,7 @@ import (
 
 // SpawnRequest is one spawn_session call.
 type SpawnRequest struct {
+	_              [0]func()
 	Prompt         string `json:"prompt"`
 	Name           string `json:"name,omitempty"`
 	ProjectDir     string `json:"project_dir,omitempty"`
@@ -56,6 +57,7 @@ type SpawnGitRepo struct {
 // HostInfo is what a run may know about a remote host: its name,
 // description and status, never its URL or token.
 type HostInfo struct {
+	_           [0]func()
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Status      string `json:"status,omitempty"`
@@ -65,6 +67,7 @@ type HostInfo struct {
 
 // SpawnResult is what spawn_session returns.
 type SpawnResult struct {
+	_          [0]func()
 	SessionID  string `json:"session_id"`
 	TaskID     string `json:"task_id"`
 	Name       string `json:"name"`
@@ -79,6 +82,7 @@ type SpawnResult struct {
 
 // SpawnedSession is a spawned session's state as session_status reports it.
 type SpawnedSession struct {
+	_             [0]func()
 	SessionID     string    `json:"session_id"`
 	Name          string    `json:"name"`
 	Host          string    `json:"host"`

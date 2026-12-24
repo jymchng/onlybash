@@ -31,6 +31,7 @@ import (
 // WebConfig points the web tools at their services; the zero value uses the
 // public ones. Tests point them at local servers.
 type WebConfig struct {
+	_      [0]func()
 	Client *http.Client
 	// SearchURL is DuckDuckGo's HTML endpoint; BraveURL is Brave Search's
 	// API, used when BraveKey (or $BRAVE_API_KEY) is set.
@@ -78,6 +79,7 @@ var webCache = struct {
 }{pages: map[string]webPage{}}
 
 type webPage struct {
+	_       [0]func()
 	text    string
 	at      time.Time
 	status  int

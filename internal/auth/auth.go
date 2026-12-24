@@ -26,6 +26,7 @@ const FileName = "auth.json"
 
 // Credential is one stored credential.
 type Credential struct {
+	_ [0]func()
 	// Type is "api_key" or "oauth".
 	Type string `json:"type"`
 	// Key is the API key for Type "api_key".

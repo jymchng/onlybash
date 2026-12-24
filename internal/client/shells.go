@@ -11,6 +11,7 @@ import (
 // Shell is a background shell (GET /v1/sessions/{id}/shells, GET
 // /v1/shells/{id}).
 type Shell struct {
+	_           [0]func()
 	ID          string     `json:"id"`
 	SessionID   string     `json:"session_id"`
 	TaskID      string     `json:"task_id"`

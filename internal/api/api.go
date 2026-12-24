@@ -17,6 +17,7 @@ import (
 
 // Deps are the collaborators the API needs. Everything is injected.
 type Deps struct {
+	_       [0]func()
 	Config  *config.Config
 	Store   store.Store
 	Fabric  fabric.Fabric

@@ -279,6 +279,7 @@ func parseWeekly(v string) (days [7]bool, clock string, err error) {
 // ScheduleRequest is what a person asks for (POST /v1/schedules). Times are
 // text: RFC 3339, or "2006-01-02 15:04" in the daemon machine's time.
 type ScheduleRequest struct {
+	_              [0]func()
 	Name           string  `json:"name,omitempty"`
 	Prompt         string  `json:"prompt"`
 	At             string  `json:"at,omitempty"`

@@ -103,6 +103,7 @@ func (e *Executor) inheritSettingsDir(ctx context.Context, task *core.Task) {
 
 // worktree is a subagent's checkout.
 type worktree struct {
+	_      [0]func()
 	Path   string // the worktree's root
 	Dir    string // the folder the child works in (same subfolder as the parent)
 	Branch string

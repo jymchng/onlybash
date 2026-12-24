@@ -259,6 +259,7 @@ func (m *Manager) busyLocked(session, key string) (err error, dying bool) {
 
 // step is one file to put back.
 type step struct {
+	_      [0]func()
 	path   string // from the store's root
 	target entry  // what it becomes; absent: deleted
 	now    entry  // what the safety snapshot holds

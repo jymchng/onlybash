@@ -75,6 +75,7 @@ func (c WorkflowCheck) body() map[string]any {
 
 // WorkflowCheckResult is the last result of a goal's check.
 type WorkflowCheckResult struct {
+	_          [0]func()
 	Outcome    string `json:"outcome"`
 	ExitCode   int    `json:"exit_code"`
 	OutputTail string `json:"output_tail,omitempty"`
@@ -122,6 +123,7 @@ type WorkflowGoal struct {
 
 // GoalReceipt records one change to the list.
 type GoalReceipt struct {
+	_              [0]func()
 	Revision       int64  `json:"revision"`
 	Operation      string `json:"operation"`
 	GoalID         string `json:"goal_id"`

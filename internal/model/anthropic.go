@@ -49,6 +49,7 @@ type anthropicRequest struct {
 // anthropicSystem is one system prompt block. Marking the final block with
 // cache_control creates a prompt-cache breakpoint covering the system prompt.
 type anthropicSystem struct {
+	_            [0]func()
 	Type         string        `json:"type"`
 	Text         string        `json:"text"`
 	CacheControl *cacheControl `json:"cache_control,omitempty"`

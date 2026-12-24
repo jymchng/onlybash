@@ -49,6 +49,7 @@ type Entry struct {
 
 // Call is a tool call.
 type Call struct {
+	_         [0]func()
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"`

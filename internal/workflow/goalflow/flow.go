@@ -28,6 +28,7 @@ const (
 // without a transition (PRD-023). It is persisted with the run, so a
 // restart does not refill the budget.
 type AttemptState struct {
+	_          [0]func()
 	Phase      string `json:"phase"`
 	GoalID     string `json:"goal_id,omitempty"`
 	Idle       int    `json:"idle"`    // no tool ran

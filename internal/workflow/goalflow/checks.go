@@ -46,6 +46,7 @@ type Check struct {
 // NotRun count consecutive results; a pass, a changed check or "Keep
 // trying" resets them.
 type CheckResult struct {
+	_          [0]func()
 	Outcome    string    `json:"outcome"`
 	ExitCode   int       `json:"exit_code"`
 	OutputTail string    `json:"output_tail,omitempty"`

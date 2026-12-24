@@ -24,6 +24,7 @@ import (
 
 // APIError is a non-2xx response from the OnlyBash API.
 type APIError struct {
+	_         [0]func()
 	Status    int    `json:"status"`
 	Code      string `json:"code"`
 	Message   string `json:"message"`

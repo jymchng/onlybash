@@ -16,6 +16,7 @@ import (
 
 // Recipient is an agent send_message can reach.
 type Recipient struct {
+	_         [0]func()
 	Name      string `json:"name"`
 	Kind      string `json:"kind"` // subagent, parent or session
 	SessionID string `json:"session_id"`
@@ -26,6 +27,7 @@ type Recipient struct {
 
 // Delivery reports what became of a message.
 type Delivery struct {
+	_         [0]func()
 	To        string `json:"to"`
 	SessionID string `json:"session_id"`
 	// Status is "queued" (the recipient is working and reads it before its

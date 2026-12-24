@@ -40,6 +40,7 @@ const shellLogLimit = 1 << 20
 
 // ShellInfo is a shell's public state.
 type ShellInfo struct {
+	_           [0]func()
 	ID          string `json:"id"`
 	SessionID   string `json:"session_id"`
 	TaskID      string `json:"task_id"`

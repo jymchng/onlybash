@@ -67,6 +67,7 @@ func (c *Codex) headers(ctx context.Context, r *http.Request) error {
 }
 
 type codexItem struct {
+	_         [0]func()
 	Type      string           `json:"type"`
 	Role      string           `json:"role,omitempty"`
 	Content   any              `json:"content,omitempty"` // []codexContent, or []codexPart with images
@@ -78,6 +79,7 @@ type codexItem struct {
 }
 
 type codexContent struct {
+	_    [0]func()
 	Type string `json:"type"`
 	Text string `json:"text"`
 }

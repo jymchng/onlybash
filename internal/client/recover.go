@@ -45,6 +45,7 @@ const recoverPause = 3 * time.Second
 
 // recovering is the transport of a client WithRecover.
 type recovering struct {
+	_    [0]func()
 	next http.RoundTripper
 	c    *Client
 

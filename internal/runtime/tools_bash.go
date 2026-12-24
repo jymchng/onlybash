@@ -18,6 +18,7 @@ import (
 
 // bashArgs is the documented argument object for the bash tool.
 type bashArgs struct {
+	_               [0]func()
 	Command         string `json:"command"`
 	TimeoutSeconds  int    `json:"timeout_seconds,omitempty"`
 	Background      bool   `json:"background,omitempty"` // older name of run_in_background

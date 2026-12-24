@@ -48,6 +48,7 @@ const userRules = ".claude/rules" // in the person's home folder
 
 // Entry is one scoped instruction file.
 type Entry struct {
+	_    [0]func()
 	File File
 	// Path is relative to the start directory, with slashes; the person's own
 	// rules have a full path.
