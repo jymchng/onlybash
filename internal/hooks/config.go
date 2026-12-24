@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
+	"github.com/jymchng/onlybash/internal/mcp"
 )
 
 // Events a hook can be attached to.
@@ -387,24 +388,30 @@ var claudeNames = map[string][]string{
 	"ask_user_question": {"AskUserQuestion"},
 	"shell_output":      {"BashOutput"},
 	"kill_shell":        {"KillShell"},
+	"mcp_resources":     {"ListMcpResourcesTool"},
 }
 
 // ToolName is the tool's name as hooks are told it.
 func ToolName(tool string) string {
-	if n := claudeNames[tool]; len(n) > 0 {
+	if n := ToolNames(tool); len(n) > 0 {
 		return n[0]
 	}
 	return tool
 }
 
 // ToolNames are Claude Code's names of the tool.
-func ToolNames(tool string) []string { return claudeNames[tool] }
+func ToolNames(tool string) []string {
+	if strings.HasSuffix(tool, mcp.ResourceRead) {
+		return []string{"ReadMcpResourceTool"}
+	}
+	return claudeNames[tool]
+}
 
 func (h Handler) matchesTool(tool string) bool {
 	if h.match == nil { // an invalid matcher could mean any tool
 		return true
 	}
-	return h.match(tool) || slices.ContainsFunc(claudeNames[tool], h.match)
+	return h.match(tool) || slices.ContainsFunc(ToolNames(tool), h.match)
 }
 
 // FileHooks says which hooks wait for Claude Code's file tools: here the model

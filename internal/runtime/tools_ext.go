@@ -178,6 +178,9 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
 	sk, args, ok := invokedSkill(cfg)
 	if !ok {
+		if l, p, args := invokedPrompt(cfg); p != nil {
+			return e.serverPrompt(ctx, cfg, l, p, args)
+		}
 		return cfg.Prompt, nil
 	}
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
@@ -207,6 +210,9 @@ func unknownCommandNote(cfg *Config) string {
 		return ""
 	}
 	if sk, found := skills.Find(cfg.Skills, name); found && sk.UserInvocable && sk.Enabled() {
+		return ""
+	}
+	if _, p, _ := invokedPrompt(cfg); p != nil {
 		return ""
 	}
 	return fmt.Sprintf("\n\n<system-reminder>\nThe message above starts with /%s, which is not a command or skill that can run in this session. Nothing was run for it.\n</system-reminder>", name)

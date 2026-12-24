@@ -96,13 +96,14 @@ func namesRepo(word string, repos []string) bool {
 
 // ArgumentMentions are the mentions in a prompt given on the command line, for
 // core.MetaFileMentions. The daemon leaves out agents and MCP servers.
-func ArgumentMentions(argument, workspace string, addDirs []string) string {
+// With print set an MCP resource stays text, as in Claude Code.
+func ArgumentMentions(argument, workspace string, addDirs []string, print bool) string {
 	words := findMentions(argument)
 	if len(words) == 0 {
 		return ""
 	}
 	repos := workspaceRepos(workspace, addDirs, 20)
-	return strings.Join(slices.DeleteFunc(words, func(w string) bool { return namesRepo(w, repos) }), "\n")
+	return strings.Join(slices.DeleteFunc(words, func(w string) bool { return namesRepo(w, repos) || print && strings.Contains(w, "://") }), "\n")
 }
 
 // withoutRead is a prompt that /rewind put back, without the mentions that
