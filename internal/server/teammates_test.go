@@ -296,3 +296,12 @@ func BenchmarkTeamMessages(b *testing.B) {
 		}
 	}
 }
+
+// A copy of a teammate's conversation (/subtask) is a subagent of its own: the
+// end of its turn is not the teammate's.
+func TestACopyIsNoTeammate(t *testing.T) {
+	meta := forkMetadata(&core.Task{SessionID: "ses_1", Metadata: map[string]string{teammateKey: "ann", "effort": "low"}})
+	if meta[teammateKey] != "" || meta["effort"] != "low" || meta[forkKey] != "ses_1" {
+		t.Errorf("%v", meta)
+	}
+}
