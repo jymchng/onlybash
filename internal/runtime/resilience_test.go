@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -115,7 +116,12 @@ func TestFallbackAllFail(t *testing.T) {
 		}
 		return nil, down
 	})
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.StopFailure: says(hooks.Outcome{})}}
+	run.cfg.Hooks = h
 	_, err := run.engine.Run(context.Background(), run.cfg)
+	if len(h.reqs) != 1 || h.reqs[0].Kind != "server_error" { // the first one's, not the last one's
+		t.Errorf("StopFailure: %+v", h.reqs)
+	}
 	if len(p.seen) != 3 || err == nil || !errors.Is(err, model.ErrUnavailable) {
 		t.Fatalf("%v after %v", err, p.seen)
 	}

@@ -304,3 +304,85 @@ func TestPastedCommandMarkIsText(t *testing.T) {
 		}
 	}
 }
+
+// "@a.txt#10-20" brings only those lines, under the rules of the whole file.
+func TestMentionedLines(t *testing.T) {
+	tr := newMentionRun(t)
+	dir := tr.workdir
+	put(t, filepath.Join(dir, "a.txt"), "one\ntwo\nthree\nfour\nfive\n")
+	put(t, filepath.Join(dir, "sharp#2.txt"), "in the name\n")
+	put(t, filepath.Join(dir, "b.txt#1-2"), "whole b\n")
+	put(t, filepath.Join(dir, "long.txt"), strings.Repeat("0123456789abcde\n", 10_000)+"the end\n")
+	put(t, filepath.Join(dir, "bin"), "a\nb\x00\n")
+	put(t, filepath.Join(dir, "docs", "x"), "")
+	abs := filepath.Join(dir, "a.txt")
+	for _, c := range []struct{ word, line, has string }{
+		{"a.txt#2-3", "Read a.txt#2-3 (2 lines)", "<file path=\"a.txt\" lines=\"2-3\">\ntwo\nthree\n</file>"},
+		{"a.txt#4", "Read a.txt#4 (1 line)", "<file path=\"a.txt\" lines=\"4-4\">\nfour\n</file>"},
+		{abs + "#5-5", "Read " + abs + "#5-5 (1 line)", "\nfive\n</file>"},
+		{"a.txt#4-99999999999999999999", "Read a.txt#4-99999999999999999999 (2 lines, the file ends at line 5)", "lines=\"4-5\">\nfour\nfive\n</file>"},
+		{"long.txt#10001", "Read long.txt#10001 (1 line)", "\nthe end\n</file>"},
+		{"long.txt#1-9999", "Not read long.txt#1-9999 (156.2KB: more than 25,000 tokens)", "in parts"},
+		{"a.txt#6-7", "Not read a.txt#6-7 (the file has 5 lines)", "Not read"},
+		{"a.txt#3-2", "Not read a.txt#3-2 (the first line comes after the last)", "Not read"},
+		{"a.txt#0-2", "Not read a.txt#0-2 (lines count from 1)", "Not read"},
+		{"docs#1-2", "Not read docs#1-2 (a folder has no lines)", "Not read"},
+		{"bin#1", "Not read bin#1 (5B, not text)", "Not read"},
+		{"sharp#2.txt", "Read sharp#2.txt (1 line)", "<file path=\"sharp#2.txt\">\nin the name\n</file>"},
+		{"sharp#2.txt#1", "Read sharp#2.txt#1 (1 line)", "<file path=\"sharp#2.txt\" lines=\"1-1\">"},
+		{"b.txt#1-2", "Read b.txt#1-2 (1 line)", "<file path=\"b.txt#1-2\">\nwhole b\n</file>"},
+	} {
+		got, lines := mentionRun(t, tr, c.word)
+		if len(lines) != 1 || lines[0] != c.line || !strings.Contains(got, c.has) {
+			t.Errorf("%s: %q, want %q and %q in the prompt", c.word, lines, c.line, c.has)
+		}
+	}
+	for _, w := range []string{"none.txt#1-2", "a.txt#", "a.txt#x", "a.txt#1-", "a.txt#-2", "a.txt#1-2-3", "a.txt#+1", "#3"} {
+		if got, lines := mentionRun(t, tr, w); lines != nil || got != tr.cfg.Prompt {
+			t.Errorf("%q: %q", w, lines)
+		}
+	}
+	put(t, abs, "ONE\nTWO\n")
+	if got, lines := mentionRun(t, tr, "a.txt#1", "a.txt#2"); len(lines) != 2 || !strings.Contains(got, "\nONE\n") || !strings.Contains(got, "\nTWO\n") {
+		t.Errorf("two parts of a file: %q %q", lines, got)
+	}
+	if _, lines := mentionRun(t, tr, "a.txt#1"); fmt.Sprint(lines) != "[Read a.txt#1 (1 line, unchanged)]" {
+		t.Errorf("again: %q", lines)
+	}
+}
+
+// A range is refused where the whole file is.
+func TestMentionedLinesObeyTheRules(t *testing.T) {
+	out := t.TempDir()
+	put(t, filepath.Join(out, "far.txt"), "alpha\n")
+	for _, c := range []struct {
+		name, word, why string
+		named           []string
+		set             func(*runtime.Config)
+	}{
+		{name: "a deny rule", word: "secret.txt#1", why: "denied by the rule", set: func(c *runtime.Config) { c.Rules = &runtime.PermissionRules{Deny: []string{"Read(secret.txt)"}} }},
+		{name: "a link", word: "link.txt#1", why: "a link to a place outside the working folders"},
+		{name: "a deny rule for a link's target", word: "inner.txt#1", why: "denied by the rule", set: func(c *runtime.Config) { c.Rules = &runtime.PermissionRules{Deny: []string{"Read(secret.txt)"}} }},
+		{name: "outside, not typed whole", word: filepath.Join(out, "far.txt") + "#1", why: "outside the working folders"},
+		{name: "outside, typed", word: filepath.Join(out, "far.txt") + "#1", named: []string{filepath.Join(out, "far.txt") + "#1"}},
+		{name: "off", word: "secret.txt#1", why: "mentions are turned off", set: func(c *runtime.Config) { c.MentionsOff = true }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tr := newMentionRun(t)
+			put(t, filepath.Join(tr.workdir, "secret.txt"), "alpha\n")
+			for link, to := range map[string]string{"link.txt": filepath.Join(out, "far.txt"), "inner.txt": "secret.txt"} {
+				if err := os.Symlink(to, filepath.Join(tr.workdir, link)); err != nil {
+					t.Skip(err)
+				}
+			}
+			tr.cfg.NamedFiles = c.named
+			if c.set != nil {
+				c.set(&tr.cfg)
+			}
+			got, lines := mentionRun(t, tr, c.word)
+			if refused := c.why != ""; strings.Contains(got, "alpha") == refused || len(lines) != 1 || !strings.Contains(lines[0], c.why) {
+				t.Errorf("%q %q", lines, got)
+			}
+		})
+	}
+}

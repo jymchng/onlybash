@@ -1,0 +1,29 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo
+
+❯ slow: 30
+
+❯ run: for i in 1 2 3; do echo test $i passed; done; sleep
+  30
+
+● Bash(for i in 1 2 3; do echo test $i passed; done; sleep…)
+  ⎿  Error: command interrupted: context canceled
+
+❯ slow: 30
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents

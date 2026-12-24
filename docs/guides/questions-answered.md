@@ -407,10 +407,22 @@ See
 <a id="spending"></a>
 ## What did I spend this week, and on which project?
 
-Run `onlybash usage`, or `onlybash usage --days 30`; in the terminal client,
+Run `onlybash usage`, `onlybash usage --days 30` or `--all`; in the terminal client,
 `/usage`. It adds up all conversations per day, project and model, deleted ones
 included. `unknown` means that the model has no price: set `modelPricing`. See
 [configuration.md](../configuration.md#what-was-spent).
+
+## How do I limit what a conversation may cost?
+
+```sh
+onlybash config set defaultSessionBudgetUsd 5
+```
+
+It holds from the next turn, for every conversation without a budget of its own.
+At 80% you see a warning. Beyond the limit the turn ends, and the conversation goes
+on only when you raise the setting. The models you use need a price
+(`modelPricing`, or one the provider publishes). See
+[configuration.md](../configuration.md#budgets).
 
 <a id="repository-trust"></a>
 ## How do I have old conversations deleted?
@@ -435,6 +447,14 @@ repository, also for those you worked in before: git itself can start programs
 that the repository's configuration names. Answer yes once, and neither its
 worktrees nor later changes to its settings ask again. A script that uses `--bg`
 in a repository needs `onlybash trust` run there first; `-p` never asks.
+
+## Can I use OnlyBash with a screen reader?
+
+Yes: start it with `onlybash --ax-screen-reader`, or put
+`"axScreenReader": true` into `~/.onlybash/settings.json`. Everything is then
+plain text with a label at the start of the line, and questions are answered
+by number. Reduced motion, contrast and the rest are under
+[Accessibility](../tui.md#accessibility).
 
 ## Are all PRDs completed?
 

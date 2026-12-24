@@ -56,7 +56,7 @@ func (m *model) startToolRow(callID, name, command, preview string) {
 	}
 	m.toolActsByCall[callID] = act
 	r := &m.toolRun
-	contiguous := len(m.history) == r.end
+	contiguous := len(m.history) == r.end && m.opts.ScreenReader == "" // printed lines do not fold
 	switch {
 	case contiguous && r.group != "" && m.toolGroups[r.group] != nil:
 		g := m.toolGroups[r.group]

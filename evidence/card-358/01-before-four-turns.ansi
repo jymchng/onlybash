@@ -1,0 +1,46 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-358/w1/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mHello one [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello one
+
+[38;5;241m✻ Brewed for 0s · 1.0M tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mHello two [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello two
+
+[38;5;241m✻ Pondered for 0s · 1.0M tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mHello three [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello three
+
+[38;5;241m✻ Noodled for 0s · 1.0M tokens · $1.00[39m
+
+[38;5;205m[48;5;236m❯ [39mHello four [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: Hello four
+
+[38;5;241m✻ Brewed for 0s · 1.0M tokens · $1.00[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · Context left until auto-compact: 0% · ← for agents[39m
+

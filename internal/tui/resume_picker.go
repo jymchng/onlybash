@@ -97,9 +97,9 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 	for i, t := range tasks {
 		title := titles[t.SessionID]
 		if title == "" {
-			title = t.Input
+			title = typedPrompt(t.Input)
 		}
-		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: t.Input, when: t.CreatedAt}
+		rows[i] = resumeRow{id: t.SessionID, title: title, prompt: typedPrompt(t.Input), when: t.CreatedAt}
 	}
 	// On its own it is a program in a shell, where slash commands do not work:
 	// errText says that as it does for the hub.

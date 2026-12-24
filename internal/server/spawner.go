@@ -162,6 +162,9 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 	if sp.task != nil && dir == sp.task.Metadata[ProjectDirKey] && sp.task.Metadata[SettingsDirKey] != "" {
 		meta[SettingsDirKey] = sp.task.Metadata[SettingsDirKey] // same folder, same settings
 	}
+	if sp.task != nil && sp.task.Metadata[flagKey] != "" {
+		meta[flagKey] = sp.task.Metadata[flagKey] // what the person typed holds here too
+	}
 	for k, v := range how.meta {
 		meta[k] = v
 	}
@@ -764,7 +767,7 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 	s.noteUse(to)
 	str := func(key string) string { v, _ := data[key].(string); return v }
 	row := core.SessionNotice(str("kind"), cmp.Or(str("name"), session.ID), str("outcome"), str("summary")) // as inbox.go of the terminal draws it
-	delivery, mode := "queued", config.NotifySpawnerMode()
+	delivery, mode := "queued", config.NotifySpawnerMode(taskFlag(newestTopLevelTask(ctx, s.Store, spawnerSession.ID)))
 	busy := sessionBusy(ctx, s.Store, spawnerSession.ID)
 	if mode == "turn" && !busy {
 		r := &recipient{Recipient: runtime.Recipient{Name: spawnerSession.Title, SessionID: spawnerSession.ID}}

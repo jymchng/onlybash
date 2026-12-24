@@ -1,0 +1,36 @@
+       Learning · Explains, and leaves small pieces of code
+       for you to write
+       Team · How this team writes
+       Pirate · Answers like a pirate
+
+❯ hello
+
+Thought for 0s
+
+● I was told to use the style: default (told in: nowhere;
+  Doing tasks in the system prompt: True; tools: 15)
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /output-style pirate
+  ⎿  Output style set to Pirate. It counts from your next
+     message.
+
+❯ hello again
+
+Thought for 0s
+
+● I was told to use the style: Pirate (told in: message 3;
+  Doing tasks in the system prompt: True; tools: 15)
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /output-style nope
+  ⎿  There is no output style nope. There are: default,
+     Proactive, Concise, Explanatory, Learning, Team,
+     Pirate.
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

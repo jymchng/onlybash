@@ -34,7 +34,7 @@ can call. Each row links to the guide that explains it. `onlybash <command>
 | `onlybash hooks list\|approve\|deny\|revoke` | Command hooks of this folder and your decision about them | [configuration.md](configuration.md#hooks) |
 | `onlybash skills`, `skills path` | Skills and where they are found | [skills-and-mcp.md](skills-and-mcp.md) |
 | `onlybash schedule add\|list\|show\|pause\|resume\|run\|rm` | Prompts that start at a time (`--at`) or repeatedly (`--every 2h`, `--daily 09:00`, `--weekly "mon,wed 09:00"`), in a new session of a folder or in `--session ID`. `add` shows the schedule and asks to confirm, so it needs a terminal. Nobody is there to answer: what needs approval is refused, and `bypassPermissions` applies only when `--permission-mode` names it. Missed slots become one run, three failures in a row pause it, and repeating schedules expire after 30 days unless `--expires DATE\|never`. **After a reboot or `onlybash stop`, nothing runs until OnlyBash is next used** | [OPERATIONS.md](OPERATIONS.md) |
-| `onlybash usage [--days N] [--json]` | What was spent in the last N days (7): tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
+| `onlybash usage [--days N \| --all] [--json]` | What was spent in the last N days (7), or since the first: tokens and estimated cost per day, project and model | [configuration.md](configuration.md#what-was-spent) |
 | `onlybash status` / `restart` | The per-user daemon: state, or restart with a new binary or settings | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash stop [ID]` | Stop a session's work, or the daemon with no id | [OPERATIONS.md](OPERATIONS.md) |
 | `onlybash kill ID` | Stop a session and keep its conversation | [OPERATIONS.md](OPERATIONS.md) |
@@ -141,7 +141,7 @@ Accepted by `onlybash` and `onlybash chat`:
 
 | Flag | Meaning |
 |---|---|
-| `-p`, `--print` | Print the response and exit |
+| `-p`, `--print` | Print the response and exit. Ctrl+C, `SIGTERM` or a closed terminal (not under `nohup`) stops the turn, its running command, and the subagents and background commands it started; JSON output still ends with a result (`is_error`, `Interrupted`), and the exit code is 128 plus the signal: 130, 143 or 129. A second Ctrl+C does not wait for the daemon. A `stream-json` run whose output is closed (`\| head -1`) or cannot be written stops too, at the next line it writes; until then a running command goes on. `kill -9` cannot be noticed: the turn goes on |
 | `--input-format text\|stream-json` | With `-p`: `stream-json` reads one user message per stdin line (`{"type":"user","message":{"role":"user","content":…}}`), each a turn of the same session; needs `--output-format stream-json` |
 | `--output-format text\|json\|stream-json` | With `-p`: plain text, one Claude Code-style result object, or one JSON event per line (`system`/`init`, `assistant` text and `tool_use`, `user` `tool_result`, `result`); `stream-json` needs `--verbose`. Background shells the run leaves running are named in one line on stderr (text) or in the result's `background_shells: [{id, command}]` (JSON), which is absent when there are none. On a terminal, control sequences other than colours are left out; a pipe or file gets the text unchanged |
 | `--verbose` | With `-p` and text output: a running command's new output lines on stderr, as they arrive (stdout is unchanged); with `--goal-max` each line names its goal or phase. Required by `stream-json`; changes nothing in `json` |
@@ -160,7 +160,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--json-schema SCHEMA` | With `-p`: the result must match this JSON Schema object; the agent delivers it through a `structured_output` tool, JSON output adds `structured_output` |
 | `-d`, `--debug[=FILTER]` | Log every API call (`api`) and streamed event (`events`) to `~/.onlybash/debug/<time>.log`; the path is printed on stderr. `--debug=api` keeps one category, `--debug='!events'` drops one |
 | `--debug-file PATH` | Write the debug log to PATH (turns `--debug` on) |
-| `--settings FILE\|JSON` | Settings for this conversation: `model`, `provider`, and `permissions` `allow`, `deny`, `defaultMode`, `additionalDirectories` (flags win). Other keys are read daemon-wide from the settings files |
+| `--settings FILE\|JSON` | A settings layer for this conversation, over the settings files and under the managed ones: any key of `settings.json`. Other flags win. A key that all conversations share ends the start with a message ([which](configuration.md#settings-for-one-conversation)) |
 | `-w`, `--worktree [NAME]` | Work in a git worktree at `.onlybash/worktrees/NAME` on branch `worktree-NAME` (created from HEAD, or reused); NAME is generated when left out |
 | `--mcp-config JSON\|FILE` | MCP servers for this conversation, `{"mcpServers": {…}}` as a JSON string or file (repeatable); they win over same-named configured servers |
 | `--strict-mcp-config` | Use only the `--mcp-config` servers |
@@ -170,6 +170,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
+| `--ax-screen-reader` | Plain, labelled lines of text for a screen reader instead of the full-screen view ([Accessibility](tui.md#accessibility)); nothing changes for `-p` |
 | `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
 | `--tools LIST` | Built-in tools to offer: `""` for none, `default` for all, or names (`Bash,Edit,Read`); MCP tools stay |
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
@@ -204,7 +205,7 @@ note that nothing was run for it.
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
 | `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
-| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model |
+| `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools, approve, reconnect |
@@ -232,6 +233,7 @@ note that nothing was run for it.
 | `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
+| `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [target]` (`/review`) | Review the branch's changes, a branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |

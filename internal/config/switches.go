@@ -16,6 +16,10 @@ type Switches struct {
 	ProjectWorkspace  bool // runs work in the client's folder
 	SubagentWorktrees bool // subagents get their own git worktree
 	SkillCommands     bool // a skill's !`command` lines run; off with disableSkillShellExecution
+	// SessionBudgetUSD is defaultSessionBudgetUsd, 0 for none. A project's
+	// file can only lower it. It also holds with an error: a broken file
+	// must not lift it.
+	SessionBudgetUSD float64
 }
 
 // ReadSwitches reads the switches for a run in projectDir ("" for none): from
@@ -26,10 +30,17 @@ type Switches struct {
 //
 // A file that cannot be read may turn any of them off, so with an error all
 // are off (card #154).
-func ReadSwitches(projectDir string, sources []string) (Switches, error) {
-	st, err := switchSettings()
+func ReadSwitches(projectDir string, sources []string, flag ...*Settings) (Switches, error) {
+	st, err := switchSettings(flag...)
 	if err != nil {
-		return Switches{}, err
+		var out Switches
+		if p := knownBudget.Load(); p != nil {
+			out.SessionBudgetUSD = *p
+		}
+		if f := flagLayer(flag); f != nil {
+			out.SessionBudgetUSD = lowerBudget(out.SessionBudgetUSD, f.DefaultSessionBudgetUSD)
+		}
+		return out, err
 	}
 	out := Switches{WebTools: true, SpawnSessions: true, AcceptRemoteSpawn: !envvar.Truthy("ONLYBASH_REFUSE_REMOTE_SPAWN"),
 		ProjectWorkspace: true, SubagentWorktrees: true, SkillCommands: true}
@@ -44,11 +55,31 @@ func ReadSwitches(projectDir string, sources []string) (Switches, error) {
 		}
 		own, err := settledLayer(f.path, settleTries)
 		if err != nil {
-			return Switches{}, err
+			return Switches{SessionBudgetUSD: out.SessionBudgetUSD}, err
 		}
+		own.withoutSwitches(flagLayer(flag))
 		out.narrow(own)
 	}
 	return out, nil
+}
+
+// withoutSwitches drops from a project's file the switches the run's own
+// --settings, which goes before it, decides.
+func (s *Settings) withoutSwitches(flag *Settings) {
+	if flag == nil {
+		return
+	}
+	for own, v := range map[**bool]*bool{
+		&s.WebTools: flag.WebTools, &s.SpawnSessions: flag.SpawnSessions, &s.ProjectWorkspace: flag.ProjectWorkspace,
+		&s.SubagentWorktrees: flag.SubagentWorktrees, &s.DisableSkillShellExecution: flag.DisableSkillShellExecution,
+	} {
+		if v != nil {
+			*own = nil
+		}
+	}
+	if flag.DefaultSessionBudgetUSD > 0 {
+		s.DefaultSessionBudgetUSD = 0
+	}
 }
 
 // narrow turns off what st turns off.
@@ -64,6 +95,15 @@ func (w *Switches) narrow(st *Settings) {
 	if v := st.DisableSkillShellExecution; v != nil && *v {
 		w.SkillCommands = false
 	}
+	w.SessionBudgetUSD = lowerBudget(w.SessionBudgetUSD, st.DefaultSessionBudgetUSD)
+}
+
+// lowerBudget is the lower of two budgets; one that is not positive is none.
+func lowerBudget(a, b float64) float64 {
+	if b > 0 && (a <= 0 || b < a) {
+		return b
+	}
+	return a
 }
 
 // narrowSwitches drops from a project's layer the switches that would turn on
@@ -96,9 +136,12 @@ func (s *Settings) narrowSwitches(lower *Settings) []string {
 // does not wait again for a file that is known to be broken.
 var switchProblem atomic.Pointer[string]
 
-func switchSettings() (*Settings, error) {
+// knownBudget is the budget of the last settings that could be read.
+var knownBudget atomic.Pointer[float64]
+
+func switchSettings(flag ...*Settings) (*Settings, error) {
 	read := func(tries int) (*Settings, error) {
-		return loadSettings(func(path string) (*Settings, error) { return settledLayer(path, tries) })
+		return loadSettings(func(path string) (*Settings, error) { return settledLayer(path, tries) }, flag...)
 	}
 	st, err := read(1)
 	if err != nil {
@@ -113,6 +156,9 @@ func switchSettings() (*Settings, error) {
 		return nil, err
 	}
 	switchProblem.Store(nil)
+	if f := flagLayer(flag); f == nil || f.DefaultSessionBudgetUSD == 0 { // one conversation's is not the others'
+		knownBudget.Store(&st.DefaultSessionBudgetUSD)
+	}
 	return st, nil
 }
 

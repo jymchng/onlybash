@@ -511,7 +511,7 @@ fallback, no box drawing).
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
 | `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
-| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped); while viewing a live agent, stop it (otherwise return to main). |
+| `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped; the answer so far stays, on the screen and for the model); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
 | `↓` (empty prompt) | Focus the agent panel. There: `↑`/`↓` select, `Enter` views, `x` stops a live agent or dismisses a finished row, `Esc` returns to the prompt. |
@@ -522,7 +522,7 @@ fallback, no box drawing).
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
-| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
@@ -545,6 +545,12 @@ file, also when the conversation is reopened:
 * A path is relative to the folder of the conversation, absolute, or starts
   with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
   writes them. Up to 100 mentions of a prompt count.
+* `@docs/note.txt#10-20` sends only those lines, `@docs/note.txt#10` only one:
+  `Read docs/note.txt#10-20 (11 lines)`. So a part of a long file goes along
+  too, if the file has at most 32 MB. A range that runs past the end stops
+  there and says so. One that starts behind the end, or is the wrong way round,
+  brings nothing and says why. If there is a file whose whole name is
+  `note.txt#10`, that file is meant. The rules below are those of the whole file.
 * A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
   longer one, one that is not text, and files that together would take half of
   the room before automatic compaction are named with their size, not cut.
@@ -592,9 +598,67 @@ only knows the bell.
 
 A setting changed while the client runs counts from its next start.
 
+## Accessibility
+
+| You use | Set |
+| --- | --- |
+| a screen reader | `onlybash --ax-screen-reader`, or for good `"axScreenReader": true` in `~/.onlybash/settings.json` |
+| reduced motion | `"prefersReducedMotion": true` in any settings file: the sign of the working line stands still, its tip does not change, and its time counts once a second |
+| another choice of colours | `/theme`: the two `-daltonized` themes tell states apart by blue and orange, the two `-ansi` themes use your terminal's own 16 colours |
+| no colours | `NO_COLOR=1` |
+| only a keyboard | nothing: each sheet says its keys, and what can be clicked has a key (`←` the agents, `↓` then Enter one agent) |
+
+These are Claude Code's names, and they mean the same.
+
+**Contrast.** Every colour of the dark and light themes has a contrast of at
+least 4.5 to 1 (WCAG AA) with what is behind it: black and dark grey (`#1c1c1c`),
+or white. `TestThemeContrast` measures it. The colours of the `-ansi` themes are
+your terminal's, so only it can say.
+
+### Screen reader mode
+
+OnlyBash then prints plain lines, one after the other, and never draws over them:
+no boxes, no colours, no moving signs. All of it stays in your terminal's
+scrollback. It turns on by, the first that is set:
+
+1. `--ax-screen-reader`;
+2. `ONLYBASH_AX_SCREEN_READER` or `CLAUDE_AX_SCREEN_READER`: `1` on, `0` off;
+3. `axScreenReader` in your own or the managed settings, or in `--settings`.
+   A project's settings cannot turn it on or off; the start says so if they try.
+
+The first line says that it is on, and by what: `[Screen Reader Mode: on via flag]`.
+The prompt comes three seconds later, so that the line can be read out; any key
+ends the wait, and `ONLYBASH_AX_STARTUP_QUIET_MS` changes it (in ms).
+
+| A line starts with | It is |
+| --- | --- |
+| `you:` | your message |
+| `onlybash:` | the answer; a table in it reads `Header: value. Header: value.` |
+| `tool:`, `tool error:` | a tool call; how it failed |
+| `error:`, `warning:` | a problem in the conversation; something to know |
+| `Permission Required:` | a permission prompt that waits for you |
+| `selected:` | the row of a list you moved to |
+| `Cost:` | what the session cost, when you leave (if the price is known) |
+
+- **Prompt line.** The cursor stays where you type. Only the characters you type
+  or delete are written, and a deleted word or line is read out (`deleted: …`).
+- **Questions.** Permission prompts and the agent's questions are numbered lists: type
+  the number and Enter, or `y` or `n` where there is a Yes and a No, or Escape. Another
+  number is answered with the range. Tab after a number adds a comment.
+- **Lists and sheets** (`/model`, `/config`, `/resume` …) are read once; an arrow key
+  reads the row it goes to, a page only what is new on it. Claude Code numbers these too.
+- **Permission mode.** Shift+Tab says the new one: `[plan mode on]`.
+- **Bell.** It rings when a turn ends, a question waits, or a tool that ran longer than
+  five seconds is done.
+- **Turns** are marked for your terminal (OSC 133), so its key for the last prompt works.
+
+`-p` is the same with and without it: its output is plain text already.
+Left out of Claude Code's mode: `CLAUDE_AX_PREPARK_MS`, `CLAUDE_AX_ANNOUNCEMENT_HOLD_MS` and
+the cursor for screen magnifiers (`CLAUDE_CODE_ACCESSIBILITY`).
+
 ## Vim keys
 
-`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default),
+`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default; `o` there chooses an [output style](output-styles.md)),
 as in Claude Code. Your draft stays. The prompt starts in INSERT mode, shown as `-- INSERT --` in the footer, and
 works as always; `Esc` goes to NORMAL mode, and `Esc` there interrupts a running turn. Enter sends in every mode.
 
@@ -704,7 +768,7 @@ Commands manage the active session, client settings or local project files:
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
 | `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal, and instruction files that are large, cut or left out. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
-| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
+| `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `a` all by month, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
 | `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
@@ -791,6 +855,9 @@ Measured in tmux with Claude Code 2.1.346:
   without it, and one yellow line says so: `⚠ gw takes no effort level for
   MODEL, so effort low is left out from now on …`. `onlybash run` and `-p` print
   it on stderr.
+* At 80% of a dollar budget (`budget.warning`) one yellow line says so:
+  `⚠ $4.10 of this conversation's $5.00 budget is spent (82%). …`. Only you see it,
+  not the model ([budgets](configuration.md#budgets)).
 * A dollar budget on a model without a price (`budget.unpriced`) gives one
   yellow line per run: `⚠ the $5.00 budget cannot be enforced: no price for
   MODEL (set modelPricing)`. `onlybash run` and `-p` print it on stderr.
@@ -914,7 +981,7 @@ A background agent's permission prompt opens in place of the prompt box, titled 
 
 Agents (`Agent(…)`, the `task` tool) always run in the background: the row reads `Backgrounded agent (↓ to manage · ctrl+o to view)`, the prompt stays free, and when an agent finishes while main is idle a turn starts so main hears its answer. A `/goal` is not judged while its background agents still work; the check runs after the turn their answers wake.
 
-Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
+Enter queues messages, slash commands and shell commands in order. Commands that only show something or change a setting for the next turn run at once instead, as Claude Code's immediate commands do: `/help`, `/model`, `/effort`, `/status`, `/config`, `/usage` (`/cost`), `/context`, `/hooks`, `/mcp`, `/memory`, `/skills`, `/plugin`, `/tasks`, `/doctor`, `/keybindings`, `/changelog`, `/statusline`, `/theme`, `/color`, `/permissions`, `/output-style`, `/diff`, `/copy`, `/btw`, `/autocompact`, `/rename`, `/export`, `/search`, `/quit`, and `/background` (`/bg`), which frees the terminal and leaves the turn running. Queued prompts are drawn as one block below the transcript, after a blank line, with one `⎿ Queued · ctrl+x ctrl+s to send now` line under them. A prompt typed during a turn goes to the running turn at once (`POST /v1/sessions/{id}/messages`) and the agent reads it at the next tool boundary, as Claude Code: it shows as queued until then and joins the conversation where it was read (`user.message`). Commands, shell lines and prompts the daemon refuses (no turn running) wait for the turn to end; prompts a failed or interrupted turn never read go back to the front of the queue. Up on an empty prompt brings the last queued item back for editing. Esc, or ctrl+c while a turn runs, stops that turn: the task is cancelled on the daemon (`POST /v1/tasks/{id}/cancel`), so the cancellation is recorded for every terminal showing the session, and queued input goes as the next turn. Ctrl+X followed by Ctrl+S is **send now** (Claude Code's chord since 2.1.281): it does not cancel the turn or the tool it is running. Queued prompts are posted to the running turn at once (`POST /v1/sessions/{id}/messages`), and a foreground shell the turn is waiting on is moved to the background (`POST /v1/tasks/{id}/background`) so the tool returns as "manually backgrounded" while the shell keeps running; at the next tool boundary — or the end of the current response — the model reads the prompts. Slash commands and `!` shell lines still wait for the turn to end. In an agent view, send now moves that agent's foreground shell to the background. The queue belongs to the open terminal client.
 
 When ↓ moves the focus to the agent list (or the background-shell count) under the footer, the input bar hides its cursor; ↑ past the top or esc gives it back. On a narrow terminal the footer drops `(shift+tab to cycle)` before cutting anything, so `← for agents` stays whole.
 

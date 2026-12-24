@@ -1,0 +1,33 @@
+# Reviews each pull request in one comment, updated at every push.
+# Pull requests from forks get none: GitHub gives them no secrets.
+name: Review
+on:
+  pull_request: # not pull_request_target: that one has secrets for forks too
+    types: [opened, synchronize, ready_for_review, reopened]
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write # read the diff, write the comment
+    steps:
+      # No checkout: nothing from the pull request runs or is read as settings.
+      - name: get the diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -H "Accept: application/vnd.github.diff" > "$RUNNER_TEMP/diff.txt"
+      - uses: jymchng/onlybash@COMMIT # the full commit id of a release, see docs/github-action.md
+        with:
+          api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          input-file: ${{ runner.temp }}/diff.txt
+          comment: 'true'
+          prompt: |
+            Review this diff of a pull request. Name real mistakes only, the
+            worst first, each with file and line and how to put it right.
+            If there are none, say so in one sentence.

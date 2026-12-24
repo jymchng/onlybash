@@ -11,6 +11,54 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.169] - 2026-12-24
+
+### Added
+- **Output styles.** Choose how OnlyBash answers: `/output-style` lists the styles and `/output-style concise` switches, from your next message on. Built in are Proactive, Concise, Explanatory and Learning. Your own are Markdown files in `~/.onlybash/output-styles` or `.onlybash/output-styles`, and Claude Code's style files work too. `outputStyle` in the settings, which used to be ignored, now counts, also with `-p`. A project's own styles are used only in a git repository you trust. (card #374)
+- **Screen reader mode.** `onlybash --ax-screen-reader` (or `"axScreenReader": true` in your settings) shows everything as plain lines with a label in front, never redrawn, and lets you answer questions by number. The names are Claude Code's. (card #357)
+- `"prefersReducedMotion": true` keeps the working line still. (card #357)
+
+### Changed
+- The dark and light themes are easier to read: every colour now has enough contrast with the background. Without colours, the open tab is marked `[like this]`. (card #357)
+- A command that has to start the background daemon first notices sooner that it is ready. (card #357)
+
+### Fixed
+- Esc keeps the answer so far and the running command's output on the screen; the answer also stays in the conversation, for the model and after reopening. Two quick Escs stop the turn too. (card #391)
+- Reopened conversations, `/rewind`, the resume picker and the agents hub show a `!` line as you typed it, and a compaction's summary as a notice. (card #391)
+- `onlybash -p --resume` with no match is an error instead of a picker. (card #391)
+- `onlybash -p` with JSON output reports output it cannot write, a `stream-json` run stops its turn when its output is closed, and the result of a failed turn has its token counts. (card #391)
+- **`--settings` takes every key that can be about one conversation**, also with `-p`, `--bg`, `--continue` and in subagents: `permissions.ask`, `sandbox`, `disableAutoMode`, `disableAllHooks`, `availableModels` and others were ignored. It can make your sandbox stricter, not looser. A key that all conversations share is named, and nothing starts. (card #392)
+- `deny` and `ask` rules about one skill (`Skill(deploy)`), one subagent (`Agent(Explore)`) or one parameter (`Bash(run_in_background:true)`) work. (card #392)
+- The start and `onlybash config check` name rules that can match nothing. (card #392)
+- Tool descriptions work with providers that check them strictly. (card #392)
+
+## [0.8.168] - 2026-12-24
+
+### Added
+- **OnlyBash as a GitHub Action.** It reviews pull requests in one comment that it keeps up to date, or explains in the job summary why CI failed. The model gets no tools, and pull requests from forks start nothing. Setup, examples and the dangers to know are in `docs/github-action.md`. (card #359)
+- New setting `fallbackModel`: a list of up to three models to go on with when yours is rate limited, overloaded or not available. OnlyBash says which model answers, also when you open the conversation again. Your next message tries your own model first. (card #356)
+- **A budget for each conversation.** Set `defaultSessionBudgetUsd` and a conversation without another budget stops when it has cost that much. `--max-budget-usd` and an agent's own budget come first. You see a warning at 80%. A project's settings can lower the budget, never raise it. (card #358, issue #49)
+- `budgetExceededCommand` in your own settings runs a command when a budget ends a turn, with the turn as JSON on stdin. (card #358)
+- `/usage` has the key `a`, and `onlybash usage` has `--all`: everything spent so far, by month. Bars compare the days or months. The API has `days=all`, and each ended task says what it cost (`spent`). (card #358)
+- `@file#10-20` (or `#10`) in a prompt sends only those lines of a file, under the same permission rules as the whole file. (card #354)
+- The `StopFailure` hook runs when the model's API fails and ends the turn, with the type of error as its matcher (`rate_limit`, `server_error`, …). A settings file with such a hook has to be approved again. (card #354)
+
+### Changed
+- `--fallback-model` no longer switches when the connection is lost, because the other models cannot be reached either. (card #356)
+- What was spent is written in the background, so many runs at once no longer wait for each other. A crash can lose the last quarter second of it. (card #358)
+
+### Fixed
+- Pasted text, or text from a hook, that looked like OnlyBash's own note about a mentioned file is no longer shown as `Read FILE` when a conversation is reopened. The text stays whole, also with `/rewind`. (card #343)
+- A pasted text that begins with `<command-name>/…</command-name>` is shown whole after reopening a conversation and in `/rewind`, not as just the command. (card #349)
+- A reopened conversation, `/rewind` and `/export` show a prompt as it was typed, without the plan-mode note, a skill's instructions or the text of background notices. Notices are shown as they were live. In the API such a transcript entry has `shown`; `mention_bytes` and `command_bytes` are only read from older entries. (card #350)
+- A conversation that is too long is now summarised and sent again with more providers, Google's among them. If that does not help, the message names the limit and what was tried. (card #356)
+- A turn that went on with another model waited for the broken one again at every step. (card #356)
+- A failing server's rate-limit headers could end the retries at once. (card #356)
+- The session's cost in `/usage` left out turns that failed or were stopped. (card #358)
+- Costs below a cent show as `<$0.01`, not `$0.00`. (card #358)
+- Enter sends a prompt that ends in an `@` mention the picker has no match for; before, it took a second Enter. (card #354)
+- **Ctrl+C on `onlybash -p` stops the work.** The command ended, but its turn went on in the daemon and ran its remaining commands. Ctrl+C, `SIGTERM` and a closed terminal now stop the turn, its running command, and the subagents and background commands it started. The exit code is 130, 143 or 129. (card #394)
+
 ## [0.8.167] - 2026-12-24
 
 ### Security

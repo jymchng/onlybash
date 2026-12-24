@@ -1,0 +1,40 @@
+"/tmp/ob-357/home/proj" is a git repository you have not
+trusted yet.
+OnlyBash works with its files and runs git there. A
+repository's own git configuration can start programs.
+
+Yes works here and does not ask again, no starts nothing.
+Do you trust this folder? [y/n]y
+Trusted.
+[Screen Reader Mode: on via flag]
+OnlyBash v0.1.0-dev, standin-1, in /tmp/ob-357/home/proj
+you: hello there
+OnlyBash is working…
+Thought for 0s
+onlybash: Hello from the stand-in. You said: hello there
+Brewed for 0s · 120 tokens
+[manual mode on]
+you: run: touch made.txt
+OnlyBash is working…
+tool: Bash(touch made.txt)
+Permission Required: Bash command
+touch made.txt
+Do you want to proceed?
+  1. Yes
+  2. Yes, and don't ask again for `touch` commands this sess
+ion
+  3. Yes, and don't ask again in this project
+  saves Bash(touch made.txt) in .onlybash/settings.local.jso
+n
+  4. No, and tell OnlyBash what to do differently (esc)
+enter to submit · tab to add a comment · esc to cancel
+"9" is not on the list. Type a number from 1 to 4.
+  (No output)
+Thought for 4s, ran 1 shell command
+onlybash: The command said: {"duration_ms":183,"exit_code":0
+,"ok":true,"output_truncated":false,"stderr":"","stdout":"",
+"timed_out":false}
+Pondered for 4s · 240 tokens
+>
+
+

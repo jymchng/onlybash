@@ -10,14 +10,18 @@ import (
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
 	"io"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/x/term"
 
+	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -63,6 +67,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var settingsArg, debugFile, promptTool, settingSources string
 	var debugFlag optionalValue
 	var maxCost float64
+	var axFlag bool
 	var goalFlags goalFlowFlags
 	if command != "agents" && command != "attach" {
 		goalFlags.register(fs)
@@ -90,7 +95,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
 		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
-		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation: model, provider, effortLevel, modelSettings and permissions (allow, deny, defaultMode, additionalDirectories)")
+		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation, over the settings files")
 		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional")
 		fs.Var(&worktree, "w", "short for --worktree")
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
@@ -115,25 +120,32 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.BoolVar(&resume, "resume", false, "resume a conversation")
 		fs.BoolVar(&resume, "r", false, "resume a conversation")
 	}
+	fs.BoolVar(&axFlag, "ax-screen-reader", false, "plain, labelled lines of text for a screen reader instead of the full-screen view")
 	var cf commonFlags
 	addCommon(fs, &cf)
 	agent := fs.String("agent", "", "agent id (an ephemeral agent is created when empty)")
 	model := fs.String("model", "", "model identifier")
 	provider := fs.String("provider", "", "model provider")
-	defMode := string(core.ModeAutonomous)
-	if cfg := loadedConfig(); cfg != nil && cfg.Mode != "" {
-		defMode = cfg.Mode
-	}
-	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
-	defPerm, noBypass := "auto", false
-	statusLine, hideVim, notifChannel := "", false, ""
-	editorMode, vimRemaps := "", map[string]string(nil)
-	if st, err := config.LoadSettings(); err == nil {
+	var defMode, defPerm, statusLine, notifChannel, editorMode string
+	var noBypass, hideVim, axSetting, reduceMotion bool
+	var vimRemaps map[string]string
+	// The settings files say these; --settings says them again, on top.
+	fromSettings := func() {
+		defMode, defPerm, noBypass = string(core.ModeAutonomous), "auto", false
+		if cfg := loadedConfig(); cfg != nil && cfg.Mode != "" {
+			defMode = cfg.Mode
+		}
+		st, err := config.LoadSettings()
+		if err != nil {
+			return
+		}
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
+		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
@@ -146,6 +158,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
 		}
 	}
+	fromSettings()
+	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
 	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
 
@@ -297,26 +311,46 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var flagSettings *config.Settings
+	flagTask := ""
 	if settingsArg != "" {
 		extra, err := config.ParseSettingsArg(settingsArg)
 		if err != nil {
 			return fail(stderr, err)
 		}
+		if err := config.FlagProblem(extra); err != nil {
+			return fail(stderr, err)
+		}
+		if len(extra.Ignored) > 0 {
+			say(stderr, "⚠ --settings: %s has no effect in OnlyBash\n", strings.Join(extra.Ignored, ", "))
+		}
+		if flagTask, err = extra.TaskFlag(); err != nil {
+			return fail(stderr, err)
+		}
+		config.UseFlag(extra)
+		defer config.UseFlag(nil)
 		flagSettings = extra
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+		fromSettings()
+		if !explicit["mode"] {
+			*mode = defMode
+		}
 		if !explicit["model"] && extra.Model != "" {
 			*model = extra.Model
 		}
 		if !explicit["provider"] && extra.Provider != "" {
 			*provider = extra.Provider
 		}
+		if !explicit["permission-mode"] {
+			*permMode = defPerm
+		}
+		if mcpConfig, err = flagServers(mcpConfig, extra.MCPServers, strictMCP); err != nil {
+			return fail(stderr, err)
+		}
 		if p := extra.Permissions; p != nil {
-			allowedTools = append(allowedTools, p.Allow...)
-			disallowedTools = append(disallowedTools, p.Deny...)
-			if !explicit["permission-mode"] && p.DefaultMode != "" {
-				*permMode = p.DefaultMode
+			if _, ok := core.ParsePermissionMode(p.DefaultMode); !ok {
+				return fail(stderr, fmt.Errorf("invalid --settings: permissions.defaultMode %q is not a permission mode", p.DefaultMode))
 			}
 			home, _ := os.UserHomeDir()
 			for _, d := range p.AdditionalDirectories {
@@ -348,6 +382,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	ctx, cancel := signalContext()
+	if printResult {
+		cancel()
+		ctx, cancel = printContext()
+	}
 	defer cancel()
 	// Zero setup: with no server named, the TUI uses the per-user daemon
 	// (started on demand), so every `onlybash` of this user shares it.
@@ -386,6 +424,16 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if !printResult && cf.server == "" {
 		for _, m := range networkWarnings() {
 			warning = strings.TrimPrefix(warning+"\n\n⚠ "+m, "\n\n⚠ ")
+		}
+	}
+
+	if flagTask != "" {
+		info, err := c.RuntimeInfo(ctx)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if !slices.Contains(info.Capabilities, api.CapabilitySettings) {
+			return fail(stderr, errors.New("--settings needs a newer OnlyBash server than the one that is running: upgrade it, or restart it with: onlybash restart"))
 		}
 	}
 
@@ -537,7 +585,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				selected, entries, earlier = session, attached.entries, attached.earlier
 			}
 		} else {
-			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, selector, stdout)
+			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, printResult, selector, stdout)
 		}
 		if err != nil {
 			return fail(stderr, err)
@@ -764,7 +812,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		if background {
 			var taskID string
-			md := backgroundMetadata(ws)
+			// What the flags say about the run holds in the background too.
+			md := tui.TaskMetadata(tui.Options{Settings: flagTask, SettingSources: settingSources, AllowedTools: allowedTools, DisallowedTools: disallowedTools,
+				Tools: toolsFlag.metadata(), Bare: bare, RequireHooks: requireHooks, DisableSlashCommands: noSlash, MCPConfig: mcpConfig, StrictMCPConfig: strictMCP,
+				AddDirs: addDirs, PluginDirs: pluginDirs, SystemPrompt: systemPrompt, AppendSystemPrompt: appendSystemPrompt, FallbackModel: fallbackModel})
+			delete(md, "no_approval_queue") // a person may answer later
+			maps.Copy(md, backgroundMetadata(ws))
 			if piped {
 				md["piped_input"] = "true"
 			}
@@ -871,12 +924,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		RequireHooks:         requireHooks,
 		PermissionPromptTool: promptTool,
 		SettingSources:       settingSources,
+		Settings:             flagTask,
 		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
 		EditorMode:           editorMode,
+		ScreenReader:         screenReader(axFlag, axSetting),
+		ReduceMotion:         reduceMotion,
 		VimRemaps:            vimRemaps,
 		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
@@ -962,6 +1018,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, bg.Notice())
 			return exitOK
 		}
+		if code := stopCode(ctx); code != 0 {
+			return code
+		}
+		if printResult && errors.Is(err, syscall.EPIPE) {
+			return 128 + int(syscall.SIGPIPE) // whoever read it has left: nothing to say
+		}
 		if errors.Is(err, tui.ErrPrintFailed) {
 			return exitError // the JSON result already says why
 		}
@@ -971,6 +1033,25 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, attachmentLabel(sessionID, attachedName))
 	}
 	return exitOK
+}
+
+// flagServers adds the servers of --settings to those of --mcp-config, which
+// go first and, with --strict-mcp-config, are the only ones.
+func flagServers(mcpConfig string, servers map[string]mcp.ServerConfig, strict bool) (string, error) {
+	if len(servers) == 0 || strict {
+		return mcpConfig, nil
+	}
+	all := maps.Clone(servers)
+	if mcpConfig != "" {
+		if err := json.Unmarshal([]byte(mcpConfig), &all); err != nil {
+			return "", fmt.Errorf("--mcp-config: %w", err)
+		}
+	}
+	data, err := json.Marshal(all)
+	if err != nil {
+		return "", fmt.Errorf("--settings mcpServers: %w", err)
+	}
+	return string(data), nil
 }
 
 // backgroundMetadata is what a --bg task carries. A person may answer its
@@ -1160,4 +1241,19 @@ func flagVisited(fs *flag.FlagSet, name string) bool {
 		}
 	})
 	return given
+}
+
+// screenReader says what turned screen reader mode on, "" for nothing: the
+// flag, else the environment, else the setting, as in Claude Code.
+func screenReader(flag, setting bool) string {
+	name, value := envvar.First(envvar.ScreenReader, envvar.ScreenReaderCC)
+	switch {
+	case flag:
+		return "flag"
+	case value != "" && envvar.Truthy(name):
+		return "env"
+	case value == "" && setting:
+		return "settings"
+	}
+	return ""
 }

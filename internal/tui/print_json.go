@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -38,8 +39,11 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
 	emit := func(v map[string]any) {
-		if streaming {
-			_ = enc.Encode(v)
+		if !streaming || ctx.Err() != nil {
+			return
+		}
+		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
+			opts.outputLost(&lostOutput{err})
 		}
 	}
 
@@ -123,7 +127,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if isError {
 			obj["stop_reason"], obj["terminal_reason"] = nil, subtype
 		}
-		_ = enc.Encode(obj)
+		if err := enc.Encode(obj); err != nil {
+			return err
+		}
 		if isError {
 			return ErrPrintFailed
 		}
@@ -137,7 +143,14 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			if serr != nil {
 				return "", result(true, "error_during_execution", serr.Error(), nil)
 			}
-			return "", result(true, "error_during_execution", "task stream closed before completion", nil)
+			if lost := (*lostOutput)(nil); errors.As(context.Cause(ctx), &lost) {
+				return "", lost
+			}
+			why := "task stream closed before completion"
+			if ctx.Err() != nil {
+				why = "Interrupted"
+			}
+			return "", result(true, "error_during_execution", why, nil)
 		}
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
@@ -173,7 +186,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced", "storage.failed", "model.fallback":
+		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {

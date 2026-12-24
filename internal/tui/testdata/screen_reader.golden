@@ -1,0 +1,21 @@
+OnlyBash v0.1.0, claude-sonnet-5-5, in /home/user/project
+warning: the provider has no key
+you: list the files
+OnlyBash is working…
+tool: Bash(ls)
+  main.go
+  second line
+tool: Bash(cat nothing)
+  tool error: Error: no such file
+  second line
+onlybash: Two files:
+
+File: main.go. Size: 1 kB.
+File: go.mod.
+
+```
+| not | a table |
+```
+error: the model did not answer
+[manual mode on]
+> 

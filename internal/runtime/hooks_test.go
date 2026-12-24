@@ -3,6 +3,8 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -455,4 +457,52 @@ func TestHookRuleMatches(t *testing.T) {
 			t.Errorf("%s on %s %s = %v", c.rule, c.tool, c.input, got)
 		}
 	}
+}
+
+// A turn that ends with the model's error runs StopFailure in place of Stop.
+// It decides nothing, and a subagent's error or a cancelled turn runs none.
+func TestStopFailure(t *testing.T) {
+	for name, set := range map[string]func(*testRun){
+		"main":     func(*testRun) {},
+		"subagent": func(tr *testRun) { tr.cfg.Task.ParentTaskID = "tsk_parent" },
+	} {
+		block := says(hooks.Outcome{Decision: hooks.Block, Reason: "go on"})
+		h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.Stop: block, hooks.SubagentStop: block, hooks.StopFailure: block}}
+		tr := newTestRun(t)
+		tr.script.err = fmt.Errorf("acme: slow down: %w", model.ErrRateLimited)
+		tr.cfg.Hooks = h
+		set(tr)
+		_, err := tr.engine.Run(context.Background(), tr.cfg)
+		if !errors.Is(err, model.ErrRateLimited) || tr.eventOfType("task.failed") == nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if name == "subagent" {
+			if len(h.reqs) != 0 {
+				t.Errorf("%s: %+v", name, h.reqs)
+			}
+			continue
+		}
+		if len(h.reqs) != 1 || h.reqs[0].Event != hooks.StopFailure || h.reqs[0].Kind != "rate_limit" || h.reqs[0].LastMessage != err.Error() {
+			t.Errorf("%s: %+v", name, h.reqs)
+		}
+	}
+	h := &fakeHooks{on: map[string]func(hooks.Request) hooks.Outcome{hooks.StopFailure: says(hooks.Outcome{})}}
+	tr := newTestRun(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	tr.cfg.Provider, tr.cfg.Hooks = cancels{cancel}, h
+	_, _ = tr.engine.Run(ctx, tr.cfg)
+	if len(h.reqs) != 0 {
+		t.Errorf("cancelled: %+v", h.reqs)
+	}
+}
+
+// cancels is a provider whose call the person stops.
+type cancels struct{ stop func() }
+
+func (cancels) Name() string { return "cancels" }
+
+func (c cancels) Complete(ctx context.Context, _ model.Request) (*model.Response, error) {
+	c.stop()
+	return nil, ctx.Err()
 }

@@ -57,7 +57,7 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 		return nil, nil
 	}
 	dir := x.projectDir(settingsDir(task))
-	set := hooks.Load(dir, settingSources(task))
+	set := hooks.Load(dir, settingSources(task), taskFlag(task))
 	if raw := task.Metadata["plugin_dirs"]; raw != "" {
 		list, _ := config.DirPlugins(ctx, strings.Split(raw, "\n"), dir)
 		set.AddPluginDirs(list)

@@ -347,8 +347,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		defer func() { s.workflows.TaskEnded(task.ID, task.State, task.Error) }()
 	}
 
+	tally := &runTally{}
+	settle := func() { // what the run cost is saved with its end
+		others := 0.0
+		if depth == 0 {
+			others = s.ledger.other(task.SessionID, true)
+		}
+		task.Spent = tally.spent(others)
+	}
 	defer func() {
 		if v := recover(); v != nil {
+			settle()
 			e.crashed(ctx, task, out, v)
 		}
 	}()
@@ -400,6 +409,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 
 	perms, err := taskPermissionSettings(task)
+	if err == nil && (s.ext == nil || !s.ext.localProjects) {
+		_, err = config.ParseTaskFlag(task.Metadata[flagKey], true)
+	}
 	workdir := ""
 	if err == nil {
 		workdir, err = findProjectWorkdir(task)
@@ -460,7 +472,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	mode := permissionModeWith(e, task, session, perms)
 	extraDirs := taskExtraDirs(task, perms)
-	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs)
+	executor, network, err := e.executorFor(ctx, agent, workdir, mode, extraDirs, taskFlag(task))
 	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -495,7 +507,20 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	if d, ok := config.UntrustedSettings(settingsDir(task)); ok {
 		slog.Warn(d.String(), "task_id", task.ID)
 	}
+	flag := taskFlag(task)
 	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
+	// The run's model requests carry the main conversation's id: a
+	// subagent or teammate session resolves to the session that spawned it,
+	// also when its turn was sent from the agents hub.
+	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
+	var budget *runtime.SessionBudget
+	if depth > 0 {
+		of = conversation // a subagent's cost counts there
+	} else if budget, err = s.sessionBudget(ctx, task, agent, session.ID, on.SessionBudgetUSD); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -505,21 +530,22 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Shells:         s.shells,
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
-		Spent:          s.spentBy(ctx, task),
-		RepeatNotice:   config.RepeatCallNotice(),
+		Spent:          s.spentBy(task, tally, of),
+		SessionBudget:  budget,
+		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
 		StateDir:       ws,
 		TranscriptPath: filepath.Join(ws, "memory", "transcript.json"),
 		Unsaved:        s.transcripts,
 		// Read per run so /autocompact applies from the next turn.
-		AutoCompactTokens: config.AutoCompactThreshold(),
-		CompactWarm:       config.CompactWarm(),
-		CompactKeepTokens: config.CompactKeepTokens(),
+		AutoCompactTokens: config.AutoCompactThreshold(flag),
+		CompactWarm:       config.CompactWarm(flag),
+		CompactKeepTokens: config.CompactKeepTokens(flag),
 		FallbackModels:    fallbackModels(task),
 		NoWeb:             !on.WebTools,
-		MaxOutputTokens:   config.MaxOutputTokens(),
-		PromptCache:       promptCachePolicy(),
+		MaxOutputTokens:   config.MaxOutputTokens(flag),
+		PromptCache:       promptCachePolicy(flag),
 		Prompt:            task.Input,
 		Execution:         task.Execution,
 		Events:            e.eventSink(ctx, task, session, hold),
@@ -540,7 +566,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Clock:             core.Now,
 		ModeCeiling:       core.PermissionMode(task.Metadata[metaModeCeiling]),
 		Network:           network,
-		Sandbox:           SandboxInfo(executor),
+		Sandbox:           SandboxInfo(executor, flag),
 		ExtraDirs:         extraDirs,
 		NamedFiles:        s.ext.namedFiles(task),
 		MentionsOff:       task.Metadata[core.MetaMentionsOff] == "true",
@@ -563,12 +589,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if s.ext != nil && s.ext.localProjects && !bare {
 		dir := s.ext.projectDir(task.Metadata[ProjectDirKey])
-		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir)
+		cfg.MemoryFiles, cfg.AutoMemory, err = config.ProjectMemory(dir, flag)
 		if err != nil {
 			slog.Warn("load project memory settings", "task_id", task.ID, "err", err)
 		}
 		cfg.MemoryImports = config.InstructionImports(dir)
-		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer)
+		cfg.MemoryIndex, err = config.InstructionIndex(ctx, dir, s.ext.indexer, flag)
 		if err != nil {
 			slog.Warn("load the instruction index", "task_id", task.ID, "err", err)
 		}
@@ -577,6 +603,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.TaskAgents = agentdefs.List(defs)
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.RuleStore != nil && cfg.Rules == nil {
 		cfg.Rules = &runtime.PermissionRules{}
 	}
@@ -610,10 +637,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.setState(task, stored.State)
 		}
 	}
-	// The run's model requests carry the main conversation's id: a
-	// subagent or teammate session resolves to the session that spawned it,
-	// also when its turn was sent from the agents hub.
-	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	runCtx := model.WithSessionID(ctx, conversation)
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
@@ -632,6 +656,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	e.endSnapshot(ctx, task, session, snap)
+	settle()
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -653,6 +678,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 	default:
 		e.fail(ctx, task, err)
+		if errors.Is(err, runtime.ErrBudgetExceeded) {
+			s.budgetExceeded(task, agent)
+		}
 		e.notifySpawner(ctx, task, session, "failed", err.Error())
 		e.replyFabric(ctx, task, session, "failed", err.Error())
 		e.report(out, "", err)
@@ -1074,10 +1102,13 @@ func (e *Executor) reportUnenforced(ctx context.Context, task *core.Task, sessio
 // network value in force. With the settings' sandbox on, local commands are
 // confined or the run does not start; the permission mode, --bare and
 // --setting-sources do not change that.
-func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string) (sandbox.Executor, bool, error) {
+func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir string, mode core.PermissionMode, extraDirs []string, flag *config.Settings) (sandbox.Executor, bool, error) {
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
+	if flag != nil && flag.SandboxNetwork != nil && !*flag.SandboxNetwork {
+		policy.Network = false
+	}
 	policy.SecretEnv = e.srv.Config.SecretEnv()
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
@@ -1089,14 +1120,14 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	case "none":
 		return sandbox.NewNoop(), policy.Network, nil
 	}
-	st, err := config.SandboxSetting()
+	st, err := config.SandboxSetting(flag)
 	if err != nil {
 		return nil, false, err
 	}
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
-	policy.Network = e.sandboxNetwork(agent)
+	policy.Network = e.sandboxNetwork(agent, flag)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
@@ -1188,7 +1219,9 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 		return nil, err
 	}
 	complete, cost := s.pricedCall(ctx, provider, providerName, modelName, session.ID)
-	run, req, err := e.sessionHooks(ctx, session, newestTopLevelTask(ctx, s.Store, session.ID))
+	last := newestTopLevelTask(ctx, s.Store, session.ID)
+	flag := taskFlag(last)
+	run, req, err := e.sessionHooks(ctx, session, last)
 	if err != nil {
 		return nil, err
 	}
@@ -1196,8 +1229,8 @@ func (e *Executor) CompactSession(ctx context.Context, sessionID, instructions s
 	res, err := runtime.CompactWith(model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, nil)), complete, modelName, tr, runtime.CompactOptions{
 		Trigger:           runtime.CompactManual,
 		Instructions:      instructions,
-		KeepTokens:        config.CompactKeepTokens(),
-		AutoCompactTokens: config.AutoCompactThreshold(),
+		KeepTokens:        config.CompactKeepTokens(flag),
+		AutoCompactTokens: config.AutoCompactThreshold(flag),
 		Hooks:             &runtime.CompactHooks{Hooks: run, Request: req, Emit: hookMessages(&said), WS: &runtime.Workspace{Memory: filepath.Join(ws, "memory")}},
 	})
 	if err != nil {
@@ -1250,8 +1283,8 @@ func (e *Executor) CheckGoal(ctx context.Context, sessionID, goal string) (*runt
 
 // promptCachePolicy reads the caching settings for one run; the runtime adds
 // the session id as the cache key.
-func promptCachePolicy() model.PromptCache {
-	disabled, ttl := config.PromptCachePolicy()
+func promptCachePolicy(flag *config.Settings) model.PromptCache {
+	disabled, ttl := config.PromptCachePolicy(flag)
 	return model.PromptCache{Disabled: disabled, TTL: ttl}
 }
 
@@ -1452,7 +1485,7 @@ func permissionRules(task *core.Task, p *config.PermissionSettings) *runtime.Per
 	rules := &runtime.PermissionRules{Allow: p.Allow, Ask: p.Ask, Deny: p.Deny}
 	if len(p.Deny) > 0 {
 		rules.Source = map[string]string{}
-		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task)) {
+		for _, r := range config.PermissionRules(settingsDir(task), settingSources(task), taskFlag(task)) {
 			if r.List == "deny" && rules.Source[r.Rule] == "" {
 				rules.Source[r.Rule] = r.Path
 			}
@@ -1471,7 +1504,11 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 	if task == nil {
 		task = &core.Task{}
 	}
-	p, err := config.ReadTaskPermissions(settingsDir(task), ruleSources(task))
+	flag, err := config.ParseTaskFlag(task.Metadata[flagKey], false)
+	if err != nil {
+		return nil, fmt.Errorf("nothing was run: %w", err)
+	}
+	p, err := config.ReadTaskPermissions(settingsDir(task), ruleSources(task), flag)
 	if err != nil {
 		return nil, fmt.Errorf("nothing was run, because the permission rules of a settings file cannot be read: %w. "+
 			"Correct the file, then try again; `onlybash config check` in the project's folder shows what is wrong", err)
@@ -1491,19 +1528,24 @@ func ruleSources(task *core.Task) []string {
 // taskSwitches reads the switches for a task, from the settings files its
 // permission rules come from (see config.ReadSwitches).
 func taskSwitches(task *core.Task) (config.Switches, error) {
-	return config.ReadSwitches(settingsDir(task), ruleSources(task))
+	return config.ReadSwitches(settingsDir(task), ruleSources(task), taskFlag(task))
 }
 
 // reportSwitches says once in a session that the switches are off because a
 // settings file cannot be read.
 func (e *Executor) reportSwitches(ctx context.Context, task *core.Task, session *core.Session) {
-	problem := config.SwitchProblem()
+	e.reportSettings(ctx, task, session, session.ID, config.SwitchProblem())
+}
+
+// reportSettings says a problem with the settings, once while it lasts; key
+// names the kind of problem in this session.
+func (e *Executor) reportSettings(ctx context.Context, task *core.Task, session *core.Session, key, problem string) {
 	e.mu.Lock()
-	news := problem != e.toldSwitches[session.ID]
+	news := problem != e.toldSwitches[key]
 	if problem == "" {
-		delete(e.toldSwitches, session.ID)
+		delete(e.toldSwitches, key)
 	} else {
-		e.toldSwitches[session.ID] = problem
+		e.toldSwitches[key] = problem
 	}
 	e.mu.Unlock()
 	if problem != "" && news {
@@ -1516,18 +1558,18 @@ func (e *Executor) reportSwitches(ctx context.Context, task *core.Task, session 
 // longer be read: often it was the agent's own edit, and the next turn would
 // not start.
 func settingsWatch(task *core.Task) func() string {
-	dir, sources := settingsDir(task), ruleSources(task)
+	dir, sources, flag := settingsDir(task), ruleSources(task), taskFlag(task)
 	var mu sync.Mutex
 	last := ""
 	return func() string {
 		mu.Lock()
 		defer mu.Unlock()
-		err := config.CheckTaskPermissions(dir, sources)
+		err := config.CheckTaskPermissions(dir, sources, flag)
 		if err != nil && err.Error() == last {
 			return ""
 		}
 		if err != nil { // not just being saved?
-			_, err = config.ReadTaskPermissions(dir, sources)
+			_, err = config.ReadTaskPermissions(dir, sources, flag)
 		}
 		if err == nil {
 			last = ""
@@ -1579,7 +1621,7 @@ func taskPermissionRules(task *core.Task, p *config.PermissionSettings) *runtime
 		}
 	}
 	for _, rule := range deny {
-		source(rule, "this conversation's own rules (--disallowedTools or --settings)")
+		source(rule, "this conversation's own rules (--disallowedTools)")
 	}
 	return merged
 }

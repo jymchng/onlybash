@@ -525,6 +525,10 @@ type MutationError struct{ Code, Msg, Fix string }
 
 func (e *MutationError) Error() string { return e.Code + ": " + e.Msg }
 
+// reject is a refused mutation. Not inlined: a copy in each of its calls costs
+// binary size, and only refusals come here.
+//
+//go:noinline
 func reject(code, msg, fix string) *MutationError {
 	return &MutationError{Code: code, Msg: clip(msg), Fix: clip(fix)}
 }

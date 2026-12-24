@@ -58,6 +58,9 @@ type Server struct {
 	schedules  *scheduler        // scheduled prompts (PRD-063); nil on a shared server
 	snapshots  *snapshot.Manager // file snapshots per turn (PRD-059)
 
+	// ledger gathers what is spent (PRD-078).
+	ledger *ledger
+
 	// cleanupPause runs after each conversation the cleanup deletes.
 	cleanupPause func(context.Context)
 
@@ -161,6 +164,8 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 		}
 	}
 	s.Store = st
+	s.ledger = newLedger(st)
+	s.closers = append(s.closers, func() error { s.ledger.flush(); return nil })
 	if !autosaved {
 		go s.saveTranscripts(ctx)
 	}
@@ -240,6 +245,7 @@ func New(ctx context.Context, cfg *config.Config, opts Options) (*Server, error)
 	apiSrv.SetTaskExecutor(exec.Run)
 	apiSrv.SetTaskCanceller(exec.Cancel)
 	apiSrv.TaskActive = exec.active
+	apiSrv.FlushSpending = s.ledger.flush
 	apiSrv.ActiveTasks = exec.Active
 	apiSrv.SetSessionCompactor(exec.CompactSession)
 	apiSrv.SetSessionHooks(exec.SessionHook)
