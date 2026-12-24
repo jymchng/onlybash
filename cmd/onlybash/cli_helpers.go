@@ -266,6 +266,8 @@ func (s style) accent(text string) string {
 }
 
 // daemonManager is the per-user daemon for this OnlyBash home.
+//
+//go:noinline
 func daemonManager() daemon.Manager {
 	return daemon.Manager{Home: config.Home(), Version: version}
 }

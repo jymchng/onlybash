@@ -23,6 +23,8 @@ const commentRows = 6
 
 // takesComment reports whether the cursor is on an option with a comment
 // field. The daemon says which: an older one would drop the comment.
+//
+//go:noinline
 func (s *questionSheet) takesComment() bool {
 	if !s.single() || s.tab != 0 || s.questions[0].Kind != core.QuestionPermission {
 		return false

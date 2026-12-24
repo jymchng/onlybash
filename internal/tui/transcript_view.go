@@ -111,7 +111,7 @@ func (m *model) followTranscript(wasRunning bool) tea.Cmd {
 // transcriptLines are the body's lines while the view is open.
 func (m *model) transcriptLines() []string {
 	t := m.transcript
-	full := *m // draws every error whole
+	full := m.copied() // draws every error whole
 	full.transcript, full.rc = nil, nil
 	full.expandTools, full.expandedErrs = true, map[int]bool{}
 	for id := range m.errTexts {
@@ -123,7 +123,7 @@ func (m *model) transcriptLines() []string {
 	width := m.contentWidth()
 	if t.lines == nil || t.width != width || t.errs != m.errNext {
 		t.width, t.errs = width, m.errNext
-		t.lay(&full)
+		t.lay(full)
 	}
 	tail := ""
 	if m.viewKey == "" {
@@ -155,11 +155,12 @@ func (t *transcriptView) lay(m *model) {
 		}
 		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
 	}
-	from := *m // whose errors: a viewed agent's come from its replay, at the end
+	from := m // whose errors: a viewed agent's come from its replay, at the end
 	if m.viewKey != "" {
+		from = m.copied()
 		from.errTexts = nil
 		if m.view != nil && m.view.replay != nil {
-			from = m.view.replay.m
+			from = m.view.replay.m.copied()
 			from.width, from.expandedErrs = m.width, map[int]bool{}
 			for id := range from.errTexts {
 				from.expandedErrs[id] = true

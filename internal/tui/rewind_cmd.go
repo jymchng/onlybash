@@ -41,6 +41,7 @@ type rewindTarget struct {
 
 // rewindFilesMsg reports a restore of files only.
 type rewindFilesMsg struct {
+	_       [0]func()
 	command string
 	session string
 	text    string
@@ -164,6 +165,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	}
 }
 
+//go:noinline
 func noSuchPrompt(sel string, n int) error {
 	return errs.Errorf("no prompt %q: /rewind lists them (1–%d)", sel, n)
 }
@@ -198,6 +200,7 @@ func changesLabel(p client.RewindPrompt) string {
 	return fmt.Sprintf(" · %s +%d -%d", countFiles(p.Files), p.Insertions, p.Deletions)
 }
 
+//go:noinline
 func countFiles(n int) string {
 	if n == 1 {
 		return "1 file"

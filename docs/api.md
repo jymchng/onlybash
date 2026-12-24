@@ -222,7 +222,10 @@ GET /v1/hooks?project_dir=/home/me/app
 
 A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
-`enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
+`enableHooks`), `untrusted` (approved, but a project's skill or agent file in a
+folder that is not trusted) or `unreadable` (`error`). Hooks in the header of a skill
+or an agent file have `kind` (`skill` or `agent`) and its `name`; `"once":true` ends a
+skill's hook after its first success. `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
 they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
 `header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
@@ -796,7 +799,8 @@ session event's or an http hook failed, with `failed: true` for the latter) and
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
-not run: one per file as a run starts, and one with `command` when a script
+not run: one per file as a run starts (for a skill's file when it is first used, with `kind`
+and `how`, the command that changes it), and one with `command` when a script
 changed during the run. A denied or disabled file is not reported.
 
 `settings.switches_off` (`message`) says that switches such as `webTools` are off

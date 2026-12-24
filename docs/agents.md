@@ -87,8 +87,8 @@ invalid. A name in `disallowedTools` that no tool has refuses nothing; OnlyBash
 OnlyBash does not, and says so: a file of a project would start a command. Put the server
 into the MCP configuration, and its name here.
 
-**Only narrower.** An agent file cannot give a tool its parent lacks, widen a mode, start an MCP
-server or run a hook. Its limits also bind the agent's own subagents, and such an
+**Only narrower.** An agent file cannot give a tool its parent lacks, widen a start an MCP
+server. Its [hooks](configuration.md#hooks) run only when you approved the file. Its limits also bind the agent's own subagents, and such an
 agent is not offered `spawn_session`, which starts sessions with their own
 permissions.
 

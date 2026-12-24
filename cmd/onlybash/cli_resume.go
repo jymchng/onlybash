@@ -153,6 +153,8 @@ type conversationPicker struct {
 }
 
 // picker is the list, filtered by query.
+//
+//go:noinline
 func (p *conversationPicker) picker() *tui.ResumePicker {
 	if p.list == nil {
 		p.list = tui.NewResumePicker(p.client, p.dir, p.rows, p.titles, p.out)
@@ -197,6 +199,8 @@ func (p *conversationPicker) View() string {
 
 // resolveAttachment searches across projects, using the same display names as
 // the hub. An exact ID wins even if other sessions have similar names.
+//
+//go:noinline
 func resolveAttachment(ctx context.Context, c *client.Client, query string) (*core.Session, error) {
 	session, _, err := resolveWithAgent(ctx, c, query)
 	return session, err

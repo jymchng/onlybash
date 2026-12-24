@@ -47,6 +47,12 @@ func runChat(args []string, stdout, stderr io.Writer) int {
 	return launchChat("chat", args, stdout, stderr)
 }
 
+// newOptions gives launchChat options outside its frame: each of its 240 calls
+// carries a pointer map of all of that (PRD-036).
+//
+//go:noinline
+func newOptions() *tui.Options { return new(tui.Options) }
+
 func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("onlybash "+command, flag.ContinueOnError)
 	var all bool
@@ -244,26 +250,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	case inputFormat == "stream-json" && outputFormat != "stream-json":
 		return fail(stderr, errs.Errorf("--input-format=stream-json requires output-format=stream-json"))
 	}
-	var mcpConfig string
-	if len(mcpConfigs) > 0 {
-		cwd, _ := os.Getwd()
-		merged := map[string]mcp.ServerConfig{}
-		var problems []string
-		for _, arg := range mcpConfigs {
-			servers, err := mcp.ParseConfigArg(arg, cwd)
-			if err != nil {
-				problems = append(problems, err.Error())
-				continue
-			}
-			for k, v := range servers {
-				merged[k] = v
-			}
-		}
-		if len(problems) > 0 {
-			return fail(stderr, errs.Errorf("invalid MCP configuration:\n%s", strings.Join(problems, "\n")))
-		}
-		b, _ := json.Marshal(merged)
-		mcpConfig = string(b)
+	mcpConfig, merr := mergeMCPConfigs(mcpConfigs)
+	if merr != nil {
+		return fail(stderr, merr)
 	}
 	switch strings.ToLower(envvar.Get(envvar.EffortLevel)) {
 	case "", "auto", "unset", "low", "medium", "high", "xhigh", "max":
@@ -535,55 +524,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if command == "agents" && cf.json {
-		tasks, err := c.ListTasks(ctx, nil)
-		if err != nil {
-			return fail(stderr, err)
-		}
-		inScope := func(dir string) bool {
-			return cwd == "" || dir == cwd || strings.HasPrefix(dir, strings.TrimSuffix(cwd, string(filepath.Separator))+string(filepath.Separator))
-		}
-		sessions, err := c.ListSessions(ctx, nil)
-		if err != nil {
-			return fail(stderr, err)
-		}
-		rows := []agentSessionRow{}
-		indexed := make(map[string]bool)
-		titles := make(map[string]string)
-		open := make(map[string]bool)
-		for _, s := range sessions {
-			titles[s.ID] = s.Title
-			open[s.ID] = s.Background
-		}
-		for _, t := range conversationTasks(tasks, inScope) {
-			indexed[t.SessionID] = true
-			if all || !t.State.Terminal() || open[t.SessionID] {
-				rows = append(rows, agentSessionRow{SessionID: t.SessionID, AgentID: t.AgentID, TaskID: t.ID, State: t.State, Input: t.Input, Name: titles[t.SessionID]})
-			}
-		}
-		for _, s := range sessions {
-			// A session with no top-level task here is still a conversation:
-			// list background and named ones so every session is reachable,
-			// not only those whose tasks ran in this directory.
-			if !indexed[s.ID] && (s.Background || all && s.Workspace != "" || s.Title != "" && inScope(s.Workspace)) {
-				rows = append(rows, agentSessionRow{SessionID: s.ID, AgentID: s.AgentID, Name: s.Title})
-			}
-		}
-		// The GOAL-MAX column (PRD-026): each session's newest run.
-		if runs, err := c.ListWorkflowRuns(ctx, "", ""); err == nil {
-			newest := map[string]*core.WorkflowRun{}
-			for _, r := range runs { // newest first
-				if newest[r.SessionID] == nil {
-					newest[r.SessionID] = r
-				}
-			}
-			for i := range rows {
-				rows[i].GoalMax = goalFlowCell(newest[rows[i].SessionID])
-			}
-		}
-		if err := json.NewEncoder(stdout).Encode(rows); err != nil {
-			return fail(stderr, err)
-		}
-		return exitOK
+		return printAgents(ctx, c, cwd, all, stdout, stderr)
 	}
 	if all {
 		return usageError(stderr, "%s --all requires --json", command)
@@ -884,15 +825,20 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			// What the flags say about the run holds in the background too.
-			md := tui.TaskMetadata(tui.Options{Settings: flagTask, SettingSources: settingSources, AllowedTools: allowedTools, DisallowedTools: disallowedTools,
-				Tools: toolsFlag.metadata(), Bare: bare, RequireHooks: requireHooks, DisableSlashCommands: noSlash, MCPConfig: mcpConfig, StrictMCPConfig: strictMCP,
-				AddDirs: addDirs, PluginDirs: pluginDirs, Agents: agents, SystemPrompt: systemPrompt, AppendSystemPrompt: appendSystemPrompt, FallbackModel: fallbackModel})
+			run := newOptions()
+			run.Settings, run.SettingSources, run.Bare, run.RequireHooks = flagTask, settingSources, bare, requireHooks
+			run.AllowedTools, run.DisallowedTools, run.Tools = allowedTools, disallowedTools, toolsFlag.metadata()
+			run.DisableSlashCommands, run.MCPConfig, run.StrictMCPConfig = noSlash, mcpConfig, strictMCP
+			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
+			run.SystemPrompt, run.AppendSystemPrompt, run.Agents = systemPrompt, appendSystemPrompt, agents
+			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
 			if piped {
 				md["piped_input"] = "true"
 			}
-			(&tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).PutEffort(md)
+			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
+			run.PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
 				// --bg --goal-max: the daemon drives the run (PRD-026).
@@ -1070,7 +1016,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 					return fail(stderr, errs.Errorf("set permission mode: %w", err))
 				}
 			}
-			md := tui.TaskMetadata(opts)
+			md := tui.TaskMetadata(&opts)
 			if md == nil {
 				md = map[string]string{}
 			}
@@ -1328,4 +1274,80 @@ func screenReader(flag, setting bool) string {
 		return "settings"
 	}
 	return ""
+}
+
+// printAgents is `onlybash agents --json`.
+func printAgents(ctx context.Context, c *client.Client, cwd string, all bool, stdout, stderr io.Writer) int {
+	tasks, err := c.ListTasks(ctx, nil)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	inScope := func(dir string) bool {
+		return cwd == "" || dir == cwd || strings.HasPrefix(dir, strings.TrimSuffix(cwd, string(filepath.Separator))+string(filepath.Separator))
+	}
+	sessions, err := c.ListSessions(ctx, nil)
+	if err != nil {
+		return fail(stderr, err)
+	}
+	rows := []agentSessionRow{}
+	indexed := make(map[string]bool)
+	titles := make(map[string]string)
+	open := make(map[string]bool)
+	for _, s := range sessions {
+		titles[s.ID] = s.Title
+		open[s.ID] = s.Background
+	}
+	for _, t := range conversationTasks(tasks, inScope) {
+		indexed[t.SessionID] = true
+		if all || !t.State.Terminal() || open[t.SessionID] {
+			rows = append(rows, agentSessionRow{SessionID: t.SessionID, AgentID: t.AgentID, TaskID: t.ID, State: t.State, Input: t.Input, Name: titles[t.SessionID]})
+		}
+	}
+	for _, s := range sessions {
+		// A session with no top-level task here is still a conversation:
+		// list background and named ones so every session is reachable,
+		// not only those whose tasks ran in this directory.
+		if !indexed[s.ID] && (s.Background || all && s.Workspace != "" || s.Title != "" && inScope(s.Workspace)) {
+			rows = append(rows, agentSessionRow{SessionID: s.ID, AgentID: s.AgentID, Name: s.Title})
+		}
+	}
+	// The GOAL-MAX column (PRD-026): each session's newest run.
+	if runs, err := c.ListWorkflowRuns(ctx, "", ""); err == nil {
+		newest := map[string]*core.WorkflowRun{}
+		for _, r := range runs { // newest first
+			if newest[r.SessionID] == nil {
+				newest[r.SessionID] = r
+			}
+		}
+		for i := range rows {
+			rows[i].GoalMax = goalFlowCell(newest[rows[i].SessionID])
+		}
+	}
+	if err := json.NewEncoder(stdout).Encode(rows); err != nil {
+		return fail(stderr, err)
+	}
+	return exitOK
+}
+
+// mergeMCPConfigs makes one configuration of the --mcp-config values.
+func mergeMCPConfigs(args []string) (string, error) {
+	if len(args) == 0 {
+		return "", nil
+	}
+	cwd, _ := os.Getwd()
+	merged := map[string]mcp.ServerConfig{}
+	var problems []string
+	for _, arg := range args {
+		servers, err := mcp.ParseConfigArg(arg, cwd)
+		if err != nil {
+			problems = append(problems, err.Error())
+			continue
+		}
+		maps.Copy(merged, servers)
+	}
+	if len(problems) > 0 {
+		return "", errs.Errorf("invalid MCP configuration:\n%s", strings.Join(problems, "\n"))
+	}
+	b, _ := json.Marshal(merged)
+	return string(b), nil
 }

@@ -65,6 +65,7 @@ type flowState struct {
 	confirmCancel bool
 }
 
+//go:noinline
 func (f *flowState) active() bool { return f != nil && f.run != nil && !f.run.State.Terminal() }
 
 type (
@@ -207,6 +208,8 @@ type GoalFlowStart struct {
 type startFlowAtLaunch struct{}
 
 // startFlowCommand starts a run with intent.
+//
+//go:noinline
 func (m *model) startFlowCommand(command, intent string) tea.Cmd {
 	return m.startFlow(command, client.StartWorkflowRequest{Intent: intent})
 }
@@ -260,6 +263,8 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 
 // findFlow looks up the session's active run (another terminal's, or one
 // this terminal resumed); then re-runs a /goal-max command.
+//
+//go:noinline
 func (m *model) findFlow(then *string, resumed bool) tea.Cmd {
 	c, sid, conv := m.opts.Client, m.sessionID, m.conv
 	return func() tea.Msg {
@@ -474,6 +479,8 @@ func (m *model) lastFlowEvents(runID string) ([]*core.Event, error) {
 }
 
 // pollFlow long-polls the run's next events.
+//
+//go:noinline
 func (m *model) pollFlow() tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || f.polling || m.opts.Client == nil {
@@ -705,12 +712,15 @@ func (m *model) confirmFlowCancel(text string) tea.Cmd {
 	return nil
 }
 
+//go:noinline
 func (m *model) fetchFlowGoals() tea.Cmd {
 	return m.fetchFlowGoalsThen(nil)
 }
 
 // fetchFlowGoalsThen reads the goal list; then, when set, renders a reply
 // from it into the transcript.
+//
+//go:noinline
 func (m *model) fetchFlowGoalsThen(then func(*client.GoalList) string) tea.Cmd {
 	f := m.flow
 	if f == nil || f.run == nil || m.opts.Client == nil {
@@ -1275,6 +1285,7 @@ func flowFirstLine(s string) string {
 	return s
 }
 
+//go:noinline
 func intOf(v any) int {
 	switch n := v.(type) {
 	case float64:
