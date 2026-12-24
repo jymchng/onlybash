@@ -342,7 +342,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, MentionBytes: mentionBytes(block)}
 	tr.Append(entry)
 	if err := tr.Save(); err != nil {
 		return nil, fmt.Errorf("runtime: save transcript: %w", err)
@@ -1772,7 +1772,7 @@ func (e *EngineImpl) deliverUserMessages(ctx context.Context, cfg *Config, st *r
 		}
 	}
 	files, block := e.mentionFiles(ctx, cfg, st, mentions, named)
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg)})
+	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: userMessageText(kept) + add + block, Timestamp: e.now(cfg), MentionBytes: mentionBytes(block)})
 	ids := make([]string, 0, len(kept))
 	texts := make([]string, 0, len(kept))
 	for _, m := range kept {

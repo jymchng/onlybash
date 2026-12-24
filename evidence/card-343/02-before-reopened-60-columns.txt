@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-343/w-old…
+
+❯ Why does this fail?
+
+  ⎿  Read secret.txt (1 line)
+
+● Hello from the stand-in. You said: d secret.txt (1 line)
+
+  The contents: none
+  </mentioned-files>
+
+❯ Explain @docs/note.txt please
+
+  ⎿  Read docs/note.txt (2 lines)
+
+● Hello from the stand-in. You said: ile
+  path="docs/note.txt">
+  one
+  two
+  </file>
+  </mentioned-files>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

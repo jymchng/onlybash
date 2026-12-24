@@ -185,9 +185,7 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		fmt.Fprintf(&b, "<command-args>%s</command-args>\n", args)
 	}
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
-	// A command may print the mark of mentioned files (mentions.go); the
-	// conversation would then show files that nobody mentioned.
-	b.WriteString(strings.ReplaceAll(text, strings.TrimSpace(skills.MentionsOpen), "<mentioned-files >"))
+	b.WriteString(text)
 	if files := sk.Files(); len(files) > 0 {
 		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
 	}

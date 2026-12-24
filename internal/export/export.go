@@ -39,6 +39,8 @@ type Entry struct {
 	Name       string `json:"name"`
 	ToolCallID string `json:"tool_call_id"`
 	ToolCalls  []Call `json:"tool_calls"`
+
+	MentionBytes *int `json:"mention_bytes"`
 }
 
 // Call is a tool call.
@@ -91,8 +93,8 @@ func (w *Writer) Add(e Entry) error {
 		w.block("Notice", "※ Notice\n", text)
 	default:
 		// Of a mentioned file the line, as in the conversation.
-		if files := skills.Mentioned(text); files != nil {
-			text = skills.WithoutMentions(text) + "\n\n" + strings.Join(files, "\n")
+		if typed, files := skills.CutMentions(e.Content, e.MentionBytes); files != nil {
+			text = strings.TrimSpace(clean(typed + "\n\n" + strings.Join(files, "\n")))
 		}
 		w.block("User", "❯ ", text)
 	}

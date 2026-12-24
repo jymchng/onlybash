@@ -977,7 +977,10 @@ a wake's, a schedule's or a workflow's.
 Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
 lists the files a person mentioned with `@` in this prompt. The run adds each at
 the end of the prompt's transcript entry, between `<mentioned-files>` and
-`</mentioned-files>`: a line for each, an empty line, the contents. Limits and
+`</mentioned-files>`: a line for each, an empty line, the contents. The entry's
+`mention_bytes` is the length of that part (from `\n\n<mentioned-files>` on). Go by
+it and not by the marks, which can stand in a pasted text too; an entry that only
+looks so has 0, and one of v0.8.166 has no number. Limits and
 rules are in [tui.md](tui.md#files-in-a-prompt). Outside the working folders a
 file must be in `named_files` too. `file_mentions_off` = `true` only names the
 files. Ignored where `named_files` is.

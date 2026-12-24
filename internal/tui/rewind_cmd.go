@@ -11,7 +11,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/jymchng/onlybash/internal/client"
-	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // rewoundMsg reports /rewind: the conversation now ends before prompt.
@@ -113,8 +112,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		if sel == "" {
 			var list []string
 			for i, at := range prompts {
-				s, _ := entries[at]["content"].(string)
-				s = skills.Typed(s)
+				s, _ := typedPrompt(entries[at])
 				s = firstLine(s)
 				if info != nil {
 					s += changesLabel(info.Prompts[i])
@@ -132,9 +130,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			return rewoundMsg{command: command, err: noSuchPrompt(sel, len(prompts))}
 		}
 		cut := prompts[n-1]
-		prompt, _ := entries[cut]["content"].(string)
-		files := skills.Mentioned(prompt)
-		prompt = skills.Typed(prompt)
+		prompt, files := typedPrompt(entries[cut])
 		msg := rewoundMsg{command: command, prompt: prompt, files: files, fresh: n == 1, target: rewindTarget{n: n, session: id}}
 		if info != nil {
 			msg.target.task = info.Prompts[n-1].TaskID
@@ -255,8 +251,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 				if n > len(prompts) {
 					return fail(noSuchPrompt(sel, len(prompts)))
 				}
-				s.prompt, _ = entries[prompts[n-1]]["content"].(string)
-				s.prompt = skills.Typed(s.prompt)
+				s.prompt, _ = typedPrompt(entries[prompts[n-1]])
 			}
 		case last.n == n && last.task != "" && (id == "" || id == last.session):
 			// /rewind n already cut the conversation; its files are left.

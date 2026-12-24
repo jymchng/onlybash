@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 var when = time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
@@ -323,5 +324,20 @@ func TestKinds(t *testing.T) {
 	}
 	if fmt.Sprint(Size(1), Size(999), Size(4200)) != "1 byte999 bytes4.2 KB" {
 		t.Error("sizes")
+	}
+}
+
+// The line of a mentioned file is written only where the daemon added it.
+func TestMentionedFiles(t *testing.T) {
+	block := skills.MentionsOpen + "Read a.txt (1 line)\n\nalpha" + skills.MentionsClose
+	for want, n := range map[string]int{"why?\n\n  Read a.txt (1 line)": len(block), "alpha": 0} {
+		var b bytes.Buffer
+		w := New(&b, Options{})
+		if err := w.Add(Entry{Role: "user", Content: "why?" + block, MentionBytes: &n}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Close(); err != nil || !strings.Contains(b.String(), want) || strings.Contains(b.String(), "alpha") != (n == 0) {
+			t.Errorf("%d: %v %q", n, err, b.String())
+		}
 	}
 }
