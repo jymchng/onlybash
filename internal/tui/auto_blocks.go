@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -232,7 +233,7 @@ func (m *model) blockRows() []blockRow {
 	for _, b := range m.permBlocks {
 		rows = append(rows, blockRow{label: b.label, reason: b.reason, at: b.at})
 	}
-	slices.SortStableFunc(rows, func(a, b blockRow) int { return b.at.Compare(a.at) })
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].at.After(rows[j].at) })
 	return rows
 }
 

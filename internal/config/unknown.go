@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 
@@ -66,7 +67,7 @@ func unknownKeys(data []byte, t reflect.Type, prefix string) []unknownKey {
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b unknownKey) int { return strings.Compare(a.path, b.path) })
+	sort.Slice(out, func(i, j int) bool { return out[i].path < out[j].path })
 	return out
 }
 
