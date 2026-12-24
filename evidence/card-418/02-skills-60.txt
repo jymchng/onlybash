@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/ob-418/w/home/proj
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Skills
+  3 skills
+
+  ⌕ Search skills…
+
+  ❯ ✔ cut       user · < 20 tokens
+    ✔ release   user · < 20 tokens
+    ✔ unclear   user · < 20 tokens
+
+  from ~/.claude/skills/cut/SKILL.md
+  ⚠ /tmp/ob-418/w/home/.claude/skills/cut/SKILL.md:
+  disallowed-tools: "[Bash, Write" is not complete, so no
+  tool is allowed
+  ⚠ /tmp/ob-418/w/home/.claude/skills/unclear/SKILL.md:
+  disable-model-invocation: "maybe" is not true or false,
+  so it counts as true
+
+  ↑/↓ to navigate · space to change · / to search · t to
+  sort · esc to close
+

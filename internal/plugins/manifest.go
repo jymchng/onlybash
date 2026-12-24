@@ -341,6 +341,9 @@ func (l *loader) fromPlugin(s skills.PluginSkill) skills.Skill {
 	s.Plugin, s.Vars = l.p.Name, l.varPairs()
 	k := skills.FromPlugin(s)
 	k.Description, k.ArgumentHint = Clean(strings.Join(strings.Fields(k.Description), " ")), Clean(k.ArgumentHint)
+	for _, m := range k.Misread {
+		l.problem("%s: %s", s.Name, m)
+	}
 	return k
 }
 

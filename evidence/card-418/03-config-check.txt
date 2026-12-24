@@ -1,0 +1,5 @@
+✓ /tmp/ob-418/w/home/.onlybash/settings.json
+⚠ /tmp/ob-418/w/home/.claude/skills/cut/SKILL.md: disallowed-tools: "[Bash, Write" is not complete, so no tool is allowed
+⚠ /tmp/ob-418/w/home/.claude/skills/unclear/SKILL.md: disable-model-invocation: "maybe" is not true or false, so it counts as true
+✓ provider standin (api openai, http://127.0.0.1:26116/v1) ready
+To test the provider itself: onlybash doctor

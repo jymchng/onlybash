@@ -52,6 +52,8 @@ func TestParseListForms(t *testing.T) {
 		"plain":        "tools: Bash, Read\ndisallowedTools: Bash(a, b), Agent\n",
 		"inline":       "tools: [Bash, \"Read\"]\ndisallowedTools: [\"Bash(a, b)\", Agent]\n",
 		"list":         "tools:\n  - Bash\n  - Read\ndisallowedTools:\n- Bash(a, b)\n- Agent\n",
+		"comments":     "tools: Bash, Read # why\npermissionMode: plan # why\ndisallowedTools: # why\n  - Bash(a, b) # one\n  - \"Agent\" # two\n",
+		"many lines":   "tools: [Bash, # why\n  Read\n]\ndisallowedTools: [\n  \"Bash(a, b)\", # one\n  Agent]\n",
 		"block scalar": "tools: >\n  Bash,\n  Read\ndisallowedTools: |\n  Bash(a, b)\n  Agent\n",
 	} {
 		d, err := Parse(file("x", front))
@@ -70,11 +72,11 @@ func TestParseInvalid(t *testing.T) {
 	t.Parallel()
 	for _, front := range []string{
 		"tools:\n", "tools: []\n", "tools: [Bash,\n", "tools: Bash(git *)\n", "tools: web*\n",
-		"tools: Bash # all\n", "allowed-tools: Bash\n", "Tools: Bash\n", "  tools: Bash\n",
+		"allowed-tools: Bash\n", "Tools: Bash\n", "  tools: Bash\n",
 		"tools: Bash\ntools: Read\n",
 		"disallowedTools: Bash,\n  Write\n", "disallowedTools: Bash\n  Write\n", "disallowedTools: Bash\nWrite\n",
 		"disallowedTools:\n  - Bash\n  Write\n", "disallowedTools: Bash(rm\n", "disallowedTools: Task(x)\n",
-		"disallowedTools: Web*(x)\n", "disallowed_tools: Bash\n", "disallowedTools:\n  - Bash # c\n  - Write\n",
+		"disallowedTools: Web*(x)\n", "disallowed_tools: Bash\n", "disallowedTools: [Bash,\n  Write\nmodel: x\n",
 		"permissionMode: readonly\n", "permissionMode:\n", "permission-mode: plan\n",
 	} {
 		if d, err := Parse(file("x", front)); err == nil {
