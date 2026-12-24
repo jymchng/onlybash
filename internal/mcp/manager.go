@@ -350,7 +350,7 @@ func (m *Manager) forget(e *Entry, dir string, failed bool) {
 }
 
 func (e *Entry) key(cfg ServerConfig, dir string) string {
-	return strings.Join([]string{e.Name, cfg.Hash(), dir, string(e.Scope), e.Root}, "\x00")
+	return e.Name + "\x00" + cfg.Hash() + "\x00" + dir + "\x00" + string(e.Scope) + "\x00" + e.Root
 }
 
 // drop forgets a broken connection.
