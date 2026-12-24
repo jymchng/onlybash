@@ -220,7 +220,9 @@ and writes to that file as sensitive. Under PRD-060, commands must not be able t
 `SessionStart`, `SessionEnd`, `PreCompact` and `Notification` were added with
 card #263 ([configuration.md](../configuration.md#hooks)).
 
-**Later:** `StopFailure`, `async`,
+`StopFailure` was added with card #354.
+
+**Later:** `async`,
 `updatedToolOutput`, a files-changed event from PRD-059's snapshots.
 
 ## Implementation notes

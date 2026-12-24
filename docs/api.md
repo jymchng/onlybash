@@ -987,7 +987,8 @@ dropped, never a path from a file, a page or a program's output. Ignored by a
 server without local projects and for tasks marked as a subagent's, a message's,
 a wake's, a schedule's or a workflow's.
 
-Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
+Task metadata `file_mentions` (one path per line, without the `@`, at most 100;
+`a.txt#10-20` or `a.txt#10` for some lines, unless a file has that name)
 lists the files a person mentioned with `@` in this prompt. The run adds each at
 the end of the prompt's transcript entry, between `<mentioned-files>` and
 `</mentioned-files>`: a line for each, an empty line, the contents. Limits and

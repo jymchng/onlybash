@@ -485,7 +485,7 @@ func truncateStr(s string, n int) string {
 // cause. The endpoint answers {"error":{"message","code",...}} or
 // {"detail": ...}; a model outside the plan's catalogue is the common case
 // (measured: 400 model_not_found / model_not_in_accessible_catalog).
-func codexHTTPError(status int, modelName string, body []byte) error {
+func codexHTTPError(status int, modelName string, body []byte) (err error) {
 	var e struct {
 		Detail any `json:"detail"`
 		Error  *struct {
@@ -511,12 +511,15 @@ func codexHTTPError(status int, modelName string, body []byte) error {
 			}
 		}
 	}
+	failure, details := httpFailure(status, code, msg)
+	defer func() { err = &refusedError{err, failure, details} }()
 	lower := strings.ToLower(code + " " + msg)
 	switch {
 	case status >= 400 && status < 500 && status != http.StatusTooManyRequests && (strings.Contains(lower, "image") || refusesEffort(msg)):
 		return fmt.Errorf("chatgpt: HTTP %d %s: %s: %w", status, code, truncateStr(msg, 600), ErrInvalidRequest)
 	case strings.Contains(lower, "model_not_found") || strings.Contains(lower, "not_in_accessible_catalog") ||
 		(strings.Contains(lower, "model") && strings.Contains(lower, "not supported")):
+		failure = "model_not_found"
 		return fmt.Errorf("chatgpt: model %q is not available on this ChatGPT plan (HTTP %d %s). "+
 			"Pick one your account offers with /model: %s", modelName, status, code, truncateStr(msg, 300))
 	case status == http.StatusUnauthorized:

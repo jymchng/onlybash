@@ -3,12 +3,15 @@ package model
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/auth"
 )
 
 const testKey = "sk-fake-0123456789"
@@ -160,5 +163,44 @@ func TestListModelsUsesTheSameWords(t *testing.T) {
 	asked := ask(cfg)
 	if listed == nil || asked == nil || listed.Error() != asked.Error() {
 		t.Fatalf("list %v\nturn %v", listed, asked)
+	}
+}
+
+// The types of a StopFailure hook.
+func TestFailureKind(t *testing.T) {
+	cfg := ProviderConfig{Name: "acme", Wire: WireOpenAI}
+	const none = `{"error":{"message":"The model x does not exist","code":"model_not_found"}}`
+	for _, c := range []struct {
+		status        int
+		body          string
+		kind, details string
+	}{
+		{429, `{}`, "rate_limit", "429 Too Many Requests"},
+		{429, `{"error":{"message":"pay","code":"insufficient_quota"}}`, "billing_error", "429 Too Many Requests"},
+		{402, `{}`, "billing_error", "402 Payment Required"},
+		{401, `{}`, "authentication_failed", "401 Unauthorized"},
+		{403, `{}`, "authentication_failed", "403 Forbidden"},
+		{400, `{}`, "invalid_request", "400 Bad Request"},
+		{400, `{"error":{"message":"maximum context length exceeded"}}`, "invalid_request", "400 Bad Request"},
+		{404, none, "model_not_found", "404 Not Found"},
+		{500, `{}`, "server_error", "500 Internal Server Error"},
+		{529, `{}`, "server_error", "529"},
+	} {
+		for name, err := range map[string]error{"api": statusProblem(cfg, "x", "http://x/v1", c.status, []byte(c.body)), "chatgpt": codexHTTPError(c.status, "x", []byte(c.body))} {
+			if kind, details := FailureKind(withGaveUp(fmt.Errorf("turn: %w", err), errors.New("gave up"))); kind != c.kind || details != c.details {
+				t.Errorf("%s %d %s: %q %q, want %q %q", name, c.status, c.body, kind, details, c.kind, c.details)
+			}
+		}
+	}
+	for want, err := range map[string]error{
+		"rate_limit":            fmt.Errorf("x: %w", ErrRateLimited),
+		"server_error":          fmt.Errorf("x: %w (%w)", ErrRateLimited, ErrTransient), // overloaded
+		"invalid_request":       fmt.Errorf("x: %w", ErrInvalidRequest),
+		"authentication_failed": fmt.Errorf("chatgpt: %w", auth.ErrSignInAgain),
+		"unknown":               &Problem{What: "No connection", cause: errors.New("refused")},
+	} {
+		if kind, details := FailureKind(err); kind != want || details != "" {
+			t.Errorf("%v: %q %q, want %q", err, kind, details, want)
+		}
 	}
 }

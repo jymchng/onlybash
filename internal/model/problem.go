@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
@@ -24,8 +25,10 @@ type Problem struct {
 	Says  string
 	who   string
 	noAPI bool
-	kind  error // ErrRateLimited, ErrInvalidRequest, …, or nil
-	cause error // the connection's error, or nil
+	// failure and details are for FailureKind.
+	failure, details string
+	kind             error // ErrRateLimited, ErrInvalidRequest, …, or nil
+	cause            error // the connection's error, or nil
 }
 
 func (p *Problem) Error() string {
@@ -139,6 +142,7 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 	code, msg := refusal(status, body)
 	who := cfg.displayName()
 	p := &Problem{who: who}
+	p.failure, p.details = httpFailure(status, code, msg)
 	if cfg.APIKey != "" {
 		msg = strings.ReplaceAll(msg, cfg.APIKey, "[API key]")
 	}
@@ -298,4 +302,54 @@ func rootCause(err error) string {
 		}
 		err = next
 	}
+}
+
+// refusedError is a refusal in other words than a Problem's, for FailureKind.
+type refusedError struct {
+	error
+	failure, details string
+}
+
+func (e *refusedError) Unwrap() error { return e.error }
+
+// httpFailure is FailureKind for an answer that is not 200.
+func httpFailure(status int, code, msg string) (kind, details string) {
+	details = strings.TrimSpace(fmt.Sprint(status, " ", http.StatusText(status)))
+	lower := strings.ToLower(msg)
+	switch {
+	case outOfCredit(status, code, msg):
+		return "billing_error", details
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
+		return "authentication_failed", details
+	case status == http.StatusTooManyRequests:
+		return "rate_limit", details
+	case code == "model_not_found", strings.Contains(lower, "not a valid model"), status == http.StatusNotFound && strings.Contains(lower, "model"):
+		return "model_not_found", details
+	case status >= 500:
+		return "server_error", details
+	}
+	return "invalid_request", details
+}
+
+// FailureKind sorts an error of a model request into the types that a
+// StopFailure hook of Claude Code knows, "unknown" for one that fits none,
+// such as a connection that failed. details is the HTTP status, if any.
+func FailureKind(err error) (kind, details string) {
+	var p *Problem
+	var r *refusedError
+	switch {
+	case errors.As(err, &p) && p.failure != "":
+		return p.failure, p.details
+	case errors.As(err, &r):
+		return r.failure, r.details
+	case errors.Is(err, auth.ErrSignInAgain):
+		return "authentication_failed", ""
+	case errors.Is(err, ErrTransient): // before the limit: an overloaded service is both
+		return "server_error", ""
+	case errors.Is(err, ErrRateLimited):
+		return "rate_limit", ""
+	case errors.Is(err, ErrInvalidRequest), errors.Is(err, ErrContextOverflow):
+		return "invalid_request", ""
+	}
+	return "unknown", ""
 }

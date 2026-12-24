@@ -45,11 +45,12 @@ type Request struct {
 
 	Prompt      string // UserPromptSubmit
 	StopActive  bool   // Stop, SubagentStop
-	LastMessage string
+	LastMessage string // these and StopFailure, which has the error's text
 
 	// Kind is what a session event's matcher is tested against: the source
 	// of SessionStart, the reason of SessionEnd, the trigger of PreCompact,
-	// the type of Notification.
+	// the type of Notification, the type of a StopFailure's error (Error has
+	// its details).
 	Kind string
 	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
 	// SessionStart hook about the conversation; the last two on resume only.
@@ -287,6 +288,11 @@ func (r *Runner) document(req Request) json.RawMessage {
 		if req.Instructions != "" {
 			doc["custom_instructions"] = req.Instructions
 		}
+	case StopFailure:
+		doc["error"], doc["last_assistant_message"] = req.Kind, req.LastMessage
+		if req.Error != "" {
+			doc["error_details"] = req.Error
+		}
 	case Notification:
 		doc["notification_type"], doc["message"] = req.Kind, req.Message
 	}
@@ -412,7 +418,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("error")
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
-	if h.Event == SessionEnd || h.Event == Notification { // output is not read
+	if h.Event == SessionEnd || h.Event == Notification || h.Event == StopFailure { // output is not read
 		finish("ok")
 		return result{}
 	}

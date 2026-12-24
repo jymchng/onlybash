@@ -1093,8 +1093,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 					m.mentionSel = 0
 					return m, nil
 				}
-				m.mentionOpen = false
-				return m, nil
+				m.mentionOpen = false // nothing matches: Enter submits the text
 			}
 			if m.menuOpen {
 				if cmd, ok := selectedSlash(m.menuFilter(), m.menuSel, m.skillCmds...); ok {
