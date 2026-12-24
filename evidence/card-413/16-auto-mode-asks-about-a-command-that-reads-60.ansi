@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.8.169[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;245mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;245m/data/workspace/wt/tmp-413/run/p…
+
+[38;5;205m[48;5;236m❯ [39mrun: cat .env [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat .env)[39m
+     [38;5;245m(ctrl+b to run in background)[39m
+
+
+
+
+
+
+
+
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  cat .env
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;245m1. [38;5;37mYes[39m
+    [38;5;245m2. [39mYes, and don't ask again for `cat` commands this
+       session
+    [38;5;245m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;245menter to submit · tab to add a comment · esc to cancel[39m
+

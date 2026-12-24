@@ -22,7 +22,6 @@ const NoRoom = "no room left for instructions"
 func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
 	im := cfg.MemoryImports
 	own := im.Refuse
-	bypass := effectiveMode(cfg) == core.PermBypass
 	im.Refuse = func(path string) string {
 		if own != nil {
 			if why := own(path); why != "" {
@@ -32,7 +31,7 @@ func loadInstructions(ctx context.Context, cfg *Config) []memory.Loaded {
 		if checkHostFile(cfg, path, false) != nil {
 			return "hidden by the sandbox"
 		}
-		return cfg.Rules.refusesRead(path, cfg.Workspace, bypass)
+		return cfg.Rules.refusesRead(path, cfg.Workspace)
 	}
 	return memory.Load(ctx, cfg.MemoryFiles, im)
 }
@@ -72,7 +71,7 @@ func placeInstructions(cfg *Config, files []memory.Loaded, limit int, workspace 
 
 // refusesRead says why the rules keep path out of a prompt, or "". Nobody
 // can be asked there, so an ask rule refuses too.
-func (r *PermissionRules) refusesRead(path, root string, bypass bool) string {
+func (r *PermissionRules) refusesRead(path, root string) string {
 	// path may have its links resolved where a rule's folder has not: a
 	// project or home folder behind a link is tried under both names.
 	paths := []string{path}
@@ -92,7 +91,7 @@ func (r *PermissionRules) refusesRead(path, root string, bypass bool) string {
 			switch d, rule := r.decide("read", p, dir); {
 			case d == ruleDeny:
 				return fmt.Sprintf("denied by the rule %q", rule)
-			case d == ruleAsk && !bypass:
+			case d == ruleAsk:
 				why = fmt.Sprintf("the rule %q asks before it is read", rule)
 			}
 		}

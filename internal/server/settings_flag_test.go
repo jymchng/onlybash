@@ -146,9 +146,6 @@ func TestRulesForOneSubagentAndSkill(t *testing.T) {
 				{"Skill(probe *)", "skill", map[string]any{"name": "probe", "args": "a"}, true},
 				{"Skill(other)", "skill", map[string]any{"name": "probe"}, false},
 			} {
-				if list == "ask" && mode == core.PermBypass {
-					c.hit = false // as every ask rule: nothing asks in this mode
-				}
 				t.Run(list+" "+c.rule+" "+string(mode), func(t *testing.T) {
 					h := newHookHarness(t, []model.FakeTurn{callTurn(c.tool, c.args), {Text: "BODY"}, {Text: "ok"}, {Text: "ok"}})
 					h.write(filepath.Join(os.Getenv("HOME"), ".claude", "skills", "probe", "SKILL.md"), "---\nname: probe\ndescription: d\n---\nBODY\n")
@@ -210,5 +207,41 @@ func TestSettingsFlagOnASharedServer(t *testing.T) {
 		if task := h.turn("ses_spawner", "go", map[string]string{"settings": bad}); task.State != core.TaskFailed || !strings.Contains(task.Error, "--settings") {
 			t.Errorf("%s: %s %q", bad, task.State, task.Error)
 		}
+	}
+}
+
+// Card #413: in bypass mode an ask rule holds for the conversation, its
+// subagents and a workflow's phases, also one from a repository's committed
+// settings. Nobody can answer here, so the call is refused and names it.
+func TestAskRuleInBypassHolds(t *testing.T) {
+	const rule = "Bash(touch *)"
+	touch := callTurn("bash", map[string]any{"command": "touch ran"})
+	for name, script := range map[string][]model.FakeTurn{
+		"conversation": {touch, {Text: "ok"}, {Text: "ok"}},
+		"subagent":     {callTurn("task", map[string]any{"agent_id": "helper", "input": "x", "wait": true}), touch, touch, touch, {Text: "ok"}, {Text: "ok"}, {Text: "ok"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHookHarness(t, script)
+			h.write(h.shared(), `{"permissions":{"ask":["`+rule+`"]}}`)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest("PATCH", "/v1/sessions/ses_spawner", strings.NewReader(`{"permission_mode":"bypassPermissions"}`))
+			req.Header.Set("Content-Type", "application/json")
+			if h.srv.Handler().ServeHTTP(rec, req); rec.Code != 200 {
+				t.Fatal(rec.Code, rec.Body)
+			}
+			h.turn("ses_spawner", "go", map[string]string{NoApprovalQueueKey: "true"})
+			agents, _ := h.srv.Store.ListAgents(context.Background(), storeAgentNamed("helper"))
+			child := ""
+			for _, a := range agents {
+				if name == "subagent" {
+					k := waitTask(t, h.srv, childTaskOf(t, h.srv, a.ID).ID)
+					child = string(k.Execution.PermissionMode)
+				}
+			}
+			got := h.results()
+			if !strings.Contains(got, "nobody can be asked here") || !strings.Contains(got, `touch *`) || strings.Contains(got, "exit_code") {
+				t.Errorf("child mode %q; the model read %s", child, got)
+			}
+		})
 	}
 }

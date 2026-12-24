@@ -90,7 +90,7 @@ func TestPrintVerboseLiveOutput(t *testing.T) {
 				PrintResult: true, OutputFormat: format, Verbose: verbose, Out: &out, Err: &errb}); err != nil {
 				t.Fatal(err)
 			}
-			return out.String(), errb.String()
+			return sameUUID(out.String()), errb.String()
 		}
 		quiet, quietErr := print(false)
 		out, errOut := print(true)

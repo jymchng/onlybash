@@ -1,0 +1,30 @@
+OnlyBash v0.8.169 · standin-1
+/data/workspace/wt/tmp-413/run/proj
+
+❯ run: git push --dry-run origin main
+
+● Bash(git push --dry-run origin main)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 4s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 4s · 120 tokens
+
+❯ run: echo first && git push --dry-run origin main
+
+● Bash(echo first && git push --dry-run origin main)
+     (ctrl+b to run in background)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Bash command
+
+  echo first && git push --dry-run origin main
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `git push` commands this session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  ↑/↓ to navigate · enter to submit · tab to add a comment · esc to cancel
+

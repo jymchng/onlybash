@@ -32,11 +32,11 @@ type ledger struct {
 	rows []core.Spending // one for each day, project and model: a few
 	// others is what each conversation cost besides its own turns' replies,
 	// since its last turn ended.
-	others map[string]float64
+	others map[string][]core.Spending
 }
 
 func newLedger(st store.SpendingStore) *ledger {
-	return &ledger{st: st, others: map[string]float64{}}
+	return &ledger{st: st, others: map[string][]core.Spending{}}
 }
 
 func (l *ledger) add(s core.Spending) {
@@ -45,13 +45,25 @@ func (l *ledger) add(s core.Spending) {
 	if len(l.rows) == 0 {
 		time.AfterFunc(spendingGather, l.flush)
 	}
-	for i := range l.rows {
-		if r := &l.rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
+	l.rows = addSpending(l.rows, s)
+}
+
+// addSpending adds s to the row of its day, project and model.
+func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
+	for i := range rows {
+		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
 			r.Add(s)
-			return
+			return rows
 		}
 	}
-	l.rows = append(l.rows, s)
+	return append(rows, s)
+}
+
+func sumSpending(rows []core.Spending) (sum core.Spending) {
+	for _, s := range rows {
+		sum.Add(s)
+	}
+	return sum
 }
 
 // flush writes what has gathered and waits for one that is under way.
@@ -71,19 +83,17 @@ func (l *ledger) flush() {
 	}
 }
 
-func (l *ledger) addOther(session string, usd float64) {
+func (l *ledger) addOther(session string, s core.Spending) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if usd > 0 {
-		l.others[session] += usd
-	}
+	l.others[session] = addSpending(l.others[session], s)
 }
 
 // other is what others holds for session; take also forgets it.
 func (l *ledger) other(session string, take bool) float64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	usd := l.others[session]
+	usd := sumSpending(l.others[session]).CostUSD
 	if take {
 		delete(l.others, session)
 	}
@@ -92,17 +102,44 @@ func (l *ledger) other(session string, take bool) float64 {
 
 // runTally adds up one run's replies.
 type runTally struct {
-	mu  sync.Mutex
-	sum core.Spending
+	mu   sync.Mutex
+	rows []core.Spending
 }
 
 func (t *runTally) spent(others float64) *core.TaskSpending {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.sum.Tokens() == 0 && others == 0 {
+	sum := sumSpending(t.rows)
+	if sum.Tokens() == 0 && others == 0 {
 		return nil
 	}
-	return &core.TaskSpending{SpendingGroup: t.sum.Group(""), OthersUSD: others}
+	return &core.TaskSpending{SpendingGroup: sum.Group(""), OthersUSD: others}
+}
+
+// withModelUsage adds to the last event of a turn, for a client that asked
+// with MetaDescribe, what each model used: the turn's own replies and what
+// the conversation's others hold (subagents, goal checks).
+func (s *Server) withModelUsage(task *core.Task, tally *runTally, sink func(core.Event)) func(core.Event) {
+	if task.Metadata[core.MetaDescribe] != "true" {
+		return sink
+	}
+	return func(ev core.Event) {
+		switch ev.Type {
+		case "task.completed", "task.failed", "task.cancelled":
+			tally.mu.Lock()
+			rows := append([]core.Spending(nil), tally.rows...)
+			tally.mu.Unlock()
+			s.ledger.mu.Lock()
+			rows = append(rows, s.ledger.others[task.SessionID]...)
+			s.ledger.mu.Unlock()
+			groups := make([]core.SpendingGroup, len(rows))
+			for i, r := range rows {
+				groups[i] = r.Group(r.Model)
+			}
+			ev.Data["model_usage"] = groups
+		}
+		sink(ev)
+	}
 }
 
 // spentBy adds each reply of a run, or of a call made for its conversation,
@@ -132,11 +169,11 @@ func (s *Server) spentBy(task *core.Task, tally *runTally, of string) func(model
 		}
 		if tally != nil {
 			tally.mu.Lock()
-			tally.sum.Add(sp)
+			tally.rows = addSpending(tally.rows, sp)
 			tally.mu.Unlock()
 		}
 		if of != "" {
-			s.ledger.addOther(of, usd)
+			s.ledger.addOther(of, sp)
 		}
 		if counted {
 			s.ledger.add(sp)

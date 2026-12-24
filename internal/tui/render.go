@@ -1087,7 +1087,8 @@ func Fallback(data map[string]any) string {
 	if data["restricted"] == true {
 		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
 	}
-	return core.SwitchedModel(from, to)
+	limited, _ := data["rate_limited"].(bool)
+	return core.SwitchedModel(from, to, limited)
 }
 
 // SkillModel words the skill.model event: the model that a skill asked for, and

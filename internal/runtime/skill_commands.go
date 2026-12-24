@@ -115,10 +115,10 @@ func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p
 		return refuse("the rule %q in %s denies it", rule, cfg.Rules.source(rule))
 	case critical != "":
 		return refuse("%s", critical)
-	case mode == core.PermBypass:
-		return true, false, nil
 	case decision == ruleAsk:
 		return refuse("the ask rule %q wants a question about it, and nothing is asked while a skill loads", rule)
+	case mode == core.PermBypass:
+		return true, false, nil
 	}
 	sensitive := commandSensitive(cfg, cmd, networkAllowed(cfg), ws.Workspace)
 	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow { // as permitCommand
