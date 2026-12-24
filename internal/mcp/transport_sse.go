@@ -293,7 +293,7 @@ func (t *sseTransport) roundTrip(ctx context.Context, id int64, method string, p
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 2048))
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, errs.Errorf("HTTP %d posting %s", resp.StatusCode, method)
+		return nil, refused(resp.StatusCode, errs.Errorf("HTTP %d posting %s", resp.StatusCode, method))
 	}
 
 	select {

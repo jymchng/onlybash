@@ -114,9 +114,15 @@ func mcpActions(s mcp.Status) []string {
 		default:
 			acts = append(acts, "Disable in this project")
 		}
+	} else if s.State == mcp.StateDisabled {
+		acts = append(acts, "Enable")
+	} else {
+		acts = append(acts, "Disable")
 	}
-	acts = append(acts, "Reconnect", "Back")
-	return acts
+	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval {
+		acts = append(acts, "Reconnect")
+	}
+	return append(acts, "Back")
 }
 
 func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
@@ -158,6 +164,13 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				return m.mcpSignOut(s)
 			case "Reconnect":
 				p.loading, p.busy, p.err = true, "Connecting again…", ""
+				return m.reconnectMCP(s.Name)
+			case "Disable", "Enable":
+				if err := config.SwitchMCP(projectDir(&m.opts), s.Name, acts[p.action] == "Enable"); err != nil {
+					p.err = m.errText(err, "")
+					return nil
+				}
+				p.loading, p.action = true, 0
 				return m.loadMCP(true, false)
 			default:
 				approve := strings.HasPrefix(acts[p.action], "Approve")
@@ -317,6 +330,12 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		rows = append(rows, [2]string{"Config", s.Source})
 	}
 	rows = append(rows, [2]string{strings.TrimSuffix(target, ":"), s.Target})
+	if s.HeadersHelper != "" {
+		rows = append(rows, [2]string{"Headers from", previewOneLine(s.HeadersHelper)})
+	}
+	if s.Cwd != "" {
+		rows = append(rows, [2]string{"Folder", s.Cwd})
+	}
 	if s.Server != "" {
 		rows = append(rows, [2]string{"Server", s.Server})
 	}

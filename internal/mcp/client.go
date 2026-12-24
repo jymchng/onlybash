@@ -543,11 +543,13 @@ func (t *httpTransport) post(ctx context.Context, m message) (*http.Response, er
 		msg := strings.TrimSpace(string(b))
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && t.token != nil:
-			return nil, errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
+			err = errs.Errorf("HTTP 401 unauthorized: the OAuth token was refused; sign in again (onlybash mcp login) (%s)", msg)
 		case resp.StatusCode == http.StatusUnauthorized:
-			return nil, errs.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
+			err = errs.Errorf("HTTP 401 unauthorized: set the server's credentials in \"headers\" or \"auth\": \"oauth\" (%s)", msg)
+		default:
+			err = errs.Errorf("HTTP %d: %s", resp.StatusCode, msg)
 		}
-		return nil, errs.Errorf("HTTP %d: %s", resp.StatusCode, msg)
+		return nil, refused(resp.StatusCode, err)
 	}
 	return resp, nil
 }

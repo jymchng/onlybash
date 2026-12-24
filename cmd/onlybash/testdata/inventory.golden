@@ -94,6 +94,8 @@ settings:
   disableAllHooks
   disableBundledSkills
   disableSkillShellExecution
+  disabledMcpServers[]
+  disabledMcpServers[].
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
   editorMode
@@ -132,11 +134,13 @@ settings:
   mcpServers{}..args[].
   mcpServers{}..auth
   mcpServers{}..command
+  mcpServers{}..cwd
   mcpServers{}..disabled
   mcpServers{}..env{}
   mcpServers{}..env{}.
   mcpServers{}..headers{}
   mcpServers{}..headers{}.
+  mcpServers{}..headersHelper
   mcpServers{}..oauth.AuthorizeURL
   mcpServers{}..oauth.ClientID
   mcpServers{}..oauth.RegistrationURL

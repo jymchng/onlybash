@@ -171,11 +171,14 @@ func (x *extensions) Skills(_ context.Context, rawDir string) api.SkillList {
 
 // MCP implements api.Extensions: it connects every startable server, so the
 // states are live.
-func (x *extensions) MCP(ctx context.Context, rawDir string) api.MCPList {
+func (x *extensions) MCP(ctx context.Context, rawDir, reconnect string) api.MCPList {
 	dir := x.projectDir(rawDir)
 	entries, err := config.MCPEntries(dir)
 	if err != nil {
 		return api.MCPList{Servers: []mcp.Status{}, Error: err.Error()}
+	}
+	if reconnect != "" {
+		x.mcp.Reconnect(entries, reconnect, serverDir(dir))
 	}
 	_, statuses := x.mcp.Tools(ctx, entries, serverDir(dir))
 	if statuses == nil {

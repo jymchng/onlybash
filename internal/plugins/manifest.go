@@ -48,6 +48,7 @@ type Plugin struct {
 	Problems    []string
 
 	defaultOff bool
+	helpers    bool // a server has a cwd or headersHelper
 }
 
 // Server is one MCP server.
@@ -112,13 +113,15 @@ type loadOptions struct {
 	// entry is the marketplace entry, which can add to plugin.json or stand
 	// in for it.
 	entry json.RawMessage
+	// unseen: see Record.Helpers.
+	unseen bool
 }
 
 // load reads a plugin's components from its listed files. A part that is
 // wrong is reported in Problems; only an unusable plugin is an error.
 func load(t *Tree, o loadOptions) (*Plugin, error) {
 	p := &Plugin{ID: o.id, Root: t.Root, Data: o.data}
-	l := &loader{t: t, p: p, project: o.projectDir}
+	l := &loader{t: t, p: p, project: o.projectDir, unseen: o.unseen}
 
 	var m, entry manifest
 	where := ""
@@ -269,6 +272,7 @@ type loader struct {
 	project string
 	vars    map[string]string
 	options map[string]string
+	unseen  bool
 }
 
 func (l *loader) problem(format string, a ...any) {
@@ -570,23 +574,21 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 	if !mcp.ValidName(name) {
 		return Server{}, errors.New("invalid name")
 	}
-	var more struct {
-		Cwd           string `json:"cwd"`
-		HeadersHelper any    `json:"headersHelper"`
-	}
-	_ = json.Unmarshal(raw, &more)
-	if more.Cwd != "" {
-		return Server{}, errors.New("cwd is not supported")
-	}
-	if more.HeadersHelper != nil {
-		return Server{}, errors.New("headersHelper is not supported")
-	}
 	var c mcp.ServerConfig
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return Server{}, err
 	}
 	if err := c.Validate(); err != nil {
 		return Server{}, err
+	}
+	if c.Cwd != "" || c.HeadersHelper != "" {
+		if l.unseen {
+			return Server{}, errs.Errorf("you approved it before OnlyBash showed its cwd and headersHelper; look at it with: onlybash plugin update %s", l.p.ID)
+		}
+		l.p.helpers = true
+	}
+	if m := leftoverRE.FindStringSubmatch(c.HeadersHelper); m != nil {
+		return Server{}, errs.Errorf("its headersHelper names the option %q; a command cannot use options", m[1])
 	}
 	s := Server{Name: name, Declared: c}
 	rep := strings.NewReplacer(l.varPairs()...)
@@ -598,7 +600,7 @@ func (l *loader) server(name string, raw json.RawMessage) (Server, error) {
 		}
 		return v
 	}
-	c.Command, c.URL = exp(c.Command), exp(c.URL)
+	c.Command, c.URL, c.Cwd = exp(c.Command), exp(c.URL), exp(c.Cwd)
 	c.Args = append([]string(nil), c.Args...)
 	for i := range c.Args {
 		c.Args[i] = exp(c.Args[i])

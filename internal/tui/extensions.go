@@ -184,6 +184,18 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 
 // loadMCP fetches the MCP servers' state; the daemon connects each server.
 func (m *model) loadMCP(show, startup bool) tea.Cmd {
+	return m.fetchMCP(show, startup, (*client.Client).ListMCP)
+}
+
+// reconnectMCP is loadMCP after connecting again to a server, or to all that
+// failed.
+func (m *model) reconnectMCP(server string) tea.Cmd {
+	return m.fetchMCP(true, false, func(c *client.Client, ctx context.Context, dir string) (*client.MCPList, error) {
+		return c.ReconnectMCP(ctx, dir, server)
+	})
+}
+
+func (m *model) fetchMCP(show, startup bool, fetch func(*client.Client, context.Context, string) (*client.MCPList, error)) tea.Cmd {
 	c, dir, panel := m.opts.Client, projectDir(&m.opts), m.mcpPanel != nil
 	if c == nil {
 		return nil
@@ -191,7 +203,7 @@ func (m *model) loadMCP(show, startup bool) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		list, err := c.ListMCP(ctx, dir)
+		list, err := fetch(c, ctx, dir)
 		return mcpLoadedMsg{list: list, err: err, show: show, startup: startup, panel: panel}
 	}
 }
@@ -347,7 +359,51 @@ func renderMCPList(st *styles, list *client.MCPList, width int) string {
 	return b.String() + "\n"
 }
 
-// mcpCommand runs /mcp [approve|deny NAME].
+const mcpHint = "[reconnect|enable|disable SERVER|all] [approve|deny SERVER]"
+
+// switchMCP runs /mcp reconnect|enable|disable SERVER|all.
+func (m *model) switchMCP(verb, name string) tea.Cmd {
+	known := name == "all"
+	var errs []string
+	for _, s := range m.mcpStatus {
+		if name != "all" && name != s.Name {
+			continue
+		}
+		known = true
+		on := verb == "enable"
+		if verb == "reconnect" || on != (s.State == mcp.StateDisabled || s.State == mcp.StateNeedsApproval) {
+			continue
+		}
+		var err error
+		switch {
+		case s.Scope != mcp.ScopeProject:
+			err = config.SwitchMCP(projectDir(&m.opts), s.Name, on)
+		case on: // the person decides on each, having seen what it runs
+			err = fmt.Errorf("%s comes with the project: look at it in /mcp, then /mcp approve %s", s.Name, s.Name)
+		default:
+			err = config.ApproveProjectMCP(projectDir(&m.opts), s.Name, false, "")
+		}
+		if err != nil {
+			errs = append(errs, m.errText(err, ""))
+		}
+	}
+	if !known {
+		errs = append(errs, "No MCP server is called "+name+".")
+	}
+	if len(errs) > 0 {
+		m.history = append(m.history, m.errorLine(strings.Join(errs, "\n")))
+		if !known {
+			return nil
+		}
+	}
+	if verb == "reconnect" {
+		m.history = append(m.history, m.styles.dim.Render("  Connecting again…")+"\n")
+		return m.reconnectMCP(name)
+	}
+	return m.loadMCP(true, false)
+}
+
+// mcpCommand runs /mcp and its words (mcpHint).
 func (m *model) mcpCommand(args string) tea.Cmd {
 	fields := strings.Fields(args)
 	if len(fields) == 0 {
@@ -373,7 +429,10 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 		m.history = append(m.history, m.styles.dim.Render(fmt.Sprintf("  %s project MCP server %q", verb, fields[1]))+"\n")
 		return m.loadMCP(true, false)
 	}
-	m.history = append(m.history, m.styles.red.Render("  usage: /mcp [approve|deny NAME]")+"\n\n")
+	if slices.Contains([]string{"reconnect", "enable", "disable"}, fields[0]) && len(fields) == 2 {
+		return m.switchMCP(fields[0], fields[1])
+	}
+	m.history = append(m.history, m.styles.red.Render("  usage: /mcp "+mcpHint)+"\n\n")
 	return nil
 }
 
