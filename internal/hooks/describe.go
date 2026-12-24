@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -48,8 +49,20 @@ func Describe(src Source) []string {
 		if h.State != "" {
 			add("   %s, does not run: %s", h.State, termtext.Printable(h.Problem))
 		}
-		if h.Command != "" {
+		switch {
+		case h.URL != "":
+			add("   sends its input to: %s", termtext.Printable(h.URL))
+			if len(h.HeaderNames) > 0 {
+				add("   with the headers: %s", termtext.Printable(strings.Join(h.HeaderNames, ", ")))
+			}
+			if len(h.EnvVars) > 0 {
+				add("   which may hold: $%s", termtext.Printable(strings.Join(h.EnvVars, ", $")))
+			}
+		case h.Command != "":
 			add("   runs: %s", termtext.Printable(h.Line()))
+		}
+		if h.Async {
+			add("   in the background; its output is not read")
 		}
 		if h.If != "" {
 			add("   only if: %s", termtext.Printable(h.If))

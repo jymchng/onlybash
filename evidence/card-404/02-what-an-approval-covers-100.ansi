@@ -1,0 +1,30 @@
+[1mOnlyBash v0.8.169[0m[38;5;245m · standin-1[39m
+[38;5;245m/data/workspace/wt/tmp-404/run/proj[39m
+
+[38;5;245m  2 user hooks need approval · /hooks[39m
+[38;5;245m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mHooks in ~/.onlybash/settings.json[0m
+
+  /data/workspace/wt/tmp-404/run/home/.onlybash/settings.json
+  Status: needs approval
+
+  1. PreToolUse on Bash
+     sends its input to: http://127.0.0.1:22660/check
+     with the headers: Authorization
+     which may hold: $HOOK_TOKEN
+     timeout: 5s
+
+  2. PreToolUse on Bash
+     runs: sleep 3; date > async-ran
+     in the background; its output is not read
+
+  Hooks run outside the sandbox with your rights. Files these scripts load
+  in turn are not checked.
+  Hash: sha256:e8e9210f5b9b7c1bb3dfb105d2a3b815304ed6003597c0ca43b28f9fb844d381
+
+    Approve
+    Deny
+  [38;5;37m❯ Back[39m
+
+  [38;5;245m↑/↓ to navigate · enter to select · esc to go back[39m
+

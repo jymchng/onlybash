@@ -45,8 +45,8 @@ func resilient(t *testing.T, chain string, reply func(n int, req model.Request) 
 	return run, p
 }
 
-// A model that is not available or whose rate is limited is replaced, and a run
-// stays on the one that answered.
+// A model that is not available is replaced, and a run stays on the one that
+// answered. A rate limit replaces none (card #414).
 func TestFallbackChain(t *testing.T) {
 	t.Parallel()
 	note := call("c1", "transcript", map[string]any{"action": "append", "content": "note"})
@@ -56,7 +56,7 @@ func TestFallbackChain(t *testing.T) {
 		fail string
 	}{
 		"server error":    {down, "big,medium,small,small", ""},
-		"rate limit":      {fmt.Errorf("HTTP 429: %w", model.ErrRateLimited), "big,medium,small,small", ""},
+		"rate limit":      {fmt.Errorf("HTTP 429: %w", model.ErrRateLimited), "big", "HTTP 429"},
 		"overloaded":      {fmt.Errorf("overloaded_error: %w (%w)", model.ErrRateLimited, model.ErrUnavailable), "big,medium,small,small", ""},
 		"invalid request": {fmt.Errorf("bad tool schema: %w", model.ErrInvalidRequest), "big", "bad tool schema"},
 		"no connection":   {errors.New("no connection to gw"), "big", "no connection"},
@@ -101,7 +101,7 @@ func TestFallbackChain(t *testing.T) {
 				notices = append(notices, e.Notice)
 			}
 		}
-		if len(notices) != 1 || notices[0] != core.SwitchedModel("big", "small", name == "rate limit") {
+		if len(notices) != 1 || notices[0] != core.SwitchedModel("big", "small") {
 			t.Errorf("%s: notices %q", name, notices)
 		}
 	}
@@ -129,6 +129,21 @@ func TestFallbackAllFail(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("%q is not in: %v", want, err)
 		}
+	}
+}
+
+// A fallback model whose rate is limited is not left for the next one.
+func TestFallbackStopsAtARateLimit(t *testing.T) {
+	t.Parallel()
+	run, p := resilient(t, "medium small", func(_ int, req model.Request) (*model.Response, error) {
+		if req.Model == "medium" {
+			return nil, fmt.Errorf("medium is busy: %w", model.ErrRateLimited)
+		}
+		return nil, down
+	})
+	_, err := run.engine.Run(context.Background(), run.cfg)
+	if got := strings.Join(p.seen, ","); got != "big,medium" || err == nil || !strings.Contains(err.Error(), "medium is busy") {
+		t.Fatalf("%v after %s", err, got)
 	}
 }
 
