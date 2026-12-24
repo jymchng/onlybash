@@ -31,6 +31,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Lock is the daemon.lock file.
@@ -162,7 +163,7 @@ func (m Manager) checkWritable() error {
 	defer os.Remove(p)
 	err := disk.Replace(p, make([]byte, 8<<10), 0o600)
 	if reason, remedy := disk.Why(err); reason != "" {
-		return fmt.Errorf("OnlyBash cannot start, it has to save things in %s: %s; %s and try again", m.dir(), reason, remedy)
+		return errs.Errorf("OnlyBash cannot start, it has to save things in %s: %s; %s and try again", m.dir(), reason, remedy)
 	}
 	return err
 }
@@ -228,7 +229,7 @@ func (m Manager) Status(ctx context.Context) Status {
 func (m Manager) Connect(ctx context.Context, label string) (*client.Client, *Lock, error) {
 	key, err := m.ControlKey()
 	if err != nil {
-		return nil, nil, fmt.Errorf("daemon control key: %w", err)
+		return nil, nil, errs.Errorf("daemon control key: %w", err)
 	}
 	deadline := time.Now().Add(20 * time.Second)
 	checked := false
@@ -330,7 +331,7 @@ func (m Manager) spawn(label string) (exited <-chan struct{}, from int64, err er
 		"ONLYBASH_DAEMON_SPAWNER="+fmt.Sprintf("%s|%d|%s", label, os.Getpid(), cwd))
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return nil, 0, fmt.Errorf("start daemon: %w", err)
+		return nil, 0, errs.Errorf("start daemon: %w", err)
 	}
 	done := make(chan struct{})
 	go func() {
@@ -383,7 +384,7 @@ func (m Manager) Stop(ctx context.Context) (bool, error) {
 		}
 	}
 	if alive(l.PID) {
-		return true, fmt.Errorf("daemon (pid %d) did not exit", l.PID)
+		return true, errs.Errorf("daemon (pid %d) did not exit", l.PID)
 	}
 	m.RemoveLock(l.PID)
 	return true, nil

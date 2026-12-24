@@ -1,10 +1,11 @@
 package model
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Pricing lets the runtime account spend per provider/model. Values are USD
@@ -94,7 +95,7 @@ func ParsePeakDays(s string) (days [7]bool, err error) {
 			to, ok = weekday(last)
 		}
 		if !ok {
-			return [7]bool{}, fmt.Errorf("%q is not a day (want mon, mon-fri or sat,sun)", strings.TrimSpace(part))
+			return [7]bool{}, errs.Errorf("%q is not a day (want mon, mon-fri or sat,sun)", strings.TrimSpace(part))
 		}
 		for d := from; ; d = (d + 1) % 7 {
 			days[d] = true
@@ -125,7 +126,7 @@ func ParsePeakTime(s string) (int, error) {
 			return int(h*60 + m), nil
 		}
 	}
-	return 0, fmt.Errorf("%q is not a time (want 00:00 to 24:00)", s)
+	return 0, errs.Errorf("%q is not a time (want 00:00 to 24:00)", s)
 }
 
 // ParsePeakZone reads "UTC" (or nothing) or a fixed offset such as "+08:00".
@@ -142,5 +143,5 @@ func ParsePeakZone(s string) (*time.Location, error) {
 			return time.FixedZone(s, m*60), nil
 		}
 	}
-	return nil, fmt.Errorf("%q is not a time zone (want UTC or an offset such as +08:00)", s)
+	return nil, errs.Errorf("%q is not a time zone (want UTC or an offset such as +08:00)", s)
 }

@@ -21,13 +21,13 @@ package skills
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -185,7 +185,7 @@ func load(dir, top string) (*Skill, error) {
 		sk.Name = filepath.Base(dir)
 	}
 	if !validName(sk.Name) {
-		return nil, fmt.Errorf("%s: invalid skill name %q (lowercase letters, digits and hyphens, at most %d)", path, sk.Name, MaxNameLen)
+		return nil, errs.Errorf("%s: invalid skill name %q (lowercase letters, digits and hyphens, at most %d)", path, sk.Name, MaxNameLen)
 	}
 	return sk, nil
 }
@@ -201,7 +201,7 @@ func readSkill(path, top string) (*Skill, error) {
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() || fi.Size() > maxDocument {
-		return nil, fmt.Errorf("%s: not a file of at most %d KiB", path, maxDocument>>10)
+		return nil, errs.Errorf("%s: not a file of at most %d KiB", path, maxDocument>>10)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -209,13 +209,13 @@ func readSkill(path, top string) (*Skill, error) {
 	}
 	sk, meta, _, err := parse(string(data))
 	if err != nil && !errors.Is(err, frontmatter.ErrMissing) {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, errs.Errorf("%s: %w", path, err)
 	}
 	if sk.Description == "" {
-		return nil, fmt.Errorf("%s: nothing in it", path)
+		return nil, errs.Errorf("%s: nothing in it", path)
 	}
 	if meta["description"] == "" && top != "" && !inside(top, path) {
-		return nil, fmt.Errorf("%s: description is required, as this is a link out of the project", path)
+		return nil, errs.Errorf("%s: description is required, as this is a link out of the project", path)
 	}
 	return &sk, nil
 }
@@ -357,11 +357,11 @@ func (s Skill) Files() []string {
 // ReadFile reads a supporting file, confined to the skill directory.
 func (s Skill) ReadFile(rel string) (string, error) {
 	if s.File != "" {
-		return "", fmt.Errorf("%q has no supporting files", s.Name)
+		return "", errs.Errorf("%q has no supporting files", s.Name)
 	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("%q is outside the skill directory", rel)
+		return "", errs.Errorf("%q is outside the skill directory", rel)
 	}
 	root, err := filepath.EvalSymlinks(s.Dir)
 	if err != nil {
@@ -372,7 +372,7 @@ func (s Skill) ReadFile(rel string) (string, error) {
 		return "", err
 	}
 	if r, err := filepath.Rel(root, full); err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("%q is outside the skill directory", rel)
+		return "", errs.Errorf("%q is outside the skill directory", rel)
 	}
 	data, err := os.ReadFile(full)
 	if err != nil {

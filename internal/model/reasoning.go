@@ -3,7 +3,8 @@ package model
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Reasoning is what a model thought before a reply, kept so that it can be
@@ -62,7 +63,7 @@ func ParseReplayStyle(s string) (ReplayStyle, error) {
 	case ReplayNone, ReplayContent, ReplayThinking:
 		return v, nil
 	}
-	return ReplayNone, fmt.Errorf("reasoning.replay must be %q, %q or %q", ReplayNone, ReplayContent, ReplayThinking)
+	return ReplayNone, errs.Errorf("reasoning.replay must be %q, %q or %q", ReplayNone, ReplayContent, ReplayThinking)
 }
 
 // Wire is the API a style belongs to, or "" when it fits any.

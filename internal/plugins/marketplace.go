@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Marketplace files: Codex's is tried first by Codex, Claude Code's first
@@ -79,7 +80,7 @@ var officialNames = strings.Fields(`claude-code-marketplace claude-code-plugins 
 
 func checkMarketplaceName(name string, src Source) error {
 	if !ValidName(name) || name == DirectMarketplace || name == InlineMarketplace {
-		return fmt.Errorf("invalid or reserved marketplace name %q", Clean(name))
+		return errs.Errorf("invalid or reserved marketplace name %q", Clean(name))
 	}
 	for _, o := range officialNames {
 		if strings.EqualFold(o, strings.NewReplacer(".", "-", "_", "-").Replace(name)) {
@@ -89,7 +90,7 @@ func checkMarketplaceName(name string, src Source) error {
 					return nil
 				}
 			}
-			return fmt.Errorf("the marketplace name %q is reserved for its owner's own repository", name)
+			return errs.Errorf("the marketplace name %q is reserved for its owner's own repository", name)
 		}
 	}
 	return nil
@@ -121,7 +122,7 @@ func (s Store) marketplaceFile(name string) (*Marketplace, error) {
 // Marketplace reads a registered marketplace's list as last fetched.
 func (s Store) Marketplace(name string) (*Marketplace, error) {
 	if !ValidName(name) {
-		return nil, fmt.Errorf("no marketplace %q", Clean(name))
+		return nil, errs.Errorf("no marketplace %q", Clean(name))
 	}
 	return s.marketplaceFile(name)
 }
@@ -150,7 +151,7 @@ func (s Store) fetchMarketplace(ctx context.Context, src Source) (*Marketplace, 
 			continue
 		}
 		if !st.Mode().IsRegular() || st.Size() > 8*maxText {
-			return nil, nil, "", fmt.Errorf("%s: not a file, or too large", f)
+			return nil, nil, "", errs.Errorf("%s: not a file, or too large", f)
 		}
 		data, err := r.ReadFile(filepath.FromSlash(f))
 		if err != nil {
@@ -158,11 +159,11 @@ func (s Store) fetchMarketplace(ctx context.Context, src Source) (*Marketplace, 
 		}
 		m, err := parseMarketplace(data)
 		if err != nil {
-			return nil, nil, "", fmt.Errorf("%s: %w", f, err)
+			return nil, nil, "", errs.Errorf("%s: %w", f, err)
 		}
 		return m, data, commit, checkMarketplaceName(m.Name, src)
 	}
-	return nil, nil, "", fmt.Errorf("%s has no %s", src, claudeMarketplace)
+	return nil, nil, "", errs.Errorf("%s has no %s", src, claudeMarketplace)
 }
 
 // AddMarketplace fetches a marketplace's list and registers it. It installs
@@ -183,10 +184,10 @@ func (s Store) saveMarketplace(ctx context.Context, name string, src Source, com
 	return s.update(ctx, func(st *State) error {
 		old, ok := st.Marketplaces[name]
 		if ok && !old.Source.sameOrigin(src) {
-			return fmt.Errorf("a marketplace named %q is already registered from %s", name, old.Source)
+			return errs.Errorf("a marketplace named %q is already registered from %s", name, old.Source)
 		}
 		if !ok && !add {
-			return fmt.Errorf("no marketplace %q", name)
+			return errs.Errorf("no marketplace %q", name)
 		}
 		if err := os.MkdirAll(filepath.Dir(s.marketplacePath(name)), 0o700); err != nil {
 			return err
@@ -208,14 +209,14 @@ func (s Store) UpdateMarketplace(ctx context.Context, name string) error {
 	}
 	r, ok := st.Marketplaces[name]
 	if !ok {
-		return fmt.Errorf("no marketplace %q", Clean(name))
+		return errs.Errorf("no marketplace %q", Clean(name))
 	}
 	m, data, commit, err := s.fetchMarketplace(ctx, r.Source)
 	if err != nil {
 		return err
 	}
 	if m.Name != name {
-		return fmt.Errorf("the marketplace %q now calls itself %q; remove it and add it again", name, Clean(m.Name))
+		return errs.Errorf("the marketplace %q now calls itself %q; remove it and add it again", name, Clean(m.Name))
 	}
 	return s.saveMarketplace(ctx, name, r.Source, commit, data, false)
 }
@@ -224,7 +225,7 @@ func (s Store) UpdateMarketplace(ctx context.Context, name string) error {
 func (s Store) RemoveMarketplace(ctx context.Context, name string) error {
 	return s.update(ctx, func(st *State) error {
 		if _, ok := st.Marketplaces[name]; !ok {
-			return fmt.Errorf("no marketplace %q", Clean(name))
+			return errs.Errorf("no marketplace %q", Clean(name))
 		}
 		var used []string
 		for _, id := range sortedKeys(st.Plugins) {
@@ -233,7 +234,7 @@ func (s Store) RemoveMarketplace(ctx context.Context, name string) error {
 			}
 		}
 		if len(used) > 0 {
-			return fmt.Errorf("uninstall its plugins first: %s", strings.Join(used, ", "))
+			return errs.Errorf("uninstall its plugins first: %s", strings.Join(used, ", "))
 		}
 		delete(st.Marketplaces, name)
 		return os.Remove(s.marketplacePath(name))
@@ -244,7 +245,7 @@ func (s Store) RemoveMarketplace(ctx context.Context, name string) error {
 func (s Store) fromMarketplace(st *State, name, market string) (Source, json.RawMessage, error) {
 	mr, ok := st.Marketplaces[market]
 	if !ok {
-		return Source{}, nil, fmt.Errorf("no marketplace %q; add it with: onlybash plugin marketplace add SOURCE", market)
+		return Source{}, nil, errs.Errorf("no marketplace %q; add it with: onlybash plugin marketplace add SOURCE", market)
 	}
 	m, err := s.marketplaceFile(market)
 	if err != nil {
@@ -252,11 +253,11 @@ func (s Store) fromMarketplace(st *State, name, market string) (Source, json.Raw
 	}
 	e, ok := m.entry(name)
 	if !ok {
-		return Source{}, nil, fmt.Errorf("the marketplace %q does not offer %q", market, name)
+		return Source{}, nil, errs.Errorf("the marketplace %q does not offer %q", market, name)
 	}
 	src, err := entrySource(e, m, mr)
 	if err != nil {
-		return Source{}, nil, fmt.Errorf("%s: %w", ID(name, market), err)
+		return Source{}, nil, errs.Errorf("%s: %w", ID(name, market), err)
 	}
 	return src, e.raw, nil
 }
@@ -278,7 +279,7 @@ func entrySource(e Entry, m *Marketplace, mr MarketplaceRecord) (Source, error) 
 	if json.Unmarshal(e.Source, &p) == nil {
 		if !strings.HasPrefix(p, "./") && p != "." {
 			if m.Metadata.PluginRoot == "" || strings.ContainsAny(p, `/\`) || p == "" {
-				return Source{}, fmt.Errorf("source %q must start with ./", Clean(p))
+				return Source{}, errs.Errorf("source %q must start with ./", Clean(p))
 			}
 			p = "./" + strings.TrimSuffix(strings.TrimPrefix(m.Metadata.PluginRoot, "./"), "/") + "/" + p
 		}
@@ -296,12 +297,12 @@ func entrySource(e Entry, m *Marketplace, mr MarketplaceRecord) (Source, error) 
 		return inside(o.Path)
 	case "github":
 		if !githubRE.MatchString(o.Repo) {
-			return Source{}, fmt.Errorf("invalid repository %q", Clean(o.Repo))
+			return Source{}, errs.Errorf("invalid repository %q", Clean(o.Repo))
 		}
 		loc = o.Repo
 	case "url", "git-subdir":
 	default:
-		return Source{}, fmt.Errorf("source type %q is not supported (github, url, git-subdir or a path)", Clean(o.Source))
+		return Source{}, errs.Errorf("source type %q is not supported (github, url, git-subdir or a path)", Clean(o.Source))
 	}
 	if filepath.IsAbs(loc) {
 		// A list from elsewhere has no business naming folders here.
@@ -319,7 +320,7 @@ func entrySource(e Entry, m *Marketplace, mr MarketplaceRecord) (Source, error) 
 		return Source{}, err
 	}
 	if o.SHA != "" && !shaRE.MatchString(o.SHA) {
-		return Source{}, fmt.Errorf("invalid sha %q (want the full commit id)", Clean(o.SHA))
+		return Source{}, errs.Errorf("invalid sha %q (want the full commit id)", Clean(o.SHA))
 	}
 	sub := ""
 	if o.Source == "git-subdir" {

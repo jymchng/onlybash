@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -115,24 +116,24 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 	resp, err := t.client.Do(req)
 	if err != nil {
 		if ctx.Err() == nil {
-			t.setErr(fmt.Errorf("open event stream: %w", err))
+			t.setErr(errs.Errorf("open event stream: %w", err))
 		}
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		t.setErr(fmt.Errorf("HTTP 401 unauthorized: the server needs credentials (%s)", strings.TrimSpace(string(body))))
+		t.setErr(errs.Errorf("HTTP 401 unauthorized: the server needs credentials (%s)", strings.TrimSpace(string(body))))
 		return
 	}
 	if resp.StatusCode >= 300 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		t.setErr(fmt.Errorf("HTTP %d opening the event stream: %s", resp.StatusCode, strings.TrimSpace(string(body))))
+		t.setErr(errs.Errorf("HTTP %d opening the event stream: %s", resp.StatusCode, strings.TrimSpace(string(body))))
 		return
 	}
 	ct := resp.Header.Get("Content-Type")
 	if !strings.HasPrefix(ct, "text/event-stream") {
-		t.setErr(fmt.Errorf("expected text/event-stream, got %q", ct))
+		t.setErr(errs.Errorf("expected text/event-stream, got %q", ct))
 		return
 	}
 	sc := bufio.NewScanner(resp.Body)
@@ -148,7 +149,7 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 		if event == "endpoint" {
 			posted, err := t.resolveEndpoint(strings.TrimSpace(payload))
 			if err != nil {
-				t.setErr(fmt.Errorf("endpoint: %w", err))
+				t.setErr(errs.Errorf("endpoint: %w", err))
 				return false
 			}
 			t.mu.Lock()
@@ -188,7 +189,7 @@ func (t *sseTransport) readLoop(ctx context.Context) {
 	if !closed {
 		if err := sc.Err(); err != nil {
 			if ctx.Err() == nil {
-				t.setErr(fmt.Errorf("event stream: %w", err))
+				t.setErr(errs.Errorf("event stream: %w", err))
 			}
 		} else {
 			t.setErr(errors.New("the server closed its event stream"))
@@ -286,7 +287,7 @@ func (t *sseTransport) roundTrip(ctx context.Context, id int64, method string, p
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 2048))
 	resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("HTTP %d posting %s", resp.StatusCode, method)
+		return nil, errs.Errorf("HTTP %d posting %s", resp.StatusCode, method)
 	}
 
 	select {

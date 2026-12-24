@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -249,12 +250,12 @@ func (c *Client) doOnce(ctx context.Context, method, path string, raw []byte, ha
 	}
 	if read, ok := out.(func(io.Reader) error); ok {
 		if err := read(resp.Body); err != nil {
-			return fmt.Errorf("decode %s %s: %w", method, path, err)
+			return errs.Errorf("decode %s %s: %w", method, path, err)
 		}
 		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("decode %s %s: %w", method, path, err)
+		return errs.Errorf("decode %s %s: %w", method, path, err)
 	}
 	return nil
 }

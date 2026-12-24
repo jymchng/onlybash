@@ -10,10 +10,11 @@ package core
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // ProtocolVersion is the version of the OnlyBash Agent Message Protocol (AMP)
@@ -45,7 +46,7 @@ func (m AutonomyMode) Valid() bool {
 func ParseAutonomyMode(s string) (AutonomyMode, error) {
 	m := AutonomyMode(strings.ToLower(strings.TrimSpace(s)))
 	if !m.Valid() {
-		return "", fmt.Errorf("unknown autonomy mode %q (want guided, adaptive or autonomous)", s)
+		return "", errs.Errorf("unknown autonomy mode %q (want guided, adaptive or autonomous)", s)
 	}
 	return m, nil
 }
@@ -136,10 +137,10 @@ var ErrInvalidTransition = errors.New("invalid task state transition")
 // TransitionTo validates and returns the next state, or an error.
 func (s TaskState) TransitionTo(next TaskState) (TaskState, error) {
 	if !next.Valid() {
-		return s, fmt.Errorf("%w: unknown state %q", ErrInvalidTransition, next)
+		return s, errs.Errorf("%w: unknown state %q", ErrInvalidTransition, next)
 	}
 	if !s.CanTransitionTo(next) {
-		return s, fmt.Errorf("%w: %s -> %s", ErrInvalidTransition, s, next)
+		return s, errs.Errorf("%w: %s -> %s", ErrInvalidTransition, s, next)
 	}
 	return next, nil
 }

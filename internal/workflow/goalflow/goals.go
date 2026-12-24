@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // GoalStatus is a goal's lifecycle (PRD-020).
@@ -190,30 +192,30 @@ func (l *GoalList) Validate(lim Limits) error {
 	for i := range l.Goals {
 		g := &l.Goals[i]
 		if g.ID == "" || seen[g.ID] {
-			return fmt.Errorf("goal %d: empty or duplicate id %q", i+1, g.ID)
+			return errs.Errorf("goal %d: empty or duplicate id %q", i+1, g.ID)
 		}
 		seen[g.ID] = true
 		if strings.TrimSpace(g.Text) == "" || utf8.RuneCountInString(g.Text) > lim.MaxGoalText {
-			return fmt.Errorf("goal %s: text empty or over the limit", g.ID)
+			return errs.Errorf("goal %s: text empty or over the limit", g.ID)
 		}
 		if !g.Status.valid() {
-			return fmt.Errorf("goal %s: unknown status %q", g.ID, g.Status)
+			return errs.Errorf("goal %s: unknown status %q", g.ID, g.Status)
 		}
 		if g.Check != nil {
 			if err := g.Check.validate(); err != nil {
-				return fmt.Errorf("goal %s: %w", g.ID, err)
+				return errs.Errorf("goal %s: %w", g.ID, err)
 			}
 		}
 		if g.Status == GoalActive {
 			active++
 			if g.ID != l.ActiveID {
-				return fmt.Errorf("goal %s is active but active_goal_id is %q", g.ID, l.ActiveID)
+				return errs.Errorf("goal %s is active but active_goal_id is %q", g.ID, l.ActiveID)
 			}
 		}
 		if g.ControlRequest != nil {
 			requests++
 			if g.ID != l.ActiveID {
-				return fmt.Errorf("goal %s has a control request but is not active", g.ID)
+				return errs.Errorf("goal %s has a control request but is not active", g.ID)
 			}
 		}
 	}
@@ -221,16 +223,16 @@ func (l *GoalList) Validate(lim Limits) error {
 		return errors.New("more than one active goal or control request")
 	}
 	if l.ActiveID != "" && active != 1 {
-		return fmt.Errorf("active_goal_id %q does not name an active goal", l.ActiveID)
+		return errs.Errorf("active_goal_id %q does not name an active goal", l.ActiveID)
 	}
 	var last int64
 	for _, r := range l.Receipts {
 		if r.Revision <= last || r.Revision > l.Revision {
-			return fmt.Errorf("receipt revision %d out of order", r.Revision)
+			return errs.Errorf("receipt revision %d out of order", r.Revision)
 		}
 		last = r.Revision
 		if r.GoalID != "" && !seen[r.GoalID] {
-			return fmt.Errorf("receipt names unknown goal %q", r.GoalID)
+			return errs.Errorf("receipt names unknown goal %q", r.GoalID)
 		}
 	}
 	return nil

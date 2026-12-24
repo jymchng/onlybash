@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -195,7 +196,7 @@ func parse(doc []byte) []Handler {
 			var matcherErr error
 			if m, ok := fields["matcher"]; ok && string(m) != "null" {
 				if err := json.Unmarshal(m, &group.matcher); err != nil {
-					matcherErr = fmt.Errorf("matcher must be text")
+					matcherErr = errs.Errorf("matcher must be text")
 				}
 			}
 			if err := json.Unmarshal(fields["hooks"], &group.hooks); err != nil {

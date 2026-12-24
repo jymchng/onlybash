@@ -3,11 +3,12 @@ package model
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // streamIdleTimeout ends a stream that has sent nothing for this long. A
@@ -81,14 +82,14 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 			if cerr := ctx.Err(); cerr != nil {
 				return nil, cerr
 			}
-			return nil, fmt.Errorf("anthropic: read stream: %w (%w)", err, ErrTransient)
+			return nil, errs.Errorf("anthropic: read stream: %w (%w)", err, ErrTransient)
 		}
 		ev = anthropicStreamEvent{}
 		if err := json.Unmarshal(data, &ev); err != nil {
 			continue
 		}
 		if ev.Index < 0 || ev.Index >= maxStreamBlocks {
-			return nil, fmt.Errorf("anthropic: stream has a content block %d: %w", ev.Index, ErrInvalidRequest)
+			return nil, errs.Errorf("anthropic: stream has a content block %d: %w", ev.Index, ErrInvalidRequest)
 		}
 		switch ev.Type {
 		case "message_start":
@@ -145,23 +146,23 @@ func readAnthropicStream(ctx context.Context, body io.ReadCloser, st *streamStat
 				case "overloaded_error":
 					// Retried first; when retries run out it is reported
 					// as a rate limit, as before.
-					return nil, fmt.Errorf("anthropic: %s: %w (%w)", msg, ErrRateLimited, errDown)
+					return nil, errs.Errorf("anthropic: %s: %w (%w)", msg, ErrRateLimited, errDown)
 				case "rate_limit_error":
-					return nil, fmt.Errorf("anthropic: %s: %w", msg, ErrRateLimited)
+					return nil, errs.Errorf("anthropic: %s: %w", msg, ErrRateLimited)
 				case "api_error":
 					// An upstream failure mid-stream, e.g. "WebSocket stream
 					// error: IO error: Connection reset by peer (os error 104)".
-					return nil, fmt.Errorf("anthropic: %s: %w", msg, errDown)
+					return nil, errs.Errorf("anthropic: %s: %w", msg, errDown)
 				}
 			}
-			return nil, fmt.Errorf("anthropic: %s", msg)
+			return nil, errs.Errorf("anthropic: %s", msg)
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	if !done {
-		return nil, fmt.Errorf("anthropic: stream ended early (no data for too long or connection closed): %w", ErrTransient)
+		return nil, errs.Errorf("anthropic: stream ended early (no data for too long or connection closed): %w", ErrTransient)
 	}
 	for i := range blocks {
 		if texts[i].Len() > 0 {

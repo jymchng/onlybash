@@ -35,6 +35,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Overridable by tests.
@@ -83,7 +84,7 @@ var refusedSSHOptions = map[string]bool{
 // ValidateSSH checks an SSH host's target and extra options.
 func ValidateSSH(target string, options []string) error {
 	if target == "" || strings.HasPrefix(target, "-") || strings.ContainsAny(target, " \t\n'\"`$;|&<>") {
-		return fmt.Errorf("ssh target %q: use user@host or a Host from ~/.ssh/config", target)
+		return errs.Errorf("ssh target %q: use user@host or a Host from ~/.ssh/config", target)
 	}
 	for _, o := range options {
 		key := o
@@ -92,10 +93,10 @@ func ValidateSSH(target string, options []string) error {
 		}
 		key = strings.ToLower(strings.TrimSpace(key))
 		if key == "" || strings.ContainsAny(o, "\n\r") {
-			return fmt.Errorf("sshOptions entry %q is not Key=Value", o)
+			return errs.Errorf("sshOptions entry %q is not Key=Value", o)
 		}
 		if refusedSSHOptions[key] {
-			return fmt.Errorf("sshOptions may not set %s", o[:len(key)])
+			return errs.Errorf("sshOptions may not set %s", o[:len(key)])
 		}
 	}
 	return nil
@@ -339,7 +340,7 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 	var steps []Step
 	fail := func(step, detail string) (*sshTunnel, []Step, error) {
 		steps = append(steps, Step{Name: step, Detail: detail})
-		return nil, steps, fmt.Errorf("%s: %s", step, detail)
+		return nil, steps, errs.Errorf("%s: %s", step, detail)
 	}
 	var ready []string // the daemon's answer and its key, when asked at once
 	version := func() (remoteVersion, error) {
@@ -476,7 +477,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		select {
 		case <-t.done:
-			return nil, fmt.Errorf("ssh -L exited: %s", strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("ssh -L exited: %s", strings.TrimSpace(capText(stderr.String(), 400)))
 		case <-ctx.Done():
 			t.close()
 			return nil, ctx.Err()
@@ -484,7 +485,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 		}
 		if time.Now().After(deadline) {
 			t.close()
-			return nil, fmt.Errorf("the tunnel did not come up within %s: %s", tunnelWait, strings.TrimSpace(capText(stderr.String(), 400)))
+			return nil, errs.Errorf("the tunnel did not come up within %s: %s", tunnelWait, strings.TrimSpace(capText(stderr.String(), 400)))
 		}
 	}
 }
@@ -590,7 +591,7 @@ func sameHost(a, b config.RemoteHost) bool {
 func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHost) (*client.Client, error) {
 	t, _, err := r.ensureSSH(ctx, name, h, false)
 	if err != nil {
-		return nil, fmt.Errorf("host %q: %w", name, err)
+		return nil, errs.Errorf("host %q: %w", name, err)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

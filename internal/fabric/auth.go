@@ -6,10 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Envelope authentication (PRD-014). A cluster shares one or more HMAC keys
@@ -46,17 +46,17 @@ func ParseKeys(raw string) (*Keys, error) {
 		id, b64, ok := strings.Cut(f, "=")
 		id = strings.TrimSpace(id)
 		if !ok || id == "" {
-			return nil, fmt.Errorf("fabric keys: %q is not key_id=base64", f)
+			return nil, errs.Errorf("fabric keys: %q is not key_id=base64", f)
 		}
 		secret, err := decodeKey(b64)
 		if err != nil {
-			return nil, fmt.Errorf("fabric keys: key %q: %w", id, err)
+			return nil, errs.Errorf("fabric keys: key %q: %w", id, err)
 		}
 		if len(secret) < minKeyBytes {
-			return nil, fmt.Errorf("fabric keys: key %q is %d bytes; use at least %d (openssl rand -base64 32)", id, len(secret), minKeyBytes)
+			return nil, errs.Errorf("fabric keys: key %q is %d bytes; use at least %d (openssl rand -base64 32)", id, len(secret), minKeyBytes)
 		}
 		if _, dup := k.keys[id]; dup {
-			return nil, fmt.Errorf("fabric keys: key id %q is listed twice", id)
+			return nil, errs.Errorf("fabric keys: key id %q is listed twice", id)
 		}
 		k.ids = append(k.ids, id)
 		k.keys[id] = secret
@@ -120,7 +120,7 @@ func (k *Keys) Verify(m *core.Message) error {
 		return ErrUnsigned
 	}
 	if _, ok := k.keys[m.Auth.KeyID]; !ok {
-		return fmt.Errorf("%w: unknown key %q", ErrBadSignature, m.Auth.KeyID)
+		return errs.Errorf("%w: unknown key %q", ErrBadSignature, m.Auth.KeyID)
 	}
 	want, err := k.mac(m.Auth.KeyID, m)
 	if err != nil {
@@ -141,11 +141,11 @@ func normalizePayload(m *core.Message) error {
 	}
 	b, err := json.Marshal(m.Payload)
 	if err != nil {
-		return fmt.Errorf("fabric: payload: %w", err)
+		return errs.Errorf("fabric: payload: %w", err)
 	}
 	var p map[string]any
 	if err := json.Unmarshal(b, &p); err != nil {
-		return fmt.Errorf("fabric: payload: %w", err)
+		return errs.Errorf("fabric: payload: %w", err)
 	}
 	m.Payload = p
 	return nil
@@ -154,7 +154,7 @@ func normalizePayload(m *core.Message) error {
 func (k *Keys) mac(id string, m *core.Message) (string, error) {
 	body, err := m.CanonicalBytes()
 	if err != nil {
-		return "", fmt.Errorf("fabric: canonical envelope: %w", err)
+		return "", errs.Errorf("fabric: canonical envelope: %w", err)
 	}
 	h := hmac.New(sha256.New, k.keys[id])
 	h.Write(body)

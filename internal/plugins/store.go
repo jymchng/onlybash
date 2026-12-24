@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Store is ~/.onlybash/plugins:
@@ -87,10 +87,10 @@ func (s Store) State() (*State, error) {
 	}
 	var in State
 	if err := json.Unmarshal(data, &in); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.statePath(), err)
+		return nil, errs.Errorf("%s: %w", s.statePath(), err)
 	}
 	if in.Version != stateVersion {
-		return nil, fmt.Errorf("%s: unknown version %d", s.statePath(), in.Version)
+		return nil, errs.Errorf("%s: unknown version %d", s.statePath(), in.Version)
 	}
 	for k, v := range in.Marketplaces {
 		if ValidName(k) {
@@ -127,7 +127,7 @@ func (s Store) update(ctx context.Context, edit func(*State) error) error {
 			continue
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("another plugin command is running (%s)", lock)
+			return errs.Errorf("another plugin command is running (%s)", lock)
 		}
 		select {
 		case <-ctx.Done():
@@ -175,7 +175,7 @@ func (s Store) Load(id string, r Record, projectDir string) (*Plugin, error) {
 		err = t.verify()
 	}
 	if err != nil {
-		return nil, fmt.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
+		return nil, errs.Errorf("plugin %s is not loaded: %w since you approved it; reinstall it with: onlybash plugin update %s", id, err, id)
 	}
 	return load(t, loadOptions{id: id, data: DataDir(s.Root, id), projectDir: projectDir, entry: r.Entry})
 }
@@ -255,18 +255,18 @@ func (s Store) Prepare(ctx context.Context, arg, cwd string) (*Staged, error) {
 		}
 		switch len(in) {
 		case 0:
-			return nil, fmt.Errorf("no registered marketplace offers %q (for a folder write ./%s; to add a marketplace: onlybash plugin marketplace add SOURCE)", arg, arg)
+			return nil, errs.Errorf("no registered marketplace offers %q (for a folder write ./%s; to add a marketplace: onlybash plugin marketplace add SOURCE)", arg, arg)
 		case 1:
 			name, market, idErr = SplitID(in[0])
 		default:
-			return nil, fmt.Errorf("%q is in several marketplaces: %s", arg, strings.Join(in, ", "))
+			return nil, errs.Errorf("%q is in several marketplaces: %s", arg, strings.Join(in, ", "))
 		}
 	}
 	if idErr != nil || market == DirectMarketplace {
 		if idErr == nil {
 			r, ok := st.Plugins[arg]
 			if !ok {
-				return nil, fmt.Errorf("%s is not installed", arg)
+				return nil, errs.Errorf("%s is not installed", arg)
 			}
 			return s.stage(ctx, st, arg, r.Source, nil)
 		}
@@ -291,7 +291,7 @@ func (s Store) PrepareUpdate(ctx context.Context, id string) (*Staged, error) {
 	}
 	r, ok := st.Plugins[id]
 	if !ok {
-		return nil, fmt.Errorf("%s is not installed", Clean(id))
+		return nil, errs.Errorf("%s is not installed", Clean(id))
 	}
 	if _, market, _ := SplitID(id); market != DirectMarketplace {
 		if err := s.UpdateMarketplace(ctx, market); err != nil {
@@ -316,7 +316,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	}()
 	commit, skipped, err := fetch(ctx, src, dir)
 	if err != nil {
-		return nil, fmt.Errorf("fetch %s: %w", src, err)
+		return nil, errs.Errorf("fetch %s: %w", src, err)
 	}
 	t, err := ScanDir(ctx, dir)
 	if err != nil {
@@ -334,9 +334,9 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 	}
 	if p.empty() {
 		if t.has(claudeMarketplace) || t.has(codexMarketplace) {
-			return nil, fmt.Errorf("%s is a marketplace, not a plugin; add it with: onlybash plugin marketplace add", src)
+			return nil, errs.Errorf("%s is a marketplace, not a plugin; add it with: onlybash plugin marketplace add", src)
 		}
-		return nil, fmt.Errorf("%s holds no plugin (no skills, commands, MCP servers, agents or hooks)", src)
+		return nil, errs.Errorf("%s holds no plugin (no skills, commands, MCP servers, agents or hooks)", src)
 	}
 	if id == "" {
 		id = ID(p.Name, DirectMarketplace)
@@ -350,7 +350,7 @@ func (s Store) stage(ctx context.Context, st *State, id string, src Source, entr
 		return g, nil
 	}
 	if !old.Source.sameOrigin(src) && strings.HasSuffix(id, "@"+DirectMarketplace) {
-		return nil, fmt.Errorf("%s is already installed from %s; uninstall it first", id, old.Source)
+		return nil, errs.Errorf("%s is already installed from %s; uninstall it first", id, old.Source)
 	}
 	g.Update = true
 	oldTree, terr := s.tree(old)
@@ -436,7 +436,7 @@ func (s Store) Allow(ctx context.Context, id, project string) error {
 	return s.update(ctx, func(st *State) error {
 		r, ok := st.Plugins[id]
 		if !ok {
-			return fmt.Errorf("%s is not installed", Clean(id))
+			return errs.Errorf("%s is not installed", Clean(id))
 		}
 		allow(&r, project)
 		st.Plugins[id] = r
@@ -449,7 +449,7 @@ func (s Store) HooksOff(ctx context.Context, id, project string) error {
 	return s.update(ctx, func(st *State) error {
 		r, ok := st.Plugins[id]
 		if !ok {
-			return fmt.Errorf("%s is not installed", Clean(id))
+			return errs.Errorf("%s is not installed", Clean(id))
 		}
 		if !r.HooksOffIn(project) {
 			r.HooksOff = append(r.HooksOff, project)
@@ -478,7 +478,7 @@ func (s Store) Remove(ctx context.Context, id, project string, keepData bool) (g
 	err = s.update(ctx, func(st *State) error {
 		r, ok := st.Plugins[id]
 		if !ok || project == "" && !r.User || project != "" && !r.ApprovedIn(project) {
-			return fmt.Errorf("%s is not installed there", id)
+			return errs.Errorf("%s is not installed there", id)
 		}
 		if project == "" {
 			r.User = false

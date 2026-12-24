@@ -14,9 +14,10 @@ import (
 	"encoding/asn1"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"hash"
 	"os"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // readCA is the certificates of a PEM file, and how many it holds that
@@ -24,7 +25,7 @@ import (
 func readCA(path string) (certs []*x509.Certificate, bad int, err error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, 0, fmt.Errorf("%s: %s", path, reason(err))
+		return nil, 0, errs.Errorf("%s: %s", path, reason(err))
 	}
 	for {
 		var b *pem.Block
@@ -42,7 +43,7 @@ func readCA(path string) (certs []*x509.Certificate, bad int, err error) {
 		certs = append(certs, c)
 	}
 	if len(certs) == 0 {
-		return nil, bad, fmt.Errorf("%s holds no certificate in PEM form", path)
+		return nil, bad, errs.Errorf("%s holds no certificate in PEM form", path)
 	}
 	return certs, bad, nil
 }
