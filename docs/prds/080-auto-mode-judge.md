@@ -24,7 +24,7 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 | It reads the user's messages, CLAUDE.md and the calls, not tool results | P | The same. The project's instruction files are marked: they can forbid, not permit |
 | Lists `environment`, `allow`, `soft_deny`, `hard_deny`, `"$defaults"`; not from project files | A, S | The same. The built-in entries follow the documented lists in our words, shorter |
 | Sonnet 5, else the session's model; `CLAUDE_CODE_AUTO_MODE_MODEL` | P | The same. The models that variable refuses there are not refused here |
-| A subagent's task is checked at the start, and its calls | P | The same |
+| A subagent's task is checked at the start, and its calls | P | The same, also for a skill with `context: fork` that the model starts |
 | A subagent's work is reviewed at its end | P | Not done: it would stop no call. Its report reaches the main agent as data, whose calls are judged |
 | `/permissions`, Auto mode: shows and edits the entries, saved in the user settings; managed and `--settings` read-only | A | The same |
 | No verdict: asked where a person can answer, else denied | E, B | The same, always; not counted and not listed |
@@ -43,8 +43,9 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
   for API tasks with an approval gate, the checks are as before. Not moved: destructive commands and `sudo`, protected files, OnlyBash's own
   folder and the managed settings under any name, approvals and trust, files not known beforehand (`judgeDecides`).
 - **What the person said** is kept by the daemon (`Modes.said`), from prompts, messages typed during a turn and answers to questions; after a restart,
-  from the stored prompts. It is not read from the transcript, which the model can edit with a tool. Messages of
-  other sessions, schedules, workflow notes, spawned sessions' prompts and a subagent's task are not the person's. Piped text is marked.
+  from the stored prompts and `user.message` events (`typed_ids`). What was typed to a subagent, in `/subtask` or while it works, is kept
+  with its session and goes to the judge of that subagent and of those below it, as `user_messages_to_subagent`. It is not read from the transcript, which the model can edit with a tool. Messages of
+  other sessions (also from another machine, `?from_agent=true`), schedules, a skill's text, workflow notes, spawned sessions' prompts and a subagent's task are not the person's. Piped text is marked.
 - **Data, not instructions:** the facts are one JSON object in one message, so no text can pose as another part. The
   system prompt says who wrote what. No tool result is in it.
 - **The answer** must be one JSON object with one `decision`, `allow` or `block`. Everything else is no verdict.
@@ -58,5 +59,5 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 
 ## Limits
 
-Named for the person in [configuration.md](../configuration.md#auto-mode). Besides: messages typed during earlier turns are forgotten when the daemon
-restarts, and with them limits stated there; a subagent on a model of its own that is not Claude is judged by that model; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.
+Named for the person in [configuration.md](../configuration.md#auto-mode). Besides: answers to the agent's questions are forgotten when the daemon
+restarts, and with them limits stated there; what was typed to a subagent does not bind the main agent, which gets it only as a report; a subagent on a model of its own that is not Claude is judged by that model; a web fetch in auto mode no longer runs beside others, as a block can lead to a question.

@@ -68,6 +68,7 @@ type judgeFacts struct {
 	Said     []string `json:"user_messages"`
 	Own      string   `json:"user_instructions"`
 	Repo     string   `json:"project_instructions"`
+	Below    []string `json:"user_messages_to_subagent"`
 	Subagent string   `json:"subagent_task"`
 	Remotes  string   `json:"git_remotes_at_start"`
 	Calls    []struct{ Tool, Input string }
@@ -304,7 +305,7 @@ func TestTheTranscriptIsNotThePerson(t *testing.T) {
 		toolTurn(call("c1", "bash", map[string]any{"command": "./x.sh"})), done())
 	j.Provider, tr.cfg.Provider = tr.cfg.Provider, j
 	tr.cfg.Modes = runtime.NewModes()
-	tr.cfg.Judge = &runtime.Judge{Conversation: "ses_test", Typed: true, Prompt: "look around", Earlier: func() []string { return []string{"hello"} }}
+	tr.cfg.Judge = &runtime.Judge{Conversation: "ses_test", Typed: true, Prompt: "look around", Earlier: func(string, time.Time) []string { return []string{"hello"} }}
 	if _, err := tr.engine.Run(context.Background(), tr.cfg); err != nil {
 		t.Fatal(err)
 	}

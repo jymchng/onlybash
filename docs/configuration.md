@@ -1601,6 +1601,8 @@ The judge comes last. **It cannot let through what a rule, the sandbox or the fi
 project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or
 on a web page never reaches it from there. A project's instruction files can forbid, but not permit. So say it in the
 conversation ("don't push until I have looked") and the judge holds the agent to it; for a limit that must hold, use a deny or ask rule.
+What you write to a subagent, in `/subtask` or in its view while it works, counts for that subagent and the ones it starts;
+what you write in the conversation counts for all of them. Messages from other agents and sessions, and a skill's text, are never your word.
 
 **Your own rules**, in plain words, in your settings (`~/.onlybash/settings.json`), the managed settings or `--settings`:
 

@@ -54,13 +54,17 @@ type Judge struct {
 	// Conversation is the session whose person this is about: the main one,
 	// also for a subagent.
 	Conversation string
+	// Below are the sessions between it and this run when the run is a
+	// subagent's, its own first. What a person writes to a subagent counts for
+	// it and for what it starts.
+	Below []string
 	// Typed says that a person wrote the prompt of this run.
 	Typed bool
 	// Prompt is that prompt, with a word on what the person did not write.
 	Prompt string
-	// Earlier reads what the person wrote in earlier turns, for a
-	// conversation this process has no record of.
-	Earlier func() []string
+	// Earlier reads what the person wrote in a session before a time, for one
+	// that this process has not heard from its start.
+	Earlier func(session string, before time.Time) []string
 	// Time limits one verdict; 0 is judgeTime.
 	Time time.Duration
 
@@ -70,10 +74,11 @@ type Judge struct {
 	repo  string // the project's
 }
 
-// said is what the person of a conversation wrote, oldest first. It is kept
+// said is what the person wrote in a session, oldest first. It is kept
 // here and not read from the transcript, which holds more than that and which
 // the model can edit.
 type said struct {
+	since   time.Time // before it, Earlier knows
 	known   bool
 	texts   []string
 	remotes *string // git's, when the first call was judged
@@ -84,20 +89,19 @@ func (r *Modes) saidLocked(id string) *said {
 		r.said = map[string]*said{}
 	}
 	if r.said[id] == nil {
-		r.said[id] = &said{}
+		r.said[id] = &said{since: time.Now()}
 	}
 	return r.said[id]
 }
 
-// hear notes what the person wrote in a conversation.
+// hear notes what the person wrote to this run.
 func (r *Modes) hear(j *Judge, text string) {
 	if r == nil || j == nil || strings.TrimSpace(text) == "" {
 		return
 	}
-	r.heard(j) // what came before
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.saidLocked(j.Conversation)
+	s := r.saidLocked(append(slices.Clone(j.Below), j.Conversation)[0])
 	s.texts = append(s.texts, text)
 	for size := len(strings.Join(s.texts, "")); len(s.texts) > 1 && size > 2*judgeSaidBytes; {
 		size -= len(s.texts[0])
@@ -105,22 +109,24 @@ func (r *Modes) hear(j *Judge, text string) {
 	}
 }
 
-// heard is what the person wrote so far.
-func (r *Modes) heard(j *Judge) []string {
+// heard is what the person wrote in a session so far.
+func (r *Modes) heard(j *Judge, session string) []string {
 	if r == nil {
 		return nil
 	}
 	r.mu.Lock()
-	known := r.saidLocked(j.Conversation).known
+	first := *r.saidLocked(session)
 	r.mu.Unlock()
 	var earlier []string
-	if !known && j.Earlier != nil {
-		earlier = j.Earlier()
+	if !first.known && j.Earlier != nil {
+		earlier = j.Earlier(session, first.since)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	s := r.saidLocked(j.Conversation)
+	s := r.saidLocked(session)
 	if !s.known {
+		// A message can be in both: its task is older than this record.
+		earlier = slices.DeleteFunc(earlier, func(t string) bool { return slices.Contains(s.texts, t) })
 		s.known, s.texts = true, append(earlier, s.texts...)
 	}
 	return slices.Clone(s.texts)
@@ -537,12 +543,13 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		}
 		j.own, j.repo = cutForJudge(j.own, judgeFileBytes), cutForJudge(j.repo, judgeFileBytes)
 	})
-	texts, size := cfg.Modes.heard(j), 0
-	from := len(texts)
-	for from > 0 && (size == 0 || size+len(texts[from-1]) <= judgeSaidBytes) {
-		from--
-		size += len(texts[from])
+	texts, omitted := newestSaid(cfg.Modes.heard(j, j.Conversation))
+	var below []string
+	for i := len(j.Below) - 1; i >= 0; i-- {
+		below = append(below, cfg.Modes.heard(j, j.Below[i])...)
 	}
+	below, n := newestSaid(below)
+	omitted += n
 	type madeCall struct {
 		Tool  string `json:"tool"`
 		Input string `json:"input"`
@@ -554,15 +561,16 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		Repo     string     `json:"project_instructions,omitempty"`
 		Omitted  int        `json:"older_user_messages_omitted,omitempty"`
 		Said     []string   `json:"user_messages"`
+		Below    []string   `json:"user_messages_to_subagent,omitempty"`
 		Subagent string     `json:"subagent_task,omitempty"`
 		Calls    []madeCall `json:"earlier_calls"`
 		Call     madeCall   `json:"call_to_judge"`
 	}{Folder: cfg.Workspace, Remotes: cfg.Modes.remotes(j, cfg.Workspace), Own: j.own, Repo: j.repo,
-		Omitted: from, Said: texts[from:], Calls: []madeCall{}, Call: madeCall{tool, detail}}
+		Omitted: omitted, Said: texts, Below: below, Calls: []madeCall{}, Call: madeCall{tool, detail}}
 	if facts.Said == nil {
 		facts.Said = []string{}
 	}
-	if isSubagent(cfg) {
+	if isSubagent(cfg) && !j.Typed {
 		facts.Subagent = cutForJudge(cfg.Prompt, judgeFileBytes)
 	}
 	if j.calls != nil {
@@ -572,6 +580,16 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 	}
 	b, _ := json.Marshal(facts)
 	return string(b)
+}
+
+// newestSaid are the last messages that fit, and how many do not.
+func newestSaid(texts []string) (kept []string, omitted int) {
+	size, from := 0, len(texts)
+	for from > 0 && (size == 0 || size+len(texts[from-1]) <= judgeSaidBytes) {
+		from--
+		size += len(texts[from])
+	}
+	return texts[from:], from
 }
 
 // cutForJudge shortens s and says so: what the judge does not see must not

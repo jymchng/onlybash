@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -73,8 +74,8 @@ func TestTheDaemonJudges(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := &core.Task{ID: "tsk_next", SessionID: done.SessionID, Metadata: map[string]string{"message_from": "ses_x"}}
-	j := exec.autoJudge(ctx, next, &core.Agent{Model: "m"}, &config.PermissionSettings{}, done.SessionID)
-	if got := j.Earlier(); j.Typed || !slices.Equal(got, []string{"now this"}) {
+	j := exec.autoJudge(ctx, next, &core.Agent{Model: "m"}, &config.PermissionSettings{}, done.SessionID, nil)
+	if got := j.Earlier(done.SessionID, time.Now()); j.Typed || !slices.Equal(got, []string{"now this"}) {
 		t.Fatalf("typed %v, earlier %q", j.Typed, got)
 	}
 }

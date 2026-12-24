@@ -208,7 +208,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
 			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
-		queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, running.ID, "", text)
+		queued, err := c.PostFromAgent(ctx, mirror.Remote.SessionID, running.ID, text)
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
 		}

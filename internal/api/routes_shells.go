@@ -36,7 +36,8 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 	// A message typed while a turn runs: the run reads it at its next tool
 	// boundary (user.message event). 409 when no turn is running; send it
 	// as a task then. ?task_id= names the turn, for a session with two; it is
-	// not in the body because older servers refuse unknown fields.
+	// not in the body because older servers refuse unknown fields; nor is
+	// ?from_agent=true, for a message that no person wrote.
 	r.Post("/sessions/{session_id}/messages", func(w http.ResponseWriter, r *http.Request) {
 		var body MessagePost
 		if err := decodeJSON(w, r, &body); err != nil {
@@ -50,7 +51,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
-		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), NotTyped: r.URL.Query().Get("from_agent") == "true", FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
 			return
 		}

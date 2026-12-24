@@ -469,6 +469,14 @@ func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text st
 	return c.PostTyped(ctx, sessionID, taskID, id, text, nil, nil)
 }
 
+// PostFromAgent is PostMessage for a text that another agent or a script
+// wrote: it authorizes nothing.
+//
+//go:noinline
+func (c *Client) PostFromAgent(ctx context.Context, sessionID, taskID, text string) (bool, error) {
+	return c.post(ctx, "/v1/sessions/"+sessionID+"/messages?from_agent=true&task_id="+url.QueryEscape(taskID), map[string]any{"id": "", "text": text})
+}
+
 // PostTyped is PostMessage for a text that a person typed, with the "@file"
 // mentions and the absolute paths in it. A server that does not know them
 // refuses the message, which then goes as the next turn.
@@ -481,6 +489,10 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 	if len(mentions) > 0 {
 		body["file_mentions"], body["named_files"] = mentions, named
 	}
+	return c.post(ctx, path, body)
+}
+
+func (c *Client) post(ctx context.Context, path string, body map[string]any) (bool, error) {
 	err := c.do(ctx, "POST", path, body, nil)
 	if IsConflict(err) {
 		return false, nil
@@ -815,6 +827,20 @@ func (c *Client) ReconnectMCP(ctx context.Context, projectDir, server string) (*
 //go:noinline
 func (c *Client) RenameSession(ctx context.Context, id, title string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"title": title}, nil)
+}
+
+// Subtask starts a subagent with a copy of the session's conversation. The
+// title is what it is called on screen.
+func (c *Client) Subtask(ctx context.Context, sessionID, task, title string) (*Subtask, error) {
+	var out Subtask
+	return &out, c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/subtasks", map[string]string{"task": task, "description": title}, &out)
+}
+
+// Subtask is what Client.Subtask started.
+type Subtask struct {
+	TaskID       string `json:"task_id"`
+	ParentTaskID string `json:"parent_task_id"`
+	AgentID      string `json:"agent_id"`
 }
 
 // PinSession keeps a session on top of the agents hub and from being deleted

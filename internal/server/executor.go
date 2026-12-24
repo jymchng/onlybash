@@ -434,6 +434,12 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	forked, err := e.openFork(ctx, task, ws)
+	if err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	// The session's own model wins over its agent's: /model's session-only
 	// choice is stored on the session (PATCH /v1/sessions/{id}) so a switch
 	// applies to this conversation only and survives reattach and restart.
@@ -491,7 +497,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		}
 	}
 	judgeAs := agent // a skill does not choose who judges it
-	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
 	}
 	if agent.Provider != judgeAs.Provider {
@@ -508,6 +514,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	if workdir == "" {
 		workdir = filepath.Join(ws, "workspace")
+		if forked != nil {
+			workdir = filepath.Join(forked.StateDir, "workspace")
+		}
 	}
 	if !takenUp || !e.hasMode(session.ID) {
 		e.adoptTurnMode(task, session)
@@ -539,11 +548,16 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	// The run's model requests carry the main conversation's id: a
 	// subagent or teammate session resolves to the session that spawned it,
 	// also when its turn was sent from the agents hub.
-	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
+	conversation, below := conversationPath(ctx, s.Store, session.ID, task)
+	of := ""
 	var budget *runtime.SessionBudget
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
-	} else if budget, err = s.sessionBudget(ctx, task, agent, session.ID, on.SessionBudgetUSD); err != nil {
+	}
+	if depth == 0 || forked != nil { // other subagents have none (childExecution)
+		budget, err = s.sessionBudget(ctx, task, agent, firstNonEmpty(of, session.ID), on.SessionBudgetUSD)
+	}
+	if err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
 		return
@@ -583,6 +597,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Messenger:         &messenger{exec: e, task: task, session: session},
 		Spawner:           e.spawnerFor(task, session, on),
 		ControlSocket:     s.ctl.ensure(session.ID),
+		Fork:              forked,
 		Modes:             s.modes,
 		Rules:             taskPermissionRules(task, perms),
 		RuleStore:         e.ruleStore(task),
@@ -638,7 +653,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
-	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation)
+	cfg.Judge = e.autoJudge(ctx, task, judgeAs, perms, conversation, below)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -1409,6 +1424,9 @@ const NoApprovalQueueKey = "no_approval_queue"
 // answers through POST /v1/approvals/{id}/answer (or declines with the
 // "denied" decision).
 func (e *Executor) askUser(task *core.Task, session *core.Session, depth int) runtime.AskFunc {
+	if task.Metadata[forkKey] != "" && task.Metadata[PromptUserKey] == "true" {
+		return e.questionAsker(task, session) // it has the conversation's tools
+	}
 	if depth > 0 || task.Metadata[InteractiveKey] != "true" {
 		return nil
 	}
