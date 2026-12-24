@@ -203,6 +203,7 @@ onlybash trust --revoke             # forget the answer
   "model": "",                        // default model for new agents; empty = the provider's
                                       // first model from <baseUrl>/models (nothing is built in)
   "availableModels": [],              // limit /model to these ids ("prefix*" allowed)
+  "fallbackModel": [],                // models to go on with when the model is not available (see below)
   "modelPricing": {},                 // USD per million tokens, by model id (see below)
   "repeatCallNotice": [],             // e.g. [3, 5, 8]: say so in the result of the Nth identical tool call in a row
   "apiKeyHelper": "",                 // command printing the active provider's key
@@ -631,6 +632,31 @@ an entry that is not valid; until it is fixed the model has no known price.
 As in Claude Code, `"availableModels": ["team-*", "model-x"]` limits what
 `/model` offers and what agents may be switched to: an entry is an exact
 id or a prefix ending in `*`. Empty or absent allows every model.
+
+### When the model is not available: `fallbackModel`
+
+`"fallbackModel": ["model-b", "model-c"]` names models of the same provider
+to go on with, as in Claude Code. `--fallback-model model-b,model-c` does it
+for one session and goes before the setting.
+
+A request that fails is first sent again, after the wait the provider asks
+for (`Retry-After`) or a growing one. When the retries run out, this happens:
+
+| The provider | OnlyBash |
+|---|---|
+| fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
+| limits the rate (429), or cannot be reached | ends the turn: the other models would meet the same |
+| refuses the key or the request | ends the turn at once, without retries |
+| finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
+
+* The turn stays on the model that answered. Your next message tries your own
+  model first.
+* At most three models count. `"default"` is the default model, and models
+  outside `availableModels` are left out.
+* The list of the file that goes first is taken whole; lists are not joined.
+* Subagents use the list, too.
+* When no model answers, the turn ends and says why for each. Nothing is asked
+  again until you send a message.
 
 ### `/model`
 
@@ -1714,7 +1740,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
-| `model`, `env`, `apiKeyHelper`, `availableModels` | the same |
+| `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
 | `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |

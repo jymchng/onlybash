@@ -56,6 +56,11 @@ func (s *Settings) Check() []error {
 	if s.CompactKeepTokens != nil && *s.CompactKeepTokens < 0 {
 		bad("compactKeepTokens", fmt.Sprint(*s.CompactKeepTokens), "0 (keep none) or a number of tokens")
 	}
+	for _, m := range s.FallbackModel {
+		if strings.TrimSpace(m) == "" {
+			bad("fallbackModel", m, `names of models, such as ["model-a", "model-b"]`)
+		}
+	}
 	if s.Sandbox != nil {
 		errs = append(errs, s.Sandbox.check()...)
 	}

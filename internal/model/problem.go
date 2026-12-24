@@ -24,6 +24,7 @@ type Problem struct {
 	Says  string
 	who   string
 	noAPI bool
+	down  bool  // ErrUnavailable
 	kind  error // ErrRateLimited, ErrInvalidRequest, …, or nil
 	cause error // the connection's error, or nil
 }
@@ -44,12 +45,27 @@ func (p *Problem) Error() string {
 
 func (p *Problem) Unwrap() []error {
 	var out []error
+	if p.down {
+		out = append(out, ErrUnavailable)
+	}
 	for _, err := range []error{p.kind, p.cause} {
 		if err != nil {
 			out = append(out, err)
 		}
 	}
 	return out
+}
+
+// StillTooLong is err, a prompt over the model's limit, with what was tried
+// and what a person can do. The provider's words name the limit.
+func StillTooLong(err error, what, do string) error {
+	out := Problem{who: "The provider", Says: truncateForError(err.Error()), kind: ErrContextOverflow}
+	if p := (*Problem)(nil); errors.As(err, &p) {
+		out = *p
+		out.kind = ErrContextOverflow
+	}
+	out.What, out.Do = what, do
+	return &out
 }
 
 // NoAPI reports that the address answered, but has no such API.
@@ -148,7 +164,7 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 	switch {
 	case status == http.StatusTooManyRequests:
 		p.kind = ErrRateLimited
-	case status == http.StatusBadRequest && isContextOverflow(string(body)):
+	case status == http.StatusRequestEntityTooLarge, status == http.StatusBadRequest && isContextOverflow(string(body)):
 		p.kind = ErrContextOverflow
 		p.What = "The conversation is too long for the model" + h
 		return p
@@ -172,6 +188,7 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 		p.Do = "Wait a little and send it again, or pick another model with /model."
 	case code == "model_not_found", strings.Contains(lower, "not a valid model"),
 		status == http.StatusNotFound && strings.Contains(lower, "model"):
+		p.down = true
 		p.What = fmt.Sprintf("%s does not have the model %q%s", who, model, h)
 		p.Do = anotherModel
 	case status == http.StatusNotFound, status == http.StatusMethodNotAllowed:
@@ -179,6 +196,7 @@ func statusProblem(cfg ProviderConfig, model, url string, status int, body []byt
 		p.What = "There is no " + string(cfg.wire()) + " API at " + plainURL(url) + h
 		p.Do = checkBaseURL(who)
 	case status >= 500:
+		p.down = true
 		p.What = who + " has a problem of its own" + h
 		p.Do = "Send it again later, or pick another model with /model."
 	default:

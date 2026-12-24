@@ -1,0 +1,92 @@
+package runtime
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// askModel sends a turn's request, whose retries are the provider client's, and
+// takes the other ways to an answer while there are any: a prompt that is too
+// long is compacted, once, and a model that is not available is replaced by
+// the next of Config.FallbackModels, for the rest of the run (Claude Code's
+// fallback chains). Nothing else changes the model: a request that is refused
+// would be refused again, and a rate limit holds for the others as well.
+// sentAt is when the request that was answered went out.
+func (e *EngineImpl) askModel(ctx context.Context, st *runState, req *model.Request, deltas *deltaStream) (resp *model.Response, sentAt time.Time, err error) {
+	cfg := st.cfg
+	var first error // the failure that began the chain
+	var others []string
+	compacted, from := false, req.Model
+	for {
+		sentAt = e.now(cfg)
+		resp, err = completeCapped(ctx, cfg.Provider, req, deltas)
+		if err == nil {
+			if first != nil {
+				st.notice = core.SwitchedModel(from, req.Model)
+			}
+			return resp, sentAt, nil
+		}
+		if ctx.Err() != nil {
+			return nil, sentAt, err
+		}
+		again := false
+		if model.IsContextOverflow(err) {
+			what := fmt.Sprintf("The conversation is still too long for %s after it was summarised to about %d tokens", req.Model, st.contextTokens)
+			if !compacted {
+				compacted = true
+				cerr := e.compactRun(ctx, st, CompactOverflow)
+				if berr := budgetBreach(st.meter, e.now(cfg)); berr != nil {
+					return nil, sentAt, berr
+				}
+				if again = cerr == nil; !again {
+					what = fmt.Sprintf("The conversation is too long for %s and could not be summarised (%v)", req.Model, cerr)
+				}
+			}
+			err = model.StillTooLong(err, what, "Start a new one with /clear, or pick a model that reads more with /model.")
+		}
+		if !again {
+			switch {
+			case first != nil:
+				others = append(others, req.Model+" ("+truncateBytes(err.Error(), 200)+")")
+			case errors.Is(err, model.ErrUnavailable):
+				first = err
+			default:
+				return nil, sentAt, err
+			}
+			next := st.nextModel()
+			if next == "" {
+				if len(others) > 0 {
+					first = fmt.Errorf("%w · The fallback models did not answer either: %s", first, strings.Join(others, "; "))
+				}
+				return nil, sentAt, first
+			}
+			e.emit(cfg, "model.fallback", map[string]any{"from": req.Model, "to": next, "error": err.Error(), "turn": st.turn})
+			agent := core.Agent{}
+			if cfg.Agent != nil {
+				agent = *cfg.Agent
+			}
+			agent.Model = next
+			cfg.Agent = &agent // the run's own; a compaction asks it too
+		}
+		*req = e.turnRequest(cfg, st, e.systemPrompt(cfg, st, e.now(cfg)))
+		deltas.restart()
+	}
+}
+
+// nextModel takes the next model of the chain, "" when there is none.
+func (st *runState) nextModel() string {
+	for st.fellBack < len(st.cfg.FallbackModels) {
+		m := st.cfg.FallbackModels[st.fellBack]
+		st.fellBack++
+		if m != agentModel(st.cfg) {
+			return m
+		}
+	}
+	return ""
+}

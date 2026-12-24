@@ -185,8 +185,10 @@ type runState struct {
 	// compactRetryAt is the context size at which automatic compaction is
 	// tried again after it failed (PRD-057).
 	compactRetryAt int
-	// repliedModel is the model of the last reply; nil before the first.
-	repliedModel *string
+	// fellBack counts the fallback models taken; notice says it before the
+	// next reply.
+	fellBack int
+	notice   string
 	// reasoningOff is set once model.reasoning_off was reported (PRD-055).
 	reasoningOff bool
 	spending     spending   // prices of this run's replies (metering.go)
@@ -418,10 +420,24 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"budget": resourcesMap(st.meter.Snapshot(now())),
 		})
 
+		// Each wait before a model request is sent again is reported, so
+		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
+		turn := st.turn
+		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
+			e.emit(&cfg, "model.retry", map[string]any{
+				"turn":           turn,
+				"attempt":        i.Attempt,
+				"max_attempts":   i.MaxAttempts,
+				"delay_ms":       i.Delay.Milliseconds(),
+				"status":         i.Status,
+				"reason":         i.Reason,
+				"retry_after_ms": i.RetryAfter.Milliseconds(),
+			})
+		})
 		if st.autoCompactDue() {
 			// A failed compaction is reported and the turn goes ahead: the
 			// provider may still accept the request.
-			_ = e.compactRun(runCtx, st, CompactAuto)
+			_ = e.compactRun(modelCtx, st, CompactAuto)
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
 			}
@@ -441,58 +457,15 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 		req := e.turnRequest(&cfg, st, system)
 		deltas := newDeltaStream(e, &cfg, st.turn)
-		// Each wait before a model request is sent again is reported, so
-		// clients can show "rate limited · retrying in 8s (3/10)" (PRD-045).
-		turn := st.turn
-		modelCtx := model.WithRetryNotifier(runCtx, func(i model.RetryInfo) {
-			e.emit(&cfg, "model.retry", map[string]any{
-				"turn":           turn,
-				"attempt":        i.Attempt,
-				"max_attempts":   i.MaxAttempts,
-				"delay_ms":       i.Delay.Milliseconds(),
-				"status":         i.Status,
-				"reason":         i.Reason,
-				"retry_after_ms": i.RetryAfter.Milliseconds(),
-			})
-		})
-		sentAt := now()
-		resp, err := completeCapped(modelCtx, cfg.Provider, &req, deltas)
-		if err != nil && isContextOverflow(err) && runCtx.Err() == nil {
-			// Too long for the model: compact once and retry the turn.
-			cerr := e.compactRun(runCtx, st, CompactOverflow)
-			if berr := budgetBreach(st.meter, now()); berr != nil {
-				deltas.flush()
-				e.failRun(st, berr, "budget_exceeded")
-				return finalize(berr)
-			}
-			if cerr == nil {
-				req.System = e.systemPrompt(&cfg, st, now())
-				req.Messages = e.requestMessages(&cfg, st, now())
-				deltas.restart()
-				sentAt = now()
-				resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas)
-			}
-		}
-		if err != nil && runCtx.Err() == nil && !errors.Is(err, model.ErrInvalidRequest) && !errors.Is(err, model.ErrContextOverflow) {
-			// Claude Code's --fallback-model: when the model is rate limited
-			// or failing, try the next one for this turn.
-			for _, fb := range fallbackModels(&cfg) {
-				if fb == req.Model {
-					continue
-				}
-				e.emit(&cfg, "model.fallback", map[string]any{"from": req.Model, "to": fb, "error": err.Error(), "turn": st.turn})
-				req.Model = fb
-				deltas.restart()
-				sentAt = now()
-				if resp, err = completeCapped(modelCtx, cfg.Provider, &req, deltas); err == nil || runCtx.Err() != nil {
-					break
-				}
-			}
-		}
+		resp, sentAt, err := e.askModel(modelCtx, st, &req, deltas)
 		if err != nil {
 			deltas.flush() // text streamed before the failure, ahead of the failure events
 			if berr := e.interruption(runCtx, st); berr != nil {
 				return finalize(berr)
+			}
+			if errors.Is(err, ErrBudgetExceeded) {
+				e.failRun(st, err, "budget_exceeded")
+				return finalize(err)
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				werr := fmt.Errorf("%w: model call exceeded the run deadline: %v", ErrBudgetExceeded, err)
@@ -510,7 +483,6 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			resp = &model.Response{}
 		}
 		replied := req.Model
-		st.repliedModel = &replied
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
 			e.emit(&cfg, "model.reasoning_off", map[string]any{"turn": st.turn, "missing": resp.ReasoningOff})
@@ -565,8 +537,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			Content:   text,
 			ToolCalls: resp.Message.ToolCalls,
 			Reasoning: resp.Message.Reasoning,
+			Notice:    st.notice,
 			Timestamp: now(),
 		}
+		st.notice = ""
 		tr.Append(assistant)
 
 		if len(resp.Message.ToolCalls) == 0 && cfg.Shells != nil && cfg.Session != nil {
@@ -868,21 +842,6 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		prompt = cfg.Agent.SystemPrompt + "\n\n" + prompt
 	}
 	return prompt
-}
-
-// fallbackModels are the task's fallback models (metadata fallback_model,
-// comma separated: Claude Code's --fallback-model).
-func fallbackModels(cfg *Config) []string {
-	if cfg.Task == nil {
-		return nil
-	}
-	var out []string
-	for _, m := range strings.Split(cfg.Task.Metadata["fallback_model"], ",") {
-		if m = strings.TrimSpace(m); m != "" {
-			out = append(out, m)
-		}
-	}
-	return out
 }
 
 // inGitRepo reports whether dir is inside a git work tree.

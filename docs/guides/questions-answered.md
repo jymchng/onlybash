@@ -393,6 +393,18 @@ are asked again only when those settings change or the folder moves. See
 [configuration.md](../configuration.md#trusting-a-folder).
 
 <a id="spending"></a>
+## What happens when the provider is overloaded?
+
+OnlyBash sends the request again, up to ten times, and shows what it waits for.
+Name other models to go on with after that in your settings:
+
+```json
+{ "fallbackModel": ["model-b", "model-c"] }
+```
+
+A rate limit does not switch the model, as in Claude Code. See
+[When the model is not available](../configuration.md#when-the-model-is-not-available-fallbackmodel).
+
 ## What did I spend this week, and on which project?
 
 Run `onlybash usage`, or `onlybash usage --days 30`; in the terminal client,

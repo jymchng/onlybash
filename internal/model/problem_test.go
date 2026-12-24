@@ -162,3 +162,26 @@ func TestListModelsUsesTheSameWords(t *testing.T) {
 		t.Fatalf("list %v\nturn %v", listed, asked)
 	}
 }
+
+// A model that is not available, and nothing else, lets a fallback answer.
+func TestUnavailable(t *testing.T) {
+	t.Setenv("ONLYBASH_MAX_RETRIES", "0")
+	for status, want := range map[int]bool{400: false, 401: false, 403: false, 429: false, 500: true, 503: true, 529: true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"error":{"message":"no"}}`))
+		}))
+		cfg := ProviderConfig{APIKey: "k", BaseURL: srv.URL, Model: "m"}
+		a, _ := NewAnthropic(cfg)
+		o, _ := NewOpenAI(cfg)
+		for _, p := range []Provider{a, o} {
+			if _, err := p.Complete(context.Background(), Request{}); err == nil || errors.Is(err, ErrUnavailable) != want {
+				t.Errorf("%s %d: %v", p.Name(), status, err)
+			}
+		}
+		srv.Close()
+	}
+	if err := StillTooLong(errors.New("limit 5"), "Too long", "Do."); !errors.Is(err, ErrContextOverflow) || err.Error() != "Too long. Do. The provider says: limit 5" {
+		t.Error(err)
+	}
+}

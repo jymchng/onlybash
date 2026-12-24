@@ -791,7 +791,9 @@ written to it); the TUI's `/usage` sums them into the share read from cache.
 that reuses the cached prompt, else `text`), `kept_entries` (recent messages
 kept word for word) and what it used: `input_tokens` (uncached),
 `cached_tokens` and `cost_usd` (absent when the model has no known price). A
-warm attempt that failed is included in those three.
+warm attempt that failed is included in those three. After `overflow` the
+request is sent again; when it is still too long, the task fails with the
+provider's words, which name the limit, and with what was tried.
 
 `model.retry` (`turn`, `attempt`, `max_attempts`, `delay_ms`, `status`,
 `reason`, `retry_after_ms`) says a model request is waiting to be sent again:
@@ -799,7 +801,7 @@ the provider refused it with 429, 408, a 5xx or 529 (`status`, with the
 provider's error type and message in `reason`), the connection failed
 (`status` 0), or its response stream broke (`status` 0, `reason` starting
 "response stream interrupted"). `retry_after_ms` is the wait the provider
-asked for (`Retry-After` or its rate-limit reset headers), 0 when it named
+asked for (`Retry-After`, or for a 429 its rate-limit reset headers), 0 when it named
 none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
@@ -1016,9 +1018,14 @@ the files. A picture that is missing or over the limits becomes
 `[image no longer available]`. Ignored where `named_files` is.
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
-tries, in order, when a turn's model call is rate limited or fails with a
-server error; each switch emits `model.fallback` (`from`, `to`, `error`,
-`turn`). Invalid requests and context overflows do not fall back.
+goes on with, in order, when the turn's model is not available: its server
+failed or was overloaded until the retries ran out, or it does not exist. It
+goes before the setting `fallbackModel`. Each switch emits `model.fallback`
+(`from`, `to`, `error`, `turn`); the task stays on the model that answers, and
+the next one begins with its own model again. The first reply of the other
+model carries the sentence for it as `notice` in the transcript. A rate limit,
+a lost connection, a refused key, an invalid request and a prompt that is too
+long do not switch.
 
 Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,
