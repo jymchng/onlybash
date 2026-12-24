@@ -7,13 +7,13 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // ScopePath is the settings file of a scope: "user" (~/.onlybash/
@@ -34,7 +34,7 @@ func ScopePath(scope string) (string, error) {
 		}
 		return local, nil
 	}
-	return "", fmt.Errorf("unknown scope %q (want user, project or local)", scope)
+	return "", errs.Errorf("unknown scope %q (want user, project or local)", scope)
 }
 
 // SetSettingAt is SetSetting for the settings file at path.
@@ -71,7 +71,7 @@ func GetSetting(key string) ([]SettingSource, error) {
 		}
 		var raw map[string]any
 		if err := json.Unmarshal(data, &raw); err != nil {
-			return out, fmt.Errorf("settings %s: %w", p, err)
+			return out, errs.Errorf("settings %s: %w", p, err)
 		}
 		if v, ok := lookupPath(raw, parts); ok {
 			unused := slices.ContainsFunc(dropped, func(d Dropped) bool { return d.Path == p && len(d.unknown) == 0 && d.covers(key) })

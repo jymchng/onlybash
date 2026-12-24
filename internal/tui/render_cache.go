@@ -343,7 +343,7 @@ func (m *model) cachedHistoryBody() (string, bool) {
 	for _, l := range flat {
 		est += len(l) + 1
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.Grow(est)
 	for i, l := range flat {
 		if i > 0 {
@@ -397,7 +397,7 @@ func (m *model) streamedAnswer() string {
 // appendLive appends what stands before a streamed answer: the running
 // command.
 func (m *model) appendLive(body string) string {
-	if m.running && m.fgShell != "" {
+	if m.commandRuns() {
 		body += m.liveTailBlock()
 		body += layoutText("     "+m.styles.dim.Render(ctrlBHint())+"\n", m.contentWidth())
 	}

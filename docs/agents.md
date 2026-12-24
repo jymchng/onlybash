@@ -41,6 +41,22 @@ Agent files are not read with `--bare`, by a shared server, or with
 `"agentDefinitions": false` in your settings. `--setting-sources` limits them to
 your folders (`user`) or the project's (`project`).
 
+## From the command line
+
+`--agents` defines agents for one conversation; nothing is saved.
+
+```bash
+onlybash --agents '{"reviewer": {"description": "Reviews a change", "prompt": "Look for bugs.", "tools": ["Read", "Grep"]}}'
+onlybash -p --agents ./agents.json "Review my changes"
+```
+
+Each key is a name; `prompt` is what is the body in a file, and may be empty. The other
+fields are those below; `tools` and `disallowedTools` are a list or text. They only
+narrow, like an agent file. They go before files of the same name, and count with
+`--bare`, `--setting-sources` and `"agentDefinitions": false` too. A path works only
+with `-p`. OnlyBash does not start with a definition it cannot read, and names each
+problem; it warns about a field without effect. `color` is ignored.
+
 ## Fields
 
 | Field | Effect |

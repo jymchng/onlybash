@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -814,7 +815,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			if cmd, ok := m.backgroundAgentShell(); ok {
 				return m, cmd
 			}
-		} else if msg.String() == "ctrl+b" && m.running && m.fgShell != "" {
+		} else if msg.String() == "ctrl+b" && m.commandRuns() {
 			return m, m.backgroundNow()
 		}
 		if m.panelFocus {
@@ -2107,7 +2108,7 @@ func (m *model) interrupt() tea.Cmd {
 	m.notify.turnEnd = turnStopped
 	m.interrupts++
 	m.pauseGoal()
-	m.history = append(m.history, m.styles.yellow.Render("■ Interrupted, what should the Agent do?")+"\n\n")
+	m.history = append(m.history, stoppedMark(&m.opts))
 	if taskID == "" || c == nil {
 		return nil
 	}
@@ -2184,7 +2185,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
-			return turnErrMsg{err: fmt.Errorf("no API client configured")}
+			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
@@ -2519,6 +2520,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
+	case "skill.model":
+		if said, problem := SkillModel(ev.Data); problem {
+			m.history = append(m.history, m.noticeLine(said))
+		} else {
+			m.history = append(m.history, RenderEvent(&m.opts, ev)+"\n")
+		}
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
 		m.history = append(m.history, RenderEvent(&m.opts, ev))
 	case "budget.unpriced", "budget.warning", "storage.failed":
@@ -2550,7 +2557,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.notify.turnEnd = turnStopped
 		m.closeStream()
 		m.flushAnswer()
-		m.history = append(m.history, m.styles.yellow.Render("■ cancelled")+"\n\n")
+		m.history = append(m.history, stoppedMark(&m.opts))
 		return m, m.readEvent()
 	}
 	return m, tea.Batch(append(cmds, m.readEvent())...)
@@ -2700,7 +2707,7 @@ const defaultPlaceholder = `Try "how does <filepath> work?"`
 // that remain, keeping the prompt anchored however many agents are listed.
 func (m model) View() string {
 	out, _ := m.layout()
-	return termtext.Filter(out)
+	return termtext.NoWrap(termtext.Filter(out))
 }
 
 // layout renders the screen and reports the clickable spans in absolute
@@ -2715,7 +2722,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
 	}
-	var bottom strings.Builder
+	var bottom textBuilder
 	if m.histSearch != nil {
 		bottom.WriteString(m.historySearchLine(width))
 	}
@@ -3033,7 +3040,7 @@ func (m *model) bodyView(avail int, _ string) string {
 // tip line above the composer.
 func (m *model) liveView() string {
 	st := m.styles
-	var b strings.Builder
+	var b textBuilder
 	glyph := m.spinnerGlyph()
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
@@ -3072,7 +3079,7 @@ func Run(ctx context.Context, opts Options) error {
 
 	if opts.AgentHub {
 		if !isTTY(opts.Out) {
-			return fmt.Errorf("onlybash agents needs a terminal; use --json for scripting")
+			return errs.Errorf("onlybash agents needs a terminal; use --json for scripting")
 		}
 	} else if opts.PrintResult || opts.Plain || !isTTY(opts.Out) {
 		return runPlain(ctx, opts)
@@ -3167,7 +3174,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	}
 
 	if opts.Client == nil {
-		return fmt.Errorf("no API client configured")
+		return errs.Errorf("no API client configured")
 	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
@@ -3185,11 +3192,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	if opts.PrintResult && opts.NoPersistence {
-		defer forgetRun(opts, opts.SessionID, ref.TaskID)
-	}
-	defer endPrinted(ctx, opts, opts.SessionID, ref.TaskID)
-	defer stopPrinted(ctx, &opts, ref.TaskID)
+	defer endPrinted(ctx, &opts, opts.SessionID, ref.TaskID)
 	stream, stop := followStream(ctx, opts.Client, ref.TaskID)
 	defer stop()
 	if opts.PrintResult && (opts.OutputFormat == "json" || opts.OutputFormat == "stream-json") {
@@ -3215,7 +3218,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				return serr
 			}
 			if opts.PrintResult {
-				return fmt.Errorf("task stream closed before completion")
+				return errs.Errorf("task stream closed before completion")
 			}
 			return nil
 		}
@@ -3248,6 +3251,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+		case "skill.model":
+			if said, problem := SkillModel(ev.Data); problem {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+said)
+			}
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
@@ -3287,10 +3294,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			return nil
 		case "task.failed":
 			msg, _ := ev.Data["error"].(string)
-			return fmt.Errorf("%s", msg)
+			return errs.Errorf("%s", msg)
 		case "task.cancelled":
 			if opts.PrintResult {
-				return fmt.Errorf("task cancelled")
+				return errs.Errorf("task cancelled")
 			}
 			return nil
 		}
@@ -3402,7 +3409,7 @@ func (m *model) renderError(id int, text string) string {
 	if !expanded && len(lines) > errorFoldLines {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(style.Render(mark))
 	for i, l := range shown {
 		if i > 0 {

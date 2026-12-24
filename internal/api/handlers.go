@@ -53,10 +53,12 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.Message }
 
+//go:noinline
 func errBadRequest(msg string) *apiError {
 	return &apiError{Status: http.StatusBadRequest, Code: "invalid_request", Message: msg}
 }
 
+//go:noinline
 func errNotFound(what string) *apiError {
 	return &apiError{Status: http.StatusNotFound, Code: "not_found", Message: what + " not found"}
 }

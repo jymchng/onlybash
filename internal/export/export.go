@@ -40,6 +40,7 @@ type Entry struct {
 	Name       string `json:"name"`
 	ToolCallID string `json:"tool_call_id"`
 	ToolCalls  []Call `json:"tool_calls"`
+	Stopped    bool   `json:"stopped"` // the turn was stopped after it
 
 	Shown        *core.Shown `json:"shown"`
 	MentionBytes *int        `json:"mention_bytes"`
@@ -71,6 +72,12 @@ func New(w io.Writer, o Options) *Writer { return &Writer{w: w, o: o} }
 
 // Add writes one entry.
 func (w *Writer) Add(e Entry) error {
+	if e.Stopped {
+		defer func() {
+			w.flush()
+			w.block("Interrupted", "■ ", "Interrupted")
+		}()
+	}
 	if e.Role == "tool" {
 		for i := range w.calls {
 			if c := &w.calls[i]; c.ID == e.ToolCallID && !c.hasDone {

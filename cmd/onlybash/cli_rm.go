@@ -8,6 +8,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 func init() {
@@ -49,11 +50,11 @@ func runRm(args []string, stdout, stderr io.Writer) int {
 	}
 	for _, t := range tasks {
 		if t.SessionID == session.ID && !t.State.Terminal() && t.State != core.TaskCreated {
-			return fail(stderr, fmt.Errorf("session %s is still working; stop it with onlybash stop %s, or wait for it to finish", session.ID, session.ID))
+			return fail(stderr, errs.Errorf("session %s is still working; stop it with onlybash stop %s, or wait for it to finish", session.ID, session.ID))
 		}
 	}
 	if !session.Background {
-		return fail(stderr, fmt.Errorf("session %s is not in the background list", session.ID))
+		return fail(stderr, errs.Errorf("session %s is not in the background list", session.ID))
 	}
 	if err := c.SetSessionBackground(ctx, session.ID, false, ""); err != nil {
 		return fail(stderr, err)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -364,6 +365,44 @@ func TestNoticesKeepTheOrderOfTheEnds(t *testing.T) {
 			if !strings.Contains(text, want[i]) {
 				t.Fatalf("notice %d is not of %q: %s", i, want[i], text)
 			}
+		}
+	}
+}
+
+// lateStop is a turn's context that ends after some looks at it.
+type lateStop struct {
+	context.Context
+	looks atomic.Int32
+}
+
+func (c *lateStop) Err() error {
+	if c.looks.Add(-1) < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+// waitingExec runs a command until it is stopped.
+type waitingExec struct{ sandbox.Executor }
+
+func (waitingExec) Exec(ctx context.Context, _ sandbox.ExecRequest) (*sandbox.ExecResult, error) {
+	<-ctx.Done()
+	return &sandbox.ExecResult{}, ctx.Err()
+}
+
+// A background command does not outlive a turn that was stopped just before
+// or while it started (card #411; seen on macOS).
+func TestBackgroundCommandOfAStoppedTurn(t *testing.T) {
+	t.Parallel()
+	for looks := range int32(2) {
+		r := NewShells()
+		t.Cleanup(r.Close)
+		ctx := &lateStop{Context: context.Background()}
+		ctx.looks.Store(looks)
+		cfg := &Config{Session: &core.Session{ID: "ses"}, Executor: waitingExec{}, Shells: r}
+		res := new(EngineImpl).runShell(ctx, cfg, sandbox.ExecRequest{Command: "server"}, "", true, time.Second, "")
+		if !res.IsError || r.Running("ses") != 0 || len(r.TakeNotices("ses")) != 0 {
+			t.Errorf("stopped after %d looks: %+v, %d still run", looks, res, r.Running("ses"))
 		}
 	}
 }

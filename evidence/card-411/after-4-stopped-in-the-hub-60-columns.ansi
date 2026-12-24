@@ -1,0 +1,30 @@
+[38;5;241m› Session ses_my1ntcua1f416ec4043f3e1f[39m
+
+[38;5;205m[48;5;236m❯ [39mslow: 30 [49m
+
+[38;5;205m● [39mSlow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+  Slow line 6.
+  Slow line 7.
+  Slow line 8.
+  Slow line 9.
+  Slow line 10.
+  Slow line 11.
+  Slow line 12.
+
+[38;5;214m■ Interrupted, what should the Agent do?[39m
+
+
+
+
+
+
+
+[38;5;241m───────────────────────────────────────────────── slow: 30 ─
+[39m❯ [7mM[0m[38;5;240message @onlybash-cli…[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m · esc to stop · ← 1 agent[39m
+

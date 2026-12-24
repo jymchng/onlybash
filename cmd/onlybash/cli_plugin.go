@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/plugins"
 )
 
@@ -258,7 +259,7 @@ func (c pluginCLI) update(ctx context.Context, names []string) int {
 	for _, id := range ids {
 		g, err := config.PluginStore().PrepareUpdate(ctx, id)
 		if err != nil {
-			code = c.fail(fmt.Errorf("%s: %w", id, err))
+			code = c.fail(errs.Errorf("%s: %w", id, err))
 			continue
 		}
 		if g.Unchanged {

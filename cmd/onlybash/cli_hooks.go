@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -78,13 +79,13 @@ func hooksCommand(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	if err == nil && fs.NArg() > 0 {
-		err = fmt.Errorf("unexpected %q", fs.Arg(0))
+		err = errs.Errorf("unexpected %q", fs.Arg(0))
 	}
 	if err == nil && user && file != "" {
-		err = fmt.Errorf("--user and --file name different files")
+		err = errs.Errorf("--user and --file name different files")
 	}
 	if err == nil && file != "" && file != config.SettingsFile && file != config.LocalSettingsFile {
-		err = fmt.Errorf("--file is %s or %s", config.SettingsFile, config.LocalSettingsFile)
+		err = errs.Errorf("--file is %s or %s", config.SettingsFile, config.LocalSettingsFile)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "onlybash hooks %s: %v\n\n%s\n", verb, err, hooksUsage)

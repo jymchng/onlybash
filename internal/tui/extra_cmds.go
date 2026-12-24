@@ -174,7 +174,7 @@ func (m *model) tasksCommand() {
 			running = append(running, line+" · "+strings.ToLower(string(a.State)))
 		}
 	}
-	var b strings.Builder
+	var b textBuilder
 	if len(running) == 0 {
 		b.WriteString("No tasks currently running")
 	} else {

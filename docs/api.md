@@ -179,11 +179,15 @@ servers only. See `docs/skills-and-mcp.md`. Those of enabled plugins
 (`docs/plugins.md`) have `"scope":"plugin"`, those that come with OnlyBash `"scope":"bundled"` and no `dir`; a skill also has `"plugin"`, its
 plugin's name, and a single-file command (also one from `commands/`) `"file"`. The per-user daemon also reads
 the task metadata `plugin_dirs`: plugin folders, one per line (`--plugin-dir`).
+The task metadata `agents` is the JSON object of `--agents`; its agents go before those
+of files, also for the subagents of the task. A server that reads it has `agents` in the
+`capabilities` of `GET /v1/runtime/info`.
 
 ```json
 GET /v1/skills?project_dir=/home/me/app
 → 200 {"skills":[{"name":"release-notes","description":"Write release notes…","dir":"/home/me/app/.claude/skills/release-notes",
         "scope":"project","source":"/home/me/app/.claude/skills","argument_hint":"[version]",
+        "when_to_use":"Asked to ship.","arguments":["version"],"model":"small-model","effort":"high","paths":"docs/**","unused_fields":["license"],
         "user_invocable":true,"model_invocable":false,"mode":"user-invocable-only"}],
        "problems":["…/bad/SKILL.md: unterminated YAML frontmatter"]}
 
@@ -728,7 +732,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `skill.model`, `budget.unpriced`, `budget.warning`, `storage.failed`, `review.scope`, `prompt.files`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`, `skill.command`,
@@ -830,6 +834,10 @@ none. Waits back off from 1 s to 32 s with jitter, honour the provider's
 wait, and stop after `ONLYBASH_MAX_RETRIES`+1 attempts (default 10) or
 `ONLYBASH_MAX_RETRY_WAIT_MS` of waiting (default 5 minutes); a provider that
 asks for more than is left fails at once, saying so.
+
+`skill.model` (`skill`, `asked`, `model`) says that this turn runs on the model
+that a skill typed as `/name` asks for. With `problem` it does not: `model` is then
+the conversation's.
 
 `model.effort_off` (`turn`, `provider`, `model`, `effort`) says the provider
 refused the request because of its effort level and was asked again without
@@ -1010,7 +1018,8 @@ input in it: a skill's commands that take arguments are then left to the model,
 unless the arguments are one plain word.
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
-model call in the task. The server does not read `effortLevel` or
+model call in the task. The `effort` of a skill goes before it from
+where the skill is used to the end of the task, unless `effort_fixed` is `"true"`. The server does not read `effortLevel` or
 `modelSettings`: the client that starts a conversation does, and sends the level.
 
 Task metadata `tools` limits the built-in tools offered: `none`, or tool

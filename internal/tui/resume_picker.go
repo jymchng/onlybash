@@ -326,7 +326,7 @@ func (p *ResumePicker) View(width, height int) string {
 	if height <= 0 {
 		height = 24
 	}
-	var b strings.Builder
+	var b textBuilder
 	line := func(text string) { b.WriteString(ansi.Truncate(text, width-1, "…") + "\n") }
 	line(p.st.bold.Render("Resume conversation") + p.st.dim.Render(" · this project ("+safeLine(p.scope)+")"))
 	typed := []rune(p.query)
