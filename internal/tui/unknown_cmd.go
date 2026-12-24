@@ -36,8 +36,10 @@ func (m *model) unknownCommand(text string) bool {
 	if _, _, ok := m.slashLine(text); ok {
 		return false
 	}
-	_, ok := skills.CommandName(text)
-	return ok
+	name, ok := skills.CommandName(text)
+	// The servers of --mcp-config are known to the daemon alone: it says so if
+	// they have no such prompt.
+	return ok && (m.opts.MCPConfig == "" || !strings.HasPrefix(name, "mcp__") && !strings.Contains(name, ":"))
 }
 
 // isCommand reports whether text is a command, known or not.

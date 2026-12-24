@@ -361,7 +361,7 @@ OnlyBash does with it.
 | `CLAUDE_CODE_MESSAGING_SOCKET` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_MESSAGING_TOKEN` | — set by Claude Code for its own commands |
 | `CLAUDE_CODE_NATIVE_CURSOR` | — terminal behaviour of Claude Code's own UI |
-| `CLAUDE_CODE_NEW_INIT` | — no /init |
+| `CLAUDE_CODE_NEW_INIT` | — /init has one form |
 | `CLAUDE_CODE_NONBLOCKING_STDOUT` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_NONSTREAMING_TIMEOUT_RETRIES` | — see ONLYBASH_MAX_RETRIES |
 | `CLAUDE_CODE_NO_FLICKER` | — terminal behaviour of Claude Code's own UI |
@@ -503,7 +503,7 @@ OnlyBash does with it.
 | `ENABLE_CLAUDEAI_MCP_SERVERS` | — claude.ai connectors are not used |
 | `ENABLE_PROMPT_CACHING_1H` | ✅ read as is: ask for a 1-hour cache lifetime |
 | `ENABLE_PROMPT_CACHING_1H_BEDROCK` | — deprecated in Claude Code |
-| `ENABLE_TOOL_SEARCH` | — OnlyBash gives every MCP tool to the model |
+| `ENABLE_TOOL_SEARCH` | — set toolLoading for each MCP server instead |
 | `FORCE_AUTOUPDATE_PLUGINS` | — plugins never update by themselves |
 | `FORCE_HYPERLINK` | — terminal behaviour of Claude Code's own UI |
 | `FORCE_PROMPT_CACHING_5M` | ✅ read as is: force the 5-minute cache lifetime (wins over the others) |
@@ -511,8 +511,8 @@ OnlyBash does with it.
 | `HTTPS_PROXY` | ✅ read as is: proxy for requests to https:// addresses: http://HOST:PORT or http://USER:PASSWORD@HOST:PORT; lower case works too |
 | `IS_DEMO` | — no demo mode |
 | `MAX_MCP_OUTPUT_TOKENS` | ✅ read as is: MCP tool output cap in tokens (default 25000) |
-| `MAX_STRUCTURED_OUTPUT_RETRIES` | — no --json-schema output |
-| `MAX_THINKING_TOKENS` | — extended thinking is not requested |
+| `MAX_STRUCTURED_OUTPUT_RETRIES` | — the number of reminders for --json-schema output is fixed |
+| `MAX_THINKING_TOKENS` | — use the effort level (ONLYBASH_EFFORT_LEVEL) |
 | `MCP_CLIENT_SECRET` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECTION_NONBLOCKING` | — MCP connection batching, caching and OAuth of Claude Code's client |
 | `MCP_CONNECT_TIMEOUT_MS` | — MCP connection batching, caching and OAuth of Claude Code's client |
