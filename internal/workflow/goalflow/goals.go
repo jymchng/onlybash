@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -309,7 +310,7 @@ func (l *GoalList) position(id string) int {
 // Render is the list as the model sees it (020 §7), windowed around the
 // active goal unless all is set.
 func (l *GoalList) Render(all bool) string {
-	var b strings.Builder
+	var b calls.Builder
 	fmt.Fprintf(&b, "Goal list (revision %d):\n", l.Revision)
 	var shown []int
 	for i := range l.Goals {

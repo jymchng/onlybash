@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -308,11 +309,11 @@ func (c *Client) goalWrite(ctx context.Context, method, path string, revision in
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("If-Match", strconv.FormatInt(revision, 10))
+	calls.SetHeader(req.Header, "Content-Type", "application/json")
+	calls.SetHeader(req.Header, "Accept", "application/json")
+	calls.SetHeader(req.Header, "If-Match", strconv.FormatInt(revision, 10))
 	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+		calls.SetHeader(req.Header, "Authorization", "Bearer "+c.token)
 	}
 	resp, err := roundTrip(c.http, req)
 	if err != nil {
