@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/filelist"
 	"github.com/jymchng/onlybash/internal/frontmatter"
 )
@@ -101,7 +102,7 @@ func (x Index) render(limit int, header string) (string, int) {
 		return "", 0
 	}
 	ends := []int{len(header)} // the text's length with n entries
-	var b strings.Builder
+	var b calls.Builder
 	b.WriteString(header)
 	for _, e := range x.Entries {
 		b.WriteString("- " + strconv.Quote(e.Path) + " (" + e.Scope + ")")

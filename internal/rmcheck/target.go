@@ -4,6 +4,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/calls"
 )
 
 // unknown stands for a value that is not known, and the others for quoted
@@ -25,7 +27,7 @@ var topLevel = []string{"applications", "bin", "boot", "dev", "etc", "home", "li
 // spell writes a value as a path. Quoted wildcards are masked, and what is
 // not known is marked.
 func (c *checker) spell(v []piece) string {
-	var b strings.Builder
+	var b calls.Builder
 	for i, p := range v {
 		switch {
 		case p.kind == lit && p.quoted:

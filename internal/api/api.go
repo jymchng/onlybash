@@ -6,7 +6,9 @@ package api
 import (
 	"context"
 	"net/http"
+	"sync"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
@@ -38,7 +40,8 @@ type Server struct {
 	mux  http.Handler
 	// Exec runs a submitted task; injected by wiring so the API does not
 	// depend on runtime internals.
-	Exec TaskExecutor
+	Exec   TaskExecutor
+	starts sync.WaitGroup // the submitted tasks that Exec starts now
 	// CancelTask stops an in-flight task. Optional.
 	CancelTask func(taskID string)
 	// TaskActive reports whether a task (a subagent's too) still runs in
@@ -57,6 +60,7 @@ type Server struct {
 	catalog func(ctx context.Context, detect string) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
+	notAPerson   func(*http.Request) string // see SetPersonCheck
 	// compact serves POST /v1/sessions/{id}/compact. Optional.
 	compact SessionCompactor
 	// sessionHooks runs the SessionEnd and Notification hooks.
@@ -124,7 +128,7 @@ func (s *Server) refuseWhileDraining(w http.ResponseWriter, r *http.Request) boo
 	}
 	body := errorBody("daemon_handover", "the daemon is switching to a newer build; retry shortly")
 	body["error"].(map[string]any)["retry_after_ms"] = handoverRetryMS
-	w.Header().Set("Retry-After", "2")
+	calls.SetHeader(w.Header(), "Retry-After", "2")
 	writeJSON(w, http.StatusServiceUnavailable, body)
 	return true
 }

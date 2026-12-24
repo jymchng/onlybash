@@ -245,6 +245,7 @@ func TestForkedSkillRules(t *testing.T) {
 			for _, k := range all {
 				if k.ParentTaskID != "" {
 					started++
+					waitTask(t, w.srv, k.ID)
 				}
 			}
 			if err != nil || started != c.started {

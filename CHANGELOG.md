@@ -14,6 +14,27 @@ the GitHub release notes.
 ### Fixed
 - A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
 
+## [0.8.173] - 2026-12-24
+
+### Added
+- An MCP server can ask you something while it works; the question is marked as the server's, and declined at once where nobody can answer. A server that changes its tools, resources or prompts is read again. `/mcp reconnect`, `/mcp enable` and `/mcp disable` take a server's name or `all`, and so does the panel; `disabledMcpServers` in the settings switches servers off by name. (card #406)
+- `/subtask TASK` gives a task to a subagent that has this conversation, while you go on; its answer comes back here. (card #405)
+- A skill with `context: fork` runs in a subagent of its own, which sees only the skill; `agent` names the subagent, and with `background: false` the turn waits for its answer. The skill's `model`, `effort` and `disallowed-tools` hold there. (card #405)
+- MCP servers take `headersHelper`, a command that prints the headers for a connection, such as a short-lived token, and `cwd`, the folder a server starts in. A project's helper runs only after you approved the server, and does not get environment variables that look like credentials. (card #406)
+- Hooks for `SubagentStart`, `PostCompact`, `PermissionDenied`, `InstructionsLoaded` and `UserPromptExpansion`. A `PostToolUse` hook can replace what the model reads (`updatedToolOutput`). (card #404)
+- `env` and `hooks` in `--settings` count for one conversation: the variables reach its commands, hooks and MCP servers, and its hooks run beside those of your files without an approval. Only you can give them, from your terminal or a script: a command that the agent runs, a schedule or another computer is refused. (card #408)
+- `Ctrl+O` shows the whole transcript, with search and the keys of a pager, instead of unfolding one row; the latest subagent is now on `Ctrl+X A`. New keys: `Ctrl+T` task list, `Alt+P` model, `Alt+T` thinking, `Shift+↑/↓` effort for the session, `Esc Esc` clears the draft or runs `/rewind`, `Ctrl+X Ctrl+E` editor, `Ctrl+_` undo, `Ctrl+Y` and `Alt+Y` put deleted text back, `Alt+D` deletes a word. (card #407)
+
+### Changed
+- `/fork [prompt]` copies the conversation into a background session and leaves you where you are, as in Claude Code. It is no longer another name of `/branch`, which still takes you into the copy. (card #405)
+- The program has more room under its size limit: common writes of headers and texts are calls instead of copies. (card #421)
+
+### Performance
+- The program file is about 250 KB smaller, with the same features. (card #421)
+
+### Fixed
+- Stopping or restarting the daemon also ends subagents that work in the background, and saves what they had, before it exits. (card #405)
+
 ## [0.8.172] - 2026-12-24
 
 ### Added

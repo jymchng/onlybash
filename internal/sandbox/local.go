@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,10 @@ const (
 	defaultAllowEnv   = "PATH"
 	defaultPathPrefix = "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 )
+
+// InCommand is set in the environment of the agent's commands, so that an
+// OnlyBash started by one knows it (server.fromCommand).
+const InCommand = "ONLYBASH_IN_COMMAND"
 
 // Local runs commands as child processes on the host. It uses a process group
 // so that a timeout kills grandchildren, caps captured output and confines
@@ -351,6 +356,19 @@ func (l *Local) buildEnv(reqEnv map[string]string) []string {
 		path = strings.TrimPrefix(defaultPathPrefix, "PATH=")
 	}
 	out = append(out, "PATH="+path)
+	if l.policy.Inherit {
+		out = append(out, InCommand+"=1")
+	}
+	if len(l.policy.Env) > 0 {
+		own := map[string]bool{}
+		for name := range l.policy.Env {
+			own[envKey(name)] = true
+		}
+		out = slices.DeleteFunc(out, func(kv string) bool { name, _, _ := strings.Cut(kv, "="); return own[envKey(name)] })
+		for name, value := range l.policy.Env {
+			out = append(out, name+"="+value)
+		}
+	}
 	return out
 }
 

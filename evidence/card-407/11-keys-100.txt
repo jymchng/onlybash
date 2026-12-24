@@ -1,0 +1,30 @@
+
+● Bash(ls /nope)
+  ⎿  Error: Exit code 2
+     ls: cannot access '/nope': No such file or directory
+Thought for 0s, listed 1 directory · 1 failed
+
+● The command said: {"duration_ms":20,"exit_code":2,"ok":true,"output_truncated":false,"stderr":"ls:
+  cannot access '/nope': No such file or directory\n","stdout":"","timed_out":false}
+
+✻ Pondered for 0s · 240 tokens
+
+❯ /rewind
+  ⎿  Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the
+     files changed since, /rewind <n> both does both:
+      1. run: seq 1 12; echo done
+      2. run: ls /nope
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ! for shell mode                                 ctrl+x a to view latest agent
+  / for commands                                   ctrl+t to toggle tasks
+  ctrl+f to search                                 alt+p or /model for models
+  ctrl+r to search history                         alt+t or /config for thinking
+  ctrl+g to edit in $EDITOR                        shift+↑/↓ or /effort for effort
+  ctrl+v to paste images                           ctrl+_ to undo
+  ← for agents                                     esc esc to clear or /rewind
+  shift+tab to cycle modes                         esc to interrupt
+  ctrl+s to stash prompt                           ctrl+x ctrl+s to send queued input
+  ctrl+o for the transcript                        ? to toggle shortcuts
+

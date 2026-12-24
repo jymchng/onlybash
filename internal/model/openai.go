@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -54,6 +55,8 @@ type openAIRequest struct {
 	// reasoningOff counts the assistant messages whose missing reasoning
 	// turns thinking off for this request (Response.ReasoningOff).
 	reasoningOff int
+	// noThinking does so because the request asked for it.
+	noThinking bool
 }
 
 type openAIStreamOptions struct {
@@ -234,7 +237,7 @@ func (o *OpenAI) completeStream(ctx context.Context, req Request, h StreamHandle
 		if err != nil {
 			return nil, errs.Errorf("openai: encode request: %w", err)
 		}
-		if b.reasoningOff > 0 {
+		if b.reasoningOff > 0 || b.noThinking {
 			if payload, err = mergeBody(payload, o.cfg.Reasoning.Off); err != nil {
 				return nil, errs.Errorf("openai: turn reasoning off: %w", err)
 			}
@@ -281,11 +284,11 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		if err != nil {
 			return nil, errs.Errorf("openai: build request: %w", err)
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		o.cfg.setAuth(httpReq, "Authorization", true)
 		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && strings.Contains(url, "api.x.ai") {
 			// xAI routes a conversation to its cache by this header.
-			httpReq.Header.Set("x-grok-conv-id", key)
+			calls.SetHeader(httpReq.Header, "x-grok-conv-id", key)
 		}
 		return httpReq, nil
 	})
@@ -376,6 +379,9 @@ func (o *OpenAI) buildRequest(req Request) openAIRequest {
 		tool.Function.Description = t.Description
 		tool.Function.Parameters = t.Parameters
 		out.Tools = append(out.Tools, tool)
+	}
+	if req.NoThinking && len(o.cfg.Reasoning.Off) > 0 {
+		out.noThinking, out.ReasoningEffort = true, ""
 	}
 	replay := o.replays()
 	if replay && len(req.Tools) > 0 {

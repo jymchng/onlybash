@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/sandbox"
@@ -532,7 +533,7 @@ func (e *EngineImpl) reviewPrompt(ctx context.Context, cfg *Config, dir, name, l
 }
 
 func (s *reviewScope) prompt(name string, a reviewArgs, limit int) string {
-	var b strings.Builder
+	var b calls.Builder
 	if name == skills.SecurityReview {
 		b.WriteString("Review a change for security holes that it opens: injection, missing or wrong checks of who may do what, leaked secrets or personal data, unsafe paths, unsafe parsing, weak cryptography. ")
 		b.WriteString("Report a hole only when you can say who attacks, how, and what they gain. ")
@@ -573,7 +574,7 @@ func (s *reviewScope) prompt(name string, a reviewArgs, limit int) string {
 }
 
 func nameList(n int, name func(int) string) string {
-	var b strings.Builder
+	var b calls.Builder
 	for i := range min(n, reviewNamesMax) {
 		b.WriteString("- " + name(i) + "\n")
 	}

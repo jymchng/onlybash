@@ -63,6 +63,7 @@ type Executor struct {
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]*sessionEnd
 	asyncHooks    hooks.Async
+	closed        bool // under mu
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -92,6 +93,11 @@ func (e *Executor) Run(ctx context.Context, taskID string) error {
 	// that conversation's session id for its model requests.
 	runCtx, cancel := context.WithCancel(model.WithSessionID(context.Background(), model.SessionIDFrom(ctx)))
 	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		cancel()
+		return errors.New("the server is stopping")
+	}
 	if _, running := e.inflight[taskID]; running {
 		e.mu.Unlock()
 		cancel()
@@ -247,17 +253,23 @@ func (e *Executor) lease(ctx context.Context, taskID string, cancel func()) (rel
 // Close cancels every in-flight task and waits briefly for the goroutines to
 // stop, so shutdown does not race with task output. Subagents that hold a lease
 // are stopped too: another server may resume what this one no longer runs. It
-// then drains and stops the event writer.
+// then drains and stops the event writer. No task starts any more.
 func (e *Executor) Close() {
+	e.mu.Lock()
+	e.closed = true
+	e.mu.Unlock()
 	deadline := time.Now().Add(5 * time.Second)
 	for first := true; first || time.Now().Before(deadline); first = false {
 		// Each time: a run may have started a subagent just before it stopped.
 		e.mu.Lock()
-		n := len(e.inflight) + len(e.leased)
+		n := len(e.inflight) + len(e.leased) + len(e.children)
 		for _, c := range e.inflight {
 			c()
 		}
 		for _, c := range e.leased {
+			c()
+		}
+		for _, c := range e.children { // one in the background outlives its parent's turn
 			c()
 		}
 		e.mu.Unlock()
@@ -270,6 +282,12 @@ func (e *Executor) Close() {
 	if e.events != nil {
 		_ = e.events.Close()
 	}
+}
+
+func (e *Executor) stopping() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.closed
 }
 
 // Cancel stops an in-flight task. Idempotent.
@@ -306,6 +324,9 @@ func (e *Executor) active(taskID string) bool {
 func (e *Executor) trackChild(ctx context.Context, taskID string) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	e.mu.Lock()
+	if e.closed {
+		cancel() // it is not started any more
+	}
 	e.children[taskID] = cancel
 	e.mu.Unlock()
 	return ctx, func() {
@@ -480,7 +501,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		md := task.Metadata
 		if bare {
 			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true", flagKey: task.Metadata[flagKey]}
 		}
 		var servers []mcp.Status
 		runSkills, runTools, servers = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
@@ -648,6 +669,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	cfg.ContextWindow = s.providers.contextWindow(agent.Provider, agent.Model)
 	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
@@ -708,6 +730,10 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.notifySpawner(ctx, task, session, "completed", result.Output)
 		e.replyFabric(ctx, task, session, "completed", result.Output)
 		e.report(out, result.Output, nil)
+	case ctx.Err() != nil && depth > 0 && task.Metadata["background"] == "true" && e.stopping():
+		// Nobody cancelled it: it reads as one that a restart cut short.
+		e.failWith(ctx, task, errors.New(core.InterruptedText(store.InterruptedError, "")), map[string]any{core.EventInterrupted: true})
+		e.report(out, "", err)
 	case errors.Is(err, runtime.ErrCancelled) || errors.Is(err, context.Canceled) || ctx.Err() != nil:
 		now := core.Now()
 		task.Error, task.FinishedAt = "cancelled", &now
@@ -1158,6 +1184,9 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 		policy.Network = false
 	}
 	policy.SecretEnv = e.srv.Config.SecretEnv()
+	if flag != nil {
+		policy.Env = flag.Env
+	}
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)

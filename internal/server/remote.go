@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
@@ -206,7 +207,7 @@ func (h *remoteHub) Proxy(w http.ResponseWriter, r *http.Request, host, path str
 			pr.Out.Header.Del("Authorization")
 			pr.Out.Header.Del("Cookie")
 			if tok != "" {
-				pr.Out.Header.Set("Authorization", "Bearer "+tok)
+				calls.SetHeader(pr.Out.Header, "Authorization", "Bearer "+tok)
 			}
 		},
 		Transport:     tr,
@@ -219,7 +220,7 @@ func (h *remoteHub) Proxy(w http.ResponseWriter, r *http.Request, host, path str
 }
 
 func writeAPIError(w http.ResponseWriter, status int, code, msg string) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	calls.SetHeader(w.Header(), "Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": msg}})
 }

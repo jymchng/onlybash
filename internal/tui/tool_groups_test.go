@@ -43,30 +43,13 @@ func TestToolGroupsFoldRuns(t *testing.T) {
 	if !strings.Contains(out, "Now the docs.") || !strings.Contains(out, "● Bash(cat README.md)\n  ⎿  # x\n") || strings.Count(out, "(ctrl+o to expand)") != 1 {
 		t.Fatalf("a call after text starts a new run:\n%s", out)
 	}
-	// ctrl+o expands every group and folds them back.
+	// The transcript view shows every call, and leaves the rows as they were.
 	m = update(t, m, keyMsg("ctrl+o"))
-	if out := layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth()); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n● Bash(echo two)\n  ⎿  two\n● Bash(sed -n 1,2p f)\n  ⎿  Error: Exit code 1\n") {
+	if out := strings.Join(m.displayLines(), "\n"); !strings.Contains(out, "● Bash(echo one)\n  ⎿  one\n") || !strings.Contains(out, "● Bash(echo two)\n  ⎿  two\n") || strings.Contains(out, "to expand") {
 		t.Fatalf("expanded:\n%s", out)
 	}
 	m = update(t, m, keyMsg("ctrl+o"))
-	if !strings.Contains(layoutText(m.expandToolGroups(strings.Join(m.history, "")), m.contentWidth()), "(ctrl+o to expand)") {
+	if !strings.Contains(strings.Join(m.displayLines(), "\n"), "(ctrl+o to expand)") {
 		t.Fatal("second ctrl+o should fold them again")
-	}
-}
-
-// TestCtrlOViewsNewerAgent: when an agent row is newer than the groups,
-// ctrl+o keeps viewing that agent.
-func TestCtrlOViewsNewerAgent(t *testing.T) {
-	m := newModel(plainOpts())
-	m.width = 100
-	m = toolEv(m, "tool.start", "a", "echo one", nil)
-	m = toolEv(m, "tool.start", "b", "echo two", nil)
-	if !m.ctrlOTools {
-		t.Fatal("a group should take ctrl+o")
-	}
-	next, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "task", "tool_call_id": "t1", "arguments": map[string]any{"description": "look"}}})
-	m = *next
-	if m.ctrlOTools {
-		t.Fatal("a newer agent row should take ctrl+o back")
 	}
 }
