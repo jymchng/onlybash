@@ -14,6 +14,7 @@ import (
 // BudgetMeter is the default Meter. It tracks tokens, spend, turns and wall
 // time against an ExecutionConfig and is safe for concurrent use.
 type BudgetMeter struct {
+	_         [0]func()
 	mu        sync.Mutex
 	exec      core.ExecutionConfig
 	startedAt time.Time

@@ -572,6 +572,7 @@ func taskUsage(ctx context.Context, st store.Store, taskID string) (tokens int64
 	return tokens, cost, turns
 }
 
+//go:noinline
 func numberOf(v any) float64 {
 	switch n := v.(type) {
 	case int:
@@ -708,6 +709,7 @@ func (sp *spawner) Output(ctx context.Context, ref string, limit int) (map[strin
 	return out, nil
 }
 
+//go:noinline
 func capText(s string, n int) string {
 	if len(s) <= n {
 		return s

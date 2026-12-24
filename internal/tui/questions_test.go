@@ -393,3 +393,51 @@ func TestWideAnswerWraps(t *testing.T) {
 		}
 	}
 }
+
+// A question of an MCP server names the server, never looks like a permission
+// prompt, takes free text only where the form has it, and esc does not end the
+// turn.
+func TestServerQuestions(t *testing.T) {
+	t.Parallel()
+	server := func(q map[string]any, closed bool) map[string]any {
+		q["kind"], q["from"], q["closed"] = "mcp_server", "git\x1b[2J", closed
+		return q
+	}
+	for name, qs := range map[string][]map[string]any{
+		"one":  {server(q("Allow OnlyBash to run rm?", "Confirm", false, "Accept", "Decline"), true)},
+		"more": {server(q("Branch", "Branch", false, "main"), false), server(q("Push", "Push", false, "Yes", "No"), true)},
+	} {
+		m := newModel(plainOpts())
+		m.width, m.height, m.running = 60, 40, true
+		mm, _ := m.handleEvent(questionEvent(qs...))
+		m = *mm
+		view := m.renderQuestionSheet(60)
+		if !strings.Contains(view, "MCP server git") || !strings.Contains(view, " asks\n") || !strings.Contains(view, "Answers go to this server") || strings.Contains(view, "\x1b[2J") {
+			t.Errorf("%s:\n%s", name, view)
+		}
+		if free := strings.Contains(view, "Type something"); free != (name == "more") {
+			t.Errorf("%s: free text %v:\n%s", name, free, view)
+		}
+		m = pressKeys(t, m, kEsc)
+		if m.question != nil || !m.running {
+			t.Errorf("%s: esc ended the turn", name)
+		}
+		if h := strings.Join(m.history, ""); !strings.Contains(h, "Declined to answer the MCP server git") {
+			t.Errorf("%s: transcript:\n%s", name, h)
+		}
+	}
+}
+
+// The server's call ended while the person was reading: the question goes.
+func TestServerQuestionWithdrawn(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height, m.running = 80, 40, true
+	ask := q("Branch", "Branch", false, "main")
+	ask["kind"], ask["from"] = "mcp_server", "git"
+	mm, _ := m.handleEvent(questionEvent(ask))
+	mm, _ = mm.handleEvent(&core.Event{Type: "question.answered", TaskID: "tsk_1", Data: map[string]any{"approval_id": "apr_1", "withdrawn": true}})
+	if h := strings.Join(mm.history, ""); mm.question != nil || !mm.running || !strings.Contains(h, "git no longer waits for an answer") {
+		t.Errorf("open %v, running %v:\n%s", mm.question != nil, mm.running, h)
+	}
+}

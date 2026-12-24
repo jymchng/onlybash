@@ -56,6 +56,8 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 }
 
 // hookBlock sets hook text apart from the prompt it is added to.
+//
+//go:noinline
 func hookBlock(notes []string) string {
 	if len(notes) == 0 {
 		return ""

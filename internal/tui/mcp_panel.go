@@ -115,8 +115,13 @@ func mcpActions(s mcp.Status) []string {
 			acts = append(acts, "Disable in this project")
 		}
 	}
-	acts = append(acts, "Reconnect", "Back")
-	return acts
+	if s.State != mcp.StateDisabled && s.State != mcp.StateNeedsApproval {
+		acts = append(acts, "Reconnect")
+	}
+	if s.Scope != mcp.ScopeProject {
+		acts = append(acts, map[bool]string{true: "Enable", false: "Disable"}[s.State == mcp.StateDisabled])
+	}
+	return append(acts, "Back")
 }
 
 func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
@@ -158,6 +163,13 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 				return m.mcpSignOut(s)
 			case "Reconnect":
 				p.loading, p.busy, p.err = true, "Connecting again…", ""
+				return m.reconnectMCP(s.Name)
+			case "Disable", "Enable":
+				if err := config.SwitchMCP(projectDir(&m.opts), s.Name, acts[p.action] == "Enable"); err != nil {
+					p.err = m.errText(err, "")
+					return nil
+				}
+				p.loading, p.action = true, 0
 				return m.loadMCP(true, false)
 			default:
 				approve := strings.HasPrefix(acts[p.action], "Approve")

@@ -49,6 +49,7 @@ type anthropicRequest struct {
 // anthropicSystem is one system prompt block. Marking the final block with
 // cache_control creates a prompt-cache breakpoint covering the system prompt.
 type anthropicSystem struct {
+	_            [0]func()
 	Type         string        `json:"type"`
 	Text         string        `json:"text"`
 	CacheControl *cacheControl `json:"cache_control,omitempty"`
@@ -340,6 +341,8 @@ func (a *Anthropic) buildRequest(req Request) anthropicRequest {
 
 // toolInput is a call's arguments as a tool_use input: {} when they are not
 // a JSON object.
+//
+//go:noinline
 func toolInput(args string) json.RawMessage { return json.RawMessage(objectArguments(args)) }
 
 // cacheControl is the breakpoint marker for this request, or nil when
@@ -424,6 +427,8 @@ func fromAnthropicResponse(in *anthropicResponse) *Response {
 // truncateForError bounds a provider's error body, which can be arbitrarily
 // large. The bound is generous so the transcript can show the whole reason:
 // the TUI folds it to a few rows and ctrl+o expands it.
+//
+//go:noinline
 func truncateForError(s string) string {
 	const max = 8192
 	s = withoutData(s)

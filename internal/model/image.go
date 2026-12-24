@@ -149,4 +149,6 @@ var base64Run = lazyregexp.New(`[A-Za-z0-9+/=]{200,}`)
 
 // withoutData cuts file data out of a provider's error text: some servers
 // repeat the request they refuse.
+//
+//go:noinline
 func withoutData(s string) string { return base64Run.ReplaceAllString(s, "[data]") }

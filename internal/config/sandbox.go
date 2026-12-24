@@ -49,6 +49,8 @@ const (
 )
 
 // On reports whether commands are to be confined.
+//
+//go:noinline
 func (s *SandboxSettings) On() bool { return s != nil && s.Mode != "" && s.Mode != sandboxOff }
 
 // UnsandboxedAllowed reports whether the agent may ask to leave the sandbox.

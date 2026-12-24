@@ -153,6 +153,8 @@ func (cs *controlSockets) ensure(sessionID string) string {
 }
 
 // open1 is ensure with the reason a socket could not be opened.
+//
+//go:noinline
 func (cs *controlSockets) open1(sessionID string) (string, error) {
 	return cs.openSocket(sessionID, true)
 }

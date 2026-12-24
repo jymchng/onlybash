@@ -396,11 +396,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        viewImageName,
 			Description: viewImageDescription,
-			Parameters: map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")},
-				"required":   []string{"path"},
-			},
+			Parameters:  objectSchema(map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")}, "path"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args readArgs

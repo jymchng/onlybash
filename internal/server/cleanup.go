@@ -209,12 +209,14 @@ type verdict struct {
 	ids []string
 }
 
+//go:noinline
 func (v *verdict) keep(yes bool, why string) {
 	if yes && v.Kept == "" {
 		v.Kept = why
 	}
 }
 
+//go:noinline
 func (v *verdict) used(t *time.Time) {
 	if t != nil && t.After(v.LastUsed) {
 		v.LastUsed = *t

@@ -104,6 +104,7 @@ type UnavailableError struct{ Reason string }
 
 func (e *UnavailableError) Error() string { return e.Reason }
 
+//go:noinline
 func unavailable(format string, args ...any) error {
 	return &UnavailableError{Reason: fmt.Sprintf(format, args...)}
 }
@@ -259,6 +260,7 @@ func (m *Manager) busyLocked(session, key string) (err error, dying bool) {
 
 // step is one file to put back.
 type step struct {
+	_      [0]func()
 	path   string // from the store's root
 	target entry  // what it becomes; absent: deleted
 	now    entry  // what the safety snapshot holds
@@ -421,6 +423,8 @@ func (r *Result) done(p *project, x step) {
 }
 
 // rel turns a path from the store's root into one from the project folder.
+//
+//go:noinline
 func (p *project) rel(name string) string {
 	if p.Prefix == "" {
 		return name
