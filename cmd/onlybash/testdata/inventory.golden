@@ -68,6 +68,7 @@ settings:
   agentModels{}.
   agentRetentionDays
   allowManagedHooksOnly
+  allowedHttpHookUrls
   apiAddr
   apiKeyHelper
   apiToken
@@ -122,6 +123,7 @@ settings:
   goalFlow.models{}.
   goalFlow.skipClarify
   hooks
+  httpHookAllowedEnvVars
   instructionIndex
   logFormat
   logLevel

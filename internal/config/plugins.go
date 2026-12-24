@@ -362,6 +362,8 @@ type PluginHooks struct {
 	ID   string
 	Root string
 	Hash string // of the whole plugin, as approved
+	// Version is the plugins.HookVersion of its approval; 0 before 4.
+	Version int
 	// Sources are its hooks. The person saw them when they approved the
 	// plugin, so they take no second approval.
 	Sources []plugins.HookSource
@@ -389,7 +391,7 @@ func PluginHookSources(projectDir string, user, project bool) ([]PluginHooks, er
 	var out []PluginHooks
 	for _, id := range slices.Sorted(maps.Keys(st.Plugins)) {
 		r := st.Plugins[id]
-		h := PluginHooks{ID: id, Root: filepath.Join(store.Root, filepath.FromSlash(r.Dir)), Hash: r.Hash, Verify: func() error { return store.Verify(r) }}
+		h := PluginHooks{ID: id, Root: filepath.Join(store.Root, filepath.FromSlash(r.Dir)), Hash: r.Hash, Version: r.HookVersion, Verify: func() error { return store.Verify(r) }}
 		if !set.hooksOn(id, r, user, project) {
 			// A project file that cannot be read may ask for this one.
 			if setErr == nil || !project || !r.ApprovedIn(set.key) {

@@ -86,9 +86,17 @@ func (e *Executor) hooksFor(ctx context.Context, task *core.Task, session *core.
 	if !approved {
 		return nil, nil
 	}
-	return hooks.NewRunner(set, workdir, func(rule, tool string, input json.RawMessage) bool {
+	run := hooks.NewRunner(set, workdir, func(rule, tool string, input json.RawMessage) bool {
 		return runtime.HookRuleMatches(rule, tool, input, workdir)
-	}), nil
+	})
+	run.Async, run.Session = &e.asyncHooks, session.ID
+	for up := task; up.ParentTaskID != ""; { // to the conversation it works for
+		if up, err = e.srv.Store.GetTask(ctx, up.ParentTaskID); err != nil {
+			break
+		}
+		run.Session = up.SessionID
+	}
+	return run, nil
 }
 
 // Hooks implements api.Extensions.

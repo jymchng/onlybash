@@ -60,6 +60,7 @@ type Executor struct {
 	// endDue are the reasons of the SessionEnd hooks that wait for a turn to
 	// end, and ended the last task they ran after, both by session.
 	endDue, ended map[string]string
+	asyncHooks    hooks.Async
 }
 
 // NewExecutor builds a task executor bound to the server.
@@ -263,6 +264,7 @@ func (e *Executor) Close() {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	e.asyncHooks.Close()
 	if e.events != nil {
 		_ = e.events.Close()
 	}
