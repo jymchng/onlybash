@@ -9,7 +9,7 @@
 Thought for 0s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":83,"exit_code":0,"ok":true,"output_truncate
+  {"duration_ms":20,"exit_code":0,"ok":true,"output_truncate
   d":false,"stderr":"","stdout":"built\n","timed_out":false}
 
 ✻ Brewed for 0s · 360 tokens

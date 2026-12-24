@@ -6,8 +6,8 @@
 Thought for 0s, ran 1 shell command
 
 ● The command said:
-  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"built\n","
-  timed_out":false}
+  {"duration_ms":27,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"built\n",
+  "timed_out":false}
 
 ✻ Brewed for 0s · 360 tokens
 

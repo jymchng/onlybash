@@ -45,6 +45,9 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
 - Remotes are read from the repository's config when the first call of a conversation is judged; one added later is not trusted.
 - Each request is an `auto_mode.check` event.
 
+- Inventory (`cmd/onlybash/testdata/inventory.golden`): five settings keys are new, `autoMode.environment`, `autoMode.allow`,
+  `autoMode.soft_deny`, `autoMode.hard_deny` and `autoMode.classifyAllShell`. No command or flag changed.
+
 ## Limits
 
 Named for the person in [configuration.md](../configuration.md#auto-mode). Besides: messages typed during earlier turns are forgotten when the daemon
