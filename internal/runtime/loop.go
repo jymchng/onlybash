@@ -261,12 +261,8 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
-		limit := memoryPromptLimit(exec, e.baseSystemPrompt(&cfg, st, now()))
-		index := cfg.MemoryIndex.Prompt(min(memory.MaxIndexBytes, limit/8), ws.Workspace)
-		if cfg.AutoMemory != nil {
-			limit -= min(limit/4, memory.MaxNotesBytes+256)
-		}
-		st.instructions = memoryInstructions(instructions, limit-len(index)) + index
+		limit := memoryPromptLimit(&cfg, exec, e.baseSystemPrompt(&cfg, st, now()))
+		st.instructions = placeInstructions(&cfg, instructions, limit, ws.Workspace)
 	}
 	cfg.complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		return e.meteredComplete(ctx, &cfg, st, req)
@@ -879,15 +875,24 @@ func inGitRepo(dir string) bool {
 	return false
 }
 
+// minInstructionBytes is the room instructions have in any window.
+const minInstructionBytes = 48 * 1024
+
 // memoryPromptLimit bounds the instructions placed in the prompt. With no
 // token budget (unlimited run) it is the memory cap, not 0: the owner removed
 // default limits, and a run without a budget must still load its memory files.
-func memoryPromptLimit(exec core.ExecutionConfig, prompt string) int {
+// A person whose model has a smaller window has set autoCompactTokens: a
+// quarter of it, at four bytes a token, is that many bytes.
+func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) int {
+	most := memory.MaxPromptBytes
+	if n := cfg.AutoCompactTokens; n > 0 {
+		most = min(most, max(n, minInstructionBytes))
+	}
 	cap := effectiveMaxInputBytes(exec)
 	if cap <= 0 {
-		return memory.MaxPromptBytes
+		return most
 	}
-	return max(0, min(memory.MaxPromptBytes, cap/2, cap-len(prompt)))
+	return max(0, min(most, cap/2, cap-len(prompt)))
 }
 
 // requestMessages is the transcript as model messages with the turn
@@ -914,7 +919,7 @@ func (e *EngineImpl) requestMessages(cfg *Config, st *runState, now time.Time) [
 
 func (e *EngineImpl) systemPrompt(cfg *Config, st *runState, now time.Time) string {
 	prompt := e.baseSystemPrompt(cfg, st, now)
-	limit := memoryPromptLimit(st.exec, prompt)
+	limit := memoryPromptLimit(cfg, st.exec, prompt)
 	instructions := truncateBytes(st.instructions, limit)
 	return prompt + instructions + autoMemoryPrompt(cfg.AutoMemory, limit-len(instructions))
 }

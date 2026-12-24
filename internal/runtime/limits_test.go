@@ -57,7 +57,7 @@ func TestSafetyBoundsRemain(t *testing.T) {
 	if got := core.DefaultExecutionConfig().MaxToolOutput; got != 64*1024 {
 		t.Fatalf("default per-tool output cap = %d", got)
 	}
-	if got := memoryPromptLimit(core.DefaultExecutionConfig(), ""); got != memory.MaxPromptBytes {
+	if got := memoryPromptLimit(&Config{}, core.DefaultExecutionConfig(), ""); got != memory.MaxPromptBytes {
 		t.Fatalf("unlimited memory prompt limit = %d, want %d", got, memory.MaxPromptBytes)
 	}
 	if got := effectiveMaxInputBytes(core.DefaultExecutionConfig()); got != 0 {

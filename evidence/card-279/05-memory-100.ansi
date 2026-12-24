@@ -1,0 +1,30 @@
+
+[38;5;205m[48;5;236m❯ [39magain [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mSystem prompt: 200662 bytes, request 225339 bytes. Last line of CLAUDE.md: NO. My rule: yes. Style
+  rule: yes.
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mMemory[0m
+
+    Auto-memory  on
+
+    User · me.md
+    [38;5;241m/data/workspace/wt/tmp-279/run/home/.claude/rules/me.md[39m
+    User · ONLYBASH.md
+    [38;5;241m/data/workspace/wt/tmp-279/run/home/.onlybash/ONLYBASH.md[39m
+    Project · CLAUDE.md
+    [38;5;241monly the first 191 kB of 260 kB loaded · /data/workspace/wt/tmp-279/run/proj/CLAUDE.md[39m
+    Project · linked
+    [38;5;241mnot loaded: a link with a full path, or one that leads out of the folder ·[39m
+    [38;5;241m/data/workspace/wt/tm…[39m
+  [38;5;205m❯ [39mProject · style.md
+    [38;5;241m/data/workspace/wt/tmp-279/run/proj/.claude/rules/style.md[39m
+    Project · ONLYBASH.md
+    [38;5;241m/data/workspace/wt/tmp-279/run/proj/ONLYBASH.md[39m
+
+  [38;5;241m↑/↓ choose file · enter open · tab auto-memory · esc close[39m
+

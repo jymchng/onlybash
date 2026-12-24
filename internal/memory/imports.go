@@ -12,9 +12,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
+	"github.com/jymchng/onlybash/internal/frontmatter"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -46,14 +49,50 @@ type Imports struct {
 	Refuse func(path string) string
 }
 
-// Loaded is an instruction file with its text, or an import left out.
+// Loaded is an instruction file with its text, or one left out.
 type Loaded struct {
 	File      File
 	Text      string
-	Truncated bool
+	Truncated bool   // Text is only the start
+	Size      int64  // of the whole file, in bytes
 	From      string // the importing file; "" for a file that is no import
 	Named     string // the path as written after the @
 	Why       string // why it was left out; "" when it was loaded
+}
+
+// CutText says for a person what a file of size bytes lost: why it was left
+// out, or that only its first loaded bytes were read.
+func CutText(size, loaded int64, why string) string {
+	switch {
+	case why != "" && size > 0:
+		return "not loaded (" + sizeText(size) + "): " + why
+	case why != "":
+		return "not loaded: " + why
+	}
+	return "only the first " + sizeText(loaded) + " of " + sizeText(size) + " loaded"
+}
+
+func sizeText(n int64) string {
+	if n < 1000 {
+		return strconv.FormatInt(n, 10) + " bytes"
+	}
+	return strconv.FormatInt((n+500)/1000, 10) + " kB"
+}
+
+// Large reports whether the file has more than LargeFileChars characters.
+func (l Loaded) Large() bool {
+	return l.Truncated || len(l.Text) > LargeFileChars && utf8.RuneCountInString(l.Text) > LargeFileChars
+}
+
+// Problem is CutText for l, a remark when it is large, or "".
+func (l Loaded) Problem() string {
+	if l.Why != "" || l.Truncated {
+		return CutText(l.Size, int64(len(l.Text)), l.Why)
+	}
+	if l.Large() {
+		return "large: " + strconv.Itoa(utf8.RuneCountInString(l.Text)) + " characters, sent with every request"
+	}
+	return ""
 }
 
 type loader struct {
@@ -82,10 +121,21 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 			return nil
 		}
 		text, info, truncated, err := readFile(f.Root, f.Name)
-		if err != nil || strings.TrimSpace(text) == "" || !l.isNew(info) {
+		if err != nil {
+			if _, there := os.Lstat(f.Path()); there == nil {
+				bases = append(bases, base{file: Loaded{File: f, Why: unread(err)}})
+			}
 			continue
 		}
-		b := base{file: Loaded{File: f, Truncated: truncated}, real: f.Path()}
+		if f.isRule() {
+			if _, body, err := frontmatter.Split(text); err == nil {
+				text = body // a description is for a list of rules
+			}
+		}
+		if strings.TrimSpace(text) == "" || !l.isNew(info) {
+			continue
+		}
+		b := base{file: Loaded{File: f, Truncated: truncated, Size: info.Size()}, real: f.Path()}
 		if p, err := filepath.EvalSymlinks(b.real); err == nil {
 			b.real = p
 		}
@@ -169,7 +219,7 @@ func (l *loader) follow(named []string, from, scope string, own bool, hop int) {
 				continue
 			default:
 				l.count++
-				in.Truncated = truncated
+				in.Truncated, in.Size = truncated, got.Size()
 				in.Text, imports = parse(text, truncated)
 			}
 		}

@@ -324,6 +324,7 @@ type model struct {
 	switchAsk    *switchAsk         // the question about it
 	ctxLimit     int                // the autocompact threshold it is measured against
 	ctxParts     map[string]int     // estimated tokens by category, for /context
+	saidCut      string             // the last warning about cut instructions
 	imports      []importRow        // what the last run's instruction files imported, for /context
 	statusText   string             // the statusLine command's last output
 	notify       *notifier          // terminal notifications (PRD-072)
@@ -2476,6 +2477,11 @@ func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
 		}
 	case "instructions.imports":
 		m.imports = importRows(ev.Data)
+	case "instructions.cut":
+		if text := InstructionsCut(ev.Data); text != m.saidCut {
+			m.saidCut = text // once, not with every turn
+			m.history = append(m.history, m.styles.yellow.Render("⚠ "+strings.ReplaceAll(text, "\n", "\n  "))+"\n")
+		}
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
 		if line := RenderEvent(m.opts, ev); line != "" {
@@ -3173,6 +3179,8 @@ func runPlain(ctx context.Context, opts Options) error {
 		switch ev.Type {
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
+		case "instructions.cut":
+			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
 		case "tool.start":
 			if opts.PrintResult {
 				continue

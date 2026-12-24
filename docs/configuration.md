@@ -243,7 +243,7 @@ onlybash trust --revoke             # forget the answer
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
-  "instructionIndex": true,           // list nested AGENTS.md files and rules folders in the prompt (see Project memory)
+  "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
@@ -931,9 +931,26 @@ Project instructions come from the Git checkout root through the starting
 directory, or just the starting directory outside Git. OnlyBash looks for
 `AGENTS.md`, `CLAUDE.md`, `.claude/CLAUDE.md`, `ONLYBASH.md`,
 `.onlybash/ONLYBASH.md`, `CLAUDE.local.md`, and `ONLYBASH.local.md`.
-More specific instruction files have priority when space is limited. Each
-instruction file contributes up to 16 KiB, and all memory together
-contributes up to 48 KiB, subject to the runtime's input budget.
+Rules for every task are loaded too: the `.md` files in `~/.claude/rules`, after your own
+files, and in the project's `.claude/rules` and `.onlybash/rules`, after that folder's
+`.claude/CLAUDE.md`, unless their frontmatter has `paths` ([Scoped
+instructions](#scoped-instructions)).
+
+**Size.** A file is loaded whole as long as all instructions together stay under
+200,000 bytes, about 50,000 tokens or a quarter of a 200,000 token window. A smaller
+[`autoCompactTokens`](#context-output-cap-prompt-caching-compaction) lowers that to a
+quarter of its window, but not below 48 KiB, and a run with `max_tokens` to its input
+budget. For a model with a small window, set `autoCompactTokens`. When there is not
+enough room, files up to 40,000 characters come before larger ones, and the most
+specific first; the one that no longer fits is cut, and the rest is left out. You are
+told so with the first message, on stderr with `-p`, and in `/memory` and `/status`,
+with the file, its size and the reason. Files over 40,000 characters are marked as
+large there: they are loaded, but every request carries them.
+
+What it costs: 39 kB of instructions are about 9,800 tokens in every request of the
+model, at four bytes a token. They are at the start of the prompt, so after the first request
+a provider with prompt caching reads them from the cache, at Anthropic for a tenth
+of the price.
 
 A file that is there twice, as a link or a hard link, is loaded once. HTML
 comments that start a line (`<!-- for maintainers -->`) are left out, unless they
@@ -987,7 +1004,7 @@ needs with `bash`:
 | Files | Paths shown |
 | --- | --- |
 | `AGENTS.md`, `CLAUDE.md`, `ONLYBASH.md` in folders below the starting directory | that folder |
-| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md`, from the checkout root through the starting directory | `paths` in the file's frontmatter, else the folder that holds the rules folder |
+| `.onlybash/rules/**/*.md` and `.claude/rules/**/*.md` with `paths` in their frontmatter, from the checkout root through the starting directory, and those of `~/.claude/rules` | these `paths` |
 
 ```markdown
 ---
@@ -997,16 +1014,19 @@ paths: ["db/migrations/**"]   # a string or a list; `globs` is read too
 ```
 
 Without a `description` the first heading is shown, else the first line.
-OnlyBash shows `paths` and does not match them. **Unlike Claude Code**, it
-does not load a rule without `paths` at the start, or one whose paths a
-command touches: put what every task needs in `AGENTS.md`.
+A rule without `paths` is loaded at the start, as in Claude Code. OnlyBash
+shows `paths` and does not match them: **unlike Claude Code**, it does not load
+a rule because a command touches its paths. A rules folder counts four folders
+deep, with at most 200 files. Links to folders, and links with a full path or out
+of the project (for `~/.claude/rules`: out of your home folder), are not followed;
+`/memory` names them.
 
 Files ignored by Git, and those in `vendor`, `node_modules`, `third_party`
 and folders whose name starts with a dot, are left out. The list takes at
 most 4 KiB, and at most an eighth of the memory limit; its last line then
 says how many files are missing and how to find them. A new file shows from
 the next task. Set `instructionIndex: false` in any settings file to turn the
-list off. A project without such files has the same prompt as before.
+list off; rules without `paths` are loaded all the same. A project without such files has the same prompt as before.
 
 ### Learned notes
 
@@ -1237,7 +1257,7 @@ budgets. Environment overrides are listed in [env-vars.md](env-vars.md).
 | Model request retries | `2` retries (`3` attempts) normally, `4` retries for failed response streams (`ONLYBASH_MAX_RETRIES`) |
 | Model reply output cap | `128000` tokens (`maxOutputTokens`, `ONLYBASH_MAX_OUTPUT_TOKENS`); provider lower limits remembered |
 | Auto-compaction threshold | `400000` tokens (`autoCompactTokens`, `ONLYBASH_AUTOCOMPACT_TOKENS`) |
-| Memory prompt files | `16 KiB` per instruction file, `48 KiB` total (`memory.MaxPromptBytes`); auto-memory notes `8 KiB` |
+| Memory prompt files | `200,000` bytes together (`memory.MaxPromptBytes`), less with a smaller `autoCompactTokens`; auto-memory notes `8 KiB` |
 | Emergency transcript input guard | `max_tokens / 4` bytes when `max_tokens` is set; disabled when unlimited |
 | `transcript` prune default | `32 KiB` |
 | Delegation depth | Default `4` (`ONLYBASH_MAX_SUBAGENT_SPAWN_DEPTH`, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`) |

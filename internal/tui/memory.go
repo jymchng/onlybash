@@ -43,13 +43,20 @@ func (m *model) openMemory() {
 	if err != nil {
 		p.problem, p.unread = m.errText(err, ""), true
 	}
-	loaded, loadErr := runtime.ProjectInstructions(context.Background(), dir, m.ruleSources())
+	loaded, index, indexErr, loadErr := m.projectInstructions(dir)
 	if loadErr != nil && p.problem == "" {
 		p.problem = loadErr.Error()
 	}
 	for _, f := range files {
 		info, err := os.Stat(f.Path())
-		if err == nil && info.Mode().IsRegular() {
+		about := ""
+		if i := loadedAt(loaded, f); i >= 0 {
+			about = loaded[i].Problem()
+		}
+		if about != "" {
+			p.about[len(p.files)] = about
+		}
+		if about != "" || err == nil && info.Mode().IsRegular() {
 			p.files = append(p.files, f)
 		} else if errors.Is(err, fs.ErrNotExist) && f.Name == "ONLYBASH.md" &&
 			(f.Scope == "User" || f.Root == base) {
@@ -60,12 +67,8 @@ func (m *model) openMemory() {
 	if notes != nil {
 		p.files = append(p.files, notes.File())
 	}
-	if m.indexer == nil {
-		m.indexer = memory.NewIndexer()
-	}
-	index, err := config.InstructionIndex(context.Background(), dir, m.indexer)
-	if err != nil && p.problem == "" {
-		p.problem, p.unread = m.errText(err, ""), true
+	if indexErr != nil && p.problem == "" {
+		p.problem, p.unread = m.errText(indexErr, ""), true
 	}
 	p.indexed, p.shown = index.Entries, index.Shown(memory.MaxIndexBytes)
 	for _, e := range p.indexed {
@@ -74,9 +77,24 @@ func (m *model) openMemory() {
 	m.memoryPanel = p
 }
 
+// projectInstructions is what a task in dir gets: the instruction files as
+// they fit, and the index of those it only names.
+func (m *model) projectInstructions(dir string) (loaded []memory.Loaded, index memory.Index, indexErr, err error) {
+	if m.indexer == nil {
+		m.indexer = memory.NewIndexer()
+	}
+	index, indexErr = config.InstructionIndex(context.Background(), dir, m.indexer)
+	loaded, err = runtime.ProjectInstructions(context.Background(), dir, m.ruleSources(), index)
+	return loaded, index, indexErr, err
+}
+
+func loadedAt(loaded []memory.Loaded, f memory.File) int {
+	return slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+}
+
 // addImports lists what f and the files it imports name, below f.
 func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
-	i := slices.IndexFunc(loaded, func(l memory.Loaded) bool { return l.From == "" && l.File == f })
+	i := loadedAt(loaded, f)
 	if i < 0 {
 		return
 	}
@@ -85,8 +103,8 @@ func (p *memorySheet) addImports(loaded []memory.Loaded, f memory.File) {
 			return
 		}
 		about := "from " + filepath.Base(l.From)
-		if l.Why != "" {
-			about = "not loaded: " + l.Why + " · " + about
+		if problem := l.Problem(); problem != "" {
+			about = problem + " · " + about
 		}
 		p.about[len(p.files)] = about
 		l.File.Scope = "Import"

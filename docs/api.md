@@ -680,7 +680,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `instructions.cut`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
@@ -741,6 +741,10 @@ problem.
 `instructions.imports` comes once at the start of a run whose instruction files
 import files with `@path`: `files`, each with `path`, `named` (as written), `from`
 (the importing file) and either `tokens` (estimated) or `not_loaded`, the reason.
+
+`instructions.cut` comes at the start of a run in which instruction files do not reach
+the model whole: `files`, each with `path`, `bytes` (its size) and either `loaded_bytes`,
+how much of its start was loaded, or `not_loaded`, the reason.
 
 `context.usage` follows each model call: `context_tokens` (the provider's
 count of the context), `autocompact_tokens` (the threshold) and

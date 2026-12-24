@@ -4,8 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -97,7 +99,54 @@ func TestImportWithoutRoomIsReported(t *testing.T) {
 		{File: memory.File{Root: "/p", Name: "b.md", Scope: "Project"}, From: "/p/CLAUDE.md", Text: big},
 	}
 	text := memoryInstructions(files, 800)
-	if len(text) > 800 || !strings.Contains(text, "a.md") || strings.Contains(text, "b.md") || files[1].Why != "" || files[2].Why != memoryNoRoom {
+	if len(text) > 800 || !strings.Contains(text, "a.md") || strings.Contains(text, "b.md") || files[1].Why != "" || files[2].Why != NoRoom {
 		t.Errorf("%d bytes, %q\n%s", len(text), files[2].Why, text)
+	}
+}
+
+// Card #279: a long file reaches the model whole, and the person is told what
+// does not.
+func TestLongInstructionsReachTheModel(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write := func(name string, n int, last string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat("a rule of the house\n", n/20)+last), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []memory.File{{Root: dir, Name: "AGENTS.md", Scope: "Project"}, {Root: dir, Name: "CLAUDE.md", Scope: "Project"}}
+	run := func(compactAt int) (string, map[string]string) {
+		t.Helper()
+		said := map[string]string{}
+		var mu sync.Mutex
+		prompt := promptOf(t, Config{MemoryFiles: files, AutoCompactTokens: compactAt, Events: func(ev core.Event) {
+			if ev.Type != "instructions.cut" {
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			for _, f := range ev.Data["files"].([]map[string]any) {
+				why, _ := f["not_loaded"].(string)
+				loaded, _ := f["loaded_bytes"].(int)
+				said[filepath.Base(f["path"].(string))] = memory.CutText(f["bytes"].(int64), int64(loaded), why)
+			}
+		}})
+		return prompt, said
+	}
+	write("AGENTS.md", 39_000, "LAST OF AGENTS")
+	write("CLAUDE.md", 39_000, "LAST OF CLAUDE")
+	if got, said := run(400_000); !strings.Contains(got, "LAST OF AGENTS") || !strings.Contains(got, "LAST OF CLAUDE") || strings.Contains(got, "truncated") || len(said) != 0 {
+		t.Fatalf("two files of 39 kB: %d bytes of prompt, said %v", len(got), said)
+	}
+	// A person with a small window set it: the more specific file stays.
+	got, said := run(60_000)
+	if !strings.Contains(got, "LAST OF CLAUDE") || strings.Contains(got, "LAST OF AGENTS") || said["AGENTS.md"] != "only the first 21 kB of 39 kB loaded" || len(said) != 1 {
+		t.Fatalf("small window: said %v", said)
+	}
+	write("CLAUDE.md", 300_000, "LAST OF CLAUDE")
+	_, said = run(400_000)
+	if said["CLAUDE.md"] != "only the first 161 kB of 300 kB loaded" || len(said) != 1 {
+		t.Fatalf("a huge file leaves the others whole: said %v", said)
 	}
 }

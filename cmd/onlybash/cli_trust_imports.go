@@ -25,7 +25,7 @@ func askAboutImports(dir string, again bool, in *bufio.Reader, w, stderr io.Writ
 	if err != nil {
 		return
 	}
-	loaded, err := runtime.ProjectInstructions(context.Background(), dir, nil)
+	loaded, err := runtime.ProjectInstructions(context.Background(), dir, nil, memory.Index{})
 	if err != nil {
 		return // reported with the settings
 	}

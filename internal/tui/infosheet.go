@@ -23,7 +23,9 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 var settingsTabs = []string{"Status", "Config", "Usage", "Stats"}
@@ -35,6 +37,7 @@ type infoSheet struct {
 	scroll int
 	log    *changelogView // the Changelog tab
 	export *exportView    // the Export tab
+	cut    []string       // instruction files the model gets in part, or large ones
 }
 
 // openInfo opens the sheet on a tab: one of settingsTabs, or "Goal".
@@ -48,6 +51,14 @@ func (m *model) openInfo(tab string) {
 	for i, t := range settingsTabs {
 		if t == tab {
 			s.tab = i
+		}
+	}
+	if !m.opts.RemoteServer {
+		loaded, _, _, _ := m.projectInstructions(projectDir(m.opts)) // /memory says an error
+		for _, l := range loaded {
+			if text := l.Problem(); text != "" && l.Why != memory.ImportMissing {
+				s.cut = append(s.cut, termtext.Printable(l.File.Path()+": "+text))
+			}
 		}
 	}
 	m.info = s
@@ -308,6 +319,11 @@ func (m *model) statusTab() []string {
 		rows = append(rows, [2]string{"Goal", g.cond})
 	} else if remote != nil {
 		rows = append(rows, [2]string{"Goal", remote.Condition})
+	}
+	if m.info != nil {
+		for _, text := range m.info.cut {
+			rows = append(rows, [2]string{"Instructions", text})
+		}
 	}
 	return m.kvRows(rows)
 }
