@@ -35,7 +35,7 @@ import (
 const projectDirKey = "project_dir"
 
 // projectDir is the absolute working directory sent with tasks.
-func projectDir(o Options) string {
+func projectDir(o *Options) string {
 	if o.Workspace == "" {
 		return ""
 	}
@@ -48,9 +48,9 @@ func projectDir(o Options) string {
 // taskMetadata is the metadata every submitted task carries.
 // TaskMetadata is the per-task settings this client sends with its tasks,
 // for the CLI's goal-max print mode (PRD-026).
-func TaskMetadata(o Options) map[string]string { return taskMetadata(o) }
+func TaskMetadata(o Options) map[string]string { return taskMetadata(&o) }
 
-func taskMetadata(o Options) map[string]string {
+func taskMetadata(o *Options) map[string]string {
 	// Nothing in this client decides queued approvals: what needs
 	// permission is asked here (the TUI) or refused with the reason (print
 	// mode), never parked in a queue.
@@ -159,7 +159,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(m.opts)
+	c, dir := m.opts.Client, projectDir(&m.opts)
 	if c == nil {
 		return nil
 	}
@@ -178,7 +178,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 
 // loadMCP fetches the MCP servers' state; the daemon connects each server.
 func (m *model) loadMCP(show, startup bool) tea.Cmd {
-	c, dir, panel := m.opts.Client, projectDir(m.opts), m.mcpPanel != nil
+	c, dir, panel := m.opts.Client, projectDir(&m.opts), m.mcpPanel != nil
 	if c == nil {
 		return nil
 	}
@@ -332,7 +332,7 @@ func (m *model) mcpCommand(args string) tea.Cmd {
 		return m.openMCPSheet()
 	}
 	if (fields[0] == "approve" || fields[0] == "deny") && len(fields) == 2 {
-		dir := projectDir(m.opts)
+		dir := projectDir(&m.opts)
 		if dir == "" {
 			m.history = append(m.history, m.errorLine("The current folder cannot be read. Start onlybash in the project, then decide."))
 			return nil

@@ -28,7 +28,7 @@ func (e *BackgroundedError) Error() string {
 // reference prints command results.
 func (m *model) sessionReply(command, text string, failed bool) {
 	// The result sits directly under the command, as /goal's does.
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	style := m.styles.dim
 	if failed {
 		style = m.styles.red

@@ -56,7 +56,7 @@ func TestBundledSkillsInMenuNotInPanel(t *testing.T) {
 func TestResumedReviewShowsTheCommand(t *testing.T) {
 	o := plainOpts()
 	st := newModel(o).styles
-	got := renderTranscriptEntries(o, st, []map[string]any{{"role": "user", "content": "<command-name>/code-review</command-name>\n<command-args>HEAD</command-args>\nReview\n<diff>"}}, 80)
+	got := renderTranscriptEntries(&o, st, []map[string]any{{"role": "user", "content": "<command-name>/code-review</command-name>\n<command-args>HEAD</command-args>\nReview\n<diff>"}}, 80)
 	if !strings.Contains(got, "/code-review HEAD") || strings.Contains(got, "diff") {
 		t.Errorf("shown: %q", got)
 	}

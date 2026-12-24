@@ -112,5 +112,5 @@ func (m *model) showSessionNotice(ev *core.Event) {
 		return
 	}
 	m.sessionNotices[key] = true
-	m.addNotice(sessionNoticeRow(m.opts, ev.Data))
+	m.addNotice(sessionNoticeRow(&m.opts, ev.Data))
 }

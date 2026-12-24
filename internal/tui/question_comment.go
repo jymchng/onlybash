@@ -146,7 +146,7 @@ func (s *questionSheet) commentHint(width int) string {
 }
 
 // commentLine shows under a tool's result what the person said about it.
-func commentLine(o Options, comment string) string {
+func commentLine(o *Options, comment string) string {
 	return "     " + stylesFor(o).cyan.Render("You said: "+oneLine(shownText(comment))) + "\n"
 }
 

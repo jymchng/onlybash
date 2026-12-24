@@ -142,7 +142,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
-		withheld.see(opts, ev)
+		withheld.see(&opts, ev)
 		sendInit()
 		sendReplay()
 		switch ev.Type {
@@ -174,7 +174,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
 		case "budget.unpriced", "storage.failed":
-			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)

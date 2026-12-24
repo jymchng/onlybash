@@ -150,7 +150,7 @@ func TestPrintModeNamesWithheldHooks(t *testing.T) {
 		{Type: "hooks.withheld", Data: map[string]any{"count": float64(1), "file": "~/.onlybash/settings.json"}},
 		{Type: "turn.start"}, {Type: "task.completed"},
 	} {
-		w.see(o, &ev)
+		w.see(&o, &ev)
 	}
 	if got := errOut.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "3 hooks were not run") || !strings.Contains(got, "onlybash hooks approve") {
 		t.Fatalf("stderr %q", got)
@@ -165,7 +165,7 @@ func TestSwitchesOffAreShown(t *testing.T) {
 	o := plainOpts()
 	o.Err = &errOut
 	var w withheldNote
-	w.see(o, &ev)
+	w.see(&o, &ev)
 	if got := errOut.String(); got != "onlybash: webTools counts as off: settings /x/settings.json\n" {
 		t.Errorf("stderr %q", got)
 	}
@@ -178,10 +178,10 @@ func TestSwitchesOffAreShown(t *testing.T) {
 
 func TestRequireHooksReachesTheTask(t *testing.T) {
 	o := plainOpts()
-	if _, ok := taskMetadata(o)["require_hooks"]; ok {
+	if _, ok := taskMetadata(&o)["require_hooks"]; ok {
 		t.Fatal("set without the flag")
 	}
-	if o.RequireHooks = true; taskMetadata(o)["require_hooks"] != "true" {
+	if o.RequireHooks = true; taskMetadata(&o)["require_hooks"] != "true" {
 		t.Fatal("not sent")
 	}
 }

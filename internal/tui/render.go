@@ -194,7 +194,7 @@ func newStyles(plain bool) *styles {
 }
 
 // stylesFor is the cached style set for o's plain flag.
-func stylesFor(o Options) *styles { return newStyles(o.Plain) }
+func stylesFor(o *Options) *styles { return newStyles(o.Plain) }
 
 // plainStyles is the no-op style set used for plain output.
 var plainStyles = func() *styles {
@@ -242,7 +242,7 @@ func padLogo(line string) string {
 
 // RenderHeader renders the start-of-session block: logo, product + version,
 // a dim session-facts line, the workspace path and a trailing blank line.
-func RenderHeader(o Options, width int) string {
+func RenderHeader(o *Options, width int) string {
 	st := stylesFor(o)
 	var b strings.Builder
 
@@ -354,7 +354,7 @@ func wrapPrompt(text string, width int) string {
 	return strings.ReplaceAll(wrap(text, width-2), "\n", "\n  ")
 }
 
-func RenderUserTurn(o Options, text string) string {
+func RenderUserTurn(o *Options, text string) string {
 	st := stylesFor(o)
 	if o.Plain {
 		return "❯ " + text + "\n\n"
@@ -409,7 +409,7 @@ func plural(n int, one, many string) string {
 }
 
 // RenderStatus renders the dim "what happened" line above an answer.
-func RenderStatus(o Options, verb string, elapsed time.Duration, toolCalls int) string {
+func RenderStatus(o *Options, verb string, elapsed time.Duration, toolCalls int) string {
 	st := stylesFor(o)
 	line := fmt.Sprintf("%s for %s, %s", verb, shortDuration(elapsed), plural(toolCalls, "tool call", "tool calls"))
 	if o.Plain {
@@ -420,7 +420,7 @@ func RenderStatus(o Options, verb string, elapsed time.Duration, toolCalls int) 
 
 // RenderStatusSummary renders the dim status line with a precomputed summary,
 // e.g. RenderStatusSummary(o, "Thought", 4*time.Second, "read 1 file").
-func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary string) string {
+func RenderStatusSummary(o *Options, verb string, elapsed time.Duration, summary string) string {
 	st := stylesFor(o)
 	line := fmt.Sprintf("%s for %s", verb, shortDuration(elapsed))
 	if summary != "" {
@@ -437,7 +437,7 @@ func RenderStatusSummary(o Options, verb string, elapsed time.Duration, summary 
 }
 
 // RenderAssistant renders the assistant message body with a hanging indent.
-func RenderAssistant(o Options, text string, width int) string {
+func RenderAssistant(o *Options, text string, width int) string {
 	body := wrap(text, width-len(answerIndent))
 	var b strings.Builder
 	lines := strings.Split(body, "\n")
@@ -449,7 +449,7 @@ func RenderAssistant(o Options, text string, width int) string {
 }
 
 // answerMark starts an answer's first line.
-func answerMark(o Options) string {
+func answerMark(o *Options) string {
 	if o.Plain {
 		return "● "
 	}
@@ -523,7 +523,7 @@ func previewOneLine(s string) string {
 // RenderTool renders a tool call as part of the conversation flow, matching
 // the captured reference: an accent bullet, the tool name and an argument
 // preview, e.g. "● Write(main.py)".
-func RenderTool(o Options, name, preview string) string {
+func RenderTool(o *Options, name, preview string) string {
 	st := stylesFor(o)
 	call := toolDisplayName(name)
 	if preview != "" {
@@ -597,7 +597,7 @@ func toolDisplayName(name string) string {
 
 // RenderToolResult renders a tool result line under its call, with the ⎿
 // connector used by the reference. Detail lines (if any) get a deeper indent.
-func RenderToolResult(o Options, line string, detail []string) string {
+func RenderToolResult(o *Options, line string, detail []string) string {
 	st := stylesFor(o)
 	var b strings.Builder
 	if o.Plain {
@@ -616,7 +616,7 @@ func RenderToolResult(o Options, line string, detail []string) string {
 }
 
 // RenderCost renders the dim per-turn summary line.
-func RenderCost(o Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
+func RenderCost(o *Options, verb string, elapsed time.Duration, tokens int64, cost float64, shells ...int) string {
 	st := stylesFor(o)
 	line := fmt.Sprintf("✻ %s for %s · %s tokens", verb, shortDuration(elapsed), humanTokens(tokens))
 	if cost > 0 {
@@ -634,19 +634,19 @@ func RenderCost(o Options, verb string, elapsed time.Duration, tokens int64, cos
 
 // RenderInputFrame renders the two rules and the prompt line. While a turn is
 // running the footer gains the "esc to interrupt" hint, matching the reference.
-func RenderInputFrame(o Options, input string, width int, mode core.AutonomyMode, running bool, agents int) string {
+func RenderInputFrame(o *Options, input string, width int, mode core.AutonomyMode, running bool, agents int) string {
 	return RenderInputFrameLines(o, []string{input}, width, mode, running, agents)
 }
 
 // RenderInputFrameLines renders a multi-line input area: one row per line, with
 // the prompt glyph only on the first, mirroring the reference's growing input.
-func RenderInputFrameLines(o Options, lines []string, width int, mode core.AutonomyMode, running bool, agents int) string {
+func RenderInputFrameLines(o *Options, lines []string, width int, mode core.AutonomyMode, running bool, agents int) string {
 	return renderInputFrame(o, lines, width, footerState{Mode: mode, Running: running, Agents: agents}, "")
 }
 
 // titledRule renders the prompt's upper rule, carrying title right-aligned
 // ("──── Count and list files ─") while an agent is viewed.
-func titledRule(o Options, width int, title string) string {
+func titledRule(o *Options, width int, title string) string {
 	ch := "─"
 	if o.Plain {
 		ch = "-"
@@ -663,7 +663,7 @@ func titledRule(o Options, width int, title string) string {
 }
 
 // renderInputFrame renders the prompt box and footer.
-func renderInputFrame(o Options, lines []string, width int, fs footerState, title string) string {
+func renderInputFrame(o *Options, lines []string, width int, fs footerState, title string) string {
 	st := stylesFor(o)
 	if width <= 0 {
 		width = 80
@@ -755,7 +755,7 @@ func footerAgents(fs footerState) string {
 
 // FooterAgentsSegment returns the column range of the "← N agents" text within
 // the footer's status line, so it can be made clickable.
-func FooterAgentsSegment(o Options, mode core.AutonomyMode, ctxPercent int, cost float64, agents int, running bool) (col, end int) {
+func FooterAgentsSegment(o *Options, mode core.AutonomyMode, ctxPercent int, cost float64, agents int, running bool) (col, end int) {
 	return footerAgentsSpan(footerState{Mode: mode, CtxPercent: ctxPercent, Cost: cost, Agents: agents, Running: running}, 0)
 }
 
@@ -849,14 +849,14 @@ func footerStatusText(fs footerState) string {
 // RenderFooter renders the mode chip and status footer. When running, the
 // interrupt hint appears exactly as in the reference:
 // "... (shift+tab to cycle) · esc to interrupt".
-func RenderFooter(o Options, mode core.AutonomyMode, ctxPercent int, cost float64, agents int, running bool) string {
+func RenderFooter(o *Options, mode core.AutonomyMode, ctxPercent int, cost float64, agents int, running bool) string {
 	return renderFooter(o, footerState{Mode: mode, CtxPercent: ctxPercent, Cost: cost, Agents: agents, Running: running}, 0)
 }
 
 // renderFooter renders the status line, ellipsised to width like the
 // reference does on narrow terminals. The mode is part of that line
 // (⏵⏵ auto mode on / ⏸ adaptive …); there is no separate mode chip.
-func renderFooter(o Options, fs footerState, width int) string {
+func renderFooter(o *Options, fs footerState, width int) string {
 	st := stylesFor(o)
 	if fs.Mode == "" {
 		fs.Mode = core.ModeAutonomous
@@ -946,7 +946,7 @@ func nextPerm(p core.PermissionMode, allowBypass bool) core.PermissionMode {
 }
 
 // RenderEvent turns a streamed core.Event into a printable line.
-func RenderEvent(o Options, ev *core.Event) string {
+func RenderEvent(o *Options, ev *core.Event) string {
 	st := stylesFor(o)
 	switch ev.Type {
 	case "tool.start":
@@ -1235,7 +1235,7 @@ func spaceJoin(a, b string) string {
 // sessionNoticeRow is the transcript row for a spawned session's finished
 // turn: "● Session "demo" finished: completed" with the answer's first line
 // under it.
-func sessionNoticeRow(o Options, data map[string]any) string {
+func sessionNoticeRow(o *Options, data map[string]any) string {
 	st := stylesFor(o)
 	name, _ := data["name"].(string)
 	if name == "" {

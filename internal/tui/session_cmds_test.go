@@ -27,7 +27,7 @@ func TestRenameCommand(t *testing.T) {
 	}
 
 	// Without a name, one is made from the first prompt.
-	m.history = append(m.history, RenderUserTurn(m.opts, "fix the flaky login test in auth package please now"))
+	m.history = append(m.history, RenderUserTurn(&m.opts, "fix the flaky login test in auth package please now"))
 	m.execCommandArgs("/rename", "")
 	if m.opts.SessionTitle != "fix the flaky login test in" {
 		t.Fatalf("generated title %q", m.opts.SessionTitle)

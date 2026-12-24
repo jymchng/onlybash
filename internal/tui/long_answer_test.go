@@ -91,7 +91,7 @@ func TestEarlierPartsMatchWhole(t *testing.T) {
 			}
 			whole := m
 			whole.rc = &renderCache{}
-			whole.history = []string{headerMarker, row, renderTranscriptEntries(m.opts, m.styles, entries[msg.offset:], flowWidth)}
+			whole.history = []string{headerMarker, row, renderTranscriptEntries(&m.opts, m.styles, entries[msg.offset:], flowWidth)}
 			if got, want := strings.Join(m.displayLines(), "\n"), strings.Join(whole.displayLines(), "\n"); got != want {
 				t.Fatalf("seed %d, load %d: drawn in parts it differs from the whole\n--- parts\n%s\n--- whole\n%s", seed, load, stripANSI(got), stripANSI(want))
 			}

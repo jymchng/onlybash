@@ -154,18 +154,18 @@ func TestResumeWithoutEarlier(t *testing.T) {
 func TestAgentTranscriptRenderCached(t *testing.T) {
 	v := &agentView{entries: userEntries(0, 300)}
 	o, st := plainOpts(), newStyles(true)
-	first := v.transcriptBody(o, st, 80)
+	first := v.transcriptBody(&o, st, 80)
 	for i := 0; i < 100; i++ {
-		if v.transcriptBody(o, st, 80) != first {
+		if v.transcriptBody(&o, st, 80) != first {
 			t.Fatal("render changed")
 		}
 	}
 	if v.renders != 1 {
 		t.Fatalf("rendered %d times", v.renders)
 	}
-	v.transcriptBody(o, st, 60)
+	v.transcriptBody(&o, st, 60)
 	v.entries = userEntries(0, 301)
-	v.transcriptBody(o, st, 60)
+	v.transcriptBody(&o, st, 60)
 	if v.renders != 3 {
 		t.Fatalf("rendered %d times, want 3", v.renders)
 	}

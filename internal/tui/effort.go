@@ -25,7 +25,7 @@ type effortInForce struct{ level, from, taken string }
 
 // effortFor is the level for a model, by the first of: the variable, /effort
 // in this session, --effort, the settings.
-func (o Options) effortFor(id string) effortInForce {
+func (o *Options) effortFor(id string) effortInForce {
 	switch v := strings.ToLower(envvar.Get(envvar.EffortLevel)); {
 	case v == "auto" || v == "unset":
 		return effortInForce{from: envvar.EffortLevel}

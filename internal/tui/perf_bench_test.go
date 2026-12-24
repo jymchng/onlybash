@@ -20,10 +20,10 @@ func historyModel(o Options, blocks int) model {
 	w := m.contentWidth()
 	for i := 0; i < blocks; i++ {
 		m.history = append(m.history,
-			RenderUserTurn(o, wrapPrompt(fmt.Sprintf("question %d about the repository layout", i), w)),
-			RenderTool(o, "bash", fmt.Sprintf("grep -rn thing%d ./internal", i)),
-			RenderToolResult(o, strings.Repeat("internal/x.go:12: match\n", 3), nil),
-			RenderAssistant(o, strings.Repeat("The answer explains the code path in detail. ", 6), w),
+			RenderUserTurn(&o, wrapPrompt(fmt.Sprintf("question %d about the repository layout", i), w)),
+			RenderTool(&o, "bash", fmt.Sprintf("grep -rn thing%d ./internal", i)),
+			RenderToolResult(&o, strings.Repeat("internal/x.go:12: match\n", 3), nil),
+			RenderAssistant(&o, strings.Repeat("The answer explains the code path in detail. ", 6), w),
 			m.styles.dim.Render(fmt.Sprintf("✻ Worked for %ds · $0.01", i%60))+"\n\n",
 		)
 	}

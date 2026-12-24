@@ -74,7 +74,7 @@ func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 			continue
 		}
 		execution := opts.turnExecution()
-		md := startMetadata(taskMetadata(opts), opts.SessionStart)
+		md := startMetadata(taskMetadata(&opts), opts.SessionStart)
 		opts.SessionStart = ""
 		// The daemon would delete the session after this message; it goes
 		// after the last one, from here.

@@ -1062,7 +1062,7 @@ func TestHubMarksSpawnedSessions(t *testing.T) {
 
 func TestSessionNoticeRow(t *testing.T) {
 	t.Parallel()
-	got := sessionNoticeRow(Options{Plain: true}, map[string]any{"name": "demo", "outcome": "completed", "summary": "hello.txt written"})
+	got := sessionNoticeRow(&Options{Plain: true}, map[string]any{"name": "demo", "outcome": "completed", "summary": "hello.txt written"})
 	if got != "● Session \"demo\" finished: completed\n  ⎿  hello.txt written\n" {
 		t.Fatalf("row: %q", got)
 	}

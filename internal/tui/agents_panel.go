@@ -592,7 +592,7 @@ func (m *model) sendToAgent(e subagentEntry, text string) tea.Cmd {
 	} else if e.Model != "" {
 		o.Model = e.Model
 	}
-	c, meta := o.Client, taskMetadata(o)
+	c, meta := o.Client, taskMetadata(&o)
 	if c == nil || e.AgentID == "" {
 		return nil
 	}

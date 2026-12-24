@@ -37,7 +37,7 @@ func (m *model) openMemory() {
 		m.history = append(m.history, m.styles.dim.Render("  /memory is available with the per-user daemon.")+"\n\n")
 		return
 	}
-	dir := projectDir(m.opts)
+	dir := projectDir(&m.opts)
 	files, notes, err := config.ProjectMemory(dir)
 	base, _ := filepath.EvalSymlinks(dir)
 	p := &memorySheet{notes: notes, selected: 1, about: map[int]string{}}
@@ -131,7 +131,7 @@ func (m *model) handleMemoryKey(msg tea.KeyMsg) tea.Cmd {
 	case " ", "enter":
 		if p.toggleFocused {
 			enabled := p.notes == nil
-			if err := config.SetProjectAutoMemory(projectDir(m.opts), enabled); err != nil {
+			if err := config.SetProjectAutoMemory(projectDir(&m.opts), enabled); err != nil {
 				p.problem = "Not saved. " + m.errText(err, "")
 				return nil
 			}

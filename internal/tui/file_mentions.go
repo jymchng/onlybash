@@ -129,7 +129,7 @@ func typedPrompt(entry map[string]any) (string, []string) {
 }
 
 // promptFiles draws under a prompt what came of the files it mentions.
-func promptFiles(o Options, files []string, width int) string {
+func promptFiles(o *Options, files []string, width int) string {
 	if len(files) == 0 {
 		return ""
 	}
@@ -142,7 +142,7 @@ func promptFiles(o Options, files []string, width int) string {
 }
 
 func (m *model) addPromptFiles(ev *core.Event) {
-	if s := promptFiles(m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
+	if s := promptFiles(&m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
 		m.history = append(m.history, s)
 	}
 }

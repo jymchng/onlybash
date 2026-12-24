@@ -96,10 +96,10 @@ func TestStylesAreCached(t *testing.T) {
 	for _, plain := range []bool{true, false} {
 		o := plainOpts()
 		o.Plain = plain
-		if stylesFor(o) != stylesFor(o) {
+		if stylesFor(&o) != stylesFor(&o) {
 			t.Fatalf("plain=%v: style set rebuilt per call", plain)
 		}
-		if n := testing.AllocsPerRun(50, func() { _ = stylesFor(o) }); n != 0 {
+		if n := testing.AllocsPerRun(50, func() { _ = stylesFor(&o) }); n != 0 {
 			t.Fatalf("plain=%v: stylesFor allocates %v", plain, n)
 		}
 	}
@@ -124,7 +124,7 @@ func TestRenderHeaderEmptyWorkspace(t *testing.T) {
 	o.Workspace = ""
 	m := newModel(o)
 	t.Chdir(t.TempDir())
-	if got := RenderHeader(m.opts, 120); !strings.Contains(got, start) {
+	if got := RenderHeader(&m.opts, 120); !strings.Contains(got, start) {
 		t.Fatalf("header lacks the start directory %q:\n%s", start, got)
 	}
 }

@@ -89,7 +89,7 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 	case "enable", "disable":
 		return m.pluginSwitch(s, name, f[0] == "enable")
 	case "uninstall":
-		dir := projectDir(m.opts)
+		dir := projectDir(&m.opts)
 		s.busy = "Uninstalling…"
 		return m.pluginAction(s, func(ctx context.Context) (string, error) {
 			id, err := config.ResolvePluginID(name)
@@ -107,7 +107,7 @@ func (m *model) pluginCommand(args string) tea.Cmd {
 
 // pluginAction runs work off the UI loop, then reads the list again.
 func (m *model) pluginAction(s *pluginSheet, work func(context.Context) (string, error)) tea.Cmd {
-	dir := projectDir(m.opts)
+	dir := projectDir(&m.opts)
 	return func() tea.Msg {
 		note, err := work(context.Background())
 		list, markets, lerr := config.PluginList(dir)
@@ -116,7 +116,7 @@ func (m *model) pluginAction(s *pluginSheet, work func(context.Context) (string,
 }
 
 func (m *model) pluginSwitch(s *pluginSheet, name string, on bool) tea.Cmd {
-	dir := projectDir(m.opts)
+	dir := projectDir(&m.opts)
 	s.busy = "Saving…"
 	return m.pluginAction(s, func(ctx context.Context) (string, error) {
 		id, err := config.ResolvePluginID(name)
@@ -135,7 +135,7 @@ func (m *model) pluginSwitch(s *pluginSheet, name string, on bool) tea.Cmd {
 func (m *model) pluginStage(s *pluginSheet, name, scope string, update bool) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.busy, s.cancel = "Fetching "+plugins.Clean(name)+"…", cancel
-	dir := projectDir(m.opts)
+	dir := projectDir(&m.opts)
 	if dir == "" {
 		dir, _ = os.Getwd()
 	}
@@ -224,7 +224,7 @@ func (m *model) handlePluginKey(msg tea.KeyMsg) tea.Cmd {
 			if !s.seenEnd && s.offset < last {
 				return nil // what it runs has not all been on screen
 			}
-			g, scope, dir := s.staged, s.scope, projectDir(m.opts)
+			g, scope, dir := s.staged, s.scope, projectDir(&m.opts)
 			s.staged, s.busy = nil, "Installing…"
 			return m.pluginAction(s, func(ctx context.Context) (string, error) {
 				if scope == "" {
@@ -385,6 +385,6 @@ func (m *model) pluginDirSkills() []skills.Skill {
 	if len(m.opts.PluginDirs) == 0 {
 		return nil
 	}
-	list, _ := config.DirPlugins(context.Background(), m.opts.PluginDirs, projectDir(m.opts))
+	list, _ := config.DirPlugins(context.Background(), m.opts.PluginDirs, projectDir(&m.opts))
 	return config.PluginSkills(list)
 }

@@ -20,7 +20,7 @@ func BenchmarkRenderAssistantStyled(b *testing.B) {
 	text := strings.Repeat("The quick brown fox jumps over the lazy dog. ", 4)
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = RenderAssistant(o, text, 100)
+		_ = RenderAssistant(&o, text, 100)
 	}
 }
 
@@ -28,7 +28,7 @@ func BenchmarkRenderToolStyled(b *testing.B) {
 	o := styledOpts()
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = RenderTool(o, "Bash", "go test ./...")
+		_ = RenderTool(&o, "Bash", "go test ./...")
 	}
 }
 
@@ -38,7 +38,7 @@ func BenchmarkRenderHeaderNoWorkspace(b *testing.B) {
 	o = newModel(o).opts // as the TUI renders it
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = RenderHeader(o, 100)
+		_ = RenderHeader(&o, 100)
 	}
 }
 
@@ -62,7 +62,7 @@ func benchViewIdle(b *testing.B, o Options) {
 	m.styles, m.plain = newStyles(o.Plain), o.Plain
 	m.width, m.height = 100, 40
 	for i := range 50 {
-		m.history = append(m.history, RenderUserTurn(m.opts, "prompt "+strings.Repeat("x", i)), RenderAssistant(m.opts, "answer line", 96)+"\n")
+		m.history = append(m.history, RenderUserTurn(&m.opts, "prompt "+strings.Repeat("x", i)), RenderAssistant(&m.opts, "answer line", 96)+"\n")
 	}
 	b.ReportAllocs()
 	for b.Loop() {

@@ -41,7 +41,7 @@ func (m *model) sideQuestion(command, question string) tea.Cmd {
 		return nil
 	}
 	execution := m.opts.turnExecution()
-	md := taskMetadata(m.opts)
+	md := taskMetadata(&m.opts)
 	if md == nil {
 		md = map[string]string{}
 	}
