@@ -427,3 +427,17 @@ func TestServerQuestions(t *testing.T) {
 		}
 	}
 }
+
+// The server's call ended while the person was reading: the question goes.
+func TestServerQuestionWithdrawn(t *testing.T) {
+	t.Parallel()
+	m := newModel(plainOpts())
+	m.width, m.height, m.running = 80, 40, true
+	ask := q("Branch", "Branch", false, "main")
+	ask["kind"], ask["from"] = "mcp_server", "git"
+	mm, _ := m.handleEvent(questionEvent(ask))
+	mm, _ = mm.handleEvent(&core.Event{Type: "question.answered", TaskID: "tsk_1", Data: map[string]any{"approval_id": "apr_1", "withdrawn": true}})
+	if h := strings.Join(mm.history, ""); mm.question != nil || !mm.running || !strings.Contains(h, "git no longer waits for an answer") {
+		t.Errorf("open %v, running %v:\n%s", mm.question != nil, mm.running, h)
+	}
+}

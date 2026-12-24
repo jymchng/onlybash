@@ -1453,6 +1453,11 @@ func (e *Executor) questionAsker(task *core.Task, session *core.Session) runtime
 			data["declined"] = true
 		case errors.Is(err, runtime.ErrNoAnswer):
 			data["expired"] = true // closes the dialog where it is open
+		case ctx.Err() != nil && questions[0].Kind == core.QuestionServer:
+			// The server's call ended, and the question with it.
+			ctx = context.WithoutCancel(ctx)
+			_ = e.srv.Store.DecideApproval(ctx, apr.ID, core.ApprovalExpired, "withdrawn", core.Now())
+			data["withdrawn"] = true
 		default:
 			return nil, err
 		}

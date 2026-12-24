@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -51,6 +52,34 @@ type askerKey struct{}
 // WithAsker lets the server of a call made with ctx ask questions.
 func WithAsker(ctx context.Context, ask Asker) context.Context {
 	return context.WithValue(ctx, askerKey{}, ask)
+}
+
+// callWithin is call with a limit whose clock stands still while a question is
+// open.
+func (b *BoundTool) callWithin(ctx context.Context, args json.RawMessage, limit time.Duration) (*CallResult, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	left, started := limit, time.Now()
+	clock := time.AfterFunc(limit, func() { cancel(context.DeadlineExceeded) })
+	defer clock.Stop()
+	if ask, _ := ctx.Value(askerKey{}).(Asker); ask != nil {
+		// One question is open at a time, so only one goroutine is in here.
+		ctx = WithAsker(ctx, func(ctx context.Context, f *Form) (map[string]any, bool) {
+			if clock.Stop() {
+				left -= time.Since(started)
+				defer func() {
+					started = time.Now()
+					clock.Reset(left)
+				}()
+			}
+			return ask(ctx, f)
+		})
+	}
+	res, err := b.call(ctx, args)
+	if err != nil && context.Cause(ctx) == context.DeadlineExceeded {
+		err = errs.Errorf("no answer within %s (MCP_TOOL_TIMEOUT): %w", limit, context.DeadlineExceeded)
+	}
+	return res, err
 }
 
 // Value is what the person wrote for the field, as the server wants it.

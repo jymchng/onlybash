@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -153,5 +154,34 @@ func TestQuestionOfAnUnknownCall(t *testing.T) {
 	c.busy.Store(true)
 	if reply := c.answer(call, m); reply.Error == nil {
 		t.Error("two questions at once")
+	}
+}
+
+// The time a person takes for an answer does not count for MCP_TOOL_TIMEOUT;
+// the server's own does, before and after.
+func TestTimeoutWaitsForThePerson(t *testing.T) {
+	t.Setenv("MCP_TOOL_TIMEOUT", "300")
+	answered := false
+	tool := BoundTool{call: func(ctx context.Context, _ json.RawMessage) (*CallResult, error) {
+		ask, _ := ctx.Value(askerKey{}).(Asker)
+		if _, ok := ask(ctx, &Form{}); !ok || ctx.Err() != nil {
+			t.Error("the call ended while the person was reading")
+		}
+		answered = true
+		<-ctx.Done() // the server hangs
+		return nil, ctx.Err()
+	}}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_, err := tool.Call(WithAsker(ctx, func(ctx context.Context, _ *Form) (map[string]any, bool) {
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-time.After(900 * time.Millisecond):
+			return nil, true
+		}
+	}), nil)
+	if !answered || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "MCP_TOOL_TIMEOUT") || ctx.Err() != nil {
+		t.Errorf("answered %v, then %v", answered, err)
 	}
 }

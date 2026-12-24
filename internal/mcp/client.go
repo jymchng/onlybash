@@ -574,6 +574,8 @@ func (t *httpTransport) roundTrip(ctx context.Context, id int64, method string, 
 	case "text/event-stream":
 		m, err = readSSEResponse(resp.Body, key, func(m *message) bool {
 			return t.inbound(ctx, m, func(reply *message) {
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+				defer cancel() // a cancelled question is answered too
 				if resp, err := t.post(ctx, *reply); err == nil {
 					resp.Body.Close()
 				}
