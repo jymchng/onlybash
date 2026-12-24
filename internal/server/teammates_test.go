@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
+	"github.com/jymchng/onlybash/internal/teamtask"
 )
 
 type teamHarness struct {
@@ -160,6 +161,13 @@ func TestTeamEndsWithItsLead(t *testing.T) {
 	h.began()
 	session := h.mate("ann").SessionID
 	h.srv.shells.Notify(session, "more work")
+	list := h.srv.teamTasks.Of(h.sp.session.ID)
+	if _, err := list.Create("Test the parser", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := list.Update("1", "ann", teamtask.Change{Status: teamtask.InProgress}); err != nil {
+		t.Fatal(err)
+	}
 	h.srv.executor.endTeam(context.Background(), h.sp.session.ID)
 	select {
 	case err := <-ended:
@@ -175,6 +183,9 @@ func TestTeamEndsWithItsLead(t *testing.T) {
 	})
 	if h.mate("ann").Name != "" || h.srv.teams.of(session) != nil {
 		t.Error("ann is still in the team")
+	}
+	if tasks, err := h.srv.TeamTasks(h.sp.session.ID); err != nil || tasks[0].Owner != "" || tasks[0].Status != teamtask.Pending {
+		t.Errorf("ann still has her task: %+v %v", tasks, err)
 	}
 }
 

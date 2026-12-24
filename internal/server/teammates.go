@@ -347,11 +347,7 @@ func (e *Executor) teammateOver(session, id string, tell bool) {
 		err = errs.Errorf("%s", cmp.Or(t.Error, string(t.State)))
 	}
 	if err != nil {
-		if gave, rerr := e.srv.teamTasks.Of(m.lead).Release(m.name); rerr != nil {
-			slog.Warn("give back a teammate's tasks", "name", m.name, "err", rerr)
-		} else if gave {
-			e.teamChanged(m.lead)
-		}
+		e.release(m)
 	}
 	if tell {
 		answer := ""
@@ -363,12 +359,22 @@ func (e *Executor) teammateOver(session, id string, tell bool) {
 	e.wakeTeammate(m)
 }
 
+// release frees what a teammate has not finished of the shared list.
+func (e *Executor) release(m *teammate) {
+	if gave, err := e.srv.teamTasks.Of(m.lead).Release(m.name); err != nil {
+		slog.Warn("give back a teammate's tasks", "name", m.name, "err", err)
+	} else if gave {
+		e.teamChanged(m.lead)
+	}
+}
+
 // endTeam stops the teammates of a lead whose session ended, with what they
 // started, and dissolves the team. Its task list stays.
 func (e *Executor) endTeam(ctx context.Context, lead string) {
 	ctx = context.WithoutCancel(ctx)
 	defer e.srv.teamTasks.Drop(lead)
 	for _, m := range e.srv.teams.leave(lead) {
+		e.release(m)
 		for id := range m.turns {
 			e.Cancel(id)
 			if id != m.first { // whose end the task tool hears of
