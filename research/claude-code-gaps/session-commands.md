@@ -22,5 +22,4 @@ allowed, compared with the resolved target. The whole path must match: `*` is on
 segment, `**` crosses them, a `/**` at the end is also the folder itself, and
 `**/x` is looked for below the current folder.
 
-OnlyBash keeps the `/sandbox` choice in the user's folder instead: a command in the
-project could write the project's file.
+OnlyBash keeps the `/sandbox` choice in the user's own folder, outside the project.
