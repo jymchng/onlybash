@@ -72,18 +72,18 @@ func readSettled(path string, tries int, check func(data []byte) error) error {
 // projectDir (see taskPermissions). An error says which files cannot be
 // read; the settings that come with it lack their rules, so nothing may run
 // under them.
-func ReadTaskPermissions(projectDir string, sources []string) (*PermissionSettings, error) {
-	return readTaskPermissions(projectDir, sources, settleTries)
+func ReadTaskPermissions(projectDir string, sources []string, flag ...*Settings) (*PermissionSettings, error) {
+	return readTaskPermissions(projectDir, sources, settleTries, flag)
 }
 
 // CheckTaskPermissions is ReadTaskPermissions' error after a single look: a
 // file that is just being saved can be reported too.
-func CheckTaskPermissions(projectDir string, sources []string) error {
-	_, err := readTaskPermissions(projectDir, sources, 1)
+func CheckTaskPermissions(projectDir string, sources []string, flag ...*Settings) error {
+	_, err := readTaskPermissions(projectDir, sources, 1, flag)
 	return err
 }
 
-func readTaskPermissions(projectDir string, sources []string, tries int) (*PermissionSettings, error) {
+func readTaskPermissions(projectDir string, sources []string, tries int, flag []*Settings) (*PermissionSettings, error) {
 	var errs []error
 	p := taskPermissions(projectDir, sources, func(path string) *PermissionSettings {
 		s, err := settledLayer(path, tries)
@@ -92,7 +92,7 @@ func readTaskPermissions(projectDir string, sources []string, tries int) (*Permi
 			return nil
 		}
 		return s.Permissions
-	})
+	}, flagLayer(flag))
 	return p, errors.Join(errs...)
 }
 

@@ -113,6 +113,61 @@ func Check(list, rule string) string {
 	return ""
 }
 
+// noTool are the tools of Claude Code whose work commands do here: a rule for
+// the bare name takes nothing away. Read and Edit rules with a path do count,
+// for the files that commands name.
+var noTool = map[string]string{
+	"edit": "Edit(**)", "write": "Edit(**)", "read": "Read(**)", "notebookedit": "", "multiedit": "Edit(**)", "grep": "", "glob": "", "ls": "",
+}
+
+// noParam are the parameters a rule cannot name, by tool, with the form that
+// works.
+var noParam = map[string]string{
+	"Bash command": "Bash(rm *)", "BashUnsandboxed command": "BashUnsandboxed(rm *)", "Read file_path": "Read(./path)", "Edit file_path": "Edit(./path)",
+	"Write file_path": "Edit(./path)", "WebFetch url": "WebFetch(domain:host)", "Task model": "", "Task run_in_background": "",
+}
+
+// Explain is Check, and says also what a rule that is right in Claude Code
+// does not do here.
+func Explain(list, rule string) string {
+	if why := Check(list, rule); why != "" || list != "deny" && list != "ask" {
+		return why
+	}
+	effect := "it refuses nothing"
+	if list == "ask" {
+		effect = "it never asks"
+	}
+	name, spec, _ := strings.Cut(strings.TrimSpace(rule), "(")
+	spec = strings.TrimSpace(strings.TrimSuffix(spec, ")"))
+	lower := strings.ToLower(strings.TrimSpace(name))
+	bare := spec == "" || spec == "*"
+	if instead, ok := noTool[lower]; ok && bare {
+		s := "names a tool that OnlyBash does not have: commands do its work, so " + effect + " there."
+		if instead != "" {
+			s += " For the files that commands name, use " + instead + "."
+		}
+		return s
+	}
+	tool := ruleNames[lower]
+	if tool == "" {
+		return ""
+	}
+	key, _, param := strings.Cut(spec, ":")
+	key = strings.ToLower(strings.TrimSpace(key))
+	if instead, ok := noParam[tool+" "+key]; ok && param {
+		s := "names a parameter that rules do not match, so " + effect + "."
+		if instead != "" {
+			s += " Use a rule like " + instead + "."
+		}
+		return s
+	}
+	byName := tool == "Task" || tool == "Skill"
+	if !byName && !slices.Contains(checked, tool) && (list == "ask" && bare || !bare && !param) {
+		return "is for a tool whose calls OnlyBash does not compare with such rules, so " + effect + "."
+	}
+	return ""
+}
+
 // likelyName is the name that name was probably meant to be, or "". claude
 // says that it is right in Claude Code.
 func likelyName(name string) (likely string, claude bool) {

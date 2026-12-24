@@ -61,7 +61,7 @@ var ruleTable = []ruleCase{
 	{"deny", "Bash(*)", "bash", "ls", true, true},
 	{"deny", "Agent", offered, "task", true, true},
 	{"deny", "BashOutput", offered, "shell_output", true, true},
-	{"deny", "Bash(run_in_background:true)", "bash", "ls", true, false}, // parameters are not matched
+	{"deny", "Bash(run_in_background:true)", "bash", "ls", true, false}, // about the whole call: TestRulesAboutACall
 
 	// Bash.
 	{"deny", "Bash(rm *)", "bash", "rm -rf x", true, true},

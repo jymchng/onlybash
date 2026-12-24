@@ -66,7 +66,7 @@ func (s *Server) StartSnapshotMaintenance(ctx context.Context, interval time.Dur
 // nothing to end.
 func (e *Executor) beginSnapshot(ctx context.Context, task *core.Task, session *core.Session, depth int) *snapshot.Turn {
 	dir := projectWorkdir(task)
-	if dir == "" || !config.FileSnapshotsEnabled(dir) {
+	if dir == "" || !config.FileSnapshotsEnabled(dir, taskFlag(task)) {
 		return nil
 	}
 	// A session that is forgotten at its end has nothing to rewind.
@@ -157,13 +157,14 @@ func (r *rewinder) filesOff(ctx context.Context, session *core.Session, turns *s
 		return "the session runs on another machine"
 	}
 	dir := turns.Project()
+	flag := taskFlag(newestTopLevelTask(ctx, r.srv.Store, session.ID))
 	if dir == "" {
 		tasks, err := r.srv.Store.ListTasks(ctx, store.TaskFilter{SessionID: session.ID, Descending: true, Limit: 1})
 		if err == nil && len(tasks) > 0 {
 			dir = projectWorkdir(tasks[0])
 		}
 	}
-	if !config.FileSnapshotsEnabled(dir) {
+	if !config.FileSnapshotsEnabled(dir, flag) {
 		return snapshotsOff
 	}
 	return r.srv.snapshots.Unsupported(dir)

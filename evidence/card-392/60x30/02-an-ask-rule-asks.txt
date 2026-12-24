@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-392/tm/pr…
+
+⚠ Deny rule Bash(command:rm *) in --settings names a
+  parameter that rules do not match, so it refuses nothing.
+  Use a rule like Bash(rm *).
+
+❯ run: touch made
+
+● Bash(touch made)
+     (ctrl+b to run in background)
+
+
+
+
+────────────────────────────────────────────────────────────
+  Bash command
+
+  touch made
+
+  Do you want to proceed?
+
+  ❯ 1. Yes
+    2. Yes, and don't ask again for `touch` commands this
+       session
+    3. No, and tell OnlyBash what to do differently (esc)
+
+  enter to submit · tab to add a comment · esc to cancel
+

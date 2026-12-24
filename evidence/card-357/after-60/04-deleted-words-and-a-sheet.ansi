@@ -1,0 +1,40 @@
+Sandbox: off
+Network: not restricted (local executor)
+Transport: memory (default)
+Daemon idle minutes: 30 (default)
+Log level: info (default)
+MCP servers (user): 0
+Skill overrides: 0
+Change with: onlybash config set <key> <value>
+enter to change Editor mode, ←/→ to switch, esc to close
+Settings, Status, Config  [Usage]  Stats
+Context window
+0% used
+/compact frees it, /autocompact sets when it happens by itse
+lf
+Session
+Estimated cost: unknown (no price for this model: set modelP
+ricing)
+Total duration (API): 5s
+Total duration (wall):  19s
+Turns: 2
+Usage: 360 tokens
+Prompt cache: not reported by this provider
+All conversations
+Adding up…
+d today, w 7 days, m 30 days, r reload, ←/→ to switch, esc t
+o close
+All conversations, the last 7 days
+Total, unknown  360 tokens
+By day
+2026-12-24  unknown  360 tokens
+By project
+~/proj, unknown  360 tokens
+By model
+standin-1, unknown  360 tokens
+Estimated from token counts and the prices in effect at the
+time.
+Deleted conversations count.
+Runs with --no-session-persistence do not.
+Unknown: the model had no price; set modelPricing.
+Arrow keys move, Enter chooses, Escape closes:

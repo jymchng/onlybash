@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-392/tm/pr…
+
+[38;5;214m⚠ Deny rule Bash(command:rm *) in --settings names a[39m
+[38;5;214m  parameter that rules do not match, so it refuses nothing.[39m
+[38;5;214m  Use a rule like Bash(rm *).[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch made [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch made)[39m
+     [38;5;241m(ctrl+b to run in background)[39m
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [1mBash command[0m
+
+  touch made
+
+  Do you want to proceed?
+
+  [38;5;37m❯[39m [38;5;241m1. [38;5;37mYes[39m
+    [38;5;241m2. [39mYes, and don't ask again for `touch` commands this
+       session
+    [38;5;241m3. [39mNo, and tell OnlyBash what to do differently (esc)
+
+  [38;5;241menter to submit · tab to add a comment · esc to cancel[39m
+

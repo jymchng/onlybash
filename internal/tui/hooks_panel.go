@@ -195,7 +195,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 func (m *model) renderHooksSheet(width int) string {
 	p, st := m.hooksPanel, m.styles
 	var b strings.Builder
-	line := func(s string) { b.WriteString("  " + s + "\n") }
+	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != nil {
 		line(st.bold.Render("Hooks in " + p.page.Label()))

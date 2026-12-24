@@ -204,7 +204,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, err
 		}
-		return tea.ExecProcess(exec.Command(executable, append(editor[1:], path)...), func(err error) tea.Msg {
+		return tea.ExecProcess(onTerminal(exec.Command(executable, append(editor[1:], path)...)), func(err error) tea.Msg {
 			return memoryEditorMsg{err: err, path: file.Path()}
 		}), nil
 	}
@@ -227,7 +227,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 		return nil, err
 	}
 	path = temp.Name()
-	return tea.ExecProcess(exec.Command(executable, append(editor[1:], path)...), func(err error) tea.Msg {
+	return tea.ExecProcess(onTerminal(exec.Command(executable, append(editor[1:], path)...)), func(err error) tea.Msg {
 		if err == nil {
 			draft := memory.File{Root: filepath.Dir(path), Name: filepath.Base(path)}
 			text, truncated, readErr := draft.Read()

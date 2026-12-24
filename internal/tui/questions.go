@@ -550,7 +550,11 @@ func (m *model) renderQuestionSheet(width int) string {
 		b.WriteString(cursor(cur == otherRow) + st.dim.Render(fmt.Sprintf("%d. ", otherRow+1)) + box(otherRow) + otherText + "\n")
 	}
 	if q.MultiSelect {
-		b.WriteString(cursor(cur == otherRow+1) + "   " + selected(cur == otherRow+1, "Next") + "\n")
+		number := "   "
+		if m.opts.ScreenReader != "" {
+			number = fmt.Sprintf("%d. ", otherRow+2) // chosen by it (screen_reader.go)
+		}
+		b.WriteString(cursor(cur == otherRow+1) + number + selected(cur == otherRow+1, "Next") + "\n")
 	}
 	if s.counting() {
 		b.WriteString("\n")
@@ -597,6 +601,9 @@ func (m *model) questionHint(keys string) string {
 }
 
 func tabLabel(st *styles, label string, active bool) string {
+	if active && st.plain {
+		return "[" + label + "]" // no colour to tell it by
+	}
 	if active {
 		return st.bold.lipgloss().Reverse(true).Render(" " + label + " ")
 	}

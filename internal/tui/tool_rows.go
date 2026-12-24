@@ -131,6 +131,9 @@ func RenderToolBlock(o *Options, summary string, detail, errs []string, more int
 	if o.Plain {
 		head = summary
 	}
+	if failed && o.ScreenReader != "" {
+		head = "tool error: " + head
+	}
 	b.WriteString("  " + st.dim.Render("⎿ ") + " " + head + "\n")
 	for _, d := range detail {
 		b.WriteString("     " + st.dim.Render(d) + "\n")

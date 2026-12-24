@@ -98,13 +98,14 @@ func TestCLIDeadRules(t *testing.T) {
 	for _, want := range []string{
 		"⚠ Deny rule Bahs(rm *) in " + settings + " matches no tool, so it refuses nothing. Did you mean Bash(rm *)?\n",
 		"⚠ Ask rule Web-Search in " + settings + " matches no tool, so it never asks. Did you mean WebSearch?\n",
+		"⚠ Deny rule Grep in " + settings + " names a tool that OnlyBash does not have: commands do its work, so it refuses nothing there.\n",
 		"⚠ In the agent file " + filepath.Join(wd, ".claude", "agents", "a.md") + ", disallowedTools Wirte matches no tool, so it refuses nothing. Did you mean Write?\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in\n%s", want, out)
 		}
 	}
-	if code != exitOK || strings.Count(out, "⚠") != 3 {
+	if code != exitOK || strings.Count(out, "⚠") != 4 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 
@@ -112,7 +113,7 @@ func TestCLIDeadRules(t *testing.T) {
 	_, url, _ := goalFlowServer(t, model.NewScript())
 	code, out, e := run("--bg", "--name", "n", "--model", "m", "--server", url, "--disallowedTools", "Bahs Bash")
 	if code != exitOK || strings.Contains(out, "⚠") || strings.Count(e, "⚠") != 1 ||
-		!strings.Contains(e, "⚠ Deny rule Bahs in --disallowedTools or --settings matches no tool, so it refuses nothing. Did you mean Bash?\n") {
+		!strings.Contains(e, "⚠ Deny rule Bahs in --disallowedTools matches no tool, so it refuses nothing. Did you mean Bash?\n") {
 		t.Errorf("start: %d %q %q", code, out, e)
 	}
 }

@@ -1,0 +1,30 @@
+[38;5;214m⚠ Deny rule Bash(command:rm *) in --settings names a parameter that rules do not match, so it[39m
+[38;5;214m  refuses nothing. Use a rule like Bash(rm *).[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: touch made [49m
+
+[38;5;205m● [39mBash[38;5;241m(touch made)[39m
+  [38;5;241m⎿ [39m [38;5;203mInterrupted · What should OnlyBash do instead?[39m
+[38;5;241mThought for 1s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mStopped: you declined a permission prompt. What should OnlyBash do instead?
+
+[38;5;241m✻ Brewed for 1s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: curl example.com [49m
+
+[38;5;205m● [39mBash[38;5;241m(curl example.com)[39m
+  [38;5;241m⎿ [39m [38;5;203mError: Permission to use bash has been denied by the rule "Bash(curl *)" in --settings. Do not[39m
+     [38;5;203mtry to get the same effect anoth…[39m
+[38;5;241mThought for 0s, ran 1 shell command · [38;5;203m1 failed[39m
+
+[38;5;205m● [39mThe command said: {"error":"Permission to use bash has been denied by the rule \"Bash(curl *)\" in
+  --settings. Do not try to get the same effect another way; tell the user what you
+  needed.","ok":false}
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+
