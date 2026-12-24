@@ -55,7 +55,6 @@ type overlayState struct {
 
 // hubSession is one conversation in the hub.
 type hubSession struct {
-	_          [0]func()
 	SessionID  string
 	Directory  string
 	AgentID    string

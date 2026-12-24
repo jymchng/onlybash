@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
@@ -1059,7 +1060,7 @@ func (st *state) refs(what string) map[string]string {
 
 // keep points refs at a snapshot's objects so gc leaves them alone.
 func (s *store) keep(ctx context.Context, session, id, what string, st *state) error {
-	var set strings.Builder
+	var set calls.Builder
 	for name, oid := range st.refs(what) {
 		ref, err := refName(session, id, name)
 		if err != nil {
@@ -1083,7 +1084,7 @@ func (s *store) drop(ctx context.Context, sub string) (left int, err error) {
 	if err != nil {
 		return 0, err
 	}
-	var del strings.Builder
+	var del calls.Builder
 	for _, ref := range strings.Fields(out) {
 		if strings.HasPrefix(ref, refRoot+sub+"/") {
 			del.WriteString("delete " + ref + "\n")
