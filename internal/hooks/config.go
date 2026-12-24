@@ -31,26 +31,38 @@ const (
 	SessionEnd         = "SessionEnd"
 	PreCompact         = "PreCompact"
 	Notification       = "Notification"
+
+	SubagentStart       = "SubagentStart"
+	PostCompact         = "PostCompact"
+	PermissionDenied    = "PermissionDenied"
+	InstructionsLoaded  = "InstructionsLoaded"
+	UserPromptExpansion = "UserPromptExpansion"
+	// CwdChanged is known and never happens: see parseHandler.
+	CwdChanged = "CwdChanged"
 )
 
 var supportedEvents = map[string]bool{
 	UserPromptSubmit: true, PreToolUse: true, PermissionRequest: true, PostToolUse: true,
 	PostToolUseFailure: true, Stop: true, SubagentStop: true,
 	SessionStart: true, SessionEnd: true, PreCompact: true, Notification: true, StopFailure: true,
+	SubagentStart: true, PostCompact: true, PermissionDenied: true, InstructionsLoaded: true, UserPromptExpansion: true,
 }
 
 // version tells the hooks an older OnlyBash did not run from those it did: an
 // approval from then does not cover them. plugins.HookVersion is the newest.
 func (h Handler) version() int {
+	v := eventVersion(h.Event)
 	if h.Type == typeHTTP || h.Async {
-		return 4
+		v = max(v, 4)
 	}
-	return eventVersion(h.Event)
+	return v
 }
 
 // newKind names what version is about.
 func (h Handler) newKind() string {
 	switch {
+	case eventVersion(h.Event) > 4:
+		return h.Event
 	case h.Type == typeHTTP:
 		return "http"
 	case h.Async:
@@ -63,6 +75,8 @@ func (h Handler) newKind() string {
 // (contentHash): an older approval does not cover them.
 func eventVersion(event string) int {
 	switch {
+	case event == SubagentStart || event == PostCompact || event == PermissionDenied || event == InstructionsLoaded || event == UserPromptExpansion:
+		return 5
 	case event == StopFailure:
 		return 3
 	case sessionEvent(event):
@@ -72,18 +86,24 @@ func eventVersion(event string) int {
 }
 
 // sessionEvent reports whether the event is about the session itself, or how
-// a turn failed. Its matcher is tested against Request.Kind.
+// a turn failed. Its matcher is tested against Request.Kind, and only
+// PreCompact can stop anything.
 func sessionEvent(event string) bool {
 	switch event {
-	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure:
+	case SessionStart, SessionEnd, PreCompact, Notification, StopFailure, SubagentStart, PostCompact, InstructionsLoaded:
 		return true
 	}
 	return false
 }
 
+// kindEvent reports whether the matcher is tested against Request.Kind.
+func kindEvent(event string) bool {
+	return sessionEvent(event) || event == SubagentStop || event == UserPromptExpansion
+}
+
 func toolEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure:
+	case PreToolUse, PermissionRequest, PostToolUse, PostToolUseFailure, PermissionDenied:
 		return true
 	}
 	return false
@@ -92,7 +112,7 @@ func toolEvent(event string) bool {
 // blockingEvent reports whether onFailure applies to the event.
 func blockingEvent(event string) bool {
 	switch event {
-	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact:
+	case PreToolUse, PermissionRequest, UserPromptSubmit, PreCompact, UserPromptExpansion:
 		return true
 	}
 	return false
@@ -288,6 +308,8 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	h.hasArgs = h.Args != nil
 
 	switch {
+	case event == CwdChanged:
+		set(StateUnsupported, "it never happens: OnlyBash starts every command in the project's folder")
 	case !supportedEvents[event]:
 		set(StateUnsupported, "OnlyBash has no %s event", event)
 	case h.Type != "" && h.Type != "command" && h.Type != typeHTTP:
@@ -331,7 +353,7 @@ func parseHandler(event, matcher string, matcherErr error, raw json.RawMessage) 
 	if matcherErr != nil {
 		set(StateInvalid, "%v", matcherErr)
 	}
-	if toolEvent(event) || sessionEvent(event) {
+	if toolEvent(event) || kindEvent(event) {
 		m, err := compileMatcher(event, matcher)
 		if err != nil {
 			set(StateInvalid, "matcher %q: %v", matcher, err)

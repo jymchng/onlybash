@@ -114,7 +114,7 @@ func (e *Executor) sessionHooks(ctx context.Context, session *core.Session, task
 	}
 	return run, func(event string) hooks.Request {
 		return hooks.Request{Event: event, SessionID: session.ID, SessionTitle: session.Title, TaskID: t.ID, Model: session.Model,
-			TranscriptPath: filepath.Join(ws, "memory", "transcript.json"), PermissionMode: string(permissionModeWith(e, &t, session, perms))}
+			TranscriptPath: filepath.Join(ws, "memory", "transcript.json"), Scratchpad: filepath.Join(ws, "workspace"), PermissionMode: string(permissionModeWith(e, &t, session, perms))}
 	}, nil
 }
 

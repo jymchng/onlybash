@@ -420,6 +420,22 @@ func (p *providerSet) defaultModelIn(ctx context.Context, provider string, st *c
 	return "", errors.New(problem)
 }
 
+// contextWindow is a model's context window in tokens, as the provider's list
+// has it; 0 when it does not say or was not asked yet.
+func (p *providerSet) contextWindow(provider, modelID string) int {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, m := range p.lists[provider].infos {
+		if m.ID == modelID {
+			return m.ContextLength
+		}
+	}
+	return 0
+}
+
 // pricingFor prices an agent's model (see providerSet.pricing).
 func (s *Server) pricingFor(ctx context.Context, provider, modelID string) model.Pricing {
 	if s.providers == nil {

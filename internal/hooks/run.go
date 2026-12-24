@@ -36,6 +36,12 @@ type Request struct {
 	PermissionMode string // OnlyBash's name
 	Model          string
 	AgentID        string // set in a subagent
+	AgentType      string // the name of the subagent, or of --agent
+	Effort         string // "" when none is set
+	ContextWindow  int    // of the model in tokens, 0 when not known
+	Scratchpad     string // the session's folder for temporary files
+	// More are the event's other input fields, by name.
+	More map[string]any
 
 	// Tool events. Input holds the arguments with OnlyBash's field names.
 	Tool       string
@@ -48,11 +54,14 @@ type Request struct {
 	Prompt      string // UserPromptSubmit
 	StopActive  bool   // Stop, SubagentStop
 	LastMessage string // these and StopFailure, which has the error's text
+	Reason      string // PermissionDenied
+	Summary     string // PostCompact
 
 	// Kind is what a session event's matcher is tested against: the source
 	// of SessionStart, the reason of SessionEnd, the trigger of PreCompact,
 	// the type of Notification, the type of a StopFailure's error (Error has
-	// its details).
+	// its details), the subagent's type, why instructions were loaded, the
+	// command of UserPromptExpansion.
 	Kind string
 	// SessionTitle, SinceResponse (seconds) and ContextTokens tell a
 	// SessionStart hook about the conversation; the last two on resume only.
@@ -80,6 +89,10 @@ type Outcome struct {
 	Reason   string
 	// Input replaces the call's arguments (OnlyBash's names); nil keeps them.
 	Input json.RawMessage
+	// Output replaces what the model reads of a PostToolUse call; nil keeps it.
+	Output json.RawMessage
+	// Retry tells the model that it may try a call again that auto mode denied.
+	Retry bool
 	// Context is text for the model.
 	Context []string
 	// Title is the name a SessionStart hook gives the session.
@@ -137,7 +150,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				h.If != "" && h.State == "" && r.match != nil && !r.match(h.If, tool, input)) {
 				continue
 			}
-			if sessionEvent(event) && h.match != nil && !h.match(tool) {
+			if kindEvent(event) && h.match != nil && !h.match(tool) {
 				continue
 			}
 			// Identical hooks run once.
@@ -184,6 +197,8 @@ type result struct {
 	decision Decision
 	reason   string
 	input    json.RawMessage
+	output   json.RawMessage
+	retry    bool
 	context  string
 	title    string
 }
@@ -192,7 +207,7 @@ type result struct {
 // block wins over ask, ask over allow. It returns when all have finished.
 func (r *Runner) Run(ctx context.Context, req Request, emit Emit) Outcome {
 	about := req.Tool
-	if sessionEvent(req.Event) {
+	if kindEvent(req.Event) {
 		about = req.Kind
 	}
 	jobs := r.jobs(req.Event, about, req.Input)
@@ -223,6 +238,10 @@ func combine(results []result) Outcome {
 		if res.input != nil {
 			rewriter = i // the last in file order wins
 		}
+		if res.output != nil {
+			out.Output = res.output
+		}
+		out.Retry = out.Retry || res.retry
 		if res.context != "" {
 			out.Context = append(out.Context, res.context)
 		}
@@ -264,8 +283,17 @@ func (r *Runner) document(req Request) json.RawMessage {
 		"session_id": req.SessionID, "prompt_id": req.TaskID, "transcript_path": req.TranscriptPath,
 		"cwd": r.cwd, "permission_mode": mode, "model": req.Model, "hook_event_name": req.Event,
 	}
-	if req.AgentID != "" {
-		doc["agent_id"] = req.AgentID
+	maps.Copy(doc, req.More)
+	for name, v := range map[string]string{"agent_id": req.AgentID, "agent_type": req.AgentType, "scratchpad_dir": req.Scratchpad} {
+		if v != "" {
+			doc[name] = v
+		}
+	}
+	if req.Effort != "" {
+		doc["effort"] = map[string]string{"level": req.Effort}
+	}
+	if req.ContextWindow > 0 {
+		doc["context_window"] = map[string]int{"context_window_size": req.ContextWindow}
 	}
 	if toolEvent(req.Event) {
 		doc["tool_name"] = ToolName(req.Tool)
@@ -278,8 +306,14 @@ func (r *Runner) document(req Request) json.RawMessage {
 		if req.Error != "" {
 			doc["error"] = req.Error
 		}
-	case UserPromptSubmit:
+	case PermissionDenied:
+		doc["reason"] = req.Reason
+	case UserPromptSubmit, UserPromptExpansion:
 		doc["prompt"] = req.Prompt
+	case PostCompact:
+		doc["trigger"], doc["compact_summary"] = req.Kind, req.Summary
+	case InstructionsLoaded:
+		doc["load_reason"] = req.Kind
 	case Stop, SubagentStop:
 		doc["stop_hook_active"], doc["last_assistant_message"] = req.StopActive, req.LastMessage
 	case SessionStart:
@@ -345,10 +379,10 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
-	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact
+	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact || h.Event == SubagentStart
 	broke := "could not be started"
 	if h.Type == typeHTTP { // the person cannot see that a server is away
-		told, broke = h.Event != Notification && h.Event != StopFailure, "got no usable answer"
+		told, broke = !silent(h.Event), "got no usable answer"
 	}
 	base := func() map[string]any {
 		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": termtext.Printable(h.Line())}
@@ -436,7 +470,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	switch res.ExitCode {
 	case 0:
 	case 2:
-		if sessionEvent(h.Event) && h.Event != PreCompact { // nothing to block
+		if sessionEvent(h.Event) && h.Event != PreCompact || h.Event == PermissionDenied { // nothing to block
 			tell("failed (exit code 2)", res)
 			finish("error")
 			return result{}
@@ -452,7 +486,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("error")
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
-	if h.Event == SessionEnd || h.Event == Notification || h.Event == StopFailure { // output is not read
+	if h.Event == SessionEnd || silent(h.Event) { // output is not read
 		finish("ok")
 		return result{}
 	}
@@ -475,6 +509,11 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("ok")
 	}
 	return ans.result
+}
+
+// silent reports whether nobody hears what the event's hooks say.
+func silent(event string) bool {
+	return event == Notification || event == StopFailure || event == PostCompact || event == InstructionsLoaded
 }
 
 // name is how a hook is called in a message.
@@ -616,7 +655,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	var a answer
 	text := strings.TrimSpace(stdout)
 	if !strings.HasPrefix(text, "{") {
-		if event == UserPromptSubmit || event == SessionStart || event == PreCompact {
+		if event == UserPromptSubmit || event == UserPromptExpansion || event == SessionStart || event == PreCompact {
 			a.context = text
 		}
 		return a, nil
@@ -656,8 +695,13 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 		take(specific, "additionalContext", &extra)
 	case PermissionRequest:
 		take(specific, "decision", &verdict)
-	case PostToolUse, PostToolUseFailure, UserPromptSubmit:
+	case PostToolUse:
 		take(specific, "additionalContext", &extra)
+		take(specific, "updatedToolOutput", &a.output)
+	case PostToolUseFailure, UserPromptSubmit, UserPromptExpansion, SubagentStart:
+		take(specific, "additionalContext", &extra)
+	case PermissionDenied:
+		take(specific, "retry", &a.retry)
 	case SessionStart:
 		take(specific, "additionalContext", &extra)
 		take(specific, "sessionTitle", &a.title)
@@ -678,7 +722,7 @@ func readAnswer(event, tool, stdout string) (answer, error) {
 	switch decision {
 	case "":
 	case "block":
-		if event != SessionStart { // it cannot be blocked
+		if event != SessionStart && event != SubagentStart && event != PermissionDenied { // nothing to block
 			set(Block, reason)
 		}
 	case "approve": // Claude Code's older name for allow
