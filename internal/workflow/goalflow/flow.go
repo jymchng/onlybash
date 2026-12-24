@@ -501,6 +501,8 @@ func progressLine(l *GoalList) string {
 }
 
 // saved persists the flow when bound.
+//
+//go:noinline
 func (f *Flow) saved() error {
 	if f.save == nil || f.batching {
 		return nil
@@ -509,6 +511,8 @@ func (f *Flow) saved() error {
 }
 
 // enter moves to state s and starts a new visit's attempts.
+//
+//go:noinline
 func (f *Flow) enter(s State) {
 	f.c.State = s
 	f.c.PhaseIteration++

@@ -124,6 +124,7 @@ func (w *Writer) Close() (int, error) {
 	return w.n, w.err
 }
 
+//go:noinline
 func (w *Writer) flush() {
 	for _, c := range w.calls {
 		w.tool(c)
@@ -131,6 +132,7 @@ func (w *Writer) flush() {
 	w.calls = nil
 }
 
+//go:noinline
 func (w *Writer) print(format string, args ...any) {
 	if w.err == nil {
 		_, w.err = fmt.Fprintf(w.w, format, args...)

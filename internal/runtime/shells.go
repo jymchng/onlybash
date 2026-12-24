@@ -585,6 +585,8 @@ func (n *notices) add(text string, row core.Notice) {
 }
 
 // entry is the transcript entry for notices that come within a turn.
+//
+//go:noinline
 func (n notices) entry(at time.Time) TranscriptEntry {
 	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
 }

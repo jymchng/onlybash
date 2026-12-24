@@ -243,6 +243,8 @@ func redactDSN(dsn string) string {
 }
 
 // pick returns the environment value for k, else the settings value, else def.
+//
+//go:noinline
 func pick(k, setting, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v
@@ -253,6 +255,7 @@ func pick(k, setting, def string) string {
 	return def
 }
 
+//go:noinline
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v

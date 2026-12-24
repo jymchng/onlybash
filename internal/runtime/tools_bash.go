@@ -164,6 +164,7 @@ func interruptedResult(ctx context.Context, res *sandbox.ExecResult, maxOut int)
 	return r
 }
 
+//go:noinline
 func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
 	return bashResultAt(res, maxOut, "")
 }
@@ -204,6 +205,8 @@ func bashResultAt(res *sandbox.ExecResult, maxOut int, path string) toolResult {
 
 // approvalPolicy returns the effective policy: the task's execution config
 // first, then the agent's, then "sensitive".
+//
+//go:noinline
 func (e *EngineImpl) approvalPolicy(cfg *Config) string {
 	if p := cfg.Execution.ApprovalPolicy; p != "" {
 		return p
@@ -464,6 +467,7 @@ func shellCommand(cmd string) string {
 	return cmd
 }
 
+//go:noinline
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 // Live output (PRD-048).

@@ -413,6 +413,7 @@ func childExecution(p core.ExecutionConfig, input string) core.ExecutionConfig {
 	}
 }
 
+//go:noinline
 func nowPtr() *time.Time { t := core.Now(); return &t }
 
 // childProgress tallies a child run's events for the parent's stream: the

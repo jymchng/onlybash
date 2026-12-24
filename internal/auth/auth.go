@@ -52,6 +52,8 @@ type Store struct {
 }
 
 // NewStore opens the store in dir (the OnlyBash home).
+//
+//go:noinline
 func NewStore(dir string) *Store { return &Store{path: filepath.Join(dir, FileName)} }
 
 // Path is the file the store reads and writes.

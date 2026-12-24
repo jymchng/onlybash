@@ -440,6 +440,8 @@ type SessionGoal struct {
 }
 
 // IsAlive reports whether the session registration is still within its lease.
+//
+//go:noinline
 func (s *Session) IsAlive(now time.Time) bool {
 	return s.LeaseExpiry.IsZero() || now.Before(s.LeaseExpiry)
 }

@@ -91,6 +91,8 @@ func (c *Check) validate() error {
 }
 
 // modelCheck is a check the model gives a goal it is creating.
+//
+//go:noinline
 func modelCheck(command *string) (*Check, *MutationError) {
 	if command == nil {
 		return nil, nil

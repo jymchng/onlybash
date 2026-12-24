@@ -909,6 +909,8 @@ const minInstructionBytes = 48 * 1024
 // default limits, and a run without a budget must still load its memory files.
 // A person whose model has a smaller window has set autoCompactTokens: a
 // quarter of it, at four bytes a token, is that many bytes.
+//
+//go:noinline
 func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) int {
 	most := memory.MaxPromptBytes
 	if n := cfg.AutoCompactTokens; n > 0 {
@@ -1455,6 +1457,8 @@ func resourcesMap(r core.Resources) map[string]any {
 
 // maxInputBytes is the emergency transcript budget: a quarter of the token
 // budget, at roughly four bytes per token. Zero disables the guard.
+//
+//go:noinline
 func effectiveMaxInputBytes(exec core.ExecutionConfig) int {
 	if exec.MaxTokens <= 0 {
 		return 0

@@ -152,6 +152,8 @@ type GoalList struct {
 
 // Visible is the list without deleted goals, in schedule order: the
 // positions the person sees (1-based in the TUI).
+//
+//go:noinline
 func (l *GoalList) Visible() []WorkflowGoal {
 	out := make([]WorkflowGoal, 0, len(l.Goals))
 	for _, g := range l.Goals {
@@ -173,6 +175,7 @@ func IsWorkflowRunActive(err error) bool { return errorCode(err) == "workflow_ru
 // ErrorCode is the API's machine code of err ("" for other errors).
 func ErrorCode(err error) string { return errorCode(err) }
 
+//go:noinline
 func errorCode(err error) string {
 	var e *APIError
 	if errors.As(err, &e) {
@@ -280,6 +283,8 @@ func (c *Client) ResumeWorkflowRun(ctx context.Context, runID string) (*core.Wor
 }
 
 // CancelWorkflowRun ends a run for good.
+//
+//go:noinline
 func (c *Client) CancelWorkflowRun(ctx context.Context, runID string) (*core.WorkflowRun, error) {
 	return c.runAction(ctx, runID, "cancel", nil)
 }

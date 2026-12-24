@@ -485,6 +485,7 @@ func firstNonEmptyStr(v ...string) string {
 	return ""
 }
 
+//go:noinline
 func truncateStr(s string, n int) string {
 	s = withoutData(s)
 	if len(s) <= n {

@@ -75,6 +75,7 @@ func StillTooLong(err error, what, do string) error {
 // NoAPI reports that the address answered, but has no such API.
 func (p *Problem) NoAPI() bool { return p.noAPI }
 
+//go:noinline
 func (c ProviderConfig) displayName() string {
 	if c.Name != "" {
 		return c.Name

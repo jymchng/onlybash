@@ -189,6 +189,8 @@ func (s *store) call(ctx context.Context, worktree string, borrow bool, stdin []
 }
 
 // excludesPath holds the ignore rules git cannot see from the store.
+//
+//go:noinline
 func (s *store) excludesPath() string { return filepath.Join(s.path, "excludes") }
 
 func (s *store) excludesArg() string { return "core.excludesFile=" + s.excludesPath() }

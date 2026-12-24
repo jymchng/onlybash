@@ -142,6 +142,8 @@ func cloneTime(t *time.Time) *time.Time {
 }
 
 // LastRun is the newest run, nil before the first.
+//
+//go:noinline
 func (s *Schedule) LastRun() *ScheduleRun {
 	if len(s.Runs) == 0 {
 		return nil

@@ -23,6 +23,8 @@ type noRecovery struct{}
 
 // WithoutRecovery is ctx for a request that must not start a server that is
 // gone: the client itself is being ended, perhaps together with the daemon.
+//
+//go:noinline
 func WithoutRecovery(ctx context.Context) context.Context {
 	return context.WithValue(ctx, noRecovery{}, true)
 }

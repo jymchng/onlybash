@@ -728,6 +728,8 @@ func (e *Executor) spawnerFor(task *core.Task, session *core.Session, on config.
 }
 
 // report sends the run outcome to a delegating caller, if any.
+//
+//go:noinline
 func (e *Executor) report(out chan<- runOutcome, output string, err error) {
 	if out == nil {
 		return
@@ -769,6 +771,7 @@ func (e *Executor) finish(ctx context.Context, task *core.Task, session *core.Se
 	e.releaseSession(ctx, session)
 }
 
+//go:noinline
 func (e *Executor) fail(ctx context.Context, task *core.Task, cause error) {
 	e.failWith(ctx, task, cause, nil)
 }
@@ -1202,6 +1205,7 @@ func effectiveModel(sess *core.Session, agent *core.Agent) (modelID, provider st
 	return modelID, provider
 }
 
+//go:noinline
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
 		if v != "" {
@@ -1552,6 +1556,8 @@ func taskPermissionSettings(task *core.Task) (*config.PermissionSettings, error)
 
 // ruleSources are the settings files whose permission rules apply to a task
 // besides the managed ones.
+//
+//go:noinline
 func ruleSources(task *core.Task) []string {
 	if task.Metadata["bare"] == "true" {
 		return []string{"none"}

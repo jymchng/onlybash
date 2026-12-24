@@ -46,6 +46,8 @@ type DelegationOptions struct {
 type toolCallIDKey struct{}
 
 // toolCallIDFrom returns the id of the tool call being dispatched on ctx.
+//
+//go:noinline
 func toolCallIDFrom(ctx context.Context) string {
 	id, _ := ctx.Value(toolCallIDKey{}).(string)
 	return id
@@ -165,6 +167,8 @@ func (r *toolRegistry) pin(name string) {
 
 // has reports whether name is registered.
 // remove drops a tool, so the model never sees it.
+//
+//go:noinline
 func (r *toolRegistry) remove(name string) {
 	delete(r.tools, name)
 	delete(r.schemaLen, name)
@@ -176,6 +180,7 @@ func (r *toolRegistry) remove(name string) {
 	}
 }
 
+//go:noinline
 func (r *toolRegistry) has(name string) bool {
 	_, ok := r.tools[name]
 	return ok
@@ -389,6 +394,8 @@ func modeOf(cfg *Config) core.AutonomyMode {
 
 // toolOutputBudget is the effective per-result cap: the run execution config
 // wins when set, otherwise the engine option.
+//
+//go:noinline
 func (e *EngineImpl) toolOutputBudget(cfg *Config) int {
 	if cfg.Execution.MaxToolOutput > 0 {
 		return cfg.Execution.MaxToolOutput
@@ -409,6 +416,8 @@ func defaultTimeout(cfg *Config) time.Duration {
 
 // truncateOutput caps s at max bytes with a marker that states how many bytes
 // were omitted and suggests redirecting output to a file.
+//
+//go:noinline
 func truncateOutput(s string, max int, stream string) (string, int) {
 	return truncateOutputAt(s, max, stream, "")
 }

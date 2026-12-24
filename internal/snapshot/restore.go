@@ -104,6 +104,7 @@ type UnavailableError struct{ Reason string }
 
 func (e *UnavailableError) Error() string { return e.Reason }
 
+//go:noinline
 func unavailable(format string, args ...any) error {
 	return &UnavailableError{Reason: fmt.Sprintf(format, args...)}
 }
@@ -422,6 +423,8 @@ func (r *Result) done(p *project, x step) {
 }
 
 // rel turns a path from the store's root into one from the project folder.
+//
+//go:noinline
 func (p *project) rel(name string) string {
 	if p.Prefix == "" {
 		return name

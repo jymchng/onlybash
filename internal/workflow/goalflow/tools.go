@@ -43,6 +43,7 @@ func (f *Flow) tools(s State) []runtime.TurnTool {
 	return out
 }
 
+//go:noinline
 func obj(props map[string]any, required ...string) map[string]any {
 	if required == nil {
 		// Never "required": null: providers refuse it (found in the live

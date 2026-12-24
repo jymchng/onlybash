@@ -51,6 +51,7 @@ const (
 	webUserAgent    = "OnlyBash/1.0 (+https://github.com/jymchng/onlybash)"
 )
 
+//go:noinline
 func (w *WebConfig) client() *http.Client {
 	if w != nil && w.Client != nil {
 		return w.Client

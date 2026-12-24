@@ -93,4 +93,5 @@ OnlyBash does with it.
 	return b.String()
 }
 
+//go:noinline
 func escape(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
