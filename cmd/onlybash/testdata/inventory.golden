@@ -104,6 +104,8 @@ settings:
   disableAllHooks
   disableBundledSkills
   disableSkillShellExecution
+  disabledMcpServers[]
+  disabledMcpServers[].
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
   editorMode

@@ -42,7 +42,7 @@ var slashCommands = []slashCommand{
 	{Name: "/config", Description: "Show the Effective Settings"},
 	{Name: "/autocompact", Description: "Set How Full the Context Gets Before Auto-Summarizing", Hint: "[on|off|<tokens>]"},
 	{Name: "/hooks", Description: "Review and approve command hooks"},
-	{Name: "/mcp", Description: "Manage MCP Servers", Hint: "[approve|deny NAME]"},
+	{Name: "/mcp", Description: "Manage MCP Servers", Hint: mcpHint},
 	{Name: "/memory", Description: "View and Edit Project and User Memory"},
 	{Name: "/plugin", Description: "Manage Plugins", Hint: "[install SOURCE | enable | disable | uninstall NAME]", Aliases: []string{"/plugins"}},
 	{Name: "/skills", Description: "List Available Skills"},
