@@ -381,6 +381,7 @@ func (e *Executor) endTeam(ctx context.Context, lead string) {
 				e.srv.shells.AgentGone(lead)
 			}
 		}
+		e.asyncHooks.End(m.session)
 		tasks, err := api.SessionTaskTree(ctx, e.srv.Store, m.session)
 		if err != nil {
 			slog.Warn("end a teammate", "name", m.name, "err", err)

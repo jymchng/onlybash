@@ -271,6 +271,7 @@ type loader struct {
 	options map[string]string
 }
 
+//go:noinline
 func (l *loader) problem(format string, a ...any) {
 	l.p.Problems = append(l.p.Problems, fmt.Sprintf(format, a...))
 }
@@ -341,6 +342,9 @@ func (l *loader) fromPlugin(s skills.PluginSkill) skills.Skill {
 	s.Plugin, s.Vars = l.p.Name, l.varPairs()
 	k := skills.FromPlugin(s)
 	k.Description, k.ArgumentHint = Clean(strings.Join(strings.Fields(k.Description), " ")), Clean(k.ArgumentHint)
+	for _, m := range k.Misread {
+		l.problem("%s: %s", s.Name, m)
+	}
 	return k
 }
 

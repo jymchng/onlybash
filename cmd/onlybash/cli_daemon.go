@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/store"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
@@ -60,7 +61,7 @@ func runDaemonCmd(args []string, stdout, stderr io.Writer) int {
 		defer cancel()
 		mgr := daemonManager()
 		if mgr.Status(ctx).Running {
-			return fail(stderr, fmt.Errorf("the daemon is running, so its list of conversations is not damaged; nothing was changed"))
+			return fail(stderr, errs.Errorf("the daemon is running, so its list of conversations is not damaged; nothing was changed"))
 		}
 		aside, err := store.SetDamagedAside(filepath.Join(mgr.Home, "daemon", "state.json"))
 		if err != nil {

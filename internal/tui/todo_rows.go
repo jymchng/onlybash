@@ -7,7 +7,6 @@ package tui
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
 )
@@ -57,7 +56,7 @@ func RenderTodoBlock(o *Options, todos []todoItem) string {
 		return ""
 	}
 	st := stylesFor(o)
-	var b strings.Builder
+	var b textBuilder
 	writeLine := func(style style, line string) {
 		if o.Plain {
 			b.WriteString(line + "\n")

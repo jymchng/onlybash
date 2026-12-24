@@ -114,7 +114,7 @@ func (m *model) deadRules(list string) []DeadRule {
 }
 
 func warningRows(st *styles, text string, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	for _, l := range wrapText("⚠ "+text, max(20, width-4)) {
 		b.WriteString("  " + st.yellow.Render(l) + "\n")
 	}

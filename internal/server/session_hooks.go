@@ -261,6 +261,7 @@ func (e *Executor) runSessionEnd(ctx context.Context, sessionID string) *session
 	e.ended[sessionID] = end
 	e.mu.Unlock()
 	e.endTeam(ctx, sessionID)
+	e.asyncHooks.End(sessionID)
 	end.finish(e.sessionEndHooks(ctx, sessionID, last, end))
 	return end
 }

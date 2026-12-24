@@ -128,8 +128,9 @@ func readStyleFolder(list []*core.OutputStyle, base, sub string, inside bool) []
 		if n := meta["name"]; n != "" {
 			name = n
 		}
+		keep, _ := frontmatter.Bool(meta["keep-coding-instructions"])
 		s := &core.OutputStyle{Name: styleLabel(name), Description: styleLabel(meta["description"]),
-			Prompt: strings.TrimSpace(body) + "\n", KeepCoding: meta["keep-coding-instructions"] == "true"}
+			Prompt: strings.TrimSpace(body) + "\n", KeepCoding: keep}
 		if old := findStyle(list, s.Name); old == nil {
 			list = append(list, s)
 		} else if i := slices.Index(builtinStyles, old); i > 0 { // the default stays

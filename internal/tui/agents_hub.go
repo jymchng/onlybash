@@ -874,7 +874,7 @@ func (m *model) renderAgentHub(width, height int) string {
 	// blue, the session star and the mode yellow; everything secondary is dim.
 	selStyle, starStyle := st.goal, st.yellow
 
-	var b strings.Builder
+	var b textBuilder
 	// Header: wordmark, what new sessions get, what waits.
 	ws := m.opts.Workspace
 	info := []string{
@@ -990,7 +990,7 @@ func (m *model) renderAgentHub(width, height int) string {
 
 	// Bottom: what the hub is for, the new-session prompt, then the footer
 	// or the shortcut sheet.
-	var bottom strings.Builder
+	var bottom textBuilder
 	about := "A different way to work with OnlyBash: hand off a bigger task than you would chat through, " +
 		"and OnlyBash organizes it in the sections above so you know when it needs you."
 	if len(flat) == 0 && !o.searching && o.input == "" {
@@ -1247,7 +1247,7 @@ func (m *model) renderHubReply(h hubSession, width int, now time.Time) string {
 		s = fitWidth(s, inner)
 		return st.dim.Render("│") + " " + s + strings.Repeat(" ", max(0, inner-lipgloss.Width(s))) + " " + st.dim.Render("│") + "\n"
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render("╭"+strings.Repeat("─", inner+2)+"╮") + "\n")
 	brief := h.Brief
 	if brief == "" {

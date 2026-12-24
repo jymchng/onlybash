@@ -16,7 +16,7 @@ type panel struct {
 // returns: a copy at each call made the binary 20 KB larger (PRD-036).
 //
 //go:noinline
-func indentedLines(b *strings.Builder) func(string) {
+func indentedLines(b *textBuilder) func(string) {
 	return func(text string) { b.WriteString("  " + text + "\n") }
 }
 
