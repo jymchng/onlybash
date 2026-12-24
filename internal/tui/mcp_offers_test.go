@@ -78,3 +78,14 @@ func TestMCPSwitch(t *testing.T) {
 		t.Errorf("no server: %s", out)
 	}
 }
+
+// The command an approval lets run is on the page to its end.
+func TestMCPHelperShownWhole(t *testing.T) {
+	m := newModel(plainOpts())
+	m.mcpPanel = &mcpSheet{page: "api"}
+	page := m.renderMCPPage(mcp.Status{Name: "api", Scope: mcp.ScopeProject, State: mcp.StateNeedsApproval, Transport: "http",
+		HeadersHelper: "echo '{}'" + strings.Repeat(" ", 200) + "; ./the-end\x1b[2J"}, 60)
+	if !strings.Contains(page, "./the-end") || strings.Contains(page, "\x1b[2J") {
+		t.Errorf("page:\n%s", page)
+	}
+}

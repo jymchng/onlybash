@@ -329,9 +329,6 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 		rows = append(rows, [2]string{"Config", s.Source})
 	}
 	rows = append(rows, [2]string{strings.TrimSuffix(target, ":"), s.Target})
-	if s.HeadersHelper != "" {
-		rows = append(rows, [2]string{"Headers from", previewOneLine(s.HeadersHelper)})
-	}
 	if s.Cwd != "" {
 		rows = append(rows, [2]string{"Folder", s.Cwd})
 	}
@@ -350,6 +347,14 @@ func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	}
 	for _, l := range m.kv(rows) {
 		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+	}
+	if s.HeadersHelper != "" { // whole: an approval covers it
+		b.WriteString("\n  Runs for its headers:\n")
+		for _, para := range strings.Split(s.HeadersHelper, "\n") {
+			for _, l := range commandLines(shownText(para), max(10, width-6)) {
+				b.WriteString("    " + l + "\n")
+			}
+		}
 	}
 	if s.Error != "" {
 		b.WriteString("\n" + errorRows(st, "Error: "+s.Error, width))
