@@ -410,10 +410,8 @@ func (m *model) renderQuestionSheet(width int) string {
 		if s.agent != "" {
 			ask += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
-		if !s.single() {
-			b.WriteString("  " + ask + "\n")
-			ask = ""
-		}
+		b.WriteString("  " + ask + "\n  " + st.dim.Render("Answers go to this server. Do not enter passwords.") + "\n")
+		ask = ""
 	}
 	if s.single() && s.questions[0].Kind != "" && !ofServer {
 		// Permission and plan prompts are titled by what they are about,
@@ -423,6 +421,8 @@ func (m *model) renderQuestionSheet(width int) string {
 			title += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
 		b.WriteString("  " + title + "\n\n")
+	} else if s.single() && ofServer {
+		b.WriteString("\n")
 	} else if s.single() {
 		b.WriteString("  " + ask + st.dim.Render(" · ") + s.questions[0].Header + "\n\n")
 	} else {
