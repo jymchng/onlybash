@@ -133,7 +133,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				res.Data["files"] = files
 			}
 			if len(sk.AllowedTools) > 0 {
-				res.Data["allowed_tools"] = sk.AllowedTools
+				res.Data["allowed_tools"] = sk.Rules(cfg.skillVars()...)
 			}
 			if len(sk.DisallowedTools) > 0 {
 				res.Data["disallowed_tools"] = sk.DisallowedTools
@@ -176,9 +176,12 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 // [args]" line becomes the skill's instructions, with marks before them;
 // anything else is passed through unchanged.
 func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
-	sk, args, ok := invokedSkill(cfg)
+	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
 	if !ok {
 		return cfg.Prompt, nil
+	}
+	if sk.Effort != "" && !taskFlag(cfg, EffortFixedKey) {
+		cfg.effort = sk.Effort
 	}
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
@@ -210,15 +213,4 @@ func unknownCommandNote(cfg *Config) string {
 		return ""
 	}
 	return fmt.Sprintf("\n\n<system-reminder>\nThe message above starts with /%s, which is not a command or skill that can run in this session. Nothing was run for it.\n</system-reminder>", name)
-}
-
-// invokedSkill is the skill a "/<skill> [args]" prompt names.
-func invokedSkill(cfg *Config) (sk skills.Skill, args string, ok bool) {
-	word, args := skills.CutCommand(cfg.Prompt)
-	name, ok := strings.CutPrefix(word, "/")
-	if !ok {
-		return sk, "", false
-	}
-	sk, ok = skills.Find(cfg.Skills, name)
-	return sk, args, ok && sk.UserInvocable && sk.Enabled()
 }

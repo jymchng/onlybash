@@ -112,9 +112,7 @@ func taskMetadata(o *Options) map[string]string {
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
-	if level := o.EffortLevel(); level != "" {
-		md["effort"] = level
-	}
+	o.PutEffort(md)
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
 		md["no_spending"] = "true" // apart: stream-json input takes the other out

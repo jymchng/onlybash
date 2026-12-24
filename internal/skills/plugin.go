@@ -1,9 +1,6 @@
 package skills
 
-import (
-	"path/filepath"
-	"strings"
-)
+import "path/filepath"
 
 // Skills and commands from plugins. They are named "plugin:name", their
 // metadata is read leniently (a command needs no frontmatter), and the
@@ -36,9 +33,7 @@ func FromPlugin(p PluginSkill) Skill {
 	s.Name = p.Plugin + ":" + p.Name
 	s.Scope, s.Source, s.Plugin = ScopePlugin, p.Plugin, p.Plugin
 	s.source = pluginSource{vars: p.Vars}
-	for i, rule := range s.AllowedTools {
-		s.AllowedTools[i] = strings.NewReplacer(p.Vars...).Replace(rule)
-	}
+	s.AllowedTools = s.Rules(p.Vars...)
 	if p.File != "" {
 		s.Dir = filepath.Dir(p.File)
 	}

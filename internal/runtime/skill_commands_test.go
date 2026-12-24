@@ -352,3 +352,30 @@ func TestSkillTextMentionsNoFile(t *testing.T) {
 		})
 	}
 }
+
+// Card #403: Claude Code's variables in the text, in a command and in the rule
+// of allowed-tools that lets the command run.
+func TestSkillVariables(t *testing.T) {
+	t.Parallel()
+	front := "arguments: who\neffort: high\nallowed-tools: Bash(touch ${CLAUDE_PROJECT_DIR}/RAN *) Bash(echo ${CLAUDE_SESSION_ID} *)"
+	body := "!`touch ${CLAUDE_PROJECT_DIR}/RAN $who`\n!`echo ${CLAUDE_SESSION_ID} $who`\n${CLAUDE_PROJECT_DIR} ${CLAUDE_SESSION_ID} ${CLAUDE_EFFORT} ${CLAUDE_OTHER}"
+	for _, byModel := range []bool{false, true} {
+		session, effort := "", "auto"
+		if !byModel {
+			effort = "high" // for the turn of the person who types it
+		}
+		got := useSkill(t, skillUse{front: front, body: body, args: "RAN2", mode: core.PermManual, byModel: byModel,
+			set: func(cfg *runtime.Config) { session = cfg.Session.ID }})
+		want := "\n" + session + " RAN2\n" + filepath.ToSlash(got.dir) + " " + session + " " + effort + " ${CLAUDE_OTHER}"
+		if got.text != want || got.err != "" || !got.ran(t) {
+			t.Errorf("by the model: %t\n%q %s\nwant\n%q", byModel, got.text, got.err, want)
+		}
+	}
+	// The environment's level stays.
+	got := useSkill(t, skillUse{front: "effort: high", body: "${CLAUDE_EFFORT}", set: func(cfg *runtime.Config) {
+		cfg.Task.Metadata = map[string]string{"effort": "low", runtime.EffortFixedKey: "true"}
+	}})
+	if got.text != "low" {
+		t.Errorf("%q %s", got.text, got.err)
+	}
+}

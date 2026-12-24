@@ -834,9 +834,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if piped {
 				md["piped_input"] = "true"
 			}
-			if level := (tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).EffortLevel(); level != "" {
-				md["effort"] = level
-			}
+			(&tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).PutEffort(md)
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
 				// --bg --goal-max: the daemon drives the run (PRD-026).

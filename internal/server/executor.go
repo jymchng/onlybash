@@ -460,6 +460,23 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 		return
 	}
+	var runSkills []skills.Skill
+	var runTools []runtime.ExternalTool
+	bare := task.Metadata["bare"] == "true"
+	if s.ext != nil {
+		md := task.Metadata
+		if bare {
+			// --bare: only --mcp-config servers, and no skills.
+			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
+		}
+		runSkills, runTools = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
+		if bare {
+			runSkills = nil
+		}
+	}
+	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+		agent = e.skillModel(ctx, task, session, agent, runSkills)
+	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -485,21 +502,6 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	defer func() { _ = executor.Close() }()
 	e.reportUnenforced(ctx, task, session, agent)
-
-	var runSkills []skills.Skill
-	var runTools []runtime.ExternalTool
-	bare := task.Metadata["bare"] == "true"
-	if s.ext != nil {
-		md := task.Metadata
-		if bare {
-			// --bare: only --mcp-config servers, and no skills.
-			md = map[string]string{"mcp_config": task.Metadata["mcp_config"], "strict_mcp_config": "true"}
-		}
-		runSkills, runTools = s.ext.forRun(ctx, task.Metadata[ProjectDirKey], md)
-		if bare {
-			runSkills = nil
-		}
-	}
 
 	// The sandbox root is the project folder the client sent (or, without
 	// one, the session's workspace directory), matching the executor policy.

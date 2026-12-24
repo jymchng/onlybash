@@ -276,6 +276,22 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	if err != nil {
 		return skip("cannot be looked up: " + err.Error())
 	}
+	model, prov, why := namedModel(cfg, st, want, trusted, provider)
+	if why != "" {
+		return skip(why)
+	}
+	if len(st.AllowedModels([]string{model})) == 0 {
+		return skip("is not in availableModels")
+	}
+	return model, prov, ""
+}
+
+const noSuchModel = "is not provider/model and has no entry in the setting agentModels"
+
+// namedModel reads the model that a file asks for: an entry of agentModels, or
+// provider/model. why says what is wrong with it. Only one that is trusted may
+// name another provider than the conversation's.
+func namedModel(cfg *config.Config, st *config.Settings, want string, trusted bool, provider string) (model, prov, why string) {
 	mapped := false
 	if to := strings.TrimSpace(st.AgentModels[want]); to != "" {
 		want, trusted, mapped = to, true, true
@@ -283,22 +299,18 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	name, rest, _ := strings.Cut(want, "/")
 	key, _, isProvider := cfg.LookupProvider(name)
 	isProvider = isProvider && rest != ""
-	parentKey, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
-	model, prov = want, provider
+	own, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
 	switch {
-	case isProvider && key == parentKey:
-		model = rest
+	case isProvider && key == own:
+		return rest, provider, ""
 	case isProvider && !trusted:
-		return skip("names a provider other than the parent's, which only your own agent files may do")
+		return "", "", "names a provider other than the conversation's, which only your own files may do"
 	case isProvider && !cfg.Configured(key):
-		return skip("names a provider that is not configured")
+		return "", "", "names a provider that is not configured"
 	case isProvider:
-		model, prov = rest, key
+		return rest, key, ""
 	case !mapped:
-		return skip("is not provider/model and has no entry in the setting agentModels")
+		return "", "", noSuchModel
 	}
-	if len(st.AllowedModels([]string{model})) == 0 {
-		return skip("is not in availableModels")
-	}
-	return model, prov, ""
+	return want, provider, ""
 }

@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,12 +21,29 @@ const PipedInputKey = "piped_input"
 // is on. The words are Claude Code's.
 const skillCommandsOff = "[shell command execution disabled by policy]"
 
+// EffortFixedKey ("true") marks a turn whose effort a skill's effort field does
+// not replace: it comes from the environment.
+const EffortFixedKey = "effort_fixed"
+
+// skillVars are the variables of Claude Code that a skill's text, commands and
+// allowed-tools may use, besides its own folder.
+func (cfg *Config) skillVars() []string {
+	vars := []string{"${CLAUDE_EFFORT}", taskEffort(cfg), "${CLAUDE_PROJECT_DIR}", filepath.ToSlash(cfg.Workspace)}
+	if vars[1] == "" {
+		vars[1] = "auto" // the provider's default
+	}
+	if cfg.Session != nil {
+		vars = append(vars, "${CLAUDE_SESSION_ID}", cfg.Session.ID)
+	}
+	return vars
+}
+
 // skillText is a skill's instructions for one use, by the person or by the
 // model: the arguments filled in, and each of its commands replaced by what
 // it printed. All are checked before the first one runs. Nothing is asked:
 // a command that may not run, or that fails, stops the skill.
 func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry, sk skills.Skill, args string) (string, error) {
-	parts, err := sk.Parts(args)
+	parts, err := sk.Parts(args, cfg.skillVars()...)
 	if err != nil {
 		return "", err
 	}
@@ -130,7 +148,7 @@ func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p
 	switch {
 	case allows(cfg.Rules),
 		// What the person approved is theirs to change, not a skill's.
-		allows(&PermissionRules{Allow: sk.AllowedTools}) && !touchesApprovals(cmd),
+		allows(&PermissionRules{Allow: sk.Rules(cfg.skillVars()...)}) && !touchesApprovals(cmd),
 		cfg.Modes.allowed(session, exactLine+cmd),
 		commandAllowedBySession(cfg.Modes, session, cmd, cfg.Workspace) && blockedWrites(cfg, cmd) == nil,
 		readsOnly && (mode != core.PermAuto || !sensitive && !always),
