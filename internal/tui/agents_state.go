@@ -161,7 +161,7 @@ func entryFromTask(t *core.Task, depth int) subagentEntry {
 		SessionID:    t.SessionID,
 		State:        t.State,
 		Input:        t.Input,
-		Brief:        previewOneLine(t.Input),
+		Brief:        previewOneLine(typedPrompt(t.Input)),
 		Error:        t.Error,
 		Depth:        depth,
 		Created:      t.CreatedAt,

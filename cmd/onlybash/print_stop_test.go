@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +19,7 @@ import (
 // Card #391: ctrl+c or a kill of -p ends the turn as well. It went on in the
 // daemon, where nobody saw what it did next.
 func TestPrintStoppedEndsTheTurn(t *testing.T) {
-	for _, format := range []string{"text", "json", "stream-json"} {
+	for _, format := range []string{"text", "json", "stream-json", "closed output"} {
 		t.Run(format, func(t *testing.T) {
 			dir := filepath.ToSlash(t.TempDir())
 			c, _, sid := goalFlowServer(t, model.NewScript(
@@ -34,6 +35,14 @@ func TestPrintStoppedEndsTheTurn(t *testing.T) {
 				t.Fatal(err)
 			}
 			ctx, kill := context.WithCancel(limit)
+			defer kill()
+			var out, errb syncBuffer
+			var stdout io.Writer = &out
+			output, why := format, "interrupted"
+			if format == "closed output" {
+				stdout, output, why = &oneLine{}, "stream-json", "the output cannot be written"
+				kill = func() {}
+			}
 			go func() {
 				for limit.Err() == nil {
 					if _, err := os.Stat(dir + "/began"); err == nil {
@@ -43,11 +52,10 @@ func TestPrintStoppedEndsTheTurn(t *testing.T) {
 				}
 				kill()
 			}()
-			var out, errb syncBuffer
 			err := tui.Run(ctx, tui.Options{Client: c, AgentID: "agt_g", SessionID: sid, InitialPrompt: "go", Permission: core.PermBypass,
-				PrintResult: true, OutputFormat: format, Out: &out, Err: &errb})
-			if err == nil {
-				t.Fatalf("no error; stdout %s", out.String())
+				PrintResult: true, OutputFormat: output, Out: stdout, Err: &errb})
+			if err == nil || why != "interrupted" && !errors.Is(err, syscall.EPIPE) {
+				t.Fatalf("%v; stdout %s", err, out.String())
 			}
 			tasks, err := c.ListTasks(limit, map[string]string{"session_id": sid})
 			if err != nil || len(tasks) != 1 || tasks[0].State != core.TaskCancelled {
@@ -59,14 +67,24 @@ func TestPrintStoppedEndsTheTurn(t *testing.T) {
 					t.Errorf("%s: it went on", name)
 				}
 			}
-			if (format != "text") != strings.Contains(out.String(), `"result":"Interrupted"`) {
+			if (format == "json" || format == "stream-json") != strings.Contains(out.String(), `"result":"Interrupted"`) {
 				t.Errorf("stdout %s", out.String())
 			}
-			if errb.String() != "onlybash: interrupted; the turn was stopped\n" {
+			if errb.String() != "onlybash: "+why+"; the turn was stopped\n" {
 				t.Errorf("stderr %q", errb.String())
 			}
 		})
 	}
+}
+
+// oneLine is an output that is closed after one line, as by head -1.
+type oneLine struct{ n int }
+
+func (o *oneLine) Write(p []byte) (int, error) {
+	if o.n++; o.n > 1 {
+		return 0, syscall.EPIPE
+	}
+	return len(p), nil
 }
 
 func TestPrintStopCode(t *testing.T) {

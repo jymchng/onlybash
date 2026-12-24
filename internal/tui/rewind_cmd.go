@@ -115,7 +115,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 			for i, at := range prompts {
 				shown := shownOf(entries[at])
 				s, _ := entries[at]["content"].(string)
-				s = firstLine(cmp.Or(shown.Label(), s))
+				s = firstLine(cmp.Or(typedPrompt(shown.Label()), s))
 				if info != nil {
 					s += changesLabel(info.Prompts[i])
 				}
@@ -133,7 +133,7 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 		}
 		cut := prompts[n-1]
 		shown := shownOf(entries[cut])
-		prompt, files := shown.Text, shown.Files
+		prompt, files := typedPrompt(shown.Text), shown.Files
 		msg := rewoundMsg{command: command, prompt: prompt, files: files, fresh: n == 1, target: rewindTarget{n: n, session: id}}
 		if info != nil {
 			msg.target.task = info.Prompts[n-1].TaskID
@@ -243,7 +243,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 			if !p.CanRestoreFiles {
 				return fail(fmt.Errorf("files cannot be restored: %s. /rewind %d rewinds the conversation only", strings.TrimSuffix(p.Reason, "."), n))
 			}
-			s.task, s.prompt = p.TaskID, p.Text
+			s.task, s.prompt = p.TaskID, typedPrompt(p.Text)
 			if scope == "both" {
 				// The whole prompt goes back in the input, not the list's
 				// shortened one.
@@ -254,7 +254,7 @@ func (m *model) previewRewind(command, sel, scope string) tea.Cmd {
 				if n > len(prompts) {
 					return fail(noSuchPrompt(sel, len(prompts)))
 				}
-				s.prompt = shownOf(entries[prompts[n-1]]).Text
+				s.prompt = typedPrompt(shownOf(entries[prompts[n-1]]).Text)
 			}
 		case last.n == n && last.task != "" && (id == "" || id == last.session):
 			// /rewind n already cut the conversation; its files are left.

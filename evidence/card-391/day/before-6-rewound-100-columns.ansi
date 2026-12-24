@@ -1,0 +1,29 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/demo[39m
+
+[38;5;205m[48;5;236m❯ [39mThis session is being continued from a previous conversation that ran out of context. The summary
+  below covers the earlier portion of the conversation.
+
+  Summary:
+  ECHO what is in this folder
+
+[38;5;205m❯ [39m/rewind 2 [49m
+[38;5;241m  ⎿  Rewound the conversation to before this prompt; it is back in the input. Files the agent[39m
+     [38;5;241mchanged are not restored.[39m
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ The user ran a command in their shell (shell mode): <bash-input>git log --oneline</bash-input>
+  <bash-stdout>587c27a start</bash-stdout> <bash-stderr></bash-stderr> [7m [0m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m

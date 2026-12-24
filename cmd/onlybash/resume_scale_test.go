@@ -184,7 +184,7 @@ func BenchmarkLargeStore(b *testing.B) {
 			ctx := context.Background()
 			gone := 0
 			resume := func(latest bool, want string, args ...string) error {
-				s, _, _, err := selectConversation(ctx, c, "/home/dev/p7", latest, args, io.Discard)
+				s, _, _, err := selectConversation(ctx, c, "/home/dev/p7", latest, false, args, io.Discard)
 				if err == nil && (s == nil || s.ID != want) {
 					return fmt.Errorf("resumed %v, want %s", s, want)
 				}
@@ -280,7 +280,7 @@ func TestResumeReadsOneFolder(t *testing.T) {
 	defer hs.Close()
 	c := client.New(hs.URL)
 
-	s, _, _, err := selectConversation(ctx, c, ws, true, nil, io.Discard)
+	s, _, _, err := selectConversation(ctx, c, ws, true, false, nil, io.Discard)
 	if err != nil || s.ID != "ses_187" {
 		t.Fatalf("--continue took %v (%v), want ses_187", s, err)
 	}
@@ -292,12 +292,23 @@ func TestResumeReadsOneFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tasks, sessions = 0, 0
-	s, _, _, err = selectConversation(ctx, c, ws, false, []string{"the oldest ONE"}, io.Discard)
+	s, _, _, err = selectConversation(ctx, c, ws, false, false, []string{"the oldest ONE"}, io.Discard)
 	if err != nil || s.ID != "ses_7" {
 		t.Fatalf("--resume by name took %v (%v), want ses_7", s, err)
 	}
 	if tasks != 10 || sessions != 21 { // 20 named by fillHistory
 		t.Errorf("--resume read %d tasks and %d sessions, want the folder's 10 conversations and the 21 named sessions", tasks, sessions)
+	}
+
+	// With -p there is nobody to pick one (card #391).
+	for query, want := range map[string]string{"not there": `no conversation in ` + ws + ` has the title "not there"`, "": "with -p, --resume needs"} {
+		var args []string
+		if query != "" {
+			args = []string{query}
+		}
+		if _, _, _, err := selectConversation(ctx, c, ws, false, true, args, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("-p --resume %q: %v", query, err)
+		}
 	}
 
 	rows, titles, err := c.Conversations(ctx, ws)
