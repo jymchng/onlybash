@@ -64,7 +64,7 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
   match it: the model is told from the start what the skill is for, and decides.
-- A field that does nothing here (`context`, `agent`, `hooks`, `shell`, `metadata`,
+- A field that does nothing here (`context`, `agent`, `shell`, `metadata`,
   `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of

@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mrun: echo hi [49m
+
+[38;5;205m● [39mBash[38;5;245m(echo hi)[39m
+  [38;5;245m⎿ [39m [38;5;245mhi[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"hi\n","tim
+  ed_out":false}
+
+[38;5;245m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: cat guard.log [49m
+
+[38;5;205m● [39mBash[38;5;245m(cat guard.log)[39m
+  [38;5;245m⎿ [39m [38;5;245mchecked[39m
+     [38;5;245mdone[39m
+     [38;5;245mchecked[39m
+[38;5;245mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":62,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"checked\n
+  done\nchecked\n","timed_out":false}
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

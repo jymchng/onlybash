@@ -110,7 +110,7 @@ func hooksNotice(list *client.HookList) string {
 func (m *model) hookActions(s *hooks.Source) []string {
 	var acts []string
 	if !m.opts.RemoteServer && s.ApprovalHash != "" {
-		if s.Status != hooks.StatusApproved || s.Pending() {
+		if s.Status != hooks.StatusApproved && s.Status != hooks.StatusUntrusted || s.Pending() {
 			acts = append(acts, "Approve")
 		}
 		if s.Status != hooks.StatusDenied {
@@ -242,7 +242,7 @@ func (m *model) renderHooksSheet(width int) string {
 		for i, s := range p.list.Sources {
 			glyph := st.dim.Render("◯")
 			switch {
-			case s.Pending():
+			case s.Pending() || s.Status == hooks.StatusUntrusted:
 				glyph = st.yellow.Render("⚠")
 			case s.Status == hooks.StatusApproved:
 				glyph = st.green.Render("✔")
@@ -283,6 +283,8 @@ func (m *model) applyHookEvent(ev *core.Event) {
 	switch {
 	case ev.Type == "hooks.withheld" && str("command") != "":
 		note = "hook not run, its script changed: " + str("command") + " · /hooks"
+	case ev.Type == "hooks.withheld" && str("kind") != "":
+		note = "the hooks in " + str("file") + " do not run · " + str("how") + " or /hooks"
 	case ev.Type == "hook.finished" && str("outcome") == "cap_reached":
 		note = str("event") + " hook kept the turn going too often; it ended anyway"
 	case ev.Type == "hook.finished" && str("message") != "":
@@ -319,6 +321,7 @@ func (m *model) applySwitchesOff(ev *core.Event) {
 type withheldNote struct {
 	count int
 	file  string
+	how   string // for a skill or agent file
 }
 
 // see takes the next event; the line is printed when the run goes on to
@@ -346,6 +349,9 @@ func (w *withheldNote) see(o *Options, ev *core.Event) {
 		w.count += int(n)
 		if f, _ := ev.Data["file"].(string); w.file == "" {
 			w.file = f
+			if kind, _ := ev.Data["kind"].(string); kind != "" {
+				w.how, _ = ev.Data["how"].(string)
+			}
 		}
 		return
 	}
@@ -357,10 +363,13 @@ func (w *withheldNote) see(o *Options, ev *core.Event) {
 		out = termtext.Terminal(os.Stderr)
 	}
 	then := ", then `onlybash hooks approve`"
+	if w.how != "" {
+		then = ", then `" + termtext.Printable(w.how) + "`"
+	}
 	if strings.HasPrefix(w.file, "plugin ") {
 		then = "" // approved with the plugin; the list says what to do
 	}
 	fmt.Fprintf(out, "onlybash: %s not run (%s): see `onlybash hooks list`%s\n",
 		plural(w.count, "hook was", "hooks were"), w.file, then)
-	w.count, w.file = 0, ""
+	w.count, w.file, w.how = 0, "", ""
 }

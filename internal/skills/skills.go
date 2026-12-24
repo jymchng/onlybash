@@ -20,6 +20,7 @@
 package skills
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -90,6 +91,10 @@ type Skill struct {
 	// Paths are the files the skill is for. The model reads them with the
 	// description; nothing matches them.
 	Paths string `json:"paths,omitempty"`
+	// Hooks is the frontmatter's hooks as JSON; HooksError says why it cannot
+	// be read. A plugin's skill has none.
+	Hooks      json.RawMessage `json:"-"`
+	HooksError string          `json:"-"`
 	// Unused are the frontmatter's fields that do nothing in OnlyBash.
 	Unused []string `json:"unused_fields,omitempty"`
 	// ArgumentHint is shown after /<name> in a client's command menu.
@@ -311,6 +316,12 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 		switch key {
 		case "name", "description", "argument-hint", "user-invocable", "disable-model-invocation",
 			"allowed-tools", "disallowed-tools", "when_to_use", "paths", "arguments", "model":
+			continue
+		case "hooks":
+			hooks, err := frontmatter.Nested(doc, "hooks")
+			if sk.Hooks = hooks; err != nil {
+				sk.HooksError = "hooks: " + err.Error()
+			}
 			continue
 		case "effort":
 			if e := strings.ToLower(strings.TrimSpace(v)); slices.Contains(efforts, e) {

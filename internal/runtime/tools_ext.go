@@ -138,6 +138,9 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 			if len(sk.AllowedTools) > 0 {
 				res.Data["allowed_tools"] = sk.Rules(cfg.skillVars()...)
 			}
+			if cfg.SkillUsed != nil {
+				cfg.SkillUsed(sk.Name)
+			}
 			if len(sk.DisallowedTools) > 0 {
 				res.Data["disallowed_tools"] = sk.DisallowedTools
 				cfg.useSkill(sk)
@@ -196,6 +199,9 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
 	cfg.useSkill(sk)
+	if cfg.SkillUsed != nil {
+		cfg.SkillUsed(sk.Name)
+	}
 	var b strings.Builder
 	b.WriteString(skills.CommandMarks(sk.Name, args))
 	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)

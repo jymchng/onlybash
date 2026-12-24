@@ -117,6 +117,7 @@ type Runner struct {
 	Env     map[string]string // of --settings
 	Async   *Async
 	Session string
+	InUse   *InUse // the skills whose hooks run
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -124,12 +125,13 @@ type Runner struct {
 
 // NewRunner returns a Runner for a run working in cwd.
 func NewRunner(set *Set, cwd string, match RuleMatch) *Runner {
-	return &Runner{set: set, cwd: cwd, match: match, Async: &Async{}, reported: map[string]bool{}}
+	return &Runner{set: set, cwd: cwd, match: match, Async: &Async{}, InUse: &InUse{}, reported: map[string]bool{}}
 }
 
 type job struct {
 	src   *Source
 	h     Handler
+	at    int // its place in src
 	limit time.Duration
 }
 
@@ -143,8 +145,8 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 		if src.Status != StatusApproved {
 			continue
 		}
-		for _, h := range src.Handlers {
-			if h.Event != event || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
+		for at, h := range src.Handlers {
+			if h.Event != event || !r.runsNow(src, at) || h.State == StateUnsupported || h.State == StateUnapproved || h.State == StateInvalid && !h.failsClosed() {
 				continue
 			}
 			if toolEvent(event) && (!h.matchesTool(tool) ||
@@ -161,7 +163,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 				continue
 			}
 			seen[key] = true
-			out = append(out, job{src, h, h.timeout()})
+			out = append(out, job{src, h, at, h.timeout()})
 		}
 	}
 	if event == SessionEnd {
@@ -413,8 +415,12 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	if h.Async {
 		r.Async.start(r.Session, func(ctx context.Context) {
-			if _, err := r.exec(ctx, j, stdin); err != nil && ctx.Err() == nil {
+			res, err := r.exec(ctx, j, stdin)
+			if err != nil && ctx.Err() == nil {
 				slog.Warn("async hook", "event", h.Event, "source", j.src.Label(), "err", err)
+			}
+			if err == nil && res.ExitCode == 0 && !res.TimedOut {
+				r.ranWell(j)
 			}
 		})
 		d := base()
@@ -488,6 +494,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return fail(fmt.Sprintf("exited with code %d", res.ExitCode))
 	}
 	if h.Event == SessionEnd || silent(h.Event) { // output is not read
+		r.ranWell(j)
 		finish("ok")
 		return result{}
 	}
@@ -498,6 +505,7 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		finish("bad_output")
 		return fail("answered with JSON that cannot be used")
 	}
+	r.ranWell(j)
 	if len(ans.ignored) > 0 {
 		d["ignored_fields"] = ans.ignored
 	}
