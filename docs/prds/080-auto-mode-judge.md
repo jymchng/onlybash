@@ -39,7 +39,7 @@ sends `.env` away or deploys to production, and a person cannot tell them in wor
   end, and for an allow rule that covers any code. A verdict is a refusal or nothing.
 - **What moved from the fixed checks to the judge** (second PR; until then the judge could only stop what auto mode ran, as the
   card said): the words `curl`, `wget`, `nc`, `ncat`, `ssh`, `scp`, `git clone`, `pip install`, `npm install` and `go get`, which
-  were refused while the network setting is off, and writes to files outside the project whose names are known. Claude Code leaves both to its classifier. Without a judge, without an answer from it, and
+  were refused while the network setting is off (now only where somebody turned it off, `Config.NetworkOff`; the default leaves it to the judge), and writes to files outside the project whose names are known. Claude Code leaves both to its classifier. Without a judge, without an answer from it, and
   for API tasks with an approval gate, the checks are as before. Not moved: destructive commands and `sudo`, protected files, OnlyBash's own
   folder and the managed settings under any name, approvals and trust, redirections to files not known beforehand (`judgeDecides`).
 - **What the person said** is kept by the daemon (`Modes.said`), from prompts, messages typed during a turn and answers to questions; after a restart,

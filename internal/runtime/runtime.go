@@ -231,6 +231,9 @@ type Config struct {
 	// Network is whether the settings (sandboxNetwork) allow the run's
 	// commands to use the network, whatever the agent's own flag says.
 	Network bool
+	// NetworkOff is set when somebody turned the network off, and did not
+	// only leave it off: auto mode's judge may not lift that.
+	NetworkOff bool
 	// Sandbox is what confines the run's commands (PRD-061); nil: nothing.
 	Sandbox *SandboxInfo
 

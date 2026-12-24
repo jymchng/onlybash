@@ -998,6 +998,12 @@ func (s *Settings) SandboxNetworkOn() bool {
 	return s.SandboxNetwork != nil && *s.SandboxNetwork
 }
 
+// SandboxNetworkOff reports whether somebody turned that switch off in so many
+// words, rather than left it alone.
+func (s *Settings) SandboxNetworkOff() bool {
+	return (os.Getenv("ONLYBASH_SANDBOX_NETWORK") != "" || s.SandboxNetwork != nil) && !s.SandboxNetworkOn()
+}
+
 // AgentRetention is the resolved agentRetentionDays: 7 unless set. -1
 // disables the reaper, 0 deletes an auto agent as soon as it is unreferenced.
 func (s *Settings) AgentRetention() int {

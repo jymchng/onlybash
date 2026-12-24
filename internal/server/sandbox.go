@@ -130,6 +130,17 @@ func (e *Executor) sandboxNetwork(agent *core.Agent, flag *config.Settings) bool
 	return err == nil && e.srv.Config.SandboxNet && st.SandboxNetworkOn()
 }
 
+// networkTurnedOff reports whether the person, --settings, the environment or
+// the administrator turned the network of commands off. Settings that cannot
+// be read count as that.
+func networkTurnedOff(flag *config.Settings) bool {
+	if flag != nil && flag.SandboxNetwork != nil && !*flag.SandboxNetwork {
+		return true
+	}
+	st, err := config.LoadSettings(flag)
+	return err != nil || st.SandboxNetworkOff()
+}
+
 // taskExtraDirs are the folders a task may use besides its own: the
 // settings' permissions.additionalDirectories (with --bare the managed ones)
 // and Claude Code's --add-dir (absolute paths, one per line in the metadata

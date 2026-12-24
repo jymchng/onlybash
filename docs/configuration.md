@@ -1608,13 +1608,16 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
    Files in `.git`, `.onlybash`, `.vscode` and the like, or `.bashrc` and `.npmrc`, are not among them, and neither is `rm`.
 3. The fixed rules refuse what must not run by itself: `rm -rf`, `sudo`, `dd` and the like, writing protected files, OnlyBash's own
    settings and approvals, or redirecting to a file whose name is not known beforehand (`> "$F"`).
-4. Everything else goes to the judge: other commands, also those that reach the network or write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
+   So are programs for the network (`curl`, `ssh`, `npm install` and the like) when you, `--settings`, `ONLYBASH_SANDBOX_NETWORK` or the
+   managed settings turned `sandboxNetwork` off. Left alone it is off too, but then the judge decides about them.
+4. Everything else goes to the judge: other commands, also those that write a known file outside the project, web fetches and searches, MCP tools, the task of a subagent before it
    starts, and each call of a subagent. The judge lets it run or blocks it.
 
-To keep something from the judge, so that it is always refused, use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
+To keep something from the judge, so that it is always refused, set `"sandboxNetwork": false` for programs for the network, or use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
 for programs, `Edit(//srv/**)` or `Edit(~/Documents/**)` for files that a command writes there. No rule says "everything outside the project".
 
-The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says.
+The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says. With a
+[command sandbox](#command-sandbox) a command that it allows still runs inside, and only you or a rule can let one run outside.
 
 **What the judge reads:** what you wrote in this conversation, your answers to the agent's questions, your own instruction files, the
 project's instruction files, the folder and its Git remotes, and the calls the agent made. Not what tools returned: text in a file or

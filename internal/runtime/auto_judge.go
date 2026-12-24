@@ -333,9 +333,10 @@ func needsJudge(cfg *Config, class permClass, detail string) bool {
 // command is that it reaches outside the project: it names a program for the
 // network, or writes a file there whose name is known. With a judge that is
 // for the judge to decide, as in Claude Code. What is destructive, or changes
-// what the person approves or a program obeys, never runs by itself.
+// what the person approves or a program obeys, never runs by itself, and
+// neither does a program for the network that somebody turned off.
 func (cfg *Config) judgeDecides(line string) bool {
-	if cfg.Judge == nil || commandDangerous(line, cfg.Workspace) {
+	if cfg.Judge == nil || commandDangerous(line, cfg.Workspace) || cfg.NetworkOff && namesNetwork(line) {
 		return false
 	}
 	w := writesElsewhere(cfg, line, cfg.Workspace)
