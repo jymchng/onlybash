@@ -1,0 +1,17 @@
+$ ONLYBASH_HOME=empty onlybash -p --output-format json hi 2>
+/dev/null
+exit code 1
+$ onlybash -p --bogus hi 2>&1 | head -5
+flag provided but not defined: -bogus
+usage: onlybash root
+
+  -add-dir value
+        another folder the file tools may use (repeatable)
+$ onlybash -p "run: sleep 60" & sleep 4; kill -STOP DAEMON;
+kill -TERM %1; wait
+onlybash: interrupted, but not all work was stopped and it m
+ay go on (`onlybash agents` shows it): Post "http://127.0.0.
+1:39797/v1/tasks/tsk_my1ng5b408642e80904dab36/cancel": conte
+xt deadline exceeded
+onlybash: running the SessionEnd hooks…
+exit code 143 after 65 seconds
