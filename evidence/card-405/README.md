@@ -13,3 +13,7 @@ columns, as text (`.txt`) and with its colours (`.ansi`, `cat` shows it).
 | `05-*` | `/fork` with a prompt while a turn runs |
 | `06-*` | `/fork` without one: the copy waits |
 | `07-*` | both copies in the agents hub |
+| `11-*` | a skill with `context: fork` and `agent: looker`, typed: the turn ends at once |
+| `12-*` | its answer arrives |
+| `13-*` | a skill with `background: false`: the turn waits |
+| `14-*` | and ends with the answer |

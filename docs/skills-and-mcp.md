@@ -39,6 +39,7 @@ See template.md for the format.
 | `model` | for the turn, when you type `/release-notes` |
 | `effort` | for the rest of the turn, also when the model loads the skill |
 | `paths` | the files it is for |
+| `context: fork`, `agent`, `background` | runs in a [subagent of its own](#a-skill-in-a-subagent) |
 | `disable-model-invocation: true` | only you can run it |
 | `user-invocable: false` | only the model can load it |
 
@@ -64,8 +65,38 @@ the turn starts is not bound by it; use a deny rule in the settings for that.
   `ONLYBASH_EFFORT_LEVEL` goes before it.
 - `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
   match it: the model is told from the start what the skill is for, and decides.
-- A field that does nothing here (`context`, `agent`, `hooks`, `shell`, `metadata`,
+- A field that does nothing here (`hooks`, `shell`, `metadata`,
   `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
+
+#### A skill in a subagent
+
+With `context: fork` a new subagent gets the skill's text as its task. It sees nothing
+of the conversation, so the text has to say everything; to hand over a task *with* the
+conversation, use [`/subtask`](tui.md#fork-and-subtask).
+
+```markdown
+---
+name: deep-research
+description: Research a topic thoroughly
+context: fork
+agent: explorer
+---
+Research $ARGUMENTS in this project. Name the files.
+```
+
+- `agent` is an [agent file](agents.md), with its tools, model and permission mode. Any
+  other name makes a new subagent with your conversation's settings; without the field it is
+  `general-purpose`. There is no built-in `Explore`.
+- It works in the background and its answer comes back as a notification. With
+  `background: false`, with `-p` and in a subagent the turn waits for the answer instead.
+- `effort`, `model` and `disallowed-tools` of the skill are the subagent's, not the
+  conversation's. The permission mode, the sandbox and the deny rules are the conversation's.
+- It works in the project folder, uncommitted changes included, unless the agent file
+  says `isolation: worktree`.
+- Rules for `Agent(…)` count, by the name in `agent`. Where a run may start no subagents,
+  it reads the skill itself.
+- The skill's own commands run before it starts, under the
+  [usual conditions](#commands-in-a-skill).
 
 **Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
 `allowed-tools`:

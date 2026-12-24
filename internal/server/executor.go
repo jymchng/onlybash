@@ -496,7 +496,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			about = s.ext.about(ctx, task.Metadata, servers)
 		}
 	}
-	if depth == 0 && task.Metadata[metaPhaseModel] == "" {
+	if (depth == 0 || task.Metadata[forkedSkillKey] != "") && task.Metadata[metaPhaseModel] == "" {
 		agent = e.skillModel(ctx, task, session, agent, runSkills)
 	}
 	provider, err := s.providerFor(agent.Provider)

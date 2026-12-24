@@ -31,7 +31,7 @@ type delegator struct {
 	exec   *Executor
 	parent *core.Task // a copy: a subagent can outlive the parent's run
 	depth  int
-	fork   *fork // the child has a copy of the conversation (/subtask)
+	fork   bool // the child has a copy of the conversation (/subtask)
 }
 
 func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
@@ -54,7 +54,7 @@ var _ runtime.Delegator = (*delegator)(nil)
 // stopped reports whether the parent was cancelled. A person at the prompt who
 // stops a turn keeps its subagents.
 func (d *delegator) stopped(ctx context.Context) bool {
-	if d.fork != nil || d.parent.Metadata[InteractiveKey] == "true" {
+	if d.fork || d.parent.Metadata[InteractiveKey] == "true" {
 		return false
 	}
 	t, err := d.exec.srv.Store.GetTask(ctx, d.parent.ID)
@@ -73,7 +73,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	var child *core.Agent
 	var def *childDefinition
 	var err error
-	if d.fork != nil {
+	if d.fork {
 		child, err = d.forkAgent(ctx)
 	} else {
 		child, def, err = d.resolveChild(ctx, agentRef, input)
@@ -95,9 +95,12 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if def != nil && opts.Isolation == "" {
 		opts.Isolation = def.isolation
 	}
+	if opts.Skill != nil && opts.Isolation == "" {
+		opts.Isolation = "none" // it is about what is in this folder now
+	}
 	childID := core.NewID(core.PrefixTask)
 	meta := map[string]string{}
-	if d.fork != nil {
+	if d.fork {
 		meta = forkMetadata(d.parent)
 	}
 	meta["delegated"] = "true"
@@ -151,7 +154,7 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// The child works under the parent's current permission mode, as
 	// Claude Code's subagents do.
 	childExec := child.Execution
-	if d.fork != nil {
+	if d.fork {
 		childExec = d.parent.Execution // with the budget of a turn
 	}
 	childExec.PermissionMode = d.parent.Execution.PermissionMode
@@ -160,6 +163,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	}
 	if def != nil {
 		def.restrict(meta, &childExec)
+	}
+	if opts.Skill != nil {
+		d.forkedSkill(meta, opts.Skill)
 	}
 	childTask := &core.Task{
 		ID:           childID,
@@ -188,8 +194,8 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		Type: "task.accepted", At: core.Now(),
 		Data: map[string]any{"parent_task_id": d.parent.ID, "delegated": true},
 	})
-	if d.fork != nil {
-		d.fork.started(childTask)
+	if opts.Started != nil {
+		opts.Started(childTask)
 	}
 	if d.stopped(ctx) {
 		// Who stopped the parent may have looked for its subagents before

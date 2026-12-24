@@ -10,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
@@ -20,9 +21,22 @@ const forkKey = "fork_of"
 // forkName is the name of such a subagent, as Claude Code's Agent(fork).
 const forkName = "fork"
 
-// fork makes a delegator's child a copy of the parent's conversation.
-type fork struct {
-	started func(*core.Task) // called once the child is in the store
+// forkedSkillKey is task metadata: the skill with context: fork that a
+// subagent runs.
+const forkedSkillKey = "skill"
+
+// forkedSkill puts a skill's own fields on the subagent that runs it.
+func (d *delegator) forkedSkill(meta map[string]string, sk *skills.Skill) {
+	meta[forkedSkillKey] = sk.Name
+	if sk.Effort != "" && d.parent.Metadata[runtime.EffortFixedKey] != "true" {
+		meta["effort"] = sk.Effort
+	}
+	for _, r := range sk.DisallowedTools {
+		if have := meta["disallowed_tools"]; have != "" {
+			r = have + "\n" + r
+		}
+		meta["disallowed_tools"] = r
+	}
 }
 
 // Subtask implements POST /v1/sessions/{id}/subtasks: a subagent with a copy
@@ -43,10 +57,10 @@ func (e *Executor) Subtask(ctx context.Context, sessionID, input, description st
 	parent.Metadata, parent.Execution = last.Metadata, last.Execution
 	d := e.delegatorFor(&parent, 0)
 	child, failed := make(chan *core.Task, 1), make(chan error, 1)
-	d.fork = &fork{started: func(t *core.Task) { child <- t }}
+	d.fork = true
 	e.srv.shells.InBackground(ctx, sessionID, description, forkName, func(bg context.Context) (string, error) {
 		answer, err := d.Delegate(runtime.WithDelegationOptions(bg, runtime.DelegationOptions{
-			Description: description, Background: true, Isolation: "none",
+			Description: description, Background: true, Isolation: "none", Started: func(t *core.Task) { child <- t },
 		}), forkName, input)
 		failed <- err
 		return answer, err

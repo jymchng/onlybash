@@ -203,6 +203,8 @@ type runState struct {
 	spending     spending   // prices of this run's replies (metering.go)
 	reply        replyFacts // about the reply whose tool calls run now
 	repeat       repeatCounter
+	// hookAdd is what hooks added to the prompt.
+	hookAdd string
 	// notes are the turn-context blocks given in this session (PRD-044).
 	notes *turnNotes
 	// images are the ones the last request held, by hash (PRD-073).
@@ -309,6 +311,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return &Result{Elapsed: watch()}, err
 		}
 		hookAdd = start + add
+		st.hookAdd = hookAdd
 	}
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
@@ -331,6 +334,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return e.answerAlone(st, said)
 		}
 		prompt = skills.CommandMarks(name, strings.TrimSpace(args)) + text + hookAdd
+	} else if sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt); ok && forksSkill(st.tools, sk) {
+		said, err := e.typedFork(runCtx, &cfg, st, sk, args)
+		if berr := e.interruption(runCtx, st); berr != nil {
+			return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
+		}
+		if err != nil {
+			e.failRun(st, err, "failed")
+			return &Result{Elapsed: watch()}, err
+		}
+		return e.answerAlone(st, said)
 	} else {
 		text, err := e.userPrompt(runCtx, &cfg, ws, st.tools)
 		if berr := e.interruption(runCtx, st); berr != nil {
@@ -1109,7 +1122,11 @@ func (e *EngineImpl) answerAlone(st *runState, text string) (*Result, error) {
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
-	st.tr.Append(TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt, Timestamp: st.clock(), TaskID: taskID})
+	entry := TranscriptEntry{Role: model.RoleUser, Content: cfg.Prompt + st.hookAdd, Timestamp: st.clock(), TaskID: taskID}
+	if st.hookAdd != "" {
+		entry.Shown = &core.Shown{Text: cfg.Prompt}
+	}
+	st.tr.Append(entry)
 	st.tr.Append(TranscriptEntry{Role: model.RoleAssistant, Content: text, Timestamp: st.clock()})
 	if err := st.tr.Save(); err != nil {
 		return nil, errs.Errorf("runtime: save transcript: %w", err)
