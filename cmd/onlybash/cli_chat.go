@@ -348,6 +348,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 
 	ctx, cancel := signalContext()
+	if printResult {
+		cancel()
+		ctx, cancel = printContext()
+	}
 	defer cancel()
 	// Zero setup: with no server named, the TUI uses the per-user daemon
 	// (started on demand), so every `onlybash` of this user shares it.
@@ -961,6 +965,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if errors.As(err, &bg) {
 			fmt.Fprintln(stdout, bg.Notice())
 			return exitOK
+		}
+		if code := stopCode(ctx); code != 0 {
+			return code
 		}
 		if errors.Is(err, tui.ErrPrintFailed) {
 			return exitError // the JSON result already says why

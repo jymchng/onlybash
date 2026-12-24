@@ -1,0 +1,24 @@
+$ onlybash -p "run: sleep 6; echo still > after-ctrl-c.txt"
+^Conlybash: task stream closed before completion
+$ echo exit code $?
+exit code 1
+$ ls
+README.md  after-ctrl-c.txt  main.go
+$ onlybash agents --json
+[]
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
