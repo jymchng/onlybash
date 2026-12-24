@@ -134,7 +134,7 @@ func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace,
 				return errorResult("command denied by sandbox: %v", err)
 			}
 			if ctx.Err() != nil {
-				return errorResult("command interrupted: %v", ctx.Err())
+				return interruptedResult(ctx, res, e.toolOutputBudget(cfg))
 			}
 			return errorResult("command could not be run: %v", err)
 		}
@@ -144,6 +144,22 @@ func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace,
 		r = bashResult(res, e.toolOutputBudget(cfg))
 	}
 	noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+	return r
+}
+
+// interruptedResult is a command that was stopped with its turn: what it had
+// printed is kept, for the person and the model.
+func interruptedResult(ctx context.Context, res *sandbox.ExecResult, maxOut int) toolResult {
+	why := "command interrupted"
+	if !errors.Is(ctx.Err(), context.Canceled) {
+		why += ": " + ctx.Err().Error()
+	}
+	if res == nil {
+		return errorResult("%s", why)
+	}
+	res.ExitCode = -1
+	r := bashResult(res, maxOut)
+	r.IsError, r.Data["error"] = true, why
 	return r
 }
 
@@ -234,8 +250,18 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
+	if ctx.Err() != nil {
+		return interruptedResult(ctx, nil, 0)
+	}
 	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.toolOutputBudget(cfg))
 	if background {
+		if ctx.Err() != nil {
+			// Stopped as it started: who stopped the turn may have looked for
+			// its background commands before this one was there to be seen.
+			cfg.Shells.markNotified(sh.info.ID)
+			cfg.Shells.Kill(sh.info.ID)
+			return interruptedResult(ctx, sh.result, e.toolOutputBudget(cfg))
+		}
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
 			"background": true,
@@ -297,7 +323,7 @@ wait:
 		case <-ctx.Done():
 			cfg.Shells.Kill(sh.info.ID)
 			sendTail()
-			return errorResult("command interrupted: %v", ctx.Err())
+			return interruptedResult(ctx, sh.result, e.toolOutputBudget(cfg))
 		}
 	}
 	if sh.err != nil {

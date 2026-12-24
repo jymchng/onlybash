@@ -1,0 +1,29 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/tmp/demo
+
+[38;5;205m[48;5;236m❯ [39mslow: 30 [49m
+
+[38;5;205m● [39mSlow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+
+
+[38;5;214m■ Interrupted, what should the Agent do?[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: for i in 1 2 3; do echo test $i passed; done; sleep [49m
+[48;5;236m  30                                                       [49m
+
+[38;5;205m● [39mBash[38;5;241m(for i in 1 2 3; do echo test $i passed; done; sleep…)
+[39m  [38;5;241m⎿ [39m [38;5;241mtest 1 passed[39m
+     [38;5;241mtest 2 passed[39m
+     [38;5;241mtest 3 passed[39m
+
+[38;5;214m■ Interrupted, what should the Agent do?[39m
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m

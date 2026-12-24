@@ -1,5 +1,7 @@
 # A model left because of its rate limit (card 390)
 
+Since card 414 a rate limit no longer changes the model: see [card-414](../card-414/README.md).
+
 The built program of this branch in tmux, with a stand-in model server on this
 machine: `limited-1` answers every request with HTTP 429, `small-1` is the
 `fallbackModel`. Typed: `hello`. The project folder is shortened in the files.

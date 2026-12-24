@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"os/exec"
@@ -98,6 +99,10 @@ type Runner struct {
 	set   *Set
 	cwd   string
 	match RuleMatch
+	// Async keeps the async hooks, and Session is whose they are: they end
+	// with it. A subagent's are its main conversation's.
+	Async   *Async
+	Session string
 
 	mu       sync.Mutex
 	reported map[string]bool // sources already reported as changed
@@ -105,7 +110,7 @@ type Runner struct {
 
 // NewRunner returns a Runner for a run working in cwd.
 func NewRunner(set *Set, cwd string, match RuleMatch) *Runner {
-	return &Runner{set: set, cwd: cwd, match: match, reported: map[string]bool{}}
+	return &Runner{set: set, cwd: cwd, match: match, Async: &Async{}, reported: map[string]bool{}}
 }
 
 type job struct {
@@ -137,7 +142,7 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 			}
 			// Identical hooks run once.
 			// Plugins share command lines that name different files.
-			key := string(encode([]any{src.Plugin, h.State, h.Command, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
+			key := string(encode([]any{src.Plugin, h.State, h.URL, h.headers, h.EnvVars, h.Async, h.Command, h.hasArgs, h.Args, h.timeout(), h.OnFailure}))
 			if seen[key] {
 				continue
 			}
@@ -157,11 +162,14 @@ func (r *Runner) jobs(event, tool string, input json.RawMessage) []job {
 func limitSessionEnd(jobs []job) {
 	budget, set := sessionEndTimeout()
 	for _, j := range jobs {
-		if !set && j.src.Scope != ScopePlugin {
+		if !set && j.src.Scope != ScopePlugin && !j.h.Async {
 			budget = max(budget, min(j.limit, sessionEndMax))
 		}
 	}
 	for i := range jobs {
+		if jobs[i].h.Async {
+			continue
+		}
 		jobs[i].limit = min(jobs[i].limit, budget)
 	}
 }
@@ -331,13 +339,17 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	h := j.h
 	fail := func(what string) result {
 		if h.failsClosed() {
-			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s, and it is set to block on failure", h.Event, h.Command, what)}
+			return result{decision: Block, reason: fmt.Sprintf("the %s hook %q %s, and it is set to block on failure", h.Event, h.name(), what)}
 		}
 		return result{}
 	}
 	// What went wrong with a session event's hook is said to the person: no
 	// tool call or prompt shows it.
 	told := h.Event == SessionStart || h.Event == SessionEnd || h.Event == PreCompact
+	broke := "could not be started"
+	if h.Type == typeHTTP { // the person cannot see that a server is away
+		told, broke = h.Event != Notification && h.Event != StopFailure, "got no usable answer"
+	}
 	base := func() map[string]any {
 		d := map[string]any{"event": h.Event, "source": j.src.Label(), "command": termtext.Printable(h.Line())}
 		if req.ToolCallID != "" {
@@ -364,9 +376,24 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	if ctx.Err() != nil {
 		return result{decision: Block, reason: "the run was cancelled"}
 	}
+	if h.Async {
+		r.Async.start(r.Session, func(ctx context.Context) {
+			if _, err := r.exec(ctx, j, stdin); err != nil && ctx.Err() == nil {
+				slog.Warn("async hook", "event", h.Event, "source", j.src.Label(), "err", err)
+			}
+		})
+		d := base()
+		d["outcome"] = "async"
+		emit("hook.finished", d)
+		return result{}
+	}
 	emit("hook.started", base())
 	started := time.Now()
-	res, err := r.exec(ctx, j, stdin)
+	run := r.exec
+	if h.Type == typeHTTP {
+		run = r.post
+	}
+	res, err := run(ctx, j, stdin)
 	d := base()
 	d["duration_ms"] = max(0, time.Since(started).Milliseconds())
 	tell := func(what string, res *sandbox.ExecResult) {
@@ -375,6 +402,9 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		}
 		if res != nil && strings.TrimSpace(res.Stderr) != "" {
 			what += ": " + strings.Join(strings.Fields(res.Stderr), " ")
+		}
+		if h.Type == typeHTTP {
+			what, d["failed"] = termtext.Printable(h.URL)+" "+what, true
 		}
 		if r := []rune(what); len(r) > maxTold {
 			what = string(r[:maxTold]) + "…"
@@ -391,9 +421,12 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 		return result{decision: Block, reason: "the run was cancelled"}
 	case err != nil:
 		d["error"] = err.Error()
-		tell("could not be started ("+err.Error()+")", nil)
+		tell(broke+" ("+err.Error()+")", nil)
 		finish("error")
-		return fail("could not be started")
+		if h.Type == typeHTTP {
+			broke += " (" + err.Error() + ")"
+		}
+		return fail(broke)
 	case res.TimedOut:
 		tell(fmt.Sprintf("was stopped after %s, its time limit", j.limit), nil)
 		finish("timeout")
@@ -443,6 +476,81 @@ func (r *Runner) one(ctx context.Context, req Request, j job, stdin string, emit
 	}
 	return ans.result
 }
+
+// name is how a hook is called in a message.
+func (h Handler) name() string {
+	if h.Type == typeHTTP {
+		return h.URL
+	}
+	return h.Command
+}
+
+// inBackground bounds the async hooks that run at once; more of them wait.
+var inBackground = make(chan struct{}, 2*maxParallel)
+
+// Async holds the async hooks that run. Nobody reads what they say.
+type Async struct {
+	mu     sync.Mutex
+	closed bool
+	runs   map[*asyncRun]struct{}
+	wg     sync.WaitGroup
+}
+
+type asyncRun struct {
+	session string
+	cancel  context.CancelFunc
+}
+
+func (a *Async) start(session string, run func(context.Context)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	me := &asyncRun{session, cancel}
+	if a.runs == nil {
+		a.runs = map[*asyncRun]struct{}{}
+	}
+	a.runs[me] = struct{}{}
+	a.wg.Go(func() {
+		select {
+		case inBackground <- struct{}{}:
+			run(ctx)
+			<-inBackground
+		case <-ctx.Done():
+		}
+		cancel()
+		a.mu.Lock()
+		delete(a.runs, me)
+		a.mu.Unlock()
+	})
+}
+
+// End stops the hooks of a session that is over.
+func (a *Async) End(session string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for r := range a.runs {
+		if r.session == session {
+			r.cancel()
+		}
+	}
+}
+
+// Close stops all of them, waits until they are gone and starts no more.
+func (a *Async) Close() {
+	a.mu.Lock()
+	a.closed = true
+	for r := range a.runs {
+		r.cancel()
+	}
+	a.mu.Unlock()
+	a.Wait()
+}
+
+// Wait returns when none runs any more.
+func (a *Async) Wait() { a.wg.Wait() }
 
 // keptEnv is the environment a hook gets: never the daemon's keys.
 func keptEnv() []string {

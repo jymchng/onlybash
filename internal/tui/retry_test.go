@@ -30,8 +30,15 @@ func TestRetryCountdownLine(t *testing.T) {
 	if next.retry != nil {
 		t.Fatal("retry not cleared by the answer")
 	}
+	for _, width := range []int{100, 60} {
+		m.width = width
+		m.retry = &retryWait{status: 429, attempt: 1, max: 10}
+		if got := stripANSI(m.liveView()); !strings.HasSuffix(got, "(2/10)\n     Esc to stop, then /model for another model\n") {
+			t.Errorf("how to stop is not said at %d columns:\n%s", width, got)
+		}
+	}
 	m.retry = &retryWait{status: 529, attempt: 1, max: 10}
-	if got := m.retryLine(now); !strings.HasPrefix(got, "Provider overloaded") {
+	if got := m.retryLine(now); !strings.HasPrefix(got, "Provider overloaded") || strings.Contains(m.liveView(), "/model") {
 		t.Fatalf("529 %q", got)
 	}
 	m.retry = &retryWait{attempt: 1, max: 10, reason: "The address of x cannot be found (no such host)"}
@@ -43,29 +50,21 @@ func TestRetryCountdownLine(t *testing.T) {
 // Which model answers now is said live, in a view of the session's events,
 // and when the conversation is opened again.
 func TestFallbackIsSaid(t *testing.T) {
-	var next *model
-	for want, data := range map[string]map[string]any{
-		"Switched to small because big is not available. Your next message tries big first.": {"from": "big", "to": "small", "error": "HTTP 503"},
-		"Switched to small because big is rate limited. Your next message tries big first.":  {"from": "big", "to": "small", "error": "HTTP 429", "rate_limited": true},
-	} {
-		m := newModel(plainOpts())
-		m.width, m.height = 100, 30
-		m.retry = &retryWait{status: 503, attempt: 9, max: 10}
-		next, _ = m.handleEvent(&core.Event{Type: "model.fallback", Data: data})
-		if next.retry != nil {
-			t.Error("the wait for the first model is still shown")
-		}
-		if got := strings.Join(strings.Fields(stripANSI(next.View())), " "); !strings.Contains(got, want) {
-			t.Errorf("live, want %s:\n%s", want, got)
-		}
-		o := plainOpts()
-		if got := RenderEvent(&o, &core.Event{Type: "model.fallback", Data: data}); !strings.Contains(stripANSI(got), want) { // -p
-			t.Errorf("-p, want %s: %s", want, got)
-		}
-		p := transcriptPart{entries: []map[string]any{{"role": "assistant", "content": "hello", "notice": want}}}
-		if got := strings.Join(strings.Fields(stripANSI(p.render(&o, nil, 60))), " "); !strings.HasPrefix(got, "⚠ "+want) {
-			t.Errorf("reopened, want %s:\n%s", want, got)
-		}
+	want := core.SwitchedModel("big", "small")
+	m := newModel(plainOpts())
+	m.width, m.height = 100, 30
+	m.retry = &retryWait{status: 503, attempt: 9, max: 10}
+	next, _ := m.handleEvent(&core.Event{Type: "model.fallback", Data: map[string]any{"from": "big", "to": "small", "error": "HTTP 503"}})
+	if next.retry != nil {
+		t.Error("the wait for the first model is still shown")
+	}
+	if got := strings.Join(strings.Fields(stripANSI(next.View())), " "); !strings.Contains(got, want) {
+		t.Errorf("live:\n%s", got)
+	}
+	o := plainOpts()
+	p := transcriptPart{entries: []map[string]any{{"role": "assistant", "content": "hello", "notice": want}}}
+	if got := strings.Join(strings.Fields(stripANSI(p.render(&o, nil, 60))), " "); !strings.HasPrefix(got, "⚠ "+want) {
+		t.Errorf("reopened:\n%s", got)
 	}
 	// A wait read again later does not begin anew.
 	next, _ = next.handleEvent(&core.Event{Type: "model.retry", At: time.Now().Add(-6 * time.Second), Data: map[string]any{"delay_ms": 8000.0, "attempt": 1.0, "max_attempts": 10.0, "status": 429.0}})

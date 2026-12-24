@@ -85,7 +85,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&appendSystemPrompt, "append-system-prompt", "", "add text to the end of the system prompt")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
 		fs.StringVar(&jsonSchema, "json-schema", "", "with --print: a JSON Schema (an object) the result must match")
-		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is rate limited, overloaded or not available (comma separated; setting fallbackModel)")
+		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is overloaded or not available (comma separated; setting fallbackModel)")
 		fs.StringVar(&newSessionID, "session-id", "", "use this UUID as the new conversation's session id")
 		fs.BoolVar(&partialMessages, "include-partial-messages", false, "with --print --output-format=stream-json: also print text as it arrives")
 		fs.BoolVar(&replayUser, "replay-user-messages", false, "with stream-json input and output: echo each user message back")
@@ -401,7 +401,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if cfg.NothingSetUp() && cfg.Model == "" && *model+*provider+*agent == "" && !latest && !resume && command != "agents" {
 			// No turn could run: say what to do, and start no daemon that
 			// would not know the key the person sets next.
-			return fail(stderr, errors.New(cfg.ProviderProblem(cfg.Provider)))
+			problem := cfg.ProviderProblem(cfg.Provider)
+			if printResult && outputFormat != "text" {
+				// A script reads it where Claude Code says that a login is missing.
+				if err := tui.PrintNotStarted(stdout, problem); err != nil {
+					return fail(stderr, err)
+				}
+				return exitError
+			}
+			return fail(stderr, errors.New(problem))
 		}
 		if !cfg.Configured(cfg.Provider) {
 			// A warning, not a blocker: the TUI may still be used to pick
@@ -856,7 +864,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				if words := tui.ArgumentMentions(argument, ws, addDirs); words != "" {
+				if words := tui.ArgumentMentions(argument, ws, addDirs, false); words != "" {
 					md[core.MetaFileMentions] = words
 				}
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
