@@ -41,7 +41,7 @@ func TestForwardSubagents(t *testing.T) {
 		var buf bytes.Buffer
 		opts := Options{Out: &buf, OutputFormat: "stream-json", ForwardSubagents: forward, Client: client.New(srv.URL)}
 		started := &core.Event{Type: "subagent.started", Data: map[string]any{"child_task_id": "tsk_a", "tool_call_id": "c1"}}
-		if err := printJSON(context.Background(), opts, "tsk_1", fakeStream(
+		if err := printJSON(context.Background(), &opts, "tsk_1", fakeStream(
 			&core.Event{Type: "tool.start", SessionID: "ses_1", Data: map[string]any{"tool_call_id": "c1", "tool": "task"}},
 			started, started, &core.Event{Type: "task.completed", Data: map[string]any{"output": "Done."}})); err != nil {
 			t.Fatal(err)

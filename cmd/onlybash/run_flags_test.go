@@ -64,7 +64,7 @@ func TestRunFlagsReachTheTask(t *testing.T) {
 	}
 	o := tui.Options{PrintResult: true, OutputFormat: "stream-json", PermissionPromptTool: "mcp__a__b"}
 	r.options(&o)
-	md := tui.TaskMetadata(o)
+	md := tui.TaskMetadata(&o)
 	for k, want := range map[string]string{"safe_mode": "true", "betas": "a,b", "permission_prompts": "none", "permission_prompt_tool": "",
 		"append_subagent_system_prompt": "Cite paths.", "setup": "maintenance", "setup_only": "", "hook_events": "true"} {
 		if md[k] != want {
