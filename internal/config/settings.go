@@ -194,6 +194,22 @@ type Settings struct {
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
 	// OutputStyle names the style of the model's answers (output_styles.go).
 	OutputStyle string `json:"outputStyle,omitempty"`
+	// Language is the language the model answers in, whatever its name.
+	Language string `json:"language,omitempty"`
+	// Attribution is what the model adds to commits and pull requests, and
+	// IncludeCoAuthoredBy Claude Code's older switch for it.
+	Attribution         *Attribution `json:"attribution,omitempty"`
+	IncludeCoAuthoredBy *bool        `json:"includeCoAuthoredBy,omitempty"`
+	// ClaudeMdExcludes are globs of instruction files to leave out, and
+	// ClaudeMd is the administrator's own text (managed settings only).
+	ClaudeMdExcludes []string `json:"claudeMdExcludes,omitempty"`
+	ClaudeMd         string   `json:"claudeMd,omitempty"`
+	// CompanyAnnouncements are shown when the TUI starts, one at a time.
+	CompanyAnnouncements []string `json:"companyAnnouncements,omitempty"`
+	// RespectGitignore false lists ignored files after @, too.
+	RespectGitignore *bool `json:"respectGitignore,omitempty"`
+	// BashOutputMaxChars is how much of a command's output the model reads.
+	BashOutputMaxChars int `json:"bashOutputMaxChars,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -705,6 +721,23 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
 	str(&s.OutputStyle, o.OutputStyle)
+	str(&s.Language, o.Language)
+	if o.Attribution != nil {
+		s.Attribution = o.Attribution
+	}
+	if o.IncludeCoAuthoredBy != nil {
+		s.IncludeCoAuthoredBy = o.IncludeCoAuthoredBy
+	}
+	s.ClaudeMdExcludes = appendNew(s.ClaudeMdExcludes, o.ClaudeMdExcludes...)
+	if len(o.CompanyAnnouncements) > 0 {
+		s.CompanyAnnouncements = o.CompanyAnnouncements
+	}
+	if o.RespectGitignore != nil {
+		s.RespectGitignore = o.RespectGitignore
+	}
+	if o.BashOutputMaxChars != 0 {
+		s.BashOutputMaxChars = o.BashOutputMaxChars
+	}
 	for keys, to := range o.VimInsertModeRemaps {
 		if s.VimInsertModeRemaps == nil {
 			s.VimInsertModeRemaps = map[string]string{}

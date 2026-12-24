@@ -38,6 +38,16 @@ func Git(ctx context.Context, root string, pathspecs ...string) (files []string,
 // maxFiles files, after maxEntries files and directories (0: no limit), or
 // when ctx ends.
 func Walk(ctx context.Context, root string, maxFiles, maxEntries int) []string {
+	return walk(ctx, root, maxFiles, maxEntries, true)
+}
+
+// All lists files under root, ignored ones too, without git's own folder. It
+// stops after maxFiles, or when ctx ends.
+func All(ctx context.Context, root string, maxFiles int) []string {
+	return walk(ctx, root, maxFiles, 0, false)
+}
+
+func walk(ctx context.Context, root string, maxFiles, maxEntries int, ignore bool) []string {
 	var files []string
 	entries := 0
 	ignores := map[string]*gitignore{}
@@ -53,7 +63,7 @@ func Walk(ctx context.Context, root string, maxFiles, maxEntries int) []string {
 		return false
 	}
 	load := func(dirRel, abs string) {
-		if data, err := os.ReadFile(filepath.Join(abs, ".gitignore")); err == nil {
+		if data, err := os.ReadFile(filepath.Join(abs, ".gitignore")); ignore && err == nil {
 			ignores[dirRel] = parseGitignore(string(data))
 		}
 	}
@@ -75,7 +85,7 @@ func Walk(ctx context.Context, root string, maxFiles, maxEntries int) []string {
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
 			name := d.Name()
-			if strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || ignored(rel, true) {
+			if name == ".git" || ignore && (strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || ignored(rel, true)) {
 				return filepath.SkipDir
 			}
 			load(rel, p)
@@ -151,6 +161,10 @@ func (g *gitignore) match(rel string, dir bool) bool {
 	}
 	return out
 }
+
+// Match reports whether the whole of name matches pattern: path.Match with
+// "**" for any number of folders.
+func Match(pattern, name string) bool { return globMatch(pattern, name) }
 
 // globMatch is path.Match with "**" matching any number of folders.
 func globMatch(pattern, name string) bool {

@@ -61,6 +61,8 @@ type Options struct {
 	MCPConfig                     string   // --mcp-config: JSON object of extra MCP servers
 	StrictMCPConfig               bool     // --strict-mcp-config: only the MCPConfig servers
 	PluginDirs                    []string // --plugin-dir: absolute plugin folders for this conversation
+	MentionIgnored                bool     // respectGitignore: false
+	Announcements                 []string // companyAnnouncements
 	Bare                          bool     // --bare: minimal mode
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	SafeMode                      bool     // --safe-mode: the person's own additions stay off

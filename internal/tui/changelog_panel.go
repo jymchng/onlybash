@@ -186,6 +186,11 @@ func (v *changelogView) hint() string {
 	return "↑/↓ to select · enter to read · esc to close"
 }
 
+// announcement is one of the setting companyAnnouncements.
+func announcement(st *styles, text string) string {
+	return "  " + st.yellow.Render("Announcement: ") + termtext.Printable(strings.ReplaceAll(strings.TrimSpace(text), "\n", " ")) + "\n\n"
+}
+
 // updateNotice is what the first start after an update says.
 func updateNotice(st *styles, from, version string) string {
 	rels := changelog.Between(changelog.Releases(), from, version)

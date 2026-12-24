@@ -458,6 +458,9 @@ func (m *model) setUp(o *Options) {
 	m.histPos = -1
 	m.inputHistory = loadInputHistory(o.HistoryFile, m.historyProject())
 	m.history = append(m.history, headerMarker)
+	if n := len(o.Announcements); n > 0 {
+		m.history = append(m.history, announcement(m.styles, o.Announcements[rand.IntN(n)]))
+	}
 	if o.JustUpdated {
 		if n := updateNotice(m.styles, o.UpdatedFrom, o.Version); n != "" {
 			m.history = append(m.history, n)

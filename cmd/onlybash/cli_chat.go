@@ -146,6 +146,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	var defMode, defPerm, statusLine, notifChannel, editorMode string
 	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
+	var announcements []string
+	var ignoredFiles bool
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
 		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
@@ -166,6 +168,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
 			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
+		announcements, ignoredFiles = st.CompanyAnnouncements, st.RespectGitignore != nil && !*st.RespectGitignore
 		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
 			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
@@ -966,6 +969,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
+		Announcements:        announcements,
+		MentionIgnored:       ignoredFiles,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,

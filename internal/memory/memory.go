@@ -37,12 +37,19 @@ type File struct {
 	Root  string
 	Name  string
 	Scope string
+	Text  string // in place of a file: a text from the settings
 }
+
+// ScopeManaged marks the administrator's instructions, which nothing leaves out.
+const ScopeManaged = "Managed"
 
 //go:noinline
 func (f File) Path() string { return filepath.Join(f.Root, f.Name) }
 
 func (f File) Read() (text string, truncated bool, err error) {
+	if f.Text != "" {
+		return f.Text, false, nil
+	}
 	return read(f.Root, f.Name, maxFileBytes)
 }
 

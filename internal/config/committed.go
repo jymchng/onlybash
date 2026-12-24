@@ -156,6 +156,9 @@ func readKnownLayer(path string) (*Settings, error) {
 	if s.OutputStyle != "" && TrustedRepository(folderOf(path)) {
 		out.OutputStyle = s.OutputStyle
 	}
+	if (s.Language != "" || s.Attribution != nil || s.IncludeCoAuthoredBy != nil) && TrustedRepository(folderOf(path)) {
+		out.Language, out.Attribution, out.IncludeCoAuthoredBy = s.Language, s.Attribution, s.IncludeCoAuthoredBy
+	}
 	if strings.HasPrefix(why, untrusted) {
 		out.MCPServers = nil // one question for the folder, not one per server
 	}
@@ -211,7 +214,7 @@ func (s *Settings) narrowed() *Settings {
 		InstructionIndex: s.InstructionIndex, MaxOutputTokens: s.MaxOutputTokens, PromptCaching: s.PromptCaching,
 		PromptCacheTTL: s.PromptCacheTTL, RepeatCallNotice: s.RepeatCallNotice,
 		CompactMethod: s.CompactMethod, CompactKeepTokens: s.CompactKeepTokens, PreferredNotifChannel: s.PreferredNotifChannel,
-		PrefersReducedMotion: s.PrefersReducedMotion,
+		PrefersReducedMotion: s.PrefersReducedMotion, RespectGitignore: s.RespectGitignore, BashOutputMaxChars: s.BashOutputMaxChars,
 		EffortLevel:          s.EffortLevel, ModelSettings: s.ModelSettings,
 		// Compared with the person's by narrowTo.
 		Mode: s.Mode, SkillOverrides: s.SkillOverrides,
@@ -230,7 +233,7 @@ func (s *Settings) narrowed() *Settings {
 
 		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
 		// Not used from a project; Limits says so.
-		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion,
+		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion, ClaudeMd: s.ClaudeMd,
 	}
 	if s.NotifySpawner != "turn" {
 		o.NotifySpawner = s.NotifySpawner

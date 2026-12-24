@@ -917,6 +917,9 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		if taskSchema(cfg) != nil {
 			prompt += "\nThe user wants the result in a set format: when the task is done, call " + structuredToolName + " with the result as its parameters. That call ends the run.\n"
 		}
+		if cfg.Writing != "" {
+			prompt += "\n## Language and attribution\n" + cfg.Writing + "\n"
+		}
 		if ap := strings.TrimSpace(cfg.Task.Metadata["append_system_prompt"]); ap != "" {
 			prompt += "\n" + ap + "\n"
 		}
@@ -1726,7 +1729,11 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 		out = safeDispatch(ctx, cfg, st, call)
 	}
 	took := watch().Milliseconds()
-	payload := capToolPayload(out.encode(), e.toolOutputBudget(cfg))
+	most := e.toolOutputBudget(cfg)
+	if call.Name == "bash" {
+		most = e.bashOutputBudget(cfg)
+	}
+	payload := capToolPayload(out.encode(), most)
 	own := payload // what follows it is not the tool's
 	if n := st.reply.repeats[call.ID]; n > 0 {
 		payload = withRepeatNotice(payload, n)
@@ -1779,7 +1786,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	more, output := e.postToolUse(ctx, cfg, st, call, out, took)
 	if output != nil {
 		after := strings.TrimPrefix(payload, strings.TrimSuffix(own, "}"))
-		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), e.toolOutputBudget(cfg)), "}") + after
+		payload = strings.TrimSuffix(capToolPayload(replacedOutput(output), most), "}") + after
 		out.images = nil // they show the output too
 	}
 	notes = append(notes, more...)

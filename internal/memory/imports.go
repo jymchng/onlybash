@@ -122,6 +122,10 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 		if ctx.Err() != nil {
 			return nil
 		}
+		if f.Text != "" {
+			bases = append(bases, base{file: Loaded{File: f, Text: f.Text, Size: int64(len(f.Text))}})
+			continue
+		}
 		text, info, truncated, err := readFile(f.Root, f.Name)
 		if err != nil {
 			if _, there := os.Lstat(f.Path()); there == nil {
@@ -146,7 +150,7 @@ func Load(ctx context.Context, files []File, im Imports) []Loaded {
 	}
 	for _, b := range bases {
 		l.out = append(l.out, b.file)
-		l.follow(b.imports, b.real, b.file.File.Scope, b.file.File.Scope == "User", 1)
+		l.follow(b.imports, b.real, b.file.File.Scope, b.file.File.Scope != "Project", 1)
 	}
 	return l.out
 }

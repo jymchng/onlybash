@@ -293,11 +293,11 @@ type agentSummary struct {
 // goroutine, never in Update.
 func (m *model) loadMentionSources() tea.Cmd {
 	c := m.opts.Client
-	workspace := m.opts.Workspace
+	workspace, ignored := m.opts.Workspace, m.opts.MentionIgnored
 	addDirs := slices.Clone(m.opts.AddDirs)
 	return func() tea.Msg {
 		out := agentsLoadedMsg{
-			files:   workspaceFiles(workspace, mentionFileLimit()),
+			files:   workspaceFiles(workspace, mentionFileLimit(), ignored),
 			repos:   workspaceRepos(workspace, addDirs, 20),
 			addDirs: len(addDirs),
 		}

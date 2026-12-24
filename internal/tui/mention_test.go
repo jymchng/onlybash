@@ -91,7 +91,7 @@ func TestWorkspaceFilesBounded(t *testing.T) {
 	for _, n := range []string{"a.txt", "b.txt", "c.txt"} {
 		writeTestFile(t, dir+"/"+n, "x")
 	}
-	got := workspaceFiles(dir, 2)
+	got := workspaceFiles(dir, 2, false)
 	if len(got) != 2 {
 		t.Fatalf("want 2, got %v", got)
 	}
