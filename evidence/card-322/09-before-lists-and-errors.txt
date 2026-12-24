@@ -1,0 +1,14 @@
+$ onlybash session list
+ID                                AGENT                         STATUS   MACHINE  SPAWNED BY                    CREATED
+ses_my155jr7ecdc0857dd926c1d      agt_my155jr77aeaedf8d75815cc  stopped  laptop   -                             2026-12-24 05:48:52
+box:ses_my155nm7960f01fadf03832c                                idle     @box     ses_my155jr7ecdc0857dd926c1d  2026-12-24 05:48:57
+box:ses_my156f5zd74f9cdb91ba9f15                                idle     @box     ses_my155jr7ecdc0857dd926c1d  2026-12-24 05:49:33
+
+$ onlybash attach box:sc
+onlybash: 2 sessions match "sc":
+  ses_my156f5zd74f9cdb91ba9f15  scout two
+  ses_my155nm7960f01fadf03832c  scout
+Use more of the name, or the id.
+
+$ onlybash rm box:sc
+onlybash: 2 sessions on box match "sc"; use the id

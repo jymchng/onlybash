@@ -374,8 +374,12 @@ type RemoteRef struct {
 	LastTaskID    string    `json:"last_task_id,omitempty"`
 	LastTaskState TaskState `json:"last_task_state,omitempty"`
 	LastBrief     string    `json:"last_brief,omitempty"`
-	ProjectDir    string    `json:"project_dir,omitempty"`
-	Reason        string    `json:"reason,omitempty"`
+	// LastStarted and LastFinished are the last turn's times, by the clock of
+	// the machine that said them; only their difference is compared.
+	LastStarted  time.Time `json:"last_started,omitzero"`
+	LastFinished time.Time `json:"last_finished,omitzero"`
+	ProjectDir   string    `json:"project_dir,omitempty"`
+	Reason       string    `json:"reason,omitempty"`
 	// Notified lists remote task ids whose completion notice was already
 	// delivered, so a reconnect never sends one twice.
 	Notified []string `json:"notified,omitempty"`

@@ -711,9 +711,8 @@ func capText(s string, n int) string {
 }
 
 // notifySpawner tells the session that spawned this one that one of its
-// turns ended (PRD-010). Default delivery queues the notice for the
-// spawner's next model call (settings notifySpawner "queue"); "turn"
-// starts a turn for it when the spawner is idle.
+// turns ended (PRD-010): before its next model call, or in a turn the daemon
+// starts for it when it is idle (see deliverNotice).
 func (e *Executor) notifySpawner(ctx context.Context, task *core.Task, session *core.Session, outcome, text string) {
 	if task.ParentTaskID != "" || session == nil || session.SpawnedBy == nil || !session.SpawnedBy.Notify {
 		return
@@ -748,8 +747,10 @@ func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID strin
 }
 
 // deliverNotice puts a notice about or from session before the session to:
-// queued for its next model call, or as a turn (settings notifySpawner
-// "turn") when it is idle. data is the event that shows it. It reports false
+// queued for its next model call. When it is idle, a wake follows (settings
+// notifySpawner "wake", the default: PRD-065's turns, with their limit), or a
+// turn at once ("turn"), or nothing before its next prompt ("queue"). data is
+// the event that shows it. It reports false
 // when the session to is gone.
 func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, session *core.Session, notice string, data map[string]any) bool {
 	s := e.srv
@@ -759,8 +760,9 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 		slog.Info("nobody to tell; notice dropped", "session_id", session.ID, "to", to)
 		return false
 	}
-	delivery := "queued"
-	if config.NotifySpawnerMode() == "turn" && !sessionBusy(ctx, s.Store, spawnerSession.ID) {
+	delivery, mode := "queued", config.NotifySpawnerMode()
+	busy := sessionBusy(ctx, s.Store, spawnerSession.ID)
+	if mode == "turn" && !busy {
 		r := &recipient{Recipient: runtime.Recipient{Name: spawnerSession.Title, SessionID: spawnerSession.ID}}
 		if ts := (&spawner{exec: e}).topTasks(ctx, spawnerSession.ID); len(ts) > 0 {
 			r.last = ts[len(ts)-1]
@@ -779,8 +781,13 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 			slog.Info("start spawner turn for notice", "spawner", spawnerSession.ID, "err", err)
 			s.shells.Notify(spawnerSession.ID, notice)
 		}
+	} else if mode == "wake" {
+		s.shells.NotifyWake(spawnerSession.ID, notice)
 	} else {
 		s.shells.Notify(spawnerSession.ID, notice)
+	}
+	if !busy && delivery == "queued" && (mode != "wake" || s.turns.WakeHeld(ctx, spawnerSession.ID)) {
+		data["held"] = true // the agent hears of it with the next prompt only
 	}
 	// On the spawner's running turn when it has one, so a terminal
 	// following that turn shows the notice row; else on the turn that

@@ -119,7 +119,8 @@ type sshTunnel struct {
 	cmd     *exec.Cmd
 	done    chan struct{}
 	sock    string
-	key     string // the remote daemon's control key: memory only
+	tr      *hostTransport // over sock, for all requests
+	key     string         // the remote daemon's control key: memory only
 	version string
 	url     string
 	lastUse time.Time
@@ -305,6 +306,22 @@ func binScript(h config.RemoteHost) string {
 		`if [ -z "$B" ]; then echo "onlybash is not installed" >&2; exit 127; fi; `
 }
 
+// sectionMark parts the answers of setupScript.
+const sectionMark = "--onlybash--"
+
+// setupScript asks for all a host that is ready has to say in one command:
+// its version, then the daemon's address and its control key. It stops after
+// the version unless that speaks this api, and where a step fails: then the
+// steps are taken one by one, which gives the error.
+func setupScript(h config.RemoteHost) string {
+	var fits []string
+	for v := MinAPIVersion; v <= MaxAPIVersion; v++ {
+		fits = append(fits, fmt.Sprintf(`*'"api_version": %d'[!0-9]*|*'"api_version":%d'[!0-9]*`, v, v))
+	}
+	return binScript(h) + `V=$("$B" version --json) || exit $?; printf '%s\n' "$V"; case "$V" in ` + strings.Join(fits, "|") + `) ;; *) exit 0 ;; esac; ` +
+		`echo ` + sectionMark + `; "$B" daemon ensure --json 2>/dev/null || exit 0; echo ` + sectionMark + `; "$B" daemon key 2>/dev/null; exit 0`
+}
+
 type remoteVersion struct {
 	Version    string `json:"version"`
 	APIVersion int    `json:"api_version"`
@@ -324,8 +341,11 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 		steps = append(steps, Step{Name: step, Detail: detail})
 		return nil, steps, fmt.Errorf("%s: %s", step, detail)
 	}
+	var ready []string // the daemon's answer and its key, when asked at once
 	version := func() (remoteVersion, error) {
-		out, err := r.run(ctx, h, binScript(h)+`exec "$B" version --json`)
+		out, err := r.run(ctx, h, setupScript(h))
+		parts := strings.Split(out, sectionMark+"\n")
+		out, ready = parts[0], parts[1:]
 		var v remoteVersion
 		if err != nil {
 			return v, err
@@ -376,8 +396,10 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 	}
 	steps = append(steps, Step{Name: "onlybash", OK: true, Detail: fmt.Sprintf("%s (api %d)", v.Version, v.APIVersion)})
 
-	out, err := r.run(ctx, h, binScript(h)+`exec "$B" daemon ensure --json`)
-	if err != nil {
+	var out string
+	if len(ready) == 2 {
+		out = ready[0]
+	} else if out, err = r.run(ctx, h, binScript(h)+`exec "$B" daemon ensure --json`); err != nil {
 		return fail("daemon", fmt.Sprintf("onlybash daemon ensure failed: %v", err))
 	}
 	var en ensured
@@ -390,8 +412,14 @@ func (r *Registry) bootstrap(ctx context.Context, name string, h config.RemoteHo
 	}
 	steps = append(steps, Step{Name: "daemon", OK: true, Detail: fmt.Sprintf("%s (pid %d, %s)", en.URL, en.PID, en.Version)})
 
-	key, err := r.run(ctx, h, binScript(h)+`exec "$B" daemon key`)
-	key = strings.TrimSpace(key)
+	key := ""
+	if len(ready) == 2 {
+		key = strings.TrimSpace(ready[1])
+	}
+	if key == "" {
+		key, err = r.run(ctx, h, binScript(h)+`exec "$B" daemon key`)
+		key = strings.TrimSpace(key)
+	}
 	if err != nil || key == "" {
 		detail := "no key"
 		if err != nil {
@@ -434,7 +462,7 @@ func (r *Registry) openTunnel(ctx context.Context, name string, h config.RemoteH
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	t := &sshTunnel{cfg: h, cmd: cmd, done: make(chan struct{}), sock: sock, lastUse: r.now()}
+	t := &sshTunnel{cfg: h, cmd: cmd, done: make(chan struct{}), sock: sock, tr: newHostTransport(client.UnixTransport(sock)), lastUse: r.now()}
 	go func() {
 		_ = cmd.Wait()
 		close(t.done)
@@ -479,6 +507,7 @@ func (t *sshTunnel) close() {
 	if t == nil {
 		return
 	}
+	t.tr.retire()
 	if t.cmd.Process != nil && t.alive() {
 		_ = endSSH(t.cmd.Process)
 		select {
@@ -522,7 +551,7 @@ func (r *Registry) ensureSSH(ctx context.Context, name string, h config.RemoteHo
 	r.ssh.tunnels[name] = t
 	r.ssh.mu.Unlock()
 	r.mu.Lock()
-	delete(r.clients, name)
+	r.dropClient(name)
 	r.mu.Unlock()
 	return t, steps, nil
 }
@@ -535,7 +564,7 @@ func (r *Registry) dropTunnel(name string, t *sshTunnel) {
 	r.ssh.mu.Unlock()
 	t.close()
 	r.mu.Lock()
-	delete(r.clients, name)
+	r.dropClient(name)
 	r.mu.Unlock()
 }
 
@@ -568,7 +597,8 @@ func (r *Registry) sshClient(ctx context.Context, name string, h config.RemoteHo
 	if cc, ok := r.clients[name]; ok && cc.tok == t.key {
 		return cc.c, nil
 	}
-	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(client.UnixHTTPClient(t.sock, requestTimeout)))
+	c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: requestTimeout}))
+	r.dropClient(name)
 	r.clients[name] = cachedClient{cfg: h, tok: t.key, c: c}
 	return c, nil
 }
@@ -584,7 +614,7 @@ func (r *Registry) sshHandshake(ctx context.Context, name string, h config.Remot
 			out.Status, out.Reason = sshStatus(err), err.Error()
 			return out
 		}
-		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(client.UnixHTTPClient(t.sock, 10*time.Second)))
+		c := client.New(sshBaseURL, client.WithToken(t.key), client.WithHTTPClient(&http.Client{Transport: t.tr, Timeout: 10 * time.Second}))
 		hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		info, err := c.RuntimeInfo(hctx)
 		cancel()
@@ -638,6 +668,7 @@ func IdleAfter() time.Duration {
 // CloseIdle closes the tunnels of hosts that keep does not hold on to and
 // that have not been used for idle. It returns the hosts closed.
 func (r *Registry) CloseIdle(idle time.Duration, keep func(host string) bool) []string {
+	r.retireChanged()
 	r.ssh.mu.Lock()
 	var stale []string
 	for name, t := range r.ssh.tunnels {
@@ -693,23 +724,28 @@ func (r *Registry) Close() {
 	for name, t := range tunnels {
 		t.close()
 		r.mu.Lock()
-		delete(r.clients, name)
+		r.dropClient(name)
 		r.mu.Unlock()
 	}
+	r.mu.Lock()
+	for name := range r.clients {
+		r.dropClient(name)
+	}
+	r.mu.Unlock()
 	for _, h := range masters {
 		r.exitMaster(h)
 	}
 }
 
 // sshTransport is the proxy transport of an SSH host.
-func (r *Registry) sshTransport(name string, h config.RemoteHost) (http.RoundTripper, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+func (r *Registry) sshTransport(ctx context.Context, name string, h config.RemoteHost) (http.RoundTripper, error) {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	t, _, err := r.ensureSSH(ctx, name, h, false)
 	if err != nil {
 		return nil, err
 	}
-	return client.UnixTransport(t.sock), nil
+	return t.tr, nil
 }
 
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

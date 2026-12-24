@@ -668,7 +668,7 @@ interactive client it is an approval with that action when the task has a queue.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness + component status. |
-| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output` or `agent`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
+| `GET` | `/v1/runtime/info` | Runtime config, model, transport, executor; `api_version`, `machine_id`, `capabilities[]` for remote hosts. Capability `session_wake` (PRD-065): the server itself starts a turn when an idle interactive session's background work ends (a task with metadata `wake` = `shell`, `output`, `agent` or `session`), so clients must not; a wake input an older client still submits becomes that task, or answers with the session's newest task. The per-user daemon adds `build_id` (a hash of its binary), `running_tasks` and `background_shells`, and with active schedules `active_schedules` and `next_schedule_at`. |
 | `POST` | `/v1/runtime/handover` | Per-user daemon only (404 elsewhere): exit once no task and no background shell runs, so the next client starts its newer binary. 202 `{"status": "draining", "already_requested", "running_tasks", "background_shells", "retry_after_ms"}`. While it drains and no background shell runs, `POST /v1/agents/{id}/tasks`, `POST /v1/tasks/{id}/resume`, `POST /v1/sessions/{id}/workflows` and `POST /v1/workflow-runs/{id}/resume` answer `503 {"error":{"code":"daemon_handover","retry_after_ms":2000}}` with `Retry-After`; everything else keeps working. `ONLYBASH_HANDOVER_MAX_WAIT` (default 30m, `0` none) bounds the drain: past it a daemon running only background shells exits, and one with running tasks stops draining. |
 
 The per-user daemon (`onlybash server --daemon`) serves this same API on a
@@ -1231,13 +1231,19 @@ cancelled) and `notify` is true, the spawner is told: `Session "<name>"
 error, marked as a status update that needs no reply, and how to continue
 it (`send_message`), follow it or stop it (`session_status`) if wanted (a
 notice that asked for a reply made models message the session, which ended
-another turn and sent another notice). By default (settings `notifySpawner: "queue"`) the notice is read
-before the spawner's next model call, or prepended to its next turn when
-it is idle; `"turn"` starts a turn in an idle spawner instead. The
+another turn and sent another notice). A working spawner reads it before its
+next model call. For an idle one the daemon starts a turn (settings
+`notifySpawner: "wake"`, the default), as for background work that ends, with
+the task metadata `wake: "session"` and within the settings `backgroundWake`
+and `backgroundWakeLimit`. `"queue"` prepends it to the next turn instead, and
+`"turn"` starts a turn whose prompt is the notice, without that limit. The
 spawner's running task (else the task that spawned it) records
 `session.notice_delivered` (`session_id`, `name`, `task_id`, `outcome`,
-`delivery`: `queued|turn`, `summary`; `kind: "message"` and no `outcome` for a
-message from a session on another machine). Queued notices live in the daemon's
+`delivery`: `queued|turn`, `summary`; `held: true` when the spawner is idle
+and no turn starts for the notice; `kind: "message"` and no `outcome` for a
+message from a session on another machine). The change stream says so with
+`session.notice` (`session_id`, `task_id`, `seq` of that event), so a terminal
+shows it when no turn runs. Queued notices live in the daemon's
 memory: a restart before the spawner reads them loses them.
 
 `session_status {session_id?, action?: status|output|stop|list|hosts, limit?}`
@@ -1272,14 +1278,17 @@ settings cannot add one.
   sessions, token_source}]}`. Tokens are never listed (`token_source` says
   where one comes from: `token`, `tokenEnv`, `tokenHelper`, `auth.json`,
   or `ssh` for a host reached over SSH, whose remote daemon's control key
-  is read over the SSH channel and kept in memory; PRD-013). An SSH host's
+  is read over the SSH channel and kept in memory; PRD-013). With
+  `?check=false` only the names, without asking the hosts. An SSH host's
   requests go through its tunnel (`~/.onlybash/ssh/<name>.sock`); the
   proxy, spawn, mirrors and notices work the same.
 * `ANY /v1/remote/hosts/{host}/{path…}` is a **reverse proxy** to the host:
   `/v1/remote/hosts/box/v1/sessions/ses_1` is the host's
   `/v1/sessions/ses_1`. The caller authenticates to this daemon; the proxy
   replaces `Authorization` with the host's token and drops cookies; SSE
-  streams pass through unbuffered. `onlybash attach|logs|stop <host>:<name>`
+  streams pass through unbuffered. Requests share a few connections, which
+  end with the tunnel or when the host is changed or removed in the settings.
+  `onlybash attach|logs|stop <host>:<name>`
   and approvals answered from here use it.
 * `POST /v1/remote/spawn` (on the host, `Idempotency-Key` header) takes
   `{prompt, name?, model?, effort?, permission_mode?, workspace?, notify?,
@@ -1296,7 +1305,8 @@ settings cannot add one.
 **Mirrors.** The origin keeps a local session record for each remote
 session: id `<host>:<remote id>`, `spawned_by` the local spawner, and
 `remote {host, session_id, status: running|idle|needs_input|stopped|failed|
-unreachable, last_task_id, last_task_state, last_brief, project_dir,
+unreachable, last_task_id, last_task_state, last_brief, last_started,
+last_finished, project_dir,
 reason?, notified[], updated_at}`. One follower per host keeps them current
 from the host's change stream (with a 30 s reconcile, and backoff to 30 s
 while the host is down, when the mirrors read `unreachable`). Each finished

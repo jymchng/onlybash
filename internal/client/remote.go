@@ -41,6 +41,21 @@ func (c *Client) RemoteHosts(ctx context.Context) ([]RemoteHost, error) {
 	return out.Hosts, nil
 }
 
+// RemoteHostNames is the names of the hosts, without asking the hosts.
+func (c *Client) RemoteHostNames(ctx context.Context) ([]string, error) {
+	var out struct {
+		Hosts []RemoteHost `json:"hosts"`
+	}
+	if err := c.do(ctx, "GET", "/v1/remote/hosts?check=false", nil, &out); err != nil {
+		return nil, err
+	}
+	names := make([]string, len(out.Hosts))
+	for i, h := range out.Hosts {
+		names[i] = h.Name
+	}
+	return names, nil
+}
+
 // RemoteSpawn asks this server to start a session for another host
 // (POST /v1/remote/spawn, PRD-012). body and the answer are JSON objects.
 func (c *Client) RemoteSpawn(ctx context.Context, body any, idempotencyKey string, out any) error {
@@ -92,6 +107,13 @@ func (c *Client) Rebase(prefix string) *Client {
 	cp := *c
 	cp.prefix = strings.TrimRight(c.prefix, "/") + prefix
 	return &cp
+}
+
+// RemoteHost is the host a Rebase client talks to, "" for the daemon itself.
+func (c *Client) RemoteHost() string {
+	_, after, _ := strings.Cut(c.prefix, "/v1/remote/hosts/")
+	host, _ := url.PathUnescape(after)
+	return host
 }
 
 // DeleteSessionOnHost deletes a mirrored session here and on its host.

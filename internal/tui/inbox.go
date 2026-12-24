@@ -6,10 +6,12 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 )
 
@@ -72,4 +74,43 @@ func (m *model) applyInbox(t *core.Task) tea.Cmd {
 	m.taskID = t.ID
 	m.rootTasks = append(m.rootTasks, t.ID)
 	return tea.Batch(m.openStream(t.ID), m.ensurePolling())
+}
+
+// sessionNoticeMsg is a session.notice_delivered event read outside a stream.
+type sessionNoticeMsg struct{ ev *core.Event }
+
+// fetchNotice reads the notice n tells of. It came while nothing runs here,
+// or in a turn whose stream may end before it.
+func (m *model) fetchNotice(n client.Notification) tea.Cmd {
+	c := m.opts.Client
+	if c == nil || n.SessionID != m.sessionID || n.Seq <= 0 {
+		return nil
+	}
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		events, err := c.Events(ctx, n.TaskID, n.Seq-1)
+		if err != nil {
+			return nil // the turn that reads it says it too
+		}
+		for _, ev := range events {
+			if ev.Seq == n.Seq && ev.Type == "session.notice_delivered" {
+				return sessionNoticeMsg{ev}
+			}
+		}
+		return nil
+	}
+}
+
+// showSessionNotice draws a notice once, from the stream or from fetchNotice.
+func (m *model) showSessionNotice(ev *core.Event) {
+	if m.sessionNotices == nil {
+		m.sessionNotices = map[string]bool{}
+	}
+	key := fmt.Sprintf("%s:%d", ev.TaskID, ev.Seq)
+	if ev.Seq > 0 && m.sessionNotices[key] {
+		return
+	}
+	m.sessionNotices[key] = true
+	m.addNotice(sessionNoticeRow(m.opts, ev.Data))
 }

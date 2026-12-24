@@ -482,18 +482,30 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	resumedBackground := false
 	var entries []map[string]any
 	earlier := 0 // entries before the fetched ones (PRD-049)
+	var attached *attachment
+	connected := func() {}
 	if latest || resume {
-		var selected *core.Session
+		var selected, session *core.Session
+		var ag *core.Agent // of session
 		var selector []string
 		if command == "attach" {
+			if out, ok := termtext.File(stdout); ok && !cf.json && terminalFile(out) {
+				connected = sayConnecting(out, resumeID)
+				defer connected()
+			}
 			if pc, host, ref, ok := remoteTarget(ctx, c, resumeID); ok {
 				// <host>:<name|id>: the TUI talks to that host through
 				// the daemon's proxy, which adds the host's token.
 				c, resumeID = pc, ref
 				attachedHost = host
 			}
-			session, resolveErr := resolveAttachment(ctx, c, resumeID)
+			var resolveErr error
+			session, ag, resolveErr = resolveWithAgent(ctx, c, resumeID)
 			if resolveErr != nil {
+				connected()
+				if ctx.Err() != nil {
+					resolveErr = fmt.Errorf("cancelled")
+				}
 				return fail(stderr, resolveErr)
 			}
 			resumeID = session.ID
@@ -516,7 +528,14 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if resumeID != "" {
 			selector = []string{resumeID}
 		}
-		selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, selector, stdout)
+		if command == "attach" {
+			attached, err = readAttachment(ctx, c, session, ag)
+			if err == nil {
+				selected, entries, earlier = session, attached.entries, attached.earlier
+			}
+		} else {
+			selected, entries, earlier, err = selectConversation(ctx, c, ws, latest, selector, stdout)
+		}
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -544,8 +563,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				}
 			}
 		}
-		tasks, err := c.ListTasks(ctx, map[string]string{"session_id": sessionID})
-		if err != nil {
+		var tasks []*core.Task
+		if attached != nil {
+			tasks = attached.tasks
+		} else if tasks, err = c.ListTasks(ctx, map[string]string{"session_id": sessionID}); err != nil {
 			return fail(stderr, err)
 		}
 		for _, t := range tasks {
@@ -560,8 +581,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, fmt.Errorf("session %s has an active task", sessionID))
 		}
 	}
-	agentID, err := ensureAgent(ctx, c, *agent, *model, *provider, string(autonomy))
-	if err != nil {
+	agentID := ""
+	if attached != nil {
+		agentID = attached.agent.ID
+	} else if agentID, err = ensureAgent(ctx, c, *agent, *model, *provider, string(autonomy)); err != nil {
 		return fail(stderr, err)
 	}
 	effectiveModel := *model
@@ -572,7 +595,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	// The server may have chosen the model (e.g. the first one a ChatGPT
 	// plan offers); show what the agent actually runs.
 	execution := core.DefaultExecutionConfig()
-	if ag, err := c.GetAgent(ctx, agentID); err == nil {
+	getAgent := func() (*core.Agent, error) {
+		if attached != nil {
+			return attached.agent, nil
+		}
+		return c.GetAgent(ctx, agentID)
+	}
+	if ag, err := getAgent(); err == nil {
 		execution = ag.Execution
 		if command == "attach" && attachedName == "" {
 			attachedName, titleAuto = ag.Name, true
@@ -585,7 +614,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	// A resumed or attached session keeps its own /model choice, which may
 	// differ from its agent's and the launch defaults.
 	if sessionID != "" {
-		if sess, err := c.GetSession(ctx, sessionID); err == nil {
+		getSession := func() (*core.Session, error) {
+			if attached != nil {
+				return attached.session, nil
+			}
+			return c.GetSession(ctx, sessionID)
+		}
+		if sess, err := getSession(); err == nil {
 			effectiveModel = firstNonEmptyStr(sess.Model, effectiveModel)
 			effectiveProvider = firstNonEmptyStr(sess.Provider, effectiveProvider)
 			if !flagVisited(fs, "permission-mode") && !*skipPerms {
@@ -908,6 +943,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if !printResult && !opts.AgentHub && terminalFile(os.Stdout) {
 		opts.UpdatedFrom, opts.JustUpdated = noteVersion(version)
 	}
+	connected()
 	if err := tui.Run(ctx, opts); err != nil {
 		var bg *tui.BackgroundedError
 		if errors.As(err, &bg) {

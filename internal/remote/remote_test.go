@@ -3,6 +3,8 @@ package remote
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -148,5 +150,98 @@ func TestCheckCachesFailuresBriefly(t *testing.T) {
 	now = now.Add(10 * time.Second)
 	if !r.Check(context.Background(), "box", false).Usable() {
 		t.Fatal("passing check not reused")
+	}
+}
+
+// The proxy's requests share the client's transport, so its connections. A
+// kept transport ends with what it was made for: after a change of the url or
+// the token, and after the host is removed, it takes no request, what was
+// under way ends and its idle connections are closed (card #322).
+func TestHostTransportEndsWithItsHost(t *testing.T) {
+	var open atomic.Int64
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		if r.URL.Path == "/stream" {
+			<-r.Context().Done()
+		}
+	}))
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		switch s {
+		case http.StateNew:
+			open.Add(1)
+		case http.StateClosed:
+			open.Add(-1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	for what, change := range map[string]func(map[string]config.RemoteHost){
+		"url": func(h map[string]config.RemoteHost) {
+			h["box"] = config.RemoteHost{URL: "http://127.0.0.1:1", Token: "a"}
+		},
+		"token":   func(h map[string]config.RemoteHost) { h["box"] = config.RemoteHost{URL: srv.URL, Token: "b"} },
+		"ssh":     func(h map[string]config.RemoteHost) { h["box"] = config.RemoteHost{SSH: "me@box"} },
+		"removed": func(h map[string]config.RemoteHost) { delete(h, "box") },
+	} {
+		t.Run(what, func(t *testing.T) {
+			hosts := map[string]config.RemoteHost{"box": {URL: srv.URL, Token: "a"}}
+			r := New(func() (map[string]config.RemoteHost, error) { return hosts, nil }, t.TempDir())
+			defer r.Close()
+			ctx := context.Background()
+			old, err := r.HTTPTransport(ctx, "box")
+			if same, err2 := r.HTTPTransport(ctx, "box"); err != nil || err2 != nil || same != old {
+				t.Fatalf("not shared: %v %v", err, err2)
+			}
+			get := func(path string) (*http.Response, error) {
+				req, _ := http.NewRequest("GET", srv.URL+path, nil)
+				return old.RoundTrip(req)
+			}
+			stream, err := get("/stream")
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range 5 {
+				resp, err := get("/")
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _ = io.Copy(io.Discard, resp.Body)
+				_ = resp.Body.Close()
+			}
+			if n := open.Load(); n != 2 {
+				t.Fatalf("%d connections, want 2", n)
+			}
+			change(hosts)
+			r.CloseIdle(time.Hour, nil) // the daemon's sweep; nobody asked for the host
+			if _, err := io.ReadAll(stream.Body); err == nil {
+				t.Fatal("the stream on the old connection goes on")
+			}
+			if _, err := get("/"); err == nil {
+				t.Fatal("the old transport still takes requests")
+			}
+			for end := time.Now().Add(10 * time.Second); open.Load() != 0; time.Sleep(10 * time.Millisecond) {
+				if time.Now().After(end) {
+					t.Fatalf("%d connections left", open.Load())
+				}
+			}
+			if now, err := r.HTTPTransport(ctx, "box"); (what == "url" || what == "token") && (err != nil || now == old) {
+				t.Fatalf("new transport: %v, old one again: %v", err, now == old)
+			} else if what == "removed" && err == nil {
+				t.Fatal("a removed host has a transport")
+			}
+		})
+	}
+}
+
+// A helper that prints another token each time does not cut what is under way.
+func TestTokenHelperKeepsTheConnections(t *testing.T) {
+	hosts := map[string]config.RemoteHost{"box": {URL: "http://127.0.0.1:1", TokenHelper: "date +%s%N"}}
+	r := New(func() (map[string]config.RemoteHost, error) { return hosts, nil }, t.TempDir())
+	defer r.Close()
+	a, err := r.HTTPTransport(context.Background(), "box")
+	b, err2 := r.HTTPTransport(context.Background(), "box")
+	if err != nil || err2 != nil || a != b {
+		t.Fatalf("%v %v, shared: %v", err, err2, a == b)
 	}
 }

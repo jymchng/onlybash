@@ -339,8 +339,15 @@ func mirrorHubSession(s *core.Session, current string) hubSession {
 			h.State = core.TaskRunning
 		}
 	}
+	// The time is that of the last turn, as on the host. A host that has not
+	// been heard since an update says no times yet.
+	if !r.LastStarted.IsZero() {
+		h.Started = r.LastStarted
+	}
 	if h.State.Terminal() {
-		h.Finished = r.UpdatedAt
+		if h.Finished = r.LastFinished; h.Finished.IsZero() {
+			h.Finished = r.UpdatedAt
+		}
 	}
 	return h
 }

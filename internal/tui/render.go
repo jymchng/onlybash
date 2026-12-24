@@ -1242,6 +1242,9 @@ func sessionNoticeRow(o Options, data map[string]any) string {
 	if data["kind"] == "message" {
 		head = fmt.Sprintf("Message from session %q", name)
 	}
+	if data["held"] == true {
+		head += st.dim.Render(" · the agent will hear of it with your next message")
+	}
 	row := "● " + head + "\n"
 	if !o.Plain {
 		row = st.accent.Render("● ") + head + "\n"

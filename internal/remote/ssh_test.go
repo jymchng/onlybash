@@ -142,7 +142,7 @@ func TestSSHBootstrapStartsRemoteDaemon(t *testing.T) {
 	if tok, src, _ := f.reg.Token("gpu"); tok != f.key || src != "ssh" {
 		t.Fatalf("token source %q", src)
 	}
-	tr, err := f.reg.HTTPTransport("gpu")
+	tr, err := f.reg.HTTPTransport(context.Background(), "gpu")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +429,7 @@ func TestSSHHostRefusedOnWindows(t *testing.T) {
 	if _, err := r.Client("gpu"); !errors.Is(err, ErrSSHOnWindows) {
 		t.Errorf("client: %v", err)
 	}
-	if _, err := r.HTTPTransport("gpu"); !errors.Is(err, ErrSSHOnWindows) {
+	if _, err := r.HTTPTransport(context.Background(), "gpu"); !errors.Is(err, ErrSSHOnWindows) {
 		t.Errorf("transport: %v", err)
 	}
 	if _, _, err := r.Usable(ctx, "gpu", true); err == nil || !strings.Contains(err.Error(), "--url") {
@@ -442,6 +442,58 @@ func TestSSHHostRefusedOnWindows(t *testing.T) {
 		r, _ := newReg(goos)
 		if chk := r.Check(ctx, "gpu", true); !strings.Contains(chk.Reason, "no-such-ssh") {
 			t.Errorf("%s did not start ssh: %+v", goos, chk)
+		}
+	}
+}
+
+// A host that is ready is set up with one command and the tunnel, and its
+// requests share connections (card #322).
+func TestSSHSavesRoundTrips(t *testing.T) {
+	f := newSSHFixture(t)
+	ctx := context.Background()
+	if chk := f.reg.Check(ctx, "gpu", true); !chk.Usable() {
+		t.Fatalf("%+v", chk)
+	}
+	if n := strings.Count(f.sshLog(), "BatchMode"); n != 2 {
+		t.Fatalf("%d ssh commands, want 2:\n%s", n, f.sshLog())
+	}
+	a, err := f.reg.HTTPTransport(ctx, "gpu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := f.reg.HTTPTransport(ctx, "gpu"); a != b {
+		t.Fatal("each request has a transport, so a connection, of its own")
+	}
+	// The tunnel is cut and made anew on the same socket: the old transport
+	// must not reach the new one.
+	_ = f.reg.tunnel("gpu").cmd.Process.Kill()
+	<-f.reg.tunnel("gpu").done
+	b, err := f.reg.HTTPTransport(ctx, "gpu")
+	if err != nil || a == b {
+		t.Fatalf("after a cut: %v, old transport: %v", err, a == b)
+	}
+	req, _ := http.NewRequest("GET", sshBaseURL+"/v1/runtime/info", nil)
+	if _, err := a.RoundTrip(req); err == nil {
+		t.Fatal("the old transport reaches the new tunnel")
+	}
+	f.hosts = map[string]config.RemoteHost{}
+	f.reg.CloseIdle(time.Hour, func(string) bool { return true })
+	if n := f.reg.Tunnels(); len(n) != 0 {
+		t.Fatalf("a removed host keeps its tunnel: %v", n)
+	}
+}
+
+// A step that fails in the one command is named as before.
+func TestSSHSetupNamesTheFailedStep(t *testing.T) {
+	for step, from := range map[string]string{"daemon": `"daemon ensure") `, "key": `"daemon key") `} {
+		f := newSSHFixture(t)
+		broken := strings.Replace(fakeOnlybash, from, from+`echo "broken `+step+`" >&2; exit 3; `, 1)
+		if err := os.WriteFile(filepath.Join(f.remoteHome, ".local", "bin", "onlybash"), []byte(broken), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		steps, chk := f.reg.Diagnose(context.Background(), "gpu")
+		if last := steps[len(steps)-1]; chk.Usable() || last.Name != step || !strings.Contains(last.Detail, "broken "+step) {
+			t.Fatalf("%s: %+v %+v", step, steps, chk)
 		}
 	}
 }

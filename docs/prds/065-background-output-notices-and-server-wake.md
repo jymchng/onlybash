@@ -42,7 +42,7 @@ whether zero, one or several terminals are attached.
 
 - A new tool, or built-in handlers for CI or GitHub: a command does that.
 - Watches that survive a daemon restart; shells do not either.
-- Waking for `Shells.Notify` notes: `notifySpawner: "queue"` means "do not
+- (Changed by card #322: the default is now `"wake"`, which does.) Waking for `Shells.Notify` notes: `notifySpawner: "queue"` means "do not
   start a turn" and keeps that meaning.
 - Serialising all tasks of a session; only wake turns are ordered here.
 

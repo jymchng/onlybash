@@ -10,14 +10,18 @@ const (
 	WakeShell  = "shell"  // a background command ended
 	WakeOutput = "output" // a background command printed a line it watches for
 	WakeAgent  = "agent"  // a background agent finished
+	// WakeSession: a session this one started or wrote to ended a turn, or
+	// one on another machine wrote.
+	WakeSession = "session"
 )
 
 // Inputs of wake tasks. Clients draw no prompt line for them, and the server
 // recognises the first two from clients that still submit wakes themselves.
 const (
-	WakeAgentInput  = "(A background agent finished; see the task notification above.)"
-	WakeShellInput  = "(A background command ended; see the task notification above.)"
-	WakeOutputInput = "(A background command reported output; see the task notification above.)"
+	WakeAgentInput   = "(A background agent finished; see the task notification above.)"
+	WakeShellInput   = "(A background command ended; see the task notification above.)"
+	WakeSessionInput = "(Another session has news; see the task notification above.)"
+	WakeOutputInput  = "(A background command reported output; see the task notification above.)"
 )
 
 // WakeInput is the input of a wake of the given kind.
@@ -25,6 +29,8 @@ func WakeInput(kind string) string {
 	switch kind {
 	case WakeAgent:
 		return WakeAgentInput
+	case WakeSession:
+		return WakeSessionInput
 	case WakeOutput:
 		return WakeOutputInput
 	}
@@ -34,5 +40,5 @@ func WakeInput(kind string) string {
 // IsWakeInput reports whether text is a wake's input, not something a person
 // typed.
 func IsWakeInput(text string) bool {
-	return text == WakeAgentInput || text == WakeShellInput || text == WakeOutputInput
+	return text == WakeAgentInput || text == WakeShellInput || text == WakeOutputInput || text == WakeSessionInput
 }

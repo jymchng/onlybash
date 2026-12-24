@@ -131,10 +131,6 @@ func (f *follower) run(ctx context.Context) {
 			byRemote[m.Remote.SessionID] = m.ID
 			ids = append(ids, m.Remote.SessionID)
 		}
-		// Catch up on whatever happened while nobody was watching.
-		for _, m := range mirrors {
-			f.refreshWith(ctx, c, m.ID, true)
-		}
 		f.watch(ctx, c, ids, byRemote)
 	}
 }
@@ -145,6 +141,14 @@ func (f *follower) watch(ctx context.Context, c *client.Client, ids []string, by
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stream, err := c.StreamNotifications(sctx, map[string]string{"session_id": strings.Join(ids, ",")})
+	refreshAll := func() {
+		for _, id := range byRemote {
+			f.refreshWith(ctx, c, id, true)
+		}
+	}
+	// Catch up on what happened while nobody was watching: with the stream
+	// open, so a turn that ends in between is not missed.
+	refreshAll()
 	if err != nil {
 		f.wait(ctx, followerMinBackoff)
 		return
@@ -156,11 +160,6 @@ func (f *follower) watch(ctx context.Context, c *client.Client, ids []string, by
 	}
 	tick := time.NewTicker(every)
 	defer tick.Stop()
-	refreshAll := func() {
-		for _, id := range byRemote {
-			f.refreshWith(ctx, c, id, true)
-		}
-	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -263,9 +262,17 @@ func (f *follower) refreshWith(ctx context.Context, c *client.Client, mirrorID s
 		r.Status, r.Reason = status, ""
 		if last != nil {
 			r.LastTaskID, r.LastTaskState, r.LastBrief = last.ID, last.State, previewLine(last.Input)
+			r.LastStarted, r.LastFinished = last.CreatedAt, time.Time{}
+			if last.StartedAt != nil {
+				r.LastStarted = *last.StartedAt
+			}
+			if last.FinishedAt != nil {
+				r.LastFinished = *last.FinishedAt
+			}
 		}
 		return r.Status != before.Status || r.Reason != before.Reason || r.LastTaskID != before.LastTaskID ||
-			r.LastTaskState != before.LastTaskState || r.LastBrief != before.LastBrief
+			r.LastTaskState != before.LastTaskState || r.LastBrief != before.LastBrief ||
+			!r.LastStarted.Equal(before.LastStarted) || !r.LastFinished.Equal(before.LastFinished)
 	})
 	if err != nil {
 		logMirror("update mirror", &core.Session{ID: mirrorID, Remote: &core.RemoteRef{Host: f.host}}, err)
