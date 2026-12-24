@@ -10,6 +10,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // streamReconnectAttempts is how many failed reconnects end the turn.
@@ -35,11 +36,11 @@ func (m *model) reconnectOrFinish(cause error) (*model, tea.Cmd) {
 	if m.reconnects >= streamReconnectAttempts {
 		err := cause
 		if err == nil {
-			err = fmt.Errorf("event stream closed before task completion")
+			err = errs.Errorf("event stream closed before task completion")
 		}
 		var gone *client.GoneError
 		if !errors.As(err, &gone) { // that one says it all
-			err = fmt.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
+			err = errs.Errorf("event stream disconnected: %w; the task may still be running — reattach to check its status", err)
 		}
 		m.clearReconnect()
 		m.finishTurn(nil, nil, err)

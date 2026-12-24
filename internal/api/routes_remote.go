@@ -44,6 +44,8 @@ func (s *Server) SetRemoteHosts(r RemoteHosts) { s.remote = r }
 
 // NewError is an API error with an HTTP status, for collaborators that
 // answer through these routes.
+//
+//go:noinline
 func NewError(status int, code, msg string) error {
 	return &apiError{Status: status, Code: code, Message: msg}
 }

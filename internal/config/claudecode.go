@@ -12,13 +12,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
 	"sort"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // claudeCodeOnlyKeys are Claude Code settings OnlyBash accepts but does not
@@ -93,7 +93,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		var syntax *json.SyntaxError
 		if errors.As(err, &syntax) {
-			return fmt.Errorf("%w (line %d)", err, 1+bytes.Count(data[:min(int(syntax.Offset), len(data))], []byte("\n")))
+			return errs.Errorf("%w (line %d)", err, 1+bytes.Count(data[:min(int(syntax.Offset), len(data))], []byte("\n")))
 		}
 		return err
 	}
@@ -134,7 +134,7 @@ func decodeKnown(data []byte, s *Settings) error {
 	if err := json.Unmarshal(clean, s); err != nil {
 		var wrong *json.UnmarshalTypeError
 		if errors.As(err, &wrong) && wrong.Field != "" {
-			return fmt.Errorf("%s: want %s, not %s", wrong.Field, kindName(wrong.Type), wrong.Value)
+			return errs.Errorf("%s: want %s, not %s", wrong.Field, kindName(wrong.Type), wrong.Value)
 		}
 		return err
 	}

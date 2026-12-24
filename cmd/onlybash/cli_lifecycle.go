@@ -14,6 +14,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/update"
 )
@@ -146,7 +147,7 @@ func stopConversation(args []string, stdout, stderr io.Writer) int {
 		selected = s
 	}
 	if selected == nil {
-		return fail(stderr, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", ref))
+		return fail(stderr, errs.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", ref))
 	}
 	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": selected.ID})
 	if err != nil {

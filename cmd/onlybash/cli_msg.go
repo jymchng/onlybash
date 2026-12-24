@@ -17,6 +17,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 func init() {
@@ -48,7 +49,7 @@ func runMsg(args []string, stdout, stderr io.Writer) int {
 		c := newAPIClient(cf)
 		if pc, host, ref, ok := remoteTarget(ctx, c, rest[0]); ok {
 			if *status || *replyTo != "" {
-				return fail(stderr, fmt.Errorf("--status and --reply-to work only for a session on this machine; for %s use onlybash attach or onlybash logs", rest[0]))
+				return fail(stderr, errs.Errorf("--status and --reply-to work only for a session on this machine; for %s use onlybash attach or onlybash logs", rest[0]))
 			}
 			message, err := msgText(rest[1:])
 			if err != nil {
@@ -187,13 +188,13 @@ func msgRemote(ctx context.Context, c *client.Client, host, ref, from, message s
 			if t.State.Terminal() {
 				resp.State, resp.Output = string(t.State), t.Result
 				if t.State != core.TaskCompleted {
-					return fail(stderr, fmt.Errorf("the turn on %s ended as %s: %s", host, strings.ToLower(string(t.State)), t.Error))
+					return fail(stderr, errs.Errorf("the turn on %s ended as %s: %s", host, strings.ToLower(string(t.State)), t.Error))
 				}
 				break
 			}
 			select {
 			case <-ctx.Done():
-				return fail(stderr, fmt.Errorf("no answer from %s within %s; the turn goes on there", resp.SessionID, timeout))
+				return fail(stderr, errs.Errorf("no answer from %s within %s; the turn goes on there", resp.SessionID, timeout))
 			case <-time.After(500 * time.Millisecond):
 			}
 		}
@@ -228,7 +229,7 @@ func socketFor(ctx context.Context, cf commonFlags, target string) (string, erro
 			return path, nil
 		}
 		if time.Now().After(deadline) {
-			return "", fmt.Errorf("session %s has no control socket at %s (is the daemon's ONLYBASH_CONTROL_SOCKETS off, or the session among the 256 newest?)", sess.ID, path)
+			return "", errs.Errorf("session %s has no control socket at %s (is the daemon's ONLYBASH_CONTROL_SOCKETS off, or the session among the 256 newest?)", sess.ID, path)
 		}
 		select {
 		case <-ctx.Done():

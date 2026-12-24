@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/auth"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/shell"
 )
@@ -56,7 +56,7 @@ func (c *Config) LookupProvider(name string) (string, ProviderSettings, bool) {
 func (c *Config) resolveProvider() error {
 	key, ps, ok := c.LookupProvider(c.Provider)
 	if !ok {
-		return fmt.Errorf("provider %q is not defined; see `onlybash config providers`, or add it under \"providers\" in %s",
+		return errs.Errorf("provider %q is not defined; see `onlybash config providers`, or add it under \"providers\" in %s",
 			c.Provider, SettingsPath())
 	}
 	c.Provider = key
@@ -160,7 +160,7 @@ func (c *Config) ProviderConfigFor(name, modelID string) (model.ProviderConfig, 
 		return pc, nil
 	}
 	if !ok {
-		return model.ProviderConfig{}, fmt.Errorf("provider %q is not defined", name)
+		return model.ProviderConfig{}, errs.Errorf("provider %q is not defined", name)
 	}
 	apiKey, source := c.resolveKey(key, ps)
 	pc := model.ProviderConfig{
@@ -245,7 +245,7 @@ func runKeyHelper(command string) (string, error) {
 	defer cancel()
 	out, err := shell.Native(ctx, command).Output()
 	if err != nil {
-		return "", fmt.Errorf("apiKeyHelper: %w", err)
+		return "", errs.Errorf("apiKeyHelper: %w", err)
 	}
 	key := strings.TrimSpace(string(out))
 	helperCache[command] = helperResult{key: key, at: time.Now()}

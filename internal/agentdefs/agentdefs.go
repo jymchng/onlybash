@@ -307,22 +307,22 @@ func Parse(text string) (Definition, error) {
 		}
 	}
 	if raw, ok := meta["permissionMode"]; ok {
-		mode, valid := core.ParsePermissionMode(plain(raw))
+		mode, valid := core.ParsePermissionMode(raw)
 		if !valid || mode == "" {
-			return bad(errs.Errorf("permissionMode %q: use default, manual, acceptEdits, plan, auto, dontAsk or bypassPermissions", plain(raw)))
+			return bad(errs.Errorf("permissionMode %q: use default, manual, acceptEdits, plan, auto, dontAsk or bypassPermissions", raw))
 		}
 		def.PermissionMode = mode
 	}
 	warn := func(format string, args ...any) { def.Warnings = append(def.Warnings, fmt.Sprintf(format, args...)) }
-	def.Model = plain(meta["model"])
-	switch e := strings.ToLower(plain(meta["effort"])); e {
+	def.Model = meta["model"]
+	switch e := strings.ToLower(meta["effort"]); e {
 	case "":
 	case "low", "medium", "high", "xhigh", "max":
 		def.Effort = e
 	default:
 		warn("effort %q is not low, medium, high, xhigh or max; ignored", e)
 	}
-	switch i := strings.ToLower(plain(meta["isolation"])); i {
+	switch i := strings.ToLower(meta["isolation"]); i {
 	case "", "worktree", "none":
 		def.Isolation = i
 	default:
@@ -378,7 +378,10 @@ func checkRestrictions(text string) error {
 		}
 		indented := line[0] == ' ' || line[0] == '\t'
 		item := strings.HasPrefix(trimmed, "- ")
-		if indented || (item && block == "list") {
+		if indented || (item && block == "list") || block == "flow" && trimmed[0] == ']' {
+			if block == "flow" {
+				continue // items sees whether the list is closed
+			}
 			switch {
 			case current != "" && (block == "" || block == "list" && !item):
 				return errs.Errorf("%s: cannot read the line %q", current, cut(trimmed, 80))
@@ -406,24 +409,18 @@ func checkRestrictions(text string) error {
 		}
 		current = want
 		_, v, _ := strings.Cut(line, ":")
-		switch v = strings.TrimSpace(v); {
+		switch v = frontmatter.Clean(strings.TrimSpace(v)); {
 		case v == "":
 			block = "list"
 		case strings.Trim(v, "|>+-") == "":
 			block = "text"
+		case v[0] == '[' && !strings.HasSuffix(v, "]"):
+			block = "flow"
 		default:
 			block = ""
 		}
 	}
 	return nil
-}
-
-// plain drops a trailing YAML comment.
-func plain(v string) string {
-	if i := strings.Index(v, " #"); i >= 0 {
-		v = v[:i]
-	}
-	return strings.TrimSpace(v)
 }
 
 // items splits a comma or space separated value, an inline list or a joined

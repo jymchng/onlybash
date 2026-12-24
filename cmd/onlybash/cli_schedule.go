@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/schedule"
 )
 
@@ -63,7 +64,7 @@ func cutCommon(args []string) (cf commonFlags, rest []string, err error) {
 		}
 		if !has {
 			if i++; i == len(args) {
-				return cf, nil, fmt.Errorf("--%s needs a value", name)
+				return cf, nil, errs.Errorf("--%s needs a value", name)
 			}
 			val = args[i]
 		}

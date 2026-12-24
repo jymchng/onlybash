@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/export"
 )
 
@@ -63,7 +64,7 @@ func sessionExport(args []string, stdout, stderr io.Writer) int {
 	o.Markdown = export.IsMarkdown(path)
 	size, err := export.Save(path, *force, func(w io.Writer) error { return export.Conversation(ctx, c, w, o) })
 	if errors.Is(err, export.ErrExists) {
-		err = fmt.Errorf("%s is already there and was not changed; --force replaces it", path)
+		err = errs.Errorf("%s is already there and was not changed; --force replaces it", path)
 	}
 	if err != nil {
 		return fail(stderr, err)

@@ -134,7 +134,7 @@ func (m *model) renderInfoSheet(width int) string {
 	if s.help {
 		return m.renderHelpSheet(width)
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if len(s.tabs) == 1 {
 		title := s.tabs[0]

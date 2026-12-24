@@ -220,7 +220,7 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 
 func (m *model) renderMCPSheet(width int) string {
 	p, st := m.mcpPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != "" {
 		if s, ok := m.mcpPageServer(); ok {
@@ -282,7 +282,7 @@ func (m *model) renderMCPSheet(width int) string {
 
 func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	p, st := m.mcpPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("  " + st.bold.Render(s.Name) + "\n")
 	b.WriteString("  " + st.dim.Render("MCP server") + "\n\n")
 	if p.tools {

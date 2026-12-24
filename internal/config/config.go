@@ -5,7 +5,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Config is the complete server configuration.
@@ -125,7 +125,7 @@ func Load() (*Config, error) {
 
 	ttl, err := time.ParseDuration(env("ONLYBASH_LEASE_TTL", "30s"))
 	if err != nil {
-		return nil, fmt.Errorf("ONLYBASH_LEASE_TTL: %w", err)
+		return nil, errs.Errorf("ONLYBASH_LEASE_TTL: %w", err)
 	}
 	c.LeaseTTL = ttl
 
@@ -134,7 +134,7 @@ func Load() (*Config, error) {
 		netDefault = "true"
 	}
 	if c.SandboxNet, err = parseBool(env("ONLYBASH_SANDBOX_NETWORK", netDefault)); err != nil {
-		return nil, fmt.Errorf("ONLYBASH_SANDBOX_NETWORK: %w", err)
+		return nil, errs.Errorf("ONLYBASH_SANDBOX_NETWORK: %w", err)
 	}
 
 	switch idle := st.DaemonIdleMinutes; {
@@ -173,24 +173,24 @@ func (c *Config) Validate() error {
 		// A hand-built Config: take the api from the provider definition.
 		_, ps, ok := c.LookupProvider(c.Provider)
 		if !ok {
-			return fmt.Errorf("provider %q is not defined (see `onlybash config providers`)", c.Provider)
+			return errs.Errorf("provider %q is not defined (see `onlybash config providers`)", c.Provider)
 		}
 		c.Wire = ps.API
 	}
 	switch c.Wire {
 	case "openai", "anthropic", "codex", "fake":
 	default:
-		return fmt.Errorf("provider %q: api %q: want openai, anthropic or codex", c.Provider, c.Wire)
+		return errs.Errorf("provider %q: api %q: want openai, anthropic or codex", c.Provider, c.Wire)
 	}
 	switch c.Transport {
 	case "memory", "nats":
 	default:
-		return fmt.Errorf("ONLYBASH_TRANSPORT %q: want memory or nats", c.Transport)
+		return errs.Errorf("ONLYBASH_TRANSPORT %q: want memory or nats", c.Transport)
 	}
 	switch c.Executor {
 	case "local", "docker", "none":
 	default:
-		return fmt.Errorf("ONLYBASH_EXECUTOR %q: want local, docker or none", c.Executor)
+		return errs.Errorf("ONLYBASH_EXECUTOR %q: want local, docker or none", c.Executor)
 	}
 	if c.Sandbox != nil {
 		if errs := c.Sandbox.check(); len(errs) > 0 {

@@ -20,6 +20,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -2184,7 +2185,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	metadata, ending := startMetadata(metadata, m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
-			return turnErrMsg{err: fmt.Errorf("no API client configured")}
+			return turnErrMsg{err: errs.Errorf("no API client configured")}
 		}
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
@@ -2715,7 +2716,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
 	}
-	var bottom strings.Builder
+	var bottom textBuilder
 	if m.histSearch != nil {
 		bottom.WriteString(m.historySearchLine(width))
 	}
@@ -3033,7 +3034,7 @@ func (m *model) bodyView(avail int, _ string) string {
 // tip line above the composer.
 func (m *model) liveView() string {
 	st := m.styles
-	var b strings.Builder
+	var b textBuilder
 	glyph := m.spinnerGlyph()
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
@@ -3072,7 +3073,7 @@ func Run(ctx context.Context, opts Options) error {
 
 	if opts.AgentHub {
 		if !isTTY(opts.Out) {
-			return fmt.Errorf("onlybash agents needs a terminal; use --json for scripting")
+			return errs.Errorf("onlybash agents needs a terminal; use --json for scripting")
 		}
 	} else if opts.PrintResult || opts.Plain || !isTTY(opts.Out) {
 		return runPlain(ctx, opts)
@@ -3167,7 +3168,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	}
 
 	if opts.Client == nil {
-		return fmt.Errorf("no API client configured")
+		return errs.Errorf("no API client configured")
 	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
@@ -3215,7 +3216,7 @@ func runPlain(ctx context.Context, opts Options) error {
 				return serr
 			}
 			if opts.PrintResult {
-				return fmt.Errorf("task stream closed before completion")
+				return errs.Errorf("task stream closed before completion")
 			}
 			return nil
 		}
@@ -3287,10 +3288,10 @@ func runPlain(ctx context.Context, opts Options) error {
 			return nil
 		case "task.failed":
 			msg, _ := ev.Data["error"].(string)
-			return fmt.Errorf("%s", msg)
+			return errs.Errorf("%s", msg)
 		case "task.cancelled":
 			if opts.PrintResult {
-				return fmt.Errorf("task cancelled")
+				return errs.Errorf("task cancelled")
 			}
 			return nil
 		}
@@ -3402,7 +3403,7 @@ func (m *model) renderError(id int, text string) string {
 	if !expanded && len(lines) > errorFoldLines {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(style.Render(mark))
 	for i, l := range shown {
 		if i > 0 {

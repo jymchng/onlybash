@@ -216,6 +216,8 @@ func stillOurs(ctx context.Context, c *client.Client, sid, me, cond string, acke
 }
 
 // goalViewNote adds a line under the viewed session's transcript.
+//
+//go:noinline
 func (m *model) goalViewNote(line string) {
 	m.viewNotes = append(m.viewNotes, line)
 }
