@@ -159,6 +159,8 @@ func (b *noteBatch) frame(i int) []byte {
 
 // PublishNotification sends a change notification to stream subscribers.
 // It is safe to call from any goroutine; a nil hub is a no-op.
+//
+//go:noinline
 func (s *Server) PublishNotification(n Notification) {
 	if s == nil || s.notes == nil {
 		return

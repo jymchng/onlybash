@@ -16,6 +16,7 @@ import (
 // RemoteHost is one entry of GET /v1/remote/hosts (PRD-011): no URL secret,
 // never a token.
 type RemoteHost struct {
+	_           [0]func()
 	Name        string `json:"name"`
 	URL         string `json:"url,omitempty"`
 	SSH         string `json:"ssh,omitempty"`

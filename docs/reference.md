@@ -250,7 +250,7 @@ note that nothing was run for it.
 | `/usage` (`/cost`) | Context and session usage, and spending per day, project and model: today, 7 days, 30 days, all |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
-| `/mcp` | MCP servers: status, tools, approve, reconnect |
+| `/mcp` | MCP servers: status, tools; `approve`, `deny`, `reconnect`, `enable`, `disable` |
 | `/memory` | View and edit project and user memory; toggle auto memory |
 | `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
@@ -274,7 +274,9 @@ note that nothing was run for it.
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
-| `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
+| `/branch [name]` | Copy the conversation to a new session and continue there; the original stays |
+| `/fork [prompt]` | Copy the conversation into a [background session](tui.md#fork-and-subtask) and stay here; the copy starts on the prompt, or waits for one |
+| `/subtask <task>` | Give a task to a [subagent that has this conversation](tui.md#fork-and-subtask); its answer comes back here |
 | `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |

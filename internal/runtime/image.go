@@ -246,11 +246,18 @@ func CopyImages(from, to string, entries []map[string]any) error {
 		if json.Unmarshal(raw, &refs) != nil {
 			continue
 		}
-		for _, ref := range refs {
-			if data, _, ok := loadImage(filepath.Join(from, "images"), ref); ok {
-				if err := storeImage(filepath.Join(to, "images"), ref, data); err != nil {
-					return err
-				}
+		if err := copyImages(from, to, refs); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyImages(from, to string, refs []ImageRef) error {
+	for _, ref := range refs {
+		if data, _, ok := loadImage(filepath.Join(from, "images"), ref); ok {
+			if err := storeImage(filepath.Join(to, "images"), ref, data); err != nil {
+				return err
 			}
 		}
 	}
@@ -396,11 +403,7 @@ func (e *EngineImpl) imageTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        viewImageName,
 			Description: viewImageDescription,
-			Parameters: map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")},
-				"required":   []string{"path"},
-			},
+			Parameters:  objectSchema(map[string]any{"path": stringSchema("The image, relative to the workspace root, or the full path the user gave.")}, "path"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args readArgs

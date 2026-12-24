@@ -14,6 +14,34 @@ the GitHub release notes.
 ### Fixed
 - A turn that a message from another agent started now shows its permission prompts in the session's terminal, also when you attach later. They went to a queue that no terminal shows, and the turn waited there until its time limit. In a session started with `-p` such an action is refused with the reason.
 
+## [0.8.172] - 2026-12-24
+
+### Added
+- Hooks can call a URL (`type: http`) and run in the background (`async: true`). `allowedHttpHookUrls` and `httpHookAllowedEnvVars` limit the first. Both kinds need a new approval, also in files and plugins that you approved before. (card #404)
+- Resources and prompts of MCP servers. Write `@server:uri` in a prompt to add a resource; the `@` picker finds them by name. A server's prompts are in the `/` menu as `/server:prompt`, with their arguments. The agent can list and read resources with one tool, `mcp_resources`, offered only when a server has some. Your permission rules for the server count for it. (card #406)
+- Agent files take more of Claude Code's fields: `maxTurns` ends an agent after so many turns with what it has, marked as partial; `skills` loads skills before it starts; `memory` (`user`, `project`, `local`) gives it notes of its own; `mcpServers` names configured servers it may use; `omitClaudeMd` leaves out the instruction files; `color` marks it in the agent panel. The same fields work in `--agents`, without `color`. (card #409)
+- Skills written for Claude Code work better: `${CLAUDE_SKILL_DIR}`, `${CLAUDE_PROJECT_DIR}`, `${CLAUDE_SESSION_ID}` and `${CLAUDE_EFFORT}` work in a skill's text, in its commands and in its `allowed-tools`; `arguments: issue branch` lets a skill say `$issue` and `$branch`; `model` and `effort` count for the turn in which you type its name; the model reads `when_to_use` and `paths`. Words in quotes are one argument of a skill, and its `effort` also counts when the model loads it. `/skills` names the fields that do nothing in OnlyBash. (card #403)
+- `--system-prompt-file` and `--append-system-prompt-file` read the system prompt from a file; with the text form both count, the file first. (card #401)
+- `--agents JSON` defines subagents for one conversation, with `-p` also from a file. They go before agent files of the same name. (card #401)
+- `--autocompact 200k` or `auto` sets when this conversation is compacted; nothing is saved, and `/autocompact` then counts for later conversations only. (card #401)
+
+### Changed
+- When the provider limits the rate (429), OnlyBash stays on your model and waits, as Claude Code does. It says how long, and how to stop or choose another model. It no longer goes on to a model of `fallbackModel`; that list is for models that are overloaded or not available. (card #414)
+- A mistyped option names the nearest one that there is. (card #401)
+
+### Performance
+- The program file is about 310 KB smaller, with the same features. (card #396)
+
+### Fixed
+- A stopped `onlybash -p` no longer leaves a background command or subagent running that was just starting. (card #417)
+- A turn that you stopped still shows where after `--continue`, `/resume`, in the agents hub and in an export, and a stopped command keeps the output it had. (card #411)
+- `onlybash -p` with JSON output ends with a result line when no provider is set up. (card #411)
+- A wrong option is named in one line. (card #411)
+- One Ctrl+C or SIGTERM ends `onlybash -p` within about 10 seconds when the daemon does not answer (was 65). (card #411)
+- `Tab` and a comment typed in the moment an approval appears are kept, and the ctrl+b hint waits until the command runs. (card #411)
+- Joined emoji at the edge of the window no longer shift the screen. (card #411)
+- What a `SessionEnd` hook reports is shown also when the session is ended just as its last turn finishes. (card #419)
+
 ## [0.8.171] - 2026-12-24
 
 ### Security

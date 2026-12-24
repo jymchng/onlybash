@@ -281,6 +281,8 @@ func (c *Client) Subagents(ctx context.Context, taskID string) ([]*core.Task, er
 }
 
 // CancelTask requests cancellation.
+//
+//go:noinline
 func (c *Client) CancelTask(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/tasks/"+id+"/cancel", nil, nil)
 }
@@ -461,6 +463,8 @@ func (c *Client) CloseSession(ctx context.Context, id string) error {
 // which reads it at its next tool boundary. It reports false (no error)
 // when no turn is running: send the text as a task then. taskID names the
 // turn; "" is the session's newest.
+//
+//go:noinline
 func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text string) (bool, error) {
 	return c.PostTyped(ctx, sessionID, taskID, id, text, nil, nil)
 }
@@ -486,6 +490,8 @@ func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text stri
 
 // DeleteSession deletes a session completely: its tasks, events,
 // subagents and folder go with it.
+//
+//go:noinline
 func (c *Client) DeleteSession(ctx context.Context, id string) error {
 	return c.do(ctx, "DELETE", "/v1/sessions/"+id, nil, nil)
 }
@@ -794,9 +800,35 @@ func (c *Client) ListMCP(ctx context.Context, projectDir string) (*MCPList, erro
 	return &out, nil
 }
 
+// ReconnectMCP is ListMCP after connecting again to a server, or for "all" to
+// those that are not connected.
+func (c *Client) ReconnectMCP(ctx context.Context, projectDir, server string) (*MCPList, error) {
+	var out MCPList
+	if err := c.do(ctx, "POST", "/v1/mcp/"+url.PathEscape(server)+"/reconnect?project_dir="+url.QueryEscape(projectDir), nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RenameSession sets a session's title ("" clears it).
+//
+//go:noinline
 func (c *Client) RenameSession(ctx context.Context, id, title string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"title": title}, nil)
+}
+
+// Subtask starts a subagent with a copy of the session's conversation. The
+// title is what it is called on screen.
+func (c *Client) Subtask(ctx context.Context, sessionID, task, title string) (*Subtask, error) {
+	var out Subtask
+	return &out, c.do(ctx, "POST", "/v1/sessions/"+sessionID+"/subtasks", map[string]string{"task": task, "description": title}, &out)
+}
+
+// Subtask is what Client.Subtask started.
+type Subtask struct {
+	TaskID       string `json:"task_id"`
+	ParentTaskID string `json:"parent_task_id"`
+	AgentID      string `json:"agent_id"`
 }
 
 // PinSession keeps a session on top of the agents hub and from being deleted
@@ -829,6 +861,8 @@ func (c *Client) SetPermissionMode(ctx context.Context, id, mode string) error {
 // SetSessionModel stores the model and provider a session runs on for its
 // future turns (the TUI's /model session-only choice). An empty model or
 // provider falls back to the session's agent.
+//
+//go:noinline
 func (c *Client) SetSessionModel(ctx context.Context, id, model, provider string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"model": model, "provider": provider}, nil)
 }

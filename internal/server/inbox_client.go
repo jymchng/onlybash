@@ -186,6 +186,8 @@ func (sp *spawner) spawnFabric(ctx context.Context, req runtime.SpawnRequest) (*
 
 // fabricDeliveryMode is durable on NATS (JetStream keeps it until a
 // consumer acks), best effort in process.
+//
+//go:noinline
 func fabricDeliveryMode(s *Server) string {
 	if s.Fabric != nil && s.Fabric.Transport() == "nats" {
 		return core.DeliveryDurable

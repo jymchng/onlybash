@@ -16,6 +16,7 @@ import (
 
 // Recipient is an agent send_message can reach.
 type Recipient struct {
+	_         [0]func()
 	Name      string `json:"name"`
 	Kind      string `json:"kind"` // subagent, parent or session
 	SessionID string `json:"session_id"`
@@ -26,6 +27,7 @@ type Recipient struct {
 
 // Delivery reports what became of a message.
 type Delivery struct {
+	_         [0]func()
 	To        string `json:"to"`
 	SessionID string `json:"session_id"`
 	// Status is "queued" (the recipient is working and reads it before its
@@ -54,13 +56,10 @@ func sendMessageTool(cfg *Config) tool {
 				"- A busy recipient reads the message before its next step; an idle one starts working on it at once. The message tells it how to reply to you.\n" +
 				"- Use it to steer a running subagent, to hand work to another session, or to answer a message you received. Do not wait or poll for a reply: replies arrive as messages.\n" +
 				"- Reply only when the sender needs an answer; never just to acknowledge or thank, or two agents will message each other forever.",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"to":      stringSchema("The recipient: a name or session id from the list (call without `to` to see it), or a control socket address uds:/path.sock (another OnlyBash daemon's session, or the reply_to address a message gave)."),
-					"message": stringSchema("The message. It should stand on its own: the recipient does not see your conversation."),
-				},
-			},
+			Parameters: objectSchema(map[string]any{
+				"to":      stringSchema("The recipient: a name or session id from the list (call without `to` to see it), or a control socket address uds:/path.sock (another OnlyBash daemon's session, or the reply_to address a message gave)."),
+				"message": stringSchema("The message. It should stand on its own: the recipient does not see your conversation."),
+			}),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args sendMessageArgs

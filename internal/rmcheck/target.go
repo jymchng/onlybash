@@ -195,6 +195,7 @@ func cannotTell(s string) string {
 
 var shown = strings.NewReplacer(unknown, "…", notStar, "*", notBrace, "{", notTilde, "~")
 
+//go:noinline
 func show(s string) string { return shown.Replace(s) }
 
 // critical says why the folder p, or with globbed what is in it, may not go.

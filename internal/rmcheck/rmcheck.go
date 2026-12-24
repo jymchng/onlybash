@@ -86,6 +86,7 @@ type state struct {
 	stack    [][]string
 }
 
+//go:noinline
 func (s *state) clone() *state {
 	n := &state{vars: map[string][][]piece{}, exported: map[string]bool{}, dirs: slices.Clone(s.dirs), moved: s.moved}
 	for k, v := range s.vars {

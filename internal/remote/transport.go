@@ -34,6 +34,8 @@ func (t *hostTransport) retire() {
 }
 
 // CloseIdleConnections lets http.Client's method of that name work.
+//
+//go:noinline
 func (t *hostTransport) CloseIdleConnections() {
 	if c, ok := t.base.(interface{ CloseIdleConnections() }); ok {
 		c.CloseIdleConnections()
@@ -77,6 +79,8 @@ func (b endBody) Close() error {
 }
 
 // dropClient forgets a host's client and retires its transport; r.mu is held.
+//
+//go:noinline
 func (r *Registry) dropClient(name string) {
 	r.clients[name].tr.retire()
 	delete(r.clients, name)

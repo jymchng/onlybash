@@ -384,6 +384,8 @@ func (e *Executor) startMessageTurn(ctx context.Context, r *recipient, text, fro
 
 // startMessageTurnMeta is startMessageTurn with extra task metadata (a
 // fabric request's reply address, PRD-014).
+//
+//go:noinline
 func (e *Executor) startMessageTurnMeta(ctx context.Context, r *recipient, text, from string, extra map[string]string) (string, error) {
 	return e.startTurnWith(ctx, r, text, from, turnStart{extra: extra})
 }

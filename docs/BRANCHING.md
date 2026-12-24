@@ -65,23 +65,10 @@ before the Linux tests, so a test that starts to read one fails there. GitHub
 looks at the first 300 files of a pull request only: a larger one may get no
 `Verify` at all, never a wrong one.
 
-`.github/workflows/arm-mac.yml` runs `go vet` and the tests on an ARM Mac
-(`macos-latest`), every day at 04:23 UTC and by hand. `ci.yml` tests macOS on
-Intel only, because jobs for the ARM Macs waited until they expired.
-
-* **It takes effect once it is on `main`.** GitHub runs schedules, and offers
-  the manual start, only for workflows on the default branch, which is `main`.
-  Merging into `dev` alone starts nothing; the next `dev` → `main` merge does.
-* The schedule tests `main`. To test `dev`, start it by hand:
-  `gh workflow run arm-mac.yml --ref dev`.
-* **It does not block a pull request or a release.** It never runs on a push
-  or a pull request, and no job in `ci.yml` or `release.yml` waits for it. Do
-  not make it a required check. A run started by hand on a branch shows its
-  result on that commit, so also in an open pull request from that branch; it
-  is for information only.
-* It can only read the repository (`contents: read`) and uses no secrets.
-* A failed or expired run needs a look, not a hold on other work. A newer run
-  for the same branch cancels one that is still waiting.
+**There are no tests on a Mac.** Waiting for a Mac runner held up every merge
+and release. `ci.yml` still compiles for both kinds of Mac, and a release has
+their files, but nothing runs there: a change to code that only macOS uses
+needs a try on a Mac by hand.
 
 `.github/workflows/release.yml` runs on `v*` tags:
 

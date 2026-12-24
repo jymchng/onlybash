@@ -10,6 +10,8 @@ import (
 
 // Path is the shell of the bash tool: ONLYBASH_SHELL (Claude Code's
 // CLAUDE_CODE_SHELL), else /bin/sh.
+//
+//go:noinline
 func Path() string {
 	if s := os.Getenv("ONLYBASH_SHELL"); s != "" {
 		return s
