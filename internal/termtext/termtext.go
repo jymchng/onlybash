@@ -215,14 +215,45 @@ func Width(w io.Writer) int {
 
 // Fold breaks text between words for the terminal under w, which would break
 // it anywhere. For a file or a pipe the text stays as it is, and so does a
-// word longer than the terminal is wide, such as an address to copy.
+// word longer than the terminal is wide, such as an address to copy. A command
+// to copy stays on one row where it fits.
 func Fold(w io.Writer, text string) string { return foldTo(text, Width(w)) }
 
 func foldTo(text string, width int) string {
 	if width <= 0 {
 		return text
 	}
-	return ansi.Wordwrap(text, width, "")
+	if strings.Contains(text, inCommand) { // its own ones stay
+		return ansi.Wordwrap(text, width, "")
+	}
+	return strings.ReplaceAll(ansi.Wordwrap(keepCommands(text, width), width, ""), inCommand, " ")
+}
+
+// inCommand stands for a space inside a command while text is folded:
+// Wordwrap does not break there.
+const inCommand = "\u00a0"
+
+// keepCommands joins the words of a command to copy, as in "Sign in: onlybash
+// auth login codex · or …", which goes on to the "·" or the end of its line.
+func keepCommands(text string, width int) string {
+	const lead = ": onlybash "
+	var b strings.Builder
+	for {
+		i := strings.Index(text, lead)
+		if i < 0 {
+			return b.String() + text
+		}
+		b.WriteString(text[:i+2])
+		text = text[i+2:]
+		command, _, _ := strings.Cut(text, "\n")
+		command, _, _ = strings.Cut(command, " · ")
+		if ansi.StringWidth(command) <= width {
+			b.WriteString(strings.ReplaceAll(command, " ", inCommand))
+		} else {
+			b.WriteString(command)
+		}
+		text = text[len(command):]
+	}
 }
 
 func (t *Writer) Write(p []byte) (int, error) {

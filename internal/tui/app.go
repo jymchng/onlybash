@@ -205,6 +205,7 @@ type model struct {
 	// Background shells (bgshells.go).
 	shells         []client.Shell  // the session's shells, last poll
 	shellSeen      map[string]bool // ended shells already announced
+	sessionNotices map[string]bool // notices of other sessions already drawn
 	shellPollArmed bool
 	bg             *bgSheet // the Background dialog, when open
 	bgFocus        bool     // ↓ focused the footer's shell count
@@ -332,6 +333,7 @@ type model struct {
 	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
 	backgrounded *BackgroundedError // set by /background; Run returns it
 	skillList    []skills.Skill     // this project's skills (extensions.go)
+	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds    []slashCommand     // their slash-menu rows
 	mcpStatus    []mcp.Status       // MCP servers, as last fetched
 	shellMode    bool               // "!" typed on an empty prompt; see shell.go
@@ -1390,6 +1392,12 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case inboxMsg:
 		return m, m.applyInbox(msg.task)
 
+	case sessionNoticeMsg:
+		if msg.ev.SessionID == m.sessionID {
+			m.showSessionNotice(msg.ev)
+		}
+		return m, nil
+
 	case startFlowAtLaunch, flowStartedMsg, flowFoundMsg, flowEventsMsg, flowGoalsMsg, flowRunMsg, flowOpMsg, flowRetryMsg, flowWaitMsg:
 		return m.updateFlow(msg)
 
@@ -2433,7 +2441,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		return m, tea.Batch(m.readEvent(), m.ensurePolling(), m.wakeForAgents())
 	case "session.notice_delivered":
 		// A session this one spawned finished its turn (spawn_session).
-		m.addNotice(sessionNoticeRow(m.opts, ev.Data))
+		m.showSessionNotice(ev)
 	case "user.message":
 		// The turn read prompts typed meanwhile, at a tool boundary: they
 		// join the conversation here.

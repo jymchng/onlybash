@@ -56,6 +56,46 @@ func TestMirrorHubSession(t *testing.T) {
 	}
 }
 
+// The row's time is that of the last turn, not of the session (card #322).
+func TestMirrorRowShowsTheLastTurnsTime(t *testing.T) {
+	t.Parallel()
+	at := time.Now().Add(-time.Hour)
+	s := &core.Session{ID: "box:ses_r", CreatedAt: at.Add(-5 * time.Minute), Remote: &core.RemoteRef{Host: "box", SessionID: "ses_r",
+		Status: "idle", LastTaskState: core.TaskCompleted, LastStarted: at, LastFinished: at.Add(36 * time.Second), UpdatedAt: time.Now()}}
+	if h := mirrorHubSession(s, ""); h.Finished.Sub(h.Started) != 36*time.Second {
+		t.Fatalf("row's time %s", h.Finished.Sub(h.Started))
+	}
+}
+
+// The end of another session is drawn while nothing runs here, once.
+func TestSessionNoticeWhileIdle(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/tasks/tsk_1/events" || r.URL.Query().Get("after_seq") != "6" {
+			t.Errorf("asked %s", r.URL)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"events": []core.Event{{TaskID: "tsk_1", SessionID: "ses_me", Seq: 7, Type: "session.notice_delivered",
+			Data: map[string]any{"name": "scout", "outcome": "completed", "summary": "PELICAN", "held": true}}}})
+	}))
+	defer srv.Close()
+	m := agentModel()
+	m.opts.Client, m.sessionID = client.New(srv.URL), "ses_me"
+	n := client.Notification{Type: "session.notice", TaskID: "tsk_1", SessionID: "ses_me", Seq: 7}
+	if other := n; true {
+		other.SessionID = "ses_other"
+		if m.handleNote(other) != nil {
+			t.Fatal("asked for another session's notice")
+		}
+	}
+	msg := m.handleNote(n)()
+	m = update(t, m, msg)
+	m = update(t, m, msg)
+	out := stripANSI(strings.Join(m.history, ""))
+	if strings.Count(out, `Session "scout" finished: completed · the agent will hear of it with your next message`) != 1 || !strings.Contains(out, "PELICAN") {
+		t.Fatalf("history:\n%s", out)
+	}
+}
+
 // /status shows the control socket of the session on screen (asked of the
 // daemon: GET /v1/sessions/{id} → control_socket).
 func TestStatusShowsControlSocket(t *testing.T) {

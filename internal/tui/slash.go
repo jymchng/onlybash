@@ -23,6 +23,8 @@ type slashCommand struct {
 	// once the command name is complete and a space is typed, and completing
 	// a skill that takes arguments leaves a space for them.
 	Hint string
+	// Replaces is set on a project's own command that has a builtin's name.
+	Replaces bool
 	// Aliases are other names of a builtin; a skill of that name goes first.
 	Aliases []string
 }
@@ -312,7 +314,7 @@ func (m *model) commandArgumentHint() string {
 	if name == "" || strings.ContainsAny(name, " \t\n") {
 		return ""
 	}
-	for _, c := range append(append([]slashCommand{}, slashCommands...), m.skillCmds...) {
+	for _, c := range append(slices.Clone(m.skillCmds), slashCommands...) {
 		if c.Name == name {
 			return c.Hint
 		}

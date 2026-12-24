@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/memory"
@@ -251,6 +252,12 @@ type memoryEditorMsg struct {
 	path string
 }
 
+// pathRows breaks a line with a path in it for the window, after a "/" where
+// it has to: nothing of the path is left out.
+func pathRows(text string, width int) []string {
+	return strings.Split(ansi.Wrap(text, max(10, width), "/"), "\n")
+}
+
 func (m *model) renderMemorySheet(width int) string {
 	p, st := m.memoryPanel, m.styles
 	var b strings.Builder
@@ -259,42 +266,68 @@ func (m *model) renderMemorySheet(width int) string {
 	if p.notes != nil {
 		state = "on"
 	}
-	row := func(i int, line string) {
+	row := func(i int, line string) string {
 		cursor := "  "
 		if (p.toggleFocused && i == 0) || (!p.toggleFocused && p.selected == i) {
 			cursor = st.accent.Render("❯ ")
 		}
-		fmt.Fprintf(&b, "  %s%s\n", cursor, truncate(line, max(1, width-4)))
+		return "  " + cursor + strings.Join(pathRows(line, width-4), "\n      ") + "\n"
 	}
-	row(0, "Auto-memory  "+state)
-	b.WriteString("\n")
-	visible := min(6, max(1, (m.height-10)/2))
-	start := max(0, p.selected-visible)
-	for i := start; i < min(p.rows(), start+visible); i++ {
+	b.WriteString(row(0, "Auto-memory  "+state) + "\n")
+	file := func(i int) string {
 		if i == len(p.files) {
-			row(i+1, "Open learned notes folder")
-			continue
+			return row(i+1, "Open learned notes folder")
 		}
 		f := p.files[i]
+		name, detail := f.Scope+" · "+stripANSI(filepath.Base(f.Name)), []string{f.Path()}
 		if k := i - (len(p.files) - len(p.indexed)); k >= 0 {
-			e := p.indexed[k]
-			if k == 0 || i == start {
-				b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
-			}
-			row(i+1, stripANSI(e.Path))
-			detail := e.Scope
+			name, detail = stripANSI(p.indexed[k].Path), []string{p.indexed[k].Scope}
 			if k >= p.shown {
-				detail += " · not shown to the model"
+				detail[0] += " · not shown to the model"
 			}
-			b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
-			continue
+		} else if about := p.about[i]; about != "" {
+			detail = []string{about, f.Path()}
+			if one := about + " · " + f.Path(); ansi.StringWidth(one) <= width-4 {
+				detail = []string{one}
+			}
 		}
-		row(i+1, f.Scope+" · "+stripANSI(filepath.Base(f.Name)))
-		detail := f.Path()
-		if about := p.about[i]; about != "" {
-			detail = about + " · " + detail
+		text := row(i+1, name)
+		for _, d := range detail {
+			for _, l := range pathRows(stripANSI(d), width-4) {
+				text += "    " + st.dim.Render(l) + "\n"
+			}
 		}
-		b.WriteString("    " + st.dim.Render(truncate(stripANSI(detail), max(1, width-4))) + "\n")
+		return text
+	}
+	// Six files at most, fewer where their paths take more rows.
+	room := max(2, m.height-10)
+	sel := max(0, p.selected-1)
+	first := sel
+	var rows []string
+	add := func(i int) bool {
+		text := file(i)
+		n := strings.Count(text, "\n")
+		if len(rows) == 6 || len(rows) > 0 && n > room {
+			return false
+		}
+		room -= n
+		if i < first {
+			rows = slices.Insert(rows, 0, text)
+		} else {
+			rows = append(rows, text)
+		}
+		return true
+	}
+	for i := sel; i >= 0 && add(i); i-- {
+		first = i
+	}
+	for i := sel + 1; i < p.rows() && add(i); i++ {
+	}
+	for j, text := range rows {
+		if k := first + j - (len(p.files) - len(p.indexed)); k == 0 || k > 0 && j == 0 && first+j < len(p.files) {
+			b.WriteString("  " + st.bold.Render("Indexed (read on demand)") + "\n")
+		}
+		b.WriteString(text)
 	}
 	if p.problem != "" {
 		b.WriteString("\n" + errorRows(st, p.problem, width))

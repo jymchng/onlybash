@@ -238,3 +238,19 @@ func TestQuestionCountdown(t *testing.T) {
 		t.Fatal("the dialog stayed open")
 	}
 }
+
+// The reason of the selected call is there to its end in a narrow window, and
+// so are the keys and the whole command over them.
+func TestBlockedReasonWhole(t *testing.T) {
+	b := block("blk_a", "rm -rf a"+strings.Repeat("\n# x", 12), true)
+	b.Reason = strings.Repeat("it could be destructive or reach outside ", 4) + "THE END"
+	m, _ := blockModel(t, b)
+	m.width, m.height = 60, 30
+	m = openBlocked(t, m)
+	v := strings.Join(strings.Fields(stripANSI(m.View())), " ")
+	for _, want := range []string{"rm -rf a # x", "THE END", "r to approve and retry · enter to approve for later · esc to close"} {
+		if !strings.Contains(v, want) {
+			t.Errorf("no %q in:\n%s", want, stripANSI(m.View()))
+		}
+	}
+}

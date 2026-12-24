@@ -638,6 +638,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.recordEvent(ctx, task, session, core.Event{
 			Type: "task.cancelled", Data: map[string]any{"elapsed_ms": max(0, time.Since(started).Milliseconds())},
 		})
+		e.releaseAfter(ctx, task)
 		e.notifySpawner(ctx, task, session, "cancelled", "")
 		e.replyFabric(ctx, task, session, "cancelled", "cancelled")
 		e.report(out, "", err)
@@ -731,6 +732,7 @@ func (e *Executor) failWith(ctx context.Context, task *core.Task, cause error, d
 	ev := core.Event{Type: "task.failed", Data: map[string]any{"error": cause.Error()}}
 	maps.Copy(ev.Data, data)
 	e.recordEvent(ctx, task, nil, ev)
+	e.releaseAfter(ctx, task)
 }
 
 // crashed ends a run that panicked, so the daemon and every other run go on.
@@ -799,6 +801,10 @@ func (e *Executor) recordEvent(ctx context.Context, task *core.Task, session *co
 			return
 		}
 		onChange(api.Notification{Type: "task.changed", TaskID: stored.TaskID, SessionID: stored.SessionID, AgentID: agentID, State: state, Seq: stored.Seq})
+		if stored.Type == "session.notice_delivered" {
+			// Its task may be over, so no stream of it brings this one.
+			onChange(api.Notification{Type: "session.notice", TaskID: stored.TaskID, SessionID: stored.SessionID, Seq: stored.Seq})
+		}
 	}
 	// Best effort: events must never fail the run. The run's own context may
 	// end before the write; persistence outlives it.
@@ -960,6 +966,23 @@ func (e *Executor) stampAgentOwner(ctx context.Context, agent *core.Agent, sessi
 	cur.Labels = labels
 	if err := e.srv.Store.UpdateAgent(ctx, cur, cur.Version); err != nil {
 		slog.Debug("record agent owner", "agent_id", agent.ID, "session_id", sessionID, "err", err)
+	}
+}
+
+// releaseAfter is releaseSession after a turn that failed or was cancelled,
+// unless another turn of the session goes on.
+func (e *Executor) releaseAfter(ctx context.Context, task *core.Task) {
+	if task.SessionID == "" {
+		return
+	}
+	tasks, err := e.srv.Store.ListTasks(context.WithoutCancel(ctx), store.TaskFilter{SessionID: task.SessionID})
+	for _, t := range tasks {
+		if t.ID != task.ID && !t.State.Terminal() {
+			return
+		}
+	}
+	if err == nil {
+		e.releaseSession(ctx, &core.Session{ID: task.SessionID})
 	}
 }
 

@@ -1,0 +1,30 @@
+● Hello from the stand-in. You said: hello
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Context window
+  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  0% used
+  /compact frees it · /autocompact sets when it happens by
+    itself
+
+  Session
+  Estimated cost:         unknown (no price for this
+                          model: set modelPricing)
+  Total duration (API):   0s
+  Total duration (wall):  7s
+  Turns:                  1
+  Usage:                  120 tokens
+  Prompt cache:           not reported by this provider
+
+  All conversations, the last 7 days
+    Total                              unknown  120 tokens
+
+  By day
+    2026-12-24                         unknown  120 tokens
+
+  ↓ 13 more
+
+  ←/→ to switch · esc to close
+

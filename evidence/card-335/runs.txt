@@ -1,0 +1,50 @@
+before, dev faa3778e
+TERM 1 ended after 488 ms: EXIT 0 icanon
+TERM 2 ended after 487 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 3 HANGS after 5307 ms:
+a second SIGTERM and SIGINT change nothing
+TERM 4 HANGS after 5491 ms:
+a second SIGTERM and SIGINT change nothing
+INT 1 ended after 387 ms: EXIT 1 icanon onlybash: program was killed: program was interrupted
+INT 2 HANGS after 5323 ms:
+a second SIGTERM and SIGINT change nothing
+INT 3 ended after 399 ms: EXIT 1 icanon onlybash: program was killed: program was interrupted
+INT 4 ended after 419 ms: EXIT 1 icanon onlybash: program was killed: program was interrupted
+HUP 1 ended after 387 ms: EXIT 129 -icanon
+HUP 2 ended after 534 ms: EXIT 129 -icanon
+HUP 3 ended after 311 ms: EXIT 129 -icanon
+HUP 4 ended after 475 ms: EXIT 129 -icanon
+hung: 3 of 12
+closed window 1: ended
+closed window 2: ended
+closed window 3: ended
+
+after
+TERM 1 ended after 583 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 2 ended after 475 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 3 ended after 387 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 4 ended after 685 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 5 ended after 435 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 6 ended after 505 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 7 ended after 483 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+TERM 8 ended after 399 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 1 ended after 379 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 2 ended after 599 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 3 ended after 482 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 4 ended after 411 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 5 ended after 396 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 6 ended after 383 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 7 ended after 575 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+INT 8 ended after 402 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 1 ended after 399 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 2 ended after 299 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 3 ended after 423 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 4 ended after 315 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 5 ended after 399 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 6 ended after 407 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 7 ended after 403 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+HUP 8 ended after 517 ms: EXIT 1 icanon onlybash: program was killed: context canceled
+hung: 0 of 24
+closed window 1: ended
+closed window 2: ended
+closed window 3: ended

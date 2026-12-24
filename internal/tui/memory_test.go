@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/memory"
 )
@@ -94,5 +95,35 @@ func TestMemoryPanelIndexed(t *testing.T) {
 	}
 	if p.rows() != len(p.files)+1 { // the folder action stays last
 		t.Fatalf("rows %d", p.rows())
+	}
+}
+
+// In a narrow window every path and reason is there to its end, and the
+// selected file stays in sight.
+func TestMemoryPanelNarrow(t *testing.T) {
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 24
+	root := "/work/" + strings.Repeat("a-long-folder/", 5) + "proj"
+	p := &memorySheet{about: map[int]string{}}
+	for i := range 9 {
+		p.files = append(p.files, memory.File{Scope: "Import", Root: root, Name: fmt.Sprintf("docs/file%d.md", i)})
+		p.about[i] = "not loaded: outside this folder: you said no · from CLAUDE.md"
+	}
+	m.memoryPanel = p
+	for p.selected = 1; p.selected <= 9; p.selected++ {
+		text := stripANSI(m.renderMemorySheet(60))
+		for _, l := range strings.Split(text, "\n") {
+			if ansi.StringWidth(l) > 60 {
+				t.Errorf("wider than the window: %q", l)
+			}
+		}
+		whole := strings.Join(strings.Fields(text), "")
+		f := p.files[p.selected-1]
+		if strings.Contains(text, "…") || !strings.Contains(whole, "yousaidno·fromCLAUDE.md"+f.Path()) || !strings.Contains(whole, fmt.Sprintf("❯Import·file%d.md", p.selected-1)) {
+			t.Fatalf("file %d:\n%s", p.selected, text)
+		}
+		if n := strings.Count(text, "\n"); n > 24 {
+			t.Errorf("%d rows in a window of 24", n)
+		}
 	}
 }
