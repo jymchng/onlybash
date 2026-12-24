@@ -144,19 +144,19 @@ func (m *model) closeSkillsSheet() tea.Cmd {
 		}
 	}
 	// As Claude Code: the command, then its outcome.
-	m.history = append(m.history, RenderUserTurn(m.opts, "/skills"))
+	m.history = append(m.history, RenderUserTurn(&m.opts, "/skills"))
 	line := m.styles.dim.Render("  ⎿  ")
 	switch {
 	case len(changes) == 0:
 		m.history = append(m.history, line+"No changes\n\n")
 		return nil
 	default:
-		if err := config.SetSkillOverrides(projectDir(m.opts), changes); err != nil {
+		if err := config.SetSkillOverrides(projectDir(&m.opts), changes); err != nil {
 			m.history = append(m.history, m.errorLine("Not saved. "+m.errText(err, "/skills")))
 			return nil
 		}
 		where := "in this project"
-		if projectDir(m.opts) == "" {
+		if projectDir(&m.opts) == "" {
 			where = "for you"
 		}
 		m.history = append(m.history, line+fmt.Sprintf("Updated %s %s\n\n", plural(len(changes), "skill", "skills"), where))
@@ -264,7 +264,7 @@ func (m *model) renderSkillsSheet(width int) string {
 		b.WriteString(prefix + mark + " " + name + "   " + st.dim.Render(strings.Join(meta, " · ")) + "\n")
 	}
 	if s.cursor < len(vis) {
-		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(m.opts)), max(10, width-4))) + "\n")
+		b.WriteString("\n  " + st.dim.Render(truncate("from "+skillOrigin(vis[s.cursor], projectDir(&m.opts)), max(10, width-4))) + "\n")
 	}
 	for _, p := range s.problems {
 		for _, l := range strings.Split(ansi.Wrap("⚠ "+termtext.Printable(p), max(10, width-4), "/"), "\n") { // names the file: whole

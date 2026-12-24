@@ -36,7 +36,7 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if args == "" || m.running {
 		return push
 	}
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, flowWidth)))
+	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(args, flowWidth)))
 	m.startTurn()
 	return tea.Batch(push, m.submitTyped(args))
 }
@@ -74,7 +74,7 @@ func (m *model) colorCommand(args string) {
 }
 
 // promptRuleStyle colours the prompt bar's rules when /color set one.
-func promptRuleStyle(o Options, st *styles) style {
+func promptRuleStyle(o *Options, st *styles) style {
 	if o.PromptColor == "" || o.Plain {
 		return st.dim
 	}
@@ -84,7 +84,7 @@ func promptRuleStyle(o Options, st *styles) style {
 // reloadSkillsCommand runs /reload-skills: fetch the skills again and say
 // how many there are and what changed.
 func (m *model) reloadSkillsCommand() tea.Cmd {
-	c, dir := m.opts.Client, projectDir(m.opts)
+	c, dir := m.opts.Client, projectDir(&m.opts)
 	if c == nil {
 		m.sessionReply("/reload-skills", "No server to ask.", true)
 		return nil

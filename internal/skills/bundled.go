@@ -41,10 +41,9 @@ func WithBundled(found []Skill, overrides map[string]string) []Skill {
 }
 
 // Typed is a prompt as the person typed it: "/name args" for one that the
-// runtime turned into a skill's instructions, else the prompt itself, without
-// the files it mentions.
+// runtime turned into a skill's instructions, else the prompt itself. Files it
+// mentions are cut off before (CutMentions).
 func Typed(prompt string) string {
-	prompt, _ = cutMentions(prompt)
 	rest, ok := strings.CutPrefix(prompt, "<command-name>")
 	name, rest, closed := strings.Cut(rest, "</command-name>\n")
 	if !ok || !closed || !strings.HasPrefix(name, "/") || strings.ContainsAny(name, " \n") {

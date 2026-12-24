@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // TranscriptEntry is one record in the model-editable working memory. It
@@ -34,6 +36,10 @@ type TranscriptEntry struct {
 	// TaskID ties a prompt to the turn it started, and so to that turn's
 	// file snapshots (PRD-059). It is not sent to providers.
 	TaskID string `json:"task_id,omitempty"`
+	// MentionBytes is how much at the end of Content the runtime added for
+	// the files mentioned in a prompt (mentions.go). A prompt that only looks
+	// so has 0, and nil says that nobody wrote it down (skills.CutMentions).
+	MentionBytes *int `json:"mention_bytes,omitempty"`
 }
 
 // transcriptFile is the on-disk envelope. A bare JSON array is also accepted
@@ -194,6 +200,9 @@ func splitEntries(data []byte, n int) [][]byte {
 func (t *Transcript) Append(e TranscriptEntry) {
 	if e.Timestamp.IsZero() {
 		e.Timestamp = time.Now().UTC()
+	}
+	if e.MentionBytes == nil && strings.HasSuffix(e.Content, skills.MentionsClose) {
+		e.MentionBytes = new(int) // pasted, or from a hook or a command
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

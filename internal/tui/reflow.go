@@ -322,7 +322,7 @@ func appendBand(dst, lines []string, style string, width int) []string {
 
 // userTurn is a prompt laid out for the window, for what is not history.
 func (m *model) userTurn(text string) string {
-	return layoutText(RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)), m.contentWidth())
+	return layoutText(RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)), m.contentWidth())
 }
 
 // reflowMsg lays out the next piece of a conversation after a resize.

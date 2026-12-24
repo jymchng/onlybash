@@ -121,7 +121,7 @@ func anyStrings(v any) []string {
 
 // RenderToolBlock renders a tool's ⎿ block: the summary line, then detail
 // lines (dim), error lines (red) and a "… +N lines" tail.
-func RenderToolBlock(o Options, summary string, detail, errs []string, more int, failed bool) string {
+func RenderToolBlock(o *Options, summary string, detail, errs []string, more int, failed bool) string {
 	st := stylesFor(o)
 	var b strings.Builder
 	head := st.dim.Render(summary)
@@ -189,7 +189,7 @@ const maxRowActivity = 3
 func (m *model) renderAgentRow(r *agentRow) string {
 	st := m.styles
 	desc := truncate(previewOneLine(r.Description), previewCells)
-	head := clipLine(RenderTool(m.opts, "task", desc))
+	head := clipLine(RenderTool(&m.opts, "task", desc))
 	dimLine := func(prefix, s string) string {
 		return clipLine(prefix+st.dim.Render(truncate(s, previewCells))) + "\n"
 	}

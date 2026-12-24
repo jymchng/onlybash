@@ -151,7 +151,7 @@ func TestCommentInTheConversation(t *testing.T) {
 		}
 	}
 	row := func(result string) string {
-		return stripANSI(renderTranscriptEntries(plainOpts(), m.styles, []map[string]any{
+		return stripANSI(renderTranscriptEntries(ptr(plainOpts()), m.styles, []map[string]any{
 			{"role": "assistant", "tool_calls": []any{map[string]any{"id": "c1", "name": "bash", "arguments": `{"command":"touch b"}`}}},
 			{"role": "tool", "tool_call_id": "c1", "name": "bash", "content": result},
 		}, 100))

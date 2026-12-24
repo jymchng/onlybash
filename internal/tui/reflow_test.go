@@ -73,7 +73,7 @@ func everyKind(t *testing.T, o Options, width int) (model, []string) {
 	m.sessionReply("/x", text("failed"), true)
 	m.goalCommand("clear")
 	m.history = append(m.history, m.flowReply(text("flow"), false), m.errorLine(words("error", 20)))
-	m.history = append(m.history, RenderShellCommand(m.opts, text("shellcommand")), RenderShellOutput(m.opts, shellDoneMsg{stdout: text("shellout"), stderr: text("shellerr")}, flowWidth))
+	m.history = append(m.history, RenderShellCommand(&m.opts, text("shellcommand")), RenderShellOutput(&m.opts, shellDoneMsg{stdout: text("shellout"), stderr: text("shellerr")}, flowWidth))
 	q := []core.Question{{Question: text("question"), Options: []core.QuestionOption{{Label: text("option")}}}}
 	m.history = append(m.history, renderAnswered(m.styles, q, map[string]string{q[0].Question: text("chosen")}, flowWidth), renderDeclined(m.styles, q, flowWidth))
 	m.flow = &flowState{run: &core.WorkflowRun{ID: "wfr_1"}}
@@ -227,7 +227,7 @@ func TestResizeKeepsTheView(t *testing.T) {
 	m := newModel(plainOpts())
 	m = update(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	for i := range 2000 {
-		m.history = append(m.history, RenderAssistant(m.opts, words(fmt.Sprintf("w%dx", i), 60), flowWidth))
+		m.history = append(m.history, RenderAssistant(&m.opts, words(fmt.Sprintf("w%dx", i), 60), flowWidth))
 	}
 	_ = m.View()
 	entry := func() (n int) {

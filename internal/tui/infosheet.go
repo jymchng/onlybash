@@ -54,7 +54,7 @@ func (m *model) openInfo(tab string) {
 		}
 	}
 	if !m.opts.RemoteServer {
-		loaded, _, _, _ := m.projectInstructions(projectDir(m.opts)) // /memory says an error
+		loaded, _, _, _ := m.projectInstructions(projectDir(&m.opts)) // /memory says an error
 		for _, l := range loaded {
 			if text := l.Problem(); text != "" && l.Why != memory.ImportMissing {
 				s.cut = append(s.cut, termtext.Printable(l.File.Path()+": "+text))
@@ -258,7 +258,7 @@ func (m *model) kvRows(rows [][2]string) []string {
 
 func (m *model) statusTab() []string {
 	o := m.opts
-	cwd := projectDir(o)
+	cwd := projectDir(&o)
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}

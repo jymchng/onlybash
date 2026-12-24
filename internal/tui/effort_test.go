@@ -59,20 +59,20 @@ func TestEffortIsKept(t *testing.T) {
 	wantIn(t, effortSaid(&m, "high"), "Set effort level to high, saved for gpt-5.6 in new sessions")
 
 	next := nextStart(t)
-	if got := taskMetadata(next.opts)["effort"]; got != "high" {
+	if got := taskMetadata(&next.opts)["effort"]; got != "high" {
 		t.Fatalf("next session's turns carry %q", got)
 	}
 	wantIn(t, effortSaid(&next, "status"), "high (user settings, for this model)")
 	wantIn(t, stripANSI(strings.Join(next.statusTab(), "\n")), "high (user settings, for this model)")
 	next.opts.Model = "other"
-	if got := taskMetadata(next.opts)["effort"]; got != "" {
+	if got := taskMetadata(&next.opts)["effort"]; got != "" {
 		t.Fatalf("another model got %q", got)
 	}
 
 	for _, args := range []string{"max", "low --session", "--session low"} {
 		m = nextStart(t)
 		wantIn(t, effortSaid(&m, args), "this session only")
-		if got := taskMetadata(m.opts)["effort"]; !strings.Contains(args, got) || got == "" {
+		if got := taskMetadata(&m.opts)["effort"]; !strings.Contains(args, got) || got == "" {
 			t.Fatalf("/effort %s: this session carries %q", args, got)
 		}
 		if got := nextStart(t).opts.EffortLevel(); got != "high" {
@@ -106,7 +106,7 @@ func TestEffortOrder(t *testing.T) {
 	wantIn(t, effortSaid(&m, "low --session"), "In force now: max (ONLYBASH_EFFORT_LEVEL)")
 	t.Setenv("ONLYBASH_EFFORT_LEVEL", "unset")
 	check("", "ONLYBASH_EFFORT_LEVEL")
-	if _, ok := taskMetadata(m.opts)["effort"]; ok {
+	if _, ok := taskMetadata(&m.opts)["effort"]; ok {
 		t.Fatal("unset still sends a level")
 	}
 }

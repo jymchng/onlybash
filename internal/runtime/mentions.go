@@ -81,7 +81,17 @@ func (e *EngineImpl) mentionFiles(ctx context.Context, cfg *Config, st *runState
 		b.WriteString(" The contents, as they are now:\n\n" + strings.Join(blocks, "\n"))
 	}
 	b.WriteString(skills.MentionsClose)
-	return lines, b.String()
+	// A file's name may not be UTF-8; saved, the block would have another length.
+	return lines, strings.ToValidUTF8(b.String(), "\uFFFD")
+}
+
+// mentionBytes is TranscriptEntry.MentionBytes for what mentionFiles added.
+func mentionBytes(block string) *int {
+	if block == "" {
+		return nil
+	}
+	n := len(block)
+	return &n
 }
 
 // mentionPath is the absolute path a mention means. There is none for a

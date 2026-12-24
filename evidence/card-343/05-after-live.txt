@@ -1,0 +1,40 @@
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-343/w-new/proj
+
+❯ Why does this fail?
+
+  <mentioned-files>
+  Read secret.txt (1 line)
+
+  The contents: none
+  </mentioned-files>
+
+Thought for 0s
+
+● Hello from the stand-in. You said: d secret.txt (1 line)
+
+  The contents: none
+  </mentioned-files>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ Explain @docs/note.txt please
+
+  ⎿  Read docs/note.txt (2 lines)
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ile path="docs/note.txt">
+  one
+  two
+  </file>
+  </mentioned-files>
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

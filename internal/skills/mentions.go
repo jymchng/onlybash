@@ -9,30 +9,23 @@ const (
 	MentionsClose = "\n</mentioned-files>"
 )
 
-// cutMentions splits a prompt from what was added for its mentions. The first
-// opening counts: a mentioned file may have one in its text.
-func cutMentions(prompt string) (typed, added string) {
-	if rest, ok := strings.CutSuffix(prompt, MentionsClose); ok {
-		if typed, added, ok = strings.Cut(rest, MentionsOpen); ok {
-			return typed, added
-		}
+// CutMentions splits a prompt's transcript entry from what the runtime added
+// for its mentions: files are the lines, one for each, that the conversation
+// shows in place of the contents. added is the entry's mention_bytes. The
+// marks alone prove nothing, as anyone can write them in a text; they count
+// only in an entry of v0.8.166, which wrote no number.
+func CutMentions(content string, added *int) (typed string, files []string) {
+	at := strings.Index(content, MentionsOpen)
+	if added != nil {
+		at = len(content) - *added
 	}
-	return prompt, ""
-}
-
-// WithoutMentions is prompt without what was added for its mentions.
-func WithoutMentions(prompt string) string {
-	typed, _ := cutMentions(prompt)
-	return typed
-}
-
-// Mentioned are the lines, one for each file mentioned in prompt, that the
-// conversation shows in place of the contents.
-func Mentioned(prompt string) []string {
-	_, added := cutMentions(prompt)
-	if added == "" {
-		return nil
+	if at < 0 || at >= len(content) {
+		return content, nil
 	}
-	lines, _, _ := strings.Cut(added, "\n\n")
-	return strings.Split(lines, "\n")
+	block, ok := strings.CutPrefix(content[at:], MentionsOpen)
+	if !ok || !strings.HasSuffix(block, MentionsClose) {
+		return content, nil
+	}
+	lines, _, _ := strings.Cut(strings.TrimSuffix(block, MentionsClose), "\n\n")
+	return content[:at], strings.Split(lines, "\n")
 }

@@ -139,7 +139,7 @@ func (m *model) applyApproved(msg blocksApprovedMsg) tea.Cmd {
 		many = "for the rest of this session"
 	}
 	text := fmt.Sprintf("I allowed what auto mode had blocked, %s and exactly as written. Retry it if it is still needed:\n\n%s", many, strings.Join(msg.retry, "\n\n"))
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
+	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)))
 	m.startTurn()
 	return m.submit(text)
 }

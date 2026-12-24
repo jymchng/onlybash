@@ -143,7 +143,7 @@ func TestEffortSwitchAsks(t *testing.T) {
 	settings := filepath.Join(os.Getenv("ONLYBASH_HOME"), "settings.json")
 	answered(&m, time.Minute, nil)
 	m.effortCommand("high")
-	if m.switchAsk == nil || taskMetadata(m.opts)["effort"] != "" {
+	if m.switchAsk == nil || taskMetadata(&m.opts)["effort"] != "" {
 		t.Fatal("the effort was changed without a question")
 	}
 	wantIn(t, shownNow(&m), "Change the effort to high?", "each effort level has a cache of its own", "182.3k tokens", "about $0.23 instead of $0.02", "esc to keep auto")
@@ -156,7 +156,7 @@ func TestEffortSwitchAsks(t *testing.T) {
 
 	m.switchAsk.pauseEnds = time.Time{}
 	yes, _ := key(t, m, tea.KeyEnter)
-	if yes.switchAsk != nil || taskMetadata(yes.opts)["effort"] != "high" {
+	if yes.switchAsk != nil || taskMetadata(&yes.opts)["effort"] != "high" {
 		t.Fatal("Enter does not change the effort")
 	}
 	if yes.effortCommand("auto"); yes.switchAsk != nil {

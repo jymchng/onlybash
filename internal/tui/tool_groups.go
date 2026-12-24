@@ -50,7 +50,7 @@ var toolGroupMarkerRE = lazyregexp.New("\x00tools:([^\x00]*)\x00")
 // startToolRow adds a call's header to the transcript, folding it into the
 // run of calls just before it.
 func (m *model) startToolRow(callID, name, command, preview string) {
-	act := &toolGroupAct{name: name, command: command, preview: preview, head: clipLine(RenderTool(m.opts, name, preview))}
+	act := &toolGroupAct{name: name, command: command, preview: preview, head: clipLine(RenderTool(&m.opts, name, preview))}
 	if m.toolActsByCall == nil {
 		m.toolActsByCall = map[string]*toolGroupAct{}
 	}

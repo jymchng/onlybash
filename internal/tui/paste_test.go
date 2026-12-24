@@ -80,7 +80,7 @@ func TestSingleLinePasteGoesToInput(t *testing.T) {
 
 func TestRenderInputFrameLines(t *testing.T) {
 	t.Parallel()
-	got := RenderInputFrameLines(plainOpts(), []string{"❯ first", "second"}, 40, core.ModeAutonomous, false, 0)
+	got := RenderInputFrameLines(ptr(plainOpts()), []string{"❯ first", "second"}, 40, core.ModeAutonomous, false, 0)
 	if !strings.Contains(got, "❯ first") || !strings.Contains(got, "  second") {
 		t.Fatalf("stacked rows missing:\n%s", got)
 	}

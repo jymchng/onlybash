@@ -16,7 +16,6 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
-	"github.com/jymchng/onlybash/internal/skills"
 )
 
 // Agent view
@@ -44,7 +43,7 @@ type agentView struct {
 
 // transcriptBody renders the entries, reusing the last render when neither
 // the entries nor the width changed.
-func (v *agentView) transcriptBody(o Options, st *styles, width int) string {
+func (v *agentView) transcriptBody(o *Options, st *styles, width int) string {
 	same := len(v.renderedFor) == len(v.entries) && v.renderedWidth == width &&
 		(len(v.entries) == 0 || &v.renderedFor[0] == &v.entries[0])
 	if !same || v.renders == 0 {
@@ -223,7 +222,7 @@ func (m *model) agentViewBody(width int) string {
 			st.dim.Render("  It is read again until it works · esc to leave") + "\n")
 	}
 	if v != nil {
-		b.WriteString(v.transcriptBody(m.opts, st, flowWidth))
+		b.WriteString(v.transcriptBody(&m.opts, st, flowWidth))
 	}
 	if e.live() {
 		glyph := m.spinnerGlyph()
@@ -251,7 +250,7 @@ func (m *model) agentViewBody(width int) string {
 // renderTranscriptEntries renders session transcript entries exactly as the
 // main conversation draws them live: ❯ prompt, ● Tool(args) for each call
 // with its ⎿ result block beneath, ● answer text.
-func renderTranscriptEntries(o Options, _ *styles, entries []map[string]any, width int) string {
+func renderTranscriptEntries(o *Options, _ *styles, entries []map[string]any, width int) string {
 	p := transcriptPart{entries: entries}
 	results := map[string]map[string]any{}
 	p.addResults(results)
@@ -310,7 +309,7 @@ func (p *transcriptPart) follow(calls map[string]string, results map[string]map[
 }
 
 // render draws the part. results holds every known result by call id.
-func (p *transcriptPart) render(o Options, results map[string]map[string]any, width int) string {
+func (p *transcriptPart) render(o *Options, results map[string]map[string]any, width int) string {
 	var b strings.Builder
 	p.calls, p.orphans, p.open = map[string]string{}, map[string]bool{}, map[string]bool{}
 	names, done := map[string]string{}, map[string]bool{}
@@ -343,8 +342,9 @@ func (p *transcriptPart) render(o Options, results map[string]map[string]any, wi
 			continue
 		case "user":
 			if strings.TrimSpace(content) != "" {
-				b.WriteString(RenderUserTurn(o, wrapPrompt(skills.Typed(content), width)))
-				b.WriteString(promptFiles(o, skills.Mentioned(content), width))
+				typed, files := typedPrompt(en)
+				b.WriteString(RenderUserTurn(o, wrapPrompt(typed, width)))
+				b.WriteString(promptFiles(o, files, width))
 			}
 		case "tool":
 			id, _ := en["tool_call_id"].(string)
@@ -510,5 +510,5 @@ func toolContentPreview(s string) string {
 // PlainTranscript renders transcript entries as the conversation shows them,
 // without colour: what `onlybash logs <session>` prints.
 func PlainTranscript(entries []map[string]any, width int) string {
-	return renderTranscriptEntries(Options{}, newStyles(true), entries, width)
+	return renderTranscriptEntries(&Options{}, newStyles(true), entries, width)
 }

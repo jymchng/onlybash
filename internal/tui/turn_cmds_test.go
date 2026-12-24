@@ -19,7 +19,7 @@ import (
 func TestEffortAddDirCopyCommands(t *testing.T) {
 	m := newModel(plainOpts())
 	m.effortCommand("high")
-	if m.opts.Effort != "high" || taskMetadata(m.opts)["effort"] != "high" {
+	if m.opts.Effort != "high" || taskMetadata(&m.opts)["effort"] != "high" {
 		t.Fatalf("effort %q", m.opts.Effort)
 	}
 	m.effortCommand("huge")
@@ -29,7 +29,7 @@ func TestEffortAddDirCopyCommands(t *testing.T) {
 	dir := t.TempDir()
 	m.addDirCommand(dir)
 	m.addDirCommand(dir)
-	if len(m.opts.AddDirs) != 1 || !strings.Contains(taskMetadata(m.opts)["add_dirs"], dir) {
+	if len(m.opts.AddDirs) != 1 || !strings.Contains(taskMetadata(&m.opts)["add_dirs"], dir) {
 		t.Fatalf("add dirs %v", m.opts.AddDirs)
 	}
 	var copied []string

@@ -347,7 +347,7 @@ func BenchmarkResumeConversation(b *testing.B) {
 			left := n - len(tail)
 			m.history = append(m.history, earlierRow(m.styles, left))
 			m.earlierAt = len(m.history) - 1
-			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, tail, flowWidth), "\n")
+			m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, tail, flowWidth), "\n")
 			m.startEarlier(tail, left)
 			_ = m.View()
 			return m

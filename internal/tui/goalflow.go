@@ -161,7 +161,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, m.flowStatusText(), false)
 		return nil
 	case "goals":
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.fetchFlowGoalsThen(func(l *client.GoalList) string { return m.renderGoalsBlock(l) })
 	case "pause", "resume", "cancel":
 		if f.run.State.Terminal() {
@@ -173,7 +173,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 			f.confirmCancel = true
 			return nil
 		}
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt(command, flowWidth)), "\n"))
 		return m.flowRunAction(word)
 	}
 	// Goal changes.
@@ -181,7 +181,7 @@ func (m *model) goalFlowCommand(args string) tea.Cmd {
 		m.sessionReply(command, "The goal-max has "+string(f.run.State)+"; its goals can no longer change", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	return m.flowGoalCommand(word, rest)
 }
 
@@ -226,9 +226,9 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 		m.sessionReply(command, "Wait for this turn to finish (or esc it), then /goal-max", true)
 		return nil
 	}
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	c, sid, agent, permission, modelFrom := m.opts.Client, m.sessionID, m.opts.AgentID, m.opts.Permission, m.modelFrom
-	settings, ending := startMetadata(taskMetadata(m.opts), m.startSource), m.ending
+	settings, ending := startMetadata(taskMetadata(&m.opts), m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
 			return flowStartedMsg{err: fmt.Errorf("no API client configured")}
@@ -553,7 +553,7 @@ func (m *model) flowRow(ev *core.Event) string {
 	row := flowEventRow(m.styles, ev, flowWidth, m.flow.run)
 	if row != "" && ev.Type == "workflow.completed" {
 		if s, _ := ev.Data["summary"].(string); s != "" {
-			row += RenderAssistant(m.opts, s, flowWidth)
+			row += RenderAssistant(&m.opts, s, flowWidth)
 		}
 		if files := strList(ev.Data["files_affected"]); len(files) > 0 {
 			row += m.styles.dim.Render("  Files: "+strings.Join(files, ", ")) + "\n\n"
@@ -1048,7 +1048,7 @@ func (m *model) handleGoalsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		word := map[string]string{"s": "skip", "p": "postpone", "d": "delete", "f": "first"}[msg.String()]
-		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal-max "+word+" "+n, flowWidth)), "\n"))
+		m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(&m.opts, wrapPrompt("/goal-max "+word+" "+n, flowWidth)), "\n"))
 		return m.flowGoalCommand(word, n), true
 	}
 	return nil, false

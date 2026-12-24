@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -114,8 +115,21 @@ func sayFilesLeftOut(data map[string]any) {
 	}
 }
 
+// typedPrompt is the prompt of a transcript entry as the person typed it, and
+// the lines for the files that went with it.
+func typedPrompt(entry map[string]any) (string, []string) {
+	content, _ := entry["content"].(string)
+	var added *int
+	if n, ok := entry["mention_bytes"].(float64); ok {
+		i := int(n)
+		added = &i
+	}
+	content, files := skills.CutMentions(content, added)
+	return skills.Typed(content), files
+}
+
 // promptFiles draws under a prompt what came of the files it mentions.
-func promptFiles(o Options, files []string, width int) string {
+func promptFiles(o *Options, files []string, width int) string {
 	if len(files) == 0 {
 		return ""
 	}
@@ -128,7 +142,7 @@ func promptFiles(o Options, files []string, width int) string {
 }
 
 func (m *model) addPromptFiles(ev *core.Event) {
-	if s := promptFiles(m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
+	if s := promptFiles(&m.opts, anyStrings(ev.Data["files"]), flowWidth); s != "" {
 		m.history = append(m.history, s)
 	}
 }

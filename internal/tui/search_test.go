@@ -37,7 +37,7 @@ func TestSearchMatchesWrappedAndStyled(t *testing.T) {
 	m.width = 40
 	text := strings.Repeat("word ", 24) + "needle" + strings.Repeat(" tail", 10)
 	m.history = []string{
-		RenderAssistant(o, text, m.contentWidth()),
+		RenderAssistant(&o, text, m.contentWidth()),
 		"\x1b[31mstyled Needle here\x1b[0m\n",
 	}
 	lines := m.searchLines()

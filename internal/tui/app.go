@@ -449,7 +449,7 @@ func newModel(o Options) model {
 		m.history = append(m.history, earlierRow(m.styles, o.HistoryEarlier))
 	}
 	if len(o.History) > 0 {
-		m.history = append(m.history, renderTranscriptEntries(o, m.styles, o.History, flowWidth))
+		m.history = append(m.history, renderTranscriptEntries(&o, m.styles, o.History, flowWidth))
 	}
 	m.startEarlier(o.History, o.HistoryEarlier)
 	if o.Warning != "" {
@@ -468,7 +468,7 @@ func newModel(o Options) model {
 		if m.running {
 			m.enqueue(o.InitialPrompt)
 		} else if !m.isCommand(o.InitialPrompt) { // a command: Init
-			m.history = append(m.history, RenderUserTurn(o, wrapPrompt(o.InitialPrompt, flowWidth)))
+			m.history = append(m.history, RenderUserTurn(&o, wrapPrompt(o.InitialPrompt, flowWidth)))
 			m.startTurn()
 		}
 	}
@@ -1843,7 +1843,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
 			if len(msg.entries) > 0 {
-				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
+				m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 			}
 			m.rewound = msg.target
 			if strings.HasSuffix(msg.command, " both") {
@@ -1875,7 +1875,7 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 			m.history = append(m.history, earlierRow(m.styles, msg.earlier))
 		}
 		if len(msg.entries) > 0 {
-			m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
+			m.history = append(m.history, renderTranscriptEntries(&m.opts, m.styles, msg.entries, flowWidth))
 		}
 		m.startEarlier(msg.entries, msg.earlier)
 		m.sessionReply(msg.command, fmt.Sprintf("Resumed %q (%s).", firstNonEmptyStr(msg.title, "conversation"), msg.id), false)
@@ -1929,8 +1929,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 		// cost line follows it. A command has no cost line, so add the blank
 		// separator here or the next ❯ glues to the output.
 		m.history = append(m.history,
-			RenderStatusSummary(m.opts, "Ran", elapsed, msg.label)+
-				RenderAssistant(m.opts, msg.text, flowWidth)+"\n")
+			RenderStatusSummary(&m.opts, "Ran", elapsed, msg.label)+
+				RenderAssistant(&m.opts, msg.text, flowWidth)+"\n")
 		return m, nil
 
 	case streamEndMsg:
@@ -2168,7 +2168,7 @@ func (m *model) submitWith(text, named, mentions string, pictureIDs []int) tea.C
 	agentID := m.opts.AgentID
 	execution := m.opts.turnExecution()
 	sessionID, modelFrom := m.sessionID, m.modelFrom
-	metadata := taskMetadata(m.opts)
+	metadata := taskMetadata(&m.opts)
 	if metadata == nil {
 		metadata = map[string]string{}
 	}
@@ -2427,12 +2427,12 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 			if ev.Data["unsandboxed"] == true {
 				summary = outsideNote(true, "") + " · " + summary
 			}
-			block = RenderToolBlock(m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
+			block = RenderToolBlock(&m.opts, summary, detail, anyStrings(ev.Data["stderr"]), int(more), failed)
 		}
 		m.endToolRow(callID, block, failed)
 		if comment := str(ev.Data["comment"]); comment != "" {
 			// Not in the call's block: folded calls would hide it.
-			m.history = append(m.history, commentLine(m.opts, comment))
+			m.history = append(m.history, commentLine(&m.opts, comment))
 		}
 		if callID == m.openTool {
 			m.flushNotices()
@@ -2504,7 +2504,7 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		}
 	case "context.usage", "context.compacting", "context.compacted", "context.compact_failed":
 		m.readContext(ev)
-		if line := RenderEvent(m.opts, ev); line != "" {
+		if line := RenderEvent(&m.opts, ev); line != "" {
 			m.history = append(m.history, line)
 		}
 	case "review.scope":
@@ -2514,10 +2514,10 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
-		m.history = append(m.history, RenderEvent(m.opts, ev))
+		m.history = append(m.history, RenderEvent(&m.opts, ev))
 	case "budget.unpriced", "storage.failed":
 		// All of it: what to do about it stands at the end.
-		text := strings.TrimSpace(stripANSI(RenderEvent(m.opts, ev)))
+		text := strings.TrimSpace(stripANSI(RenderEvent(&m.opts, ev)))
 		m.history = append(m.history, m.styles.yellow.Render(strings.ReplaceAll(text, "\n", "\n  "))+"\n")
 	case "task.completed":
 		m.flushNotices()
@@ -2657,9 +2657,9 @@ func (m *model) finishTurn(final *core.Event, res *client.TaskResult, err error)
 		summary += fmt.Sprintf("%d/%d todos", done, total)
 	}
 	m.history = append(m.history,
-		RenderStatusSummary(m.opts, "Thought", elapsed, summary)+
-			RenderAssistant(m.opts, output, flowWidth)+
-			RenderCost(m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
+		RenderStatusSummary(&m.opts, "Thought", elapsed, summary)+
+			RenderAssistant(&m.opts, output, flowWidth)+
+			RenderCost(&m.opts, CostVerb(m.turn), elapsed, m.tokens, m.cost, len(m.backgroundShells())))
 }
 
 func (m *model) closeStream() {
@@ -2823,7 +2823,7 @@ func (m *model) layout() (string, []footerSpan) {
 				if m.viewKey == "" && m.animationVisible() {
 					live = m.liveView()
 					// The live block also carries the todo checklist when set.
-					live += RenderTodoBlock(m.opts, m.todos)
+					live += RenderTodoBlock(&m.opts, m.todos)
 				} else if s := m.agentLiveStatus(); s != "" {
 					live = s
 				}
@@ -2881,7 +2881,7 @@ func (m *model) layout() (string, []footerSpan) {
 		if m.showHelp {
 			fs.Shortcuts = m.shortcutGuide(width)
 		}
-		frame := renderInputFrame(m.opts, inputRows, width, fs, title)
+		frame := renderInputFrame(&m.opts, inputRows, width, fs, title)
 		frameStart := strings.Count(bottom.String(), "\n")
 		bottom.WriteString(frame)
 		statusLine := frameStart + strings.Count(frame, "\n") - 1
@@ -2893,7 +2893,7 @@ func (m *model) layout() (string, []footerSpan) {
 	}
 	if m.viewKey == "" && m.animationVisible() {
 		status := m.liveView()
-		if block := RenderTodoBlock(m.opts, m.todos); block != "" {
+		if block := RenderTodoBlock(&m.opts, m.todos); block != "" {
 			status += block
 		}
 		spans = shiftSpans(spans, strings.Count(status, "\n"))
@@ -2923,7 +2923,7 @@ func (m *model) conversationBody() string {
 // addPrompt adds a prompt the operator sent to the conversation, as the
 // start of a turn (shared with the agent view's replay).
 func (m *model) addPrompt(text string) {
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(text, flowWidth)))
+	m.history = append(m.history, RenderUserTurn(&m.opts, wrapPrompt(text, flowWidth)))
 }
 
 // notesLine is what stands above the prompt, flush right: Claude Code's
@@ -3127,7 +3127,7 @@ func runPlain(ctx context.Context, opts Options) error {
 	}
 	text := opts.InitialPrompt
 	if !opts.PrintResult {
-		fmt.Fprint(out, RenderHeader(opts, 0), renderTranscriptEntries(opts, newStyles(true), opts.History, width))
+		fmt.Fprint(out, RenderHeader(&opts, 0), renderTranscriptEntries(&opts, newStyles(true), opts.History, width))
 		if opts.Warning != "" {
 			fmt.Fprintln(out, termtext.Fold(out, "⚠ "+opts.Warning))
 		}
@@ -3143,14 +3143,14 @@ func runPlain(ctx context.Context, opts Options) error {
 			fmt.Fprintln(out, "(interactive input unavailable; pipe a task on stdin)")
 			return nil
 		}
-		fmt.Fprint(out, RenderUserTurn(opts, text))
+		fmt.Fprint(out, RenderUserTurn(&opts, text))
 	}
 
 	if opts.Client == nil {
 		return fmt.Errorf("no API client configured")
 	}
 	execution := opts.turnExecution()
-	md := taskMetadata(opts)
+	md := taskMetadata(&opts)
 	if words := ArgumentMentions(opts.PromptArgument, opts.Workspace, opts.AddDirs); words != "" {
 		md[core.MetaFileMentions] = words
 	}
@@ -3196,7 +3196,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			}
 			return nil
 		}
-		withheld.see(opts, ev)
+		withheld.see(&opts, ev)
 		live.See(ev)
 		if sessionID == "" {
 			sessionID = ev.SessionID
@@ -3208,7 +3208,7 @@ func runPlain(ctx context.Context, opts Options) error {
 			if opts.PrintResult {
 				sayFilesLeftOut(ev.Data)
 			} else {
-				fmt.Fprint(out, promptFiles(opts, anyStrings(ev.Data["files"]), width))
+				fmt.Fprint(out, promptFiles(&opts, anyStrings(ev.Data["files"]), width))
 			}
 		case "instructions.cut":
 			fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+InstructionsCut(ev.Data))
@@ -3220,11 +3220,11 @@ func runPlain(ctx context.Context, opts Options) error {
 			if name, _ := ev.Data["tool"].(string); name != "" {
 				names = append(names, name)
 			}
-			if line := RenderEvent(opts, ev); line != "" {
+			if line := RenderEvent(&opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
 		case "budget.unpriced", "storage.failed", "model.effort_off":
-			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
@@ -3258,9 +3258,9 @@ func runPlain(ctx context.Context, opts Options) error {
 				output = "task completed"
 			}
 			fmt.Fprint(out,
-				RenderStatusSummary(opts, "Thought", elapsed, ToolSummary(tools, names))+
-					RenderAssistant(opts, output, width)+
-					RenderCost(opts, CostVerb(0), elapsed, tokens, cost))
+				RenderStatusSummary(&opts, "Thought", elapsed, ToolSummary(tools, names))+
+					RenderAssistant(&opts, output, width)+
+					RenderCost(&opts, CostVerb(0), elapsed, tokens, cost))
 			return nil
 		case "task.failed":
 			msg, _ := ev.Data["error"].(string)
@@ -3473,7 +3473,7 @@ func (m *model) confirmExit() tea.Cmd {
 	return tea.Tick(exitWindow, func(time.Time) tea.Msg { return exitDisarmMsg{at: armed} })
 }
 
-func (o Options) turnExecution() core.ExecutionConfig {
+func (o *Options) turnExecution() core.ExecutionConfig {
 	e := o.Execution
 	e.Mode = o.Mode
 	e.PermissionMode = o.Permission
@@ -3537,7 +3537,7 @@ func (m *model) page() int {
 // block, so tool calls and later text follow it in order.
 func (m *model) flushAnswer() {
 	if strings.TrimSpace(m.answer) != "" {
-		m.history = append(m.history, RenderAssistant(m.opts, m.answer, flowWidth))
+		m.history = append(m.history, RenderAssistant(&m.opts, m.answer, flowWidth))
 	}
 	m.answer = ""
 }

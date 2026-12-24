@@ -21,11 +21,11 @@ func TestTurnSummaryMatchesClaudeCode(t *testing.T) {
 	if got != "listed 2 directories, ran 2 shell commands · 1 failed" {
 		t.Fatalf("got %q", got)
 	}
-	line := RenderStatusSummary(plainOpts(), "Thought", 8*time.Second, got)
+	line := RenderStatusSummary(ptr(plainOpts()), "Thought", 8*time.Second, got)
 	if !strings.HasPrefix(line, "Thought for 8s, listed 2 directories") {
 		t.Fatalf("line %q", line)
 	}
-	if l := RenderStatusSummary(plainOpts(), "Thought", 8*time.Second, ""); l != "Thought for 8s\n\n" {
+	if l := RenderStatusSummary(ptr(plainOpts()), "Thought", 8*time.Second, ""); l != "Thought for 8s\n\n" {
 		t.Fatalf("no tools: %q", l)
 	}
 }
@@ -140,7 +140,7 @@ func TestSubagentTranscriptLooksLikeMain(t *testing.T) {
 		{"role": "tool", "tool_call_id": "c2", "content": `{"exit_code":2,"stdout":"","stderr":"sed: can't read README.md: No such file or directory\n"}`},
 		{"role": "assistant", "content": "Two files."},
 	}
-	got := stripANSI(spaceBlocks(renderTranscriptEntries(o, newStyles(true), entries, 100)))
+	got := stripANSI(spaceBlocks(renderTranscriptEntries(&o, newStyles(true), entries, 100)))
 	for _, want := range []string{
 		"❯ Inspect the repo",
 		"● Bash(ls -1)\n  ⎿  a\n",
