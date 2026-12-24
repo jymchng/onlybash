@@ -53,6 +53,12 @@ func serverLine(c mcp.ServerConfig) string {
 		}
 		b.WriteString(")")
 	}
+	if c.Cwd != "" {
+		b.WriteString(" in " + quoted(c.Cwd))
+	}
+	if c.HeadersHelper != "" {
+		b.WriteString("; runs for its headers: " + Clean(c.HeadersHelper))
+	}
 	return b.String()
 }
 

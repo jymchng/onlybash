@@ -24,7 +24,7 @@ func TestSkillFields(t *testing.T) {
 	if sk.Model != "haiku" || sk.Effort != "high" || !slices.Equal(sk.Arguments, []string{"issue", "branch-name"}) {
 		t.Errorf("%+v", sk)
 	}
-	if !slices.Equal(sk.Unused, []string{"context", "metadata", "when-to-use"}) {
+	if !slices.Equal(sk.Unused, []string{"metadata", "when-to-use"}) {
 		t.Errorf("unused: %q", sk.Unused)
 	}
 
@@ -35,6 +35,23 @@ func TestSkillFields(t *testing.T) {
 	}
 	if !slices.Equal(sk.Unused, []string{"effort: extreme"}) {
 		t.Errorf("unused: %q", sk.Unused)
+	}
+}
+
+func TestForkFields(t *testing.T) {
+	t.Parallel()
+	for head, want := range map[string]Skill{
+		"context: fork": {Fork: true},
+		"context: Fork\nagent: explorer\nbackground: false": {Fork: true, Agent: "explorer", Wait: true},
+		"context: fork\nbackground: true":                   {Fork: true},
+		"context: fork\nbackground: maybe":                  {Fork: true, Unused: []string{"background: maybe"}},
+		"agent: explorer\nbackground: false":                {Unused: []string{"agent: explorer", "background: false"}},
+		"context: inline":                                   {Unused: []string{"context: inline"}},
+	} {
+		sk, _, _, err := parse("---\n" + head + "\n---\nbody")
+		if err != nil || sk.Fork != want.Fork || sk.Agent != want.Agent || sk.Wait != want.Wait || !slices.Equal(sk.Unused, want.Unused) {
+			t.Errorf("%q: %+v %v", head, sk, err)
+		}
 	}
 }
 

@@ -52,6 +52,7 @@ func (s *Server) mountSessionRoutes(r chi.Router) {
 	r.Get("/sessions/{session_id}/transcript", s.getTranscript)
 	r.Put("/sessions/{session_id}/transcript", s.putTranscript)
 	r.Post("/sessions/{session_id}/compact", s.compactSession)
+	r.Post("/sessions/{session_id}/subtasks", s.postSubtask)
 	r.Post("/sessions/{session_id}/hooks", s.sessionHook)
 	r.Get("/sessions/{session_id}/rewind", s.getRewind)
 	r.Post("/sessions/{session_id}/rewind", s.postRewind)

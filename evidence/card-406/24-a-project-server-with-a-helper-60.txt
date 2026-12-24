@@ -1,0 +1,34 @@
+
+  1 project MCP server needs approval · /mcp
+
+  MCP Servers
+  api  project  needs approval · /mcp approve api
+  git  user     disabled
+
+✗ api comes with the project: look at it in /mcp, then /mcp
+  approve api
+
+  MCP Servers
+  api  project  needs approval · /mcp approve api
+  git  user     ✔ connected · 1 tool
+
+✗ No MCP server is called nothing.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  api
+  MCP server
+
+  Status:        ⚠ needs-approval
+  Scope:         project
+  Config:        /tmp/run-h6…
+  URL:           http://127.0.0.1:9/mcp
+  Capabilities:  needs approval
+
+  Runs for its headers:
+    sh ./tools/headers.sh
+
+  ❯ Approve in this project
+    Deny in this project
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+
