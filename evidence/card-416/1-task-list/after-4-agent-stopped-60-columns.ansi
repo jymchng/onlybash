@@ -1,0 +1,30 @@
+
+[38;5;205m[48;5;236m❯ [39mTake task 1 yourself. [49m
+
+[38;5;205m● [39mTaskUpdate
+  [38;5;245m⎿ [39m [38;5;203mError: task 1 is in progress with explorer-a868; name[39m
+     [38;5;203manother owner to move it[39m
+[38;5;245mThought for 0s, used 1 tool · 1 failed · 0/3 todos[39m
+
+[38;5;205m● [39mThe agent has task 1.
+
+[38;5;245m✻ Pondered for 0s · 2.2k tokens[39m
+
+[38;5;214m●[39m Agent "Design it" was stopped[38;5;245m · 12s[39m
+
+[38;5;245mThought for 0s, 0/3 todos[39m
+
+[38;5;205m● [39mHello. You said: (A background agent finished; see the
+  task notification above.)
+
+[38;5;245m✻ Noodled for 0s · 1.4k tokens[39m
+[38;5;245m□ 1. Design the parser[39m
+[38;5;245m□ 2. Test the parser · waits for 1[39m
+[38;5;245m□ 3. Release · waits for 1, 2[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m · ← for agents · ↓ to manage[39m
+  [1m● main[0m
+  [38;5;214m◯ explorer  Stopped · Design it                       12s[39m
+
