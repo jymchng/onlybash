@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -180,42 +179,51 @@ func (l *Live) Prompt(ctx context.Context, p *Prompt, words string) (string, err
 	return text, nil
 }
 
-// listAll follows the pages of a list; most is how many items to keep.
-func listAll[T any](ctx context.Context, c *Client, method, key string, most int) ([]T, error) {
-	var all []T
+// listAll follows the pages of a list and gives each item to add, which says
+// whether it wants more.
+func (c *Client) listAll(ctx context.Context, method, key string, add func(json.RawMessage) (bool, error)) error {
 	params := map[string]any{}
-	for page := 0; page < 100 && len(all) < most; page++ {
+	for page := 0; page < 100; page++ {
 		var res map[string]json.RawMessage
 		if err := c.call(ctx, method, params, &res); err != nil {
-			return nil, err
+			return err
 		}
-		var items []T
+		var items []json.RawMessage
 		if raw := res[key]; len(raw) > 0 {
 			if err := json.Unmarshal(raw, &items); err != nil {
-				return nil, errs.Errorf("%s: decode result: %w", method, err)
+				return errs.Errorf("%s: decode result: %w", method, err)
 			}
 		}
-		all = append(all, items...)
+		for _, raw := range items {
+			if more, err := add(raw); err != nil {
+				return errs.Errorf("%s: decode result: %w", method, err)
+			} else if !more {
+				return nil
+			}
+		}
 		var next string
 		if json.Unmarshal(res["nextCursor"], &next) != nil || next == "" {
 			break
 		}
 		params["cursor"] = next
 	}
-	return all[:min(len(all), most)], nil
+	return nil
 }
 
 // listResources leaves out pages for an application to show (MCP Apps), as
 // Claude Code does.
-func (c *Client) listResources(ctx context.Context) ([]Resource, error) {
-	list, err := listAll[Resource](ctx, c, "resources/list", "resources", maxOffered)
-	list = slices.DeleteFunc(list, func(r Resource) bool {
-		return strings.HasPrefix(r.URI, "ui://") || strings.ReplaceAll(r.MimeType, " ", "") == "text/html;profile=mcp-app"
+func (c *Client) listResources(ctx context.Context) (list []Resource, err error) {
+	err = c.listAll(ctx, "resources/list", "resources", func(raw json.RawMessage) (bool, error) {
+		var r Resource
+		if err := json.Unmarshal(raw, &r); err != nil {
+			return false, err
+		}
+		if !strings.HasPrefix(r.URI, "ui://") && strings.ReplaceAll(r.MimeType, " ", "") != "text/html;profile=mcp-app" {
+			r.URI, r.Name, r.Description, r.MimeType = termtext.Printable(r.URI), oneLine(r.Name), oneLine(r.Description), oneLine(r.MimeType)
+			list = append(list, r)
+		}
+		return len(list) < maxOffered, nil
 	})
-	for i := range list {
-		r := &list[i]
-		r.URI, r.Name, r.Description, r.MimeType = termtext.Printable(r.URI), oneLine(r.Name), oneLine(r.Description), oneLine(r.MimeType)
-	}
 	return list, err
 }
 
@@ -227,18 +235,25 @@ func (c *Client) offers(ctx context.Context) (resources []Resource, prompts []Pr
 	if c.has["resources"] != nil {
 		resources, _ = c.listResources(ctx)
 	}
-	if c.has["prompts"] != nil {
-		prompts, _ = listAll[Prompt](ctx, c, "prompts/list", "prompts", maxOffered)
+	if c.has["prompts"] == nil {
+		return resources, nil
 	}
 	seen := map[string]bool{}
-	prompts = slices.DeleteFunc(prompts, func(p Prompt) bool {
-		bad := !typeable(p.Name) || seen[p.Name] || slices.ContainsFunc(p.Arguments, func(a PromptArgument) bool { return !typeable(a.Name) })
-		seen[p.Name] = true
-		return bad
+	_ = c.listAll(ctx, "prompts/list", "prompts", func(raw json.RawMessage) (bool, error) {
+		var p Prompt
+		if err := json.Unmarshal(raw, &p); err != nil {
+			return false, err
+		}
+		good := typeable(p.Name) && !seen[p.Name]
+		for i := range p.Arguments {
+			good = good && typeable(p.Arguments[i].Name)
+		}
+		if seen[p.Name] = true; good {
+			p.Description = oneLine(p.Description)
+			prompts = append(prompts, p)
+		}
+		return len(prompts) < maxOffered, nil
 	})
-	for i := range prompts {
-		prompts[i].Description = oneLine(prompts[i].Description)
-	}
 	return resources, prompts
 }
 
