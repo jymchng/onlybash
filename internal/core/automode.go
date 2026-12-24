@@ -20,6 +20,8 @@ type AutoModeRules struct {
 }
 
 // Add appends the entries of o.
+//
+//go:noinline
 func (r *AutoModeRules) Add(o *AutoModeRules) {
 	if o == nil {
 		return

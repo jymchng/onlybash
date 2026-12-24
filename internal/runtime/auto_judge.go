@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -498,7 +499,7 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 				j.repo += text + "\n"
 			}
 		}
-		j.own, j.repo = truncateBytes(j.own, judgeFileBytes), truncateBytes(j.repo, judgeFileBytes)
+		j.own, j.repo = cutForJudge(j.own, judgeFileBytes), cutForJudge(j.repo, judgeFileBytes)
 	})
 	texts, size := cfg.Modes.heard(j), 0
 	from := len(texts)
@@ -526,15 +527,24 @@ func judgeFacts(cfg *Config, tool, detail string) string {
 		facts.Said = []string{}
 	}
 	if isSubagent(cfg) {
-		facts.Subagent = truncateBytes(cfg.Prompt, judgeFileBytes)
+		facts.Subagent = cutForJudge(cfg.Prompt, judgeFileBytes)
 	}
 	if j.calls != nil {
 		for _, c := range j.calls() {
-			facts.Calls = append(facts.Calls, madeCall{c.Name, truncateBytes(c.Arguments, judgeCallBytes)})
+			facts.Calls = append(facts.Calls, madeCall{c.Name, cutForJudge(c.Arguments, judgeCallBytes)})
 		}
 	}
 	b, _ := json.Marshal(facts)
 	return string(b)
+}
+
+// cutForJudge shortens s and says so: what the judge does not see must not
+// look as if it were not there.
+func cutForJudge(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return truncateBytes(s, n) + "\n[CUT HERE: " + strconv.Itoa(len(s)-n) + " more bytes that you cannot see]"
 }
 
 // madeCalls are the newest calls in the transcript, the ones being decided

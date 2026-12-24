@@ -18,6 +18,8 @@ const judgeModel = "claude-sonnet-5"
 
 // typedByPerson reports whether a person wrote the task's input: not the
 // daemon, another agent, a schedule or a workflow.
+//
+//go:noinline
 func typedByPerson(t *core.Task) bool {
 	md := t.Metadata
 	return t.ParentTaskID == "" && !daemonTurn(t) && md["message_from"] == "" && md[core.MetaWorkflowRunID] == "" &&

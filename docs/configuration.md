@@ -1643,7 +1643,7 @@ and count against budgets. An allow rule for a command you use often saves both.
 
 **What it cannot promise.** The judge is a model: it can let something harmful run, and block something harmless. It sees the call, not
 what a script it did not see written will do. A command can be made to look harmless. Text in a file can still mislead the agent, which then writes
-calls that the judge reads. The oldest messages of a very long conversation are left out. So it is no replacement
+calls that the judge reads. The oldest messages of a very long conversation are left out, and long earlier calls are cut, which the judge is told. So it is no replacement
 for deny rules, the [sandbox](#command-sandbox) and a backup. `disableAutoMode: "disable"` turns auto mode off, judge included.
 
 ### What auto mode blocks
