@@ -251,8 +251,12 @@ back.
 | copies of `lipgloss.Style` (about 700 B each) at every `Render` call | the TUI's style set | `style` in `internal/tui/render.go`, a pointer to it | 147,456 B |
 | copies of the TUI's `model` (8.6 KB) at every call of some 220 methods that only read it, with a map of the whole struct for each | value receivers | `func (m *model)`; see the comment at `model` | 401,408 B |
 | `CHANGELOG.md` as plain text | `/changelog` | `internal/changelog/releases.md.gz`, written by `scripts/changelog-cut.sh` | 98,304 B |
+| `sync.OnceValue` inlined into every `lazyregexp.New`: three functions for each of 109 patterns, and code that builds them at start | the lazy patterns | a plain struct literal, which the linker finds in the data | 163,840 B |
+| `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
+| more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 
-The second and third row were measured on the branch with all queued changes.
+The second and third row were measured on the branch with all queued changes; the
+last three (card #341) with Go 1.26.12, one after the other.
 
 ### What a build is made of
 
