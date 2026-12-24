@@ -73,7 +73,7 @@ Cards and the names P11 to P24 are explained under
 | `/import` | missing | files of Codex and `AGENTS.md` are read as they are; P24 |
 | `/init` | partly | writes `AGENTS.md`, not `CLAUDE.md`; no interactive form |
 | `/insights` | missing | `/usage` has the spending; P24 |
-| `/keybindings` | partly | a form of its own; card 407 |
+| `/keybindings` | same | [Keybindings](tui.md#keybindings) |
 | `/list-agents`, `/peers` | same | `internal/tui/list_agents.go` |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
@@ -418,7 +418,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `:name:` for emoji | missing | P16 |
 | transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
-| `keybindings.json` | partly | 14 actions in a form of its own; a file of Claude Code is an error; card 407 |
+| `keybindings.json` | partly | the contexts Global, Chat, Autocomplete and HistorySearch, `internal/tui/keybindings_test.go`; the others are named by `/keybindings` and doctor; a change counts after `/keybindings` |
 | status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
 | screen reader, reduced motion, colours | same | [Accessibility](tui.md#accessibility) |
 | notifications | same | [Notifications](tui.md#notifications) |
@@ -450,7 +450,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
-| 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 409 | the fields of agent files |
 | 415 | auto mode asks a model to judge |
 | 416 | agent teams |
