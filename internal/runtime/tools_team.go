@@ -42,16 +42,21 @@ const taskUpdateDescription = `Change a task of the shared list.
 - owner gives the task to an agent by name; "" gives it back.
 - status deleted removes it.`
 
+// TaskSummary says how a task stands: "2. Test the parser · in progress (ann)".
+func TaskSummary(id, subject, status, owner string) string {
+	s := id + ". " + subject + " · " + strings.ReplaceAll(status, "_", " ")
+	if owner != "" {
+		s += " (" + owner + ")"
+	}
+	return s
+}
+
 // teamSummary is the row of a call in the conversation.
 func teamSummary(data map[string]any) string {
 	switch v := data["task"].(type) {
-	case teamtask.Task:
-		s := v.ID + ". " + v.Subject + " · " + strings.ReplaceAll(v.Status, "_", " ")
-		if v.Owner != "" {
-			s += " (" + v.Owner + ")"
-		}
-		return s
-	case []teamtask.Task:
+	case *teamtask.Task:
+		return TaskSummary(v.ID, v.Subject, v.Status, v.Owner)
+	case []*teamtask.Task:
 		return fmt.Sprintf("%d %s", len(v), pluralWord(len(v), "task", "tasks"))
 	}
 	return ""
@@ -108,9 +113,6 @@ func (t *Team) call(name string, a *teamTaskArgs) (out any, err error) {
 		return t.Tasks.Get(a.ID)
 	case "task_list":
 		tasks, err := t.Tasks.All()
-		for i := range tasks {
-			tasks[i].Description = ""
-		}
 		return teamtask.Waiting(tasks), err
 	case "task_create":
 		out, err = t.Tasks.Create(a.Subject, a.Description, a.BlockedBy)

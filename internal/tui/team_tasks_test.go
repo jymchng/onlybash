@@ -15,7 +15,7 @@ func TestTeamTasksOnScreen(t *testing.T) {
 	m := newModel(plainOpts())
 	m.width, m.height, m.sessionID = 100, 30, "ses_1"
 	show := func(status string) string {
-		m = update(t, m, teamTasksMsg{session: "ses_1", tasks: []teamtask.Task{
+		m = update(t, m, teamTasksMsg{session: "ses_1", tasks: []*teamtask.Task{
 			{ID: "1", Subject: "Design\x1b[2J", Status: status, Owner: "ann"},
 			{ID: "2", Subject: "Build", Status: status, BlockedBy: []string{"1"}},
 		}})
@@ -40,8 +40,16 @@ func TestTeamTasksOnScreen(t *testing.T) {
 	if out = show(teamtask.Completed); strings.Contains(out, "Build") {
 		t.Errorf("all is done, but the list stays:\n%s", out)
 	}
-	m = update(t, m, teamTasksMsg{session: "ses_2", tasks: []teamtask.Task{{ID: "9", Subject: "Other", Status: teamtask.Pending}}})
+	m = update(t, m, teamTasksMsg{session: "ses_2", tasks: []*teamtask.Task{{ID: "9", Subject: "Other", Status: teamtask.Pending}}})
 	if strings.Contains(m.View(), "Other") {
 		t.Error("another conversation's list is shown")
+	}
+}
+
+// A conversation that is opened again shows a task's row as it was.
+func TestTeamTaskRowOfAReopenedConversation(t *testing.T) {
+	got := toolContentPreview(`{"ok":true,"task":{"id":"2","subject":"Test the parser","status":"in_progress","owner":"ann"}}`)
+	if got != "2. Test the parser · in progress (ann)" {
+		t.Errorf("%q", got)
 	}
 }

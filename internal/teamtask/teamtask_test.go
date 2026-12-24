@@ -128,6 +128,9 @@ func TestKeptOnDisk(t *testing.T) {
 	}
 	// A damaged file is told of, not replaced.
 	path := filepath.Join(dir, "ses_1", "tasks.json")
+	must(t, os.WriteFile(path, []byte(`{"tasks":[null]}`), 0o600))
+	_, err = New(dir).Of("ses_1").Get("1")
+	refused(t, err, "read the task list")
 	must(t, os.WriteFile(path, []byte("{"), 0o600))
 	_, err = New(dir).Of("ses_1").Create("two", "", nil)
 	refused(t, err, "read the task list")

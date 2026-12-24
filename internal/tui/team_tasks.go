@@ -11,13 +11,14 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/teamtask"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 type teamTasksMsg struct {
 	session string
-	tasks   []teamtask.Task
+	tasks   []*teamtask.Task
 	err     error
 }
 
@@ -26,12 +27,14 @@ func (m *model) loadTeamTasks() tea.Cmd {
 	if c == nil || sid == "" {
 		return nil
 	}
-	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		tasks, err := c.TeamTasks(ctx, sid)
-		return teamTasksMsg{session: sid, tasks: tasks, err: err}
-	}
+	return func() tea.Msg { return readTeamTasks(c, sid) }
+}
+
+func readTeamTasks(c *client.Client, session string) tea.Msg {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tasks, err := c.TeamTasks(ctx, session)
+	return teamTasksMsg{session: session, tasks: tasks, err: err}
 }
 
 // applyTeamTasks shows a list that was read. One that cannot be read (an older
