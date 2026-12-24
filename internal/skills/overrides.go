@@ -85,6 +85,8 @@ func (s *Skill) fullLine() string {
 
 // Tokens estimates the context the skill's full listing costs (about four
 // bytes a token), as /skills shows it whatever the mode.
+//
+//go:noinline
 func (s Skill) Tokens() int {
 	return (len(s.fullLine()) + 3) / 4
 }

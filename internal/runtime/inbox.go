@@ -35,6 +35,8 @@ type inbox struct {
 
 // inboxAt is the index of the task's inbox in the session, -1 for none.
 // r.mu is held.
+//
+//go:noinline
 func (r *Shells) inboxAt(sessionID, taskID string) int {
 	return slices.IndexFunc(r.inboxes[sessionID], func(b *inbox) bool { return b.taskID == taskID })
 }

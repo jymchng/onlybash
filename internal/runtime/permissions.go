@@ -92,6 +92,8 @@ func (r *Modes) Get(sessionID string) (core.PermissionMode, bool) {
 
 // Set records a session's mode. An error means that it applies now but could
 // not be stored.
+//
+//go:noinline
 func (r *Modes) Set(sessionID string, m core.PermissionMode) error {
 	return r.set(sessionID, m, false)
 }
@@ -423,6 +425,7 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	return declineResult(a, comment)
 }
 
+//go:noinline
 func stopResult() *toolResult {
 	r := errorResult(rejectedText)
 	r.stop = true
@@ -587,6 +590,7 @@ func commandPrefix(seg string) string {
 	return strings.Join(set, " ")
 }
 
+//go:noinline
 func firstSegment(cmd string) string {
 	if s := commandSegments(cmd); len(s) > 0 {
 		return s[0]
@@ -709,6 +713,8 @@ func (e *EngineImpl) permitRead(ctx context.Context, cfg *Config, tool, path str
 
 // promptToolName is the MCP tool that answers permission prompts
 // (--permission-prompt-tool), or "".
+//
+//go:noinline
 func promptToolName(cfg *Config) string {
 	if cfg.Task == nil || cfg.NoPrompts {
 		return ""

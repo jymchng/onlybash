@@ -90,11 +90,15 @@ type Plan struct {
 var deviceNodes = []string{"/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty", "/dev/ptmx", "/dev/pts", "/dev/shm"}
 
 // within reports whether p is dir or below it.
+//
+//go:noinline
 func within(dir, p string) bool {
 	return p == dir || dir == "/" || strings.HasPrefix(p, dir+"/")
 }
 
 // Access is what the plan allows for a resolved absolute path.
+//
+//go:noinline
 func (p *Plan) Access(path string) Access {
 	best, access := -1, AccessRead
 	for _, r := range p.Rules {
@@ -266,6 +270,7 @@ func (b *planner) trustLinks(links []string) error {
 	return nil
 }
 
+//go:noinline
 func (b *planner) set(path string, a Access) {
 	if cur, ok := b.rules[path]; !ok || a > cur {
 		b.rules[path] = a

@@ -18,6 +18,7 @@ const EventTextLimit = 512
 // listedGoals is how many goals goal.list_initialized carries.
 const listedGoals = 50
 
+//go:noinline
 func bound(s string) string {
 	if len(s) <= EventTextLimit {
 		return s
@@ -189,6 +190,7 @@ func Outcome(c *Context) map[string]any {
 	}
 }
 
+//go:noinline
 func goalByID(c *Context, id string) *Goal {
 	if i := c.Goals.Index(id); i >= 0 {
 		return &c.Goals.Goals[i]
