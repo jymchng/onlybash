@@ -27,8 +27,8 @@ func TestTyped(t *testing.T) {
 		{pasted, n(7), pasted},
 		{pasted, n(9999), pasted},
 	} {
-		if got := Typed(c.prompt, c.marks); got != c.want {
-			t.Errorf("Typed(%q, %v) = %q, want %q", c.prompt, c.marks, got, c.want)
+		if got := typed(c.prompt, c.marks); got != c.want {
+			t.Errorf("typed(%q, %v) = %q, want %q", c.prompt, c.marks, got, c.want)
 		}
 	}
 }

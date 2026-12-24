@@ -10,6 +10,7 @@ package server
 // model requests carry its own session id.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -761,6 +762,8 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 		return false
 	}
 	s.noteUse(to)
+	str := func(key string) string { v, _ := data[key].(string); return v }
+	row := core.SessionNotice(str("kind"), cmp.Or(str("name"), session.ID), str("outcome"), str("summary")) // as inbox.go of the terminal draws it
 	delivery, mode := "queued", config.NotifySpawnerMode()
 	busy := sessionBusy(ctx, s.Store, spawnerSession.ID)
 	if mode == "turn" && !busy {
@@ -780,12 +783,12 @@ func (e *Executor) deliverNotice(ctx context.Context, to, fallback string, sessi
 			delivery = "turn"
 		} else {
 			slog.Info("start spawner turn for notice", "spawner", spawnerSession.ID, "err", err)
-			s.shells.Notify(spawnerSession.ID, notice)
+			s.shells.Notify(spawnerSession.ID, notice, row)
 		}
 	} else if mode == "wake" {
-		s.shells.NotifyWake(spawnerSession.ID, notice)
+		s.shells.NotifyWake(spawnerSession.ID, notice, row)
 	} else {
-		s.shells.Notify(spawnerSession.ID, notice)
+		s.shells.Notify(spawnerSession.ID, notice, row)
 	}
 	if !busy && delivery == "queued" && (mode != "wake" || s.turns.WakeHeld(ctx, spawnerSession.ID)) {
 		data["held"] = true // the agent hears of it with the next prompt only

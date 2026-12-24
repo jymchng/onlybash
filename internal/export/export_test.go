@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -339,5 +340,26 @@ func TestMentionedFiles(t *testing.T) {
 		if _, err := w.Close(); err != nil || !strings.Contains(b.String(), want) || strings.Contains(b.String(), "alpha") != (n == 0) {
 			t.Errorf("%d: %v %q", n, err, b.String())
 		}
+	}
+}
+
+// Of a prompt with notes for the model, what was typed; a turn that nobody
+// typed is written whole, as a notice.
+func TestShownPrompt(t *testing.T) {
+	var b bytes.Buffer
+	w := New(&b, Options{})
+	for _, e := range []Entry{
+		{Role: "user", Content: "<system-reminder>\nHIDDEN\n</system-reminder>\n\nwhy?", Shown: &core.Shown{Text: "why?", Files: []string{"Read a.txt (1 line)"}, Notices: []core.Notice{{Text: "make completed"}}}},
+		{Role: "user", Content: "<task-notification>\nthe whole answer\n</task-notification>", Shown: &core.Shown{Notices: []core.Notice{{Text: "short"}}}},
+		{Role: "user", Content: "(a wake with no news)", Shown: &core.Shown{}},
+	} {
+		if err := w.Add(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := w.Close()
+	got := b.String()
+	if n != 4 || err != nil || strings.Contains(got, "HIDDEN") || !strings.Contains(got, "❯ why?\n\n  Read a.txt (1 line)") || !strings.Contains(got, "make completed") || !strings.Contains(got, "the whole answer") || !strings.Contains(got, "※ Notice\n  (a wake") {
+		t.Errorf("%d %v\n%s", n, err, got)
 	}
 }

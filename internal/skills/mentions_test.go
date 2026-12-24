@@ -25,7 +25,7 @@ func TestCutMentions(t *testing.T) {
 		"a negative number":                 {"see" + block, n(-1), "see" + block, nil},
 		"the text was cut since it was set": {("see" + block)[:40], n(len(block)), ("see" + block)[:40], nil},
 	} {
-		if typed, got := CutMentions(c.content, c.added); typed != c.typed || !slices.Equal(got, c.files) {
+		if typed, got := cutMentions(c.content, c.added); typed != c.typed || !slices.Equal(got, c.files) {
 			t.Errorf("%s: %q %q", name, typed, got)
 		}
 	}

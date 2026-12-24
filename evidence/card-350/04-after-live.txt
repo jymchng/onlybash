@@ -1,0 +1,75 @@
+ ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗
+██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/demo/proj
+
+❯ bg: sleep 5
+
+● Bash(sleep 5)
+  ⎿  Running in the background (↓ to manage)
+Thought for 0s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command running in background with ID: sh_3869_1.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+✻ Brewed for 0s · 240 tokens · 1 shell still running
+
+● Background command "Build the program" completed (exit code 0)
+Thought for 0s
+
+● Hello from the stand-in. You said: background command ended; see the task notification above.)
+
+✻ Pondered for 0s · 120 tokens
+
+❯ bg: sleep 6; exit 2
+
+● Bash(sleep 6; exit 2)
+  ⎿  Running in the background (↓ to manage)
+Thought for 0s, ran 1 shell command
+
+● The command said: {"background":true,"message":"Command running in background with ID: sh_3879_2.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+✻ Noodled for 0s · 240 tokens · 1 shell still running
+
+● Background command "Build the program" failed (exit code 2)
+
+❯ Explain @docs/note.txt please
+
+  ⎿  Read docs/note.txt (2 lines)
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ile path="docs/note.txt"> one two </file> </mentioned-files>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /greet the team
+
+Thought for 0s
+
+● Hello from the stand-in. You said: ash/skills/greet). Its instructions: Say hello to the team.
+
+✻ Marinating for 0s · 120 tokens
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

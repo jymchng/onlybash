@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -115,20 +116,37 @@ func sayFilesLeftOut(data map[string]any) {
 	}
 }
 
-// typedPrompt is the prompt of a transcript entry as the person typed it, and
-// the lines for the files that went with it.
-func typedPrompt(entry map[string]any) (string, []string) {
+// shownOf is what a person sees of a user entry of a transcript.
+func shownOf(entry map[string]any) core.Shown {
 	content, _ := entry["content"].(string)
-	added := func(key string) *int {
-		n, ok := entry[key].(float64)
-		if !ok {
-			return nil
-		}
-		i := int(n)
-		return &i
+	var e struct {
+		Shown    *core.Shown `json:"shown"`
+		Mentions *int        `json:"mention_bytes"`
+		Marks    *int        `json:"command_bytes"`
 	}
-	content, files := skills.CutMentions(content, added("mention_bytes"))
-	return skills.Typed(content, added("command_bytes")), files
+	if b, err := json.Marshal(map[string]any{"shown": entry["shown"], "mention_bytes": entry["mention_bytes"], "command_bytes": entry["command_bytes"]}); err == nil {
+		_ = json.Unmarshal(b, &e)
+	}
+	return skills.ShownOf(content, e.Shown, e.Mentions, e.Marks)
+}
+
+// noticeRow draws a notice as it stood in the conversation when it came.
+func noticeRow(o *Options, n core.Notice) string {
+	st := stylesFor(o)
+	dot := st.accent
+	switch n.State {
+	case "completed":
+		dot = st.green
+	case "failed":
+		dot = st.red
+	case "stopped":
+		dot = st.yellow
+	}
+	row := dot.Render("●") + " " + termtext.Printable(n.Text) + "\n"
+	if n.Detail != "" {
+		row += RenderToolResult(o, fitWidth(termtext.Printable(previewOneLine(n.Detail)), previewCells), nil)
+	}
+	return row
 }
 
 // promptFiles draws under a prompt what came of the files it mentions.

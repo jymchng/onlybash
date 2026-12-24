@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jymchng/onlybash/internal/core"
 )
 
 // searchBlock is how much of a file is read before the search looks at
@@ -206,6 +208,7 @@ func (s *TranscriptSearch) entries(dec *json.Decoder) (*TranscriptMatch, error) 
 		var e struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
+			Shown   core.Shown
 		}
 		if err := dec.Decode(&e); err != nil {
 			return nil, err
@@ -213,7 +216,11 @@ func (s *TranscriptSearch) entries(dec *json.Decoder) (*TranscriptMatch, error) 
 		if e.Role != "user" && e.Role != "assistant" {
 			continue
 		}
-		if text, ok := s.line(e.Content); ok {
+		text, ok := s.line(e.Shown.Text) // before the notes for the model
+		if !ok {
+			text, ok = s.line(e.Content)
+		}
+		if ok {
 			return &TranscriptMatch{Role: e.Role, Text: text}, nil
 		}
 	}

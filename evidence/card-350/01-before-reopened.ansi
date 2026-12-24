@@ -1,0 +1,75 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mbg: sleep 5 [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 5)[39m
+  [38;5;241m⎿ [39m [38;5;241mRunning in the background (↓ to manage)[39m
+
+[38;5;205m● [39mThe command said: {"background":true,"message":"Command running in background with ID: sh_3963_1.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+[38;5;205m[48;5;236m❯ [39m<task-notification>
+  Background command "Build the program" (shell sh_3963_1) completed (exit code 0). Read its output
+  with shell_output.
+  </task-notification>
+
+  (A background command ended; see the task notification above.)
+
+[38;5;205m[49m● [39mHello from the stand-in. You said: background command ended; see the task notification above.)
+
+[38;5;205m[48;5;236m❯ [39mbg: sleep 6; exit 2 [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 6; exit 2)[39m
+  [38;5;241m⎿ [39m [38;5;241mRunning in the background (↓ to manage)[39m
+
+[38;5;205m● [39mThe command said: {"background":true,"message":"Command running in background with ID: sh_3974_2.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+[38;5;205m[48;5;236m❯ [39m<task-notification>
+  Background command "Build the program" (shell sh_3974_2) completed (exit code 2). Read its output
+  with shell_output.
+  </task-notification>
+
+  <system-reminder>
+  Plan mode is on. The user wants you to research and plan, not to act: do not edit files or run
+  commands that change anything (such tool calls are refused). Read code, search, and ask questions
+  as needed. When your plan is ready, present it with exit_plan_mode; if the task needs no changes,
+  just answer.
+  </system-reminder>
+
+  Explain @docs/note.txt please
+
+[49m  [38;5;241m⎿ [39m [38;5;241mRead docs/note.txt (2 lines)[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: ile path="docs/note.txt"> one two </file> </mentioned-files>
+
+[38;5;205m[48;5;236m❯ [39m<system-reminder>
+  Plan mode is on. The user wants you to research and plan, not to act: do not edit files or run
+  commands that change anything (such tool calls are refused). Read code, search, and ask questions
+  as needed. When your plan is ready, present it with exit_plan_mode; if the task needs no changes,
+  just answer.
+  </system-reminder>
+
+  <command-name>/greet</command-name>
+  <command-args>the team</command-args>
+  The user invoked the "greet" skill (directory:
+  /tmp/demo/home/.onlybash/skills/greet). Its instructions:
+
+  Say hello to the team.
+
+[38;5;205m[49m● [39mHello from the stand-in. You said: ash/skills/greet). Its instructions: Say hello to the team.
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [96m⏸ plan mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

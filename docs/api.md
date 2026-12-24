@@ -990,16 +990,23 @@ a wake's, a schedule's or a workflow's.
 Task metadata `file_mentions` (one path per line, without the `@`, at most 100)
 lists the files a person mentioned with `@` in this prompt. The run adds each at
 the end of the prompt's transcript entry, between `<mentioned-files>` and
-`</mentioned-files>`: a line for each, an empty line, the contents. The entry's
-`mention_bytes` is the length of that part (from `\n\n<mentioned-files>` on). Go by
-it and not by the marks, which can stand in a pasted text too; an entry that only
-looks so has 0, and one of an older version has no number. `command_bytes` is the
-same for the start of a prompt that ran a skill or command: the length of
-`<command-name>/name</command-name>`, a line end, and with arguments
-`<command-args>…</command-args>` and a line end. Limits and
+`</mentioned-files>`: a line for each, an empty line, the contents. Limits and
 rules are in [tui.md](tui.md#files-in-a-prompt). Outside the working folders a
 file must be in `named_files` too. `file_mentions_off` = `true` only names the
 files. Ignored where `named_files` is.
+
+A user entry of the transcript has more in its `content` than a person typed when
+the run added something for the model: the note of plan mode, a skill's
+instructions, a hook's text, mentioned files, notices of background work. Such an
+entry has `shown`, what a person sees of it: `text` (as typed; absent when nobody
+typed it), `files` (a line for each mentioned file) and `notices` (rows above the
+prompt, each with `text` and maybe `state`, `completed`, `failed` or `stopped`,
+and `detail`). Go by it and not by the marks in `content`, which can stand in a
+pasted text too. An entry without `shown` was typed as it is, or is of an older
+version; that one may have `mention_bytes`, the length of the files at its end
+(from `\n\n<mentioned-files>` on), and `command_bytes`, the length of the
+`<command-name>` and `<command-args>` lines at its start; 0 says that it only
+looks so.
 
 Task metadata `pasted_images` (one name per line) lists pictures a person pasted
 into this prompt. A name is 32 lower-case hex digits, of a file that the client

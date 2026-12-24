@@ -290,7 +290,7 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 		if m.exec.srv.shells == nil {
 			return nil, fmt.Errorf("%s is busy and messages cannot be queued", r.Name)
 		}
-		m.exec.srv.shells.Notify(r.SessionID, text)
+		m.exec.srv.shells.Notify(r.SessionID, text, core.SessionNotice("message", m.senderName(ctx), "", message))
 		d.Status = "queued"
 		return d, nil
 	}

@@ -1,0 +1,75 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo…
+
+❯ bg: sleep 5
+
+● Bash(sleep 5)
+  ⎿  Running in the background (↓ to manage)
+
+● The command said: {"background":true,"message":"Command
+  running in background with ID: sh_3869_1. You will be told
+  when it ends, so do not poll it; carry on, or end your
+  turn. Read its output with shell_output.","ok":t
+
+● Background command "Build the program" completed (exit
+  code 0)
+
+● Hello from the stand-in. You said: background command
+  ended; see the task notification above.)
+
+❯ bg: sleep 6; exit 2
+
+● Bash(sleep 6; exit 2)
+  ⎿  Running in the background (↓ to manage)
+
+● The command said: {"background":true,"message":"Command
+  running in background with ID: sh_3879_2. You will be told
+  when it ends, so do not poll it; carry on, or end your
+  turn. Read its output with shell_output.","ok":t
+
+● Background command "Build the program" failed (exit code
+  2)
+
+❯ Explain @docs/note.txt please
+
+  ⎿  Read docs/note.txt (2 lines)
+
+● Hello from the stand-in. You said: ile
+  path="docs/note.txt"> one two </file> </mentioned-files>
+
+❯ /greet the team
+
+● Hello from the stand-in. You said: ash/skills/greet). Its
+  instructions: Say hello to the team.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏸ plan mode on (shift+tab to cycle) · ← for agents
+

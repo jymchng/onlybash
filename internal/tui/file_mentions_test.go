@@ -185,8 +185,8 @@ func TestPastedMentionMarkIsText(t *testing.T) {
 	if strings.Contains(got, "⎿") || !strings.Contains(got, "forged") {
 		t.Errorf("resumed:\n%s", got)
 	}
-	if typed, files := typedPrompt(entry); typed != content || files != nil {
-		t.Errorf("put back: %q %q", typed, files)
+	if s := shownOf(entry); s.Text != content || s.Files != nil {
+		t.Errorf("put back: %+v", s)
 	}
 	real := skills.MentionsOpen + "Read a.txt (1 line)\n\nalpha" + skills.MentionsClose
 	entry["content"], entry["mention_bytes"] = content+real, float64(len(real))
@@ -205,11 +205,52 @@ func TestPastedCommandMarkIsText(t *testing.T) {
 	if got := PlainTranscript([]map[string]any{entry}, 60); !strings.Contains(got, "what does this text mean?") {
 		t.Errorf("resumed:\n%s", got)
 	}
-	if typed, _ := typedPrompt(entry); typed != content {
-		t.Errorf("put back: %q", typed)
+	if s := shownOf(entry); s.Text != content {
+		t.Errorf("put back: %+v", s)
 	}
 	entry["command_bytes"] = float64(len(marks))
-	if typed, _ := typedPrompt(entry); typed != "/deploy to b" {
-		t.Errorf("a skill: %q", typed)
+	if s := shownOf(entry); s.Text != "/deploy to b" {
+		t.Errorf("a skill: %+v", s)
+	}
+}
+
+// A reopened conversation shows what a person saw live, and /rewind puts back
+// what was typed.
+func TestShownIsWhatIsDrawn(t *testing.T) {
+	entries := []map[string]any{
+		{"role": "user", "content": "SECRET NOTE why? BLOCK", "shown": map[string]any{
+			"text": "why?", "files": []any{"Read a.txt (1 line)"},
+			"notices": []any{
+				map[string]any{"text": `Background command "make" failed (exit code 2)`, "state": "failed"},
+				map[string]any{"text": "Message from b", "detail": "hel\x1b]0;x\alo\nmore"},
+			}}},
+		{"role": "user", "content": "SECRET WAKE", "shown": map[string]any{"notices": []any{map[string]any{"text": `Task "x" was stopped by the user`, "state": "stopped"}}}},
+		{"role": "user", "content": "SECRET MATCH", "shown": map[string]any{}},
+		{"role": "user", "content": "<system-reminder>\nold\n</system-reminder>\n\nplain"},
+	}
+	want := `● Background command "make" failed (exit code 2)
+● Message from b
+  ⎿  hel\u001b]0;x\u0007lo
+❯ why?
+
+  ⎿  Read a.txt (1 line)
+
+● Task "x" was stopped by the user
+❯ <system-reminder>
+  old
+  </system-reminder>
+
+  plain
+
+`
+	got := PlainTranscript(entries, 80)
+	for strings.Contains(got, " \n") { // the padding of the band
+		got = strings.ReplaceAll(got, " \n", "\n")
+	}
+	if got != want {
+		t.Errorf("drawn:\n%s\nwant:\n%s", got, want)
+	}
+	if s := shownOf(entries[1]); s.Text != "" || s.Label() != `Task "x" was stopped by the user` {
+		t.Errorf("%+v", s)
 	}
 }

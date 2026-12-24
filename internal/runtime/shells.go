@@ -20,6 +20,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -106,7 +107,7 @@ type shell struct {
 // use NewShells.
 type Shells struct {
 	// notes are other notices for a session (background agents).
-	notes map[string][]string
+	notes map[string]*notices
 	// agents counts each session's background agents still working;
 	// changed is closed (and replaced) whenever one ends.
 	agents  map[string]int
@@ -555,14 +556,32 @@ func (r *Shells) Background(taskID string) int {
 // TakeNotices returns, once each, the notices for a session's background
 // shells that have ended or printed lines they watch for, in Claude Code's
 // words.
-func (r *Shells) TakeNotices(sessionID string) []string { return r.takeNotices(sessionID, true) }
+func (r *Shells) TakeNotices(sessionID string) []string { return r.takeNotices(sessionID, true).texts }
 
 // TakeEndNotices is TakeNotices without the matches of commands still
 // running: a turn about to finish takes only these, or a command that keeps
 // matching would keep it from ever ending. The others wake the session.
-func (r *Shells) TakeEndNotices(sessionID string) []string { return r.takeNotices(sessionID, false) }
+func (r *Shells) TakeEndNotices(sessionID string) []string {
+	return r.takeNotices(sessionID, false).texts
+}
 
-func (r *Shells) takeNotices(sessionID string, matches bool) []string {
+// notices are texts for the model, and the rows that a person sees of them.
+// Lines that a command printed have no row, live either.
+type notices struct {
+	texts []string
+	rows  []core.Notice
+}
+
+func (n *notices) add(text string, row core.Notice) {
+	n.texts, n.rows = append(n.texts, text), append(n.rows, row)
+}
+
+// entry is the transcript entry for notices that come within a turn.
+func (n notices) entry(at time.Time) TranscriptEntry {
+	return TranscriptEntry{Role: model.RoleUser, Content: noticeMessage(n.texts), Timestamp: at, Shown: &core.Shown{Notices: n.rows}}
+}
+
+func (r *Shells) takeNotices(sessionID string, matches bool) notices {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var ended, printed []*shell
@@ -577,9 +596,9 @@ func (r *Shells) takeNotices(sessionID string, matches bool) []string {
 	}
 	sort.Slice(ended, func(i, j int) bool { return ended[i].info.EndedAt.Before(*ended[j].info.EndedAt) })
 	sort.Slice(printed, func(i, j int) bool { return printed[i].info.StartedAt.Before(printed[j].info.StartedAt) })
-	out := make([]string, 0, len(ended)+len(printed))
+	var out notices
 	for _, sh := range printed {
-		out = append(out, sh.watch.take(sh.info))
+		out.texts = append(out.texts, sh.watch.take(sh.info))
 	}
 	for _, sh := range ended {
 		sh.info.Notified = true
@@ -587,9 +606,11 @@ func (r *Shells) takeNotices(sessionID string, matches bool) []string {
 		if m := sh.watch.take(sh.info); m != "" {
 			notice = m + "\n" + notice
 		}
-		out = append(out, notice)
+		out.add(notice, core.ShellNotice(sh.info.Title(), sh.info.State == ShellKilled, sh.info.ExitCode))
 	}
-	out = append(out, r.notes[sessionID]...)
+	if n := r.notes[sessionID]; n != nil {
+		out.texts, out.rows = append(out.texts, n.texts...), append(out.rows, n.rows...)
+	}
 	delete(r.notes, sessionID)
 	delete(r.agentNotes, sessionID)
 	delete(r.sessionNotes, sessionID)
@@ -598,30 +619,40 @@ func (r *Shells) takeNotices(sessionID string, matches bool) []string {
 
 // Notify queues a notice for the session's next turn (a background agent
 // that finished, say), delivered with the shells' notices.
-func (r *Shells) Notify(sessionID, notice string) {
+func (r *Shells) Notify(sessionID, notice string, row ...core.Notice) {
 	if r == nil || sessionID == "" {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.notes == nil {
-		r.notes = map[string][]string{}
+	if row == nil {
+		row = []core.Notice{core.NoticeFrom(notice)}
 	}
-	r.notes[sessionID] = append(r.notes[sessionID], notice)
+	r.noteLocked(sessionID, notice, row[0])
+}
+
+func (r *Shells) noteLocked(sessionID, text string, row core.Notice) {
+	if r.notes == nil {
+		r.notes = map[string]*notices{}
+	}
+	if r.notes[sessionID] == nil {
+		r.notes[sessionID] = &notices{}
+	}
+	r.notes[sessionID].add(text, row)
 }
 
 // NotifyWake is Notify for news worth a turn when the session is idle: another
 // session's end or message.
-func (r *Shells) NotifyWake(sessionID, notice string) {
+func (r *Shells) NotifyWake(sessionID, notice string, row ...core.Notice) {
 	if r == nil || sessionID == "" {
 		return
 	}
-	r.Notify(sessionID, notice)
+	r.Notify(sessionID, notice, row...)
 	r.mu.Lock()
 	if r.sessionNotes == nil {
 		r.sessionNotes = map[string]bool{}
 	}
-	r.sessionNotes[sessionID] = len(r.notes[sessionID]) > 0 // else a turn has read it
+	r.sessionNotes[sessionID] = r.notes[sessionID] != nil // else a turn has read it
 	r.mu.Unlock()
 	r.noticed(sessionID)
 }
@@ -642,6 +673,10 @@ func (r *Shells) AgentStarted(sessionID string) {
 // AgentEnded records that a background agent finished, with the notice that
 // carries its answer, and wakes WaitAgents.
 func (r *Shells) AgentEnded(sessionID, notice string) {
+	r.agentEnded(sessionID, notice, core.NoticeFrom(notice))
+}
+
+func (r *Shells) agentEnded(sessionID, notice string, row core.Notice) {
 	if r == nil || sessionID == "" {
 		return
 	}
@@ -658,10 +693,7 @@ func (r *Shells) AgentEnded(sessionID, notice string) {
 	if r.agents[sessionID] == 0 {
 		delete(r.agents, sessionID)
 	}
-	if r.notes == nil {
-		r.notes = map[string][]string{}
-	}
-	r.notes[sessionID] = append(r.notes[sessionID], notice)
+	r.noteLocked(sessionID, notice, row)
 	if r.changed != nil {
 		close(r.changed)
 		r.changed = nil
@@ -686,7 +718,7 @@ func (r *Shells) WaitAgents(ctx context.Context, sessionID string) bool {
 		return false
 	}
 	r.mu.Lock()
-	if len(r.notes[sessionID]) > 0 {
+	if r.notes[sessionID] != nil {
 		r.mu.Unlock()
 		return true
 	}

@@ -1,0 +1,75 @@
+[38;5;205m ██████╗ ███╗   ██╗██╗  ██╗   ██╗██████╗  █████╗ ███████╗██╗  ██╗[39m
+[38;5;205m██╔═══██╗████╗  ██║██║  ╚██╗ ██╔╝██╔══██╗██╔══██╗██╔════╝██║  ██║[39m
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/tmp/demo/proj[39m
+
+[38;5;205m[48;5;236m❯ [39mbg: sleep 5 [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 5)[39m
+  [38;5;241m⎿ [39m [38;5;241mRunning in the background (↓ to manage)[39m
+
+[38;5;205m● [39mThe command said: {"background":true,"message":"Command running in background with ID: sh_3869_1.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+[38;5;42m●[39m Background command "Build the program" completed (exit code 0)
+
+[38;5;205m● [39mHello from the stand-in. You said: background command ended; see the task notification above.)
+
+[38;5;205m[48;5;236m❯ [39mbg: sleep 6; exit 2 [49m
+
+[38;5;205m● [39mBash[38;5;241m(sleep 6; exit 2)[39m
+  [38;5;241m⎿ [39m [38;5;241mRunning in the background (↓ to manage)[39m
+
+[38;5;205m● [39mThe command said: {"background":true,"message":"Command running in background with ID: sh_3879_2.
+  You will be told when it ends, so do not poll it; carry on, or end your turn. Read its output with
+  shell_output.","ok":t
+
+[38;5;203m●[39m Background command "Build the program" failed (exit code 2)
+
+[38;5;205m[48;5;236m❯ [39mExplain @docs/note.txt please [49m
+
+  [38;5;241m⎿ [39m [38;5;241mRead docs/note.txt (2 lines)[39m
+
+[38;5;205m● [39mHello from the stand-in. You said: ile path="docs/note.txt"> one two </file> </mentioned-files>
+
+[38;5;205m[48;5;236m❯ [39m/greet the team [49m
+
+[38;5;205m● [39mHello from the stand-in. You said: ash/skills/greet). Its instructions: Say hello to the team.
+
+[38;5;205m[48;5;236m❯ [39m/export out.txt [49m
+[38;5;241m  ⎿  Conversation exported to /tmp/demo/proj/out.txt (2.0 KB).[39m
+
+[38;5;205m[48;5;236m❯ [39m/rewind [49m
+[38;5;241m  ⎿  Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the[39m
+     [38;5;241mfiles changed since, /rewind <n> both does both:[39m
+     [38;5;241m 1. bg: sleep 5[39m
+     [38;5;241m 2. Background command "Build the program" completed (exit code…[39m
+     [38;5;241m 3. bg: sleep 6; exit 2[39m
+     [38;5;241m 4. Explain @docs/note.txt please[39m
+     [38;5;241m 5. /greet the team[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [96m⏸ plan mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+
