@@ -45,6 +45,12 @@ func runChat(args []string, stdout, stderr io.Writer) int {
 	return launchChat("chat", args, stdout, stderr)
 }
 
+// newOptions gives launchChat options outside its frame: each of its 240 calls
+// carries a pointer map of all of that (PRD-036).
+//
+//go:noinline
+func newOptions() *tui.Options { return new(tui.Options) }
+
 func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("onlybash "+command, flag.ContinueOnError)
 	var all bool
@@ -835,15 +841,20 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			// What the flags say about the run holds in the background too.
-			md := tui.TaskMetadata(tui.Options{Settings: flagTask, SettingSources: settingSources, AllowedTools: allowedTools, DisallowedTools: disallowedTools,
-				Tools: toolsFlag.metadata(), Bare: bare, RequireHooks: requireHooks, DisableSlashCommands: noSlash, MCPConfig: mcpConfig, StrictMCPConfig: strictMCP,
-				AddDirs: addDirs, PluginDirs: pluginDirs, SystemPrompt: systemPrompt, AppendSystemPrompt: appendSystemPrompt, FallbackModel: fallbackModel})
+			run := newOptions()
+			run.Settings, run.SettingSources, run.Bare, run.RequireHooks = flagTask, settingSources, bare, requireHooks
+			run.AllowedTools, run.DisallowedTools, run.Tools = allowedTools, disallowedTools, toolsFlag.metadata()
+			run.DisableSlashCommands, run.MCPConfig, run.StrictMCPConfig = noSlash, mcpConfig, strictMCP
+			run.AddDirs, run.PluginDirs, run.FallbackModel = addDirs, pluginDirs, fallbackModel
+			run.SystemPrompt, run.AppendSystemPrompt = systemPrompt, appendSystemPrompt
+			md := tui.TaskMetadata(run)
 			delete(md, "no_approval_queue") // a person may answer later
 			maps.Copy(md, backgroundMetadata(ws))
 			if piped {
 				md["piped_input"] = "true"
 			}
-			if level := (tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).EffortLevel(); level != "" {
+			run.Effort, run.SavedEffort, run.Model = effort, savedEffort, effectiveModel
+			if level := run.EffortLevel(); level != "" {
 				md["effort"] = level
 			}
 			execution.Mode, execution.PermissionMode = autonomy, perm
@@ -1022,7 +1033,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 					return fail(stderr, errs.Errorf("set permission mode: %w", err))
 				}
 			}
-			md := tui.TaskMetadata(opts)
+			md := tui.TaskMetadata(&opts)
 			if md == nil {
 				md = map[string]string{}
 			}

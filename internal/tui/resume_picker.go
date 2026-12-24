@@ -103,7 +103,8 @@ func NewResumePicker(c *client.Client, dir string, tasks []*core.Task, titles ma
 	}
 	// On its own it is a program in a shell, where slash commands do not work:
 	// errText says that as it does for the hub.
-	m := model{overlay: &overlayState{}}
+	m := new(model)
+	m.overlay = &overlayState{}
 	m.opts.Client, m.opts.RemoteServer = c, c != nil && !c.Reconnects()
 	return newResumePicker(c, dir, rows, newStyles(plainForced(out)), m.errText)
 }

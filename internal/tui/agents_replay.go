@@ -88,11 +88,13 @@ func (r *agentReplay) unsettled() bool {
 func newAgentReplay(main *model) *agentReplay {
 	o := main.opts
 	o.Client = nil // the replay only draws; it never talks to the daemon
-	rm := newModel(o)
+	r := &agentReplay{seq: map[string]int64{}, begun: map[string]bool{}, ended: map[string]bool{}}
+	rm := &r.m
+	rm.setUp(&o)
 	rm.width, rm.height = main.width, main.height
 	rm.styles, rm.plain = main.styles, main.plain
 	rm.history = nil // no header: the view starts at the session's first prompt
-	return &agentReplay{m: rm, seq: map[string]int64{}, begun: map[string]bool{}, ended: map[string]bool{}}
+	return r
 }
 
 // loadReplayTasks lists the session's tasks in order with the events each

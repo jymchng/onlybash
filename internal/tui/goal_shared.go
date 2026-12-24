@@ -353,7 +353,7 @@ func (m *model) applyViewGoalCheck(msg goalCheckedMsg) tea.Cmd {
 
 // pauseGoalsOnExit marks the goals this terminal drives paused, so other
 // terminals do not show them as running once nothing drives them.
-func pauseGoalsOnExit(ctx context.Context, fm model) {
+func pauseGoalsOnExit(ctx context.Context, fm *model) {
 	c := fm.opts.Client
 	if c == nil {
 		return

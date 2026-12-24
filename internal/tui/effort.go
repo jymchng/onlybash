@@ -58,7 +58,7 @@ func savedIn(s config.SavedEffort) string {
 }
 
 // EffortLevel is the level this conversation's turns ask for, or "".
-func (o Options) EffortLevel() string { return o.effortFor(o.Model).level }
+func (o *Options) EffortLevel() string { return o.effortFor(o.Model).level }
 
 // effortFor is Options.effortFor with what the model runs at.
 func (m *model) effortFor(provider, id string) effortInForce {

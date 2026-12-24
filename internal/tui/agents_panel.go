@@ -382,7 +382,7 @@ func (m *model) handleMouse(msg tea.MouseMsg) (*model, tea.Cmd) {
 	if msg.Action != tea.MouseActionPress || msg.Button != tea.MouseButtonLeft {
 		return m, nil
 	}
-	drawn := *m // drawing changes the model it draws
+	drawn := m.copied() // drawing changes the model it draws
 	_, spans := drawn.layout()
 	idx := hitTestFooter(spans, msg.Y, msg.X)
 	switch {

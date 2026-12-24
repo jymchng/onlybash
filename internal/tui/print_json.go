@@ -23,19 +23,19 @@ var ErrPrintFailed = errs.Errorf("task failed")
 // (one result object) or stream-json (one event per line: system/init,
 // assistant messages and tool uses, user tool results, then the result).
 // Field names follow Claude Code's where OnlyBash has the same data.
-func printJSON(ctx context.Context, opts Options, taskID string, stream *client.EventStream) error {
+func printJSON(ctx context.Context, opts *Options, taskID string, stream *client.EventStream) error {
 	_, err := printJSONTurn(ctx, opts, taskID, stream, true)
 	return err
 }
 
 // printJSONTurn prints one task; withInit sends system/init first. It returns
 // the session the task ran in, so the next message can continue it.
-func printJSONTurn(ctx context.Context, opts Options, taskID string, stream *client.EventStream, withInit bool) (string, error) {
+func printJSONTurn(ctx context.Context, opts *Options, taskID string, stream *client.EventStream, withInit bool) (string, error) {
 	sid, err := printJSONEvents(ctx, opts, taskID, stream, withInit)
 	return sid, err
 }
 
-func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
+func printJSONEvents(ctx context.Context, opts *Options, taskID string, stream *client.EventStream, withInit bool) (sessionOut string, err error) {
 	out := termtext.Terminal(opts.Out)
 	streaming := opts.OutputFormat == "stream-json"
 	enc := json.NewEncoder(out)
@@ -181,7 +181,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if sessionID == "" && ev.SessionID != "" {
 			sessionID = ev.SessionID
 		}
-		withheld.see(&opts, ev)
+		withheld.see(opts, ev)
 		switch ev.Type {
 		case "task.started", "model.delta", "tool.start", "tool.end", "model.retry", "task.completed", "task.failed", "task.cancelled":
 			if a, ok := ev.Data["about"].(map[string]any); ok {
@@ -224,7 +224,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.fallback":
-			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
+			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
 		case "review.scope":
 			if cut := ReviewCut(ev.Data); cut != "" {
 				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)

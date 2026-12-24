@@ -157,9 +157,7 @@ func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			settle = tea.Tick(readerSettle, func(time.Time) tea.Msg { return readerSettleMsg{keys} })
 		}
 	}
-	next, cmd := r.m.Update(msg)
-	m := next.(model)
-	r.m = &m
+	cmd = r.pass(msg)
 	r.m.scroll = 0
 	if isKey && key.Type != tea.KeyEnter && key.Type != tea.KeyBackspace && key.Type != tea.KeyUp && key.Type != tea.KeyDown {
 		if gone := deleted(line, r.m.input.Value()); len([]rune(gone)) > 1 {
@@ -168,6 +166,14 @@ func (r *readerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	o.show(r.m, isKey)
 	return r, tea.Batch(cmd, settle)
+}
+
+// pass gives msg to the model and keeps what comes back.
+func (r *readerModel) pass(msg tea.Msg) tea.Cmd {
+	next, cmd := r.m.Update(msg)
+	m := next.(model)
+	r.m = &m
+	return cmd
 }
 
 // deleted is what one deletion took out of before, "" for another change.
