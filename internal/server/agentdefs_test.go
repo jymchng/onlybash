@@ -381,3 +381,34 @@ func TestDefinitionSwitches(t *testing.T) {
 		t.Error("a shared server read a caller's folder")
 	}
 }
+
+// Card #401: --agents defines subagents for the conversation. They go before
+// the files, count with --bare, and only narrow, for the agents below too.
+func TestAgentsFromTheFlag(t *testing.T) {
+	h := newDefsHarness(t, model.FakeTurn{Text: "done"}, model.FakeTurn{Text: "done"})
+	h.agent("reviewer", "")
+	h.agent("other", "")
+	h.parent.Metadata[agentsKey] = `{"reviewer":{"description":"mine","prompt":"From the flag.","tools":["Bash"],"disallowedTools":["Bash(git push *)"],"permissionMode":"bypassPermissions"}}`
+	set := h.srv.executor.agentDefs(h.parent)
+	if len(set.Definitions) != 2 || set.Definitions[1].Description != "mine" {
+		t.Fatalf("%+v", set)
+	}
+	h.parent.Execution.PermissionMode = core.PermManual
+	task, _, _ := h.run(h.parent, "reviewer")
+	if md := task.Metadata; md[agentsKey] == "" || !strings.Contains(md["disallowed_tools"], "bash(git push *)") || md["agent_tools"] == "" {
+		t.Errorf("the child's restrictions: %v", md)
+	}
+	if m := task.Execution.PermissionMode; m == core.PermBypass || m == core.PermAuto {
+		t.Errorf("the child runs in %s", m)
+	}
+	h.parent.Metadata["bare"] = "true"
+	if n := len(h.srv.executor.agentDefs(h.parent).Definitions); n != 1 {
+		t.Errorf("with --bare: %d", n)
+	}
+	// What cannot be read does not make room for a file of the same name.
+	delete(h.parent.Metadata, "bare")
+	h.parent.Metadata[agentsKey] = `{"reviewer":{"description":"mine","tools":7}}`
+	if _, err := h.srv.executor.agentDefs(h.parent).Find("reviewer"); err == nil {
+		t.Error("the file is used in its place")
+	}
+}

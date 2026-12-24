@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
@@ -159,5 +161,50 @@ func TestWindowTitle(t *testing.T) {
 	walk(m.Init()())
 	if !found {
 		t.Error("no window title was set")
+	}
+}
+
+// The transcript view draws calls, results, thinking and notices whole, as
+// they were stored. What drives a terminal in them is dropped where the screen
+// is drawn (termtext.Filter in View), and in the text that [ and v write out
+// (transcriptText).
+func TestOutsideTextInTheTranscriptView(t *testing.T) {
+	object := func(text string) string { b, _ := json.Marshal(map[string]string{"note": text}); return string(b) }
+	call := func(args, result string) []map[string]any {
+		return []map[string]any{
+			{"role": "assistant", "tool_calls": []any{map[string]any{"id": "c1", "name": "mcp__a__b", "arguments": args}}},
+			{"role": "tool", "tool_call_id": "c1", "name": "mcp__a__b", "content": result},
+		}
+	}
+	for place, entries := range map[string]func(string) []map[string]any{
+		"argument":     func(s string) []map[string]any { return call(object(s), "{}") },
+		"result":       func(s string) []map[string]any { return call("{}", s) },
+		"result field": func(s string) []map[string]any { return call("{}", object(s)) },
+		"reasoning": func(s string) []map[string]any {
+			return []map[string]any{{"role": "assistant", "reasoning": map[string]any{"text": s}}}
+		},
+		"notice": func(s string) []map[string]any {
+			return []map[string]any{{"role": "assistant", "notice": s}}
+		},
+		"row of news": func(s string) []map[string]any {
+			return []map[string]any{{"role": "user", "content": "x", "shown": map[string]any{"notices": []any{map[string]any{"text": s}}}}}
+		},
+		"prompt": func(s string) []map[string]any {
+			return []map[string]any{{"role": "user", "content": s}}
+		},
+	} {
+		for name, seq := range map[string]string{"OSC 52": "\x1b]52;c;eA==\a", "OSC 0": "\x1b]0;t\x1b\\", "CSI 2J": "\x1b[2J", "lone 9b": "\x9b", "C1 CSI": "\u009b2J", "CR": "\r"} {
+			m := newModel(Options{Workspace: "/src/web", Model: "m1", Out: os.Stdout})
+			m.width, m.height = 120, 40
+			m.transcript = &transcriptView{loaded: true, entries: entries("zqx" + seq + "after")}
+			for where, text := range map[string]string{"screen": m.View(), "written out": m.transcriptText()} {
+				if !strings.Contains(text, "zqx") || !strings.Contains(text, "after") {
+					t.Errorf("%s, %s, %s: the text around it is gone: %q", place, name, where, text)
+				}
+				if bad := drivesTerminal(text); bad != "" || !utf8.ValidString(text) {
+					t.Errorf("%s, %s, %s: %s in %q", place, name, where, bad, text)
+				}
+			}
+		}
 	}
 }

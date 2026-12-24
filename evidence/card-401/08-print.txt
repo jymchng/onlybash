@@ -1,0 +1,3 @@
+⚠ --agents: reviewer: the field "maxTurns" has no effect
+"agents":["debugger","reviewer"]
+"result":"Hello from the stand-in. You said: hi"

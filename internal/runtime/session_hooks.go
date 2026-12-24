@@ -56,6 +56,8 @@ func (e *EngineImpl) sessionStart(ctx context.Context, cfg *Config, st *runState
 }
 
 // hookBlock sets hook text apart from the prompt it is added to.
+//
+//go:noinline
 func hookBlock(notes []string) string {
 	if len(notes) == 0 {
 		return ""
@@ -98,6 +100,20 @@ func (c *CompactHooks) before(ctx context.Context, trigger CompactTrigger, instr
 		}
 	}
 	return strings.Join(out.Context, "\n\n"), nil
+}
+
+// done runs PostCompact, which decides nothing.
+func (c *CompactHooks) done(ctx context.Context, trigger CompactTrigger, summary string) {
+	kind := "auto"
+	if trigger == CompactManual {
+		kind = "manual"
+	}
+	if c == nil || c.Hooks == nil || !c.Hooks.Matches(hooks.PostCompact, kind, nil) {
+		return
+	}
+	req := c.Request(hooks.PostCompact)
+	req.Kind, req.Summary = kind, summary
+	c.Hooks.Run(ctx, req, c.Emit)
 }
 
 // after runs SessionStart for the compacted conversation and returns the text

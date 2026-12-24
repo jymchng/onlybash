@@ -96,6 +96,12 @@ type ServerConfig struct {
 	Env     map[string]string `json:"env,omitempty"`
 	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
+	// HeadersHelper is a shell command whose output, a JSON object, is added
+	// to Headers at each connection.
+	HeadersHelper string `json:"headersHelper,omitempty"`
+	// Cwd is where a stdio server starts: the project's folder, or a path
+	// from there.
+	Cwd string `json:"cwd,omitempty"`
 	// Auth is "oauth" for a server that takes a user's OAuth (browser sign-in,
 	// token stored in mcp-auth.json); empty means static Headers only.
 	Auth string `json:"auth,omitempty"`
@@ -160,7 +166,7 @@ func (c ServerConfig) Validate() error {
 }
 
 // Expanded returns c with ${VAR} and ${VAR:-default} expanded from lookup
-// in the command, args, env values, URL and headers, as Claude Code expands
+// in the command, args, cwd, env values, URL and headers, as Claude Code expands
 // .mcp.json. A variable with no value and no default is an error, so a
 // missing token is reported rather than sent empty.
 func (c ServerConfig) Expanded(lookup func(string) (string, bool)) (ServerConfig, error) {
@@ -179,7 +185,7 @@ func (c ServerConfig) Expanded(lookup func(string) (string, bool)) (ServerConfig
 		})
 	}
 	out := c
-	out.Command, out.URL = exp(c.Command), exp(c.URL)
+	out.Command, out.URL, out.Cwd = exp(c.Command), exp(c.URL), exp(c.Cwd)
 	out.Args = make([]string, len(c.Args))
 	for i, a := range c.Args {
 		out.Args[i] = exp(a)
@@ -320,6 +326,8 @@ type Entry struct {
 	ApprovalHash string `json:"approval_hash,omitempty"`
 	// Source is the file it came from.
 	Source string `json:"source,omitempty"`
+	// Root is the folder of the plugin it came from.
+	Root string `json:"-"`
 }
 
 // Merge combines the scopes: a name defined in a higher-precedence scope

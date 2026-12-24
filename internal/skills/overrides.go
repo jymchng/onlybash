@@ -69,14 +69,26 @@ func (s Skill) ListingLine() string {
 	if s.Mode == ModeNameOnly {
 		return "- " + s.Name + "\n"
 	}
-	return fmt.Sprintf("- %s: %s\n", s.Name, strings.Join(strings.Fields(s.Description), " "))
+	return s.fullLine()
+}
+
+func (s *Skill) fullLine() string {
+	line := "- " + s.Name + ": " + strings.Join(strings.Fields(s.Description), " ")
+	if s.WhenToUse != "" {
+		line += " " + s.WhenToUse
+	}
+	if s.Paths != "" {
+		line += " [for files: " + s.Paths + "]"
+	}
+	return line + "\n"
 }
 
 // Tokens estimates the context the skill's full listing costs (about four
 // bytes a token), as /skills shows it whatever the mode.
+//
+//go:noinline
 func (s Skill) Tokens() int {
-	line := fmt.Sprintf("- %s: %s\n", s.Name, strings.Join(strings.Fields(s.Description), " "))
-	return (len(line) + 3) / 4
+	return (len(s.fullLine()) + 3) / 4
 }
 
 // TokensLabel renders Tokens as Claude Code does: "< 20 tokens" or

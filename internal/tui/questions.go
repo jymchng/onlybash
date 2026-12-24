@@ -102,7 +102,7 @@ func (s *questionSheet) single() bool { return len(s.questions) == 1 }
 // hasOther reports whether question i has the free-text row. Permission
 // prompts do not: their Yes and No take a comment (question_comment.go).
 func (s *questionSheet) hasOther(i int) bool {
-	return s.questions[i].Kind != core.QuestionPermission
+	return s.questions[i].Kind != core.QuestionPermission && !s.questions[i].Closed
 }
 
 // otherRow is the free-text row's index on tab i, -1 without one.
@@ -357,8 +357,9 @@ func (m *model) declineQuestions() tea.Cmd {
 	m.history = append(m.history, renderDeclined(m.styles, s.questions, flowWidth))
 	m.markAnswered(s)
 	c, id, taskID := m.opts.Client, s.approvalID, s.taskID
-	if s.agent != "" {
+	if s.agent != "" || s.questions[0].Kind == core.QuestionServer {
 		// A subagent's prompt: refuse that action; main and the agent go on.
+		// So does the turn when an MCP server gets no answer.
 		if c == nil {
 			return nil
 		}
@@ -403,7 +404,16 @@ func (m *model) renderQuestionSheet(width int) string {
 	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	// Tab bar.
-	if s.single() && s.questions[0].Kind != "" {
+	ask, ofServer := st.bold.Render("Ask"), s.questions[0].Kind == core.QuestionServer
+	if ofServer {
+		ask = st.yellow.Render("MCP server " + shownText(s.questions[0].From) + " asks")
+		if s.agent != "" {
+			ask += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
+		}
+		b.WriteString("  " + ask + "\n  " + st.dim.Render("Answers go to this server. Do not enter passwords.") + "\n")
+		ask = ""
+	}
+	if s.single() && s.questions[0].Kind != "" && !ofServer {
 		// Permission and plan prompts are titled by what they are about,
 		// and by the agent that asks when it is not main.
 		title := st.bold.Render(s.questions[0].Header)
@@ -411,10 +421,12 @@ func (m *model) renderQuestionSheet(width int) string {
 			title += st.dim.Render(" · ") + st.cyan.Render("@"+shownText(s.agent))
 		}
 		b.WriteString("  " + title + "\n\n")
+	} else if s.single() && ofServer {
+		b.WriteString("\n")
 	} else if s.single() {
-		b.WriteString("  " + st.bold.Render("Ask") + st.dim.Render(" · ") + s.questions[0].Header + "\n\n")
+		b.WriteString("  " + ask + st.dim.Render(" · ") + s.questions[0].Header + "\n\n")
 	} else {
-		bar := "  " + st.bold.Render("Ask") + " "
+		bar := "  " + ask + " "
 		for i, q := range s.questions {
 			label := q.Header
 			if s.answer(i) != "" {
@@ -610,6 +622,13 @@ func tabLabel(st *styles, label string, active bool) string {
 	return " " + label + " "
 }
 
+func whoAsked(qs []core.Question) string {
+	if qs[0].Kind == core.QuestionServer {
+		return "the MCP server " + shownText(qs[0].From)
+	}
+	return "OnlyBash's questions"
+}
+
 // renderAnswered is the transcript block after the user answers.
 func renderAnswered(st *styles, qs []core.Question, answers map[string]string, width int) string {
 	var b textBuilder
@@ -620,7 +639,7 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 	if len(qs) == 1 && qs[0].Kind == core.QuestionPlan && strings.HasPrefix(answers[qs[0].Question], "Yes") {
 		return st.accent.Render("●") + " User approved OnlyBash's plan " + st.dim.Render("("+answers[qs[0].Question]+")") + "\n\n"
 	}
-	b.WriteString(st.accent.Render("●") + " Answered OnlyBash's questions:\n")
+	b.WriteString(st.accent.Render("●") + " Answered " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
 		prefix := "     "
 		if i == 0 {
@@ -634,7 +653,7 @@ func renderAnswered(st *styles, qs []core.Question, answers map[string]string, w
 // renderDeclined is the transcript block after the user declines.
 func renderDeclined(st *styles, qs []core.Question, width int) string {
 	var b textBuilder
-	b.WriteString(st.accent.Render("●") + " Declined to answer OnlyBash's questions:\n")
+	b.WriteString(st.accent.Render("●") + " Declined to answer " + whoAsked(qs) + ":\n")
 	for i, q := range qs {
 		prefix := "     "
 		if i == 0 {

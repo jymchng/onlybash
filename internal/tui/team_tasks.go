@@ -2,7 +2,7 @@ package tui
 
 // The task list that a conversation shares with its agents (agent teams, card
 // #416) takes the place of the checklist above the prompt. The daemon says when
-// it changed; nothing polls. ctrl+t hides and shows it.
+// it changed; nothing polls.
 
 import (
 	"context"
@@ -54,16 +54,4 @@ func (m *model) applyTeamTasks(msg teamTasksMsg) {
 		}
 		m.todos = append(m.todos, todoItem{Content: termtext.Printable(label), Status: t.Status})
 	}
-}
-
-// todoBlock is the list above the prompt, "" when it is hidden or, between
-// turns, when there is nothing left to do.
-func (m *model) todoBlock() string {
-	if m.hideTasks {
-		return ""
-	}
-	if done, total := m.todoCounts(); !m.animationVisible() && (!m.teamList || done == total) {
-		return ""
-	}
-	return RenderTodoBlock(&m.opts, m.todos)
 }

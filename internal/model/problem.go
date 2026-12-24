@@ -20,6 +20,7 @@ import (
 // a person: what is wrong, the command that gets further, and what the
 // provider said. `onlybash doctor` and a failed turn print the same text.
 type Problem struct {
+	_        [0]func()
 	What, Do string
 	// Says is the provider's own message, without the API key.
 	Says  string
@@ -74,6 +75,7 @@ func StillTooLong(err error, what, do string) error {
 // NoAPI reports that the address answered, but has no such API.
 func (p *Problem) NoAPI() bool { return p.noAPI }
 
+//go:noinline
 func (c ProviderConfig) displayName() string {
 	if c.Name != "" {
 		return c.Name

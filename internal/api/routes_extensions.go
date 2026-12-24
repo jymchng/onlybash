@@ -45,7 +45,9 @@ type HookList struct {
 // project directory ("" = none; honoured only where the server allows it).
 type Extensions interface {
 	Skills(ctx context.Context, projectDir string) SkillList
-	MCP(ctx context.Context, projectDir string) MCPList
+	// MCP connects again first to the server called reconnect, or for "all"
+	// to those that are not connected.
+	MCP(ctx context.Context, projectDir, reconnect string) MCPList
 	AgentDefinitions(ctx context.Context, projectDir string) AgentDefinitionList
 	Hooks(ctx context.Context, projectDir string) HookList
 }
@@ -75,11 +77,13 @@ func (s *Server) mountExtensionRoutes(r chi.Router) {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
-	r.Get("/mcp", func(w http.ResponseWriter, r *http.Request) {
+	servers := func(w http.ResponseWriter, r *http.Request) {
 		out := MCPList{Servers: []mcp.Status{}}
 		if s.extensions != nil {
-			out = s.extensions.MCP(r.Context(), r.URL.Query().Get("project_dir"))
+			out = s.extensions.MCP(r.Context(), r.URL.Query().Get("project_dir"), chi.URLParam(r, "server"))
 		}
 		writeJSON(w, http.StatusOK, out)
-	})
+	}
+	r.Get("/mcp", servers)
+	r.Post("/mcp/{server}/reconnect", servers)
 }

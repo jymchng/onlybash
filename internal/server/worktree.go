@@ -30,6 +30,8 @@ const worktreeDir = ".onlybash/worktrees"
 // projectWorkdir is the folder a task works in: the client's project
 // folder when it sent one that exists (settings "projectWorkspace": false
 // keeps every run in its session's own folder), else "".
+//
+//go:noinline
 func projectWorkdir(task *core.Task) string {
 	dir, _ := findProjectWorkdir(task)
 	return dir
@@ -103,6 +105,7 @@ func (e *Executor) inheritSettingsDir(ctx context.Context, task *core.Task) {
 
 // worktree is a subagent's checkout.
 type worktree struct {
+	_      [0]func()
 	Path   string // the worktree's root
 	Dir    string // the folder the child works in (same subfolder as the parent)
 	Branch string

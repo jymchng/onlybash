@@ -165,6 +165,16 @@ func (e *EffortSettings) Taken(provider, id, level string) string {
 	return model.TakenEffort(model.Wire(p.API), efforts, id, level)
 }
 
+// ThinkingStops reports whether requests can turn the model's thinking off.
+func (e *EffortSettings) ThinkingStops(provider, id string) bool {
+	if e == nil {
+		return false
+	}
+	_, p, ok := e.providers.LookupProvider(provider)
+	return ok && (p.Reasoning != nil && len(p.Reasoning.Off) > 0 && model.Wire(p.API) == model.WireOpenAI ||
+		model.Wire(p.API) == model.WireAnthropic && model.ClaudeThinkingStops(id))
+}
+
 // Save keeps level for the model in the user settings, or with "" removes the
 // level kept there, and returns the settings after it.
 func (e *EffortSettings) Save(id, level string) (*EffortSettings, error) {

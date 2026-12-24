@@ -120,8 +120,14 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				}
 				return res
 			}
+			if forksSkill(tools, sk) {
+				return e.skillInFork(ctx, cfg, ws, tools, sk, args.Args)
+			}
+			before := cfg.effort
+			cfg.skillEffort(sk)
 			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args)
 			if err != nil {
+				cfg.effort = before
 				return errorResult("%v", err)
 			}
 			content, dropped := truncateOutput(text, e.toolOutputBudget(cfg), "instructions")
@@ -133,7 +139,7 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				res.Data["files"] = files
 			}
 			if len(sk.AllowedTools) > 0 {
-				res.Data["allowed_tools"] = sk.AllowedTools
+				res.Data["allowed_tools"] = sk.Rules(cfg.skillVars()...)
 			}
 			if len(sk.DisallowedTools) > 0 {
 				res.Data["disallowed_tools"] = sk.DisallowedTools
@@ -152,7 +158,8 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 			if r := e.permit(ctx, cfg, permExternal, x.Schema.Name, string(raw), false); r != nil {
 				return *r
 			}
-			text, isError, err := x.Call(ctx, raw)
+			asker := &serverAsker{server: x.Server, show: permissionPrompt(cfg)}
+			text, isError, err := asker.call(ctx, &x, raw)
 			if err != nil {
 				return errorResult("%s: %v", x.Schema.Name, err)
 			}
@@ -164,6 +171,9 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 				res.Data["content"] = content
 			}
 			res.Data["server"] = x.Server
+			if asker.said != "" {
+				res.Data["question"] = asker.said
+			}
 			if dropped > 0 {
 				res.Data["truncated_bytes"] = dropped
 			}
@@ -176,26 +186,30 @@ func (e *EngineImpl) externalTool(cfg *Config, x ExternalTool) tool {
 // [args]" line becomes the skill's instructions, with marks before them;
 // anything else is passed through unchanged.
 func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace, tools *toolRegistry) (string, error) {
-	sk, args, ok := invokedSkill(cfg)
+	sk, args, ok := skills.Invoked(cfg.Skills, cfg.Prompt)
 	if !ok {
 		if l, p, args := invokedPrompt(cfg); p != nil {
 			return e.serverPrompt(ctx, cfg, l, p, args)
 		}
 		return cfg.Prompt, nil
 	}
+	cfg.skillEffort(sk)
 	text, err := e.skillText(ctx, cfg, ws, tools, sk, args)
 	if err != nil {
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
 	cfg.useSkill(sk)
-	var b strings.Builder
-	b.WriteString(skills.CommandMarks(sk.Name, args))
-	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
-	b.WriteString(text)
+	return skills.CommandMarks(sk.Name, args) + skillPrompt(sk, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", text), nil
+}
+
+// skillPrompt is a skill's text as a prompt, after intro, which takes its name
+// and directory.
+func skillPrompt(sk skills.Skill, intro, text string) string {
+	text = fmt.Sprintf(intro, sk.Name, sk.Dir) + text
 	if files := sk.Files(); len(files) > 0 {
-		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
+		text += "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): " + strings.Join(files, ", ")
 	}
-	return b.String(), nil
+	return text
 }
 
 // unknownCommandNote tells the model that a prompt written as "/name" ran
@@ -216,15 +230,4 @@ func unknownCommandNote(cfg *Config) string {
 		return ""
 	}
 	return fmt.Sprintf("\n\n<system-reminder>\nThe message above starts with /%s, which is not a command or skill that can run in this session. Nothing was run for it.\n</system-reminder>", name)
-}
-
-// invokedSkill is the skill a "/<skill> [args]" prompt names.
-func invokedSkill(cfg *Config) (sk skills.Skill, args string, ok bool) {
-	word, args := skills.CutCommand(cfg.Prompt)
-	name, ok := strings.CutPrefix(word, "/")
-	if !ok {
-		return sk, "", false
-	}
-	sk, ok = skills.Find(cfg.Skills, name)
-	return sk, args, ok && sk.UserInvocable && sk.Enabled()
 }

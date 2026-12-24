@@ -7,8 +7,8 @@ package tui
 //	● Ran 3 shell commands · 1 failed (ctrl+o to expand)
 //	  ⎿  Bash(sed -n '80,102p' src/agt/tui/app.py)
 //
-// naming what the group did and the latest call. ctrl+o shows every call
-// with its output again (and folds them back). The group is a marker in
+// naming what the group did and the latest call. The transcript view (ctrl+o)
+// shows every call with its output. The group is a marker in
 // the history drawn at view time, so it grows in place as calls arrive.
 
 import (
@@ -73,8 +73,6 @@ func (m *model) startToolRow(callID, name, command, preview string) {
 		m.toolGroups[id] = &toolGroup{acts: []*toolGroupAct{r.last, act}}
 		m.history = append(m.history[:r.lastStart], toolGroupMarker(id))
 		r.group, r.last = id, nil
-		m.ctrlOTools = true
-		m.ctrlOErr = false
 	default:
 		m.history = append(m.history, act.head)
 		r.last, r.lastStart, r.group = act, len(m.history)-1, ""

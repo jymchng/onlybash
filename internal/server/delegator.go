@@ -31,6 +31,7 @@ type delegator struct {
 	exec   *Executor
 	parent *core.Task // a copy: a subagent can outlive the parent's run
 	depth  int
+	fork   bool // the child has a copy of the conversation (/subtask)
 }
 
 func (e *Executor) delegatorFor(task *core.Task, depth int) *delegator {
@@ -53,7 +54,7 @@ var _ runtime.Delegator = (*delegator)(nil)
 // stopped reports whether the parent was cancelled. A person at the prompt who
 // stops a turn keeps its subagents.
 func (d *delegator) stopped(ctx context.Context) bool {
-	if d.parent.Metadata[InteractiveKey] == "true" {
+	if d.fork || d.parent.Metadata[InteractiveKey] == "true" {
 		return false
 	}
 	t, err := d.exec.srv.Store.GetTask(ctx, d.parent.ID)
@@ -69,7 +70,14 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		return "", errs.Errorf("delegation depth limit (%d) exceeded", maxDelegationDepth)
 	}
 
-	child, def, err := d.resolveChild(ctx, agentRef, input)
+	var child *core.Agent
+	var def *childDefinition
+	var err error
+	if d.fork {
+		child, err = d.forkAgent(ctx)
+	} else {
+		child, def, err = d.resolveChild(ctx, agentRef, input)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -90,8 +98,15 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	if def != nil && opts.Isolation == "" {
 		opts.Isolation = def.isolation
 	}
+	if opts.Skill != nil && opts.Isolation == "" {
+		opts.Isolation = "none" // it is about what is in this folder now
+	}
 	childID := core.NewID(core.PrefixTask)
-	meta := map[string]string{"delegated": "true"}
+	meta := map[string]string{}
+	if d.fork {
+		meta = forkMetadata(d.parent)
+	}
+	meta["delegated"] = "true"
 	if dir := d.parent.Metadata[ProjectDirKey]; dir != "" {
 		meta[ProjectDirKey] = dir // the child works on the same project
 	}
@@ -142,12 +157,18 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	// The child works under the parent's current permission mode, as
 	// Claude Code's subagents do.
 	childExec := child.Execution
+	if d.fork {
+		childExec = d.parent.Execution // with the budget of a turn
+	}
 	childExec.PermissionMode = d.parent.Execution.PermissionMode
 	if m, ok := d.exec.srv.modes.Get(d.parent.SessionID); ok {
 		childExec.PermissionMode = m
 	}
 	if def != nil {
 		def.restrict(meta, &childExec)
+	}
+	if opts.Skill != nil {
+		d.forkedSkill(meta, opts.Skill)
 	}
 	childTask := &core.Task{
 		ID:           childID,
@@ -187,6 +208,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 		Type: "task.accepted", At: core.Now(),
 		Data: map[string]any{"parent_task_id": d.parent.ID, "delegated": true},
 	})
+	if opts.Started != nil {
+		opts.Started(childTask)
+	}
 	if d.stopped(ctx) || mate != "" && teams.of(mate) == nil {
 		// Who stopped the parent may have looked for its subagents before
 		// this one was there to be seen.
@@ -203,6 +227,9 @@ func (d *delegator) Delegate(ctx context.Context, agentRef, input string) (strin
 	startData := map[string]any{"depth": d.depth + 1, "model": child.Model}
 	if def != nil {
 		startData["definition"] = def.name
+		if c := def.meta[agentColorKey]; c != "" {
+			startData["color"] = c
+		}
 		if len(def.warnings) > 0 {
 			startData["warnings"] = def.warnings
 		}
@@ -435,6 +462,7 @@ func childExecution(p core.ExecutionConfig, input string) core.ExecutionConfig {
 	}
 }
 
+//go:noinline
 func nowPtr() *time.Time { t := core.Now(); return &t }
 
 // childProgress tallies a child run's events for the parent's stream: the

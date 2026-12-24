@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/run-6…
+
+❯ /fork too early
+  ⎿  Nothing to fork yet. Send a message first.
+
+❯ Plan the release
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Plan the release
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /subtask wait: count the tests
+  ⎿  A subagent with this conversation works on it. Its
+     answer comes back here.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ● main
+  ◯ fork  wait: count the tests                          0s
+

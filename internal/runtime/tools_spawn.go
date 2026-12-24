@@ -19,6 +19,7 @@ import (
 
 // SpawnRequest is one spawn_session call.
 type SpawnRequest struct {
+	_              [0]func()
 	Prompt         string `json:"prompt"`
 	Name           string `json:"name,omitempty"`
 	ProjectDir     string `json:"project_dir,omitempty"`
@@ -56,6 +57,7 @@ type SpawnGitRepo struct {
 // HostInfo is what a run may know about a remote host: its name,
 // description and status, never its URL or token.
 type HostInfo struct {
+	_           [0]func()
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	Status      string `json:"status,omitempty"`
@@ -65,6 +67,7 @@ type HostInfo struct {
 
 // SpawnResult is what spawn_session returns.
 type SpawnResult struct {
+	_          [0]func()
 	SessionID  string `json:"session_id"`
 	TaskID     string `json:"task_id"`
 	Name       string `json:"name"`
@@ -79,6 +82,7 @@ type SpawnResult struct {
 
 // SpawnedSession is a spawned session's state as session_status reports it.
 type SpawnedSession struct {
+	_             [0]func()
 	SessionID     string    `json:"session_id"`
 	Name          string    `json:"name"`
 	Host          string    `json:"host"`
@@ -149,34 +153,30 @@ func spawnSessionTool(cfg *Config) tool {
 		schema: model.ToolSchema{
 			Name:        "spawn_session",
 			Description: desc,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"prompt":          stringSchema("The session's first message. It must stand on its own: the session does not see this conversation."),
-					"name":            stringSchema("A short name for the session, shown in the agents hub and used by `onlybash attach <name>`."),
-					"project_dir":     stringSchema("The folder the session works in: absolute, ~/…, or relative to this project. It must exist. Default: this project."),
-					"model":           stringSchema("Model for the session (\"model\" or \"provider/model\"). Default: the daemon's default model."),
-					"effort":          map[string]any{"type": "string", "enum": []string{"low", "medium", "high", "xhigh", "max"}, "description": "Reasoning effort for the session."},
-					"permission_mode": map[string]any{"type": "string", "enum": []string{"auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"}, "description": "The session's permission mode. Default: the project's default mode, as for any new session."},
-					"isolation":       map[string]any{"type": "string", "enum": []string{"none", "worktree"}, "description": "worktree: the session works in its own git worktree of project_dir. Default: none."},
-					"notify":          map[string]any{"type": "boolean", "description": "Get a notice when one of the session's turns ends (default true)."},
-					"host":            stringSchema("Start the session on this remote OnlyBash host (session_status action=hosts lists them). Default: this machine."),
-					"workspace": map[string]any{
-						"type":        "object",
-						"description": "With host: the folder there. {\"dir\": \"/srv/work\"} (an existing folder; default: the host's defaultProjectDir), {\"git\": {\"url\": \"…\", \"ref\": \"main\"}} (a fresh clone), or {\"git\": {\"from_local\": true, \"include_uncommitted\": false}} (this project's HEAD, sent as a git bundle).",
-						"properties": map[string]any{
-							"dir": stringSchema("An existing folder on the host."),
-							"git": map[string]any{"type": "object", "properties": map[string]any{
-								"url":                 stringSchema("Repository to clone on the host."),
-								"ref":                 stringSchema("Branch, tag or commit to check out."),
-								"from_local":          map[string]any{"type": "boolean", "description": "Send this project's HEAD to the host as a git bundle."},
-								"include_uncommitted": map[string]any{"type": "boolean", "description": "With from_local: include uncommitted changes."},
-							}},
-						},
+			Parameters: objectSchema(map[string]any{
+				"prompt":          stringSchema("The session's first message. It must stand on its own: the session does not see this conversation."),
+				"name":            stringSchema("A short name for the session, shown in the agents hub and used by `onlybash attach <name>`."),
+				"project_dir":     stringSchema("The folder the session works in: absolute, ~/…, or relative to this project. It must exist. Default: this project."),
+				"model":           stringSchema("Model for the session (\"model\" or \"provider/model\"). Default: the daemon's default model."),
+				"effort":          enumSchema("Reasoning effort for the session.", "low", "medium", "high", "xhigh", "max"),
+				"permission_mode": enumSchema("The session's permission mode. Default: the project's default mode, as for any new session.", "auto", "manual", "acceptEdits", "plan", "dontAsk", "bypassPermissions"),
+				"isolation":       enumSchema("worktree: the session works in its own git worktree of project_dir. Default: none.", "none", "worktree"),
+				"notify":          typeSchema("boolean", "Get a notice when one of the session's turns ends (default true)."),
+				"host":            stringSchema("Start the session on this remote OnlyBash host (session_status action=hosts lists them). Default: this machine."),
+				"workspace": map[string]any{
+					"type":        "object",
+					"description": "With host: the folder there. {\"dir\": \"/srv/work\"} (an existing folder; default: the host's defaultProjectDir), {\"git\": {\"url\": \"…\", \"ref\": \"main\"}} (a fresh clone), or {\"git\": {\"from_local\": true, \"include_uncommitted\": false}} (this project's HEAD, sent as a git bundle).",
+					"properties": map[string]any{
+						"dir": stringSchema("An existing folder on the host."),
+						"git": map[string]any{"type": "object", "properties": map[string]any{
+							"url":                 stringSchema("Repository to clone on the host."),
+							"ref":                 stringSchema("Branch, tag or commit to check out."),
+							"from_local":          typeSchema("boolean", "Send this project's HEAD to the host as a git bundle."),
+							"include_uncommitted": typeSchema("boolean", "With from_local: include uncommitted changes."),
+						}},
 					},
 				},
-				"required": []string{"prompt"},
-			},
+			}, "prompt"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			req := SpawnRequest{Notify: true}
@@ -244,14 +244,11 @@ func sessionStatusTool(cfg *Config) tool {
 		schema: model.ToolSchema{
 			Name:        "session_status",
 			Description: sessionStatusDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"session_id": stringSchema("The session's id or name, as spawn_session returned it. Not needed for action=list."),
-					"action":     map[string]any{"type": "string", "enum": []string{"status", "output", "stop", "list", "hosts"}, "description": "What to do (default status)."},
-					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxOutputEntries, "description": "action=output: how many of the latest entries (default 20)."},
-				},
-			},
+			Parameters: objectSchema(map[string]any{
+				"session_id": stringSchema("The session's id or name, as spawn_session returned it. Not needed for action=list."),
+				"action":     enumSchema("What to do (default status).", "status", "output", "stop", "list", "hosts"),
+				"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": maxOutputEntries, "description": "action=output: how many of the latest entries (default 20)."},
+			}),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args sessionStatusArgs
