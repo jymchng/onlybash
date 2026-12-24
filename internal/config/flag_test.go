@@ -19,7 +19,7 @@ var flagSamples = map[string]string{
 	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low"}}`,
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
-	"axScreenReader": `true`, "prefersReducedMotion": `true`,
+	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "spawnSessions": `false`,

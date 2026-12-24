@@ -128,7 +128,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	var defMode, defPerm, statusLine, notifChannel, editorMode string
-	var noBypass, noAuto, hideVim, axSetting, reduceMotion bool
+	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
@@ -144,6 +144,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		noLocal = st.LocalModelDetection != nil && !*st.LocalModelDetection
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
@@ -162,7 +163,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	fromSettings()
 	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	permMode := fs.String("permission-mode", defPerm, "initial permission mode: auto|manual (or default)|acceptEdits|plan|dontAsk|bypassPermissions")
-	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except removing the home folder, the disk or the working folder")
+	skipPerms := fs.Bool("dangerously-skip-permissions", false, "start in bypass-permissions mode and allow it in the shift+tab cycle: nothing asks before running, except what an ask rule names and removing the home folder, the disk or the working folder")
 
 	var prompt, resumeID string
 	if command != "agents" && command != "attach" {
@@ -942,6 +943,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
+		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,

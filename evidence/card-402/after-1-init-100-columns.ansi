@@ -1,0 +1,10 @@
+$ onlybash -p hello --verbose --output-format stream-json --mcp-config ../mcp.json | jq -c 'select(.
+subtype=="init")'
+[1m{[34m"agents"[39m:[],[34m"cwd"[39m:[0m[32m"/data/workspace/wt/tmp-402/shot3020504/proj"[1m[39m,[34m"mcp_server_errors"[39m:[{[34m"message"[39m:[0m[32m"un
+known transport \"carrier-pigeon\" (want stdio, http or sse)"[1m[39m,[34m"name"[39m:[0m[32m"old"[1m[39m,[34m"type"[39m:[0m[32m"invalid_config"[1m[39m}]
+,[34m"mcp_servers"[39m:[{[34m"name"[39m:[0m[32m"gone"[1m[39m,[34m"status"[39m:[0m[32m"failed"[1m[39m}],[34m"model"[39m:[0m[32m"big-1"[1m[39m,[34m"permissionMode"[39m:[0m[32m"auto"[1m[39m,[34m"plugins"
+[39m:[],[34m"session_id"[39m:[0m[32m"ses_my1p22he82bd87ebca85cf1c"[1m[39m,[34m"slash_commands"[39m:[[0m[32m"code-review"[1m[39m,[0m[32m"review"[1m[39m,[0m[32m"security-r
+eview"[1m[39m],[34m"subtype"[39m:[0m[32m"init"[1m[39m,[34m"tools"[39m:[[0m[32m"bash"[1m[39m,[0m[32m"view_image"[1m[39m,[0m[32m"transcript"[1m[39m,[0m[32m"todo_write"[1m[39m,[0m[32m"auto_memory"[1m[39m,[0m[32m"task"
+[1m[39m,[0m[32m"send_message"[1m[39m,[0m[32m"spawn_session"[1m[39m,[0m[32m"session_status"[1m[39m,[0m[32m"web_fetch"[1m[39m,[0m[32m"web_search"[1m[39m,[0m[32m"shell_output"[1m[39m,[0m[32m"kill_shell
+"[1m[39m],[34m"type"[39m:[0m[32m"system"[1m[39m,[34m"uuid"[39m:[0m[32m"64052d50-6961-48ed-a40c-383eedd74876"[1m[39m}[0m
+$

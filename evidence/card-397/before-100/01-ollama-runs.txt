@@ -1,0 +1,30 @@
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-397/home/proj
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model  current: standin · standin-1
+  ⌕ type to filter providers and models
+  standin (default)  standin  ● ready
+  ❯ standin-1 ✔
+  Ollama  ollama  ● ready · 3 models
+    qwen3:8b
+    gemma3:4b
+    llama3.2:3b
+  vLLM  vllm  ● ready
+  Anthropic  anthropic  ○ needs $ANTHROPIC_API_KEY
+  Azure OpenAI  azure  ○ needs $AZURE_OPENAI_API_KEY
+  Cerebras  cerebras  ○ needs $CEREBRAS_API_KEY
+  ChatGPT subscription  chatgpt  ○ onlybash auth login chatgpt
+  Command Code  commandcode  ○ needs $COMMANDCODE_API_KEY
+  DeepSeek  deepseek  ○ needs $DEEPSEEK_API_KEY
+  Fireworks AI  fireworks  ○ needs $FIREWORKS_API_KEY
+  Google Gemini  gemini  ○ needs $GEMINI_API_KEY
+  Groq  groq  ○ needs $GROQ_API_KEY
+  ↓ 10 more
+  Scope: default for new sessions · tab to change
+  ↑/↓ to select · enter to apply · ctrl+s this session only · type to filter · esc to close
+

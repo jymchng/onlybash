@@ -125,6 +125,7 @@ settings:
   hooks
   httpHookAllowedEnvVars
   instructionIndex
+  localModelDetection
   logFormat
   logLevel
   maxOutputTokens
@@ -240,6 +241,7 @@ settings:
   providers{}..reasoning.off{}
   providers{}..reasoning.off{}.
   providers{}..reasoning.replay
+  providers{}..start
   providers{}..title
   remoteHosts{}
   remoteHosts{}..allowSpawn

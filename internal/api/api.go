@@ -51,7 +51,7 @@ type Server struct {
 	load             load                  // load.go
 	providerSettings func() *config.Config // routes_models.go
 	// catalog serves GET /v1/models. Optional.
-	catalog func(context.Context) ModelCatalog
+	catalog func(ctx context.Context, detect string) ModelCatalog
 	// defaultModel picks a model for agents created without one. Optional.
 	defaultModel func(ctx context.Context, provider string) (string, error)
 	// compact serves POST /v1/sessions/{id}/compact. Optional.

@@ -419,7 +419,7 @@ func TestPrintModeReportsRunningShells(t *testing.T) {
 	const running = `[{"id":"sh_1","command":"npm run\ndev \u001b[31m","background":true,"state":"running"},
 		{"id":"sh_2","command":"ls","background":true,"state":"completed"},
 		{"id":"sh_3","command":"ls","background":false,"state":"running"}]`
-	const jsonDone = `{"duration_ms":5,"is_error":false,"num_turns":0,"result":"done","session_id":"ses_1","stop_reason":"end_turn","subtype":"success","terminal_reason":"completed","total_cost_usd":0,"type":"result","usage":{"input_tokens":0,"output_tokens":0}}` + "\n"
+	const jsonDone = `{"duration_api_ms":0,"duration_ms":5,"is_error":false,"modelUsage":{},"num_turns":0,"permission_denials":[],"result":"done","session_id":"ses_1","stop_reason":null,"subtype":"success","terminal_reason":"completed","total_cost_usd":0,"type":"result","usage":{"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"input_tokens":0,"output_tokens":0},"uuid":"UUID"}` + "\n"
 	jsonShells := `{"background_shells":[{"id":"sh_1","command":"npm run\ndev \u001b[31m"}],` + jsonDone[1:]
 	for _, tc := range []struct {
 		name, format, shells string
@@ -442,7 +442,7 @@ func TestPrintModeReportsRunningShells(t *testing.T) {
 			if err := Run(context.Background(), o); err != nil {
 				t.Fatal(err)
 			}
-			if out.String() != tc.out || errOut.String() != tc.err {
+			if sameUUID(out.String()) != tc.out || errOut.String() != tc.err {
 				t.Fatalf("stdout %q\nwant   %q\nstderr %q\nwant   %q", out.String(), tc.out, errOut.String(), tc.err)
 			}
 		})

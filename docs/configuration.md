@@ -159,7 +159,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle` | Only in a repository you trust. |
@@ -283,6 +283,7 @@ onlybash trust --revoke             # forget the answer
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
+  "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
@@ -475,6 +476,7 @@ Override or remove a built-in with the same keys:
 | `reasoning` | Whether the model's reasoning is kept and sent back, and which effort levels pass unchanged (see "Reasoning"). |
 | `aliases` | Other names that select the provider. |
 | `local` | A server on this machine; `/model` shows "not running" when it does not answer. |
+| `start` | The command that starts a local server. `/model` shows it, and looks for a server that has one by itself ([Local models](#local-models)). |
 | `hidden` / `disabled` | Leave out of listings / remove entirely. |
 
 A key is found in this order: `ONLYBASH_API_KEY` (active provider only),
@@ -484,6 +486,35 @@ Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Local models
+
+Start Ollama or LM Studio and open `/model`: its models are at the top, and one
+Enter switches to one. Nothing has to be set up. The same goes for vLLM and the
+llama.cpp server.
+
+| `/model` says | Meaning |
+| --- | --- |
+| `● running · 4 models` | choose one |
+| `● running · no models` | load or download one first, for example `ollama pull MODEL` |
+| `○ not running · start: ollama serve` | nothing listens at its address |
+| `○ not running: another program has its address` | something answers there, but not as a model server |
+| `○ running, but it asks for a key: …` | start with `onlybash --provider vllm`; then the key is sent |
+
+What the daemon does for this, each time `/model` opens and beside it:
+
+- It asks `<baseUrl>/models` at `localhost` or another loopback address, for at most
+  1.5 seconds. An address on another computer is never looked at. If you point
+  `ollama` at one, it is asked like any other provider you set up.
+- It sends no key and none of your headers, follows no redirect and uses no
+  proxy. It reads at most 1 MB and leaves out model names with hidden signs.
+- It does not look at the start or during a turn.
+
+`"localModelDetection": false` turns it off; a project's settings can turn it
+off but not on. The provider you use is asked all the same.
+
+A provider with an `apiKey`, `apiKeyHelper` or `headers` in your settings is one
+you set up: it is not looked for, but asked with them.
 
 ### Reasoning
 
@@ -699,7 +730,7 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
+| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available`, or `… is rate limited` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
@@ -1116,8 +1147,7 @@ again after a no, `onlybash trust --revoke` forgets the answer. Your own files
 except that a file of the project they import has the project's limits.
 
 Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
-covers, by the path or by the file a link leads to; those an ask rule covers, unless in
-bypass mode; those the command sandbox hides; and in OnlyBash's own folder everything
+covers, by the path or by the file a link leads to; those an ask rule covers; those the command sandbox hides; and in OnlyBash's own folder everything
 but `.md` and `.txt`.
 
 ### Scoped instructions
@@ -1448,8 +1478,9 @@ The `permissions` block is Claude Code's:
 ```
 
 * **Rules.** Deny wins over ask, ask over allow. A deny rule refuses in
-  every mode, bypass included; an ask rule prompts in every mode but
-  bypass; an allow rule runs without a prompt (plan mode still makes no
+  every mode, bypass included; an ask rule prompts in every mode
+  that can ask, bypass included, and where nobody can answer (`-p`, `dontAsk`) the call
+  is refused with the name of the rule; an allow rule runs without a prompt (plan mode still makes no
   changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
@@ -1490,7 +1521,8 @@ The `permissions` block is Claude Code's:
   allowed for the session only. `/permissions` lists and removes saved rules.
   out. "Don't ask again" answers work the same way.
   **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
-  mode, but only as the program of that name outside the project. `./ls`, a
+  mode unless an ask rule names them (`Bash(cat *)`, or `Read(.env)` for `cat .env`;
+  "don't ask again" then covers the program, or for a `Read` rule that exact command), but only as the program of that name outside the project. `./ls`, a
   path other than the one the plain name leads to, or a name that your `PATH`
   leads into the project (`node_modules/.bin`, `.venv/bin`) is an unknown
   command, and so is one after a variable that may change what runs:
@@ -1844,7 +1876,8 @@ to start OnlyBash instead.
 
 ## Claude Code parity
 
-Every key of Claude Code's `settings.json` is accepted. These work:
+The whole comparison, commands, flags, tools and hooks included, is in
+[parity.md](parity.md). Every key of Claude Code's `settings.json` is accepted. These work:
 
 | Claude Code key | In OnlyBash |
 | --- | --- |
@@ -2020,7 +2053,7 @@ here as `plugin NAME`. A project's settings cannot switch them off
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
 allow is an allow rule for that one call: a deny or ask rule and plan mode
-still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
+still win. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
 (`updatedInput`) pass every check again. Calls with a hook run one at a time.
 
 **Running.** Hooks run on your machine, outside any sandbox, in the run's

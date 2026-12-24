@@ -74,6 +74,7 @@ type Options struct {
 	PromptArgument                string // the part of InitialPrompt that was not piped in
 	StatusLineCommand             string // statusLine setting: its output shows under the footer
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
+	NoLocalModels                 bool   // localModelDetection: false
 	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
 	ReduceMotion                  bool   // prefersReducedMotion setting
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
@@ -1080,7 +1081,8 @@ func Fallback(data map[string]any) string {
 	if data["restricted"] == true {
 		return "The settings do not allow the model " + from + " (availableModels, deniedModels). This conversation uses " + to
 	}
-	return core.SwitchedModel(from, to)
+	limited, _ := data["rate_limited"].(bool)
+	return core.SwitchedModel(from, to, limited)
 }
 
 // EffortOff words the model.effort_off event: the provider refused the

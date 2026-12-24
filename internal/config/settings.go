@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // Settings files, modelled on Claude Code's settings.json hierarchy. From
@@ -76,6 +77,9 @@ type Settings struct {
 	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
+	// LocalModelDetection looks for the model servers on this computer when
+	// /model opens (default on). A project may only turn it off.
+	LocalModelDetection *bool `json:"localModelDetection,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
 	// off, each session works in its own folder under the data dir.
 	ProjectWorkspace *bool `json:"projectWorkspace,omitempty"`
@@ -375,6 +379,9 @@ type ProviderSettings struct {
 	Aliases []string `json:"aliases,omitempty"`
 	// Local marks servers that run on this machine.
 	Local bool `json:"local,omitempty"`
+	// Start is the command that starts a local server. OnlyBash looks for a
+	// server that has one by itself (LooksFor) and shows it when none runs.
+	Start string `json:"start,omitempty"`
 	// Hidden keeps the provider out of listings (it can still be selected).
 	Hidden bool `json:"hidden,omitempty"`
 	// Disabled removes a provider, e.g. a built-in an organisation forbids.
@@ -395,6 +402,13 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
+}
+
+// LooksFor reports whether /model finds this server by looking, without a key:
+// one on this computer that the person has not set up with a key or headers.
+func (p ProviderSettings) LooksFor() bool {
+	return p.Local && p.Start != "" && p.API == "openai" && p.Discover() &&
+		p.APIKey == "" && p.APIKeyHelper == "" && len(p.Headers) == 0 && model.OnThisComputer(p.BaseURL)
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -704,6 +718,9 @@ func (s *Settings) merge(o *Settings) {
 	if o.WebTools != nil {
 		s.WebTools = o.WebTools
 	}
+	if o.LocalModelDetection != nil {
+		s.LocalModelDetection = o.LocalModelDetection
+	}
 	if o.ProjectWorkspace != nil {
 		s.ProjectWorkspace = o.ProjectWorkspace
 	}
@@ -889,6 +906,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.Title, p.Title)
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
+		str(&cur.Start, p.Start)
 		str(&cur.Auth, p.Auth)
 		str(&cur.APIKey, p.APIKey)
 		str(&cur.APIKeyHelper, p.APIKeyHelper)

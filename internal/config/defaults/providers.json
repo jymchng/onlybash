@@ -74,19 +74,20 @@
     },
     "ollama": {
       "title": "Ollama", "api": "openai", "auth": "none", "local": true,
-      "baseUrl": "http://localhost:11434/v1", "discoverModels": true
+      "baseUrl": "http://localhost:11434/v1", "discoverModels": true, "start": "ollama serve"
     },
     "lmstudio": {
       "title": "LM Studio", "api": "openai", "auth": "none", "local": true, "aliases": ["lm-studio"],
-      "baseUrl": "http://localhost:1234/v1", "discoverModels": true
+      "baseUrl": "http://localhost:1234/v1", "discoverModels": true, "start": "lms server start"
     },
     "vllm": {
       "title": "vLLM", "api": "openai", "auth": "optional", "local": true,
-      "baseUrl": "http://localhost:8000/v1", "apiKeyEnv": ["VLLM_API_KEY"], "discoverModels": true
+      "baseUrl": "http://localhost:8000/v1", "apiKeyEnv": ["VLLM_API_KEY"], "discoverModels": true,
+      "start": "vllm serve MODEL"
     },
     "llamacpp": {
       "title": "llama.cpp server", "api": "openai", "auth": "none", "local": true, "aliases": ["llama.cpp", "llama-cpp"],
-      "baseUrl": "http://localhost:8080/v1", "discoverModels": true
+      "baseUrl": "http://localhost:8080/v1", "discoverModels": true, "start": "llama-server -m MODEL.gguf"
     },
     "openai-compatible": {
       "title": "Any OpenAI-compatible endpoint (set baseUrl)", "api": "openai", "auth": "optional",
