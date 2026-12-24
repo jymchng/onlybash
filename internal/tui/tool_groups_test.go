@@ -13,7 +13,7 @@ func toolEv(m model, typ, id, cmd string, extra map[string]any) model {
 		data[k] = v
 	}
 	next, _ := m.handleEvent(&core.Event{Type: typ, Data: data})
-	return next.(model)
+	return *next
 }
 
 // TestToolGroupsFoldRuns: calls back to back fold into one row; text
@@ -65,7 +65,7 @@ func TestCtrlOViewsNewerAgent(t *testing.T) {
 		t.Fatal("a group should take ctrl+o")
 	}
 	next, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "task", "tool_call_id": "t1", "arguments": map[string]any{"description": "look"}}})
-	m = next.(model)
+	m = *next
 	if m.ctrlOTools {
 		t.Fatal("a newer agent row should take ctrl+o back")
 	}

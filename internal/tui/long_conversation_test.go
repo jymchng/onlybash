@@ -57,7 +57,7 @@ func longConversation(o Options, n int) model {
 		m.startTurn()
 		for _, ev := range longEvents(i) {
 			next, _ := m.handleEvent(ev)
-			m = next.(model)
+			m = *next
 			if ev.Type == "task.completed" {
 				m.finishTurn(ev, &client.TaskResult{Output: longAnswer}, nil)
 			}
@@ -222,7 +222,7 @@ func TestLinesMatchJoinedBody(t *testing.T) {
 	}
 	event := func(typ string, data map[string]any) {
 		next, _ := m.handleEvent(&core.Event{Type: typ, Data: data})
-		m = next.(model)
+		m = *next
 	}
 	check("start")
 	m.queued = []string{"and then this"}

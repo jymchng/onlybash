@@ -42,7 +42,7 @@ func TestAgentViewBodyShowsPending(t *testing.T) {
 	m.subagents = []subagentEntry{e}
 	m.viewKey = "kid"
 	m.viewEntry = &m.subagents[0]
-	m.view = &agentView{replay: newAgentReplay(m)}
+	m.view = &agentView{replay: newAgentReplay(&m)}
 	m.view.replay.order = []string{"t1"} // mark the replay as the drawing path
 	m.addAgentPending("msg_1", "please also fix lint")
 

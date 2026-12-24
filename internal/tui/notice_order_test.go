@@ -15,10 +15,10 @@ func TestNoticeWaitsForOpenToolRow(t *testing.T) {
 	m.width, m.height = 100, 40
 	m.running = true
 	mm, _ := m.handleEvent(&core.Event{Type: "tool.start", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "command": "sleep 30"}})
-	m = mm.(model)
+	m = *mm
 	m.addNotice("NOTICE\n")
 	mm, _ = m.handleEvent(&core.Event{Type: "tool.end", Data: map[string]any{"tool": "bash", "tool_call_id": "c1", "summary": "(No output)"}})
-	m = mm.(model)
+	m = *mm
 	h := strings.Join(m.history, "")
 	cmd, out, note := strings.Index(h, "sleep 30"), strings.Index(h, "(No output)"), strings.Index(h, "NOTICE")
 	if cmd < 0 || out < 0 || note < 0 || !(cmd < out && out < note) {

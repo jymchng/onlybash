@@ -173,13 +173,13 @@ func TestFlowAddIsIntentWithoutRun(t *testing.T) {
 	}
 	n := newModel(plainOpts())
 	next, _ := n.updateFlow(flowFoundMsg{then: ptr("add rate limiting to the public API")})
-	n = next.(model)
+	n = *next
 	if h := strings.Join(n.history, ""); !strings.Contains(h, "❯ /goal-max add rate limiting to the public API") || strings.Contains(h, "No goal-max") {
 		t.Fatalf("add with no run: %s", h)
 	}
 }
 
-func ptr(s string) *string { return &s }
+func ptr[T any](v T) *T { return &v }
 
 // Cancel asks first; anything but y keeps the run.
 func TestFlowCancelConfirm(t *testing.T) {
@@ -385,7 +385,7 @@ func stepFlow(t *testing.T, m model) model {
 	}
 	msg := cmd()
 	next, _ := m.updateFlow(msg)
-	m = next.(model)
+	m = *next
 	// Stand in for the phase turns (their streams are not opened here).
 	for m.flow.waitTask != "" {
 		m.flowTurnEnded(m.flow.waitTask)
@@ -431,7 +431,7 @@ func TestFlowLaunchAndDisabled(t *testing.T) {
 		t.Fatal("no start at launch")
 	}
 	next, cmd := m.updateFlow(startFlowAtLaunch{})
-	m = next.(model)
+	m = *next
 	if cmd == nil {
 		t.Fatal("startFlowAtLaunch started nothing")
 	}

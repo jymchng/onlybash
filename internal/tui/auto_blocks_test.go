@@ -76,9 +76,9 @@ func pressCmd(t *testing.T, m model, key tea.KeyMsg) (model, tea.Msg) {
 	t.Helper()
 	next, cmd := m.update(key)
 	if cmd == nil {
-		return next.(model), nil
+		return *next, nil
 	}
-	return next.(model), cmd()
+	return *next, cmd()
 }
 
 func openBlocked(t *testing.T, m model) model {

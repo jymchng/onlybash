@@ -27,7 +27,7 @@ func TestRetryCountdownLine(t *testing.T) {
 		t.Fatalf("live view lacks the retry line:\n%s", m.liveView())
 	}
 	next, _ := m.handleEvent(&core.Event{Type: "model.delta", Data: map[string]any{"text": "hi"}})
-	if next.(model).retry != nil {
+	if next.retry != nil {
 		t.Fatal("retry not cleared by the answer")
 	}
 	m.retry = &retryWait{status: 529, attempt: 1, max: 10}

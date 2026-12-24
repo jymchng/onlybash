@@ -19,7 +19,7 @@ func TestSnapshotEventsAreShown(t *testing.T) {
 	} {
 		before := len(m.history)
 		next, _ := m.handleEvent(&c.ev)
-		m = next.(model)
+		m = *next
 		if got := stripANSI(strings.Join(m.history[before:], "")); !strings.Contains(got, c.want) {
 			t.Errorf("%s: %q", c.ev.Type, got)
 		}

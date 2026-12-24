@@ -336,11 +336,11 @@ const (
 
 // shown is the model whose conversation is on the screen: m, or the replay
 // of the viewed agent.
-func (m *model) shown() model {
+func (m *model) shown() *model {
 	if m.viewKey != "" && m.view != nil && m.view.replay != nil {
 		return m.view.replay.view(m)
 	}
-	return *m
+	return m
 }
 
 // place is what stands at the top of a scrolled-up view: a history entry and

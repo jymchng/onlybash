@@ -571,13 +571,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if cmd, done := m.presence(msg); done {
 		return m, cmd
 	}
+	was := m
 	if k, ok := msg.(tea.KeyMsg); ok && k.Type == tea.KeyRunes && !k.Paste && !k.Alt && len(k.Runes) > 1 {
 		runes := k.Runes
 		if m.questionReady() {
 			// Pasted text is no row of a question, whatever it holds.
-			typed := m
-			cmd := typed.questionKey(k)
-			return m.finishUpdate(typed, cmd, -1)
+			cmd := m.questionKey(k)
+			m.finishUpdate(&was, &cmd, -1)
+			return m, cmd
 		}
 		// Unbracketed multiline paste arrives as one rune burst on some
 		// terminals. Treat each newline as Enter, matching Claude Code.
@@ -601,9 +602,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// inserted as text in this one Update (PRD-006); otherwise the runes
 		// are fed one at a time, each through the key bindings.
 		if m.burstIsText(k.Runes) {
-			typed := m
-			cmd := typed.typeText(k.Runes)
-			return m.finishUpdate(typed, cmd, -1)
+			cmd := m.typeText(k.Runes)
+			m.finishUpdate(&was, &cmd, -1)
+			return m, cmd
 		}
 		var cmds []tea.Cmd
 		var cur tea.Model = m
@@ -626,71 +627,74 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.scroll > 0 && !isKey && !isMouse && !isEarlier && !isResize && !isReflow {
 		before = m.bodyLines()
 	}
-	next, cmd := m.update(msg)
-	updated := next.(model)
-	if updated.vim != nil {
-		updated.vimSettle(msg)
+	_, cmd := m.update(msg)
+	if m.vim != nil {
+		m.vimSettle(msg)
 	}
-	return m.finishUpdate(updated, cmd, before)
+	m.finishUpdate(&was, &cmd, before)
+	return m, cmd
 }
 
 // finishUpdate is Update's common tail: it keeps a scrolled-up view in
 // place as the transcript changes (before is the line count measured
 // before the update, or -1), and drains the queue, arms the animation and
-// syncs goals for the updated model.
-func (m *model) finishUpdate(updated model, cmd tea.Cmd, before int) (tea.Model, tea.Cmd) {
-	if before >= 0 && updated.scroll > 0 && updated.viewKey == m.viewKey {
+// syncs goals. was is the model before the update; what else is to be done
+// joins cmd.
+func (m *model) finishUpdate(was *model, next *tea.Cmd, before int) {
+	cmd := *next
+	if before >= 0 && m.scroll > 0 && m.viewKey == was.viewKey {
 		// The transcript also shrinks (an agent's tool lines fold into
 		// "Done"), so follow it both ways.
-		if grew := updated.bodyLines() - before; grew != 0 {
-			updated.scroll = max(1, min(updated.scroll+grew, updated.maxScroll()))
+		if grew := m.bodyLines() - before; grew != 0 {
+			m.scroll = max(1, min(m.scroll+grew, m.maxScroll()))
 		}
 	}
-	if hold := updated.settleQuestion(); hold != nil {
+	if hold := m.settleQuestion(); hold != nil {
 		cmd = tea.Batch(cmd, hold)
 	}
-	updated.reclaimPosted()
-	if updated.canDrainQueue() {
-		queuedCmd := updated.dispatchQueued()
+	m.reclaimPosted()
+	if m.canDrainQueue() {
+		queuedCmd := m.dispatchQueued()
 		cmd = tea.Batch(cmd, queuedCmd)
 	}
-	if !updated.counting && updated.question.counting() {
-		updated.counting = true
+	if !m.counting && m.question.counting() {
+		m.counting = true
 		cmd = tea.Batch(cmd, tea.Tick(time.Second, func(time.Time) tea.Msg { return countdownMsg{} }))
 	}
-	if !updated.animScheduled && updated.animationVisible() {
-		updated.animScheduled = true
-		cmd = tea.Batch(cmd, updated.animTick())
+	if !m.animScheduled && m.animationVisible() {
+		m.animScheduled = true
+		cmd = tea.Batch(cmd, m.animTick())
 	}
-	if sync := updated.syncGoals(); sync != nil {
+	if sync := m.syncGoals(); sync != nil {
 		cmd = tea.Batch(cmd, sync)
 	}
-	if follow := updated.followShown(); follow != nil {
+	if follow := m.followShown(); follow != nil {
 		cmd = tea.Batch(cmd, follow)
 	}
-	if updated.find != nil {
-		if search := updated.syncSearch(); search != nil {
+	if m.find != nil {
+		if search := m.syncSearch(); search != nil {
 			cmd = tea.Batch(cmd, search)
 		}
 	}
-	if due := updated.noticeDue(m); due != nil {
+	if due := m.noticeDue(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
-	if due := updated.hookNotice(m); due != nil {
+	if due := m.hookNotice(was); due != nil {
 		cmd = tea.Batch(cmd, due)
 	}
-	return updated, cmd
+	*next = cmd
 }
 
-func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// update changes m, and returns it as Update does.
+func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.MouseMsg:
-		next, cmd := m.handleMouse(msg)
-		if nm, ok := next.(model); ok && msg.Button == tea.MouseButtonWheelUp {
+		_, cmd := m.handleMouse(msg)
+		if msg.Button == tea.MouseButtonWheelUp {
 			// Near the top, the wheel loads earlier messages (PRD-049).
-			return nm, tea.Batch(cmd, nm.maybeLoadEarlier())
+			return m, tea.Batch(cmd, m.maybeLoadEarlier())
 		}
-		return next, cmd
+		return m, cmd
 
 	case tea.WindowSizeMsg:
 		reflow := m.resizeConversation(msg.Width, msg.Height)
@@ -761,9 +765,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if p, ok := m.openPanel(); ok {
-			next := m // p.key takes a pointer: only this copy goes to the heap
-			cmd := p.key(&next, msg)
-			return next, cmd
+			return m, p.key(m, msg)
 		}
 		// A question comes after whatever else takes the keys (question_wait.go).
 		if m.question != nil && !m.questionWaits() {
@@ -2305,7 +2307,7 @@ func (m *model) fetchResult(ev *core.Event) tea.Cmd {
 }
 
 // handleEvent folds one SSE event into the model.
-func (m model) handleEvent(ev *core.Event) (tea.Model, tea.Cmd) {
+func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 	var cmds []tea.Cmd
 	switch {
 	case ev.Type == "model.delta", ev.Type == "model.restart", ev.Type == "tool.start", ev.Type == "turn.start", strings.HasPrefix(ev.Type, "task."):
@@ -2681,8 +2683,9 @@ func (m model) View() string {
 
 // layout renders the screen and reports the clickable spans in absolute
 // screen rows. View has a value receiver, so the mouse handler recomputes
-// the layout rather than reading spans cached by a previous render.
-func (m model) layout() (string, []footerSpan) {
+// the layout rather than reading spans cached by a previous render. It
+// changes the model: call it on a copy.
+func (m *model) layout() (string, []footerSpan) {
 	width := m.contentWidth()
 	if m.overlay != nil {
 		if note := m.questionBehind(); note != "" {
@@ -2708,7 +2711,7 @@ func (m model) layout() (string, []footerSpan) {
 	var spans []footerSpan
 	if p, ok := m.openPanel(); ok {
 		// It takes the prompt box's place.
-		bottom.WriteString(p.view(&m, width))
+		bottom.WriteString(p.view(m, width))
 		if note := m.questionBehind(); note != "" {
 			bottom.WriteString(note + "\n")
 		}

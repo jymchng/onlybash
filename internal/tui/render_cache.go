@@ -225,9 +225,9 @@ func flatEnvKey(m *model) uint64 {
 // without a terminating newline followed by more content). Dynamic entries
 // are expanded only when their inputs changed, and the flat list is spliced
 // from the first changed entry.
-func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
+func (m *model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 	rc := m.prepareCache()
-	env := flatEnvKey(&m)
+	env := flatEnvKey(m)
 	headerDone := false
 	dirty := rc.dirty
 	for i := range rc.entries {
@@ -314,7 +314,7 @@ func (m model) historyFlatLines() (flat []string, endsNL bool, ok bool) {
 // legacyHistoryBody is the original full-history rendering: join, header and
 // marker expansion, then spaceBlocks over the whole text. It is the fallback
 // for layouts the per-entry cache cannot represent.
-func legacyHistoryBody(m model) string {
+func legacyHistoryBody(m *model) string {
 	body := strings.Replace(strings.Join(m.history, ""), headerMarker, RenderHeader(m.opts, m.contentWidth()), 1)
 	body = m.expandToolGroups(m.expandAgentRows(body))
 	body, _ = m.expandErrors(body)
@@ -327,7 +327,7 @@ func legacyHistoryBody(m model) string {
 func (m *model) cachedHistoryBody() (string, bool) {
 	flat, endsNL, ok := m.historyFlatLines()
 	if !ok {
-		return legacyHistoryBody(*m), false
+		return legacyHistoryBody(m), false
 	}
 	rc := m.rc
 	if rc != nil && rc.bodyValid {

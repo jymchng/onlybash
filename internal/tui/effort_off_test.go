@@ -15,7 +15,7 @@ func TestEffortOffNotice(t *testing.T) {
 		m.width = width
 		before := len(m.history)
 		mm, _ := m.handleEvent(&core.Event{Type: "model.effort_off", Data: map[string]any{"provider": "gw", "model": "m1", "effort": "low"}})
-		m = mm.(model)
+		m = *mm
 		out, folded := m.expandErrors(strings.Join(m.history[before:], ""))
 		got := stripANSI(out)
 		for _, line := range strings.Split(got, "\n") {

@@ -30,8 +30,8 @@ func TestRenderCacheMatchesLegacy(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: cache fell back", name)
 		}
-		if got != legacyHistoryBody(m) {
-			t.Fatalf("%s: cached body differs\n got %q\nwant %q", name, got, legacyHistoryBody(m))
+		if got != legacyHistoryBody(&m) {
+			t.Fatalf("%s: cached body differs\n got %q\nwant %q", name, got, legacyHistoryBody(&m))
 		}
 		if body, ok := m.conversationBodyCached(); ok && body != want {
 			t.Fatalf("%s: conversation body differs\n got %q\nwant %q", name, body, want)

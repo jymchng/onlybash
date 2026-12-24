@@ -201,7 +201,7 @@ func TestStreamedAnswerMatchesWhole(t *testing.T) {
 			})
 
 			v := agentModel(subagentEntry{TaskID: "t0", AgentID: "agt_x", SessionID: "ses_x", State: core.TaskRunning, Name: "x"})
-			v.viewKey, v.view = "t0", &agentView{replay: newAgentReplay(v)}
+			v.viewKey, v.view = "t0", &agentView{replay: newAgentReplay(&v)}
 			v.view.replay.apply([]replayTask{{ID: "t0", Input: "go", State: core.TaskRunning}})
 			v.viewNotes = []string{"● a note\n"}
 			_ = stream(v.view.replay.m, longAnswer+text(1500), 1+r.Intn(40), func(m model) {

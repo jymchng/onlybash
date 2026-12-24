@@ -20,7 +20,7 @@ func TestModelRestartDropsStreamedText(t *testing.T) {
 		{Type: "model.delta", Data: map[string]any{"text": "the answer", "turn": 1.0}},
 	} {
 		mm, _ := m.handleEvent(ev)
-		m = mm.(model)
+		m = *mm
 	}
 	if m.answer != "the answer" {
 		t.Fatalf("answer %q", m.answer)
@@ -96,7 +96,7 @@ func TestReasoningOffLine(t *testing.T) {
 	for n, want := range map[float64]string{1: "1 earlier reply has no reasoning", 3: "3 earlier replies have no reasoning"} {
 		before := len(m.history)
 		mm, _ := m.handleEvent(&core.Event{Type: "model.reasoning_off", Data: map[string]any{"turn": 1.0, "missing": n}})
-		m = mm.(model)
+		m = *mm
 		if got := stripANSI(strings.Join(m.history[before:], "")); strings.Count(got, "\n") != 1 || !strings.Contains(got, want) {
 			t.Fatalf("line %q", got)
 		}
