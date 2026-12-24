@@ -346,7 +346,9 @@ func (p *transcriptPart) render(o *Options, results map[string]map[string]any, w
 				for _, n := range shown.Notices {
 					b.WriteString(noticeRow(o, n))
 				}
-				if shown.Text != "" {
+				if s := renderShellTurn(o, shown.Text, width); s != "" {
+					b.WriteString(s)
+				} else if shown.Text != "" {
 					b.WriteString(RenderUserTurn(o, wrapPrompt(shown.Text, width)))
 				}
 				b.WriteString(promptFiles(o, shown.Files, width))

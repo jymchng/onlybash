@@ -1,0 +1,11 @@
+$ onlybash -p --output-format json hi >/dev/full
+onlybash: write /dev/stdout: no space left on device
+exit code 1
+$ onlybash -p --output-format json --max-turns 1 "run: echo hi" | grep -o "usage.*"
+usage":{"input_tokens":200,"output_tokens":20}}
+$ onlybash -p --output-format stream-json --verbose "two: sleep 2 && sleep 2 && echo x > late.txt" |
+ head -c 20
+{"cwd":"/tmp/demo","onlybash: the output cannot be written; the turn was stopped
+
+$ sleep 8; ls late.txt
+ls: cannot access 'late.txt': No such file or directory

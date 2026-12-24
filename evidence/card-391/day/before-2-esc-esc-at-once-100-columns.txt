@@ -1,0 +1,29 @@
+
+❯ slow: 30
+
+  ⎿  test 1 passed
+     test 2 passed
+     test 3 passed
+     (ctrl+b to run in background)
+● Slow line 1.
+  Slow line 2.
+  Slow line 3.
+  Slow line 4.
+  Slow line 5.
+  Slow line 6.
+  Slow line 7.
+  Slow line 8.
+  Slow line 9.
+  Slow line 10.
+  Slow line 11.
+  Slow line 12.
+  Slow line 13.
+  Slow line 14.
+
+
+* Noodling… (5s · ↓ 47 tokens)
+  ⎿  Tip: Say "fan out subagents" to run work in parallel
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt · ← for agents

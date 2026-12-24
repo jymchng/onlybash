@@ -219,6 +219,48 @@ func splitOutput(s string) []string {
 	return out
 }
 
+const shellTurnHead = "The user ran a command in their shell (shell mode):\n"
+
+// shellTurn reads back a shellTurnInput.
+func shellTurn(input string) (d shellDoneMsg, ok bool) {
+	rest, ok := strings.CutPrefix(input, shellTurnHead)
+	if !ok {
+		return d, false
+	}
+	part := func(tag string) (text string) {
+		if inner, found := strings.CutPrefix(rest, "<"+tag+">"); found {
+			if text, inner, found = strings.Cut(inner, "</"+tag+">\n"); found {
+				rest = inner
+				return text
+			}
+		}
+		ok = false
+		return ""
+	}
+	d.command, d.stdout, d.stderr = part("bash-input"), part("bash-stdout"), part("bash-stderr")
+	_, _ = fmt.Sscanf(rest, "<bash-exit-code>%d", &d.exitCode)
+	return d, ok
+}
+
+// renderShellTurn draws a shell-mode line of an earlier turn as it was shown
+// then; "" for any other prompt.
+func renderShellTurn(o *Options, input string, width int) string {
+	d, ok := shellTurn(input)
+	if !ok {
+		return ""
+	}
+	return RenderShellCommand(o, d.command) + RenderShellOutput(o, d, width)
+}
+
+// typedPrompt is a turn's input as the person typed it, for lists.
+func typedPrompt(input string) string {
+	if rest, ok := strings.CutPrefix(input, shellTurnHead+"<bash-input>"); ok {
+		command, _, _ := strings.Cut(rest, "</bash-input>") // a list's text may be cut short
+		return "!" + command
+	}
+	return input
+}
+
 // shellTurnInput is what the model receives for a shell-mode command: the
 // command and its output in the tags Claude Code uses, bounded in size.
 func shellTurnInput(d shellDoneMsg) string {
@@ -233,7 +275,7 @@ func shellTurnInput(d shellDoneMsg) string {
 		stderr += d.err.Error()
 	}
 	var b strings.Builder
-	b.WriteString("The user ran a command in their shell (shell mode):\n")
+	b.WriteString(shellTurnHead)
 	b.WriteString("<bash-input>" + d.command + "</bash-input>\n")
 	b.WriteString("<bash-stdout>" + clip(strings.TrimRight(d.stdout, "\n")) + "</bash-stdout>\n")
 	b.WriteString("<bash-stderr>" + clip(strings.TrimRight(stderr, "\n")) + "</bash-stderr>\n")

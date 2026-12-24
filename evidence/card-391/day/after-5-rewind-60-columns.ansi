@@ -1,0 +1,29 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/tmp/demo
+
+[38;5;205m●[39m Summary of earlier messages (they were compacted)
+  [38;5;241m⎿ [39m [38;5;241mECHO what is in this folder[39m
+[38;5;205m![39m git log --oneline
+  [38;5;241m⎿ [39m cbff3b4 start
+
+[38;5;205m● [39mHello. You said: l mode):
+  <bash-input>git log --oneline</bash-input>
+  <bash-stdout>cbff3b4 start</bash-stdout>
+  <bash-stderr></bash-stderr>
+
+[38;5;205m[48;5;236m❯ [39m/rewind [49m
+[38;5;241m  ⎿  Rewind the conversation to before a prompt with /rewind
+[39m     [38;5;241m<n>; /rewind <n> files puts back the files changed[39m
+     [38;5;241msince, /rewind <n> both does both:[39m
+     [38;5;241m 1. Summary of earlier messages (they were compacted)[39m
+     [38;5;241m 2. !git log --oneline[39m
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
