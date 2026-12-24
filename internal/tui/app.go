@@ -2530,6 +2530,9 @@ func (m *model) handleEvent(ev *core.Event) (*model, tea.Cmd) {
 		m.history = append(m.history, renderRuleSaved(m.styles, ev))
 	case "model.fallback":
 		m.history = append(m.history, m.noticeLine(Fallback(ev.Data)))
+		if to, _ := ev.Data["to"].(string); ev.Data["restricted"] == true {
+			m.opts.Model = to
+		}
 	case "model.effort_off":
 		m.history = append(m.history, m.noticeLine(EffortOff(ev.Data)))
 	case "model.reasoning_off", "snapshot.waiting", "snapshot.failed": // its reason can be many lines of git's
@@ -3477,7 +3480,7 @@ const headerMarker = "\x00onlybash-header\x00"
 // cyclePermission advances shift+tab's permission cycle and tells the
 // server, so a running turn or workflow phase follows at its next tool call.
 func (m *model) cyclePermission() tea.Cmd {
-	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass))
+	return m.choosePermission(nextPerm(m.opts.Permission, m.opts.AllowBypass, m.opts.NoAuto))
 }
 
 // addNotice appends a transcript notice (an agent finished, …), or holds

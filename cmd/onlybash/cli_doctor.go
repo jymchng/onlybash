@@ -18,6 +18,7 @@ import (
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/netenv"
 	"github.com/jymchng/onlybash/internal/sandbox"
+	"github.com/jymchng/onlybash/internal/tui"
 )
 
 func init() {
@@ -80,6 +81,13 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 		}
 		for _, p := range set.Problems {
 			issues = append(issues, p.String())
+		}
+	}
+	wd, _ := os.Getwd()
+	if dead := tui.DeadRules(tui.RuleSources{Dir: wd}); len(dead) > 0 {
+		fmt.Fprintln(stdout, "\nWithout effect")
+		for _, d := range dead {
+			fmt.Fprintf(stdout, "- %s\n", d.Text)
 		}
 	}
 	if p := hookProblems(); len(p) > 0 {

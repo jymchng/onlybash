@@ -670,8 +670,22 @@ an entry that is not valid; until it is fixed the model has no known price.
 ### Limiting the models: `availableModels`
 
 As in Claude Code, `"availableModels": ["team-*", "model-x"]` limits what
-`/model` offers and what agents may be switched to: an entry is an exact
-id or a prefix ending in `*`. Empty or absent allows every model.
+`/model` offers, what agents may be switched to, and what a turn runs on,
+whether the model comes from `--model`, a setting or the default. An entry is
+
+* an exact id, or a prefix ending in `*`,
+* a Claude family: `opus`, `sonnet`, `haiku` or `fable`,
+* a Claude version, which covers what extends it: `claude-opus-5` also allows
+  `claude-opus-5-5`, in each provider's spelling. An entry for one version takes
+  the place of its family's.
+
+Empty or absent allows every model. A conversation on a model that is not allowed
+goes on with the default model, or the first allowed one, and says so once. In
+Claude Code the default is left alone until `enforceAvailableModels` is set; here
+it never is. A project can only take models away.
+
+`"deniedModels": ["claude-opus-5-5"]` in the managed settings blocks models, also
+those that `availableModels` has. `claude-opus-5-0` is Opus 5 alone.
 
 ### When the model is not available: `fallbackModel`
 
@@ -1523,7 +1537,7 @@ The `permissions` block is Claude Code's:
   about; allow rules still permit.
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
-  **`disableAutoMode: "disable"`** runs auto as manual. Put them in managed
+  **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
   settings to enforce them.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
@@ -1758,7 +1772,16 @@ executor writes and reaches (PRD-060). It is off by default.
 * **Where it applies.** Local runs and their subagents, in every permission
   mode, bypass included. The `read`, `write` and `edit` tools follow the same
   rules. Docker, MCP servers and commands you type yourself are not affected.
-* Claude Code's `sandbox` object has no `mode`, so it is ignored as before.
+* Claude Code's `sandbox` object, which has no `mode`, counts when it says
+  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`
+  and `denyRead` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
+  and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
+  set). What it has besides, such as `network.allowedDomains`, is named at the start:
+  sandboxed commands have no network unless `sandboxNetwork` is on.
+* `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
+  does not start. `false`, and with `enabled` also when it is not set, as in Claude
+  Code: commands run without one, and the start says so. With `mode` and without the
+  key, commands are refused.
 * Changes apply to the next turn; run `onlybash restart` after changing
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
@@ -1826,7 +1849,10 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | Claude Code key | In OnlyBash |
 | --- | --- |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
-| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
+| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
+| `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `disableBundledSkills` | the same: no `/code-review`, `/review` and `/security-review` |
+| `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
@@ -1842,6 +1868,19 @@ The rest belong to Claude Code features OnlyBash does not have
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
+
+Those that restrict something are also named when a conversation starts (with `-p`
+on stderr), by `onlybash config check` and by `onlybash doctor`, each with its file or `--settings`:
+
+| Not supported | Use instead |
+| --- | --- |
+| `maxEffortLevel`, also in `modelSettings` | `effortLevel`; it can still be raised |
+| `allowedMcpServers`, `deniedMcpServers` | `permissions.deny`: `mcp__NAME` |
+| `allowManagedPermissionRulesOnly` | deny rules in the managed settings: they go before every allow rule |
+| `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
+| `permissions.blockReadsOutsideWorkingDirectories` | `permissions.deny`: `Read(~/FOLDER/**)`, or the sandbox's `denyRead` |
+| `permissions.blockWritesOutsideWorkingDirectories` | `"sandbox": {"mode": "workspace-write"}` |
+| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
 
 
 ## Hooks

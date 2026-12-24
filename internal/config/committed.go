@@ -202,7 +202,7 @@ func (s *Settings) narrowed() *Settings {
 	}
 	o := &Settings{
 		// Which provider and model, by name. narrowTo drops unknown ones.
-		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels, FallbackModel: s.FallbackModel,
+		Provider: s.Provider, Model: s.Model, GoalFlow: s.GoalFlow, AvailableModels: s.AvailableModels, DisableBundledSkills: s.DisableBundledSkills, FallbackModel: s.FallbackModel,
 		// Harmless either way.
 		Theme: s.Theme, EditorMode: s.EditorMode, LogLevel: s.LogLevel, LogFormat: s.LogFormat, SubagentWorktrees: s.SubagentWorktrees,
 		FileSnapshots: s.FileSnapshots, AutoCompact: s.AutoCompact, AutoCompactTokens: s.AutoCompactTokens,
@@ -225,7 +225,9 @@ func (s *Settings) narrowed() *Settings {
 		MCPServers: s.MCPServers,
 		Hooks:      s.Hooks, DisableAllHooks: s.DisableAllHooks, AllowManagedHooksOnly: s.AllowManagedHooksOnly, EnableHooks: s.EnableHooks,
 
-		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored,
+		Comment: s.Comment, Schema: s.Schema, Ignored: s.Ignored, limits: s.limits,
+		// Not used from a project; Limits says so.
+		DeniedModels: s.DeniedModels, RequiredMinimumVersion: s.RequiredMinimumVersion,
 	}
 	if s.NotifySpawner != "turn" {
 		o.NotifySpawner = s.NotifySpawner
@@ -237,7 +239,7 @@ func (s *Settings) narrowed() *Settings {
 			}
 			return ""
 		}
-		o.Permissions = &PermissionSettings{Comment: p.Comment, Ask: p.Ask, Deny: p.Deny,
+		o.Permissions = &PermissionSettings{Comment: p.Comment, Ask: p.Ask, Deny: p.Deny, BlockReads: p.BlockReads, BlockWrites: p.BlockWrites,
 			DisableBypassPermissionsMode: disable(p.DisableBypassPermissionsMode), DisableAutoMode: disable(p.DisableAutoMode)}
 	}
 	for k, v := range s.Env {
@@ -272,10 +274,7 @@ func (s *Settings) narrowTo(lower *Settings) []string {
 	if len(s.AvailableModels) > 0 && len(lower.AvailableModels) > 0 {
 		var both []string
 		for _, m := range s.AvailableModels {
-			if slices.ContainsFunc(lower.AvailableModels, func(l string) bool {
-				prefix, pattern := strings.CutSuffix(l, "*")
-				return l == m || pattern && strings.HasPrefix(m, prefix)
-			}) {
+			if len(AllowedModels(lower.AvailableModels, []string{m})) > 0 {
 				both = append(both, m)
 			}
 		}

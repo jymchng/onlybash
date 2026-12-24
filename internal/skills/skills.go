@@ -71,6 +71,9 @@ type Skill struct {
 	// AllowedTools is the frontmatter's allowed-tools: rules for the skill's
 	// own commands (see Parts), and otherwise only shown to the model.
 	AllowedTools []string `json:"allowed_tools,omitempty"`
+	// DisallowedTools is the frontmatter's disallowed-tools: rules that
+	// refuse calls for the rest of the turn that uses the skill.
+	DisallowedTools []string `json:"disallowed_tools,omitempty"`
 	// ArgumentHint is shown after /<name> in a client's command menu.
 	ArgumentHint string `json:"argument_hint,omitempty"`
 	// UserInvocable is false when the frontmatter says
@@ -260,11 +263,11 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	if r := []rune(sk.Description); len(r) > MaxDescriptionLen {
 		sk.Description = string(r[:MaxDescriptionLen])
 	}
-	sk.AllowedTools = toolRules(meta["allowed-tools"])
+	sk.AllowedTools, sk.DisallowedTools = toolRules(meta["allowed-tools"]), toolRules(meta["disallowed-tools"])
 	return sk, meta, body, err
 }
 
-// toolRules reads allowed-tools: tool names and rules between commas or
+// toolRules reads allowed-tools and disallowed-tools: tool names and rules between commas or
 // blanks. What is in a rule's parentheses is its own: Bash(gh pr *).
 func toolRules(v string) (rules []string) {
 	depth, start := 0, 0

@@ -262,10 +262,14 @@ func (m *model) permissionsCommand(args string) tea.Cmd {
 	mode = strings.TrimSpace(strings.TrimLeft(mode, "⏵⏸ "))
 	// Name the modes shift+tab reaches, bypass included when allowed.
 	var modes []string
-	for p := core.PermAuto; ; {
+	first := core.PermAuto
+	if m.opts.NoAuto {
+		first = core.PermManual
+	}
+	for p := first; ; {
 		w, _ := permLabel(p)
 		modes = append(modes, strings.TrimSuffix(strings.TrimSpace(strings.TrimLeft(w, "⏵⏸ ")), " on"))
-		if p = nextPerm(p, m.opts.AllowBypass); p == core.PermAuto {
+		if p = nextPerm(p, m.opts.AllowBypass, m.opts.NoAuto); p == first {
 			break
 		}
 	}

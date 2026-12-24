@@ -1613,7 +1613,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	var out toolResult
 	ctx, comments := withComments(ctx)
 	if refused == nil {
-		ctx, refused = e.permitCall(ctx, cfg, call)
+		if refused = cfg.Rules.refusesCall(call.Name); refused == nil {
+			ctx, refused = e.permitCall(ctx, cfg, call)
+		}
 	}
 	if refused != nil {
 		out = *refused

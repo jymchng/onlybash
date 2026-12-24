@@ -33,10 +33,11 @@ func sandboxFiles(t *testing.T, user, project, managed string) (u, p, m string) 
 	return u, p, m
 }
 
-// S60-8: Claude Code's sandbox object, which has no mode, turns nothing on.
+// S60-8: Claude Code's sandbox object, which has no mode, turns nothing on unless
+// it says enabled (TestSandboxEnabled).
 func TestSandboxWithoutModeIsIgnored(t *testing.T) {
 	for _, data := range []string{
-		`{"sandbox":{"enabled":true,"filesystem":{"allowWrite":["/x"]},"network":{"allowedDomains":["a.b"]}}}`,
+		`{"sandbox":{"enabled":false,"filesystem":{"allowWrite":["/x"]},"network":{"allowedDomains":["a.b"]}}}`,
 		`{"sandbox":{"Mode":"workspace-write"}}`,
 		`{"sandbox":true}`,
 	} {

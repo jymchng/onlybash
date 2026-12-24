@@ -21,12 +21,16 @@ name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
 description: Write release notes from the git log. Use when asked for a changelog or release notes.
 argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
 allowed-tools: Bash(git *)     # optional: rules that allow the skill's own commands
+disallowed-tools: WebFetch     # optional: refused from here to the end of the turn
 disable-model-invocation: true # optional: only the user can run it (/release-notes)
 user-invocable: false          # optional: only the model can load it
 ---
 Summarise the commits since the last tag for version $ARGUMENTS.
 See template.md for the format.
 ```
+
+`disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
+the turn starts is not bound by it; use a deny rule in the settings for that.
 
 Every field is optional. Without `description` the first line of the text is
 used; without a header the whole file is the instructions.

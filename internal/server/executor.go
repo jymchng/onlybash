@@ -455,6 +455,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		a.Model = s.providers.DefaultModel(ctx, agent.Provider)
 		agent = &a
 	}
+	if agent, err = e.allowedModel(ctx, task, session, agent, depth); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	provider, err := s.providerFor(agent.Provider)
 	if err != nil {
 		e.fail(ctx, task, err)
@@ -604,7 +609,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
 	e.outputStyle(ctx, task, session, &cfg)
-	if cfg.RuleStore != nil && cfg.Rules == nil {
+	if cfg.Rules == nil { // a skill can add some
 		cfg.Rules = &runtime.PermissionRules{}
 	}
 	if cfg.Hooks, err = e.hooksFor(ctx, task, session, workdir, depth); err != nil {
@@ -1127,12 +1132,17 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	if !st.On() {
 		return sandbox.NewLocal(policy), policy.Network, nil
 	}
+	unconfined := policy
 	policy.Network = e.sandboxNetwork(agent, flag)
 	dataDir, err := e.srv.DataDir()
 	if err != nil {
 		return nil, false, err
 	}
 	ex, err := ConfinedExecutor(ctx, st, policy, extraDirs, dataDir, e.srv.sandboxProber)
+	if errors.Is(err, sandbox.ErrUnavailable) && st.MayBeMissing() {
+		slog.Warn("commands run without the sandbox: there is none here", "err", err)
+		return sandbox.NewLocal(unconfined), unconfined.Network, nil
+	}
 	if err != nil {
 		return nil, false, err
 	}

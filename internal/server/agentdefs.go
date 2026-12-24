@@ -297,7 +297,7 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	case !mapped:
 		return skip("is not provider/model and has no entry in the setting agentModels")
 	}
-	if len(allowedModels(st.AvailableModels, []string{model})) == 0 {
+	if len(st.AllowedModels([]string{model})) == 0 {
 		return skip("is not in availableModels")
 	}
 	return model, prov, ""

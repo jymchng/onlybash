@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/update"
 )
 
 // runCLI is the CLI dispatcher. It returns a process exit code:
@@ -18,6 +20,17 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	return dispatch(args, stdout, stderr)
+}
+
+// tooOld refuses to start a conversation when the managed settings ask for a
+// newer OnlyBash; the commands that set it right go on.
+func tooOld(stderr io.Writer) bool {
+	want := config.MinimumVersion()
+	if want == "" || !update.Newer(version, "0.0.0") || !update.Newer(want, version) {
+		return false
+	}
+	fmt.Fprintf(stderr, "onlybash: this is version %s, and requiredMinimumVersion in %s asks for %s or newer. To update: onlybash update\n", version, config.ManagedSettingsPath(), want)
+	return true
 }
 
 func dispatch(args []string, stdout, stderr io.Writer) int {
@@ -32,6 +45,9 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 				return code
 			}
 			return dispatch(run, stdout, stderr)
+		}
+		if tooOld(stderr) {
+			return exitError
 		}
 		warnDropped(stderr)
 		return launchChat("root", args, stdout, stderr)
@@ -67,6 +83,9 @@ func dispatch(args []string, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		if fn, ok := subcommands[cmd]; ok {
+			if (cmd == "chat" || cmd == "run" || cmd == "attach" || cmd == "agents") && tooOld(stderr) {
+				return exitError
+			}
 			if cmd != "__complete" && cmd != "completion" && cmd != "trust" {
 				warnDropped(stderr)
 			}

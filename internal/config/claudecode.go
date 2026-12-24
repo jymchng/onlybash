@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -35,9 +36,9 @@ func init() {
 	awaySummaryEnabled awsAuthRefresh awsCredentialExport bashEditDiffEnabled bashOutputMaxChars
 	blockedMarketplaces browserExternalPageTools channelsEnabled claudeInChromeDefaultEnabled claudeMd
 	claudeMdExcludes companyAnnouncements copyFullResponse copyOnSelect crossSessionInbound
-	customHeadersHelper defaultShell defaultToAgentsView deniedMcpServers deniedModels desktopMcpServersListScope
+	customHeadersHelper defaultShell defaultToAgentsView deniedMcpServers desktopMcpServersListScope
 	desktopSessionCleanupPeriodDays dialogExpiry diffTool disableAgentView disableArtifact
-	disableAutoMode disableBrowserExternalNavigation disableBundledSkills disableClaudeAiConnectors
+	disableBrowserExternalNavigation disableClaudeAiConnectors
 	disableCommandPluginSources disableDeepLinkRegistration disableDesktopLocalSessions disableDirectMcpSkills
 	disableMobileSimulatorTools disableRemoteControl disableRemotePreviewScripts disableSideloadFlags
 	disableWindowsBashCommandSplit disableWorkflows
@@ -52,7 +53,7 @@ func init() {
 	permissionExplainerEnabled plansDirectory pluginConfigs pluginSuggestionMarketplaces pluginTrustMessage
 	policyHelper precomputeCompactionEnabled prependPlugins
 	processWrapper promptSuggestionEnabled prStatusFooterEnabled prUrlTemplate remote remoteControlAtStartup
-	requiredMaximumVersion requiredMinimumVersion respectGitignore respondToBashCommands
+	requiredMaximumVersion respectGitignore respondToBashCommands
 	showClearContextOnPlanAccept showThinkingSummaries showTurnDuration skillListingBudgetFraction
 	skillListingMaxDescChars skipAutoPermissionPrompt skipDangerousModePermissionPrompt skipWebFetchPreflight
 	spellcheck spinnerTipsEnabled spinnerTipsOverride spinnerVerbs sshConfigs sshHostAllowlist sshHostCommands
@@ -97,11 +98,19 @@ func decodeKnown(data []byte, s *Settings) error {
 		return err
 	}
 	unknown := takeMisspelledHooks(raw)
+	noAuto := string(raw["disableAutoMode"]) == `"disable"` // the key of permissions, at the top
+	delete(raw, "disableAutoMode")
 	hooks, err := takeHookSettings(raw)
 	if err != nil {
 		return err
 	}
-	var ignored []string
+	var ignored, limits []string
+	theirs := false // the sandbox object is Claude Code's
+	if v, ok := raw["sandbox"]; ok && !hasSandboxMode(v) {
+		if own := ownSandbox(v); own != nil {
+			raw["sandbox"], theirs = own, true
+		}
+	}
 	for k, v := range raw {
 		if to, ok := claudeCodeAliases[k]; ok {
 			if _, both := raw[to]; !both {
@@ -112,6 +121,9 @@ func decodeKnown(data []byte, s *Settings) error {
 		}
 		if claudeCodeOnlyKeys[k] || (k == "sandbox" && !hasSandboxMode(v)) {
 			ignored = append(ignored, k)
+			if limitAdvice[k] != "" && restricts(k, v) {
+				limits = append(limits, k)
+			}
 			delete(raw, k)
 		}
 	}
@@ -127,18 +139,46 @@ func decodeKnown(data []byte, s *Settings) error {
 		return err
 	}
 	s.unknown = append(unknown, unknownKeys(clean, reflect.TypeFor[Settings](), "")...)
+	if theirs && s.Sandbox != nil {
+		limits = append(limits, s.Sandbox.fit()...)
+		s.unknown = slices.DeleteFunc(s.unknown, func(k unknownKey) bool {
+			not := strings.HasPrefix(k.path, "sandbox.")
+			if not {
+				limits = append(limits, k.path)
+			}
+			return not
+		})
+	}
+	if p := s.Permissions; p != nil {
+		if p.BlockReads {
+			limits = append(limits, blockReads)
+		}
+		if p.BlockWrites {
+			limits = append(limits, blockWrites)
+		}
+	}
+	if noAuto {
+		if s.Permissions == nil {
+			s.Permissions = &PermissionSettings{}
+		}
+		s.Permissions.DisableAutoMode = "disable"
+	}
 	s.Hooks, s.DisableAllHooks = hooks.Hooks, hooks.DisableAllHooks
 	s.AllowManagedHooksOnly, s.EnableHooks = hooks.AllowManagedHooksOnly, hooks.EnableHooks
 	for name, m := range s.ModelSettings {
 		if m.MaxEffortLevel != "" {
-			ignored = append(ignored, "modelSettings."+name+".maxEffortLevel")
+			key := "modelSettings." + name + ".maxEffortLevel"
+			ignored = append(ignored, key)
+			if m.MaxEffortLevel != "max" {
+				limits = append(limits, key)
+			}
 		}
 		if m.AutoCompactWindow != nil {
 			ignored = append(ignored, "modelSettings."+name+".autoCompactWindow")
 		}
 	}
 	sort.Strings(ignored)
-	s.Ignored = ignored
+	s.Ignored, s.limits = ignored, limits
 	return nil
 }
 

@@ -357,6 +357,25 @@ func (h Handler) matchesTool(tool string) bool {
 	return h.match(tool) || slices.ContainsFunc(claudeNames[tool], h.match)
 }
 
+// FileHooks says which hooks wait for Claude Code's file tools: here the model
+// changes files with bash, so they do not see it.
+func FileHooks(set *Set) (out []string) {
+	last := ""
+	for _, src := range set.Sources {
+		for _, h := range src.Handlers {
+			if h.match == nil || !strings.HasSuffix(h.Event, "ToolUse") || h.matchesTool("bash") || !h.match("Edit") && !h.match("Write") {
+				continue
+			}
+			line := "The " + h.Event + " hook on " + h.Matcher + " in " + src.Path + " does not see file changes: OnlyBash makes them with bash. Use the matcher Bash"
+			if line != last {
+				out = append(out, line)
+			}
+			last = line
+		}
+	}
+	return out
+}
+
 // boolSetting reads a true/false setting kept as raw JSON. Any other value
 // is a problem, and ok is false.
 func boolSetting(raw json.RawMessage) (on, ok bool) {
