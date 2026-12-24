@@ -33,6 +33,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const flowHint = "[<intent> | status | goals | pause | resume | cancel | add | edit | move | skip | postpone | delete | first | check]"
@@ -231,7 +232,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 	settings, ending := startMetadata(taskMetadata(&m.opts), m.startSource), m.ending
 	return func() tea.Msg {
 		if c == nil {
-			return flowStartedMsg{err: fmt.Errorf("no API client configured")}
+			return flowStartedMsg{err: errs.Errorf("no API client configured")}
 		}
 		wctx, stop := context.WithTimeout(context.Background(), endWait)
 		waitEnded(wctx, ending)
@@ -248,7 +249,7 @@ func (m *model) startFlow(command string, req client.StartWorkflowRequest) tea.C
 		}
 		if permission != "" {
 			if err := c.SetPermissionMode(ctx, sid, string(permission)); err != nil {
-				return flowStartedMsg{err: fmt.Errorf("set goal-max permission mode: %w", err)}
+				return flowStartedMsg{err: errs.Errorf("set goal-max permission mode: %w", err)}
 			}
 		}
 		req.Settings = settings
@@ -465,7 +466,7 @@ func (f *flowState) applyContext(run *core.WorkflowRun) {
 func (m *model) lastFlowEvents(runID string) ([]*core.Event, error) {
 	c := m.opts.Client
 	if c == nil {
-		return nil, fmt.Errorf("no client")
+		return nil, errs.Errorf("no client")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
@@ -744,7 +745,7 @@ func (m *model) flowGoalCommand(word, rest string) tea.Cmd {
 		"check": "/goal-max check <N> <command> · /goal-max check <N> clear",
 	}[word]
 	bad := func() tea.Cmd {
-		return func() tea.Msg { return flowOpMsg{err: fmt.Errorf("usage: %s", usage)} }
+		return func() tea.Msg { return flowOpMsg{err: errs.Errorf("usage: %s", usage)} }
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -1061,7 +1062,7 @@ func (m *model) renderGoalsBlock(l *client.GoalList) string {
 	if len(vis) == 0 {
 		return "No goals yet · they are decided after clarify"
 	}
-	var b strings.Builder
+	var b textBuilder
 	fmt.Fprintf(&b, "%d goals · revision %d", len(vis), l.Revision)
 	for i, g := range vis {
 		fmt.Fprintf(&b, "\n%s %d. %s", goalGlyph(st, g.Status), i+1, g.Text)
@@ -1133,7 +1134,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		return ""
 	case "goal.list_initialized":
 		goals, _ := d["goals"].([]any)
-		var b strings.Builder
+		var b textBuilder
 		n := intOf(d["goal_count"])
 		if n == 1 {
 			b.WriteString("1 goal")

@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -16,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/memory"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -197,7 +197,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 	}
 	executable, err := exec.LookPath(editor[0])
 	if err != nil {
-		return nil, fmt.Errorf("the editor %s was not found: set EDITOR to one that is installed, then start onlybash again", editor[0])
+		return nil, errs.Errorf("the editor %s was not found: set EDITOR to one that is installed, then start onlybash again", editor[0])
 	}
 	path := file.Path()
 	if notes == nil || file != notes.File() {
@@ -215,7 +215,7 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 		return nil, err
 	}
 	if truncated {
-		return nil, fmt.Errorf("edit %s directly to trim it to %d bytes", path, memory.MaxNotesBytes)
+		return nil, errs.Errorf("edit %s directly to trim it to %d bytes", path, memory.MaxNotesBytes)
 	}
 	temp, err := os.CreateTemp("", "onlybash-memory-*.md")
 	if err != nil {
@@ -233,14 +233,14 @@ func editMemoryFile(file memory.File, notes *memory.Notes) (tea.Cmd, error) {
 			text, truncated, readErr := draft.Read()
 			err = readErr
 			if err == nil && truncated {
-				err = fmt.Errorf("auto memory is limited to %d bytes", memory.MaxNotesBytes)
+				err = errs.Errorf("auto memory is limited to %d bytes", memory.MaxNotesBytes)
 			}
 			if err == nil && text != before {
 				_, err = notes.Save(context.Background(), memory.Version(before), text)
 			}
 		}
 		if err != nil {
-			return memoryEditorMsg{err: fmt.Errorf("%w (draft kept at %s)", err, path)}
+			return memoryEditorMsg{err: errs.Errorf("%w (draft kept at %s)", err, path)}
 		}
 		_ = os.Remove(path)
 		return memoryEditorMsg{path: file.Path()}
@@ -260,7 +260,7 @@ func pathRows(text string, width int) []string {
 
 func (m *model) renderMemorySheet(width int) string {
 	p, st := m.memoryPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n  " + st.bold.Render("Memory") + "\n\n")
 	state := "off"
 	if p.notes != nil {

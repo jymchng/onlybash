@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -141,7 +142,7 @@ func remoteTest(args []string, stdout, stderr io.Writer) int {
 	name := rest[0]
 	cfg, ok := reg.Config(name)
 	if !ok {
-		return fail(stderr, fmt.Errorf("no remote host %q in settings remoteHosts (hosts: %s)", name, strings.Join(reg.Names(), ", ")))
+		return fail(stderr, errs.Errorf("no remote host %q in settings remoteHosts (hosts: %s)", name, strings.Join(reg.Names(), ", ")))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -245,7 +246,7 @@ func remoteLogin(args []string, stdout, stderr io.Writer) int {
 	name := rest[0]
 	reg := remote.FromSettings()
 	if _, ok := reg.Config(name); !ok {
-		return fail(stderr, fmt.Errorf("no remote host %q in settings remoteHosts: add it first with onlybash remote add %s --url …", name, name))
+		return fail(stderr, errs.Errorf("no remote host %q in settings remoteHosts: add it first with onlybash remote add %s --url …", name, name))
 	}
 	tok, err := readSecret(fmt.Sprintf("API token for %s: ", name), stdout)
 	if err != nil {
@@ -401,7 +402,7 @@ func findMirror(ctx context.Context, c *client.Client, host, ref string) (*core.
 	case 1:
 		return hits[0], nil
 	case 0:
-		return nil, fmt.Errorf("no session %q on %s started from here", ref, host)
+		return nil, errs.Errorf("no session %q on %s started from here", ref, host)
 	}
-	return nil, fmt.Errorf("%d sessions on %s match %q:\n%sUse the id.", len(hits), host, ref, ids.String())
+	return nil, errs.Errorf("%d sessions on %s match %q:\n%sUse the id.", len(hits), host, ref, ids.String())
 }

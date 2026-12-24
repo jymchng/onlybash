@@ -2,8 +2,9 @@ package config
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // HookSettings is what one settings file says about hooks, as written
@@ -59,7 +60,7 @@ func takeHookSettings(raw map[string]json.RawMessage) (HookSettings, error) {
 		delete(raw, key)
 		for k := range raw {
 			if strings.EqualFold(k, key) {
-				return HookSettings{}, fmt.Errorf("json: unknown field %q", k)
+				return HookSettings{}, errs.Errorf("json: unknown field %q", k)
 			}
 		}
 	}

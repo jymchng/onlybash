@@ -47,7 +47,7 @@ func (m *model) renderAgentPending() string {
 		return ""
 	}
 	st := m.styles
-	var b strings.Builder
+	var b textBuilder
 	for _, p := range m.view.pending {
 		b.WriteString(strings.TrimRight(m.userTurn(p.text), "\n") + "\n")
 	}
