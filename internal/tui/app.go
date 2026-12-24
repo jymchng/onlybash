@@ -296,6 +296,7 @@ type model struct {
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	teamList      bool           // todos is the list shared with the agents (team_tasks.go)
+	idleOpen      bool           // the panel shows every idle teammate
 	hideTasks     bool           // ctrl+t
 	commandStart  time.Time
 	agents        int       // live session count for the footer badge

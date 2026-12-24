@@ -343,7 +343,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | missing | card 405 |
-| agent teams | partly | off by default, too; a shared task list, but no named teammates that stay (card 416), no split panes, no plan approval by the lead |
+| agent teams | partly | off by default, too; shared task list, teammates that stay, messages by name; missing are split panes, plan approval by the lead and the hooks `TeammateIdle`, `TaskCreated`, `TaskCompleted` |
 
 ## Skills and commands
 

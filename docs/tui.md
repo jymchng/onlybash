@@ -319,6 +319,10 @@ the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
 with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
 `□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
+**Teammates.** With [agent teams](agents.md#agent-teams) on, an agent with a name
+keeps its row when it is idle: `◯ ann  Idle · Test the parser`. More than three
+idle ones share the row `◯ 2 idle agents`.
+
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
 child's last three tool calls (`+N more tool uses`), then

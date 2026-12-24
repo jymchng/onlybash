@@ -122,6 +122,7 @@ type rewinder struct{ srv *Server }
 // running shells, which nothing could address any more, its workflow runs
 // and its snapshots.
 func (r *rewinder) ForgetSession(ctx context.Context, sessionID string) {
+	r.srv.executor.endTeam(ctx, sessionID)
 	if r.srv.shells != nil && sessionID != "" { // List("") is every session's
 		for _, sh := range r.srv.shells.List(sessionID) {
 			if sh.State == runtime.ShellRunning {

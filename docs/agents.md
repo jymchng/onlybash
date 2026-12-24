@@ -113,6 +113,43 @@ or completed, may have an owner, and may wait for other tasks.
 - The list stands above the prompt with the owners and what each task waits
   for, also between turns while something is left. `Ctrl+T` hides and shows it.
 
+### Teammates
+
+When the main conversation gives an agent a `name`, the agent becomes a
+**teammate**. When it is done it is idle, not gone: the lead hears its answer,
+and a message to its name starts it again with all it knew. Ask for them in
+words: "Start two teammates, ann for the parser and bob for its tests."
+
+- **Messages.** The lead and its teammates write to each other by name
+  (`send_message`). One that works reads a message before its next step, an idle
+  one starts on it. A message from an agent never answers a permission prompt.
+- **What it may do.** A teammate works in your folder, without a worktree, under
+  the lead's rules, sandbox and permission mode. If the lead's mode gets
+  stricter, a teammate's next turn is, too. Its prompts appear at the lead.
+- **Cost.** All it spends counts to the conversation, and
+  `defaultSessionBudgetUsd` holds for the team as a whole.
+- **You.** Each has a row under the prompt: `↓` selects, `Enter` opens it so that
+  you can read and write to it, `x` stops its turn. Idle ones leave the panel 30
+  seconds after the last agent stopped, and stay within reach of a message. More
+  than three idle ones share a row; `Enter` opens it, `Esc` closes it.
+- **The end.** Leaving the conversation, `/clear` or deleting it stops every
+  teammate with what it started. If a turn of the lead goes on without its
+  terminal, the team ends after that turn. `--continue` does not bring the
+  teammates back.
+
+A teammate can start plain subagents, but no teammates. With `-p`, or with
+`isolation`, an agent with a name is a plain subagent.
+
+Two limits are OnlyBash's own: a team has at most 32 teammates, and its agents
+can send 200 messages before you write to the lead again.
+
+Not there yet: split panes (`teammateMode`), plans that the lead approves, and
+the hooks `TeammateIdle`, `TaskCreated` and `TaskCompleted`. There is no
+`teams/…/config.json`: `send_message` without a name lists the members. A lead in
+`dontAsk` mode has teammates in `dontAsk` mode, not in Manual.
+
+### Where the list is
+
 The list is kept in `~/.onlybash/tasks/<session id>/tasks.json` after the
 session, and is there again with `--continue`. Claude Code names the folder
 after the first eight characters of the id; OnlyBash uses the whole id, because

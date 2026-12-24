@@ -527,6 +527,11 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	var budget *runtime.SessionBudget
 	if depth > 0 {
 		of = conversation // a subagent's cost counts there
+		if task.Metadata[teammateKey] != "" {
+			budget = s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
+		}
+	} else if s.teams.of(session.ID) != nil { // the person wrote to a teammate
+		of, budget = conversation, s.teamBudget(ctx, conversation, tally, on.SessionBudgetUSD)
 	} else if budget, err = s.sessionBudget(ctx, task, agent, session.ID, on.SessionBudgetUSD); err != nil {
 		e.fail(ctx, task, err)
 		e.report(out, "", err)
@@ -951,7 +956,7 @@ func (e *Executor) ensureSession(ctx context.Context, task *core.Task, agent *co
 	}
 	now := core.Now()
 	id := core.NewID(core.PrefixSession)
-	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && validSessionID(task.SessionID) {
+	if task.SessionID != "" && task.Metadata["new_session_id"] == "true" && (validSessionID(task.SessionID) || task.Metadata[teammateKey] != "") {
 		id = task.SessionID // Claude Code's --session-id: the caller's UUID
 	}
 	sess := &core.Session{

@@ -684,6 +684,19 @@ func (r *Shells) AgentEnded(sessionID, notice string) {
 	r.agentEnded(sessionID, notice, core.NoticeFrom(notice))
 }
 
+// AgentGone records the end of an agent of which nobody is to hear.
+func (r *Shells) AgentGone(sessionID string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.agents[sessionID]--; r.agents[sessionID] <= 0 {
+		delete(r.agents, sessionID)
+	}
+	if r.changed != nil {
+		close(r.changed)
+		r.changed = nil
+	}
+}
+
 func (r *Shells) agentEnded(sessionID, notice string, row core.Notice) {
 	if r == nil || sessionID == "" {
 		return
