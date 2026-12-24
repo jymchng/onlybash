@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -104,10 +105,10 @@ func parseTaskList(b []byte) (*goalsFile, error) {
 	addText := func(n int, it item, prefix, text string) error {
 		if m := taskCheck.FindStringSubmatch(text); m != nil {
 			if it.depth > 0 {
-				return fmt.Errorf("line %d: a nested item becomes part of its parent's goal, so it cannot have a check of its own; move the check to the parent or the item to the top level", n)
+				return errs.Errorf("line %d: a nested item becomes part of its parent's goal, so it cannot have a check of its own; move the check to the parent or the item to the top level", n)
 			}
 			if _, dup := out.checks[it.goal]; dup {
-				return fmt.Errorf("line %d: the goal already has a check; join the commands with &&", n)
+				return errs.Errorf("line %d: the goal already has a check; join the commands with &&", n)
 			}
 			out.checks[it.goal] = client.WorkflowCheck{Command: m[2]}
 			text = m[1]
@@ -163,7 +164,7 @@ func parseTaskList(b []byte) (*goalsFile, error) {
 		out.goals = append(out.goals, "")
 		stack = append(stack, it)
 		if perr = addText(n, it, "", m[3]); perr == nil && out.goals[it.goal] == "" {
-			perr = fmt.Errorf("line %d: the item has a check but no text", n)
+			perr = errs.Errorf("line %d: the item has a check but no text", n)
 		}
 		return perr == nil
 	})

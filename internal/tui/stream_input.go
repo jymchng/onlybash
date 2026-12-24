@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // runStreamInput is --input-format stream-json: every stdin line is a user
@@ -17,7 +17,7 @@ import (
 // one turn of the same session, each printed as stream-json.
 func runStreamInput(ctx context.Context, opts Options, in io.Reader) error {
 	if opts.Client == nil {
-		return fmt.Errorf("no API client configured")
+		return errs.Errorf("no API client configured")
 	}
 	ctx, opts.outputLost = context.WithCancelCause(ctx)
 	defer opts.outputLost(nil)
@@ -127,7 +127,7 @@ func userMessageText(line string) (string, error) {
 		} `json:"message"`
 	}
 	if err := json.Unmarshal([]byte(line), &msg); err != nil {
-		return "", fmt.Errorf("stream-json input: %v", err)
+		return "", errs.Errorf("stream-json input: %v", err)
 	}
 	if msg.Type != "user" {
 		return "", nil // other kinds (control messages) are not turns
@@ -141,7 +141,7 @@ func userMessageText(line string) (string, error) {
 		Text string `json:"text"`
 	}
 	if err := json.Unmarshal(msg.Message.Content, &parts); err != nil {
-		return "", fmt.Errorf("stream-json input: content must be a string or a list of parts")
+		return "", errs.Errorf("stream-json input: content must be a string or a list of parts")
 	}
 	var b textBuilder
 	for _, p := range parts {

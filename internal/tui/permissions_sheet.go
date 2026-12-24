@@ -27,6 +27,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 var permTabs = []string{"Recently blocked", "Allow", "Ask", "Deny", "Workspace"}
@@ -395,10 +396,10 @@ func (m *model) permFormKey(msg tea.KeyMsg) {
 func checkPermRule(rule string) error {
 	name, spec, hasSpec := strings.Cut(rule, "(")
 	if name == "" || strings.ContainsAny(name, " )") {
-		return fmt.Errorf("a rule is a tool name, optionally followed by a specifier in parentheses, e.g. Bash(ls *)")
+		return errs.Errorf("a rule is a tool name, optionally followed by a specifier in parentheses, e.g. Bash(ls *)")
 	}
 	if hasSpec && (!strings.HasSuffix(spec, ")") || strings.TrimSuffix(spec, ")") == "") {
-		return fmt.Errorf("close the specifier: %s(…)", name)
+		return errs.Errorf("close the specifier: %s(…)", name)
 	}
 	return nil
 }

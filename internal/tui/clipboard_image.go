@@ -26,6 +26,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -74,7 +75,7 @@ func runTool(ctx context.Context, limit int, name string, args ...string) ([]byt
 // before; a spreadsheet offers a picture of its cells as well.
 var errIsText = errors.New("the clipboard holds text")
 
-var errTooLarge = fmt.Errorf("the picture is larger than %d bytes", runtime.MaxImageBytes)
+var errTooLarge = errs.Errorf("the picture is larger than %d bytes", runtime.MaxImageBytes)
 
 func (c clipboardSystem) wsl() bool { return c.goos == "linux" && c.getenv("WSL_DISTRO_NAME") != "" }
 
@@ -330,7 +331,7 @@ func (m *model) takesPictures(name, args string) error {
 	if len(m.picturesIn(args)) == 0 || name == "/plan" || slices.ContainsFunc(m.skillCmds, func(c slashCommand) bool { return c.Name == name }) {
 		return nil
 	}
-	return fmt.Errorf("%s takes no picture; delete the %s token, or send it as a prompt", name, imageToken(m.picturesIn(args)[0]))
+	return errs.Errorf("%s takes no picture; delete the %s token, or send it as a prompt", name, imageToken(m.picturesIn(args)[0]))
 }
 
 // handOver writes the pictures of a prompt where the daemon takes them from,
@@ -340,15 +341,15 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 	undo = func() {}
 	for i, data := range pictures {
 		if data == nil {
-			return "", undo, fmt.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
+			return "", undo, errs.Errorf("%s is no longer kept; paste it again", imageToken(ids[i]))
 		}
 	}
 	if name := blindModel(ctx, c, session, agent); name != "" {
-		return "", undo, fmt.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
+		return "", undo, errs.Errorf("the model %s cannot see pictures, so nothing was sent; choose another with /model, or press ↑ and delete %s", name, imageToken(ids[0]))
 	}
 	dir := config.PastedImagesDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", undo, fmt.Errorf("keep the pasted picture: %w", err)
+		return "", undo, errs.Errorf("keep the pasted picture: %w", err)
 	}
 	config.SweepPastedImages()
 	var made []string
@@ -367,7 +368,7 @@ func handOver(ctx context.Context, c *client.Client, session, agent string, ids 
 		made = append(made, name)
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
 			undo()
-			return "", undo, fmt.Errorf("keep the pasted picture: %w", err)
+			return "", undo, errs.Errorf("keep the pasted picture: %w", err)
 		}
 	}
 	return strings.Join(made, "\n"), undo, nil

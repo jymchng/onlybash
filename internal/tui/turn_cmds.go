@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/rulecheck"
 	"os"
 	"os/exec"
@@ -47,7 +48,7 @@ func (m *model) addDir(dir string) (abs string, added bool, err error) {
 	abs, err = filepath.Abs(dir)
 	if err == nil {
 		if fi, serr := os.Stat(abs); serr != nil || !fi.IsDir() {
-			err = fmt.Errorf("%s is not a folder", dir)
+			err = errs.Errorf("%s is not a folder", dir)
 		}
 	}
 	if err != nil {

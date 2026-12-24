@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // keyActions name the TUI's keys by what they do, for keybindings.json.
@@ -55,7 +56,7 @@ func loadKeybindings() (map[string]string, error) {
 		Bindings map[string]string `json:"bindings"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("%s: %w", keybindingsPath(), err)
+		return nil, errs.Errorf("%s: %w", keybindingsPath(), err)
 	}
 	out := map[string]string{}
 	for k, v := range f.Bindings {
@@ -65,11 +66,11 @@ func loadKeybindings() (map[string]string, error) {
 		}
 		if v != "none" {
 			if _, ok := keyMsgFor(v); !ok {
-				return nil, fmt.Errorf("%s: %q is not an action or key", keybindingsPath(), v)
+				return nil, errs.Errorf("%s: %q is not an action or key", keybindingsPath(), v)
 			}
 		}
 		if len([]rune(k)) == 1 {
-			return nil, fmt.Errorf("%s: %q would stop that character being typed; bind keys with a modifier", keybindingsPath(), k)
+			return nil, errs.Errorf("%s: %q would stop that character being typed; bind keys with a modifier", keybindingsPath(), k)
 		}
 		out[k] = v
 	}

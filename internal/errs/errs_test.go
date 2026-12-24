@@ -9,23 +9,18 @@ import (
 	"testing"
 )
 
-// The packages that use errs.Errorf keep to it: each fmt.Errorf takes about
-// 110 bytes more of the binary, which has a limit (PRD-036).
+// Our code keeps to errs.Errorf: each fmt.Errorf takes about 110 bytes more of
+// the binary, which has a limit (PRD-036).
 func TestErrorfIsUsed(t *testing.T) {
-	root := filepath.Join("..", "..", "internal")
 	files := 0
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	look := func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
-			switch rel, _ := filepath.Rel(root, path); rel {
-			case "errs", "tui", "config": // the last two still use fmt.Errorf
-				return filepath.SkipDir
-			}
-			return nil
+		if d.IsDir() && d.Name() == "errs" {
+			return filepath.SkipDir
 		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		files++
@@ -37,8 +32,13 @@ func TestErrorfIsUsed(t *testing.T) {
 			}
 		}
 		return err
-	})
-	if err != nil || files < 100 {
-		t.Fatalf("%d files read: %v", files, err)
+	}
+	for _, dir := range []string{"internal", "cmd"} {
+		if err := filepath.WalkDir(filepath.Join("..", "..", dir), look); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if files < 100 {
+		t.Fatalf("only %d files read", files)
 	}
 }

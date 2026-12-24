@@ -17,6 +17,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // modelPicker is the /model sheet.
@@ -109,7 +110,7 @@ func (m *model) openModelPicker() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		p.loading = false
-		p.err = fmt.Errorf("no API client configured")
+		p.err = errs.Errorf("no API client configured")
 		return nil
 	}
 	targetSession, targetAgent := p.targetSession, p.targetAgent
@@ -305,7 +306,7 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 	return func() tea.Msg {
 		result := modelSetMsg{provider: provider, model: modelID, scope: scope, target: targetSession}
 		if c == nil {
-			result.err = fmt.Errorf("no API client configured")
+			result.err = errs.Errorf("no API client configured")
 			return result
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
