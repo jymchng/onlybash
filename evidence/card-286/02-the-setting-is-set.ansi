@@ -1,0 +1,30 @@
+onlybash: cleanupPeriodDays: "0" is not valid (want 1 or more days; leave it out to keep every
+conversation) (nothing written)
+set cleanupPeriodDays in /data/workspace/wt/tmp-286/h/home/.onlybash/settings.json
+cleanupPeriodDays is 7: what was last used before 2026-12-17 06:15 is deleted, once a day.
+Not yet: the first deletion is a day after the setting is first seen, at 2026-12-25 06:15 or later.
+
+To delete: 0 conversations, 0 typed prompts
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

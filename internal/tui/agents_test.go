@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -1185,5 +1186,39 @@ func TestHubFallsBackWhenServerIgnoresFilters(t *testing.T) {
 		if !strings.Contains(out, h.SessionID) && !strings.Contains(out, hubDisplayName(h)) {
 			t.Fatalf("row %s missing from the hub:\n%s", h.SessionID, out)
 		}
+	}
+}
+
+// A pin is the session's, so it is there again in the next hub, and what was
+// just chosen here wins over a list that was fetched before.
+func TestHubPinIsStored(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+strings.TrimSpace(string(b)))
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+	rows := []hubSession{{SessionID: "one", State: core.TaskCompleted}, {SessionID: "two", State: core.TaskCompleted, Pinned: true}}
+	m := agentModel()
+	m.opts.Client = client.New(srv.URL)
+	m = update(t, m, agentHubLoadedMsg{sessions: rows})
+	if m.overlay.flat()[0] != 1 {
+		t.Fatal("the stored pin is not shown")
+	}
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlT})
+	if msg := cmd(); msg != nil {
+		t.Fatal(msg)
+	}
+	if len(got) != 1 || got[0] != `PATCH /v1/sessions/two {"pinned":false}` {
+		t.Fatal(got)
+	}
+	m = update(t, next.(model), agentHubLoadedMsg{sessions: rows, refresh: true})
+	if m.overlay.isPinned(rows[1]) {
+		t.Fatal("an older list pinned it again")
+	}
+	m = update(t, m, agentActionMsg{key: "two", what: "pin", err: io.EOF})
+	if !m.overlay.isPinned(rows[1]) {
+		t.Fatal("a pin that was not taken off is not shown")
 	}
 }

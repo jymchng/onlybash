@@ -1,0 +1,30 @@
+cleanupPeriodDays is 7: what was last used before 2026-12-17 06:18 is deleted, once a day.
+
+To delete: 0 conversations, 0 typed prompts
+
+As old, but kept: 3
+  2026-11-24  ses_my1643qj94531e0e793b68de  this one stays open
+              it is open in a terminal
+  2026-11-24  ses_my16467r6ce7dacc27d5ab03  Notes on the release
+              it is pinned
+  2026-11-24  ses_my1646wv2481338cefe25285  Broken one
+              its transcript cannot be read
+cleanup","conversations":2,"prompts":1,"kept":3,"days":7}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

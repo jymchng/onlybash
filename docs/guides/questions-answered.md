@@ -165,7 +165,7 @@ A picture elsewhere, such as a screenshot on the desktop, opens when you write i
 
 Deny rules and the sandbox still apply. In every other case (`onlybash -p`, `onlybash run`, the prompt given on the command line when you start OnlyBash, a message sent into a turn that is running), start with `--add-dir DIR`, add the folder to `permissions.additionalDirectories`, or have the file copied into the project.
 
-A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that turns out not to, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until you delete it.
+A picture may have 3,750,000 bytes and 8,000 pixels a side; above that the agent is told to make a smaller copy. The model you use must be able to see: with one that turns out not to, the turn goes on and the model is told that it cannot see the image. Nothing has to be set, also when you change the model in the middle of a conversation. The image is sent to the model provider, as every file the agent reads is. A copy stays with the conversation until it is deleted.
 
 ### What does ctrl+x ctrl+s do while a tool is running?
 
@@ -388,6 +388,21 @@ included. `unknown` means that the model has no price: set `modelPricing`. See
 [configuration.md](../configuration.md#what-was-spent).
 
 <a id="repository-trust"></a>
+## How do I have old conversations deleted?
+
+They are kept until you delete them; Claude Code's 30 days do not apply here.
+Set a number of days, and look at what would go:
+
+```sh
+onlybash config set cleanupPeriodDays 30
+onlybash cleanup --dry-run
+```
+
+The daemon deletes them from a day later on, with their files, and prompts you
+typed that long ago. To keep one, pin it in the agents hub (`ctrl+t`). To stop,
+`onlybash config unset cleanupPeriodDays`; it counts at once. What is never
+deleted: [Deleting old conversations](../configuration.md#deleting-old-conversations).
+
 ## Why does OnlyBash ask whether I trust a repository I already use?
 
 Since this question came to git checkouts too, it is asked once for each

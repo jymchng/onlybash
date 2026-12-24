@@ -1,0 +1,30 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.8.286
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  New sessions: standin-1 · /data/workspace/wt/tmp-286/h/proj
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   0 awaiting input
+
+  Enter/→ to open · type a task to start a session · esc to exit
+
+  Pinned
+❯ ✔ onlybash-cli  Notes on the release                                                            0s
+
+  Completed
+  ✔ onlybash-cli  still here                                                                      0s
+  ✔ onlybash-cli  Broken one                                                                      0s
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  standin-1 · enter to open · space to reply · ctrl+x to stop/remove · ? for shortcuts
+

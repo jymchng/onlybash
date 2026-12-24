@@ -50,7 +50,7 @@ func (d Dropped) covers(key string) bool {
 }
 
 // userOnlyKeys do not count in any project file, the person's own included.
-var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true}
+var userOnlyKeys = map[string]bool{"remoteHosts": true, "fabric": true, "sandbox": true, "agentDefinitions": true, "agentModels": true, "vimInsertModeRemaps": true, "cleanupPeriodDays": true}
 
 // String is the warning for a person. Names come from the repository, so
 // they are quoted when they hold anything unusual.

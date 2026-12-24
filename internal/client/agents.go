@@ -770,6 +770,18 @@ func (c *Client) RenameSession(ctx context.Context, id, title string) error {
 	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]string{"title": title}, nil)
 }
 
+// PinSession keeps a session on top of the agents hub and from being deleted
+// for its age.
+func (c *Client) PinSession(ctx context.Context, id string, pinned bool) error {
+	return c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]bool{"pinned": pinned}, nil)
+}
+
+// CleanupPlan lists what the next cleanup deletes.
+func (c *Client) CleanupPlan(ctx context.Context) (*core.CleanupPlan, error) {
+	var out core.CleanupPlan
+	return &out, c.do(ctx, "GET", "/v1/cleanup", nil, &out)
+}
+
 // SetSessionBackground keeps a session listed between tasks and optionally sets its title.
 func (c *Client) SetSessionBackground(ctx context.Context, id string, background bool, title string) error {
 	body := map[string]any{"background": background}

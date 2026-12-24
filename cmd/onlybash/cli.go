@@ -193,6 +193,7 @@ Commands:
   msg ID|NAME|uds:PATH [message]  Message a session through its control socket (--wait for the answer, --status)
   sockets    List sessions with their control sockets
   remote     Name and check other OnlyBash servers (list, test, login, add); <host>:<name> reaches their sessions
+  cleanup    List the old conversations that will be deleted (--dry-run; setting cleanupPeriodDays)
   usage      Show what was spent per day, project and model (--days N, --json)
   schedule   Start prompts at a time or repeatedly (add, list, show, pause, resume, run, rm)
   update     Install the latest release (--check to only look)

@@ -30,7 +30,7 @@ In order of worth. The first twelve are written as cards.
 | 8 | `.claude/commands/` "files keep working"; skills load from every folder up to the repository root (skills) | **Missing.** Commands only from plugins; skills only from the start folder (T) | daily, where used | S |
 | 9 | "The `` !`<command>` `` syntax runs shell commands before the skill content is sent" (skills) | **Missing.** The model gets the line itself (T) | weekly | M |
 | 10 | Tab adds a comment to Yes or No; after No with one "Claude continues working" (permissions) | **Different.** No text is taken and the turn ends (T) | daily in manual mode | S |
-| 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Missing, privacy.** Accepted, ignored; all is kept (C) | seldom | M |
+| 11 | `cleanupPeriodDays`: old transcripts are deleted, after 30 days by default (settings-reference) | **Built** (card #286), when it is set. Without it nothing is ever deleted: the user's decision, unlike Claude Code's 30 days | seldom | M |
 | 12 | SessionStart hooks add context at the start (hooks) | **Missing.** Never runs; the start screen still says it "needs approval", and only `/hooks` says "unsupported" (T) | daily, where used | M |
 | 13 | `@file` "includes the content of the file in the conversation" (common-workflows) | **Different.** Only the name is sent (T) | daily | M |
 | 14 | Esc twice opens a menu of prompts; choose one, then restore code, conversation or both, or summarize from there (checkpointing) | **Different.** Esc twice does nothing; `/rewind` prints a list and wants a number; no summary of a part (T) | weekly | M |
