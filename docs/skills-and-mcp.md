@@ -32,6 +32,13 @@ See template.md for the format.
 `disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
 the turn starts is not bound by it; use a deny rule in the settings for that.
 
+The header is read as YAML: a `#` after a blank starts a comment, outside quotes; a
+value or a `[list]` may go on in indented lines; yes or no is `true`, `yes`, `on`, `1`
+or `false`, `no`, `off`, `0`, in any case. A restriction that cannot be read
+restricts: `disable-model-invocation: maybe` keeps the skill from the model, and a
+`disallowed-tools` that is not complete allows no tool. `/skills`, `onlybash skills` and
+`onlybash config check` name it. Agent files, output styles and rules are read the same way.
+
 Every field is optional. Without `description` the first line of the text is
 used; without a header the whole file is the instructions.
 
@@ -139,7 +146,7 @@ the `bash` tool's:
 
 | | |
 | --- | --- |
-| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. In bypass mode only `deny` counts, as for the `bash` tool. |
+| A `deny` or `ask` rule matches | The skill stops, and the message names the command and the rule. So it is in every mode, bypass included. |
 | It only reads, an `allow` rule or an answer in this session covers it, `allowed-tools` covers it, or bypass mode is on | It runs. |
 | Anything else in auto mode | The model is told to run it itself first; that call goes through the usual checks. |
 | Anything else in another mode | The skill stops and says which rule would allow it. |

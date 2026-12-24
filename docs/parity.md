@@ -21,8 +21,7 @@ up to date: a change that closes a gap changes its row in the same pull request.
 tool and works with `bash` (**P58**); the command sandbox is off and file snapshots
 are on by default (**defaults**); settings committed in a repository count only where
 they restrict, and the rest is ignored with a warning (**repository**); MCP servers
-started with `npx` or `uvx` without a version are only warned about (**npx**); a
-rate limit goes on to the fallback model (**#48**). Hooks run only after you
+started with `npx` or `uvx` without a version are only warned about (**npx**). Hooks run only after you
 approved them (**approval**, [Hooks](configuration.md#hooks)).
 
 **Proof.** A file, a test, or a section of these documents. *run* means that the
@@ -144,7 +143,7 @@ prints `usage: onlybash root`; card 401.
 | `--debug`, `--debug-file` | same | |
 | `--disable-slash-commands` | same | |
 | `--effort` | same | an unknown level is refused (run); no `ultracode` |
-| `--fallback-model` | on purpose | also after a rate limit (**#48**) |
+| `--fallback-model` | same | [When the model is not available](configuration.md#when-the-model-is-not-available-fallbackmodel) |
 | `--forward-subagent-text`, `--include-hook-events`, `--prompt-suggestions` | missing | run; P18 |
 | `--from-pr` | missing | P23 |
 | `--ide` | missing | P23 |
@@ -162,7 +161,7 @@ prints `usage: onlybash root`; card 401.
 | `--restricted`, `--safe-mode` | missing | run; P18 |
 | `--setting-sources` | same | an unknown word is refused (run) |
 | `--settings` | partly | every key that can count for one conversation; what the daemon shares (`env`, `hooks`, `providers`, `enabledPlugins` and others) is refused by name (run); card 408 |
-| `--teammate-mode`, `--tmux` | missing | `--tmux` run; P21 |
+| `--teammate-mode`, `--tmux` | missing | `--tmux` run; card 416 |
 | `--tools` | partly | `Read` stands for looking at pictures (**P58**); an unknown name is left out without a word (run); P18 |
 | `--version` | same | run |
 | `--worktree` | partly | from `HEAD`, in `.onlybash/worktrees`; no `#123` for a pull request |
@@ -178,7 +177,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `agents`, `agents --json` | same | run |
 | `attach`, `logs`, `rm` | same | `logs` without a name shows the daemon's log (run) |
 | `auth login`, `logout`, `status` | partly | for any provider; `status` prints a table, not JSON (run) |
-| `auto-mode` | missing | auto mode has fixed rules; P20 |
+| `auto-mode` | missing | auto mode has fixed rules; card 415 |
 | `daemon` | same | also `onlybash status` and `restart` |
 | `doctor` | partly | see `/doctor` |
 | `gateway`, `remote-control`, `self-hosted-…`, `ultrareview` | not for OnlyBash | Anthropic's services |
@@ -239,8 +238,10 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | before the first run | on purpose | every hook of yours or a project waits for your approval, with `-p` too (**approval**) |
-| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2; `onFailure` is OnlyBash's own |
-| `type: http`, `mcp_tool`, `prompt`, `agent`; `async`, `asyncRewake`, `once` | missing | types and `async` are listed as unsupported (run); cards 404 and 410 |
+| `type: command`, `if`, `timeout`, `shell: bash`, `args` | partly | `args` not on Windows; matchers are RE2 |
+| `type: http`, `onFailure` | on purpose | the approval names the URL, the headers and their variables; no redirects ([Hooks](configuration.md#hooks), `internal/hooks/http_test.go`, `evidence/card-404`) |
+| `async` | partly | nothing it prints reaches the model (`internal/hooks/http_test.go`) |
+| `type: mcp_tool`, `prompt`, `agent`; `asyncRewake`, `once` | missing | the types and `asyncRewake` are listed as unsupported (run); card 410 |
 | input `session_id`, `prompt_id`, `transcript_path`, `cwd`, `permission_mode`, `model`, `hook_event_name` | same | `internal/hooks/run.go` |
 | input `scratchpad_dir`, `effort`, `context_window`, `agent_id`, `agent_type` | missing | card 404 |
 | exit codes 0, 2 and others | same | `internal/hooks/run_test.go` |
@@ -271,15 +272,15 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `autoMemoryEnabled`, `autoMemoryDirectory`, `disableSkillShellExecution`, `preferredNotifChannel` | same | |
 | `statusLine` | partly | fewer fields, see [Keys and screen](#keys-and-screen) |
 | restrictions that are only listed as ignored: `deniedModels`, `maxEffortLevel`, `enforceAvailableModels`, `allowedMcpServers`, `deniedMcpServers`, `allowManagedMcpServersOnly`, `allowManagedPermissionRulesOnly`, `strictKnownMarketplaces`, `blockedMarketplaces`, `strictPluginOnlyCustomization`, `disableBundledSkills`, `requiredMinimumVersion`, `requiredMaximumVersion` | missing | most of them run; card 393 |
-| `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | missing | there are no HTTP hooks; card 404 |
+| `allowedHttpHookUrls`, `httpHookAllowedEnvVars` | on purpose | a project's lists can only limit (`internal/hooks/http_test.go`) |
 | `attribution`, `includeCoAuthoredBy`, `includeGitInstructions` | missing | P18 |
 | `language`, `claudeMd`, `claudeMdExcludes`, `pluginConfigs` | missing | P11, P18 |
 | `agent`, `plansDirectory`, `defaultShell`, `respectGitignore`, `fileSuggestion`, `askUserQuestionTimeout`, `companyAnnouncements`, `minimumVersion`, `autoUpdatesChannel` | missing | P18 |
 | `bashOutputMaxChars`, `taskOutputMaxChars` | missing | the first as `BASH_MAX_OUTPUT_LENGTH`; P18 |
-| `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; P20 |
+| `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
 | `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider |
 | spinner, voice, wheel, time and title settings, `viewMode`, `tui`, `copyOnSelect`, `diffTool`, `autoScrollEnabled`, `syntaxHighlightingDisabled` and other matters of the screen | missing | P16 |
-| `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | P21, P22 |
+| `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | card 416, P21, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
 
 ## Environment variables
@@ -301,7 +302,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | --- | --- | --- |
 | `default` (`manual`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` | same | `internal/runtime/permissions.go`; edits are recognised in the command (**P58**) |
 | `auto` | on purpose | fixed rules, no second model, and it is the default ([What auto mode blocks](configuration.md#what-auto-mode-blocks)) |
-| deny over ask over allow | same | an ask rule does not ask in bypass mode |
+| deny over ask over allow | same | an ask rule asks in every mode, bypass mode included, also for commands that only read; where nobody can answer the call is refused |
 | `Bash(…)` with `*`, compound commands, wrappers, redirections | same | `internal/runtime/rules_table_internal_test.go` |
 | `Read(…)`, `Edit(…)`, `Write(…)` | on purpose | judged by what a command names; a program that opens a file by itself is not seen ([What path rules see](configuration.md#what-path-rules-see-in-a-command)) |
 | `Edit`, `Write`, `Read`, `Grep` without a pattern, in deny | on purpose | there is no such tool, so nothing is taken away; it is said at the start and by `config check` (run) |
@@ -343,7 +344,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | missing | card 405 |
-| agent teams | missing | sessions can message each other; P21 |
+| agent teams | missing | sessions can message each other; card 416 |
 
 ## Skills and commands
 
@@ -421,7 +422,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); no `contextWindow` in `modelUsage`, no `ttft_ms`; the message of an error is in `result`, not in `errors` |
 | `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
 | `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
-| a model that was left because of its rate limit | on purpose | a line on stderr says so (**#48**) |
+| a rate limit | same | the model stays; `api_retry`, or a line on stderr |
 | `stream-json` input | same | `internal/tui/stream_input.go` |
 | background work at the end | partly | shells that still run are named in `background_shells`; no `earlier_results` |
 
@@ -435,13 +436,15 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 400 | `--resume ID` from any folder, a project's `.mcp.json` as in Claude Code |
 | 401 | the system prompt and subagents from a file or a flag |
 | 403 | the frontmatter of skills |
-| 404 | HTTP and asynchronous hooks, more events |
+| 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | MCP resources, prompts, elicitation, `headersHelper` |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |
 | 410 | hooks in skills and agent files |
+| 415 | auto mode asks a model to judge |
+| 416 | agent teams |
 | P11 | options and parts of plugins |
 | P12 | better web search |
 | P13 | `/loop` and the model's own reminders |
@@ -451,8 +454,8 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | P17 | PDF files and notebooks |
 | P18 | small flags, settings and memory files |
 | P19 | bundled skills: `/simplify`, `/verify`, `/batch` and others |
-| P20 | rules of your own for auto mode, more hook events |
-| P21 | worktrees and teams from within a conversation |
+| P20 | what auto mode refused lately, `!` in path rules, more hook events |
+| P21 | worktrees from within a conversation |
 | P22 | workflows |
 | P23 | language servers, editors, PowerShell, pull requests |
 | P24 | the rest, for few people |

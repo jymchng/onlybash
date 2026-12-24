@@ -197,7 +197,7 @@ func permissionLine(m core.PermissionMode) string {
 	case core.PermPlan:
 		return "Permission mode: plan. Read-only: read, search and research freely, but nothing that changes files or state will run. When a change is ready to propose, present it with exit_plan_mode; a question is simply answered."
 	case core.PermBypass:
-		return "Permission mode: bypass permissions. Nothing asks for approval (deny rules still apply), so take extra care with actions that are hard to undo."
+		return "Permission mode: bypass permissions. Nothing asks for approval except what an ask rule names (deny rules still apply), so take extra care with actions that are hard to undo."
 	case core.PermDontAsk:
 		return "Permission mode: don't ask. Actions the user has not allowed in advance are refused without a prompt; work within what is allowed."
 	}

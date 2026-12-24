@@ -150,7 +150,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--goal-max`, `--goal-flow` INTENT; `--goal-max-goals FILE`; `--skip-clarify` | Start a goal-max run (above) |
 | `--provider`, `--model` | Choose the provider and model for this conversation |
 | `--permission-mode` | `auto`, `manual` (`default`), `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions` |
-| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
+| `--dangerously-skip-permissions` | Start in bypass mode and allow it in the shift+tab cycle. It asks only about what an `ask` rule names and before [dangerous removals](configuration.md#dangerous-removals). The command sandbox, if on, stays on |
 | `--allow-dangerously-skip-permissions` | Accepted for Claude Code compatibility; bypass mode is in the cycle by default |
 | `--mode` | Autonomy mode: `guided`, `adaptive`, `autonomous` (default) |
 | `--max-budget-usd` | Cost limit of a print-mode task (omitted or `0` = unlimited) |
@@ -179,7 +179,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
-| `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is rate limited, overloaded or not available; goes before the setting `fallbackModel` |
+| `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
 | `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
 | `--agent` | Use an existing agent instead of an ephemeral one |

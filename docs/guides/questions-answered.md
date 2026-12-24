@@ -227,7 +227,7 @@ What limits it:
 - The host can refuse every remote spawn with `acceptRemoteSpawn: false`.
 - The model never sees a host's URL or token.
 
-**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only [dangerous removals](../configuration.md#dangerous-removals) do).
+**Caution:** the agent's shell runs as you, and settings are re-read on every call. An agent that runs `onlybash remote add …` or edits `~/.onlybash/settings.json` could therefore add a host. Outside bypass-permissions mode, that command asks you first; in bypass mode, nothing asks (only `ask` rules and [dangerous removals](../configuration.md#dangerous-removals) do).
 
 ## Can I use a machine I can only reach by SSH?
 
@@ -395,7 +395,9 @@ are asked again only when those settings change or the folder moves. See
 ## What happens when the provider is overloaded or limits the rate?
 
 OnlyBash sends the request again, up to ten times, and shows what it waits for.
-Name other models to go on with after that in your settings:
+A rate limit keeps your model: when it lasts, the turn ends, and you send the message
+again later or choose another model with `/model`. For a provider that is overloaded or
+down, name other models to go on with after that in your settings:
 
 ```json
 { "fallbackModel": ["model-b", "model-c"] }

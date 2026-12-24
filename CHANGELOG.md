@@ -11,6 +11,44 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.171] - 2026-12-24
+
+### Security
+- Restrictions in the header of a skill, command, agent, output style or rule file count however they are written: `disable-model-invocation: true # why`, and `yes`, `on` or `1`, did not count, so the model was offered a skill that you had kept from it. Lists over several lines count too. (card #418)
+- A restriction in a header that OnlyBash cannot read restricts, and `/skills` and `onlybash config check` name it. (card #418)
+
+### Changed
+- A `#` after a blank starts a comment in a header, as in Claude Code. Put a text with ` #` in quotes. (card #418)
+
+## [0.8.170] - 2026-12-24
+
+### Security
+- An `ask` rule now asks in `bypassPermissions` mode too, as in Claude Code. With `-p`, where nobody can answer, the command is refused and the message names the rule. (card #413)
+- An `ask` rule also asks about commands that only read: `Bash(cat *)`, or `Read(.env)` for `cat .env`. A plain `Bash` rule therefore asks about `ls` too. Reading that no rule names still asks nothing. (card #413)
+
+### Added
+- These settings from Claude Code work now: `disableAutoMode` at the top of the file, `disableBundledSkills`, `disallowed-tools` in a skill, and in the managed settings `deniedModels` and `requiredMinimumVersion`. (card #393)
+- Start Ollama, LM Studio, vLLM or the llama.cpp server and open `/model`: its models are at the top, one Enter away, with nothing to set up. A server that is not running takes one quiet line that says how to start it. OnlyBash looks only on your own computer, only when `/model` opens, and sends no key; `"localModelDetection": false` turns it off. (card #397)
+- [docs/parity.md](docs/parity.md) compares OnlyBash with Claude Code: commands, flags, tools, hooks, settings and more, each marked same, partly, missing or different on purpose. (card #390)
+- `onlybash -p` with JSON output tells a script more, with Claude Code's field names: the `init` line lists tools, MCP servers, commands, agents and plugins, and what did not load; `api_retry` and `permission_denied` lines say why a run waits and what it was refused; the result has `permission_denials`, `modelUsage`, cache tokens, `duration_api_ms` and a `uuid`. (card #402)
+
+### Changed
+- `"sandbox": {"enabled": true}` turns the command sandbox on. If your settings already have it, commands are confined from this version on and have no network unless `sandboxNetwork` is on. With `failIfUnavailable`, OnlyBash does not start where there is no sandbox. (card #393)
+- `availableModels` also holds for `--model` and the default model. A model that is not allowed is replaced by one that is, and OnlyBash says so. (card #393)
+- A restriction that OnlyBash has no equal for, such as `maxEffortLevel` or `deniedMcpServers`, is named when you start, with its file and what to use instead; `onlybash config check` and `onlybash doctor` say it too. The same goes for a hook that waits for `Edit` or `Write`: OnlyBash changes files with bash, so use the matcher `Bash`. (card #393)
+- If vLLM needs a key that is only in `VLLM_API_KEY` or stored with `onlybash auth login`, start with `onlybash --provider vllm`, or put the key in your settings: `/model` no longer sends it by itself. (card #397)
+- When the first model is rate limited, the line about the fallback model says "is rate limited" instead of "is not available". (card #390)
+- `total_cost_usd` counts subagents, and is `null` when the price of a model is not known; it was 0. (card #402)
+- `stop_reason` and `terminal_reason` say why the model and the run really stopped; a run that used up its dollar budget ends with `error_max_budget_usd`. (card #402)
+
+### Performance
+- The program file is about 310 KB smaller, with the same features. (card #396)
+
+### Fixed
+- With auto mode forbidden, the footer and shift+tab show the mode that counts. (card #393)
+- A stopped local model server no longer looks ready in `/model` for up to ten minutes. (card #397)
+- When several background commands end at the same moment, they are reported in the order in which they ended. (card #412)
+
 ## [0.8.169] - 2026-12-24
 
 ### Added

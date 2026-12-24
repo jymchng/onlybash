@@ -216,7 +216,9 @@ A source's `status` is `approved`, `not_approved`, `changed` (`changes` says
 what), `denied`, `disabled`, `not_enabled` (a managed file without
 `enableHooks`) or `unreadable` (`error`). `pending` counts the hooks waiting
 for a decision. A plugin's hooks have `"scope":"plugin"` and its id in `plugin`;
-they are decided with the plugin. A hook with a `state` (`invalid`, `unsupported`) never runs
+they are decided with the plugin. An http hook (`"type":"http"`) has `url`,
+`header_names` (never the values) and `allowed_env_vars`; `"async":true` is a
+command nobody waits for. A hook with a `state` (`invalid`, `unsupported`, `not approved`) does not run
 and `problem` says why. A shared server runs no hooks and lists none.
 
 ## Sessions
@@ -655,8 +657,8 @@ A change sends `session.changed` on `GET /v1/events/stream`.
 | `manual` | ask | ask unless read-only (`ls`, `git status`, `grep` …) | ask |
 | `acceptEdits` | run | ask unless read-only or `mkdir`/`touch`/`cp`/`mv` | ask |
 | `plan` | refused | read-only only | web runs, MCP asks |
-| `dontAsk` | refused | refused unless read-only | refused |
-| `bypassPermissions` | run | run | run |
+| `dontAsk` | refused | refused unless read-only (and no `ask` rule names it) | refused |
+| `bypassPermissions` | run | run | run (`ask` rules still prompt) |
 
 An `rm` or `rmdir` on the home folder, the disk or the working folder is asked
 about in `auto`, `manual`, `acceptEdits` and `bypassPermissions`, whatever the
@@ -669,7 +671,8 @@ bypass mode.
 
 The settings' `permissions` rules apply on top of the mode, in every run: a
 `deny` rule refuses (bypass included) with the rule in the tool result, an
-`ask` rule prompts (except in bypass), an `allow` rule runs without a
+`ask` rule prompts (bypass included; where nobody can answer the call is refused
+and the result names the rule), an `allow` rule runs without a
 prompt (plan mode still refuses changes; in `dontAsk` it is the only way
 through). `Read(path)` and `Edit(path)` rules in `deny` and `ask` also apply to a `bash` command that names the file, as far as it can be [recognised](configuration.md#what-path-rules-see-in-a-command).
 `disableBypassPermissionsMode` / `disableAutoMode` (`"disable"`) run those
@@ -769,10 +772,10 @@ true` a `UserPromptSubmit` hook refused the message (`reason`): it was
 dropped and the model did not see it.
 
 `hook.started` and `hook.finished` (`event`, `source`, `command`,
-`tool_call_id` for a tool's hook) surround one command hook. `hook.finished`
+`tool_call_id` for a tool's hook) surround one hook (of an async one only the second is sent, when it starts). `hook.finished`
 adds `duration_ms`, `exit_code`, `message` (the hook's `systemMessage`, or why a
-session event's hook failed) and
-`outcome`: `ok`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
+session event's or an http hook failed, with `failed: true` for the latter) and
+`outcome`: `ok`, `async`, `block`, `allow`, `ask`, `error`, `timeout`, `bad_output`,
 `invalid`, `cancelled`, or `cap_reached` when a `Stop` hook kept the run going
 too often. The rest of a hook's output is not in the events.
 `hooks.withheld` (`file`, `count`, `reason`: a source `status`) says hooks did
@@ -1057,9 +1060,9 @@ the files. A picture that is missing or over the limits becomes
 
 Task metadata `fallback_model` (comma separated) lists models the runtime
 goes on with, in order, when the turn's model is not available: its server
-failed, was overloaded or limited the rate until the retries ran out, or it
-does not exist. It goes before the setting `fallbackModel`. Each switch emits
-`model.fallback` (`from`, `to`, `error`, `rate_limited`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
+failed or was overloaded until the retries ran out, or it does not exist. A
+rate limit (429) changes no model. It goes before the setting `fallbackModel`. Each switch emits
+`model.fallback` (`from`, `to`, `error`, `turn`; or `restricted: true` when the settings do not allow `from`); the task stays on the model
 that answers, and the next one begins with its own model again. The first reply of the other
 model carries the sentence for it as `notice` in the transcript. A
 lost connection, a refused key, an invalid request and a prompt that is too

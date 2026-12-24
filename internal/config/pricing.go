@@ -5,6 +5,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -43,9 +44,9 @@ type PeakWindowSettings struct {
 // pricing converts the entry, or says what is wrong with it: each error
 // starts with the key inside the entry (".peak.tz: ...").
 func (p PriceSettings) pricing() (model.Pricing, []error) {
-	var errs []error
+	var found []error
 	bad := func(key, format string, args ...any) {
-		errs = append(errs, fmt.Errorf("%s: %s", key, fmt.Sprintf(format, args...)))
+		found = append(found, errs.Errorf("%s: %s", key, fmt.Sprintf(format, args...)))
 	}
 	rate := func(key string, v float64) float64 {
 		if v < 0 {
@@ -61,7 +62,7 @@ func (p PriceSettings) pricing() (model.Pricing, []error) {
 		Known:             true,
 	}
 	if p.Peak == nil {
-		return out, errs
+		return out, found
 	}
 	peakRate := func(key string, v *float64, normal float64) float64 {
 		if v == nil {
@@ -109,7 +110,7 @@ func (p PriceSettings) pricing() (model.Pricing, []error) {
 		peak.Holidays[h] = true
 	}
 	out.Peak = peak
-	return out, errs
+	return out, found
 }
 
 // checkPrices reports the entries of a modelPricing table that cannot work.
@@ -121,9 +122,9 @@ func checkPrices(key string, table map[string]PriceSettings) []error {
 	sort.Strings(ids)
 	var out []error
 	for _, id := range ids {
-		_, errs := table[id].pricing()
-		for _, e := range errs {
-			out = append(out, fmt.Errorf("%s.%s%w", key, id, e))
+		_, found := table[id].pricing()
+		for _, e := range found {
+			out = append(out, errs.Errorf("%s.%s%w", key, id, e))
 		}
 	}
 	return out

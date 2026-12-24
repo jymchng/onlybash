@@ -3,12 +3,13 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // --settings is a settings layer for one conversation: over the settings
@@ -54,7 +55,7 @@ var flagUses = map[string]flagUse{
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "budgetExceededCommand": flagDaemon,
+	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "allowedHttpHookUrls": flagDaemon, "httpHookAllowedEnvVars": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
 	"deniedModels": flagNote, "requiredMinimumVersion": flagNote, // managed settings only
@@ -133,27 +134,27 @@ func FlagProblem(flag *Settings) error {
 			return
 		}
 		// Hook keys are kept per file, so merged says nothing about them.
-		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly"}, key) {
+		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly", "allowedHttpHookUrls", "httpHookAllowedEnvVars"}, key) {
 			return
 		}
 		shared = append(shared, key)
 	})
 	if len(shared) > 0 {
-		return fmt.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
+		return errs.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
 	}
 	if flag.SandboxNetwork != nil && *flag.SandboxNetwork && !now.SandboxNetworkOn() {
-		return fmt.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
+		return errs.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
 	}
 	if flag.Sandbox != nil {
-		if errs := flag.Sandbox.check(); len(errs) > 0 {
-			return fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		if bad := flag.Sandbox.check(); len(bad) > 0 {
+			return errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 		own, err := SandboxSetting()
 		if err != nil {
 			return err
 		}
 		if own.looserThan(flag.Sandbox) {
-			return fmt.Errorf("--settings can make the sandbox stricter, not looser: your own settings have sandbox.mode %s", own.ModeName())
+			return errs.Errorf("--settings can make the sandbox stricter, not looser: your own settings have sandbox.mode %s", own.ModeName())
 		}
 	}
 	return nil
@@ -173,7 +174,7 @@ func (s *Settings) TaskFlag() (string, error) {
 	}
 	data, err := json.Marshal(out)
 	if err != nil {
-		return "", fmt.Errorf("--settings: %w", err)
+		return "", errs.Errorf("--settings: %w", err)
 	}
 	return string(data), nil
 }
@@ -186,7 +187,7 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 	}
 	var s Settings
 	if err := decodeSettings([]byte(raw), &s); err != nil {
-		return nil, fmt.Errorf("invalid --settings: %w", err)
+		return nil, errs.Errorf("invalid --settings: %w", err)
 	}
 	var not []string
 	s.eachKey(func(key string, v reflect.Value) {
@@ -195,11 +196,11 @@ func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
 		}
 	})
 	if len(not) > 0 {
-		return nil, fmt.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
+		return nil, errs.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
 	}
 	if s.Sandbox != nil {
-		if errs := s.Sandbox.check(); len(errs) > 0 {
-			return nil, fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		if bad := s.Sandbox.check(); len(bad) > 0 {
+			return nil, errs.Errorf("invalid --settings: %w", errors.Join(bad...))
 		}
 	}
 	return &s, nil
@@ -254,7 +255,7 @@ func readFlagArg(arg string) ([]byte, error) {
 	}
 	b, err := os.ReadFile(arg)
 	if err != nil {
-		return nil, fmt.Errorf("settings file not found: %s", arg)
+		return nil, errs.Errorf("settings file not found: %s", arg)
 	}
 	return b, nil
 }

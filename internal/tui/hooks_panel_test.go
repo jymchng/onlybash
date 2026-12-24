@@ -202,3 +202,16 @@ func TestHooksPanelShowsPluginHooks(t *testing.T) {
 		t.Fatalf("page:\n%s", v)
 	}
 }
+
+// Card #404: print mode says that an http hook got no answer, whatever the
+// event, and no other tool hook's message.
+func TestPrintSaysAnHTTPHookFailed(t *testing.T) {
+	var out bytes.Buffer
+	o, w := &Options{Err: &out}, &withheldNote{}
+	for msg, failed := range map[string]any{"http://127.0.0.1:1/ got no usable answer": true, "all good": nil} {
+		w.see(o, &core.Event{Type: "hook.finished", Data: map[string]any{"event": "PreToolUse", "message": msg, "failed": failed}})
+	}
+	if got := out.String(); !strings.Contains(got, "got no usable answer") || strings.Contains(got, "all good") {
+		t.Errorf("%q", got)
+	}
+}

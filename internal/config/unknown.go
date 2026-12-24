@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/jymchng/onlybash/internal/editdist"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // unknownKey is a key of a settings file that this version does not know:
@@ -139,7 +140,7 @@ func unknownKeysError(keys []unknownKey) error {
 
 func (s *Settings) unknownError(path string) error {
 	if err := unknownKeysError(s.unknown); err != nil {
-		return fmt.Errorf("settings %s: %w", path, err)
+		return errs.Errorf("settings %s: %w", path, err)
 	}
 	return nil
 }

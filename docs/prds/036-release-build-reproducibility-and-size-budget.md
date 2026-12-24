@@ -255,12 +255,66 @@ back.
 | `slices.SortFunc` for a type of our own: its own copy of the whole sort, 8 to 22 KB for each type | three sorted lists | `sort.Slice`, one copy for all | 57,344 B |
 | more copies of the TUI's `model`: every `return m, cmd` of `update`, `handleEvent` and `updateFlow` made one, and `layout` and others took one | value receivers of methods that change the model | they change the model of their caller, which is `Update`'s or `View`'s own copy | 86,016 B |
 | copies of the TUI's `Options` (968 B) at every call of 34 functions that only read them (card #343) | value parameters | `o *Options`; `TestOptionsAreNotCopied` | 28,672 B |
-| `fmt.Errorf` and `errors.New` at each of some 950 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `internal/tui`, `internal/config` and `cmd/onlybash` still use `fmt.Errorf` | 106,496 B |
+| `fmt.Errorf` with `errors.New` at each of some 1,150 calls: Go 1.26 inlines both, about 110 B a call (card #396) | Go 1.26 | `errs.Errorf`, the same function not inlined; `TestErrorfIsUsed` names a call of the other | 131,072 B |
+| the writes of `strings.Builder`, with the growing of its buffer, at every use in the TUI (card #396) | inlining | `textBuilder` in `internal/tui`; what collects a streamed answer, and the packages on the way of a request, keep `strings.Builder` | 139,264 B |
+| `errBadRequest`, `errNotFound`, `NewError` (API), `fail` (goal-max), `problem` (plugins) at every error (card #396) | inlining | `//go:noinline` | 28,672 B |
+| `indentedLines`, `newStyles`, `stylesFor`, `goalViewNote` at every use in the TUI (card #396) | inlining | `//go:noinline` | 8,192 B |
 
 The second and third row were measured on the branch with all queued changes; the
-last five (cards #341, #343 and #396) with Go 1.26.12, one after the other.
+others with Go 1.26.12, one after the other.
 
-### What a build is made of
+`//go:noinline` is for errors, usage texts and drawing. A function that runs for
+each token, event or request stays as the compiler wants it. To find the next
+one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
+"inlining call to" by function: calls times cost. With nothing inlined in our own
+packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
+
+### What a build is made of (card #396)
+
+The branch of card #396 on card #393 (e6532e13), 19,382,434 B, linux/amd64,
+Go 1.26.12.
+
+| Part of the file | Bytes |
+| --- | ---: |
+| Code (`.text`) | 9,740,465 |
+| Function tables (`.gopclntab`): names, lines, inlined calls | 6,377,901 |
+| Constants, types, stack maps (`.rodata`) | 2,500,633 |
+| Data | 724,067 |
+
+A byte of code brings about two thirds of a byte of function table with it. By
+the name of the symbol, tables not counted:
+
+| Code and data of | Bytes |
+| --- | ---: |
+| our own packages | 5,107,245 |
+| of which `internal/tui` | 1,271,113 |
+| of which `internal/runtime` | 689,490 |
+| of which `internal/server` | 564,149 |
+| of which `cmd/onlybash` | 435,360 |
+| of which `internal/config` | 301,618 |
+| of which `internal/store` | 220,258 |
+| `go:func.*`, tables for the garbage collector and inlined calls | 1,331,632 |
+| the standard library's `crypto/...` | 1,084,759 |
+| Go's `runtime` | 777,445 |
+| `net/http` | 422,649 |
+| `lib/pq` and `database/sql` | 251,488 |
+| `nats.go`, with `klauspost/compress`, `x/crypto` and `encoding/gob`, which it links | 330,370 |
+| `charmbracelet/...` and `clipperhouse/...` | 255,397 |
+| `slices`: a copy for each type | 136,434 |
+| functions that compare two structs (`type:.eq`) | 123,761 |
+
+The largest functions are `launchChat` (49,937), `tui.(*model).update` (43,630),
+`runtime.(*EngineImpl).Run` (29,302), `tui.(*model).handleEvent` (20,878),
+`server.(*Executor).executeTracked` (18,885) and `tui.flowEventRow` (18,445).
+Embedded files: `releases.md.gz` 67,038, `claude-code-env-vars.txt` 18,294,
+`settings-init.json` 6,700, `providers.json` 5,062.
+
+Linked for one small thing: `text/template` (23,050; `termenv` imports it and its
+start keeps part of it), `archive/tar` (22,087; unpacking an update),
+`net/http/httputil` (20,633; the proxy to a remote host) and `text/tabwriter`
+(7,795; the tables of five commands). None is worth code of our own yet.
+
+### What a build was made of before card #255
 
 v0.8.157 and the branch with all queued changes (b7c9b3c), before card #255;
 linux/amd64, Go 1.27.1. CI's Go 1.26 builds files about 170,000 B smaller.

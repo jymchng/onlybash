@@ -97,7 +97,7 @@ func (m *model) themeCommand(args string) {
 	name := strings.ToLower(strings.TrimSpace(args))
 	command := strings.TrimSpace("/theme " + args)
 	if name == "" {
-		var b strings.Builder
+		var b textBuilder
 		b.WriteString("Themes (choose one with /theme <name>):")
 		for _, t := range themes {
 			mark := "  "

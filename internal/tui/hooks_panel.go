@@ -194,7 +194,7 @@ func (m *model) handleHooksKey(msg tea.KeyMsg) tea.Cmd {
 
 func (m *model) renderHooksSheet(width int) string {
 	p, st := m.hooksPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	if p.page != nil {
@@ -332,7 +332,7 @@ func (w *withheldNote) see(o *Options, ev *core.Event) {
 		return
 	}
 	if msg, _ := ev.Data["message"].(string); ev.Type == "hook.finished" && msg != "" {
-		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact {
+		if name, _ := ev.Data["event"].(string); name == hooks.SessionStart || name == hooks.PreCompact || ev.Data["failed"] == true {
 			out := o.Err
 			if out == nil {
 				out = os.Stderr
