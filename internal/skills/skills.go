@@ -68,7 +68,8 @@ type Skill struct {
 	Scope Scope  `json:"scope"`
 	// Source is the skills root it came from (e.g. ~/.claude/skills).
 	Source string `json:"source"`
-	// AllowedTools is the frontmatter's allowed-tools, informational.
+	// AllowedTools is the frontmatter's allowed-tools: rules for the skill's
+	// own commands (see Parts), and otherwise only shown to the model.
 	AllowedTools []string `json:"allowed_tools,omitempty"`
 	// ArgumentHint is shown after /<name> in a client's command menu.
 	ArgumentHint string `json:"argument_hint,omitempty"`
@@ -259,17 +260,54 @@ func parse(doc string) (sk Skill, meta map[string]string, body string, err error
 	if r := []rune(sk.Description); len(r) > MaxDescriptionLen {
 		sk.Description = string(r[:MaxDescriptionLen])
 	}
-	for _, f := range strings.FieldsFunc(meta["allowed-tools"], func(r rune) bool { return r == ',' || r == ' ' }) {
-		if f = strings.Trim(f, `"'[]`); f != "" {
-			sk.AllowedTools = append(sk.AllowedTools, f)
+	sk.AllowedTools = toolRules(meta["allowed-tools"])
+	return sk, meta, body, err
+}
+
+// toolRules reads allowed-tools: tool names and rules between commas or
+// blanks. What is in a rule's parentheses is its own: Bash(gh pr *).
+func toolRules(v string) (rules []string) {
+	depth, start := 0, 0
+	add := func(end int) {
+		f := strings.Trim(v[start:end], "[] \n")
+		if len(f) > 1 && (f[0] == '"' || f[0] == '\'') {
+			f = strings.Trim(f, f[:1])
+		}
+		if f != "" {
+			rules = append(rules, f)
+		}
+		start = end + 1
+	}
+	for i := range len(v) {
+		switch v[i] {
+		case '(':
+			depth++
+		case ')':
+			depth = max(0, depth-1)
+		case ',', ' ', '\n':
+			if depth == 0 {
+				add(i)
+			}
 		}
 	}
-	return sk, meta, body, err
+	if start < len(v) {
+		add(len(v))
+	}
+	return rules
 }
 
 // Body returns the skill's instructions: its document without the
 // frontmatter, a plugin's variables filled in.
 func (s Skill) Body() (string, error) {
+	body, err := s.document()
+	if err != nil {
+		return "", err
+	}
+	return strings.NewReplacer(s.source.vars...).Replace(body), nil
+}
+
+// document is Body as it is written.
+func (s Skill) document() (string, error) {
 	var body string
 	if s.source.inline != nil {
 		body = *s.source.inline
@@ -283,9 +321,6 @@ func (s Skill) Body() (string, error) {
 			return "", err
 		}
 		_, _, body, _ = parse(string(data))
-	}
-	if s.source.vars != nil {
-		body = s.source.vars.Replace(body)
 	}
 	if len(body) > MaxBodyBytes {
 		body = body[:MaxBodyBytes] + "\n… (truncated)"
@@ -348,32 +383,6 @@ func (s Skill) ReadFile(rel string) (string, error) {
 	}
 	return string(data), nil
 }
-
-// Expand renders the body for a user invocation (/<name> args): $ARGUMENTS
-// is replaced by args, $0, $1 … by the whitespace-split arguments, and when
-// the body has no placeholder the arguments are appended, as Claude Code
-// does.
-func Expand(body, args string) string {
-	args = strings.TrimSpace(args)
-	if !strings.Contains(body, "$ARGUMENTS") && !argIndexRE.MatchString(body) {
-		if args == "" {
-			return body
-		}
-		return body + "\n\nARGUMENTS: " + args
-	}
-	fields := strings.Fields(args)
-	out := strings.ReplaceAll(body, "$ARGUMENTS", args)
-	return argIndexRE.ReplaceAllStringFunc(out, func(m string) string {
-		var i int
-		_, _ = fmt.Sscanf(m[1:], "%d", &i)
-		if i < len(fields) {
-			return fields[i]
-		}
-		return ""
-	})
-}
-
-var argIndexRE = lazyregexp.New(`\$[0-9]+\b`)
 
 var nameRE = lazyregexp.New(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 

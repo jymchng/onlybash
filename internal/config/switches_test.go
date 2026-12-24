@@ -177,3 +177,35 @@ func TestServerFolderCannotTurnSwitchesOn(t *testing.T) {
 		}
 	}
 }
+
+// disableSkillShellExecution is the other way round: any file turns it on,
+// only the administrator's turns it off again, and a file that cannot be read
+// counts as on.
+func TestSkillCommandsSwitch(t *testing.T) {
+	for _, scope := range []string{SourceUser, SourceProject, SourceLocal, "managed"} {
+		for _, broken := range []bool{false, true} {
+			project, paths := settledFiles(t)
+			t.Chdir(project)
+			on := func() bool { w, _ := ReadSwitches(project, nil); return w.SkillCommands }
+			if !on() {
+				t.Fatal("off without any settings")
+			}
+			for of, p := range paths {
+				if of == "managed" && scope == SourceUser {
+					continue
+				}
+				save(t, p, `{"disableSkillShellExecution":false}`)
+			}
+			if !on() {
+				t.Errorf("off although every file says false")
+			}
+			text := `{"disableSkillShellExecution":true}`
+			if broken {
+				text = text[:20]
+			}
+			if save(t, paths[scope], text); on() {
+				t.Errorf("%s file, broken %v: another file turned them on again", scope, broken)
+			}
+		}
+	}
+}

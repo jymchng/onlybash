@@ -64,6 +64,8 @@ type Options struct {
 	// are the levels in the settings files.
 	EffortPicked bool
 	SavedEffort  *config.EffortSettings
+	// PipedInput says that InitialPrompt has text from standard input.
+	PipedInput bool
 	// SkipCriticalRm and SkipMountedRm turn off questions about removals
 	// (PRD-075); they come from the environment onlybash was started in.
 	SkipCriticalRm, SkipMountedRm bool

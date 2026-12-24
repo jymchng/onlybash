@@ -71,9 +71,6 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if args.TimeoutSeconds > 0 {
 				timeout = time.Duration(args.TimeoutSeconds) * time.Second
 			}
-			if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
-				timeout = limit // the most the model may ask for (Claude Code's variable)
-			}
 			notify, err := checkNotify(cfg, args.bashArgs)
 			if err != nil {
 				return errorResult("%v", err)
@@ -95,44 +92,11 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 			if refused != nil {
 				return *refused
 			}
-			background := (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
-			maxOut := int64(e.toolOutputBudget(cfg) * 4)
-			if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 {
-				maxOut = int64(n)
-			}
-			req := sandbox.ExecRequest{
-				Command:     shellCommand(args.Command),
-				Dir:         ws.Workspace,
-				Timeout:     timeout,
-				MaxOutput:   maxOut,
-				Background:  background,
-				Unsandboxed: args.Unsandboxed, // approved above
-				ReadOnly:    readOnly,
-			}
-			if cfg.Shells != nil {
-				res := e.runWatchedShell(ctx, cfg, req, args.Description, background, notify, timeout, toolOutputDir(ws))
-				if res.Data != nil && notify != nil && !background {
-					res.Data["note"] = "notify_on was ignored: background commands are turned off here (ONLYBASH_DISABLE_BACKGROUND_TASKS)."
-				}
-				noteSandbox(cfg, &res, req.Unsandboxed, req.ReadOnly)
-				return res
-			}
-			res, err := cfg.Executor.Exec(ctx, req)
-			if err != nil {
-				if errors.Is(err, sandbox.ErrDenied) {
-					return errorResult("command denied by sandbox: %v", err)
-				}
-				if ctx.Err() != nil {
-					return errorResult("command interrupted: %v", ctx.Err())
-				}
-				return errorResult("command could not be run: %v", err)
-			}
-			if res == nil {
-				res = &sandbox.ExecResult{}
-			}
-			r := bashResult(res, e.toolOutputBudget(cfg))
-			noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
-			return r
+			req := e.commandRequest(cfg, ws, args.Command, timeout)
+			req.Background = (args.Background || args.RunInBackground) && !envvar.Truthy("ONLYBASH_DISABLE_BACKGROUND_TASKS")
+			req.Unsandboxed = args.Unsandboxed // approved above
+			req.ReadOnly = readOnly
+			return e.runCommand(ctx, cfg, ws, req, args.Description, notify)
 		},
 	}
 	if cfg.Shells != nil {
@@ -142,6 +106,45 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 		addUnsandboxedSchema(t.schema.Parameters["properties"].(map[string]any), cfg.Sandbox)
 	}
 	return t
+}
+
+// commandRequest is how a command of this run is run.
+func (e *EngineImpl) commandRequest(cfg *Config, ws *Workspace, command string, timeout time.Duration) sandbox.ExecRequest {
+	if limit, ok := envvar.Millis("BASH_MAX_TIMEOUT_MS"); ok && limit > 0 && timeout > limit {
+		timeout = limit // the most the model may ask for (Claude Code's variable)
+	}
+	maxOut := int64(e.toolOutputBudget(cfg) * 4)
+	if n, ok := envvar.Int("BASH_MAX_OUTPUT_LENGTH"); ok && n > 0 {
+		maxOut = int64(n)
+	}
+	return sandbox.ExecRequest{Command: shellCommand(command), Dir: ws.Workspace, Timeout: timeout, MaxOutput: maxOut}
+}
+
+// runCommand runs a request that was permitted.
+func (e *EngineImpl) runCommand(ctx context.Context, cfg *Config, ws *Workspace, req sandbox.ExecRequest, desc string, notify *regexp.Regexp) (r toolResult) {
+	if cfg.Shells != nil {
+		r = e.runWatchedShell(ctx, cfg, req, desc, req.Background, notify, req.Timeout, toolOutputDir(ws))
+		if r.Data != nil && notify != nil && !req.Background {
+			r.Data["note"] = "notify_on was ignored: background commands are turned off here (ONLYBASH_DISABLE_BACKGROUND_TASKS)."
+		}
+	} else {
+		res, err := cfg.Executor.Exec(ctx, req)
+		if err != nil {
+			if errors.Is(err, sandbox.ErrDenied) {
+				return errorResult("command denied by sandbox: %v", err)
+			}
+			if ctx.Err() != nil {
+				return errorResult("command interrupted: %v", ctx.Err())
+			}
+			return errorResult("command could not be run: %v", err)
+		}
+		if res == nil {
+			res = &sandbox.ExecResult{}
+		}
+		r = bashResult(res, e.toolOutputBudget(cfg))
+	}
+	noteSandbox(cfg, &r, req.Unsandboxed, req.ReadOnly)
+	return r
 }
 
 func bashResult(res *sandbox.ExecResult, maxOut int) toolResult {
@@ -251,7 +254,7 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	var sentTail string
 	sendTail := func() {
 		total := sh.log.Total()
-		if total == sent {
+		if total == sent || toolCallIDFrom(ctx) == "" { // a skill's own command
 			return
 		}
 		data, _, _ := sh.log.ReadFrom(max(0, total-liveTailBytes), 0)

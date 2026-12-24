@@ -85,6 +85,7 @@ settings:
   dataDir
   dbUrl
   disableAllHooks
+  disableSkillShellExecution
   disabledMcpjsonServers[]
   disabledMcpjsonServers[].
   editorMode

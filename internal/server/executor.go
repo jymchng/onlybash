@@ -523,6 +523,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Execution:         task.Execution,
 		Events:            e.eventSink(ctx, task, session, hold),
 		Skills:            runSkills,
+		NoSkillCommands:   !on.SkillCommands,
 		Ask:               e.askUser(task, session, depth),
 		PermissionAsk:     e.permissionAsk(task, session, depth),
 		Messenger:         &messenger{exec: e, task: task, session: session},
@@ -543,6 +544,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		NamedFiles:        s.ext.namedFiles(task),
 	}
 	cfg.InheritPermissionMode = true // adoptTurnMode did it
+	if s.ext != nil {
+		cfg.ProjectTrusted = config.TrustedRepository(s.ext.projectDir(task.Metadata[ProjectDirKey]))
+	}
 	images, lost := s.ext.pastedImages(task, ws)
 	cfg.Images = images
 	for range lost {

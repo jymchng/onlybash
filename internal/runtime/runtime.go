@@ -101,6 +101,10 @@ type Config struct {
 	Prompt      string // the task input; "/<skill> args" invokes a skill
 	// Skills are the agent skills this run may load (see internal/skills).
 	Skills []skills.Skill
+	// ProjectTrusted says that the person trusts the folder the project's
+	// skills came with; without it no command in them runs. NoSkillCommands
+	// (settings "disableSkillShellExecution") runs none in any skill.
+	ProjectTrusted, NoSkillCommands bool
 	// MemoryFiles supply durable user and project instructions.
 	MemoryFiles []memory.File
 	// MemoryImports says what those may import with @path.

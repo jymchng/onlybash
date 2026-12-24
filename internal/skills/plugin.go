@@ -11,8 +11,8 @@ import (
 
 // pluginSource is how a plugin skill's body is produced.
 type pluginSource struct {
-	inline *string           // the body, for a command written in the manifest
-	vars   *strings.Replacer // ${CLAUDE_PLUGIN_ROOT} and friends
+	inline *string  // the body, for a command written in the manifest
+	vars   []string // ${CLAUDE_PLUGIN_ROOT} and friends: pairs of a name and its value
 }
 
 // PluginSkill describes one skill or command of a plugin.
@@ -35,7 +35,10 @@ func FromPlugin(p PluginSkill) Skill {
 	s, _, body, _ := parse(p.Doc) // no frontmatter: the whole file is the prompt
 	s.Name = p.Plugin + ":" + p.Name
 	s.Scope, s.Source, s.Plugin = ScopePlugin, p.Plugin, p.Plugin
-	s.source = pluginSource{vars: strings.NewReplacer(p.Vars...)}
+	s.source = pluginSource{vars: p.Vars}
+	for i, rule := range s.AllowedTools {
+		s.AllowedTools[i] = strings.NewReplacer(p.Vars...).Replace(rule)
+	}
 	if p.File != "" {
 		s.Dir = filepath.Dir(p.File)
 	}

@@ -1,0 +1,44 @@
+[38;5;205m██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║[39m
+[38;5;205m██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║[39m
+[38;5;205m╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║[39m
+[38;5;205m ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝[39m
+
+                [38;5;241m── THE BASH-POWERED WORKSPACE ──[39m
+
+[1mOnlyBash v0.1.0-dev[0m[38;5;241m · standin-1[39m
+[38;5;241m/data/workspace/wt/tmp-284/run2/proj[39m
+
+[38;5;205m[48;5;236m❯ [39m/probe it; touch RAN [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mThe model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+[38;5;241m✻ Brewed for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mload the skill [49m
+
+[38;5;205m● [39mSkill[38;5;241m(probe)[39m
+  [38;5;241m⎿ [39m [38;5;241mSuccessfully loaded skill[39m
+[38;5;241mThought for 0s, used 1 tool[39m
+
+[38;5;205m● [39mThe model read: Branch: INJECT-42
+  Topic: it; touch RAN
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/theirs now [49m
+
+[38;5;241mThought for 0s[39m
+
+[38;5;205m● [39mThe model read: Theirs: OUTPUT-2
+
+  ARGUMENTS: now
+
+[38;5;241m✻ Noodled for 0s · 120 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

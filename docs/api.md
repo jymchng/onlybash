@@ -297,7 +297,8 @@ and Markdown memory, and delegated children inherit its project context.
 A child in its own worktree uses memory scoped to that checkout. Shared
 servers omit local Markdown memory. A task input of the form `/<skill> [args]`
 runs a user-invocable skill: the model receives the skill's instructions in
-place of the line.
+place of the line. When a command in the skill may not run, or fails, the task
+fails before a model is asked.
 
 ```json
 POST /v1/agents/research-agent/tasks
@@ -680,7 +681,7 @@ on every `/v1` route. Clients find it through `~/.onlybash/daemon.lock`.
 `task.accepted`, `task.started`, `turn.start`, `model.delta`, `tool.start`,
 `tool.end`, `memory.updated`, `todo.updated`, `artifact.created`,
 `approval.required`, `permission.saved`, `task.checkpoint`, `task.completed`, `task.failed`,
-`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
+`task.cancelled`, `model.fallback`, `model.restart`, `model.retry`, `model.reasoning_off`, `model.effort_off`, `budget.unpriced`, `storage.failed`, `review.scope`, `skill.command`, `instructions.imports`, `context.usage`, `tool.output`, `tool.repeated`,
 `subagent.started`, `subagent.progress`, `subagent.finished`, `user.message`,
 `session.spawned`, `session.notice_delivered`, `sandbox.unenforced`, `sandbox.escalation`,
 `snapshot.waiting`, `snapshot.failed`,
@@ -786,6 +787,10 @@ diff), `untracked` (new files outside it), `diff_bytes`, `limit_bytes`, and
 `left_out` with up to five `left_out_names` for the files that did not fit. A
 review without changes sends no such event: the task completes with a sentence
 as its output and no model call.
+
+`skill.command` (`skill`, `command`, `exit_code`, `duration_ms`) says that a command
+in a skill ran while the skill was loaded
+([Commands in a skill](skills-and-mcp.md#commands-in-a-skill)).
 
 `budget.unpriced` (`model`, `max_cost`) says the run has a dollar budget but
 `model` has no known price, so its spend is not counted and the budget cannot
@@ -923,6 +928,10 @@ permission rules, and no web tools unless metadata `tools` names one.
 
 Task metadata `disable_skills: "true"` removes the `skill` tool
 (`--disable-slash-commands`).
+
+Task metadata `piped_input: "true"` says that the input has text from standard
+input in it: a skill's commands that take arguments are then left to the model,
+unless the arguments are one plain word.
 
 Task metadata `effort` (`low`…`max`) sets the reasoning effort of every
 model call in the task. The server does not read `effortLevel` or
