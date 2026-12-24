@@ -79,7 +79,7 @@ func (m *model) renderSwitchAsk(width int) string {
 	if width <= 0 {
 		width = 80
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	for i, part := range []string{a.title, a.text, "enter to change · esc to keep " + a.keep} {
 		if i > 0 {

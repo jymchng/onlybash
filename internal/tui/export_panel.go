@@ -124,7 +124,7 @@ func (m *model) exportTo(command, path string, all, replace bool) tea.Cmd {
 // errTooLong stops an export the clipboard is not meant for.
 var errTooLong = fmt.Errorf("it is longer than %s, too long for the clipboard; export it to a file", export.Size(clipboardMax))
 
-type limitedText struct{ strings.Builder }
+type limitedText struct{ textBuilder }
 
 func (b *limitedText) Write(p []byte) (int, error) {
 	if b.Len()+len(p) > clipboardMax {

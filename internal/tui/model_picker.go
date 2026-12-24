@@ -357,7 +357,7 @@ func (m *model) renderModelPicker(width, height int) string {
 		width = 80
 	}
 	p := m.picker
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", width)) + "\n")
 	curProvider, curModel := firstNonEmptyStr(m.provider, "?"), m.opts.Model
 	if p != nil {

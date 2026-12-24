@@ -125,7 +125,7 @@ func (m *model) keybindingsCommand() {
 		return
 	}
 	m.keymap = km
-	var b strings.Builder
+	var b textBuilder
 	if created {
 		b.WriteString("Created " + path + ".")
 	} else {

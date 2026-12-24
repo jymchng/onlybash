@@ -260,7 +260,7 @@ func pathRows(text string, width int) []string {
 
 func (m *model) renderMemorySheet(width int) string {
 	p, st := m.memoryPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n  " + st.bold.Render("Memory") + "\n\n")
 	state := "off"
 	if p.notes != nil {

@@ -143,7 +143,7 @@ func userMessageText(line string) (string, error) {
 	if err := json.Unmarshal(msg.Message.Content, &parts); err != nil {
 		return "", fmt.Errorf("stream-json input: content must be a string or a list of parts")
 	}
-	var b strings.Builder
+	var b textBuilder
 	for _, p := range parts {
 		if p.Type == "text" {
 			if b.Len() > 0 {

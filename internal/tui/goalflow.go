@@ -1061,7 +1061,7 @@ func (m *model) renderGoalsBlock(l *client.GoalList) string {
 	if len(vis) == 0 {
 		return "No goals yet · they are decided after clarify"
 	}
-	var b strings.Builder
+	var b textBuilder
 	fmt.Fprintf(&b, "%d goals · revision %d", len(vis), l.Revision)
 	for i, g := range vis {
 		fmt.Fprintf(&b, "\n%s %d. %s", goalGlyph(st, g.Status), i+1, g.Text)
@@ -1133,7 +1133,7 @@ func flowEventRow(st *styles, ev *core.Event, width int, run *core.WorkflowRun) 
 		return ""
 	case "goal.list_initialized":
 		goals, _ := d["goals"].([]any)
-		var b strings.Builder
+		var b textBuilder
 		n := intOf(d["goal_count"])
 		if n == 1 {
 			b.WriteString("1 goal")

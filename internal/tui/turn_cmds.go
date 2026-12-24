@@ -193,7 +193,7 @@ func (m *model) contextCommand() {
 	}
 	free := max(0, limit-m.ctxUsed)
 	side = append(side, "⛶"+fmt.Sprintf(" Free space: %s (%s)", humanTokens(int64(free)), pct(free)))
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("Context usage")
 	for r := 0; r < max(rows, len(side)); r++ {
 		b.WriteString("\n")

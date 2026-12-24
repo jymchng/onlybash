@@ -2731,7 +2731,7 @@ func (m *model) layout() (string, []footerSpan) {
 		}
 		return layoutText(m.renderAgentHub(width, m.height-1), width), nil
 	}
-	var bottom strings.Builder
+	var bottom textBuilder
 	if m.histSearch != nil {
 		bottom.WriteString(m.historySearchLine(width))
 	}
@@ -3049,7 +3049,7 @@ func (m *model) bodyView(avail int, _ string) string {
 // tip line above the composer.
 func (m *model) liveView() string {
 	st := m.styles
-	var b strings.Builder
+	var b textBuilder
 	glyph := m.spinnerGlyph()
 	// The reference draws the spinner at column 0 with the tip hung under a
 	// ⎿ connector: "✽ Pondering…" / "  ⎿  Tip: …".
@@ -3418,7 +3418,7 @@ func (m *model) renderError(id int, text string) string {
 	if !expanded && len(lines) > errorFoldLines {
 		shown = append(append([]string{}, lines[:errorFoldLines]...), "…")
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(style.Render(mark))
 	for i, l := range shown {
 		if i > 0 {

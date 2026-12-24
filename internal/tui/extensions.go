@@ -284,7 +284,7 @@ func mcpNotice(st []mcp.Status) string {
 
 // renderMCPList renders /mcp.
 func renderMCPList(st *styles, list *client.MCPList, width int) string {
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("  " + st.bold.Render("MCP Servers") + "\n")
 	if list.Error != "" {
 		b.WriteString("  " + st.red.Render(list.Error) + "\n")

@@ -529,7 +529,7 @@ func scopeOption(scope string) (name, where string) {
 // renderPermissionsSheet draws the dialog.
 func (m *model) renderPermissionsSheet(width int) string {
 	s, st := m.permPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	pointer := func(on bool, text string) string {

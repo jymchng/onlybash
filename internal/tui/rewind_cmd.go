@@ -203,7 +203,7 @@ func rewindListText(list []string) string {
 	if len(list) == 0 {
 		return "No prompts to rewind to. Send one first."
 	}
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString("Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the files changed since, /rewind <n> both does both:")
 	for i, p := range list {
 		fmt.Fprintf(&b, "\n%2d. %s", i+1, p)
