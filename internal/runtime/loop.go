@@ -1652,6 +1652,7 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	if refused != nil {
 		out = *refused
+		out.refused = true
 	} else {
 		out = safeDispatch(ctx, cfg, st, call)
 	}

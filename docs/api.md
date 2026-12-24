@@ -1086,7 +1086,7 @@ json|stream-json` builds Claude Code's result object from it.
 
 `task.completed`, `task.failed` and `task.cancelled` also say `cache_read_tokens`,
 `cache_write_tokens`, `api_ms` (how long the model's replies took, with the
-waits before a retry) and `stop_reason` (why its last reply ended, `""` without
+waits before a retry; a request that got no reply is not in it) and `stop_reason` (why its last reply ended, `""` without
 one). `task.failed` has `reason`, one of Claude Code's `terminal_reason` words:
 `max_turns`, `budget_exhausted`, `prompt_too_long`, `hook_stopped`,
 `api_error`, `turn_setup_failed`; it is absent when the run could not begin.

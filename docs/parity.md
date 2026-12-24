@@ -416,11 +416,11 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Part | Status | Difference, and proof |
 | --- | --- | --- |
 | `text` | same | |
-| `system/init` | partly | `session_id`, `cwd`, `model`, `permissionMode`; not `tools`, `mcp_servers`, `mcp_server_errors`, `slash_commands`, `agents`, `plugins` (run); card 402 |
+| `system/init` | partly | `tools`, `mcp_servers`, `plugins` and the others for a script (run); `slash_commands` without the built-in commands; no `skills`, `output_style`, `apiKeySource` and version; [What a script reads](reference.md#what-a-script-reads-from--p) |
 | `assistant` and `user` lines | partly | a subagent's text is not in it; P18 |
-| `result` | partly | `subtype`, `is_error`, `result`, `session_id`, `num_turns`, `duration_ms`, `stop_reason`, `structured_output`; not `permission_denials`, `modelUsage`, `uuid`, cache tokens (run); card 402 |
-| `total_cost_usd` | partly | 0 when the price is not known (run); card 402 |
-| `system/api_retry`, `system/permission_denied` | missing | card 402 |
+| `result` | partly | with `permission_denials`, `modelUsage`, cache tokens and the reason it ended (run); no `contextWindow` in `modelUsage`, no `ttft_ms`; the message of an error is in `result`, not in `errors` |
+| `total_cost_usd` | on purpose | `null` when the price is not known, as a number would be wrong (run) |
+| `system/api_retry`, `system/permission_denied` | partly | (run); what a subagent was refused is not reported |
 | a model that was left because of its rate limit | on purpose | a line on stderr says so (**#48**) |
 | `stream-json` input | same | `internal/tui/stream_input.go` |
 | background work at the end | partly | shells that still run are named in `background_shells`; no `earlier_results` |
@@ -434,7 +434,6 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 393 | restrictions that are accepted and do nothing |
 | 400 | `--resume ID` from any folder, a project's `.mcp.json` as in Claude Code |
 | 401 | the system prompt and subagents from a file or a flag |
-| 402 | the init and result lines a script expects |
 | 403 | the frontmatter of skills |
 | 404 | HTTP and asynchronous hooks, more events |
 | 405 | `/fork`, `/subtask` and `context: fork` |
