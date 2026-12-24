@@ -908,7 +908,14 @@ deny rule that names a whole tool (`WebSearch`, `Write`) removes the tool from
 the run's tool list instead of refusing each call.
 Subagents and turns started by a message inherit `disallowed_tools` and the
 other restricting keys (`tools`, `bare`, `disable_skills`, `setting_sources`,
-`mcp_config`, `strict_mcp_config`, `require_hooks`), not `allowed_tools`.
+`mcp_config`, `strict_mcp_config`, `require_hooks`, `settings`), not
+`allowed_tools`.
+
+Task metadata `settings` is `--settings`: a JSON object with keys of
+`settings.json` that count for this run, over the settings files and under the
+managed ones. Keys that all conversations share, and unknown ones, fail the task;
+a shared server takes only `permissions`. A server that reads it has the
+capability `settings`.
 
 Task metadata `json_schema` (a JSON Schema object) gives the run a
 `structured_output` tool with that schema as its parameters. A call that
@@ -1341,7 +1348,7 @@ settings cannot add one.
 
 * `GET /v1/runtime/info` reports `api_version` (1), `machine_id` and
   `capabilities` (`sessions`, `spawn`, `events.stream`, `messages`,
-  `notices`, `bundles`, `messages.back`). A host is usable when `api_version` is 1 and it
+  `notices`, `bundles`, `messages.back`, `settings`). A host is usable when `api_version` is 1 and it
   has `sessions` and `events.stream`.
 * `GET /v1/remote/hosts` → `{hosts: [{name, url, ssh?, description,
   status: ready|unreachable|unauthorized|incompatible|misconfigured,

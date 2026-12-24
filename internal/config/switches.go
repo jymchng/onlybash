@@ -26,8 +26,8 @@ type Switches struct {
 //
 // A file that cannot be read may turn any of them off, so with an error all
 // are off (card #154).
-func ReadSwitches(projectDir string, sources []string) (Switches, error) {
-	st, err := switchSettings()
+func ReadSwitches(projectDir string, sources []string, flag ...*Settings) (Switches, error) {
+	st, err := switchSettings(flag...)
 	if err != nil {
 		return Switches{}, err
 	}
@@ -46,9 +46,26 @@ func ReadSwitches(projectDir string, sources []string) (Switches, error) {
 		if err != nil {
 			return Switches{}, err
 		}
+		own.withoutSwitches(flagLayer(flag))
 		out.narrow(own)
 	}
 	return out, nil
+}
+
+// withoutSwitches drops from a project's file the switches the run's own
+// --settings, which goes before it, decides.
+func (s *Settings) withoutSwitches(flag *Settings) {
+	if flag == nil {
+		return
+	}
+	for own, v := range map[**bool]*bool{
+		&s.WebTools: flag.WebTools, &s.SpawnSessions: flag.SpawnSessions, &s.ProjectWorkspace: flag.ProjectWorkspace,
+		&s.SubagentWorktrees: flag.SubagentWorktrees, &s.DisableSkillShellExecution: flag.DisableSkillShellExecution,
+	} {
+		if v != nil {
+			*own = nil
+		}
+	}
 }
 
 // narrow turns off what st turns off.
@@ -96,9 +113,9 @@ func (s *Settings) narrowSwitches(lower *Settings) []string {
 // does not wait again for a file that is known to be broken.
 var switchProblem atomic.Pointer[string]
 
-func switchSettings() (*Settings, error) {
+func switchSettings(flag ...*Settings) (*Settings, error) {
 	read := func(tries int) (*Settings, error) {
-		return loadSettings(func(path string) (*Settings, error) { return settledLayer(path, tries) })
+		return loadSettings(func(path string) (*Settings, error) { return settledLayer(path, tries) }, flag...)
 	}
 	st, err := read(1)
 	if err != nil {

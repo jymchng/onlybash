@@ -149,6 +149,9 @@ func (m *model) permRules(list string) []config.PermissionRule {
 	var out []config.PermissionRule
 	seen := map[string]bool{}
 	for _, r := range config.PermissionRules(dir, sources) {
+		if r.Scope == config.ScopeFlag {
+			r.Scope = scopeCLI
+		}
 		if r.List == list {
 			out, seen[r.Rule] = append(out, r), true
 		}

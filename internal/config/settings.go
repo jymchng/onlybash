@@ -534,18 +534,19 @@ func cloneJSON(m map[string]any) map[string]any {
 }
 
 // LoadSettings merges the built-in layer and every settings file. Missing
-// files are skipped; a malformed one is an error naming it.
-func LoadSettings() (*Settings, error) { return loadSettings(readLayer) }
+// files are skipped; a malformed one is an error naming it. flag is the
+// --settings layer of a task, else this process's own.
+func LoadSettings(flag ...*Settings) (*Settings, error) { return loadSettings(readLayer, flag...) }
 
-func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) {
+func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) (*Settings, error) {
 	merged := BuiltinSettings()
-	confined := sandboxRequested()
+	confined := sandboxRequested(flag...)
 	// own is the person's choice of model, chosen what is in effect and which
 	// committed file, if any, it came from.
 	type choice struct{ provider, model, providerFile, providerWhy, modelFile, modelWhy string }
 	var own, chosen choice
-	for _, p := range SettingsPaths() {
-		s, err := read(p)
+	for _, p := range withFlag(SettingsPaths(), flag) {
+		s, err := readLayerOr(p, flag, read)
 		if err != nil {
 			return nil, err
 		}
@@ -565,7 +566,7 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				own.model, chosen.model, chosen.modelFile = s.Model, s.Model, ""
 			}
 		}
-		if p != SettingsPath() && p != ManagedSettingsPath() {
+		if p != SettingsPath() && p != ManagedSettingsPath() && p != FlagPath {
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
@@ -584,7 +585,11 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 				}
 			}
 		}
+		own := merged.Sandbox
 		merged.merge(s)
+		if p == FlagPath && s.Sandbox != nil {
+			merged.Sandbox = own.tightened(s.Sandbox)
+		}
 		merged.addEffort(p, s)
 		merged.Dropped = append(merged.Dropped, s.Dropped...)
 	}
@@ -1122,8 +1127,8 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 // NotifySpawnerMode is settings "notifySpawner": "queue", "turn", else "wake"
 // (as Claude Code: an idle session hears of it in a turn). Settings that
 // cannot be read start nothing.
-func NotifySpawnerMode() string {
-	st, err := LoadSettings()
+func NotifySpawnerMode(flag ...*Settings) string {
+	st, err := LoadSettings(flag...)
 	if err != nil {
 		return "queue"
 	}
@@ -1140,7 +1145,7 @@ func NotifySpawnerMode() string {
 // snapshots (settings "fileSnapshots", default on). The project's own
 // settings files count, as for auto memory: a repository may opt out. A
 // settings file that cannot be read turns them off, since it may say so.
-func FileSnapshotsEnabled(projectDir string) bool {
+func FileSnapshotsEnabled(projectDir string, flag ...*Settings) bool {
 	if envvar.Truthy("ONLYBASH_DISABLE_FILE_CHECKPOINTING") {
 		return false
 	}
@@ -1150,8 +1155,8 @@ func FileSnapshotsEnabled(projectDir string) bool {
 		paths = append(paths, shared, local)
 	}
 	on := true
-	for _, p := range append(paths, ManagedSettingsPath()) {
-		s, err := readLayer(p)
+	for _, p := range withFlag(append(paths, ManagedSettingsPath()), flag) {
+		s, err := readLayerOr(p, flag, readLayer)
 		if err != nil {
 			return false
 		}
@@ -1191,13 +1196,9 @@ func CheckSettings(data []byte) error {
 // ParseSettingsArg reads Claude Code's --settings value: a JSON string or
 // the path of a settings file.
 func ParseSettingsArg(arg string) (*Settings, error) {
-	data := []byte(strings.TrimSpace(arg))
-	if len(data) == 0 || data[0] != '{' {
-		b, err := os.ReadFile(arg)
-		if err != nil {
-			return nil, fmt.Errorf("settings file not found: %s", arg)
-		}
-		data = b
+	data, err := readFlagArg(arg)
+	if err != nil {
+		return nil, err
 	}
 	var s Settings
 	if err := decodeSettings(data, &s); err != nil {
@@ -1223,7 +1224,7 @@ const (
 // rules, defaultMode and additionalDirectories do not. settings.local.json
 // is the user's own and applies in full, unless git tracks it or nobody
 // trusted its folder (see readLayer).
-func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings) *PermissionSettings {
+func taskPermissions(projectDir string, sources []string, read func(path string) *PermissionSettings, flag *Settings) *PermissionSettings {
 	use := func(s string) bool {
 		if len(sources) == 0 {
 			return true
@@ -1278,6 +1279,9 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 			}
 			full(p)
 		}
+	}
+	if flag != nil { // no source leaves out what the person typed
+		personal(flag.Permissions)
 	}
 	personal(read(ManagedSettingsPath()))
 	return out

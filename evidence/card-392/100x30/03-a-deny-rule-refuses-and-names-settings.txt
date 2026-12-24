@@ -1,0 +1,30 @@
+⚠ Deny rule Bash(command:rm *) in --settings names a parameter that rules do not match, so it
+  refuses nothing. Use a rule like Bash(rm *).
+
+❯ run: touch made
+
+● Bash(touch made)
+  ⎿  Interrupted · What should OnlyBash do instead?
+Thought for 1s, ran 1 shell command · 1 failed
+
+● Stopped: you declined a permission prompt. What should OnlyBash do instead?
+
+✻ Brewed for 1s · 120 tokens
+
+❯ run: curl example.com
+
+● Bash(curl example.com)
+  ⎿  Error: Permission to use bash has been denied by the rule "Bash(curl *)" in --settings. Do not
+     try to get the same effect anoth…
+Thought for 0s, ran 1 shell command · 1 failed
+
+● The command said: {"error":"Permission to use bash has been denied by the rule \"Bash(curl *)\" in
+  --settings. Do not try to get the same effect another way; tell the user what you
+  needed.","ok":false}
+
+✻ Pondered for 0s · 240 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

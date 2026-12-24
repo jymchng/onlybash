@@ -29,7 +29,7 @@ func toolConcurrency() int {
 // concurrentSafe reports whether a call may run beside its neighbours: it
 // only reads, and its permission check decides without asking anyone.
 func (e *EngineImpl) concurrentSafe(cfg *Config, ws *Workspace, call model.ToolCall) bool {
-	if hookConcerns(cfg, call) {
+	if hookConcerns(cfg, call) || asksAboutCall(cfg, call) {
 		return false // its hooks see the calls before it finished
 	}
 	var args map[string]any

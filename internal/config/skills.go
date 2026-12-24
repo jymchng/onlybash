@@ -16,7 +16,7 @@ import (
 // <project>/.claude/settings.json and settings.local.json (so its /skills
 // choices carry over), then OnlyBash's user, project and project-local
 // settings, then the managed file.
-func SkillOverrides(projectDir string) (map[string]string, error) {
+func SkillOverrides(projectDir string, flag ...*Settings) (map[string]string, error) {
 	out := map[string]string{}
 	add := func(m map[string]string) {
 		for k, v := range m {
@@ -34,8 +34,8 @@ func SkillOverrides(projectDir string) (map[string]string, error) {
 		paths = append(paths, shared, local)
 	}
 	paths = append(paths, ManagedSettingsPath())
-	for _, p := range paths {
-		s, err := readKnownLayer(p)
+	for _, p := range withFlag(paths, flag) {
+		s, err := readLayerOr(p, flag, readKnownLayer)
 		if err != nil {
 			return nil, err
 		}

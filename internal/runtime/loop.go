@@ -1580,6 +1580,9 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	watch := e.stopwatch(cfg)
 	var out toolResult
 	ctx, comments := withComments(ctx)
+	if refused == nil {
+		ctx, refused = e.permitCall(ctx, cfg, call)
+	}
 	if refused != nil {
 		out = *refused
 	} else {
@@ -1663,7 +1666,7 @@ func parallelTool(name string) bool {
 func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runState, calls []model.ToolCall) map[string]*pendingCall {
 	n := 0
 	for _, c := range calls {
-		if parallelTool(c.Name) && !hookConcerns(cfg, c) {
+		if parallelTool(c.Name) && !hookConcerns(cfg, c) && !asksAboutCall(cfg, c) {
 			n++
 		}
 	}
@@ -1672,7 +1675,7 @@ func (e *EngineImpl) startParallel(ctx context.Context, cfg *Config, st *runStat
 	}
 	out := make(map[string]*pendingCall, n)
 	for _, c := range calls {
-		if !parallelTool(c.Name) || hookConcerns(cfg, c) {
+		if !parallelTool(c.Name) || hookConcerns(cfg, c) || asksAboutCall(cfg, c) {
 			continue
 		}
 		p := &pendingCall{done: make(chan struct{})}

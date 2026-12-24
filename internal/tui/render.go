@@ -59,6 +59,7 @@ type Options struct {
 	Bare                          bool     // --bare: minimal mode
 	RequireHooks                  bool     // --require-hooks: fail unless every configured hook can run
 	PermissionPromptTool          string   // --permission-prompt-tool: MCP tool answering permission prompts
+	Settings                      string   // --settings, as config.TaskFlag writes it
 	SettingSources                string   // --setting-sources: user,project,local
 	// EffortPicked: Effort is /effort's choice, not the flag's. SavedEffort
 	// are the levels in the settings files.
