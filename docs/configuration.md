@@ -1147,8 +1147,7 @@ again after a no, `onlybash trust --revoke` forgets the answer. Your own files
 except that a file of the project they import has the project's limits.
 
 Some files are never imported, whatever the answer: those that a `Read(…)` deny rule
-covers, by the path or by the file a link leads to; those an ask rule covers, unless in
-bypass mode; those the command sandbox hides; and in OnlyBash's own folder everything
+covers, by the path or by the file a link leads to; those an ask rule covers; those the command sandbox hides; and in OnlyBash's own folder everything
 but `.md` and `.txt`.
 
 ### Scoped instructions
@@ -1479,8 +1478,9 @@ The `permissions` block is Claude Code's:
 ```
 
 * **Rules.** Deny wins over ask, ask over allow. A deny rule refuses in
-  every mode, bypass included; an ask rule prompts in every mode but
-  bypass; an allow rule runs without a prompt (plan mode still makes no
+  every mode, bypass included; an ask rule prompts in every mode
+  that can ask, bypass included, and where nobody can answer (`-p`, `dontAsk`) the call
+  is refused with the name of the rule; an allow rule runs without a prompt (plan mode still makes no
   changes; [dangerous removals](#dangerous-removals) ask anyway). Forms: `Bash` / `Bash(cmd)` / `Bash(prefix *)` / `Bash(prefix:*)`;
   `Read(path)` (the `view_image` tool), `Edit(path)` (every file change) and `Write(path)`, with
   gitignore-style paths (`./x` and `/x` from the project, `//x` absolute,
@@ -2017,7 +2017,7 @@ here as `plugin NAME`. A project's settings cannot switch them off
 
 **Permissions.** Deny beats ask beats allow, across hooks and rules. A hook's
 allow is an allow rule for that one call: a deny or ask rule and plan mode
-still win. A hook's deny holds in bypass mode. Arguments a hook rewrites
+still win. A hook's deny holds in bypass mode, where its ask does nothing. Arguments a hook rewrites
 (`updatedInput`) pass every check again. Calls with a hook run one at a time.
 
 **Running.** Hooks run on your machine, outside any sandbox, in the run's

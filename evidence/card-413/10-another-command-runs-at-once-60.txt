@@ -1,0 +1,30 @@
+     Stopping at filesystem boundary
+     (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+Thought for 4s, ran 1 shell command · 1 failed
+
+● The command said:
+  {"duration_ms":0,"exit_code":128,"ok":true,"output_truncat
+  ed":false,"stderr":"fatal: not a git repository (or any
+  parent up to mount point /)\nStopping at filesystem
+  boundary (GIT_DISCOVERY_ACROSS_FIL
+
+✻ Pondered for 4s · 240 tokens
+
+❯ run: touch other.txt; ls
+
+● Bash(touch other.txt; ls)
+  ⎿  main.go
+     other.txt
+Thought for 0s, ran 1 shell command
+
+● The command said:
+  {"duration_ms":3,"exit_code":0,"ok":true,"output_truncated
+  ":false,"stderr":"","stdout":"main.go\nother.txt\n","timed
+  _out":false}
+
+✻ Noodled for 0s · 240 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ bypass permissions on · ← for agents
+
