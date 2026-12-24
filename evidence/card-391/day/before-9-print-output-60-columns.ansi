@@ -1,0 +1,10 @@
+$ onlybash -p --output-format json hi >/dev/full
+exit code 0
+$ onlybash -p --output-format json --max-turns 1 "run: echo
+hi" | grep -o "usage.*"
+usage":{"input_tokens":0,"output_tokens":0}}
+$ onlybash -p --output-format stream-json --verbose "two: sl
+eep 2 && sleep 2 && echo x > late.txt" | head -c 20
+{"cwd":"/tmp/demo","
+$ sleep 8; ls late.txt
+late.txt

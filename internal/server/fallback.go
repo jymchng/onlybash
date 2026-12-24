@@ -16,7 +16,7 @@ const fallbackModelKey = "fallback_model"
 // available: at most three, as in Claude Code, and only allowed ones.
 // "default" is the default model.
 func fallbackModels(task *core.Task) []string {
-	st, err := config.LoadSettings()
+	st, err := config.LoadSettings(taskFlag(task))
 	if err != nil {
 		st = &config.Settings{} // reported elsewhere; the flag still counts
 	}

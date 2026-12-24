@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,12 @@ import (
 
 // stopWait bounds the requests of a print-mode command that was stopped.
 const stopWait = 5 * time.Second
+
+// lostOutput ends a stream-json run whose lines nobody can read any more: a
+// closed pipe, a full disk.
+type lostOutput struct{ error }
+
+func (l *lostOutput) Unwrap() error { return l.error }
 
 // submitPrinted starts a print-mode turn. When ctx ends meanwhile the answer
 // is still waited for: a turn that has begun needs its id to be stopped.
@@ -38,11 +45,15 @@ func stopPrinted(ctx context.Context, o *Options, turns ...string) {
 	}
 	send, cancel := context.WithTimeout(client.WithoutRecovery(context.WithoutCancel(ctx)), stopWait)
 	defer cancel()
+	why := "interrupted"
+	if errors.As(context.Cause(ctx), new(*lostOutput)) {
+		why = "the output cannot be written"
+	}
 	if err := stopTurns(send, o.Client, turns); err != nil {
-		fmt.Fprintf(w, "onlybash: interrupted, but not all work was stopped and it may go on (`onlybash agents` shows it): %v\n", err)
+		fmt.Fprintf(w, "onlybash: %s, but not all work was stopped and it may go on (`onlybash agents` shows it): %v\n", why, err)
 		return
 	}
-	fmt.Fprintln(w, "onlybash: interrupted; the turn was stopped")
+	fmt.Fprintf(w, "onlybash: %s; the turn was stopped\n", why)
 }
 
 // stopTurns cancels the newest turn first, then what the turns left running.

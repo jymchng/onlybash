@@ -59,7 +59,7 @@ func (e *EngineImpl) transcriptTool(cfg *Config, tr *Transcript) tool {
 					},
 					"content":   stringSchema("For append: the note text to add."),
 					"role":      stringSchema("For append: role to record (system, user, assistant or tool). Defaults to assistant."),
-					"entries":   map[string]any{"type": "array", "description": "For replace: the full new list of entries."},
+					"entries":   map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"role": stringSchema("system, user, assistant or tool"), "content": stringSchema("The text.")}}, "description": "For replace: the full new list of entries."},
 					"max_bytes": map[string]any{"type": "integer", "description": "For prune: keep the encoded transcript at or below this many bytes."},
 				},
 				"required": []string{"action"},

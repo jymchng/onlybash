@@ -1057,16 +1057,21 @@ func (st *state) refs(what string) map[string]string {
 
 // keep points refs at a snapshot's objects so gc leaves them alone.
 func (s *store) keep(ctx context.Context, session, id, what string, st *state) error {
+	var set strings.Builder
 	for name, oid := range st.refs(what) {
 		ref, err := refName(session, id, name)
 		if err != nil {
 			return err
 		}
-		if _, _, err := s.call(ctx, "", false, nil, nil, "update-ref", ref, oid); err != nil {
-			return err
-		}
+		set.WriteString("update " + ref + " " + oid + "\n")
 	}
-	return nil
+	return s.updateRefs(ctx, set.String())
+}
+
+// updateRefs runs commands of update-ref --stdin: one process for all refs.
+func (s *store) updateRefs(ctx context.Context, commands string) error {
+	_, _, err := s.m.run(ctx, gitCall{dir: s.path, args: []string{"--git-dir=" + s.path, "update-ref", "--stdin"}, stdin: strings.NewReader(commands)})
+	return err
 }
 
 // drop removes the refs below refs/onlybash/<sub>. The caller holds the
@@ -1087,6 +1092,5 @@ func (s *store) drop(ctx context.Context, sub string) (left int, err error) {
 	if del.Len() == 0 {
 		return left, nil
 	}
-	_, _, err = s.m.run(ctx, gitCall{dir: s.path, args: []string{"--git-dir=" + s.path, "update-ref", "--stdin"}, stdin: strings.NewReader(del.String())})
-	return left, err
+	return left, s.updateRefs(ctx, del.String())
 }

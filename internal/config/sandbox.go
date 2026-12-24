@@ -150,9 +150,19 @@ func modeRank(mode string) int {
 
 // SandboxSetting reads the sandbox in force from the user and managed
 // settings only, for each run, so that a change applies to the next turn.
-// Nil means none was asked for. When it cannot be told whether one was, or
+// A run's --settings can only make it stricter. Nil means none was asked for. When it cannot be told whether one was, or
 // what was asked for is not valid, that is an error and nothing may run.
-func SandboxSetting() (*SandboxSettings, error) { return sandboxSetting(settleTries) }
+func SandboxSetting(flag ...*Settings) (*SandboxSettings, error) {
+	out, err := sandboxSetting(settleTries)
+	f := flagLayer(flag)
+	if err != nil || f == nil || f.Sandbox == nil {
+		return out, err
+	}
+	if out = out.tightened(f.Sandbox); !out.On() {
+		return nil, nil
+	}
+	return out, nil
+}
 
 func sandboxSetting(tries int) (*SandboxSettings, error) {
 	var out *SandboxSettings
@@ -200,9 +210,10 @@ func sandboxSetting(tries int) (*SandboxSettings, error) {
 
 // sandboxRequested errs towards yes. It is asked at every read of the
 // settings, so it does not wait for a file that is being saved.
-func sandboxRequested() bool {
+func sandboxRequested(flag ...*Settings) bool {
 	s, err := sandboxSetting(1)
-	return err != nil || s != nil
+	f := flagLayer(flag)
+	return err != nil || s != nil || f != nil && f.Sandbox.On()
 }
 
 // sandboxEnv are the variables that would change what the sandbox allows or

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -38,8 +39,11 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
 	emit := func(v map[string]any) {
-		if streaming {
-			_ = enc.Encode(v)
+		if !streaming || ctx.Err() != nil {
+			return
+		}
+		if err := enc.Encode(v); err != nil && opts.outputLost != nil {
+			opts.outputLost(&lostOutput{err})
 		}
 	}
 
@@ -123,7 +127,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if isError {
 			obj["stop_reason"], obj["terminal_reason"] = nil, subtype
 		}
-		_ = enc.Encode(obj)
+		if err := enc.Encode(obj); err != nil {
+			return err
+		}
 		if isError {
 			return ErrPrintFailed
 		}
@@ -136,6 +142,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		if done {
 			if serr != nil {
 				return "", result(true, "error_during_execution", serr.Error(), nil)
+			}
+			if lost := (*lostOutput)(nil); errors.As(context.Cause(ctx), &lost) {
+				return "", lost
 			}
 			why := "task stream closed before completion"
 			if ctx.Err() != nil {

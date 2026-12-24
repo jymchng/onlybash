@@ -11,6 +11,7 @@ const (
 	ScopeLocal   = "local"   // <project>/.onlybash/settings.local.json
 	ScopeProject = "project" // <project>/.onlybash/settings.json (committed)
 	ScopeUser    = "user"    // ~/.onlybash/settings.json
+	ScopeFlag    = "flag"    // --settings, for one conversation
 	ScopeManaged = "managed" // the administrator's file; read-only here
 )
 
@@ -26,7 +27,7 @@ type PermissionRule struct {
 // the order ReadTaskPermissions merges them, each with its file, so /permissions
 // can show and delete them. A committed project file's allow rules do not
 // apply (see taskPermissions) and are not listed.
-func PermissionRules(projectDir string, sources []string) []PermissionRule {
+func PermissionRules(projectDir string, sources []string, flag ...*Settings) []PermissionRule {
 	use := func(s string) bool {
 		if len(sources) == 0 {
 			return true
@@ -41,7 +42,7 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 	var out []PermissionRule
 	seen := map[string]bool{}
 	add := func(scope, path string, lists ...string) {
-		s, err := readKnownLayer(path)
+		s, err := readLayerOr(path, flag, readKnownLayer)
 		if err != nil || s == nil || s.Permissions == nil {
 			return
 		}
@@ -78,6 +79,9 @@ func PermissionRules(projectDir string, sources []string) []PermissionRule {
 		if use(SourceLocal) {
 			add(ScopeLocal, local, "allow", "ask", "deny")
 		}
+	}
+	if flagLayer(flag) != nil {
+		add(ScopeFlag, FlagPath, "allow", "ask", "deny")
 	}
 	add(ScopeManaged, ManagedSettingsPath(), "allow", "ask", "deny")
 	return out
@@ -117,6 +121,8 @@ func PermissionScopeLabel(scope string) string {
 		return filepath.Join(ProjectDir, LocalSettingsFile)
 	case ScopeProject:
 		return filepath.Join(ProjectDir, SettingsFile)
+	case ScopeFlag:
+		return FlagPath
 	case ScopeUser:
 		p := SettingsPath()
 		if home, err := os.UserHomeDir(); err == nil && home != "" {

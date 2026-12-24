@@ -187,7 +187,7 @@ func groupHubSessions(tasks []*core.Task, sessions []*core.Session, current, dir
 		h.Tasks++
 		h.Directory = t.Metadata["project_dir"]
 		// ListTasks is oldest-first, so the last task seen is the newest.
-		h.TaskID, h.State, h.Brief, h.Error = t.ID, t.State, previewOneLine(t.Input), t.Error
+		h.TaskID, h.State, h.Brief, h.Error = t.ID, t.State, previewOneLine(typedPrompt(t.Input)), t.Error
 		if t.Metadata[core.MetaWorkflowRunID] != "" {
 			h.Brief = phaseTaskBrief(t.Metadata)
 		}
@@ -870,14 +870,9 @@ func (m *model) renderAgentHub(width, height int) string {
 	if o.sel < len(flat) {
 		selIdx = flat[o.sel]
 	}
-	// Colours from the captured reference (cc-22-agents-hub.ansi): the
-	// selection is light blue (153), the session star and the mode yellow
-	// (220); everything secondary is dim.
-	selStyle, starStyle := st.accent, st.yellow
-	if !st.plain {
-		selStyle = styleOf(lipgloss.NewStyle().Foreground(lipgloss.Color("153")))
-		starStyle = styleOf(lipgloss.NewStyle().Foreground(lipgloss.Color("220")))
-	}
+	// As in the captured reference (cc-22-agents-hub.ansi): the selection is
+	// blue, the session star and the mode yellow; everything secondary is dim.
+	selStyle, starStyle := st.goal, st.yellow
 
 	var b strings.Builder
 	// Header: wordmark, what new sessions get, what waits.

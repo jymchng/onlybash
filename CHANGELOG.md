@@ -11,6 +11,27 @@ the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.169] - 2026-12-24
+
+### Added
+- **Output styles.** Choose how OnlyBash answers: `/output-style` lists the styles and `/output-style concise` switches, from your next message on. Built in are Proactive, Concise, Explanatory and Learning. Your own are Markdown files in `~/.onlybash/output-styles` or `.onlybash/output-styles`, and Claude Code's style files work too. `outputStyle` in the settings, which used to be ignored, now counts, also with `-p`. A project's own styles are used only in a git repository you trust. (card #374)
+- **Screen reader mode.** `onlybash --ax-screen-reader` (or `"axScreenReader": true` in your settings) shows everything as plain lines with a label in front, never redrawn, and lets you answer questions by number. The names are Claude Code's. (card #357)
+- `"prefersReducedMotion": true` keeps the working line still. (card #357)
+
+### Changed
+- The dark and light themes are easier to read: every colour now has enough contrast with the background. Without colours, the open tab is marked `[like this]`. (card #357)
+- A command that has to start the background daemon first notices sooner that it is ready. (card #357)
+
+### Fixed
+- Esc keeps the answer so far and the running command's output on the screen; the answer also stays in the conversation, for the model and after reopening. Two quick Escs stop the turn too. (card #391)
+- Reopened conversations, `/rewind`, the resume picker and the agents hub show a `!` line as you typed it, and a compaction's summary as a notice. (card #391)
+- `onlybash -p --resume` with no match is an error instead of a picker. (card #391)
+- `onlybash -p` with JSON output reports output it cannot write, a `stream-json` run stops its turn when its output is closed, and the result of a failed turn has its token counts. (card #391)
+- **`--settings` takes every key that can be about one conversation**, also with `-p`, `--bg`, `--continue` and in subagents: `permissions.ask`, `sandbox`, `disableAutoMode`, `disableAllHooks`, `availableModels` and others were ignored. It can make your sandbox stricter, not looser. A key that all conversations share is named, and nothing starts. (card #392)
+- `deny` and `ask` rules about one skill (`Skill(deploy)`), one subagent (`Agent(Explore)`) or one parameter (`Bash(run_in_background:true)`) work. (card #392)
+- The start and `onlybash config check` name rules that can match nothing. (card #392)
+- Tool descriptions work with providers that check them strictly. (card #392)
+
 ## [0.8.168] - 2026-12-24
 
 ### Added

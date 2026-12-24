@@ -39,6 +39,12 @@ Its fixed sections are in `internal/runtime/prompt_text.go`.
 | Working memory, Budget, Finishing | the editable transcript, approval policy and hard limits, how a run ends |
 | Turn context (newest message) | permission mode, todo list, remaining tokens/cost/time |
 
+An [output style](output-styles.md) adds a section after "Tone and style"; one
+without `keep-coding-instructions` takes the place of "Doing tasks". The texts of
+the built-in styles are in `internal/config/output_styles.go`. A style chosen
+later in a conversation comes as a `<system-reminder>` at the start of the next
+prompt instead (`internal/runtime/output_style.go`), so the system prompt stays.
+
 After it come the user and project instructions (`ONLYBASH.md`, `CLAUDE.md`,
 `AGENTS.md`, each followed by the files it imports with `@path`) and the learned project notes (see [memory](configuration.md)).
 An agent's own `system_prompt` is put before the whole prompt. On the

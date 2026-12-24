@@ -149,6 +149,9 @@ func (m *model) permRules(list string) []config.PermissionRule {
 	var out []config.PermissionRule
 	seen := map[string]bool{}
 	for _, r := range config.PermissionRules(dir, sources) {
+		if r.Scope == config.ScopeFlag {
+			r.Scope = scopeCLI
+		}
 		if r.List == list {
 			out, seen[r.Rule] = append(out, r), true
 		}
@@ -527,7 +530,7 @@ func scopeOption(scope string) (name, where string) {
 func (m *model) renderPermissionsSheet(width int) string {
 	s, st := m.permPanel, m.styles
 	var b strings.Builder
-	line := func(text string) { b.WriteString("  " + text + "\n") }
+	line := indentedLines(&b)
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	pointer := func(on bool, text string) string {
 		if on {

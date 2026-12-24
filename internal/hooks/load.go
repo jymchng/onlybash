@@ -134,7 +134,7 @@ func (s *Set) Missing() error {
 // given setting sources (config.SourceUser …; all when empty; the managed
 // file always counts), in the order they run, with what the person decided
 // about each. Files are read once: what is approved is what a Runner runs.
-func Load(projectDir string, sources []string) *Set {
+func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 	set := &Set{Sources: []Source{}, dir: projectDir}
 	use := func(s string) bool { return len(sources) == 0 || slices.Contains(sources, s) }
 
@@ -150,10 +150,11 @@ func Load(projectDir string, sources []string) *Set {
 		store = approvals{}
 	}
 
-	offUser := false
+	// The run's --settings can switch off what the person's own can.
+	offUser := len(flag) > 0 && flag[0] != nil && set.flag(config.FlagPath, "disableAllHooks", flag[0].DisableAllHooks)
 	if use(config.SourceUser) {
 		user, err := config.ReadHookSettings(userPath)
-		offUser = set.flag(userPath, "disableAllHooks", user.DisableAllHooks)
+		offUser = set.flag(userPath, "disableAllHooks", user.DisableAllHooks) || offUser
 		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
 		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
 	}

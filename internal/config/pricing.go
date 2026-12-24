@@ -161,8 +161,8 @@ func (st *Settings) PricingFor(provider, modelID string) (model.Pricing, bool) {
 // RepeatCallNotice is the settings' repeatCallNotice: the counts of identical
 // tool calls in a row at which the result says so. Empty (the default) is
 // off.
-func RepeatCallNotice() []int {
-	st, err := LoadSettings()
+func RepeatCallNotice(flag ...*Settings) []int {
+	st, err := LoadSettings(flag...)
 	if err != nil {
 		return nil
 	}

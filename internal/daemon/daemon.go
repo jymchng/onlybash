@@ -342,6 +342,10 @@ func (m Manager) spawn(label string) (exited <-chan struct{}, from int64, err er
 	return done, from, nil
 }
 
+// startPoll is how often a new daemon is looked for: until it has written its
+// lock that is one read of a file. The person waits for it.
+const startPoll = 5 * time.Millisecond
+
 func (m Manager) waitRunning(ctx context.Context, deadline time.Time, exited <-chan struct{}, from int64) error {
 	for time.Now().Before(deadline) {
 		if m.Status(ctx).Running {
@@ -356,7 +360,7 @@ func (m Manager) waitRunning(ctx context.Context, deadline time.Time, exited <-c
 				return nil
 			}
 			return m.startError(from)
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(startPoll):
 		}
 	}
 	return m.startError(from)

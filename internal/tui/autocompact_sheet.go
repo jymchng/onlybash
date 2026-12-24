@@ -133,7 +133,7 @@ func (m *model) renderAutocompactSheet(width int) string {
 		width = 80
 	}
 	s := m.autocompact
-	pick := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("12"))
+	pick := st.goal.lipgloss().Bold(true)
 	if st.plain {
 		pick = lipgloss.NewStyle()
 	}
