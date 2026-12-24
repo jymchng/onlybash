@@ -53,3 +53,50 @@ func TestImportsEvent(t *testing.T) {
 		t.Errorf("/context:\n%s", h)
 	}
 }
+
+// Card #279: instructions that do not reach the model are said once, and in
+// /memory and /status.
+func TestCutInstructionsAreSaid(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("ONLYBASH_HOME", t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("ONLYBASH_AUTOCOMPACT_TOKENS", "400000")
+	t.Setenv("ONLYBASH_MANAGED_SETTINGS", filepath.Join(t.TempDir(), "settings.json"))
+	opts := plainOpts()
+	opts.Workspace = t.TempDir()
+	for name, n := range map[string]int{"AGENTS.md": 45_000, "CLAUDE.md": 250_000, "ONLYBASH.md": 50_000} {
+		if err := os.WriteFile(filepath.Join(opts.Workspace, name), []byte(strings.Repeat("x", n)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := newModel(opts)
+	m.width, m.height = 160, 60
+	m.openInfo("Status")
+	status := squeeze(stripANSI(strings.Join(m.statusTab(), "\n")))
+	m.info = nil
+	m.execCommand("/memory")
+	panel := squeeze(stripANSI(m.View()))
+	for _, want := range []string{"large: 50000 characters", "only the first 1", "of 250 kB loaded", "not loaded (45 kB): no room left"} {
+		if !strings.Contains(status, squeeze(want)) {
+			t.Errorf("/status lacks %q:\n%s", want, status)
+		}
+		if !strings.Contains(panel, squeeze(want)) {
+			t.Errorf("/memory lacks %q:\n%s", want, panel)
+		}
+	}
+
+	ev := &core.Event{Type: "instructions.cut", Data: map[string]any{"files": []any{
+		map[string]any{"path": "/p/CLAUDE.md", "bytes": 250000.0, "loaded_bytes": 149000.0},
+		map[string]any{"path": "/p/A\x1b[2J.md", "bytes": 45000.0, "not_loaded": "no room"},
+	}}}
+	m = newModel(opts)
+	for range 2 {
+		mm, _ := m.handleEvent(ev)
+		m = mm.(model)
+	}
+	h := stripANSI(strings.Join(m.history, ""))
+	if strings.Count(h, "/p/CLAUDE.md: only the first 149 kB of 250 kB loaded") != 1 || !strings.Contains(h, "not loaded (45 kB): no room") || strings.Contains(h, "\x1b") || !strings.Contains(h, "/memory") {
+		t.Errorf("said:\n%s", h)
+	}
+}
