@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os/signal"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -66,7 +66,7 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 			return nil, nil, 0, err
 		}
 		if len(rows) == 0 {
-			return nil, nil, 0, fmt.Errorf("no conversations in %s", ws)
+			return nil, nil, 0, errs.Errorf("no conversations in %s", ws)
 		}
 		id = rows[0].SessionID
 		if !latest {
@@ -85,7 +85,7 @@ func selectConversation(ctx context.Context, c *client.Client, ws string, latest
 				if picker.query == "" {
 					return nil, nil, 0, errors.New("with -p, --resume needs a session id or a conversation's title (--continue takes the newest)")
 				}
-				return nil, nil, 0, fmt.Errorf("no conversation in %s has the title %q", ws, picker.query)
+				return nil, nil, 0, errs.Errorf("no conversation in %s has the title %q", ws, picker.query)
 			}
 			if picker.chosen == "" {
 				if f, ok := termtext.File(out); ok {
@@ -247,11 +247,11 @@ func resolveWithAgent(ctx context.Context, c *client.Client, query string) (*cor
 	}
 	switch len(matches) {
 	case 0:
-		return nil, nil, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", at+query)
+		return nil, nil, errs.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", at+query)
 	case 1:
 		return matches[0], byID[matches[0].AgentID], nil
 	default:
-		return nil, nil, fmt.Errorf("%d sessions match %q:\n%s\nUse more of the name, or the id.", len(matches), at+query, strings.Join(labels, "\n"))
+		return nil, nil, errs.Errorf("%d sessions match %q:\n%s\nUse more of the name, or the id.", len(matches), at+query, strings.Join(labels, "\n"))
 	}
 }
 

@@ -248,7 +248,7 @@ func (m *model) renderRewindSheet(width int) string {
 	if width <= 0 {
 		width = 80
 	}
-	var b strings.Builder
+	var b textBuilder
 	line := func(text string) {
 		b.WriteString("  " + ansi.Truncate(text, max(10, width-4), "…") + "\n")
 	}

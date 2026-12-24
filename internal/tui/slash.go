@@ -138,7 +138,7 @@ func slashMenu(filter string, selected int, width int, st *styles, current strin
 		nameWidth = width - 4
 	}
 
-	var b strings.Builder
+	var b textBuilder
 	for i, c := range rows {
 		idx := start + i
 		cursor := "  "

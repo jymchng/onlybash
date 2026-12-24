@@ -20,6 +20,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/tui"
 	"github.com/jymchng/onlybash/internal/workflow/goalflow"
 )
@@ -78,12 +79,12 @@ func (g *goalFlowFlags) start(prompt string) (*tui.GoalFlowStart, error) {
 func readGoalsFile(path string) (*goalsFile, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("--goal-max-goals: %w", err)
+		return nil, errs.Errorf("--goal-max-goals: %w", err)
 	}
 	if isTaskList(b) {
 		g, err := parseTaskList(b)
 		if err != nil {
-			return nil, fmt.Errorf("--goal-max-goals: %s: %w", path, err)
+			return nil, errs.Errorf("--goal-max-goals: %s: %w", path, err)
 		}
 		return g, nil
 	}
@@ -98,10 +99,10 @@ func readGoalsFile(path string) (*goalsFile, error) {
 		g.goals = append(g.goals, line)
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("--goal-max-goals: %w", err)
+		return nil, errs.Errorf("--goal-max-goals: %w", err)
 	}
 	if len(g.goals) == 0 {
-		return nil, fmt.Errorf("--goal-max-goals: %s lists no goals", path)
+		return nil, errs.Errorf("--goal-max-goals: %s lists no goals", path)
 	}
 	return g, nil
 }
@@ -151,7 +152,7 @@ func runGoalFlowPrint(ctx context.Context, c *client.Client, sessionID string, f
 		if forget && fresh {
 			forgetGoalFlow(c, sessionID, "", stderr)
 		}
-		return fail(stderr, fmt.Errorf("start goal-max: %w", err))
+		return fail(stderr, errs.Errorf("start goal-max: %w", err))
 	}
 	if forget {
 		defer forgetGoalFlow(c, sessionID, run.ID, stderr)
@@ -317,7 +318,7 @@ func goalFlowRetry(ctx context.Context, say func(string), f func() error) error 
 			lost = time.Now()
 			say("  ⚠ lost the connection to the daemon; reconnecting…")
 		} else if time.Since(lost) >= goalFlowRetryWindow {
-			return fmt.Errorf("lost the connection to the daemon: %w", err)
+			return errs.Errorf("lost the connection to the daemon: %w", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -745,7 +746,7 @@ func goalFlowControl(op string, args []string, stdout, stderr io.Writer) int {
 	}
 	v := l.Visible()
 	if n > len(v) {
-		return fail(stderr, fmt.Errorf("the run has %d goals; there is no goal %d", len(v), n))
+		return fail(stderr, errs.Errorf("the run has %d goals; there is no goal %d", len(v), n))
 	}
 	apiOp := op
 	if op == "first" {
@@ -802,7 +803,7 @@ func goalFlowCheck(args []string, stdout, stderr io.Writer) int {
 	}
 	v := l.Visible()
 	if n > len(v) {
-		return fail(stderr, fmt.Errorf("the run has %d goals; there is no goal %d", len(v), n))
+		return fail(stderr, errs.Errorf("the run has %d goals; there is no goal %d", len(v), n))
 	}
 	var out *client.GoalList
 	if remove {

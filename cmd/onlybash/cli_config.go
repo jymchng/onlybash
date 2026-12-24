@@ -16,6 +16,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/sandbox"
 	"github.com/jymchng/onlybash/internal/skills"
@@ -334,7 +335,7 @@ func scopeFlag(args []string) (scope string, rest []string, err error) {
 		switch a {
 		case "--user", "--project", "--local":
 			if scope != "" && scope != a[2:] {
-				return "", nil, fmt.Errorf("give one of --user, --project, --local")
+				return "", nil, errs.Errorf("give one of --user, --project, --local")
 			}
 			scope = a[2:]
 		default:

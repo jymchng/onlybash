@@ -21,6 +21,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/daemon"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/termtext"
 )
 
@@ -422,7 +423,7 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		return nil, nil
 	}
 	if a, err := oldestMatch(); err != nil {
-		return "", fmt.Errorf("list ephemeral agents: %w", err)
+		return "", errs.Errorf("list ephemeral agents: %w", err)
 	} else if a != nil {
 		return a.ID, nil
 	}
@@ -439,7 +440,7 @@ func ensureAgent(ctx context.Context, c *client.Client, agentRef, model, provide
 		if errors.As(err, &api) && api.Code == "no_model" {
 			return "", errors.New(api.Message) // what to do, for the person
 		}
-		return "", fmt.Errorf("create ephemeral agent: %w", err)
+		return "", errs.Errorf("create ephemeral agent: %w", err)
 	}
 	// Concurrent launches may each have created one: every launch reuses the
 	// oldest, and a loser deletes its own record while nothing uses it yet.
@@ -483,11 +484,11 @@ func resolveAgent(ctx context.Context, c *client.Client, ref string) (string, er
 	}
 	switch len(agents) {
 	case 0:
-		return "", fmt.Errorf("agent %q not found", ref)
+		return "", errs.Errorf("agent %q not found", ref)
 	case 1:
 		return agents[0].ID, nil
 	default:
-		return "", fmt.Errorf("agent name %q is ambiguous (%d matches); use the id", ref, len(agents))
+		return "", errs.Errorf("agent name %q is ambiguous (%d matches); use the id", ref, len(agents))
 	}
 }
 

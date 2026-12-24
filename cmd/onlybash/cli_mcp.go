@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -238,7 +239,7 @@ func parseMCPFlags(args []string) (mcpFlags, []string, error) {
 	i := 0
 	next := func(flag string) (string, error) {
 		if i+1 >= len(args) {
-			return "", fmt.Errorf("%s needs a value", flag)
+			return "", errs.Errorf("%s needs a value", flag)
 		}
 		i++
 		return args[i], nil
@@ -273,7 +274,7 @@ func parseMCPFlags(args []string) (mcpFlags, []string, error) {
 		case "-e", "--env":
 			k, val, ok := strings.Cut(v, "=")
 			if !ok {
-				return f, nil, fmt.Errorf("--env wants KEY=VALUE, got %q", v)
+				return f, nil, errs.Errorf("--env wants KEY=VALUE, got %q", v)
 			}
 			if f.env == nil {
 				f.env = map[string]string{}
@@ -282,20 +283,20 @@ func parseMCPFlags(args []string) (mcpFlags, []string, error) {
 		case "-H", "--header":
 			k, val, ok := strings.Cut(v, ":")
 			if !ok {
-				return f, nil, fmt.Errorf("--header wants \"Name: value\", got %q", v)
+				return f, nil, errs.Errorf("--header wants \"Name: value\", got %q", v)
 			}
 			if f.headers == nil {
 				f.headers = map[string]string{}
 			}
 			f.headers[strings.TrimSpace(k)] = strings.TrimSpace(val)
 		default:
-			return f, nil, fmt.Errorf("unknown flag %s", flag)
+			return f, nil, errs.Errorf("unknown flag %s", flag)
 		}
 	}
 	switch f.scope {
 	case mcp.ScopeLocal, mcp.ScopeProject, mcp.ScopeUser:
 	default:
-		return f, nil, fmt.Errorf("unknown scope %q (want local, project or user)", f.scope)
+		return f, nil, errs.Errorf("unknown scope %q (want local, project or user)", f.scope)
 	}
 	return f, args[i:], nil
 }
@@ -328,7 +329,7 @@ func mcpAdd(wd string, args []string, fromJSON bool, stdout, stderr io.Writer) i
 			after, left, err := parseMCPFlags(rest[2:])
 			if err != nil || len(left) > 0 {
 				if err == nil {
-					err = fmt.Errorf("unexpected argument %q after the URL", left[0])
+					err = errs.Errorf("unexpected argument %q after the URL", left[0])
 				}
 				fmt.Fprintln(stderr, "onlybash mcp:", err)
 				return exitUsage
