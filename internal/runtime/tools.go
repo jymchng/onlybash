@@ -256,8 +256,32 @@ func decodeArgs(raw json.RawMessage, dst any) error {
 	return nil
 }
 
-func stringSchema(desc string) map[string]any {
-	return map[string]any{"type": "string", "description": desc}
+// The schemas of the tools are built by calls: a map written out at each place
+// takes about 130 bytes of code for every entry (PRD-036).
+//
+//go:noinline
+func stringSchema(desc string) map[string]any { return typeSchema("string", desc) }
+
+//go:noinline
+func typeSchema(kind, desc string) map[string]any {
+	return map[string]any{"type": kind, "description": desc}
+}
+
+//go:noinline
+func enumSchema(desc string, of ...string) map[string]any {
+	return map[string]any{"type": "string", "enum": of, "description": desc}
+}
+
+// objectSchema is an object with these properties, of which required must be
+// there.
+//
+//go:noinline
+func objectSchema(properties map[string]any, required ...string) map[string]any {
+	m := map[string]any{"type": "object", "properties": properties}
+	if len(required) > 0 {
+		m["required"] = required
+	}
+	return m
 }
 
 // builtinNames are names a turn tool may never take, whether or not the

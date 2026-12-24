@@ -33,22 +33,18 @@ func (e *EngineImpl) bashTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        "bash",
 			Description: bashDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"command": stringSchema("The command to run, executed with /bin/sh -c in the workspace root."),
-					"timeout_seconds": map[string]any{
-						"type":        "integer",
-						"description": fmt.Sprintf("Optional limit in seconds; the command is stopped when it passes. Defaults to %s.", formatSeconds(def)),
-					},
-					"description": stringSchema("What the command does, in 5-10 words and active voice, shown to the user while it runs (e.g. \"List files in the current folder\")."),
-					"run_in_background": map[string]any{
-						"type":        "boolean",
-						"description": backgroundHelp(cfg),
-					},
+			Parameters: objectSchema(map[string]any{
+				"command": stringSchema("The command to run, executed with /bin/sh -c in the workspace root."),
+				"timeout_seconds": map[string]any{
+					"type":        "integer",
+					"description": fmt.Sprintf("Optional limit in seconds; the command is stopped when it passes. Defaults to %s.", formatSeconds(def)),
 				},
-				"required": []string{"command"},
-			},
+				"description": stringSchema("What the command does, in 5-10 words and active voice, shown to the user while it runs (e.g. \"List files in the current folder\")."),
+				"run_in_background": map[string]any{
+					"type":        "boolean",
+					"description": backgroundHelp(cfg),
+				},
+			}, "command"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args unsandboxedArgs
@@ -360,15 +356,11 @@ func shellOutputTool(cfg *Config) tool {
 		schema: model.ToolSchema{
 			Name:        "shell_output",
 			Description: "Read a background shell's state and output (stdout and stderr interleaved, newest last). You are told when a background shell ends, so never call this in a loop to wait: to wait, set block (the call returns when the shell ends or the timeout passes).",
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"shell_id":        stringSchema("The id run_in_background returned."),
-					"block":           map[string]any{"type": "boolean", "description": "Wait for the shell to end before returning."},
-					"timeout_seconds": map[string]any{"type": "integer", "description": "With block: the longest wait, 1-600 seconds (default 30)."},
-				},
-				"required": []string{"shell_id"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"shell_id":        stringSchema("The id run_in_background returned."),
+				"block":           typeSchema("boolean", "Wait for the shell to end before returning."),
+				"timeout_seconds": typeSchema("integer", "With block: the longest wait, 1-600 seconds (default 30)."),
+			}, "shell_id"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args shellArgs
@@ -420,11 +412,7 @@ func killShellTool(cfg *Config) tool {
 		schema: model.ToolSchema{
 			Name:        "kill_shell",
 			Description: "Stop a running background shell by its id. Use it for servers or watchers you no longer need; a shell that already ended is left as it is.",
-			Parameters: map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"shell_id": stringSchema("The id run_in_background returned.")},
-				"required":   []string{"shell_id"},
-			},
+			Parameters:  objectSchema(map[string]any{"shell_id": stringSchema("The id run_in_background returned.")}, "shell_id"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args shellArgs

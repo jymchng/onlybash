@@ -155,27 +155,23 @@ func (e *EngineImpl) todoTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        "todo_write",
 			Description: todoDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"todos": map[string]any{
-						"type":        "array",
-						"description": "The full list of tasks, replacing the previous one.",
-						"minItems":    1,
-						"maxItems":    MaxTodoItems,
-						"items": map[string]any{
-							"type": "object",
-							"properties": map[string]any{
-								"content":    stringSchema("The task in the imperative, e.g. \"Run the tests\"."),
-								"status":     statusSchema,
-								"activeForm": stringSchema("The task in the present continuous, e.g. \"Running the tests\"; required when status is in_progress."),
-							},
-							"required": []string{"content", "status"},
+			Parameters: objectSchema(map[string]any{
+				"todos": map[string]any{
+					"type":        "array",
+					"description": "The full list of tasks, replacing the previous one.",
+					"minItems":    1,
+					"maxItems":    MaxTodoItems,
+					"items": map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"content":    stringSchema("The task in the imperative, e.g. \"Run the tests\"."),
+							"status":     statusSchema,
+							"activeForm": stringSchema("The task in the present continuous, e.g. \"Running the tests\"; required when status is in_progress."),
 						},
+						"required": []string{"content", "status"},
 					},
 				},
-				"required": []string{"todos"},
-			},
+			}, "todos"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args todoArgs

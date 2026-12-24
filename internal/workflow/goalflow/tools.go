@@ -53,11 +53,13 @@ func obj(props map[string]any, required ...string) map[string]any {
 	return map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
 }
 
+//go:noinline
 func str(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 
 // checkDesc describes the check of a goal being created (064 §2).
 const checkDesc = "Optional shell command that exits 0 when the goal is met."
 
+//go:noinline
 func strList(desc string) map[string]any {
 	return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": desc}
 }
