@@ -3062,11 +3062,11 @@ func (m *model) liveView() string {
 	}
 	if m.plain {
 		b.WriteString("\n" + glyph + " " + status + "\n")
-		b.WriteString("  ⎿  " + tip + "\n")
+		b.WriteString("  ⎿  " + tip + "\n" + m.limitHint(style{}))
 	} else {
 		b.WriteString("\n" + st.accent.Render(glyph) + st.dim.Render(" "+status) + "\n")
 		if tip != m.tip {
-			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n")
+			b.WriteString(st.yellow.Render("  ⎿  "+tip) + "\n" + m.limitHint(st.dim))
 		} else {
 			b.WriteString(st.dim.Render("  ⎿  "+tip) + "\n")
 		}
@@ -3262,6 +3262,8 @@ func runPlain(ctx context.Context, opts Options) error {
 			if line := RenderEvent(&opts, ev); line != "" {
 				fmt.Fprint(out, line)
 			}
+		case "model.retry":
+			printLimit(os.Stderr, ev)
 		case "budget.unpriced", "budget.warning", "storage.failed", "model.effort_off", "model.fallback":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(&opts, ev))
 		case "review.scope":

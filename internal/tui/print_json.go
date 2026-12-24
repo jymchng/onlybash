@@ -192,6 +192,9 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		switch ev.Type {
 		case "model.retry":
 			system(retryLine(ev.Data))
+			if !streaming {
+				printLimit(os.Stderr, ev)
+			}
 		case "instructions.imports":
 			fmt.Fprint(termtext.Terminal(os.Stderr), ImportsLeftOut(ev.Data))
 		case "prompt.files":
