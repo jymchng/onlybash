@@ -78,7 +78,7 @@ Cards and the names P11 to P24 are explained under
 | `/list-agents`, `/peers` | missing | the agent panel (`↓`) and the hub show them; P15 |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
-| `/mcp` | partly | panel with approval, tools and sign-in; no `reconnect`, `enable`, `disable` as arguments (`internal/tui/mcp_panel.go`); card 406 |
+| `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
 | `/notifications` | missing | P24 |
@@ -325,7 +325,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | approval of a project's servers | same | also bound to the content |
 | packages without a version | on purpose | a warning (**npx**) |
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
-| `headersHelper`, `cwd` | missing | card 406 |
+| `headersHelper`, `cwd` | same | a server that still refuses is shown as failed, not as needing sign-in |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
 | elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
@@ -441,7 +441,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 404 | HTTP and asynchronous hooks, more events |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | `headersHelper` and `cwd` of MCP servers, `/mcp reconnect` |
+| 406 | the rest of MCP: importing servers, `mcp serve`, WebSocket, skills from servers |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |

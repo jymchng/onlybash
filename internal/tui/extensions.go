@@ -5,7 +5,7 @@ package tui
 //   - every user-invocable skill is a slash command (/<name> [args]); the
 //     line is sent as the turn and the runtime expands it to the skill;
 //   - /skills lists the skills, /mcp the MCP servers and their state;
-//     /mcp approve|deny NAME decides on a project (.mcp.json) server;
+//     /mcp approve|deny SERVER decides on a project (.mcp.json) server;
 //   - at start-up a dim notice names servers that failed or need approval
 //     ("1 MCP server failed · /mcp"), as Claude Code's does.
 //
