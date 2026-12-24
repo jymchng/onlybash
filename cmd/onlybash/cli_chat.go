@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
@@ -188,7 +189,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "chat: unexpected arguments: %v", rest)
 	}
 	if background && printResult {
-		return fail(stderr, fmt.Errorf("--bg and --print conflict: pass the task as a positional prompt"))
+		return fail(stderr, errs.Errorf("--bg and --print conflict: pass the task as a positional prompt"))
 	}
 	goalStart, gerr := goalFlags.start(prompt)
 	if gerr != nil {
@@ -239,7 +240,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	case inputFormat != "text" && inputFormat != "stream-json":
 		return usageError(stderr, "--input-format must be text or stream-json")
 	case inputFormat == "stream-json" && outputFormat != "stream-json":
-		return fail(stderr, fmt.Errorf("--input-format=stream-json requires output-format=stream-json"))
+		return fail(stderr, errs.Errorf("--input-format=stream-json requires output-format=stream-json"))
 	}
 	var mcpConfig string
 	if len(mcpConfigs) > 0 {
@@ -257,7 +258,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if len(problems) > 0 {
-			return fail(stderr, fmt.Errorf("invalid MCP configuration:\n%s", strings.Join(problems, "\n")))
+			return fail(stderr, errs.Errorf("invalid MCP configuration:\n%s", strings.Join(problems, "\n")))
 		}
 		b, _ := json.Marshal(merged)
 		mcpConfig = string(b)
@@ -273,13 +274,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "--effort must be low, medium, high, xhigh or max")
 	}
 	if partialMessages && (!printResult || outputFormat != "stream-json") {
-		return fail(stderr, fmt.Errorf("--include-partial-messages requires --print and --output-format=stream-json"))
+		return fail(stderr, errs.Errorf("--include-partial-messages requires --print and --output-format=stream-json"))
 	}
 	if replayUser && (inputFormat != "stream-json" || outputFormat != "stream-json") {
-		return fail(stderr, fmt.Errorf("--replay-user-messages requires both --input-format=stream-json and --output-format=stream-json"))
+		return fail(stderr, errs.Errorf("--replay-user-messages requires both --input-format=stream-json and --output-format=stream-json"))
 	}
 	if outputFormat == "stream-json" && !verbose {
-		return fail(stderr, fmt.Errorf("when using --print, --output-format=stream-json requires --verbose"))
+		return fail(stderr, errs.Errorf("when using --print, --output-format=stream-json requires --verbose"))
 	}
 	if fs.Lookup("max-budget-usd") != nil {
 		provided := false
@@ -312,7 +313,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if printResult && strings.TrimSpace(prompt) == "" && !goalFlags.set() { // a goal carries its own
-			return fail(stderr, fmt.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
+			return fail(stderr, errs.Errorf("input must be provided either through stdin or as a prompt argument when using --print"))
 		}
 	}
 	if debugFlag.set || debugFile != "" {
@@ -329,7 +330,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			switch strings.TrimSpace(s) {
 			case "user", "project", "local", "":
 			default:
-				return fail(stderr, fmt.Errorf("error processing --setting-sources: invalid setting source: %s. Valid options are: user, project, local", strings.TrimSpace(s)))
+				return fail(stderr, errs.Errorf("error processing --setting-sources: invalid setting source: %s. Valid options are: user, project, local", strings.TrimSpace(s)))
 			}
 		}
 	}
@@ -378,7 +379,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		if p := extra.Permissions; p != nil {
 			if _, ok := core.ParsePermissionMode(p.DefaultMode); !ok {
-				return fail(stderr, fmt.Errorf("invalid --settings: permissions.defaultMode %q is not a permission mode", p.DefaultMode))
+				return fail(stderr, errs.Errorf("invalid --settings: permissions.defaultMode %q is not a permission mode", p.DefaultMode))
 			}
 			home, _ := os.UserHomeDir()
 			for _, d := range p.AdditionalDirectories {
@@ -386,7 +387,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 					d = filepath.Join(home, rest)
 				}
 				if err := addDirs.Set(d); err != nil {
-					return fail(stderr, fmt.Errorf("--settings additionalDirectories: %w", err))
+					return fail(stderr, errs.Errorf("--settings additionalDirectories: %w", err))
 				}
 			}
 		}
@@ -424,7 +425,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if cf.server == "" && command != "attach" && !(command == "agents" && cf.json) {
 		cfg, err := config.Load()
 		if err != nil {
-			return fail(stderr, fmt.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
+			return fail(stderr, errs.Errorf("%w (`onlybash config check` shows every problem in the settings files)", err))
 		}
 		if cfg.NothingSetUp() && cfg.Model == "" && *model+*provider+*agent == "" && !latest && !resume && command != "agents" {
 			// No turn could run: say what to do, and start no daemon that
@@ -606,7 +607,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if resolveErr != nil {
 				connected()
 				if ctx.Err() != nil {
-					resolveErr = fmt.Errorf("cancelled")
+					resolveErr = errs.Errorf("cancelled")
 				}
 				return fail(stderr, resolveErr)
 			}
@@ -680,7 +681,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if !background && activeTask != "" && (cf.json || printResult) {
-			return fail(stderr, fmt.Errorf("session %s has an active task", sessionID))
+			return fail(stderr, errs.Errorf("session %s has an active task", sessionID))
 		}
 	}
 	agentID := ""
@@ -748,7 +749,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			// in the mode it shows, too.
 			if perm != sess.PermissionMode && !printResult && !background && !forkSession {
 				if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
-					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+					return fail(stderr, errs.Errorf("set permission mode: %w", err))
 				}
 			}
 		}
@@ -756,13 +757,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 
 	if newSessionID != "" {
 		if !uuidPattern.MatchString(newSessionID) {
-			return fail(stderr, fmt.Errorf("invalid session ID. Must be a valid UUID"))
+			return fail(stderr, errs.Errorf("invalid session ID. Must be a valid UUID"))
 		}
 		if latest || resume || command == "attach" || name != "" || background {
 			return usageError(stderr, "--session-id starts a new conversation: it cannot be used with --continue, --resume, attach, --name or --bg")
 		}
 		if _, err := c.GetSession(ctx, newSessionID); err == nil {
-			return fail(stderr, fmt.Errorf("session ID %s is already in use", newSessionID))
+			return fail(stderr, errs.Errorf("session ID %s is already in use", newSessionID))
 		}
 		sessionID = newSessionID
 	}
@@ -796,18 +797,18 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if src, err := c.GetSession(ctx, sessionID); err == nil && (src.Model != "" || src.Provider != "") {
 			// Its /model choice comes along, as with /branch.
 			if err := c.SetSessionModel(ctx, created.ID, src.Model, src.Provider); err != nil {
-				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+				return fail(stderr, errs.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
 		if earlier > 0 {
 			if entries, err = fullTranscript(ctx, c, sessionID); err != nil {
-				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+				return fail(stderr, errs.Errorf("fork %s: %w", sessionID, err))
 			}
 			earlier = 0
 		}
 		if len(entries) > 0 {
 			if err := c.CopyTranscript(ctx, sessionID, created.ID, entries); err != nil {
-				return fail(stderr, fmt.Errorf("fork %s: %w", sessionID, err))
+				return fail(stderr, errs.Errorf("fork %s: %w", sessionID, err))
 			}
 		}
 		sessionID, activeTask = created.ID, ""
@@ -852,23 +853,23 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if copyActive && earlier > 0 {
 				full, err := fullTranscript(ctx, c, originalID)
 				if err != nil {
-					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
+					return fail(stderr, errs.Errorf("copy transcript to %s: %w", sessionID, err))
 				}
 				entries, earlier = full, 0
 			}
 			if copyActive && len(entries) > 0 {
 				if err := c.CopyTranscript(ctx, originalID, sessionID, entries); err != nil {
-					return fail(stderr, fmt.Errorf("copy transcript to %s: %w", sessionID, err))
+					return fail(stderr, errs.Errorf("copy transcript to %s: %w", sessionID, err))
 				}
 			}
 		}
 		if background {
 			if err := c.SetSessionBackground(ctx, sessionID, true, name); err != nil {
-				return fail(stderr, fmt.Errorf("background session %s: %w", sessionID, err))
+				return fail(stderr, errs.Errorf("background session %s: %w", sessionID, err))
 			}
 		} else if name != "" {
 			if err := c.RenameSession(ctx, sessionID, name); err != nil {
-				return fail(stderr, fmt.Errorf("name session %s: %w", sessionID, err))
+				return fail(stderr, errs.Errorf("name session %s: %w", sessionID, err))
 			}
 			attachedName, titleAuto = name, false
 		}
@@ -889,12 +890,12 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				// --bg --goal-max: the daemon drives the run (PRD-026).
 				if perm != "" {
 					if err := c.SetPermissionMode(ctx, sessionID, string(perm)); err != nil {
-						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+						return fail(stderr, errs.Errorf("set permission mode: %w", err))
 					}
 				}
 				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(md, startSource)))
 				if err != nil {
-					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
+					return fail(stderr, errs.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
 				if cf.json {
 					_ = emitJSON(stdout, map[string]string{"session_id": sessionID, "workflow_run_id": run.ID})
@@ -909,7 +910,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				}
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
 				if err != nil {
-					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
+					return fail(stderr, errs.Errorf("submit to %s: %w", sessionID, err))
 				}
 				taskID = ref.TaskID
 			}
@@ -1058,7 +1059,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 					if opts.NoPersistence && newSessionID == "" {
 						forgetGoalFlow(c, sid, "", stderr)
 					}
-					return fail(stderr, fmt.Errorf("set permission mode: %w", err))
+					return fail(stderr, errs.Errorf("set permission mode: %w", err))
 				}
 			}
 			md := tui.TaskMetadata(opts)
@@ -1107,12 +1108,12 @@ func flagServers(mcpConfig string, servers map[string]mcp.ServerConfig, strict b
 	all := maps.Clone(servers)
 	if mcpConfig != "" {
 		if err := json.Unmarshal([]byte(mcpConfig), &all); err != nil {
-			return "", fmt.Errorf("--mcp-config: %w", err)
+			return "", errs.Errorf("--mcp-config: %w", err)
 		}
 	}
 	data, err := json.Marshal(all)
 	if err != nil {
-		return "", fmt.Errorf("--settings mcpServers: %w", err)
+		return "", errs.Errorf("--settings mcpServers: %w", err)
 	}
 	return string(data), nil
 }
@@ -1251,7 +1252,7 @@ func (l *dirList) Set(v string) error {
 		return err
 	}
 	if fi, err := os.Stat(abs); err != nil || !fi.IsDir() {
-		return fmt.Errorf("%s is not a folder", v)
+		return errs.Errorf("%s is not a folder", v)
 	}
 	*l = append(*l, abs)
 	return nil

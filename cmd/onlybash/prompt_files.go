@@ -9,6 +9,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // withFile is the text of a prompt option and of its -file form: the file's
@@ -19,7 +20,7 @@ func withFile(option, path, text string) (string, error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("--%s-file: %w", option, err)
+		return "", errs.Errorf("--%s-file: %w", option, err)
 	}
 	if text == "" {
 		return string(data), nil
@@ -43,10 +44,10 @@ func agentsFlag(value string, files bool) (raw string, notes []string, err error
 		}
 		data, err := os.ReadFile(value)
 		if errors.Is(err, os.ErrNotExist) {
-			return "", nil, fmt.Errorf("--agents file not found: %s", value)
+			return "", nil, errs.Errorf("--agents file not found: %s", value)
 		}
 		if err != nil {
-			return "", nil, fmt.Errorf("--agents: %w", err)
+			return "", nil, errs.Errorf("--agents: %w", err)
 		}
 		raw = string(data)
 	}
@@ -83,7 +84,7 @@ func autoCompactFlag(value string, s *config.Settings) error {
 			n *= 1000 // 200 is 200k, as in Claude Code
 		}
 		if err != nil || n < 1000 {
-			return fmt.Errorf("--autocompact must be auto or a number of tokens such as 200000, 200k or 1m, not %q", value)
+			return errs.Errorf("--autocompact must be auto or a number of tokens such as 200000, 200k or 1m, not %q", value)
 		}
 	}
 	on := true

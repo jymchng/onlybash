@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -22,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/pin"
 	"github.com/jymchng/onlybash/internal/termtext"
@@ -80,10 +80,10 @@ func readFolderTrusts() (s folderTrusts, path string, err error) {
 		return s, path, err
 	}
 	if err := json.Unmarshal(data, &s); err != nil {
-		return folderTrusts{}, path, fmt.Errorf("%s: %w (delete it to start again)", path, err)
+		return folderTrusts{}, path, errs.Errorf("%s: %w (delete it to start again)", path, err)
 	}
 	if s.Version != folderTrustVersion {
-		return folderTrusts{}, path, fmt.Errorf("%s: version %d is not known to this OnlyBash", path, s.Version)
+		return folderTrusts{}, path, errs.Errorf("%s: version %d is not known to this OnlyBash", path, s.Version)
 	}
 	return s, path, nil
 }
@@ -112,7 +112,7 @@ func changeFolderTrust(folder string, edit func(*folderTrust)) error {
 		})
 	}
 	if err != nil {
-		return fmt.Errorf("folder trust: %w", err)
+		return errs.Errorf("folder trust: %w", err)
 	}
 	return nil
 }
@@ -332,7 +332,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 	if r := repositoryOf(dir); r.folder != "" {
 		store, _, err := readFolderTrusts()
 		if err != nil && !r.session {
-			return &FolderQuestion{Folder: r.folder, Repository: true}, fmt.Errorf("folder trust: %w", err)
+			return &FolderQuestion{Folder: r.folder, Repository: true}, errs.Errorf("folder trust: %w", err)
 		}
 		if !store.trustsRepository(r) {
 			return askAboutRepository(dir, r)
@@ -352,7 +352,7 @@ func AskAboutFolder(projectDir string) (*FolderQuestion, error) {
 		return nil, err
 	}
 	if _, _, err := readFolderTrusts(); err != nil {
-		return nil, fmt.Errorf("folder trust: %w", err)
+		return nil, errs.Errorf("folder trust: %w", err)
 	}
 	why := distrusted(path, risky)
 	q.Trusted, q.Refused = why == "", Dropped{why: why}.Refused()
@@ -494,7 +494,7 @@ func keepTrust(path string, before, after *Settings) error {
 	if len(old) > 0 && distrusted(path, old) != "" {
 		for k, v := range risky {
 			if !reflect.DeepEqual(v, old[k]) {
-				return fmt.Errorf("nothing written: the settings already in %s do not count until you trust the folder: %s", plain(path), TrustCommand(folderOf(path)))
+				return errs.Errorf("nothing written: the settings already in %s do not count until you trust the folder: %s", plain(path), TrustCommand(folderOf(path)))
 			}
 		}
 		return nil
@@ -504,7 +504,7 @@ func keepTrust(path string, before, after *Settings) error {
 		return err
 	}
 	if err := trustHash(folderOf(path), hash); err != nil {
-		return fmt.Errorf("nothing written: %w", err)
+		return errs.Errorf("nothing written: %w", err)
 	}
 	return nil
 }

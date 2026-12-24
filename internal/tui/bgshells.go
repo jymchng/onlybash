@@ -374,7 +374,7 @@ func outsideNote(outside bool, before string) string {
 
 func (m *model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
-	var out strings.Builder
+	var out textBuilder
 	out.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")
 	if b.detail != "" {
 		s := b.output

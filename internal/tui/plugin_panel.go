@@ -297,7 +297,7 @@ func hardWrap(s string, width int) []string {
 
 func (m *model) renderPluginSheet(width int) string {
 	s, st := m.pluginPanel, m.styles
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
 	hint := ""
 	switch {
