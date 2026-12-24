@@ -141,9 +141,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	model := fs.String("model", "", "model identifier")
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
-	var defMode, defPerm, statusLine, notifChannel, editorMode string
-	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
+	var defMode, defPerm, notifChannel, editorMode string
+	var noBypass, noAuto, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
+	var statusLine config.StatusLine
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
 		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
@@ -162,7 +163,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
-			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
+			statusLine = *st.StatusLine
 		}
 		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
@@ -492,11 +493,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if ws == "" {
 		ws, _ = os.Getwd()
 	}
+	var inWorktree *tui.StatusWorktree
 	if worktree.set {
 		path, err := createWorktree(ctx, ws, worktree.name)
 		if err != nil {
 			return fail(stderr, err)
 		}
+		name := filepath.Base(path)
+		inWorktree = &tui.StatusWorktree{Name: name, Path: path, Branch: "worktree-" + name, OriginalCwd: ws}
+		inWorktree.OriginalBranch, _ = gitOut(ctx, ws, "branch", "--show-current")
 		if err := os.Chdir(path); err != nil {
 			return fail(stderr, err)
 		}
@@ -912,6 +917,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			warning = notice
 		}
 	}
+	dataDir := "" // of the server on this computer
+	if cfg := loadedConfig(); cfg != nil && cf.server == "" {
+		dataDir, _ = filepath.Abs(cfg.DataDir)
+	}
 	opts := tui.Options{
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
@@ -946,14 +955,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		PipedInput:           piped,
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
-		StatusLineCommand:    statusLine,
+		StatusLine:           statusLine,
+		Worktree:             inWorktree,
+		DataDir:              dataDir,
 		NotifChannel:         notifChannel,
 		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,
 		VimRemaps:            vimRemaps,
-		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,

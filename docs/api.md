@@ -826,7 +826,8 @@ count of the context), `autocompact_tokens` (the threshold) and
 `mcp_tools`, `messages`) computed from sizes. `input_tokens`,
 `cache_read_tokens` and `cache_write_tokens` are that request's prompt
 tokens as the provider billed them (uncached, read from the prompt cache,
-written to it); the TUI's `/usage` sums them into the share read from cache.
+written to it), `output_tokens` its answer and `context_window` the model's window,
+absent when the provider does not say; the TUI's `/usage` sums them into the share read from cache.
 `provider` (the agent's, may be empty), `model` (the one that answered) and
 `effort` (the level asked for, may be empty) say whose cache that is;
 `effort_refused` is `true` when the provider takes no level for the model.

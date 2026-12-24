@@ -286,7 +286,7 @@ onlybash trust --revoke             # forget the answer
   "compactKeepTokens": 0,             // keep about this many tokens of the newest messages word for word
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
-  "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
+  "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // its output under the footer (tui.md#status-line)
   "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
   "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
