@@ -1,0 +1,36 @@
+
+● I was told to use the style: Pirate (told in: message 3; Doing tasks in the system prompt: True;
+  tools: 15)
+
+✻ Pondered for 0s · 120 tokens
+
+❯ /output-style nope
+  ⎿  There is no output style nope. There are: default, Proactive, Concise, Explanatory, Learning,
+     Team, Pirate.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Editor mode:              normal
+  Output style:             Pirate
+  Provider:                 standin
+  Model:                    provider default (default)
+  Default permission mode:  auto (default)
+  Autonomy mode:            autonomous (default)
+  Auto-compact:             on
+  Auto-compact at tokens:   auto (default)
+  Max output tokens:        128000 (default)
+  Prompt caching:           on
+  Prompt cache TTL:         5m (default)
+  Executor:                 local (default)
+  Sandbox:                  off
+  Network:                  not restricted (local executor)
+  Transport:                memory (default)
+  Daemon idle minutes:      30 (default)
+  Log level:                info (default)
+  MCP servers (user):       0
+  Skill overrides:          0
+
+  Change with: onlybash config set <key> <value>
+
+  enter to change Editor mode · o for Output style · ←/→ to switch · esc to close
+

@@ -77,8 +77,10 @@ settings:
   autoMemoryEnabled
   availableModels[]
   availableModels[].
+  axScreenReader
   backgroundWake
   backgroundWakeLimit
+  budgetExceededCommand
   cleanupPeriodDays
   compactKeepTokens
   compactMethod
@@ -86,6 +88,7 @@ settings:
   daemonIdleMinutes
   dataDir
   dbUrl
+  defaultSessionBudgetUsd
   disableAllHooks
   disableSkillShellExecution
   disabledMcpjsonServers[]
@@ -165,6 +168,7 @@ settings:
   modelSettings{}..maxEffortLevel
   natsUrl
   notifySpawner
+  outputStyle
   permissions.$comment[]
   permissions.$comment[].
   permissions.additionalDirectories[]
@@ -180,6 +184,7 @@ settings:
   permissions.disableAutoMode
   permissions.disableBypassPermissionsMode
   preferredNotifChannel
+  prefersReducedMotion
   projectWorkspace
   promptCacheTTL
   promptCaching

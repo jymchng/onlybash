@@ -1,0 +1,36 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-374/run/p…
+
+[38;5;205m[48;5;236m❯ [39m/output-style [49m
+[38;5;241m  ⎿  Output styles (choose one with /output-style <name>):[39m
+     [38;5;241m✔ default · Short, direct answers for software[39m
+     [38;5;241mengineering[39m
+     [38;5;241m  Proactive · Starts at once and decides routine[39m
+       [38;5;241mquestions itself[39m
+     [38;5;241m  Concise · Leads with the result, without preamble or[39m
+       [38;5;241mrecap[39m
+     [38;5;241m  Explanatory · Adds short insights on why the code is[39m
+       [38;5;241mas it is
+[39m     [38;5;241m  Learning · Explains, and leaves small pieces of code[39m
+       [38;5;241mfor you to write[39m
+     [38;5;241m  Team · How this team writes[39m
+     [38;5;241m  Pirate · Answers like a pirate[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+

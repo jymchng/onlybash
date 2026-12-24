@@ -347,8 +347,17 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		defer func() { s.workflows.TaskEnded(task.ID, task.State, task.Error) }()
 	}
 
+	tally := &runTally{}
+	settle := func() { // what the run cost is saved with its end
+		others := 0.0
+		if depth == 0 {
+			others = s.ledger.other(task.SessionID, true)
+		}
+		task.Spent = tally.spent(others)
+	}
 	defer func() {
 		if v := recover(); v != nil {
+			settle()
 			e.crashed(ctx, task, out, v)
 		}
 	}()
@@ -500,6 +509,18 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	}
 	flag := taskFlag(task)
 	on, _ := taskSwitches(task) // off when they cannot be read: reportSwitches says so
+	// The run's model requests carry the main conversation's id: a
+	// subagent or teammate session resolves to the session that spawned it,
+	// also when its turn was sent from the agents hub.
+	conversation, of := conversationID(ctx, s.Store, session.ID, task), ""
+	var budget *runtime.SessionBudget
+	if depth > 0 {
+		of = conversation // a subagent's cost counts there
+	} else if budget, err = s.sessionBudget(ctx, task, agent, session.ID, on.SessionBudgetUSD); err != nil {
+		e.fail(ctx, task, err)
+		e.report(out, "", err)
+		return
+	}
 	cfg := runtime.Config{
 		Session:        session,
 		Agent:          agent,
@@ -509,7 +530,8 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		Shells:         s.shells,
 		Crashes:        s.crashes,
 		PricingFor:     s.pricesOf(ctx, agent.Provider),
-		Spent:          s.spentBy(ctx, task),
+		Spent:          s.spentBy(task, tally, of),
+		SessionBudget:  budget,
 		RepeatNotice:   config.RepeatCallNotice(flag),
 		DefaultTimeout: 120 * time.Second,
 		Workspace:      workdir,
@@ -581,6 +603,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.TaskAgents = agentdefs.List(defs)
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.RuleStore != nil && cfg.Rules == nil {
 		cfg.Rules = &runtime.PermissionRules{}
 	}
@@ -614,10 +637,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 			e.setState(task, stored.State)
 		}
 	}
-	// The run's model requests carry the main conversation's id: a
-	// subagent or teammate session resolves to the session that spawned it,
-	// also when its turn was sent from the agents hub.
-	runCtx := model.WithSessionID(ctx, conversationID(ctx, s.Store, session.ID, task))
+	runCtx := model.WithSessionID(ctx, conversation)
 	if depth == 0 {
 		e.noteInterrupted(ctx, session, task.ID)
 	}
@@ -636,6 +656,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	result, err := engine.Run(runCtx, cfg)
 	s.shells.DropInbox(session.ID, task.ID) // when the run ended before it took over
 	e.endSnapshot(ctx, task, session, snap)
+	settle()
 	switch {
 	case err == nil:
 		e.finish(ctx, task, session, result, started, hold.take())
@@ -657,6 +678,9 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 		e.report(out, "", err)
 	default:
 		e.fail(ctx, task, err)
+		if errors.Is(err, runtime.ErrBudgetExceeded) {
+			s.budgetExceeded(task, agent)
+		}
 		e.notifySpawner(ctx, task, session, "failed", err.Error())
 		e.replyFabric(ctx, task, session, "failed", err.Error())
 		e.report(out, "", err)
@@ -1510,13 +1534,18 @@ func taskSwitches(task *core.Task) (config.Switches, error) {
 // reportSwitches says once in a session that the switches are off because a
 // settings file cannot be read.
 func (e *Executor) reportSwitches(ctx context.Context, task *core.Task, session *core.Session) {
-	problem := config.SwitchProblem()
+	e.reportSettings(ctx, task, session, session.ID, config.SwitchProblem())
+}
+
+// reportSettings says a problem with the settings, once while it lasts; key
+// names the kind of problem in this session.
+func (e *Executor) reportSettings(ctx context.Context, task *core.Task, session *core.Session, key, problem string) {
 	e.mu.Lock()
-	news := problem != e.toldSwitches[session.ID]
+	news := problem != e.toldSwitches[key]
 	if problem == "" {
-		delete(e.toldSwitches, session.ID)
+		delete(e.toldSwitches, key)
 	} else {
-		e.toldSwitches[session.ID] = problem
+		e.toldSwitches[key] = problem
 	}
 	e.mu.Unlock()
 	if problem != "" && news {

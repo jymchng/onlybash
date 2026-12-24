@@ -61,6 +61,9 @@ type Config struct {
 	// Spent, when set, is told what each reply used and cost. priced is
 	// false when its model has no known price.
 	Spent func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool)
+	// SessionBudget limits the whole conversation when the run has no dollar
+	// budget of its own. The model is not told of it.
+	SessionBudget *SessionBudget
 	// RepeatNotice lists the counts of identical tool calls in a row at which
 	// the result says so (settings repeatCallNotice). Empty: never.
 	RepeatNotice []int
@@ -196,6 +199,10 @@ type Config struct {
 	// people who write them may read this computer's files.
 	FileMentions           []string
 	MentionsOff, TypedHere bool
+	// OutputStyle is the style in force; nil leaves the conversation's alone.
+	OutputStyle *core.OutputStyle
+	// Reply, when set, is the whole answer: the model is not asked.
+	Reply string
 	// Images are the pictures pasted into the prompt, kept in StateDir
 	// (KeepImage).
 	Images []ImageRef

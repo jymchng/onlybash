@@ -1,0 +1,46 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/data/workspace/wt/tmp-358/w1/proj
+
+❯ Hello one
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello one
+
+✻ Brewed for 0s · 1.0M tokens · $1.00
+
+❯ Hello two
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello two
+
+✻ Pondered for 0s · 1.0M tokens · $1.00
+
+❯ Hello three
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello three
+
+✻ Noodled for 0s · 1.0M tokens · $1.00
+
+❯ Hello four
+
+Thought for 0s
+
+● Hello from the stand-in. You said: Hello four
+
+✻ Brewed for 0s · 1.0M tokens · $1.00
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · Context left until auto-compact: 0% · ← for agents
+

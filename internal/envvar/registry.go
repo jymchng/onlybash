@@ -26,6 +26,15 @@ const (
 // project's settings cannot set it.
 const FileMentions = "ONLYBASH_DISABLE_FILE_MENTIONS"
 
+// ScreenReader starts the TUI for a screen reader; Claude Code's own name is
+// read too: a person sets it once for the machine. A project's settings
+// cannot set it.
+const (
+	ScreenReader      = "ONLYBASH_AX_SCREEN_READER"
+	ScreenReaderCC    = "CLAUDE_AX_SCREEN_READER"
+	ScreenReaderQuiet = "ONLYBASH_AX_STARTUP_QUIET_MS"
+)
+
 // EffortLevel is the reasoning effort that wins over every other choice.
 const EffortLevel = "ONLYBASH_EFFORT_LEVEL"
 
@@ -47,6 +56,8 @@ var Vars = []Var{
 	{"ONLYBASH_GOAL_FLOW_MAX_GOALS", "", "most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals"},
 	{"ONLYBASH_HANDOVER_MAX_WAIT", "", "how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up"},
 	{FileMentions, "CLAUDE_CODE_DISABLE_FILE_MENTIONS", "`@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's)"},
+	{ScreenReader, ScreenReaderCC, "`1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings)"},
+	{ScreenReaderQuiet, "CLAUDE_AX_STARTUP_QUIET_MS", "with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait)"},
 	{"ONLYBASH_MENTION_MAX_FILES", "", "most workspace files the @ picker indexes (default 100000)"},
 	{"ONLYBASH_HISTORY_MAX_BYTES", "", "size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304)"},
 	{"ONLYBASH_STOP_HOOK_BLOCK_CAP", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50)"},
@@ -198,8 +209,8 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_ENABLE_":                "a Claude Code feature OnlyBash does not have",
 	"CLAUDE_CODE_EXPERIMENTAL":           "a Claude Code experiment",
 	"CLAUDE_CODE_FORCE_":                 "terminal behaviour of Claude Code's own UI",
-	"CLAUDE_AX":                          "screen-reader tuning of Claude Code's own UI",
-	"CLAUDE_CODE_ACCESSIBILITY":          "screen-reader tuning of Claude Code's own UI",
+	"CLAUDE_AX":                          "fine tuning of Claude Code's own screen reader mode",
+	"CLAUDE_CODE_ACCESSIBILITY":          "no terminal cursor for screen magnifiers in the full-screen view",
 	"MCP_":                               "MCP connection batching, caching and OAuth of Claude Code's client",
 	"CLAUDE_CODE_MCP":                    "MCP connection details of Claude Code's client",
 	"CLAUDE_CODE_RESUME":                 "Agent SDK resume behaviour",

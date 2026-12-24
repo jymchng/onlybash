@@ -224,10 +224,9 @@ func (set *Set) add(src Source, s config.HookSettings, err error, off bool, stor
 
 // judge pins the source's content and compares it with the last decision.
 func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
-	newer := slices.ContainsFunc(s.Handlers, func(h Handler) bool { return sessionEvent(h.Event) })
 	version := 1
-	if newer {
-		version = 2
+	for _, h := range s.Handlers {
+		version = max(version, eventVersion(h.Event))
 	}
 	s.Hash, s.Files = contentHash(version, s.File, canon), map[string]string{}
 	for _, h := range s.Handlers {
@@ -247,9 +246,12 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	}
 	s.ApprovalHash = approvalHash(s.Hash, s.Files)
 	prev, known := store.find(s.Project, s.File)
-	before := known && newer && prev.Hash == contentHash(1, s.File, canon)
-	if before {
-		prev.Hash = s.Hash // the same text; its session events still wait
+	covers := version // the events the decision is about
+	for v := 1; known && v < version; v++ {
+		if prev.Hash == contentHash(v, s.File, canon) {
+			covers, prev.Hash = v, s.Hash // the same text; its newer events still wait
+			break
+		}
 	}
 	changes := prev.changes(*s)
 	switch {
@@ -260,7 +262,7 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	case prev.Decision == Approved:
 		s.Status = StatusApproved
 		for i := range s.Handlers {
-			if h := &s.Handlers[i]; before && sessionEvent(h.Event) && h.State == "" {
+			if h := &s.Handlers[i]; eventVersion(h.Event) > covers && h.State == "" {
 				h.State, h.Problem = StateUnapproved, "this file was approved before OnlyBash ran "+h.Event+" hooks; approve it again"
 			}
 		}

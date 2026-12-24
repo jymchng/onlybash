@@ -416,16 +416,14 @@ func (s *Server) pricesOf(ctx context.Context, provider string) func(string) mod
 func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, modelID, sessionID string) (complete runtime.CompleteFunc, cost func() *float64) {
 	price := s.pricingFor(ctx, provider, modelID)
 	var usd float64
-	spent := s.spentBy(ctx, s.latestTask(ctx, sessionID))
+	spent := s.spentBy(s.latestTask(ctx, sessionID), nil, sessionID)
 	complete = func(ctx context.Context, req model.Request) (*model.Response, error) {
 		sentAt := time.Now()
 		resp, err := p.Complete(ctx, req)
 		if err == nil && resp != nil {
 			c := model.UsageCost(resp.Usage, price.At(sentAt))
 			usd += c
-			if spent != nil {
-				spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
-			}
+			spent(modelID, sentAt, resp.Usage, c, price.HasPrice())
 		}
 		return resp, err
 	}

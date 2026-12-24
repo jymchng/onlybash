@@ -1,0 +1,60 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /tmp/demo…
+
+❯ what is in @docs/note.txt#10-12
+
+  ⎿  Read docs/note.txt#10-12 (3 lines)
+
+● Hello from the stand-in. You said: n the message above.
+  The text of one that is unchanged is further up. The
+  contents, as they are now:
+
+  <file path="docs/note.txt" lines="10-12">
+  line 10 of the note
+  line 11 of the note
+  line 12 of the note
+  </file>
+  </mentioned-files>
+
+❯ and @docs/note.txt#4 @docs/big.txt#19999-20050
+  @docs/a#2.txt and @docs/note.txt#40-50 @docs/note.txt#9-3
+
+  ⎿  Read docs/note.txt#4 (1 line)
+     Read docs/big.txt#19999-20050 (2 lines, the file ends
+     at line 20000)
+     Read docs/a#2.txt (1 line)
+     Not read docs/note.txt#40-50 (the file has 30 lines)
+     Not read docs/note.txt#9-3 (the first line comes after
+     the last)
+
+● Hello from the stand-in. You said: <file
+  path="docs/note.txt" lines="4-4">
+  line 4 of the note
+  </file>
+  <file path="docs/big.txt" lines="19999-20000">
+  19999 of a big file
+  20000 of a big file
+  </file>
+  <file path="docs/a#2.txt">
+  the sharp file
+  </file>
+  </mentioned-files>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

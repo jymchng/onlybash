@@ -281,6 +281,19 @@ func (e *EngineImpl) stopHook(ctx context.Context, cfg *Config, st *runState, la
 	return fmt.Sprintf("A %s hook the user configured says the work is not finished:\n%s", event, hookText(st.ws, out.Reason))
 }
 
+// stopFailureHook runs the StopFailure hooks, in place of Stop's, when a turn
+// of the main agent ends with the model's error err, shown as text. They
+// decide nothing.
+func (e *EngineImpl) stopFailureHook(ctx context.Context, cfg *Config, err error, text string) {
+	kind, details := model.FailureKind(err)
+	if isSubagent(cfg) || cfg.Hooks == nil || !cfg.Hooks.Matches(hooks.StopFailure, kind, nil) {
+		return
+	}
+	req := e.hookRequest(cfg, hooks.StopFailure)
+	req.Kind, req.Error, req.LastMessage = kind, details, text
+	e.runHooks(ctx, cfg, req)
+}
+
 // HookRuleMatches reports whether a permission rule covers a tool call, for
 // a hook's "if": as an ask rule would, on any command of a line. A command
 // this small reader cannot take apart counts as covered, so the hook runs.

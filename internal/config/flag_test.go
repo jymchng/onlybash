@@ -19,6 +19,7 @@ var flagSamples = map[string]string{
 	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low"}}`,
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
+	"axScreenReader": `true`, "prefersReducedMotion": `true`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "spawnSessions": `false`,
@@ -29,6 +30,7 @@ var flagSamples = map[string]string{
 	"maxOutputTokens": `1234`, "promptCaching": `false`, "promptCacheTTL": `"1h"`, "repeatCallNotice": `[7,9]`,
 	"enableAllProjectMcpServers": `true`, "enabledMcpjsonServers": `["pj"]`, "disabledMcpjsonServers": `["pj"]`,
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
+	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`,
 
 	"server": `"http://127.0.0.1:1"`, "apiToken": `"x"`, "env": `{"A_B":"c"}`, "providers": `{"p":{"api":"openai","baseUrl":"http://127.0.0.1:1"}}`,
 	"apiAddr": `"127.0.0.1:1"`, "dataDir": `"/tmp/d"`, "executor": `"docker"`, "sandboxImage": `"img"`,
@@ -38,6 +40,8 @@ var flagSamples = map[string]string{
 	"modelPricing": `{"big-1":{}}`, "apiKeyHelper": `"echo x"`, "enabledPlugins": `{"a@b":true}`,
 	"extraKnownMarketplaces": `{"b":{"source":{"source":"directory","path":"/tmp/x"}}}`,
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
+
+	"budgetExceededCommand": `"true"`,
 
 	"$comment": `"why"`, "$schema": `"https://example.com"`,
 }
@@ -77,6 +81,8 @@ var readFor = map[string]func(dir string, f *Settings) any{
 		ix, _ := InstructionIndex(context.Background(), dir, memory.NewIndexer(), f)
 		return ix.Dir == ""
 	},
+	"defaultSessionBudgetUsd":    flagBudget,
+	"outputStyle":                func(dir string, f *Settings) any { s, _ := ActiveOutputStyle(dir, nil, f); return s.Name },
 	"maxOutputTokens":            func(_ string, f *Settings) any { return MaxOutputTokens(f) },
 	"promptCaching":              func(_ string, f *Settings) any { off, _ := PromptCachePolicy(f); return off },
 	"promptCacheTTL":             func(_ string, f *Settings) any { _, ttl := PromptCachePolicy(f); return ttl },
@@ -98,6 +104,11 @@ func loaded(f *Settings) *Settings {
 
 func flagSwitch(of func(Switches) bool) func(string, *Settings) any {
 	return func(dir string, f *Settings) any { w, _ := ReadSwitches(dir, nil, f); return of(w) }
+}
+
+func flagBudget(dir string, f *Settings) any {
+	w, _ := ReadSwitches(dir, nil, f)
+	return w.SessionBudgetUSD
 }
 
 func serverState(dir string, f *Settings) any {
@@ -308,5 +319,34 @@ func TestSettingsFlagSandbox(t *testing.T) {
 	}
 	if FlagProblem(parseFlag(t, `{"sandboxNetwork":false}`)) != nil {
 		t.Error("the network cannot be turned off")
+	}
+}
+
+// The budget of a conversation beats the project's, not the administrator's,
+// and stays its own.
+func TestSettingsFlagBudget(t *testing.T) {
+	dir, paths := settledFiles(t)
+	knownBudget.Store(nil)
+	flag := parseFlag(t, `{"defaultSessionBudgetUsd":4}`)
+	want := func(f *Settings, usd float64) {
+		t.Helper()
+		if got := flagBudget(dir, f); got != usd {
+			t.Errorf("budget %v, want %v", got, usd)
+		}
+	}
+	save(t, paths[SourceUser], `{"defaultSessionBudgetUsd":3}`)
+	save(t, paths[SourceProject], `{"defaultSessionBudgetUsd":1}`)
+	want(nil, 1)
+	want(flag, 4)
+	save(t, paths["managed"], `{"defaultSessionBudgetUsd":2}`)
+	want(flag, 2)
+	save(t, paths["managed"], `{}`)
+	want(nil, 1)
+	want(flag, 4)
+	save(t, paths[SourceUser], `{broken`)
+	want(nil, 3) // what was known, not the other conversation's
+	want(flag, 3)
+	if err := FlagProblem(parseFlag(t, `{"defaultSessionBudgetUsd":-1}`)); err == nil {
+		t.Error("a negative budget is accepted")
 	}
 }

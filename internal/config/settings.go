@@ -106,6 +106,13 @@ type Settings struct {
 	// a person. A project's settings may lower these, not raise them.
 	BackgroundWake      *bool `json:"backgroundWake,omitempty"`
 	BackgroundWakeLimit *int  `json:"backgroundWakeLimit,omitempty"`
+	// DefaultSessionBudgetUSD is what a conversation may cost when neither
+	// its turn nor its agent has a budget (0: no limit). A project's
+	// settings may lower it, not raise it.
+	DefaultSessionBudgetUSD float64 `json:"defaultSessionBudgetUsd,omitempty"`
+	// BudgetExceededCommand is run when a budget ends a turn, with the turn
+	// as JSON on stdin. User and managed settings only.
+	BudgetExceededCommand string `json:"budgetExceededCommand,omitempty"`
 	// RemoteHosts names other OnlyBash servers runs may start sessions on
 	// (PRD-011). Read from user (and managed) settings only: a project's
 	// settings cannot point the person's agent at another server.
@@ -169,12 +176,20 @@ type Settings struct {
 	// PreferredNotifChannel is how the TUI tells an absent person that it
 	// finished or needs an answer (PRD-072): one of NotifChannels.
 	PreferredNotifChannel string `json:"preferredNotifChannel,omitempty"`
+	// AxScreenReader starts the TUI as plain lines of text for a screen
+	// reader (docs/tui.md, Accessibility). Only the user's and the managed
+	// file count, as in Claude Code.
+	AxScreenReader *bool `json:"axScreenReader,omitempty"`
+	// PrefersReducedMotion keeps the working line still.
+	PrefersReducedMotion *bool `json:"prefersReducedMotion,omitempty"`
 	// EditorMode is how keys work in the TUI's prompt, as in Claude Code:
 	// normal (default) or vim (/config, PRD-079).
 	EditorMode string `json:"editorMode,omitempty"`
 	// VimInsertModeRemaps are two-key sequences that leave vim's INSERT
 	// mode, such as {"jj": "<Esc>"}. A project file cannot set them.
 	VimInsertModeRemaps map[string]string `json:"vimInsertModeRemaps,omitempty"`
+	// OutputStyle names the style of the model's answers (output_styles.go).
+	OutputStyle string `json:"outputStyle,omitempty"`
 	// AutoMemoryEnabled controls loading and saving learned project notes.
 	AutoMemoryEnabled *bool `json:"autoMemoryEnabled,omitempty"`
 	// AutoMemoryDirectory is the parent for per-project memory directories.
@@ -533,6 +548,8 @@ func cloneJSON(m map[string]any) map[string]any {
 	return m
 }
 
+const noScreenReader = "project settings can't turn screen reader mode on or off"
+
 // LoadSettings merges the built-in layer and every settings file. Missing
 // files are skipped; a malformed one is an error naming it. flag is the
 // --settings layer of a task, else this process's own.
@@ -570,6 +587,14 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 			s.RemoteHosts = nil // user scope only (PRD-011)
 			s.Fabric = nil      // user scope only (PRD-014)
 			s.lowerWakeOnly(merged)
+			if b := s.DefaultSessionBudgetUSD; b != 0 && lowerBudget(merged.DefaultSessionBudgetUSD, b) != b {
+				s.DefaultSessionBudgetUSD = 0
+				s.drop(p, "a file in the project can only lower it", "defaultSessionBudgetUsd")
+			}
+			if s.BudgetExceededCommand != "" {
+				s.BudgetExceededCommand = ""
+				s.drop(p, "only your own settings can start a command", "budgetExceededCommand")
+			}
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
@@ -577,13 +602,24 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 				s.CleanupPeriodDays = nil
 				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
 			}
+			if s.AxScreenReader != nil {
+				s.AxScreenReader = nil
+				s.drop(p, noScreenReader, "axScreenReader")
+			}
 			s.dropSandboxKeys(confined)
 			for k := range s.Env { // Windows does not tell the case apart
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
 					delete(s.Env, k)
 					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
 				}
+				if strings.EqualFold(k, envvar.ScreenReader) || strings.EqualFold(k, envvar.ScreenReaderCC) {
+					delete(s.Env, k)
+					s.drop(p, noScreenReader, "env."+k)
+				}
 			}
+		}
+		if s.DefaultSessionBudgetUSD < 0 {
+			return nil, fmt.Errorf("settings %s: defaultSessionBudgetUsd must not be negative", p)
 		}
 		own := merged.Sandbox
 		merged.merge(s)
@@ -625,6 +661,7 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.Provider, o.Provider)
 	str(&s.Theme, o.Theme)
 	str(&s.EditorMode, o.EditorMode)
+	str(&s.OutputStyle, o.OutputStyle)
 	for keys, to := range o.VimInsertModeRemaps {
 		if s.VimInsertModeRemaps == nil {
 			s.VimInsertModeRemaps = map[string]string{}
@@ -687,6 +724,10 @@ func (s *Settings) merge(o *Settings) {
 	if o.BackgroundWakeLimit != nil {
 		s.BackgroundWakeLimit = o.BackgroundWakeLimit
 	}
+	if o.DefaultSessionBudgetUSD > 0 {
+		s.DefaultSessionBudgetUSD = o.DefaultSessionBudgetUSD
+	}
+	str(&s.BudgetExceededCommand, o.BudgetExceededCommand)
 	if o.SubagentWorktrees != nil {
 		s.SubagentWorktrees = o.SubagentWorktrees
 	}
@@ -733,6 +774,12 @@ func (s *Settings) merge(o *Settings) {
 		s.StatusLine = o.StatusLine
 	}
 	str(&s.PreferredNotifChannel, o.PreferredNotifChannel)
+	if o.AxScreenReader != nil {
+		s.AxScreenReader = o.AxScreenReader
+	}
+	if o.PrefersReducedMotion != nil {
+		s.PrefersReducedMotion = o.PrefersReducedMotion
+	}
 	if o.AutoMemoryEnabled != nil {
 		s.AutoMemoryEnabled = o.AutoMemoryEnabled
 	}

@@ -10,7 +10,8 @@ same feature. The naming rule:
 
 The `CLAUDE_CODE_*` names themselves are not read: Claude Code exports some
 of them to the commands it runs, and they would leak into an OnlyBash
-started from inside Claude Code. The exception is the client certificate
+started from inside Claude Code. The exceptions are `CLAUDE_AX_SCREEN_READER`
+and the client certificate
 (`CLAUDE_CODE_CLIENT_CERT`, `_KEY` and `_KEY_PASSPHRASE`), which a company
 sets itself; see [Company network](network.md).
 
@@ -37,6 +38,8 @@ Claude Code. `onlybash config env` lists what OnlyBash reads and which are set.
 | `ONLYBASH_GOAL_FLOW_MAX_GOALS` | (OnlyBash's own) | most goals in a goal-max list (default 1000, at most 10000); overrides settings goalFlow.limits.maxGoals |
 | `ONLYBASH_HANDOVER_MAX_WAIT` | (OnlyBash's own) | how long a daemon handover waits for running tasks and background shells (a Go duration, default 30m; 0 for no limit); past it, idle-but-for-shells exits and busy gives the handover up |
 | `ONLYBASH_DISABLE_FILE_MENTIONS` | `CLAUDE_CODE_DISABLE_FILE_MENTIONS` | `@file` in a prompt only names the file: its content is not sent along (from the environment or your own or managed settings, not a project's) |
+| `ONLYBASH_AX_SCREEN_READER` | `CLAUDE_AX_SCREEN_READER` | `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
+| `ONLYBASH_AX_STARTUP_QUIET_MS` | `CLAUDE_AX_STARTUP_QUIET_MS` | with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |
 | `ONLYBASH_MENTION_MAX_FILES` | (OnlyBash's own) | most workspace files the @ picker indexes (default 100000) |
 | `ONLYBASH_HISTORY_MAX_BYTES` | (OnlyBash's own) | size of ~/.onlybash/history.jsonl past which it is compacted (default 4194304) |
 | `ONLYBASH_STOP_HOOK_BLOCK_CAP` | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | how often in a row a Stop hook may keep a run going (default 8; a tool call resets the count, and a run has at most 50) |
@@ -198,13 +201,13 @@ OnlyBash does with it.
 | `CLAUDE_ASYNC_AGENT_STALL_TIMEOUT_MS` | — Claude Code internals |
 | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | ✅ `ONLYBASH_AUTOCOMPACT_PCT_OVERRIDE`: compact at this percentage of the window (1-100) |
 | `CLAUDE_AUTO_BACKGROUND_TASKS` | — commands move to the background with ctrl+b or run_in_background |
-| `CLAUDE_AX_PREPARK_MS` | — screen-reader tuning of Claude Code's own UI |
-| `CLAUDE_AX_SCREEN_READER` | — screen-reader tuning of Claude Code's own UI |
-| `CLAUDE_AX_STARTUP_QUIET_MS` | — screen-reader tuning of Claude Code's own UI |
+| `CLAUDE_AX_PREPARK_MS` | — fine tuning of Claude Code's own screen reader mode |
+| `CLAUDE_AX_SCREEN_READER` | ✅ `ONLYBASH_AX_SCREEN_READER`: `1` starts the TUI for a screen reader ([Accessibility](tui.md#accessibility)), `0` never; wins over the setting `axScreenReader`; Claude Code's own name is read too (not from a project's settings) |
+| `CLAUDE_AX_STARTUP_QUIET_MS` | ✅ `ONLYBASH_AX_STARTUP_QUIET_MS`: with a screen reader: how long the first prompt waits, in ms (default 3000, at most 600000; 0 for no wait) |
 | `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` | — each bash call starts in the project folder |
 | `CLAUDE_BYTE_STREAM_IDLE_TIMEOUT_MS` | — streaming watchdogs of Claude Code's client (see API_TIMEOUT_MS) |
 | `CLAUDE_CLIENT_PRESENCE_FILE` | — Claude Code internals |
-| `CLAUDE_CODE_ACCESSIBILITY` | — screen-reader tuning of Claude Code's own UI |
+| `CLAUDE_CODE_ACCESSIBILITY` | — no terminal cursor for screen magnifiers in the full-screen view |
 | `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` | — use permissions.additionalDirectories |
 | `CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT` | — terminal behaviour of Claude Code's own UI |
 | `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT` | — a model OnlyBash does not know gets the level as it is |
@@ -554,4 +557,4 @@ OnlyBash does with it.
 | `USE_BUILTIN_RIPGREP` | — OnlyBash searches with the system's tools |
 | `VERTEX_REGION_*` | — Google Cloud hosting is not offered |
 
-60 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.
+62 of Claude Code's 419 variables (counting `VERTEX_REGION_*` once) have an OnlyBash counterpart; the rest belong to features OnlyBash does not have.

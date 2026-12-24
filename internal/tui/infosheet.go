@@ -53,6 +53,7 @@ func (m *model) openInfo(tab string) {
 			s.tab = i
 		}
 	}
+	m.styleShown = m.styleRow()
 	if !m.opts.RemoteServer {
 		loaded, _, _, _ := m.projectInstructions(projectDir(&m.opts)) // /memory says an error
 		for _, l := range loaded {
@@ -85,10 +86,16 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		}
 	}
 	onUsage := !s.help && s.tabs[s.tab] == "Usage"
-	if days := spendingKeys[msg.String()]; onUsage && (days > 0 || msg.String() == "r") {
+	if days := spendingKeys[msg.String()]; onUsage && (days != 0 || msg.String() == "r") {
 		return m.loadSpending(days)
 	}
 	switch msg.String() {
+	case "o":
+		if s.tabs[s.tab] == "Config" { // the list, and the command to choose with
+			m.info = nil
+			m.outputStyleCommand("")
+			m.input.SetValue("/output-style ")
+		}
 	case "enter":
 		if s.tabs[s.tab] == "Config" {
 			return m.toggleEditorMode()
@@ -185,10 +192,10 @@ func (m *model) renderInfoSheet(width int) string {
 	}
 	hint := "←/→ to switch · esc to close"
 	if s.tabs[s.tab] == "Config" {
-		hint = "enter to change Editor mode · " + hint
+		hint = "enter to change Editor mode · o for Output style · " + hint
 	}
 	if s.tabs[s.tab] == "Usage" && m.spending != nil { // here, as the list is longer than the window
-		hint = "d today · w 7 days · m 30 days · r reload · " + hint
+		hint = spendingHint + " · " + hint
 	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
@@ -314,6 +321,7 @@ func (m *model) statusTab() []string {
 		{"Model", shownModel},
 		{"Effort", m.effortFor(shownProvider, shownModel).String()},
 		{"Mode", mode},
+		m.styleShown,
 		{"MCP servers", mcpSummary(m.mcpStatus)},
 		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
@@ -410,6 +418,8 @@ func (m *model) configTab() []string {
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
 		{"Editor mode", m.editorMode()},
+		{"Reduce motion", onOff(&m.opts.ReduceMotion, false)},
+		m.styleShown,
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
 		{"Default permission mode", orDefault(perm, "auto")},

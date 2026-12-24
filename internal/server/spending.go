@@ -1,29 +1,124 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/model"
+	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/shell"
 	"github.com/jymchng/onlybash/internal/store"
 )
 
-// spentBy adds each reply of a run, or of a call made for its conversation,
-// to what its project spent (PRD-078). Subagents are runs of their own, so
-// they are counted there and nowhere else. It is nil for a run that leaves
-// nothing behind.
-func (s *Server) spentBy(ctx context.Context, task *core.Task) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
-	if task != nil && task.Metadata[NoSpendingKey] == "true" {
+// spendingGather is how long replies gather before they are written: all runs
+// of a project and model add to one row, so a write for each reply would make
+// them wait for each other.
+const spendingGather = 250 * time.Millisecond
+
+// ledger holds what was spent until it is in the store. No run waits for the
+// store. A crash loses what the last moment gathered.
+type ledger struct {
+	st store.SpendingStore
+
+	writing sync.Mutex // held by flush, so that a second one waits
+
+	mu   sync.Mutex
+	rows []core.Spending // one for each day, project and model: a few
+	// others is what each conversation cost besides its own turns' replies,
+	// since its last turn ended.
+	others map[string]float64
+}
+
+func newLedger(st store.SpendingStore) *ledger {
+	return &ledger{st: st, others: map[string]float64{}}
+}
+
+func (l *ledger) add(s core.Spending) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.rows) == 0 {
+		time.AfterFunc(spendingGather, l.flush)
+	}
+	for i := range l.rows {
+		if r := &l.rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
+			r.Add(s)
+			return
+		}
+	}
+	l.rows = append(l.rows, s)
+}
+
+// flush writes what has gathered and waits for one that is under way.
+func (l *ledger) flush() {
+	l.writing.Lock()
+	defer l.writing.Unlock()
+	l.mu.Lock()
+	rows := l.rows
+	l.rows = nil
+	l.mu.Unlock()
+	for _, s := range rows {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := l.st.AddSpending(ctx, s); err != nil {
+			slog.Warn("record spending", "err", err)
+		}
+		cancel()
+	}
+}
+
+func (l *ledger) addOther(session string, usd float64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if usd > 0 {
+		l.others[session] += usd
+	}
+}
+
+// other is what others holds for session; take also forgets it.
+func (l *ledger) other(session string, take bool) float64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	usd := l.others[session]
+	if take {
+		delete(l.others, session)
+	}
+	return usd
+}
+
+// runTally adds up one run's replies.
+type runTally struct {
+	mu  sync.Mutex
+	sum core.Spending
+}
+
+func (t *runTally) spent(others float64) *core.TaskSpending {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.sum.Tokens() == 0 && others == 0 {
 		return nil
 	}
-	project := settingsDir(task) // a subagent's worktree has its parent's
-	if s.ext != nil && s.ext.localProjects {
-		project = config.ProjectKey(project)
+	return &core.TaskSpending{SpendingGroup: t.sum.Group(""), OthersUSD: others}
+}
+
+// spentBy adds each reply of a run, or of a call made for its conversation,
+// to what its project spent (PRD-078). Subagents are runs of their own, so
+// they are counted there and nowhere else; a run that leaves nothing behind is
+// not counted. tally, when set, gets each reply too, and so does the
+// conversation of, unless that is "".
+func (s *Server) spentBy(task *core.Task, tally *runTally, of string) func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
+	counted := task == nil || task.Metadata[NoSpendingKey] != "true"
+	project := ""
+	if counted {
+		project = settingsDir(task) // a subagent's worktree has its parent's
+		if s.ext != nil && s.ext.localProjects {
+			project = config.ProjectKey(project)
+		}
 	}
-	ctx = context.WithoutCancel(ctx) // the reply is paid for
 	return func(modelID string, sentAt time.Time, u model.Usage, usd float64, priced bool) {
 		sp := core.Spending{
 			Day: sentAt.Local().Format(time.DateOnly), Project: project, Model: modelID, CostUSD: usd,
@@ -35,12 +130,68 @@ func (s *Server) spentBy(ctx context.Context, task *core.Task) func(modelID stri
 		if sp.Tokens() == 0 {
 			return
 		}
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		if err := s.Store.AddSpending(ctx, sp); err != nil {
-			slog.Warn("record spending", "err", err)
+		if tally != nil {
+			tally.mu.Lock()
+			tally.sum.Add(sp)
+			tally.mu.Unlock()
+		}
+		if of != "" {
+			s.ledger.addOther(of, usd)
+		}
+		if counted {
+			s.ledger.add(sp)
 		}
 	}
+}
+
+// sessionBudget is the default budget for a turn of a conversation, nil when
+// there is none or the turn or its agent has one of its own. Only then the
+// earlier turns are looked up.
+func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core.Agent, sessionID string, limit float64) (*runtime.SessionBudget, error) {
+	if limit <= 0 || task.Execution.Unlimited || task.Execution.MaxBudgetUSD > 0 || agent.Execution.MaxBudgetUSD > 0 {
+		return nil, nil
+	}
+	tasks, err := s.Store.ListTasks(ctx, store.TaskFilter{SessionID: sessionID, Roots: true})
+	if err != nil {
+		return nil, err
+	}
+	earlier := 0.0
+	for _, t := range tasks {
+		if t.ID == task.ID || t.Spent == nil {
+			continue
+		}
+		earlier += t.Spent.OthersUSD
+		if t.Spent.CostUSD != nil {
+			earlier += *t.Spent.CostUSD
+		}
+	}
+	return &runtime.SessionBudget{LimitUSD: limit, Earlier: func() float64 { return earlier + s.ledger.other(sessionID, false) }}, nil
+}
+
+// budgetExceeded runs the person's budgetExceededCommand for a turn that a
+// budget ended, with the turn as JSON on stdin. Nothing waits for it.
+func (s *Server) budgetExceeded(task *core.Task, agent *core.Agent) {
+	st, err := config.LoadSettings() // without what a project's files say
+	if err != nil || st.BudgetExceededCommand == "" {
+		return
+	}
+	doc, err := json.Marshal(struct {
+		*core.Task
+		Provider string `json:"provider"`
+		Model    string `json:"model"`
+	}{task, agent.Provider, agent.Model})
+	if err != nil {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		cmd := shell.Command(ctx, shell.Path(), st.BudgetExceededCommand)
+		cmd.Stdin, cmd.WaitDelay = bytes.NewReader(doc), time.Second
+		if err := cmd.Run(); err != nil {
+			slog.Warn("budgetExceededCommand", "err", err)
+		}
+	}()
 }
 
 // latestTask is a session's newest task, or nil.

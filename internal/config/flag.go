@@ -41,10 +41,11 @@ var flagUses = map[string]flagUse{
 	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
 	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
 	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
+	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask,
 
 	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
 	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
-	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient,
+	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
 
 	"server": flagDaemon, "apiToken": flagDaemon, "env": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
 	"dataDir": flagDaemon, "executor": flagDaemon, "sandboxImage": flagDaemon, "remoteHosts": flagDaemon,
@@ -52,7 +53,7 @@ var flagUses = map[string]flagUse{
 	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
 	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
 	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
-	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon,
+	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "budgetExceededCommand": flagDaemon,
 
 	"$comment": flagNote, "$schema": flagNote,
 }
@@ -280,6 +281,19 @@ func FlagModels(models []string) []string {
 		return AllowedModels(f.AvailableModels, models)
 	}
 	return models
+}
+
+// DropFlagStyle takes outputStyle out of this process's own --settings, for
+// a style chosen since, and returns what tasks carry from then on.
+func DropFlagStyle() (string, error) {
+	f := ownFlag.Load()
+	if f == nil {
+		return "", nil
+	}
+	next := *f
+	next.OutputStyle = ""
+	ownFlag.Store(&next)
+	return next.TaskFlag()
 }
 
 // FlagRules are the permission rules of this process's own --settings.

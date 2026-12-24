@@ -160,6 +160,10 @@ type runState struct {
 	startedAt   time.Time            // when the run began
 	watch       func() time.Duration // since then, for the completion's elapsed_ms
 	clock       func() time.Time
+	// style is the output style in the system prompt, and styleMark names
+	// the one this run's prompt changes to (output_style.go).
+	style     core.OutputStyle
+	styleMark string
 	// structured is the structured_output result (--json-schema), and
 	// nudges how often a text answer was sent back for it.
 	structured string
@@ -261,6 +265,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		callerCtx: callerCtx,
 		gitRepo:   inGitRepo(ws.Workspace),
 	}
+	styleNotice := st.openStyle()
+	if b := cfg.SessionBudget; b != nil && b.LimitUSD > 0 && exec.MaxBudgetUSD == 0 && !exec.Unlimited {
+		st.meter.session = b
+		st.meter.nearBudget() // an earlier turn has said so
+	}
 	var instructions []memory.Loaded
 	if len(cfg.MemoryFiles) > 0 || len(cfg.MemoryIndex.Entries) > 0 {
 		instructions = loadInstructions(runCtx, &cfg)
@@ -294,6 +303,9 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if cfg.Session != nil && !cfg.InheritPermissionMode && cfg.Execution.PermissionMode != "" {
 		// The mode the client sent with this turn is the session's mode.
 		_ = cfg.Modes.Set(cfg.Session.ID, cfg.Execution.PermissionMode)
+	}
+	if cfg.Reply != "" {
+		return e.answerAlone(st, cfg.Reply)
 	}
 	var prompt string
 	if name, args, ok := invokedReview(&cfg); ok {
@@ -346,11 +358,11 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 	if berr := e.interruption(runCtx, st); berr != nil {
 		return &Result{Elapsed: watch(), Cancelled: errors.Is(berr, ErrCancelled)}, berr
 	}
-	prompt += block
+	prompt = styleNotice + prompt + block
 	if len(files) > 0 {
 		e.emit(&cfg, "prompt.files", map[string]any{"files": files})
 	}
-	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID}
+	entry := TranscriptEntry{Role: model.RoleUser, Content: prompt, Images: cfg.Images, Timestamp: now(), TaskID: taskID, Style: st.styleMark}
 	if shown.Files = files; prompt != shown.Text {
 		entry.Shown = &shown
 	}
@@ -475,6 +487,10 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			werr := err // a Problem is a sentence for the person already
 			if p := (*model.Problem)(nil); !errors.As(err, &p) {
 				werr = fmt.Errorf("runtime: model turn %d: %w", st.turn, err)
+			}
+			e.stopFailureHook(runCtx, &cfg, err, werr.Error())
+			if berr := e.interruption(runCtx, st); berr != nil {
+				return finalize(berr)
 			}
 			e.failRun(st, werr, "failed")
 			return finalize(werr)
@@ -824,6 +840,7 @@ func (e *EngineImpl) baseSystemPrompt(cfg *Config, st *runState, now time.Time) 
 		ExtraDirs:      cfg.ExtraDirs,
 		Todos:          st.ws.Todos(),
 		OmitVolatile:   true,
+		Style:          &st.style,
 	})
 	if cfg.Task != nil {
 		// Claude Code's --system-prompt replaces the built prompt and
@@ -994,7 +1011,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 	if e.cancel.Load() || (st.callerCtx != nil && st.callerCtx.Err() != nil) {
 		_ = e.checkpoint(context.WithoutCancel(ctx), st, "cancelled")
 		e.transitionTask(st.cfg, core.TaskCancelled, "", "cancelled")
-		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled"})
+		e.emit(st.cfg, "task.cancelled", map[string]any{"turn": st.turn, "reason": "cancelled", "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 		return fmt.Errorf("%w: stopped after turn %d", ErrCancelled, st.turn)
 	}
 	// Context ended without an operator cancel: the wall clock ran out.
@@ -1007,7 +1024,7 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn})
+	e.emit(st.cfg, "task.failed", map[string]any{"error": err.Error(), "turn": st.turn, "tokens": st.meter.Usage().Total(), "cost_usd": st.meter.Cost()})
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1039,13 +1056,16 @@ func budgetBreach(m *BudgetMeter, now time.Time) error {
 	if snap.MaxCost > 0 && cost <= 0 {
 		breaches = append(breaches, fmt.Sprintf("cost exhausted ($%.4f)", cost))
 	}
+	if used, limit := m.budget(); m.session != nil && used >= limit {
+		breaches = append(breaches, sessionSpent(used, limit))
+	}
 	if snap.MaxRuntime > 0 && runtime <= 0 {
 		breaches = append(breaches, "wall time exhausted")
 	}
 	if len(breaches) == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %v", ErrBudgetExceeded, breaches)
+	return fmt.Errorf("%w: %s", ErrBudgetExceeded, strings.Join(breaches, ", "))
 }
 
 // effectiveExecution merges the run, task and agent execution configs, with

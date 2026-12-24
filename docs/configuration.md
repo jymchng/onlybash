@@ -87,7 +87,7 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
 ```
 
 * The daemon serves all your conversations, so a key that belongs to it cannot
-  differ in one of them: `env`, `providers`, `modelPricing`, `apiKeyHelper`, `hooks`,
+  differ in one of them: `env`, `providers`, `modelPricing`, `apiKeyHelper`, `budgetExceededCommand`, `hooks`,
   `enableHooks`, `allowManagedHooksOnly`, `enabledPlugins`,
   `extraKnownMarketplaces`, `goalFlow`, `remoteHosts`, `fabric`, `acceptRemoteSpawn`,
   `executor`, `sandboxImage`, and where the daemon runs, stores and logs. Such a
@@ -95,6 +95,8 @@ onlybash -p "tidy the docs" --settings '{"permissions":{"ask":["Bash(git push *)
   the same, so a copy of your settings file works.
 * `sandbox` can turn the [command sandbox](#command-sandbox) on or make it stricter,
   not loosen yours; `sandboxNetwork` can be turned off.
+* `defaultSessionBudgetUsd` counts for this conversation in place of yours and the
+  project's; one in the managed settings goes before it.
 * `disableAllHooks` switches your hooks and the project's off, not the managed ones.
 * A Claude Code key that OnlyBash has no use for is named in a warning.
 * A server that others share takes only `permissions` from a conversation; any other
@@ -160,6 +162,7 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
+| `outputStyle` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
 
@@ -268,8 +271,11 @@ onlybash trust --revoke             # forget the answer
   "effortLevel": "medium",            // reasoning effort: low | medium | high | xhigh (see Reasoning effort)
   "modelSettings": {"gpt-6-luna": {"effortLevel": "high"}}, // the effort of one model; /effort writes it
   "statusLine": {"type": "command", "command": "~/bin/status.sh"}, // first output line under the footer (/statusline)
+  "axScreenReader": false,             // true: the TUI as plain lines for a screen reader; user settings only (docs/tui.md, Accessibility)
+  "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
+  "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)
@@ -286,6 +292,8 @@ onlybash trust --revoke             # forget the answer
   "spawnSessions": true,              // spawn_session / session_status: agents start other sessions (daemon only)
   "backgroundWake": true,             // the daemon starts a turn when an idle session's background work ends; a project may only turn it off
   "backgroundWakeLimit": 10,          // how many such turns in a row without a prompt from you; a project may only lower it
+  "defaultSessionBudgetUsd": 5,       // what a conversation may cost; 0 or left out: no limit. A project may only lower it (see Budgets)
+  "budgetExceededCommand": "~/bin/over-budget.sh", // run when a budget ends a turn; user and managed settings only
   "notifySpawner": "wake",            // wake | queue | turn: how a spawned session's finished turn reaches its idle spawner
   "acceptRemoteSpawn": true,          // this server accepts sessions other daemons start here (POST /v1/remote/spawn)
   "fabric": {"acceptSpawn": false},   // user/managed settings only: other machines of the cluster may start sessions here (PRD-014)
@@ -613,9 +621,10 @@ turns; the TUI adds them to the session's cost.
 
 #### What was spent
 
-`onlybash usage [--days N]` and `/usage` add up tokens and estimated cost per
+`onlybash usage [--days N | --all]` and `/usage` add up tokens and estimated cost per
 day, project and model, over all conversations of the server. The default is 7
-days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
+days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days, or `a` for all, which is shown by
+month. The bars compare the days, or months, by cost.
 
 - Subagents, compactions, goal checks, and runs that failed or were cancelled
   count, each once. A git worktree counts as its main checkout.
@@ -624,6 +633,8 @@ days, today included; in `/usage` press `d`, `w` or `m` for today, 7 or 30 days.
   the model, tokens and cost, in `~/.onlybash/daemon/spending.jsonl` (PostgreSQL: the table `spending`). To
   start again, stop the daemon and delete the file: it then starts from the
   conversations still stored.
+- What was spent is written about four times a second, so a crash can lose the
+  last moment. Each task also keeps what it cost (`spent` in `GET /v1/tasks/{id}`).
 - A model without a price is `unknown`, never 0. The price is the one in effect
   when the request was sent: setting `modelPricing` later changes nothing before.
 - Days before you upgraded come from the finished runs still stored. They have no
@@ -1301,6 +1312,35 @@ cleared after the merge; otherwise `ONLYBASH_MAX_TURNS` lowers a zero or
 higher `max_turns` (never an unlimited task, and never raises a tighter
 limit). A limit is never inferred from a missing field or a phase.
 
+#### Budgets
+
+`defaultSessionBudgetUsd` in your settings limits what a conversation may cost
+when nothing else does. The first of these that is set holds, alone:
+
+1. the turn's own budget: `--max-budget-usd` in print mode, or
+   `execution.max_budget` of a task,
+2. the agent's `execution.max_budget`,
+3. `defaultSessionBudgetUsd`.
+
+The first two limit one turn. The default is for the whole conversation: all its
+turns, also failed ones, with their subagents, `/compact` and goal checks. With
+`--max-budget-usd` and an agent's budget the CLI sends the lower one. A session
+that an agent started with `spawn_session` is a conversation of its own.
+
+At 80% you see one warning; the model is not told of it. Beyond the limit the turn
+fails with `budget exceeded`, and so does the next one in that conversation, until
+you raise the setting or start another. The check follows each reply, so the last
+one can go beyond the limit; a subagent that is at work is not stopped, but its
+cost counts at once. A model without a price costs nothing here, and you are told.
+Turns from before this version do not count.
+
+A project's settings file can lower the default, not raise or lift it, and cannot
+set the command. `budgetExceededCommand` runs when any limit of a turn (dollars,
+tokens or time) ends it, on the machine of the daemon, for at most 30 seconds. It
+gets the turn as JSON on stdin: what `GET /v1/tasks/{id}` says of it, such as
+`task_id`, `session_id`, `error`, `spent` and the prompt (`input`), with `provider`
+and `model`.
+
 User-facing ways to set them:
 
 | Surface | Behaviour |
@@ -1309,6 +1349,7 @@ User-facing ways to set them:
 | `onlybash agent get` | Prints `0` as `unlimited` |
 | `onlybash -p` / `onlybash chat --print --max-turns N` | Explicit turn cap; a run that hits it ends `error_max_turns`; omitted = unlimited |
 | `onlybash -p` / `onlybash chat --print --max-budget-usd` | Explicit cost cap for print mode; omitted = unlimited |
+| `settings.json` `defaultSessionBudgetUsd` | Cost cap of each conversation without another budget; omitted = unlimited |
 | `ONLYBASH_MAX_TURNS` (`CLAUDE_CODE_MAX_TURNS`) | Caps turns when no tighter/unlimited setting applies |
 | `settings.json` `maxOutputTokens` | Per-reply output cap, default `128000` (`ONLYBASH_MAX_OUTPUT_TOKENS`) |
 | `settings.json` `autoCompactTokens` | Compaction threshold, default `400000` (`ONLYBASH_AUTOCOMPACT_TOKENS` / `autoCompactWindow`) |
@@ -1790,6 +1831,7 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
 | `preferredNotifChannel` | the same, except that `auto` never rings the bell in Terminal.app ([Notifications](tui.md#notifications)) |
+| `axScreenReader`, `prefersReducedMotion` | the same ([Accessibility](tui.md#accessibility)) |
 | `effortLevel`, `modelSettings.MODEL.effortLevel` | the same ([Reasoning effort](#reasoning-effort)); the other fields of `modelSettings` are accepted and not used |
 | `enabledPlugins`, `extraKnownMarketplaces` | the same, except that a project's settings only suggest ([plugins.md](plugins.md)) |
 | `hooks`, `disableAllHooks`, `allowManagedHooksOnly` | the same format; nothing runs before you approve it ([Hooks](#hooks)) |
@@ -1826,6 +1868,7 @@ can refuse, allow or change what happens, or give the model context. The `hooks`
 | `PostToolUse`, `PostToolUseFailure` | after a call | tells the model; the call is not undone |
 | `UserPromptSubmit` | before a prompt is read | drops the prompt; a task's first prompt fails the task |
 | `Stop`, `SubagentStop` | before a run ends | keeps it going, at most 8 times in a row (`ONLYBASH_STOP_HOOK_BLOCK_CAP`; a tool call resets the count) and 50 times in all |
+| `StopFailure` | when the model's API fails and that ends the turn, in place of `Stop` | nothing |
 | `SessionStart` | with the first prompt of a conversation, and after a compaction | nothing; what the hook prints is context for the model |
 | `PreCompact` | before `/compact` or automatic compaction | stops it; what the hook prints is an instruction for the summary |
 | `SessionEnd` | when you leave a conversation | nothing |
@@ -1868,6 +1911,7 @@ project's file.
 | `SessionEnd` (`reason`) | `clear`; `resume` (you went to another conversation with `/resume`); `prompt_input_exit`; `other` (`-p`, a closed terminal, a signal, `onlybash stop`) |
 | `PreCompact` (`trigger`) | `manual`, `auto` |
 | `Notification` (`notification_type`) | `permission_prompt`: a permission, plan or question is open and no key was pressed for 6 seconds; `idle_prompt`: 60 seconds after the work ended, no key since; `agent_needs_input`, `agent_completed`: another session changed while the agents view is open |
+| `StopFailure` (`error`) | `rate_limit`; `authentication_failed` (HTTP 401 or 403, or the ChatGPT session expired); `billing_error`; `invalid_request`, also a conversation that is too long; `model_not_found`; `server_error`, also an overloaded service or a stream that broke off; `unknown`, such as no connection |
 
 ```jsonc
 { "hooks": {
@@ -1885,9 +1929,15 @@ project's file.
   `ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS` sets it. When you quit while a turn
   works, it goes on in the background and the hooks run after it. `/background`
   ends nothing. The hooks do not run when the daemon is stopped or killed first.
+- `StopFailure` runs after the retries and the fallback models, before the
+  error is shown, and gets it as `error`, `error_details` (the HTTP status, if
+  there was one) and `last_assistant_message` (the text you see). What the hook
+  prints and its exit code count for nothing. Only `|` divides a list in its
+  matcher. It runs for the main agent, not for a subagent, and not when you
+  stop the turn or a budget ends it.
 - `Notification` hooks do not depend on `preferredNotifChannel`.
 - A session hook that fails, prints to stderr with an error, or takes too long
-  is reported with its reason (not `Notification`), and the session goes on.
+  is reported with its reason (not `Notification` and `StopFailure`), and the session goes on.
 - A file approved before OnlyBash ran these events keeps its other hooks; the
   new ones wait until you approve it again.
 
@@ -1915,7 +1965,10 @@ the environment above; `onFailure` and `enableHooks`. Refer to scripts with
 `$CLAUDE_PROJECT_DIR`: a relative path is looked up in the run's folder, which
 is another one in a worktree. Other events and hook types than those above are
 listed as unsupported, and so are not run. `SessionStart` has no
-`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`.
+`CLAUDE_ENV_FILE`, `initialUserMessage`, `watchPaths` or `reloadSkills`, and no
+hook has `terminalSequence`. `StopFailure` never has the errors
+`oauth_org_not_allowed`, `account_on_hold`, `cloud_credential_error` and
+`max_output_tokens`: OnlyBash does not tell them apart, or ends no turn for them.
 
 ## Skills and MCP servers
 
