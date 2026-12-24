@@ -17,20 +17,70 @@ is the skill's to use.
 
 ```markdown
 ---
-name: release-notes            # lowercase letters, digits, hyphens; ≤ 64
-description: Write release notes from the git log. Use when asked for a changelog or release notes.
-argument-hint: "[version]"     # optional: shown dim after `/release-notes ` when the name is complete
-allowed-tools: Bash(git *)     # optional: rules that allow the skill's own commands
-disallowed-tools: WebFetch     # optional: refused from here to the end of the turn
-disable-model-invocation: true # optional: only the user can run it (/release-notes)
-user-invocable: false          # optional: only the model can load it
+name: release-notes
+description: Write release notes from the git log.
+when_to_use: Use when asked for a changelog or release notes.
+argument-hint: "[version]"
+arguments: version
+allowed-tools: Bash(git *)
 ---
-Summarise the commits since the last tag for version $ARGUMENTS.
+Summarise the commits since the last tag for version $version.
 See template.md for the format.
 ```
 
+| Field | |
+| --- | --- |
+| `name` | lowercase letters, digits, hyphens; at most 64 |
+| `description`, `when_to_use` | what the model reads to decide |
+| `argument-hint` | shown dim after `/release-notes ` when the name is complete |
+| `arguments` | names for `$version` and so on |
+| `allowed-tools` | rules that allow the skill's own commands |
+| `disallowed-tools` | refused from here to the end of the turn |
+| `model` | for the turn, when you type `/release-notes` |
+| `effort` | for the rest of the turn, also when the model loads the skill |
+| `paths` | the files it is for |
+| `disable-model-invocation: true` | only you can run it |
+| `user-invocable: false` | only the model can load it |
+
 `disallowed-tools` takes the names and rules of `permissions.deny`. A subagent that
 the turn starts is not bound by it; use a deny rule in the settings for that.
+
+**More about some of them.**
+
+- `when_to_use` and `description` together count up to 1,536 characters.
+- `arguments` is a list or names between blanks. `$issue` is then the argument at
+  that place, and nothing when there is none; `\$issue` stays as it is.
+- Quotes keep words together: `/release-notes "2.0 beta" main` makes `$0` `2.0 beta`.
+  `$ARGUMENTS` is always the whole text as typed.
+- `model` counts for the turn in which you type `/name`; the conversation keeps its
+  own, and a line says which one the turn uses. It takes a model id from `/model`, a
+  Claude family (`opus`, `sonnet`, `haiku`, `fable`: the newest one your provider
+  offers), a name in your [`agentModels`](agents.md), `provider/model`, or `inherit`.
+  Another provider only for your own skills, not for a project's or a plugin's. With
+  a model that `/model` does not list, or that `availableModels` leaves out, the turn uses the
+  conversation's and says so. Another model reads the whole conversation again
+  without the provider's cache.
+- `effort` is `low`, `medium`, `high`, `xhigh` or `max`, for the rest of the turn.
+  `ONLYBASH_EFFORT_LEVEL` goes before it.
+- `paths` stands behind the description, as `[for files: docs/**]`. OnlyBash does not
+  match it: the model is told from the start what the skill is for, and decides.
+- A field that does nothing here (`context`, `agent`, `hooks`, `shell`, `metadata`,
+  `license`, a misspelt one) is named in `/skills` under the skill it belongs to.
+
+**Variables.** In the text, in its [commands](#commands-in-a-skill) and in the rules of
+`allowed-tools`:
+
+| | |
+| --- | --- |
+| `${CLAUDE_SKILL_DIR}` | the folder of the `SKILL.md` or command file |
+| `${CLAUDE_PROJECT_DIR}` | the folder the conversation works in |
+| `${CLAUDE_SESSION_ID}` | the conversation's id |
+| `${CLAUDE_EFFORT}` | the effort of this turn; `auto` when none is set |
+
+With `allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/check.sh *)` the skill may run
+`` !`${CLAUDE_SKILL_DIR}/scripts/check.sh $0` ``. Write the path in the rule as it is
+in the command, quotes included. A folder with blanks in its name stays one word. A
+rule whose folder has a `*` in its name does not count.
 
 The header is read as YAML: a `#` after a blank starts a comment, outside quotes; a
 value or a `[list]` may go on in indented lines; yes or no is `true`, `yes`, `on`, `1`
@@ -95,6 +145,10 @@ to get the built-in one back. When the command is the project's, the menu says
   offered. Claude Code also offers the others, as `/apps/web:deploy`.
 - Skills in folders below the one you start in are not picked up later, and a
   worktree does not fall back to the main checkout's skills.
+- `paths` is shown to the model and hides nothing. Claude Code offers such a skill
+  only once a matching file is worked on; OnlyBash has no file tools that would tell,
+  and a list that changes in a conversation costs the provider's cache.
+- Text in an argument that looks like a variable stays text.
 - A header that does not end is an error. Claude Code loads the text without
   the fields, so a `disable-model-invocation` in it would be lost.
 - New and changed files are found by the next prompt, but the menu shows them
@@ -190,8 +244,8 @@ the [managed settings](configuration.md).
 **Differences from Claude Code:** its documentation says nothing about quoting
 arguments; there they are part of the command as typed. It asks about trust in
 every folder. It moves a command that runs too long to the background, where
-OnlyBash stops it. `shell`, `PreSkillShellCommand` hooks and `${CLAUDE_SKILL_DIR}`
-are not supported, and `"two words"` in quotes are two arguments for `$0` and `$1`.
+OnlyBash stops it. `shell` and `PreSkillShellCommand` hooks
+are not supported.
 
 ### Turning skills down
 

@@ -429,6 +429,7 @@ const (
 // its check-and-continue loop; any client may read or clear it, and the
 // driver stops once it is cleared or replaced.
 type SessionGoal struct {
+	_         [0]func()
 	Condition string    `json:"condition"`
 	Status    string    `json:"status"`
 	Driver    string    `json:"driver,omitempty"`
@@ -439,6 +440,8 @@ type SessionGoal struct {
 }
 
 // IsAlive reports whether the session registration is still within its lease.
+//
+//go:noinline
 func (s *Session) IsAlive(now time.Time) bool {
 	return s.LeaseExpiry.IsZero() || now.Before(s.LeaseExpiry)
 }
@@ -508,6 +511,7 @@ func EventIsStreamFrame(e *Event) bool {
 
 // Artifact is a reference to a stored file produced or consumed by a task.
 type Artifact struct {
+	_           [0]func()
 	ID          string    `json:"artifact_id"`
 	URI         string    `json:"uri"`
 	ContentType string    `json:"content_type"`
@@ -522,6 +526,7 @@ type Artifact struct {
 // independently of the model-editable transcript so that editing a transcript
 // cannot destroy essential state.
 type Checkpoint struct {
+	_                 [0]func()
 	ID                string    `json:"checkpoint_id"`
 	SessionID         string    `json:"session_id"`
 	TaskID            string    `json:"task_id"`
@@ -558,6 +563,7 @@ type Approval struct {
 // AutoBlock is an action auto mode blocked, which the person may approve
 // (PRD-076).
 type AutoBlock struct {
+	_    [0]func()
 	ID   string `json:"id"`
 	Tool string `json:"tool"`
 	// Detail is the command, with characters that could hide a part of it
@@ -605,6 +611,7 @@ const (
 
 // QuestionOption is one choice.
 type QuestionOption struct {
+	_           [0]func()
 	Label       string `json:"label"`
 	Description string `json:"description"`
 	// Comment says that a permission prompt takes a comment with this answer.

@@ -71,6 +71,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.AppendSystemPrompt != "" {
 		md["append_system_prompt"] = o.AppendSystemPrompt
 	}
+	if o.Agents != "" {
+		md["agents"] = o.Agents
+	}
 	if o.JSONSchema != "" {
 		md["json_schema"] = o.JSONSchema
 	}
@@ -116,9 +119,7 @@ func taskMetadata(o *Options) map[string]string {
 	if o.DisableSlashCommands {
 		md["disable_skills"] = "true"
 	}
-	if level := o.EffortLevel(); level != "" {
-		md["effort"] = level
-	}
+	o.PutEffort(md)
 	if o.NoPersistence {
 		md["no_session_persistence"] = "true"
 		md["no_spending"] = "true" // apart: stream-json input takes the other out
@@ -166,7 +167,7 @@ type mcpLoadedMsg struct {
 
 // loadSkills fetches the skills for this project.
 func (m *model) loadSkills(show bool) tea.Cmd {
-	c, dir := m.opts.Client, projectDir(&m.opts)
+	c, dir, own := m.opts.Client, projectDir(&m.opts), m.opts.Agents
 	if c == nil {
 		return nil
 	}
@@ -177,7 +178,7 @@ func (m *model) loadSkills(show bool) tea.Cmd {
 		msg := skillsLoadedMsg{list: list, err: err, show: show}
 		// An older daemon has no such route: no agents to offer then.
 		if defs, derr := c.ListAgentDefinitions(ctx, dir); derr == nil {
-			msg.agents = defs.Definitions
+			msg.agents = agentdefs.ParseJSON(own).Over(agentdefs.Set{Definitions: defs.Definitions}).Definitions
 		}
 		return msg
 	}

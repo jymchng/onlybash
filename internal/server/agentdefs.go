@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -22,15 +23,22 @@ import (
 // or the subagent it descends from, was started with (PRD-066).
 const agentDefinitionKey = "agent_definition"
 
+// agentsKey is the task metadata with the definitions of --agents, as JSON.
+const agentsKey = "agents"
+
 // agentDefs reads the agent definition files that apply to a task: those of
-// its settings folder, limited to its setting_sources; none with --bare.
+// its settings folder, limited to its setting_sources; none with --bare. Those
+// of --agents go before them, and count always.
 func (e *Executor) agentDefs(task *core.Task) agentdefs.Set {
-	x := e.srv.ext
-	if x == nil || task == nil || task.Metadata["bare"] == "true" {
+	if task == nil {
 		return agentdefs.Set{}
 	}
+	own, x := agentdefs.ParseJSON(task.Metadata[agentsKey]), e.srv.ext
+	if x == nil || task.Metadata["bare"] == "true" {
+		return own
+	}
 	dir := settingsDir(task)
-	return x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...)
+	return own.Over(x.agentDefs(dir, task.Metadata["setting_sources"], taskFlag(task), x.pluginAgents(dir, task.Metadata["plugin_dirs"])...))
 }
 
 // pluginAgents are the agent files of the plugins that are on, a --plugin-dir
@@ -98,7 +106,7 @@ func (x *extensions) AgentDefinitions(_ context.Context, rawDir string) api.Agen
 }
 
 // childDefinition is what a definition does to one child, beyond its agent
-// record. Every part of it only takes something away.
+// record. It takes away; what it adds is text and notes of its own.
 type childDefinition struct {
 	name       string
 	path       string // the file
@@ -108,6 +116,7 @@ type childDefinition struct {
 	effort     string
 	isolation  string
 	warnings   []string
+	meta       map[string]string // see agentFieldKeys
 }
 
 // define applies a definition to a new child's record and works out its
@@ -121,8 +130,13 @@ func (d *delegator) define(child *core.Agent, file *agentdefs.Definition, parent
 	if err != nil {
 		return nil, errs.Errorf("agent %s (%s): %w", file.Name, file.Path, err)
 	}
+	fields, own, more := d.fields(file)
+	def.meta = fields
+	if len(tools) > 0 { // no list: it has them
+		tools = append(tools, own...)
+	}
 	def.tools = strings.Join(tools, ",")
-	def.warnings = append(def.warnings, warnings...)
+	def.warnings = append(append(def.warnings, warnings...), more...)
 	want := file.PermissionMode
 	if readOnly {
 		want = core.PermPlan
@@ -156,6 +170,7 @@ func (c *childDefinition) restrict(meta map[string]string, exec *core.ExecutionC
 		meta[key] = line
 	}
 	meta[agentDefinitionKey] = c.name
+	maps.Copy(meta, c.meta)
 	if c.tools != "" {
 		addLine(runtime.AgentToolsKey, c.tools)
 	}
@@ -261,7 +276,7 @@ func readOnlyDefinition(def *agentdefs.Definition) bool {
 // not decide where code is sent.
 func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, provider string) (model, prov, warning string) {
 	next := subagentModel(parentModel)
-	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser
+	want, trusted := def.Model, def.Scope == agentdefs.ScopeUser || def.Scope == agentdefs.ScopeFlag
 	if want == "" || strings.EqualFold(want, "inherit") {
 		return next, provider, ""
 	}
@@ -276,6 +291,22 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	if err != nil {
 		return skip("cannot be looked up: " + err.Error())
 	}
+	model, prov, why := namedModel(cfg, st, want, trusted, provider)
+	if why != "" {
+		return skip(why)
+	}
+	if len(st.AllowedModels([]string{model})) == 0 {
+		return skip("is not in availableModels")
+	}
+	return model, prov, ""
+}
+
+const noSuchModel = "is not provider/model and has no entry in the setting agentModels"
+
+// namedModel reads the model that a file asks for: an entry of agentModels, or
+// provider/model. why says what is wrong with it. Only one that is trusted may
+// name another provider than the conversation's.
+func namedModel(cfg *config.Config, st *config.Settings, want string, trusted bool, provider string) (model, prov, why string) {
 	mapped := false
 	if to := strings.TrimSpace(st.AgentModels[want]); to != "" {
 		want, trusted, mapped = to, true, true
@@ -283,22 +314,18 @@ func (d *delegator) definitionModel(def *agentdefs.Definition, parentModel, prov
 	name, rest, _ := strings.Cut(want, "/")
 	key, _, isProvider := cfg.LookupProvider(name)
 	isProvider = isProvider && rest != ""
-	parentKey, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
-	model, prov = want, provider
+	own, _, _ := cfg.LookupProvider(firstNonEmpty(provider, cfg.Provider))
 	switch {
-	case isProvider && key == parentKey:
-		model = rest
+	case isProvider && key == own:
+		return rest, provider, ""
 	case isProvider && !trusted:
-		return skip("names a provider other than the parent's, which only your own agent files may do")
+		return "", "", "names a provider other than the conversation's, which only your own files may do"
 	case isProvider && !cfg.Configured(key):
-		return skip("names a provider that is not configured")
+		return "", "", "names a provider that is not configured"
 	case isProvider:
-		model, prov = rest, key
+		return rest, key, ""
 	case !mapped:
-		return skip("is not provider/model and has no entry in the setting agentModels")
+		return "", "", noSuchModel
 	}
-	if len(st.AllowedModels([]string{model})) == 0 {
-		return skip("is not in availableModels")
-	}
-	return model, prov, ""
+	return want, provider, ""
 }

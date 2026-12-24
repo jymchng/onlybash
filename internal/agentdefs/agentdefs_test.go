@@ -229,3 +229,41 @@ func TestList(t *testing.T) {
 		t.Errorf("%d bytes, ends %q", len(got), got[len(got)-40:])
 	}
 }
+
+// Card #409: the other fields.
+func TestParseMoreFields(t *testing.T) {
+	t.Parallel()
+	d, err := Parse(file("x", "maxTurns: 5 # enough\nskills:\n  - a\n  - p:b\nmcpServers: [slack, \"plugin:p:db\"]\nmemory: Project\nomitClaudeMd: yes\ncolor: Purple\n"))
+	if err != nil || d.MaxTurns != 5 || strings.Join(d.Skills, "|") != "a|p:b" || strings.Join(d.MCPServers, "|") != "slack|plugin:p:db" ||
+		d.Memory != "project" || !d.OmitClaudeMd || d.Color != "purple" || len(d.Warnings) > 0 {
+		t.Errorf("%+v %v", d, err)
+	}
+	for front, want := range map[string]string{
+		"memory: everywhere\n":    "memory",
+		"omitClaudeMd: perhaps\n": "omitClaudeMd",
+		"color: mauve\n":          "color",
+		"mcpServers:\n  - gh:\n      type: stdio\n      command: x\n  - slack\n": "written out",
+		"mcpServers:\n  gh:\n    command: x\n":                                   "written out",
+		"mcpServers:\n  - {gh: {command: x}}\n":                                  "written out",
+	} {
+		d, err := Parse(file("x", front))
+		if err != nil || len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], want) || len(d.MCPServers) > 0 {
+			t.Errorf("%q: %+v %v", front, d, err)
+		}
+	}
+	for _, front := range []string{"maxTurns: many\n", "maxTurns: 0\n", "maxTurns:\n", "maxTurns: 1.5\n"} {
+		if d, err := Parse(file("x", front)); err == nil {
+			t.Errorf("%q was accepted: %+v", front, d)
+		}
+	}
+	set := ParseJSON(`{"x":{"description":"d","maxTurns":4,"skills":["a"],"mcpServers":["s"],"memory":"user","omitClaudeMd":true}}`)
+	if len(set.Problems) > 0 || len(set.Definitions) != 1 {
+		t.Fatalf("%+v", set)
+	}
+	if d := set.Definitions[0]; d.MaxTurns != 4 || len(d.Skills) != 1 || len(d.MCPServers) != 1 || d.Memory != "user" || !d.OmitClaudeMd || len(d.Warnings) > 0 {
+		t.Errorf("%+v", d)
+	}
+	if set := ParseJSON(`{"x":{"description":"d","mcpServers":["s",{"gh":{"command":"x"}}]}}`); len(set.Definitions) != 1 || len(set.Definitions[0].MCPServers) > 0 || len(set.Definitions[0].Warnings) != 1 {
+		t.Errorf("%+v", set)
+	}
+}

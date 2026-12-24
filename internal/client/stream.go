@@ -65,6 +65,7 @@ func (c *Client) send(req *http.Request, out any) error {
 
 // Notification is a lightweight change notice from GET /v1/events/stream.
 type Notification struct {
+	_         [0]func()
 	Type      string `json:"type"`
 	TaskID    string `json:"task_id,omitempty"`
 	SessionID string `json:"session_id,omitempty"`

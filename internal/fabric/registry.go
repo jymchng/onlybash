@@ -395,6 +395,7 @@ func (r *registry) leaseTTL(ttl time.Duration) time.Duration {
 	return r.defaultTTL
 }
 
+//go:noinline
 func (r *registry) upsertLocked(s *core.Session) {
 	if s == nil || s.ID == "" {
 		return
@@ -412,6 +413,7 @@ func (r *registry) upsertLocked(s *core.Session) {
 	m[s.ID] = s
 }
 
+//go:noinline
 func (r *registry) removeLocked(sessionID string) {
 	s, ok := r.bySession[sessionID]
 	if !ok {
@@ -529,6 +531,8 @@ func describeParty(p core.Party) string {
 
 // cloneSession returns a shallow copy of s with its slice fields copied so
 // callers cannot mutate registry state through the returned pointer.
+//
+//go:noinline
 func cloneSession(s *core.Session) *core.Session {
 	if s == nil {
 		return nil

@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 )
 
@@ -46,7 +47,11 @@ func (m *model) mentionTargets(filter string) []mention {
 	for _, d := range m.agentDefs {
 		if token := "@" + d.Name; !seenToken[token] && matches(token) {
 			seenToken[token] = true
-			out = append(out, mention{Token: token, Description: ansi.Truncate(d.Description, 80, "…") + " (" + string(d.Scope) + " file)", Kind: "agent"})
+			from := string(d.Scope) + " file"
+			if d.Scope == agentdefs.ScopeFlag {
+				from = d.Path
+			}
+			out = append(out, mention{Token: token, Description: ansi.Truncate(d.Description, 80, "…") + " (" + from + ")", Kind: "agent"})
 		}
 	}
 	for _, a := range m.knownAgents {

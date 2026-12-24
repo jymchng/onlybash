@@ -17,6 +17,7 @@ const (
 
 // RewindPrompt is one prompt a session can be rewound to.
 type RewindPrompt struct {
+	_               [0]func()
 	N               int    `json:"n"`
 	TaskID          string `json:"task_id,omitempty"`
 	Text            string `json:"text"`
@@ -38,6 +39,7 @@ type RewindInfo struct {
 
 // RewindRequest is the body of POST /v1/sessions/{id}/rewind.
 type RewindRequest struct {
+	_            [0]func()
 	TaskID       string `json:"task_id"`
 	Scope        string `json:"scope"`
 	DryRun       bool   `json:"dry_run"`

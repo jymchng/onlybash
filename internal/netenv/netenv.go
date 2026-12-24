@@ -54,6 +54,7 @@ func proxyVar(scheme string) (name, value string) {
 	return first("http_proxy", "HTTP_PROXY")
 }
 
+//go:noinline
 func noProxy() (name, value string) { return first("no_proxy", "NO_PROXY") }
 
 // parseProxy never repeats the value in its error: it may hold a password.
@@ -139,6 +140,7 @@ func bypassed(list string, u *url.URL) bool {
 	return false
 }
 
+//go:noinline
 func noProxyList(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
 }

@@ -1,0 +1,40 @@
+██║   ██║██╔██╗ ██║██║   ╚████╔╝ ██████╔╝███████║███████╗███████║
+██║   ██║██║╚██╗██║██║    ╚██╔╝  ██╔══██╗██╔══██║╚════██║██╔══██║
+╚██████╔╝██║ ╚████║███████╗██║   ██████╔╝██║  ██║███████║██║  ██║
+ ╚═════╝ ╚═╝  ╚═══╝╚══════╝╚═╝   ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+
+                ── THE BASH-POWERED WORKSPACE ──
+
+OnlyBash v0.1.0-dev · standin-1
+/tmp/ob-409/w/home/proj
+
+❯ agents
+
+● Agent(Review the change)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+
+● Agent(Look for the bug)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 2 agents
+
+● The command said: {"agent_id":"critic","ok":true,"status":"dispatched","waited":false}
+
+✻ Brewed for 0s · 240 tokens
+
+● Agent "Review the change" finished · 6s
+
+● Agent "Look for the bug" finished · 8s
+
+Thought for 0s
+
+● I was told: Skill in the first message: True. Notes: True. | [Partial: the agent stopped at its
+  limit of 2 turns (maxTurns), before it was done. A message lets it go on.] Its last words:
+
+  Looked at file 2.
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

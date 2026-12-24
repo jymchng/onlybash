@@ -13,6 +13,7 @@ import (
 // it does a sandboxed command. When the run's executor has a sandbox they
 // follow its policy (PRD-060), or write could make the hook a command may not.
 
+//go:noinline
 func checkHostFile(cfg *Config, abs string, write bool) error {
 	if g, ok := cfg.Executor.(sandbox.FileGuard); ok {
 		return g.CheckHostFile(abs, write)

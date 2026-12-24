@@ -340,7 +340,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			e.failRun(st, err, "failed")
 			return &Result{Elapsed: now().Sub(startedAt)}, err
 		}
-		prompt = text + hookAdd
+		prompt = e.preloaded(runCtx, &cfg, ws, st.tools) + text + hookAdd
 	}
 	if permissionMode(&cfg) == core.PermPlan && cfg.ModeCeiling != core.PermPlan {
 		// A plan ceiling (a read-only workflow phase) states its own task:
@@ -429,6 +429,18 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			return finalize(err)
 		}
 
+		if cfg.AgentTurns > 0 && st.meter.Turns() >= cfg.AgentTurns {
+			result.Output = partialAnswer(tr.Entries(), taskID, cfg.AgentTurns)
+			if err := tr.Save(); err != nil {
+				return finalize(errs.Errorf("runtime: save transcript: %w", err))
+			}
+			_ = e.checkpoint(runCtx, st, "completed")
+			e.transitionTask(&cfg, core.TaskCompleted, result.Output, "")
+			data := completionPayload(st, result.Output)
+			data["partial"] = true
+			e.emit(&cfg, "task.completed", data)
+			return finalize(nil)
+		}
 		if err := st.meter.ReserveTurn(); err != nil {
 			e.failRun(st, err, "max_turns")
 			return finalize(err)
@@ -903,6 +915,8 @@ const minInstructionBytes = 48 * 1024
 // default limits, and a run without a budget must still load its memory files.
 // A person whose model has a smaller window has set autoCompactTokens: a
 // quarter of it, at four bytes a token, is that many bytes.
+//
+//go:noinline
 func memoryPromptLimit(cfg *Config, exec core.ExecutionConfig, prompt string) int {
 	most := memory.MaxPromptBytes
 	if n := cfg.AutoCompactTokens; n > 0 {
@@ -1449,6 +1463,8 @@ func resourcesMap(r core.Resources) map[string]any {
 
 // maxInputBytes is the emergency transcript budget: a quarter of the token
 // budget, at roughly four bytes per token. Zero disables the guard.
+//
+//go:noinline
 func effectiveMaxInputBytes(exec core.ExecutionConfig) int {
 	if exec.MaxTokens <= 0 {
 		return 0

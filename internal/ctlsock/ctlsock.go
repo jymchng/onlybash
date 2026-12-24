@@ -42,6 +42,7 @@ const Scheme = "uds:"
 
 // Request is one line a client sends.
 type Request struct {
+	_ [0]func()
 	// Op is "send" (default when Message is set), "status", "workflow" or
 	// "ping".
 	Op string `json:"op"`
@@ -62,6 +63,7 @@ type Request struct {
 
 // Response is the server's answer to one request.
 type Response struct {
+	_         [0]func()
 	OK        bool   `json:"ok"`
 	Error     string `json:"error,omitempty"`
 	SessionID string `json:"session_id,omitempty"`
@@ -89,6 +91,7 @@ type Response struct {
 // WorkflowStatus summarizes a session's active workflow run (PRD-024 §5):
 // read-only; changes go through the HTTP API.
 type WorkflowStatus struct {
+	_           [0]func()
 	RunID       string `json:"workflow_run_id"`
 	Workflow    string `json:"workflow"`
 	State       string `json:"state"`

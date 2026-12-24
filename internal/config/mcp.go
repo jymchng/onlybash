@@ -10,6 +10,8 @@ import (
 )
 
 // appendNew appends the values not already in list.
+//
+//go:noinline
 func appendNew(list []string, vals ...string) []string {
 	for _, v := range vals {
 		found := false

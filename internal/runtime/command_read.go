@@ -55,6 +55,8 @@ type commandReader struct {
 }
 
 // readCommands are the simple commands of a line.
+//
+//go:noinline
 func readCommands(line string) []simpleCommand {
 	return newCommandReader(line).cmds
 }

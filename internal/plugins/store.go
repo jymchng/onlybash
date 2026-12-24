@@ -61,6 +61,8 @@ type Record struct {
 }
 
 // ApprovedIn reports whether a person allowed the plugin for a project.
+//
+//go:noinline
 func (r Record) ApprovedIn(project string) bool { return slices.Contains(r.Projects, project) }
 
 // HooksOffIn reports whether the person switched the plugin off there.
@@ -82,6 +84,7 @@ type State struct {
 
 const stateVersion = 1
 
+//go:noinline
 func (s Store) statePath() string { return filepath.Join(s.Root, "installed.json") }
 
 // State reads installed.json. A file that is missing holds nothing; one that
@@ -224,6 +227,8 @@ func (g *Staged) Text() []string {
 }
 
 // Discard removes the staged copy.
+//
+//go:noinline
 func (g *Staged) Discard() {
 	if g != nil && g.tree != nil {
 		_ = os.RemoveAll(g.tree.Root)
