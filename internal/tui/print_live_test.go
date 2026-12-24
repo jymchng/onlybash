@@ -86,7 +86,7 @@ func TestPrintVerboseLiveOutput(t *testing.T) {
 	for _, format := range []string{"text", "json", "stream-json"} {
 		print := func(verbose bool) (string, string) {
 			var out, errb bytes.Buffer
-			if err := runPlain(t.Context(), Options{Client: client.New(srv.URL), AgentID: "agt_1", InitialPrompt: "hi",
+			if err := runPlain(t.Context(), &Options{Client: client.New(srv.URL), AgentID: "agt_1", InitialPrompt: "hi",
 				PrintResult: true, OutputFormat: format, Verbose: verbose, Out: &out, Err: &errb}); err != nil {
 				t.Fatal(err)
 			}

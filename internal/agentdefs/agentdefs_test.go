@@ -28,7 +28,7 @@ func write(t *testing.T, path, text string) {
 func TestParse(t *testing.T) {
 	t.Parallel()
 	d, err := Parse("---\nname: reviewer\ndescription: Use it: after an edit\ntools: Bash, WebFetch, Edit, mcp__gh__*\n" +
-		"disallowedTools: Bash(git push *), WebSearch\nmodel: inherit\neffort: high\npermissionMode: default\ncolor: red\nhooks: x\n---\nReview.\n")
+		"disallowedTools: Bash(git push *), WebSearch\nmodel: inherit\neffort: high\npermissionMode: default\ncolor: red\ninitialPrompt: x\nhooks:\n---\nReview.\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestParse(t *testing.T) {
 	if got := strings.Join(d.DisallowedTools, "|"); got != "bash(git push *)|web_search" {
 		t.Errorf("disallowed %s", got)
 	}
-	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "hooks") {
+	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "initialPrompt") || string(d.Hooks) != "null" {
 		t.Errorf("warnings %q", d.Warnings)
 	}
 }

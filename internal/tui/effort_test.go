@@ -75,13 +75,13 @@ func TestEffortIsKept(t *testing.T) {
 		if got := taskMetadata(&m.opts)["effort"]; !strings.Contains(args, got) || got == "" {
 			t.Fatalf("/effort %s: this session carries %q", args, got)
 		}
-		if got := nextStart(t).opts.EffortLevel(); got != "high" {
+		if got := ptr(nextStart(t)).opts.EffortLevel(); got != "high" {
 			t.Fatalf("after /effort %s the next session has %q", args, got)
 		}
 	}
 	wantIn(t, effortSaid(&m, "auto --session"), "Effort level: high (user settings, for this model")
 	wantIn(t, effortSaid(&m, "auto"), "the one saved for gpt-5.6", "auto (the provider's default)")
-	if got := nextStart(t).opts.EffortLevel(); got != "" {
+	if got := ptr(nextStart(t)).opts.EffortLevel(); got != "" {
 		t.Fatalf("after /effort auto the next session has %q", got)
 	}
 }

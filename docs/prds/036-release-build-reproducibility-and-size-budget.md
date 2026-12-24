@@ -263,6 +263,8 @@ back.
 | 180 more cold helpers, each at 3 to 34 places (card #421) | inlining | `//go:noinline` | 204,800 B |
 | the schemas of the tools, written out as maps: some 130 B of code for each entry (card #421) | a map literal is code | `stringSchema`, `typeSchema`, `enumSchema`, `objectSchema` as calls | 8,192 B |
 | `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | 53,248 B |
+| comparison functions of 20 structs, and some 75 cold functions at every use, in the TUI and the commands (card #421) | structs that are compared nowhere; inlining | a first field `_ [0]func()`; `//go:noinline` | 159,744 B |
+| the last copies of the TUI's `model`, its prompt field (5 KB) and its `Options` in the frames of functions with many calls (card #421) | `was := m` in `Update`, `still := *m`, the methods of `textinput.Model` | `updated` and `setUp` on a pointer, `copied()`, `promptInput`; `TestModelIsNotCopied`, `TestPromptInputIsNotCopied`, `TestOptionsAreNotCopied` | 106,496 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
@@ -273,6 +275,13 @@ one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
 "inlining call to" by function: calls times cost. For the standard library's
 functions, add up the bytes of `go tool objdump` by source line: that found the last row. With nothing inlined in our own
 packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
+
+A large value on the stack costs more than its copy. For each call a function
+has a map of which words of its frame hold pointers: calls times frame. In
+`launchChat` 238 calls and a frame of 8.7 KB made 33 KB of maps, in `Update` 39
+calls and two models 17 KB. So a large value belongs behind a pointer that a
+function which is not inlined returns, and a block with its own calls into a
+function of its own.
 
 ### When a struct must not get `_ [0]func()`
 

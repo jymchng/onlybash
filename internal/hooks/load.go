@@ -25,12 +25,17 @@ const (
 	StatusDisabled   Status = "disabled"    // disableAllHooks or allowManagedHooksOnly
 	StatusNotEnabled Status = "not_enabled" // managed file without enableHooks
 	StatusUnreadable Status = "unreadable"  // the settings file or a script
+	StatusUntrusted  Status = "untrusted"   // approved, in a project's skill or agent file, but the folder is not trusted
 )
 
 // Source is one settings file's hooks, or those of --settings.
 type Source struct {
 	Scope string `json:"scope"` // user, plugin, project, local or managed
 	Path  string `json:"path"`
+	// Kind is "skill" or "agent" when the hooks are in the header of such a
+	// file, and Name is what it is called.
+	Kind string `json:"kind,omitempty"`
+	Name string `json:"name,omitempty"`
 	// Plugin is the id of the plugin (PRD-069) the hooks belong to. They
 	// were approved with it, and Hash is the whole plugin's.
 	Plugin string `json:"plugin,omitempty"`
@@ -85,6 +90,9 @@ func (s Source) Label() string {
 	if s.Scope == ScopePlugin {
 		return strings.TrimSpace("plugin " + s.Plugin)
 	}
+	if s.Kind != "" {
+		return s.File
+	}
 	return filepath.ToSlash(config.PermissionScopeLabel(s.Scope))
 }
 
@@ -95,6 +103,9 @@ type Set struct {
 	Problems []string `json:"problems,omitempty"`
 
 	dir string // the settings folder
+	// For AddFiles: the switches, the setting sources and the http limits.
+	offUser, offProject, useUser, useProject bool
+	limit                                    func(*Source)
 }
 
 // PendingCount counts the hooks waiting for a decision.
@@ -163,6 +174,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 		src := Source{Scope: config.ScopeUser, Path: userPath, Project: userProject, File: config.SettingsFile}
 		set.add(src, user, err, off || managedOnly || offUser, store, userPlaces())
 	}
+	set.offUser, set.useUser, set.useProject = off || managedOnly || offUser, use(config.SourceUser), use(config.SourceProject)
 	set.addPlugins(projectDir, use(config.SourceUser), use(config.SourceProject) || use(config.SourceLocal), off || managedOnly || offUser)
 	if projectDir != "" {
 		for _, f := range []struct{ source, scope, name string }{
@@ -176,6 +188,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 			s, err := config.ReadHookSettings(path)
 			project.add(set, path, s, err)
 			offHere := set.flag(path, "disableAllHooks", s.DisableAllHooks)
+			set.offProject = set.offProject || offHere
 			src := Source{Scope: f.scope, Path: path, Project: pin.MainCheckout(pin.Resolved(projectDir)), File: f.name}
 			set.add(src, s, err, off || managedOnly || offUser || offHere, store, projectPlaces(projectDir, projectDir))
 		}
@@ -191,6 +204,7 @@ func Load(projectDir string, sources []string, flag ...*config.Settings) *Set {
 			own.or(project).limit(src)
 		}
 	}
+	set.limit = func(src *Source) { own.or(project).limit(src) }
 	return set
 }
 

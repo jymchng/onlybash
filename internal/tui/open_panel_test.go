@@ -48,7 +48,7 @@ func TestQuestionWaitsForWhateverTakesKeys(t *testing.T) {
 			}
 		}()
 		mm, _ := m.Update(k)
-		return mm.(model).input.Value(), mm.(model)
+		return ptr(mm.(model)).input.Value(), mm.(model)
 	}
 	taking := map[string]bool{}
 	for i, typ := 0, reflect.TypeOf(model{}); i < typ.NumField(); i++ {
