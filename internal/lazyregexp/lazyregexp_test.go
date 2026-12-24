@@ -78,3 +78,47 @@ func TestPatterns(t *testing.T) {
 		t.Fatal("no lazyregexp.New found: is the walk right?")
 	}
 }
+
+// New is inlined into every caller, so what it does is in the program once
+// for each pattern: 100 KB when it called sync.OnceValue. A plain literal
+// costs no code, the linker finds it in the data.
+func TestNewIsOnlyData(t *testing.T) {
+	t.Parallel()
+	f, err := parser.ParseFile(token.NewFileSet(), "lazyregexp.go", nil, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "New" {
+			continue
+		}
+		found = true
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			switch n.(type) {
+			case *ast.CallExpr, *ast.FuncLit:
+				t.Error("New calls or makes a function; return only a literal (PRD-036)")
+			}
+			return true
+		})
+	}
+	if !found {
+		t.Fatal("no function New")
+	}
+}
+
+func TestBadPatternPanicsOnEveryUse(t *testing.T) {
+	t.Parallel()
+	r := New("(")
+	for range 2 {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Error("no panic")
+				}
+			}()
+			r.MatchString("x")
+		}()
+	}
+}
