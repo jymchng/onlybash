@@ -1,0 +1,7 @@
+$ onlybash -p "/mcp__docs__review 7"
+Hello from the stand-in. You said: s". Its text:
+
+Review pull request 7, mostly for everything.
+
+$ onlybash -p "explain @docs:doc://api/auth"    (a mention stays text, as in Claude Code)
+Hello from the stand-in. You said: explain @docs:doc://api/auth

@@ -182,7 +182,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--no-session-persistence` | With `-p`: leaves nothing of the run behind. Before the command returns, also after a failure or ctrl+c, the session is deleted with its folder (transcript, workspace, memory), tasks, events, artifacts, file snapshots, subagents and background shells; what still runs is stopped. With `--input-format stream-json` this happens after the last message. With `--resume`/`--continue` the run works on a copy of the conversation and only the copy is deleted; the original is left as it was (`session_id` in the output is the copy's). Not removed: files the run changed in the project, and sessions it started with `spawn_session`, which are conversations of their own. If the client is killed (SIGKILL), a plain `-p` run still loses its session and folder when it ends, but its task record and events (the prompt and the answer) and its subagents' sessions stay; after `--input-format stream-json` or `--goal-max` everything stays |
 | `--session-id UUID` | Start the conversation under this session id (a UUID not in use) |
 | `--add-dir DIR` | Another folder the file tools may use (repeatable), as `permissions.additionalDirectories` |
-| `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is rate limited, overloaded or not available; goes before the setting `fallbackModel` |
+| `--fallback-model MODELS` | Models to go on with, in order (comma separated), when the model is overloaded or not available, not after a rate limit; goes before the setting `fallbackModel` |
 | `--allowed-tools` / `--allowedTools RULES` | Permission rules allowed without asking for this conversation, e.g. `"Bash(git *) Edit"` (comma or space separated, repeatable) |
 | `--disallowed-tools` / `--disallowedTools RULES` | Rules refused; a bare tool name (`WebSearch`) or a glob (`Web*`, `mcp__*`, `*`) removes the tool from the model's list |
 | `--agent` | Use an existing agent instead of an ephemeral one |
@@ -316,6 +316,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `finish` | `answer*` | End the run with an answer (guided mode) |
 | `structured_output` | the task's JSON Schema | Deliver the result in the required format and end the run (`--json-schema` only) |
 | `mcp` | `server*`, `tool`, `arguments` | List, describe and run the tools of on-demand MCP servers ([skills-and-mcp.md](skills-and-mcp.md#on-demand-tools)); only with such a server |
+| `mcp_resources` | `server`, `uri` | List and read the resources of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md#resources-and-prompts)); only when a server has some |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
 `view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)

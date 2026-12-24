@@ -721,8 +721,7 @@ those that `availableModels` has. `claude-opus-5-0` is Opus 5 alone.
 ### When the model is not available: `fallbackModel`
 
 `"fallbackModel": ["model-b", "model-c"]` names models of the same provider
-to go on with (Claude Code's key; there, a rate limit does not start the
-list). `--fallback-model model-b,model-c` does it
+to go on with (Claude Code's key). `--fallback-model model-b,model-c` does it
 for one session and goes before the setting.
 
 A request that fails is first sent again, after the wait the provider asks
@@ -730,7 +729,8 @@ for (`Retry-After`) or a growing one. When the retries run out, this happens:
 
 | The provider | OnlyBash |
 |---|---|
-| limits the rate (429), fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available`, or `… is rate limited` |
+| limits the rate (429) | ends the turn and says so: the model stays yours. While it waits, the screen says how long, and that Esc stops it; then choose another with `/model` or send the message again |
+| fails (5xx), is overloaded (529), or does not have the model | asks the next model of the list, and says `Switched to model-b because … is not available` |
 | cannot be reached | ends the turn: the other models would meet the same |
 | refuses the key or the request | ends the turn at once, without retries |
 | finds the conversation too long | summarises it and asks once more; when that does not help, ends the turn and names the limit |
@@ -1519,7 +1519,6 @@ The `permissions` block is Claude Code's:
   (`*`, `$(…)`, several lines), for destructive commands, commands outside the
   sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
   allowed for the session only. `/permissions` lists and removes saved rules.
-  out. "Don't ask again" answers work the same way.
   **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
   mode unless an ask rule names them (`Bash(cat *)`, or `Read(.env)` for `cat .env`;
   "don't ask again" then covers the program, or for a `Read` rule that exact command), but only as the program of that name outside the project. `./ls`, a

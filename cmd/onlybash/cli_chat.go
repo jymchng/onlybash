@@ -90,7 +90,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&autocompact, "autocompact", "", "compact this conversation at so many tokens (200000, 200k, 1m), or auto; nothing is saved")
 		fs.IntVar(&maxTurns, "max-turns", 0, "with --print: the most model turns")
 		fs.StringVar(&jsonSchema, "json-schema", "", "with --print: a JSON Schema (an object) the result must match")
-		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is rate limited, overloaded or not available (comma separated; setting fallbackModel)")
+		fs.StringVar(&fallbackModel, "fallback-model", "", "models to go on with, in order, when the model is overloaded or not available (comma separated; setting fallbackModel)")
 		fs.StringVar(&newSessionID, "session-id", "", "use this UUID as the new conversation's session id")
 		fs.BoolVar(&partialMessages, "include-partial-messages", false, "with --print --output-format=stream-json: also print text as it arrives")
 		fs.BoolVar(&replayUser, "replay-user-messages", false, "with stream-json input and output: echo each user message back")
@@ -905,7 +905,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				if words := tui.ArgumentMentions(argument, ws, addDirs); words != "" {
+				if words := tui.ArgumentMentions(argument, ws, addDirs, false); words != "" {
 					md[core.MetaFileMentions] = words
 				}
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
