@@ -255,6 +255,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			return usageError(stderr, "--max-budget-usd requires print mode and a positive finite amount")
 		}
 	}
+	argument := prompt // what follows is data, whose @ mentions nothing
 	if (printResult || background) && inputFormat != "stream-json" {
 		if !terminalFile(os.Stdin) {
 			data, waited, err := readPipedStdin(os.Stdin, stdinWait)
@@ -750,6 +751,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
+				if words := tui.ArgumentMentions(argument, ws, addDirs); words != "" {
+					md[core.MetaFileMentions] = words
+				}
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
@@ -805,6 +809,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SessionStart:         startSource,
 		TitleAuto:            titleAuto,
 		InitialPrompt:        prompt,
+		PromptArgument:       argument,
+		MentionsOff:          envvar.Truthy(envvar.FileMentions),
 		PrintResult:          printResult,
 		OutputFormat:         outputFormat,
 		Verbose:              verbose,
@@ -932,6 +938,9 @@ func backgroundMetadata(dir string) map[string]string {
 	md := map[string]string{"project_dir": dir, "interactive": "true", runtime.UnattendedKey: "true"}
 	if envvar.Truthy(envvar.SkipMountedRm) {
 		md[runtime.SkipMountedRmKey] = "true"
+	}
+	if envvar.Truthy(envvar.FileMentions) {
+		md[core.MetaMentionsOff] = "true"
 	}
 	return md
 }

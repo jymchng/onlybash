@@ -561,6 +561,12 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
 			s.dropSandboxKeys(confined)
+			for k := range s.Env { // Windows does not tell the case apart
+				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
+					delete(s.Env, k)
+					s.drop(p, "only your own settings can turn off @file mentions", "env."+k)
+				}
+			}
 		}
 		merged.merge(s)
 		merged.addEffort(p, s)

@@ -24,6 +24,7 @@ import (
 	"github.com/jymchng/onlybash/internal/agentdefs"
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -76,6 +77,9 @@ func taskMetadata(o Options) map[string]string {
 	}
 	if o.PermissionPromptTool != "" {
 		md["permission_prompt_tool"] = o.PermissionPromptTool
+	}
+	if o.MentionsOff {
+		md[core.MetaMentionsOff] = "true"
 	}
 	if o.SkipCriticalRm {
 		md["skip_critical_rm"] = "true"

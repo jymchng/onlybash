@@ -479,12 +479,49 @@ fallback, no box drawing).
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
-| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
+
+### Files in a prompt
+
+`explain @docs/note.txt` sends the file with the prompt, so the agent does not
+spend a call on reading it. A line under the prompt says what came of each
+file, also when the conversation is reopened:
+
+```
+❯ explain @docs/note.txt and @assets/logo.png
+
+  ⎿  Read docs/note.txt (12 lines)
+     Not read assets/logo.png (48.2KB, not text)
+```
+
+* A path is relative to the folder of the conversation, absolute, or starts
+  with `~/`. One with spaces goes in quotes: `@"my notes.txt"`; the picker
+  writes them. Up to 100 mentions of a prompt count.
+* A text file goes along up to 25,000 tokens, counted as 100,000 bytes. A
+  longer one, one that is not text, and files that together would take half of
+  the room before automatic compaction are named with their size, not cut.
+* A folder gives its names, at most 200, not what is in them.
+* A file mentioned again unchanged is not sent again while it is still in the
+  conversation. A changed one is.
+* `Read(…)` rules hold, also for the file a link leads to: a denied file does
+  not go along, a folder's list leaves denied names out, and an `ask` rule
+  asks. A file outside the working folders goes along only if you typed its
+  full path, it is in an added folder, or an allow rule names it.
+* Only what you type counts, or choose in the picker. An `@` in pasted text, in
+  a command's output, in a file or in text piped to `onlybash -p` brings
+  nothing, and neither does a name that is no file (`@types/node`) or that is
+  an agent, an MCP server or a repository.
+* It works in `onlybash "…"`, in `onlybash -p "…"`, which writes what did not go
+  along to stderr, and in messages typed while a turn runs. It does not in a
+  message to a subagent, nor with `--input-format stream-json`.
+* `ONLYBASH_DISABLE_FILE_MENTIONS=1`, in the shell or in the `env` of your own
+  or managed settings, turns it off: the agent then gets the paths only. In a
+  project's settings it is ignored.
 
 ## Notifications
 

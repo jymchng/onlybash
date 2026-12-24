@@ -25,6 +25,11 @@ type MessagePost struct {
 	// message was read; a new one is made otherwise.
 	ID   string `json:"id,omitempty"`
 	Text string `json:"text"`
+	// FileMentions and NamedFiles are the "@file" mentions and the absolute
+	// paths that the person typed in Text (see the task metadata of the same
+	// names).
+	FileMentions []string `json:"file_mentions,omitempty"`
+	NamedFiles   []string `json:"named_files,omitempty"`
 }
 
 func (s *Server) mountShellRoutes(r chi.Router) {
@@ -45,7 +50,7 @@ func (s *Server) mountShellRoutes(r chi.Router) {
 		if body.ID == "" {
 			body.ID = core.NewID("msg_")
 		}
-		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id")}) {
+		if s.shells == nil || !s.shells.PostUserMessage(chi.URLParam(r, "session_id"), runtime.UserMessage{ID: body.ID, Text: body.Text, TaskID: r.URL.Query().Get("task_id"), FileMentions: body.FileMentions, NamedFiles: body.NamedFiles}) {
 			respondError(w, r, errConflict("no turn is running in this session; submit the message as a task"))
 			return
 		}

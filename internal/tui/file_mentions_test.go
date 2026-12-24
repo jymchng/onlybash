@@ -1,0 +1,179 @@
+package tui
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/skills"
+)
+
+func TestFindMentions(t *testing.T) {
+	for text, want := range map[string][]string{
+		"explain @docs/note.txt.":  {"docs/note.txt"},
+		"@a.go and (@b.go), @a.go": {"a.go", "b.go"},
+		`see @"my notes.txt" now`:  {"my notes.txt"},
+		"line\n@docs/ too":         {"docs/"},
+		"write to me@example.com":  nil,
+		"npm i @types/node":        {"types/node"}, // the runtime finds no such file
+		"a @ b @":                  nil,
+		"":                         nil,
+		"@" + strings.Repeat("x", 100_000) + " @y": {strings.Repeat("x", 100_000), "y"},
+	} {
+		if got := findMentions(text); !slices.Equal(got, want) {
+			t.Errorf("%.40q: %.80q, want %.80q", text, got, want)
+		}
+	}
+	if n := len(findMentions(mentionsOf(300))); n != core.MaxFileMentions {
+		t.Errorf("%d mentions count", n)
+	}
+}
+
+func mentionsOf(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, " @f%d", i)
+	}
+	return b.String()
+}
+
+// Only what the person typed brings a file, and a name that means something
+// else keeps its meaning.
+func TestOnlyTypedMentionsCount(t *testing.T) {
+	typed := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	paste := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s), Paste: true} }
+	for _, c := range []struct {
+		name  string
+		input []tea.KeyMsg
+		want  string
+	}{
+		{"typed", []tea.KeyMsg{typed("explain @a.txt")}, "a.txt"},
+		{"in a pasted line", []tea.KeyMsg{typed("why? "), paste("see @a.txt now")}, ""},
+		{"a pasted mention", []tea.KeyMsg{typed("why? "), paste("@a.txt")}, ""},
+		{"a pasted mention of a full path", []tea.KeyMsg{typed("why? "), paste("@/tmp/a.txt")}, ""},
+		{"in a long paste", []tea.KeyMsg{typed("why? "), paste(strings.Repeat("log\n", 40) + "@a.txt\n")}, ""},
+		{"typed beside a paste", []tea.KeyMsg{paste("see @a.txt now"), typed(" and @b.txt")}, "b.txt"},
+		{"an agent, a server, a repository", []tea.KeyMsg{typed("ask @writer @github @kova @c.txt")}, "c.txt"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := newModel(plainOpts())
+			m.width, m.height = 200, 40
+			m.agentDefs = []agentdefs.Definition{{Name: "writer"}}
+			m.mcpStatus = []mcp.Status{{Name: "github"}}
+			m.repos = []string{"/work/kova"}
+			for _, k := range c.input {
+				if k.Paste {
+					m = update(t, m, k)
+					continue
+				}
+				for _, r := range k.Runes {
+					m.lastKey = time.Time{}
+					key := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+					if r == ' ' {
+						key.Type = tea.KeySpace
+					}
+					m = update(t, m, key)
+				}
+			}
+			if got := strings.Join(m.fileMentions(m.expandPastes(m.composedInput())), " "); got != c.want {
+				t.Errorf("%q, want %q", got, c.want)
+			}
+		})
+	}
+	// The argument of `onlybash "…"` counts, also when it is typed again; a
+	// restored prompt only for what was read when it was sent.
+	o := plainOpts()
+	o.InitialPrompt = "explain @a.txt"
+	m := newModel(o)
+	m.notePaste("restored: " + withoutRead(`see @b.txt @"c d.txt" @e.txt`, []string{"Read b.txt (1 line)", "Read c d.txt (1 line)"}))
+	if got := m.fileMentions(`@a.txt @b.txt @"c d.txt" @e.txt`); fmt.Sprintf("%q", got) != `["a.txt" "b.txt" "c d.txt"]` {
+		t.Errorf("%q", got)
+	}
+}
+
+// The mentions reach the daemon with a prompt, with a message to a running
+// turn and with -p, there without what was piped in.
+func TestMentionsAreSent(t *testing.T) {
+	var mu sync.Mutex
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/tasks") {
+			var in client.TaskSubmit
+			_ = json.Unmarshal(b, &in)
+			mu.Lock()
+			sent = append(sent, in.Metadata[core.MetaFileMentions]+" "+in.Metadata[core.MetaMentionsOff])
+			mu.Unlock()
+		}
+		if strings.HasSuffix(r.URL.Path, "/messages") {
+			mu.Lock()
+			sent = append(sent, string(b))
+			mu.Unlock()
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"task_id":"t_1","status":"queued"}`))
+	}))
+	defer srv.Close()
+	o := plainOpts()
+	o.Client, o.AgentID = client.New(srv.URL), "agt_1"
+	m := newModel(o)
+	last := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return sent[len(sent)-1]
+	}
+	m.submitTyped("explain @a.txt")()
+	if got := last(); got != "a.txt " {
+		t.Errorf("a prompt: %q", got)
+	}
+	m.submit("explain @a.txt")()
+	if got := last(); got != " " {
+		t.Errorf("a prompt of the program: %q", got)
+	}
+	m.sessionID, m.taskID, m.running = "ses_1", "tsk_1", true
+	m.enqueue("and @b.txt")
+	m.postToTurn("and @b.txt")()
+	if got := last(); !strings.Contains(got, `"file_mentions":["b.txt"]`) {
+		t.Errorf("a message to the turn: %q", got)
+	}
+	o.InitialPrompt, o.PromptArgument, o.PrintResult, o.MentionsOff = "explain @a.txt\npiped @c.txt", "explain @a.txt", true, true
+	_ = runPlain(t.Context(), o)
+	if !slices.Contains(sent, "a.txt true") {
+		t.Errorf("-p: %q", sent)
+	}
+}
+
+// The conversation shows a line for each file, live and when it is resumed,
+// and never the content.
+func TestMentionedFilesInTheConversation(t *testing.T) {
+	line := "Read docs/note.txt (2 lines)"
+	content := "explain @docs/note.txt" + skills.MentionsOpen + line + "\nNot read big.txt (1.0MB: more than 25,000 tokens)\n\nThe contents:\n\nalpha" + skills.MentionsClose
+	got := PlainTranscript([]map[string]any{{"role": "user", "content": strings.Replace(content, "big.txt", "big\x1b.txt", 1)}}, 60)
+	if !strings.Contains(got, "explain @docs/note.txt") || !strings.Contains(got, "⎿  "+line) || !strings.Contains(got, "Not read big") || strings.Contains(got, "\x1b.txt") || strings.Contains(got, "alpha") || strings.Contains(got, "mentioned-files") {
+		t.Errorf("resumed:\n%s", got)
+	}
+	m := newModel(plainOpts())
+	m.width, m.height = 60, 30
+	files := []any{map[string]any{"text": line, "left_out": false}}
+	next, _ := m.handleEvent(&core.Event{Type: "prompt.files", Data: map[string]any{"files": files}})
+	next, _ = next.(model).handleEvent(&core.Event{Type: "user.message", Data: map[string]any{"ids": []any{"m1"}, "texts": []any{"more"}, "files": files}})
+	if n := strings.Count(strings.Join(next.(model).history, ""), line); n != 2 {
+		t.Errorf("live: %d lines", n)
+	}
+	if got := eventFiles(map[string]any{"files": []any{files[0], map[string]any{"text": "Not read .env (denied)", "left_out": true}}}, true); !slices.Equal(got, []string{"Not read .env (denied)"}) {
+		t.Errorf("without a screen: %q", got)
+	}
+}

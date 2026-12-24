@@ -184,6 +184,12 @@ type Config struct {
 	// NamedFiles are absolute paths the person wrote in this run's prompt.
 	// view_image may open these outside the workspace (PRD-073, section 2).
 	NamedFiles []string
+	// FileMentions are the "@file" mentions the person typed in this run's
+	// prompt; the files go with it (mentions.go). MentionsOff only names
+	// them. TypedHere lets messages typed during the run bring files too: the
+	// people who write them may read this computer's files.
+	FileMentions           []string
+	MentionsOff, TypedHere bool
 	// Images are the pictures pasted into the prompt, kept in StateDir
 	// (KeepImage).
 	Images []ImageRef

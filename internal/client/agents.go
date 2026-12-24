@@ -460,11 +460,22 @@ func (c *Client) CloseSession(ctx context.Context, id string) error {
 // when no turn is running: send the text as a task then. taskID names the
 // turn; "" is the session's newest.
 func (c *Client) PostMessage(ctx context.Context, sessionID, taskID, id, text string) (bool, error) {
+	return c.PostTyped(ctx, sessionID, taskID, id, text, nil, nil)
+}
+
+// PostTyped is PostMessage for a text that a person typed, with the "@file"
+// mentions and the absolute paths in it. A server that does not know them
+// refuses the message, which then goes as the next turn.
+func (c *Client) PostTyped(ctx context.Context, sessionID, taskID, id, text string, mentions, named []string) (bool, error) {
 	path := "/v1/sessions/" + sessionID + "/messages"
 	if taskID != "" {
 		path += "?task_id=" + url.QueryEscape(taskID)
 	}
-	err := c.do(ctx, "POST", path, map[string]string{"id": id, "text": text}, nil)
+	body := map[string]any{"id": id, "text": text}
+	if len(mentions) > 0 {
+		body["file_mentions"], body["named_files"] = mentions, named
+	}
+	err := c.do(ctx, "POST", path, body, nil)
 	if IsConflict(err) {
 		return false, nil
 	}
