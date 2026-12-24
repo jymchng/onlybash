@@ -159,7 +159,7 @@ your user settings instead.
 | `providers.NAME` | Only `model`, `models`, `discoverModels`, `hidden` and `disabled`, for a provider you have. Never `baseUrl`, `headers`, or anything about keys. |
 | `permissions` | `ask` and `deny` rules, and `"disable"` for the two `disable…Mode` keys. |
 | `env` | `CI`, `TZ`, `LANG`, `LC_*`, `NO_COLOR`, `FORCE_COLOR`, `NODE_ENV`, `RAILS_ENV`, `PYTHONUNBUFFERED`, `RUST_LOG` and others like them ([the list](../internal/config/committed.go)), and names starting with `APP_`, `PROJECT_`, `VITE_`, `NEXT_PUBLIC_` or `REACT_APP_`. |
-| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
+| `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled`, `localModelDetection` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
 | `outputStyle` | Only in a repository you trust. |
@@ -283,6 +283,7 @@ onlybash trust --revoke             # forget the answer
   "enabledPlugins": { "fmt@team": true }, // installed plugins, on or off; a project's true only suggests (docs/plugins.md)
   "extraKnownMarketplaces": {},       // marketplaces a project suggests (docs/plugins.md)
   "instructionIndex": true,           // list nested AGENTS.md files and rules with paths in the prompt (see Project memory)
+  "localModelDetection": true,        // look for Ollama, LM Studio … on this computer when /model opens (see Local models)
   "webTools": true,                   // web_fetch and web_search (see docs/web-tools.md)
   "projectWorkspace": true,           // agents work in the folder you started from
   "fileSnapshots": true,              // snapshot the project's files around each turn, for /rewind n files|both
@@ -475,6 +476,7 @@ Override or remove a built-in with the same keys:
 | `reasoning` | Whether the model's reasoning is kept and sent back, and which effort levels pass unchanged (see "Reasoning"). |
 | `aliases` | Other names that select the provider. |
 | `local` | A server on this machine; `/model` shows "not running" when it does not answer. |
+| `start` | The command that starts a local server. `/model` shows it, and looks for a server that has one by itself ([Local models](#local-models)). |
 | `hidden` / `disabled` | Leave out of listings / remove entirely. |
 
 A key is found in this order: `ONLYBASH_API_KEY` (active provider only),
@@ -484,6 +486,35 @@ Built-in providers: Anthropic, OpenAI, ChatGPT subscription, OpenCode Zen,
 Command Code, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter,
 Together, Fireworks, Cerebras, Moonshot, Azure OpenAI, Ollama, LM Studio,
 vLLM, llama.cpp, and a generic `openai-compatible`.
+
+### Local models
+
+Start Ollama or LM Studio and open `/model`: its models are at the top, and one
+Enter switches to one. Nothing has to be set up. The same goes for vLLM and the
+llama.cpp server.
+
+| `/model` says | Meaning |
+| --- | --- |
+| `● running · 4 models` | choose one |
+| `● running · no models` | load or download one first, for example `ollama pull MODEL` |
+| `○ not running · start: ollama serve` | nothing listens at its address |
+| `○ not running: another program has its address` | something answers there, but not as a model server |
+| `○ running, but it asks for a key: …` | start with `onlybash --provider vllm`; then the key is sent |
+
+What the daemon does for this, each time `/model` opens and beside it:
+
+- It asks `<baseUrl>/models` at `localhost` or another loopback address, for at most
+  1.5 seconds. An address on another computer is never looked at. If you point
+  `ollama` at one, it is asked like any other provider you set up.
+- It sends no key and none of your headers, follows no redirect and uses no
+  proxy. It reads at most 1 MB and leaves out model names with hidden signs.
+- It does not look at the start or during a turn.
+
+`"localModelDetection": false` turns it off; a project's settings can turn it
+off but not on. The provider you use is asked all the same.
+
+A provider with an `apiKey`, `apiKeyHelper` or `headers` in your settings is one
+you set up: it is not looked for, but asked with them.
 
 ### Reasoning
 
@@ -670,8 +701,22 @@ an entry that is not valid; until it is fixed the model has no known price.
 ### Limiting the models: `availableModels`
 
 As in Claude Code, `"availableModels": ["team-*", "model-x"]` limits what
-`/model` offers and what agents may be switched to: an entry is an exact
-id or a prefix ending in `*`. Empty or absent allows every model.
+`/model` offers, what agents may be switched to, and what a turn runs on,
+whether the model comes from `--model`, a setting or the default. An entry is
+
+* an exact id, or a prefix ending in `*`,
+* a Claude family: `opus`, `sonnet`, `haiku` or `fable`,
+* a Claude version, which covers what extends it: `claude-opus-5` also allows
+  `claude-opus-5-5`, in each provider's spelling. An entry for one version takes
+  the place of its family's.
+
+Empty or absent allows every model. A conversation on a model that is not allowed
+goes on with the default model, or the first allowed one, and says so once. In
+Claude Code the default is left alone until `enforceAvailableModels` is set; here
+it never is. A project can only take models away.
+
+`"deniedModels": ["claude-opus-5-5"]` in the managed settings blocks models, also
+those that `availableModels` has. `claude-opus-5-0` is Opus 5 alone.
 
 ### When the model is not available: `fallbackModel`
 
@@ -1523,7 +1568,7 @@ The `permissions` block is Claude Code's:
   about; allow rules still permit.
 * **`disableBypassPermissionsMode: "disable"`** refuses
   `--dangerously-skip-permissions` and bypass mode;
-  **`disableAutoMode: "disable"`** runs auto as manual. Put them in managed
+  **`disableAutoMode: "disable"`** runs auto as manual, and shift+tab leaves it out. Put them in managed
   settings to enforce them.
 * **`denyInsteadOfPrompting: true`** refuses whatever would wait for your
   answer, and the turn goes on; the agent also has no `ask_user_question` and
@@ -1758,7 +1803,16 @@ executor writes and reaches (PRD-060). It is off by default.
 * **Where it applies.** Local runs and their subagents, in every permission
   mode, bypass included. The `read`, `write` and `edit` tools follow the same
   rules. Docker, MCP servers and commands you type yourself are not affected.
-* Claude Code's `sandbox` object has no `mode`, so it is ignored as before.
+* Claude Code's `sandbox` object, which has no `mode`, counts when it says
+  `"enabled": true`: that is `workspace-write`. `filesystem.allowWrite`, `denyWrite`
+  and `denyRead` are used, with absolute paths and `~/`; `allowUnsandboxedCommands`
+  and `autoAllowBashIfSandboxed` are `allowUnsandboxed` and `autoAllow` (off unless
+  set). What it has besides, such as `network.allowedDomains`, is named at the start:
+  sandboxed commands have no network unless `sandboxNetwork` is on.
+* `failIfUnavailable` says what happens where there is no sandbox. `true`: OnlyBash
+  does not start. `false`, and with `enabled` also when it is not set, as in Claude
+  Code: commands run without one, and the start says so. With `mode` and without the
+  key, commands are refused.
 * Changes apply to the next turn; run `onlybash restart` after changing
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.
@@ -1826,7 +1880,10 @@ Every key of Claude Code's `settings.json` is accepted. These work:
 | Claude Code key | In OnlyBash |
 | --- | --- |
 | `model`, `fallbackModel`, `env`, `apiKeyHelper`, `availableModels` | the same |
-| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above) |
+| `permissions` (`allow`, `ask`, `deny`, `defaultMode`, `additionalDirectories`, `disableBypassPermissionsMode`, `disableAutoMode`, `denyInsteadOfPrompting`) | the same (above); `disableAutoMode` also at the top |
+| `deniedModels`, `requiredMinimumVersion` | the same, in the managed settings only. The version is OnlyBash's: an older one does not start a conversation, `onlybash update` still works |
+| `disableBundledSkills` | the same: no `/code-review`, `/review` and `/security-review` |
+| `sandbox.enabled`, `sandbox.failIfUnavailable` | the same ([Command sandbox](#command-sandbox)) |
 | `autoCompactEnabled`, `autoCompactWindow`, `promptCacheTtl` | read as `autoCompact`, `autoCompactTokens`, `promptCacheTTL` |
 | `mcpServers`, `enableAllProjectMcpServers`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | the same |
 | `skillOverrides` | the same |
@@ -1842,6 +1899,19 @@ The rest belong to Claude Code features OnlyBash does not have
 They are accepted so a shared file loads, and `onlybash config` lists them
 under "Ignored Claude Code keys". The complete list is
 [research/claude-code-settings/settings-keys.txt](../research/claude-code-settings/settings-keys.txt).
+
+Those that restrict something are also named when a conversation starts (with `-p`
+on stderr), by `onlybash config check` and by `onlybash doctor`, each with its file or `--settings`:
+
+| Not supported | Use instead |
+| --- | --- |
+| `maxEffortLevel`, also in `modelSettings` | `effortLevel`; it can still be raised |
+| `allowedMcpServers`, `deniedMcpServers` | `permissions.deny`: `mcp__NAME` |
+| `allowManagedPermissionRulesOnly` | deny rules in the managed settings: they go before every allow rule |
+| `strictPluginOnlyCustomization` | `allowManagedHooksOnly`, `agentDefinitions: false` |
+| `permissions.blockReadsOutsideWorkingDirectories` | `permissions.deny`: `Read(~/FOLDER/**)`, or the sandbox's `denyRead` |
+| `permissions.blockWritesOutsideWorkingDirectories` | `"sandbox": {"mode": "workspace-write"}` |
+| a tool hook on `Edit` or `Write` | the matcher `Bash`: OnlyBash changes files with bash |
 
 
 ## Hooks

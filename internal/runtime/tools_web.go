@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/netenv"
@@ -188,7 +189,7 @@ func fetchPage(ctx context.Context, w *WebConfig, target string) (webPage, error
 		}
 	}
 	if res.StatusCode >= 400 {
-		return webPage{}, fmt.Errorf("HTTP %d", res.StatusCode)
+		return webPage{}, errs.Errorf("HTTP %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, webFetchMax))
 	if err != nil {
@@ -368,7 +369,7 @@ func bingSearch(ctx context.Context, w *WebConfig, endpoint, q string) ([]Search
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("bing: HTTP %d", res.StatusCode)
+		return nil, errs.Errorf("bing: HTTP %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {
@@ -424,7 +425,7 @@ func braveSearch(ctx context.Context, w *WebConfig, endpoint, key, q string) ([]
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("brave search: HTTP %d", res.StatusCode)
+		return nil, errs.Errorf("brave search: HTTP %d", res.StatusCode)
 	}
 	var body struct {
 		Web struct {
@@ -463,7 +464,7 @@ func ddgSearch(ctx context.Context, w *WebConfig, endpoint, q string) ([]SearchR
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("duckduckgo: HTTP %d", res.StatusCode)
+		return nil, errs.Errorf("duckduckgo: HTTP %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, 4<<20))
 	if err != nil {

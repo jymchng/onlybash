@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Provider definitions (names, base URLs, key variables, default models)
@@ -79,7 +81,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	case WireOpenAI:
 		url = cfg.openaiURL("models")
 	default:
-		return nil, fmt.Errorf("provider %q does not list models", cfg.Name)
+		return nil, errs.Errorf("provider %q does not list models", cfg.Name)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -100,8 +102,23 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 		return nil, statusProblem(cfg, "", url, resp.StatusCode, raw)
 	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, connectionProblem(cfg, err)
+	}
+	infos, _, err := parseModelList(raw)
+	if err != nil {
+		return nil, notAPIProblem(cfg, url, raw, err)
+	}
+	return infos, nil
+}
+
+// parseModelList reads the answer of a /models endpoint. isList is false for
+// JSON that is no such answer, though it can be read as an empty one.
+func parseModelList(raw []byte) (out []ModelInfo, isList bool, err error) {
 	var body struct {
-		Data []struct {
+		Object any `json:"object"` // of any kind: a hosted list was never held to it
+		Data   []struct {
 			ID            string `json:"id"`
 			ContextLength int    `json:"context_length"`
 			ContextWindow int    `json:"context_window"`
@@ -115,14 +132,9 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 			InputTokenLimit int    `json:"inputTokenLimit"`
 		} `json:"models"`
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	if err != nil {
-		return nil, connectionProblem(cfg, err)
-	}
 	if err := json.Unmarshal(raw, &body); err != nil {
-		return nil, notAPIProblem(cfg, url, raw, err)
+		return nil, false, err
 	}
-	var out []ModelInfo
 	seen := map[string]bool{}
 	add := func(m ModelInfo) {
 		if m.ID != "" && !seen[m.ID] {
@@ -136,7 +148,7 @@ func ListModelInfo(ctx context.Context, cfg ProviderConfig) ([]ModelInfo, error)
 	for _, m := range body.Models {
 		add(ModelInfo{ID: strings.TrimPrefix(m.Name, "models/"), ContextLength: m.InputTokenLimit})
 	}
-	return out, nil
+	return out, len(out) > 0 || len(body.Data) == 0 && (body.Data != nil || body.Object == "list"), nil
 }
 
 // perTokenPricing reads an OpenRouter-style pricing object (USD per token,
@@ -176,7 +188,7 @@ func errNoModel(provider string) error {
 	if provider == "" {
 		provider = "provider"
 	}
-	return fmt.Errorf("%s: no model chosen: set \"model\" in settings (or providers.%s.model), pick one with /model, or enable discoverModels so the provider's /models list supplies one", provider, provider)
+	return errs.Errorf("%s: no model chosen: set \"model\" in settings (or providers.%s.model), pick one with /model, or enable discoverModels so the provider's /models list supplies one", provider, provider)
 }
 
 // noImageInput reads whether a model takes no images from its entry in a

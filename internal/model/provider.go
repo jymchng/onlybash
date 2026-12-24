@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -76,12 +77,12 @@ func NewFromConfig(cfg ProviderConfig) (Provider, error) {
 		return NewFake(nil), nil
 	}
 	if strings.TrimSpace(cfg.Name) == "" {
-		return nil, fmt.Errorf("model: provider name is required")
+		return nil, errs.Errorf("model: provider name is required")
 	}
 	if cfg.Wire != "" {
-		return nil, fmt.Errorf("model: provider %q: unknown api %q (want openai, anthropic or codex)", cfg.Name, cfg.Wire)
+		return nil, errs.Errorf("model: provider %q: unknown api %q (want openai, anthropic or codex)", cfg.Name, cfg.Wire)
 	}
-	return nil, fmt.Errorf("model: unknown provider %q (define it in settings with an \"api\")", cfg.Name)
+	return nil, errs.Errorf("model: unknown provider %q (define it in settings with an \"api\")", cfg.Name)
 }
 
 // wire is cfg.Wire, or the wire a legacy provider name implies.
@@ -565,5 +566,5 @@ func withGaveUp(err, gaveUp error) error {
 	if err == nil || gaveUp == nil {
 		return err
 	}
-	return fmt.Errorf("%w (%s)", err, gaveUp.Error())
+	return errs.Errorf("%w (%s)", err, gaveUp.Error())
 }

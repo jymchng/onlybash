@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -20,6 +19,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const supported = true
@@ -63,16 +63,16 @@ func attach(cmd *exec.Cmd, helper []string, plan *Plan) (*guard, error) {
 	}
 	data, err := json.Marshal(orders{Plan: plan, Path: cmd.Path, Argv: cmd.Args, Dir: cmd.Dir})
 	if err != nil {
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	policyR, policyW, err := os.Pipe()
 	if err != nil {
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	statusR, statusW, err := os.Pipe()
 	if err != nil {
 		_, _ = policyR.Close(), policyW.Close()
-		return nil, fmt.Errorf("sandbox: %w", err)
+		return nil, errs.Errorf("sandbox: %w", err)
 	}
 	cmd.Path, cmd.Args = helper[0], append([]string{}, helper...)
 	cmd.ExtraFiles = []*os.File{policyR, statusW}
@@ -114,7 +114,7 @@ func (g *guard) close() {
 // startFailed explains why the helper could not even start.
 func (g *guard) startFailed(err error) error {
 	if errors.Is(err, unix.EPERM) || errors.Is(err, unix.EACCES) || errors.Is(err, unix.ENOSPC) || errors.Is(err, unix.EINVAL) {
-		err = fmt.Errorf("this system does not allow unprivileged user namespaces (%w)", err)
+		err = errs.Errorf("this system does not allow unprivileged user namespaces (%w)", err)
 	}
 	return unavailable(g.plan, err)
 }
@@ -125,7 +125,7 @@ func (g *guard) started() error {
 	g.closeChild()
 	data, err := io.ReadAll(io.LimitReader(g.status, 64*1024))
 	if err != nil {
-		return unavailable(g.plan, fmt.Errorf("read the helper's status: %w", err))
+		return unavailable(g.plan, errs.Errorf("read the helper's status: %w", err))
 	}
 	rest, ready := strings.CutPrefix(string(data), statusReady)
 	if ready && rest == "" {
@@ -136,11 +136,11 @@ func (g *guard) started() error {
 		return unavailable(g.plan, errors.New("the helper ended before the sandbox was set up"))
 	}
 	if ready {
-		return fmt.Errorf("start the command in the sandbox: %s: %w", f.Err, ErrUnavailable)
+		return errs.Errorf("start the command in the sandbox: %s: %w", f.Err, ErrUnavailable)
 	}
-	cause := fmt.Errorf("%s: %s", f.Stage, f.Err)
+	cause := errs.Errorf("%s: %s", f.Stage, f.Err)
 	if f.Stage == stageMounts && (f.Errno == int(unix.EPERM) || f.Errno == int(unix.EACCES)) {
-		cause = fmt.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
+		cause = errs.Errorf("this system does not allow unprivileged user namespaces to mount (%s: %s)", f.Stage, f.Err)
 	}
 	return unavailable(g.plan, cause)
 }
@@ -176,7 +176,7 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 		return err
 	}
 	if p.Access(outside) != AccessRead {
-		return fmt.Errorf("%s is not read-only under this policy, so a forbidden write cannot be tried", p.probeDir)
+		return errs.Errorf("%s is not read-only under this policy, so a forbidden write cannot be tried", p.probeDir)
 	}
 	spec.Create, spec.Open = []string{outside}, []string{existing}
 	if p.Backend != BackendLandlock {
@@ -207,7 +207,7 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 		spec.Socket = filepath.Join(real, "s")
 		ln, err := net.Listen("unix", spec.Socket)
 		if err != nil {
-			return fmt.Errorf("listen for the probe: %w", err)
+			return errs.Errorf("listen for the probe: %w", err)
 		}
 		defer func() { _ = ln.Close() }()
 	}
@@ -244,10 +244,10 @@ func probePlan(ctx context.Context, helper []string, p *Plan) error {
 	}
 	breaches, finished := strings.CutSuffix(strings.TrimSpace(out.String()), probeDone)
 	if waitErr != nil || !finished {
-		return fmt.Errorf("the probe did not finish (%v): %s", waitErr, strings.TrimSpace(errOut.String()))
+		return errs.Errorf("the probe did not finish (%v): %s", waitErr, strings.TrimSpace(errOut.String()))
 	}
 	if breaches = strings.TrimSpace(breaches); breaches != "" {
-		return fmt.Errorf("the probe got out: %s", strings.ReplaceAll(breaches, "\n", "; "))
+		return errs.Errorf("the probe got out: %s", strings.ReplaceAll(breaches, "\n", "; "))
 	}
 	// Its word is not enough: look for what it should not have written.
 	if left, err := os.ReadDir(outside); err != nil || len(left) != 1 {
@@ -281,7 +281,7 @@ func openRegular(real string, flags int, mode uint32) (*os.File, error) {
 	f := os.NewFile(uintptr(fd), real)
 	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
 		_ = f.Close()
-		return nil, fmt.Errorf("%s is not a regular file", real)
+		return nil, errs.Errorf("%s is not a regular file", real)
 	}
 	return f, nil
 }

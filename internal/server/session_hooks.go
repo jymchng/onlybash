@@ -56,21 +56,27 @@ func (e *Executor) setTitle(ctx context.Context, task *core.Task, session *core.
 		title = string(r[:len(r)-1])
 	}
 	ctx = context.WithoutCancel(ctx)
+	if e.changeSession(ctx, session.ID, func(s *core.Session) { s.Title = title }) {
+		e.recordEvent(ctx, task, session, core.Event{Type: "session.titled", Data: map[string]any{"title": title}})
+	}
+}
+
+// changeSession changes a stored session, again when another change came between.
+func (e *Executor) changeSession(ctx context.Context, id string, change func(*core.Session)) bool {
 	for attempt := 0; ; attempt++ {
-		sess, err := e.srv.Store.GetSession(ctx, session.ID)
+		sess, err := e.srv.Store.GetSession(ctx, id)
 		if err == nil {
-			sess.Title = title
+			change(sess)
 			err = e.srv.Store.UpdateSession(ctx, sess, sess.Version)
 		}
 		if err == nil {
-			break
+			return true
 		}
 		if !errors.Is(err, store.ErrConflict) || attempt >= 3 {
-			slog.Warn("name the session", "session_id", session.ID, "err", err)
-			return
+			slog.Warn("change the session", "session_id", id, "err", err)
+			return false
 		}
 	}
-	e.recordEvent(ctx, task, session, core.Event{Type: "session.titled", Data: map[string]any{"title": title}})
 }
 
 // sessionHooks are the hooks that may run for a session outside a run, and

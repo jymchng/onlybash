@@ -4,11 +4,12 @@ package disk
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Why is the plain reason, and what a person can do about it, when err says
@@ -33,7 +34,7 @@ func Explain(err error) error {
 	if reason == "" {
 		return err
 	}
-	return fmt.Errorf("not saved, nothing was changed: %s; %s and try again (%w)", reason, remedy, err)
+	return errs.Errorf("not saved, nothing was changed: %s; %s and try again (%w)", reason, remedy, err)
 }
 
 // Replace puts data at path as a whole: when it fails, what was there stays

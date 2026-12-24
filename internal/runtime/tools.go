@@ -13,6 +13,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 )
 
@@ -240,7 +241,7 @@ func decodeArgs(raw json.RawMessage, dst any) error {
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return fmt.Errorf("invalid arguments: %w", err)
+		return errs.Errorf("invalid arguments: %w", err)
 	}
 	return nil
 }
@@ -525,7 +526,7 @@ func (e *EngineImpl) gate(ctx context.Context, cfg *Config, action, detail strin
 	}
 	err := cfg.Approvals(ctx, cfg.Task, action, detail)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ErrApprovalDenied, err)
+		return errs.Errorf("%w: %w", ErrApprovalDenied, err)
 	}
 	return nil
 }

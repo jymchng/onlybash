@@ -19,7 +19,7 @@ var flagSamples = map[string]string{
 	"provider": `"openai"`, "model": `"big-1"`, "mode": `"guided"`, "effortLevel": `"high"`, "modelSettings": `{"big-1":{"effortLevel":"low"}}`,
 	"theme": `"light"`, "statusLine": `{"type":"command","command":"echo x"}`, "preferredNotifChannel": `"terminal_bell"`,
 	"editorMode": `"vim"`, "vimInsertModeRemaps": `{"jj":"<Esc>"}`, "mcpServers": `{"s":{"command":"srv"}}`,
-	"axScreenReader": `true`, "prefersReducedMotion": `true`,
+	"axScreenReader": `true`, "prefersReducedMotion": `true`, "localModelDetection": `false`,
 
 	"permissions": `{"ask":["Bash(ls)"]}`, "sandbox": `{"mode":"read-only"}`, "sandboxNetwork": `false`,
 	"webTools": `false`, "projectWorkspace": `false`, "subagentWorktrees": `false`, "spawnSessions": `false`,
@@ -42,6 +42,8 @@ var flagSamples = map[string]string{
 	"hooks":                  `{"Stop":[{"hooks":[{"type":"command","command":"true"}]}]}`, "allowManagedHooksOnly": `true`, "enableHooks": `false`,
 
 	"budgetExceededCommand": `"true"`,
+
+	"deniedModels": `["big-1"]`, "requiredMinimumVersion": `"99.0.0"`, "disableBundledSkills": `true`,
 
 	"$comment": `"why"`, "$schema": `"https://example.com"`,
 }
@@ -91,6 +93,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"enabledMcpjsonServers":      serverState,
 	"disabledMcpjsonServers":     serverState,
 	"skillOverrides":             func(dir string, f *Settings) any { o, _ := SkillOverrides(dir, f); return o["deploy"] },
+	"disableBundledSkills":       func(dir string, f *Settings) any { return BundledSkillsOff(dir, f) },
 	"disableAllHooks":            nil, // hooks.Load reads it: TestSettingsFlagInASession
 }
 
@@ -232,6 +235,7 @@ func TestEveryPermissionKeyOfTheSettingsFlag(t *testing.T) {
 	samples := map[string]string{
 		"allow": `["Bash(a)"]`, "ask": `["Bash(b)"]`, "deny": `["Bash(c)"]`, "additionalDirectories": `["/tmp/x"]`, "defaultMode": `"plan"`,
 		"disableBypassPermissionsMode": `"disable"`, "disableAutoMode": `"disable"`, "denyInsteadOfPrompting": `true`,
+		"blockReadsOutsideWorkingDirectories": `true`, "blockWritesOutsideWorkingDirectories": `true`,
 	}
 	typ := reflect.TypeFor[PermissionSettings]()
 	for i := range typ.NumField() {

@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -21,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -197,29 +197,29 @@ func (s *store) excludesArg() string { return "core.excludesFile=" + s.excludesP
 func (s *store) open(ctx context.Context, p *project) error {
 	if !s.exists() {
 		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		tmp := s.path + ".new"
 		if err := os.RemoveAll(tmp); err != nil {
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		if err := os.Mkdir(tmp, 0o700); err != nil {
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		args := []string{"init", "-q", "--bare", "--template=", "--object-format=" + p.format, tmp}
 		if _, _, err := s.m.run(ctx, gitCall{dir: tmp, args: args}); err != nil {
 			_ = os.RemoveAll(tmp)
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		if err := s.configure(tmp); err != nil {
 			_ = os.RemoveAll(tmp)
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		if err := os.RemoveAll(s.path); err != nil {
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 		if err := os.Rename(tmp, s.path); err != nil {
-			return fmt.Errorf("create snapshot store: %w", err)
+			return errs.Errorf("create snapshot store: %w", err)
 		}
 	}
 	// A daemon that died left its lock; nobody else holds the store now.
@@ -323,7 +323,7 @@ func (s *store) snapshot(ctx context.Context, p *project, budget time.Duration, 
 			_ = os.Remove(filepath.Join(s.path, name))
 		}
 		if ctx.Err() == nil {
-			return nil, fmt.Errorf("%w (%s)", errTooSlow, budget)
+			return nil, errs.Errorf("%w (%s)", errTooSlow, budget)
 		}
 		return nil, ctx.Err()
 	}
@@ -338,7 +338,7 @@ func (s *store) take(ctx context.Context, p *project, durable bool) (*state, err
 	s.mu.Lock()
 	big := s.bigHead
 	s.mu.Unlock()
-	tooMany := fmt.Errorf("the project has more than %d files", lim.Files)
+	tooMany := errs.Errorf("the project has more than %d files", lim.Files)
 	if big != "" && big == p.head {
 		return nil, tooMany
 	}
@@ -933,10 +933,10 @@ func (s *store) sort(p *project, st *state, paths []string) (add, remove []strin
 		total += fi.Size()
 		add = append(add, name)
 		if len(add) > lim.NewFiles {
-			return nil, nil, fmt.Errorf("more than %d new or changed files", lim.NewFiles)
+			return nil, nil, errs.Errorf("more than %d new or changed files", lim.NewFiles)
 		}
 		if total > lim.NewBytes {
-			return nil, nil, fmt.Errorf("more than %d MB of new or changed files", lim.NewBytes>>20)
+			return nil, nil, errs.Errorf("more than %d MB of new or changed files", lim.NewBytes>>20)
 		}
 	}
 	for d := range nested {
@@ -1041,7 +1041,7 @@ var refPartRE = lazyregexp.New(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 
 func refName(session, id, what string) (string, error) {
 	if !refPartRE.MatchString(session) || !refPartRE.MatchString(id) {
-		return "", fmt.Errorf("session %q or turn %q cannot name a snapshot", session, id)
+		return "", errs.Errorf("session %q or turn %q cannot name a snapshot", session, id)
 	}
 	return refRoot + session + "/" + id + "/" + what, nil
 }

@@ -3,7 +3,6 @@ package sandbox
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Sandbox modes, backends and .git protection levels (settings "sandbox").
@@ -178,25 +179,25 @@ func (b *planner) addRoots() ([]projectRoot, error) {
 	switch c.Mode {
 	case ModeReadOnly, ModeWorkspaceWrite:
 	default:
-		return nil, fmt.Errorf("sandbox: mode %q: want %s or %s", c.Mode, ModeReadOnly, ModeWorkspaceWrite)
+		return nil, errs.Errorf("sandbox: mode %q: want %s or %s", c.Mode, ModeReadOnly, ModeWorkspaceWrite)
 	}
 	if ws, err := os.Stat(c.Workspace); err != nil {
-		return nil, fmt.Errorf("sandbox: workspace: %w", err)
+		return nil, errs.Errorf("sandbox: workspace: %w", err)
 	} else if !ws.IsDir() {
-		return nil, fmt.Errorf("sandbox: workspace %s is not a folder", c.Workspace)
+		return nil, errs.Errorf("sandbox: workspace %s is not a folder", c.Workspace)
 	}
 	var projects []projectRoot
 	var links []string
 	add := func(path string) (string, bool, error) {
 		real, via, exists, err := realPath(path)
 		if err != nil {
-			return "", false, fmt.Errorf("sandbox: %w", err)
+			return "", false, errs.Errorf("sandbox: %w", err)
 		}
 		if !exists { // nothing to make writable
 			return "", false, nil
 		}
 		if real == "/" {
-			return "", false, fmt.Errorf("sandbox: %s is the whole file system; making it writable would turn the sandbox off", path)
+			return "", false, errs.Errorf("sandbox: %s is the whole file system; making it writable would turn the sandbox off", path)
 		}
 		b.set(real, AccessWrite)
 		b.roots = append(b.roots, real)
@@ -231,7 +232,7 @@ func (b *planner) addRoots() ([]projectRoot, error) {
 		for _, d := range append([]string{c.Workspace}, c.ExtraDirs...) {
 			real, _, exists, err := realPath(d)
 			if err != nil {
-				return nil, fmt.Errorf("sandbox: %w", err)
+				return nil, errs.Errorf("sandbox: %w", err)
 			}
 			if exists && b.inherited(real) == AccessWrite || b.rules[real] == AccessWrite && b.isRoot(real) {
 				if err := b.protectPath(real); err != nil {
@@ -258,7 +259,7 @@ func (b *planner) trustLinks(links []string) error {
 	for _, l := range links {
 		for _, r := range b.roots {
 			if l != r && within(r, l) {
-				return fmt.Errorf("sandbox: %s is a symbolic link inside a writable folder, so a command could point it elsewhere; use the real path", l)
+				return errs.Errorf("sandbox: %s is a symbolic link inside a writable folder, so a command could point it elsewhere; use the real path", l)
 			}
 		}
 	}
@@ -290,7 +291,7 @@ func (b *planner) protect(root string, create bool) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
-		return fmt.Errorf("sandbox: %w", err)
+		return errs.Errorf("sandbox: %w", err)
 	case fi.IsDir():
 		if err := b.protectGit(git); err != nil {
 			return err
@@ -329,7 +330,7 @@ func (b *planner) protect(root string, create bool) error {
 	own := filepath.Join(root, ".onlybash")
 	if create {
 		if err := os.Mkdir(own, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("sandbox: %s must exist to be protected: %w", own, err)
+			return errs.Errorf("sandbox: %s must exist to be protected: %w", own, err)
 		}
 	}
 	if err := b.protectIfPresent(own); err != nil {
@@ -351,7 +352,7 @@ func (b *planner) protectGit(git string) error {
 	if _, err := os.Stat(filepath.Join(git, "HEAD")); err == nil {
 		// Missing paths cannot be protected; Git takes empty ones as unset.
 		if err := os.Mkdir(filepath.Join(git, "hooks"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("sandbox: %w", err)
+			return errs.Errorf("sandbox: %w", err)
 		}
 		for _, f := range []string{"config", "config.worktree"} {
 			if err := createEmpty(filepath.Join(git, f)); err != nil {
@@ -370,7 +371,7 @@ func createEmpty(path string) error {
 		err = f.Close()
 	}
 	if err != nil && !errors.Is(err, fs.ErrExist) && !errors.Is(err, fs.ErrPermission) && !errors.Is(err, syscall.EROFS) {
-		return fmt.Errorf("sandbox: %w", err)
+		return errs.Errorf("sandbox: %w", err)
 	}
 	return nil
 }
@@ -390,14 +391,14 @@ func (b *planner) protectSiblings(common, own string) error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("sandbox: %w", err)
+		return errs.Errorf("sandbox: %w", err)
 	}
 	if fi.Mode()&fs.ModeSymlink != 0 {
 		return b.protectPath(worktrees) // refuses it
 	}
 	entries, err := os.ReadDir(worktrees)
 	if err != nil {
-		return fmt.Errorf("sandbox: %w", err)
+		return errs.Errorf("sandbox: %w", err)
 	}
 	for _, e := range entries {
 		dir := filepath.Join(worktrees, e.Name())
@@ -470,7 +471,7 @@ func (b *planner) protectRepositories(root string, below bool) error {
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return fmt.Errorf("sandbox: look for repositories: %w", err)
+		return errs.Errorf("sandbox: look for repositories: %w", err)
 	}
 	for _, e := range entries {
 		if !e.IsDir() {
@@ -488,7 +489,7 @@ func (b *planner) protectRepositories(root string, below bool) error {
 		switch {
 		case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
 		case err != nil:
-			return fmt.Errorf("sandbox: %w", err)
+			return errs.Errorf("sandbox: %w", err)
 		case fi.IsDir():
 			if err := b.protectAllowedGit(git, git, true); err != nil {
 				return err
@@ -526,7 +527,7 @@ func (b *planner) protectAllowedGit(git, root string, innermost bool) error {
 	} else if err == nil {
 		entries, err := os.ReadDir(worktrees)
 		if err != nil {
-			return fmt.Errorf("sandbox: %w", err)
+			return errs.Errorf("sandbox: %w", err)
 		}
 		for _, w := range entries {
 			if own := filepath.Join(worktrees, w.Name()); w.IsDir() && within(root, own) {
@@ -592,10 +593,10 @@ func (b *planner) protectIfPresent(path string) error {
 func (b *planner) protectPath(path string) error {
 	fi, err := os.Lstat(path)
 	if err != nil {
-		return fmt.Errorf("sandbox: %w", err)
+		return errs.Errorf("sandbox: %w", err)
 	}
 	if fi.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("sandbox: %s is a symbolic link in a writable folder and cannot be protected; replace it with the real file or folder", path)
+		return errs.Errorf("sandbox: %s is a symbolic link in a writable folder and cannot be protected; replace it with the real file or folder", path)
 	}
 	b.set(path, AccessRead)
 	return nil
@@ -609,26 +610,26 @@ func (b *planner) addDenied() error {
 			return nil // the user, and so the command, cannot reach it
 		}
 		if err != nil {
-			return fmt.Errorf("sandbox: %s: %w", setting, err)
+			return errs.Errorf("sandbox: %s: %w", setting, err)
 		}
 		if err := b.trustLinks(links); err != nil {
-			return fmt.Errorf("%s: %w", setting, err)
+			return errs.Errorf("%s: %w", setting, err)
 		}
 		if !exists {
 			if b.inherited(real) == AccessWrite {
-				return fmt.Errorf("sandbox: %s: %s does not exist, and a missing path in a writable folder cannot be protected; create it or remove the entry", setting, path)
+				return errs.Errorf("sandbox: %s: %s does not exist, and a missing path in a writable folder cannot be protected; create it or remove the entry", setting, path)
 			}
 			return nil
 		}
 		if real == "/" && a == AccessHidden {
-			return fmt.Errorf("sandbox: %s: / would hide every command too", setting)
+			return errs.Errorf("sandbox: %s: / would hide every command too", setting)
 		}
 		b.set(real, a)
 		return nil
 	}
 	for _, d := range b.c.Private {
 		if err := os.MkdirAll(d, 0o700); err != nil {
-			return fmt.Errorf("sandbox: %w", err)
+			return errs.Errorf("sandbox: %w", err)
 		}
 		if err := deny("OnlyBash's folder", d, AccessRead); err != nil {
 			return err
@@ -680,7 +681,7 @@ func (b *planner) finish(p *Plan) error {
 		a := b.rules[path]
 		if h := hiddenAbove(path); h != "" {
 			if a == AccessWrite {
-				return fmt.Errorf("sandbox: %s must be writable but is inside %s, which filesystem.denyRead hides", path, h)
+				return errs.Errorf("sandbox: %s must be writable but is inside %s, which filesystem.denyRead hides", path, h)
 			}
 			continue
 		}
@@ -700,7 +701,7 @@ func (b *planner) finish(p *Plan) error {
 		}
 	}
 	if p.Access(p.Workspace) == AccessHidden {
-		return fmt.Errorf("sandbox: filesystem.denyRead hides the workspace %s", p.Workspace)
+		return errs.Errorf("sandbox: filesystem.denyRead hides the workspace %s", p.Workspace)
 	}
 	for d := range pins {
 		p.Pins = append(p.Pins, d)
@@ -716,7 +717,7 @@ func (b *planner) checkBackend(p *Plan) error {
 		return nil
 	}
 	refuse := func(what string) error {
-		return fmt.Errorf(`sandbox: backend "landlock" cannot enforce %s; use backend "auto"`, what)
+		return errs.Errorf(`sandbox: backend "landlock" cannot enforce %s; use backend "auto"`, what)
 	}
 	switch {
 	case b.c.ProtectGit == ProtectGitAll:
@@ -731,7 +732,7 @@ func (b *planner) checkBackend(p *Plan) error {
 	for _, d := range b.c.Private {
 		real, _, _, err := realPath(d)
 		if err != nil {
-			return fmt.Errorf("sandbox: %w", err)
+			return errs.Errorf("sandbox: %w", err)
 		}
 		if b.inherited(real) == AccessWrite {
 			return refuse("that OnlyBash's own folder " + d + ", inside a writable folder, stays read-only")
@@ -826,7 +827,7 @@ func readPointer(file, prefix, base string) (string, bool) {
 // resolved and exists is false.
 func realPath(path string) (real string, links []string, exists bool, err error) {
 	if !filepath.IsAbs(path) {
-		return "", nil, false, fmt.Errorf("%q is not an absolute path", path)
+		return "", nil, false, errs.Errorf("%q is not an absolute path", path)
 	}
 	vol := filepath.VolumeName(path)
 	todo := splitPath(filepath.Clean(path)[len(vol):])
@@ -857,7 +858,7 @@ func realPath(path string) (real string, links []string, exists bool, err error)
 			continue
 		}
 		if hops++; hops > 40 {
-			return "", nil, false, fmt.Errorf("%s: too many symbolic links", path)
+			return "", nil, false, errs.Errorf("%s: too many symbolic links", path)
 		}
 		target, err := os.Readlink(next)
 		if err != nil {

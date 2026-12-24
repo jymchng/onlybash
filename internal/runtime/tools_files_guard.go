@@ -1,11 +1,11 @@
 package runtime
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/sandbox"
 )
 
@@ -33,7 +33,7 @@ func writeHostFile(cfg *Config, abs string, data []byte) error {
 		return g.WriteHostFile(abs, data)
 	}
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
-		return fmt.Errorf("create parent directories: %w", err)
+		return errs.Errorf("create parent directories: %w", err)
 	}
 	return disk.Overwrite(abs, data, 0o644)
 }

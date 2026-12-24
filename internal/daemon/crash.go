@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/crash"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Ending is a daemon that ended without being asked to.
@@ -134,7 +134,7 @@ func (m Manager) Recover(ctx context.Context, label string) (*client.Client, err
 			// It no longer listens but its process is still there: it is
 			// ending, and waits for the work it stops.
 			if ending++; ending > 80 {
-				return nil, fmt.Errorf("the OnlyBash daemon (pid %d) does not answer. Log: %s", st.Lock.PID, m.LogPath())
+				return nil, errs.Errorf("the OnlyBash daemon (pid %d) does not answer. Log: %s", st.Lock.PID, m.LogPath())
 			}
 		} else {
 			if _, died := m.died(); died {
@@ -180,7 +180,7 @@ func (m Manager) startError(from int64) error {
 		}
 	}
 	if why == "" {
-		return fmt.Errorf("the OnlyBash daemon did not start. Log: %s", m.LogPath())
+		return errs.Errorf("the OnlyBash daemon did not start. Log: %s", m.LogPath())
 	}
-	return fmt.Errorf("the OnlyBash daemon did not start: %s. Log: %s", why, m.LogPath())
+	return errs.Errorf("the OnlyBash daemon did not start: %s. Log: %s", why, m.LogPath())
 }

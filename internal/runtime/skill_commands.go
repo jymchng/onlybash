@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/skills"
 )
 
@@ -29,7 +30,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 		return "", err
 	}
 	none := func(format string, a ...any) error {
-		return fmt.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
+		return errs.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
 	}
 	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
 	for _, p := range parts {
@@ -83,7 +84,7 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 func (e *EngineImpl) skillCommand(cfg *Config, ws *Workspace, sk skills.Skill, p skills.Part) (run, readOnly bool, err error) {
 	cmd, mode := p.Command, effectiveMode(cfg)
 	refuse := func(format string, a ...any) (bool, bool, error) {
-		return false, false, fmt.Errorf("shell command permission check failed for pattern %q: %s", patternOf(p), fmt.Sprintf(format, a...))
+		return false, false, errs.Errorf("shell command permission check failed for pattern %q: %s", patternOf(p), fmt.Sprintf(format, a...))
 	}
 	allows := func(r *PermissionRules) bool {
 		d, _ := r.decide("bash", cmd, cfg.Workspace)
@@ -180,7 +181,7 @@ func (e *EngineImpl) runSkillCommand(ctx context.Context, cfg *Config, ws *Works
 		short, _ := truncateOutput(out, 4000, "output")
 		why += "\n" + short
 	}
-	return "", fmt.Errorf("shell command failed for pattern %q: %s", patternOf(p), visibleCommand(why))
+	return "", errs.Errorf("shell command failed for pattern %q: %s", patternOf(p), visibleCommand(why))
 }
 
 // patternOf names a command in a message: as the skill has it, and what it

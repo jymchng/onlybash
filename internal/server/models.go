@@ -3,15 +3,17 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -31,6 +33,7 @@ type providerSet struct {
 	providers map[string]builtProvider
 	lists     map[string]cachedList
 	asking    map[string]chan struct{} // see alone
+	local     localLook
 }
 
 // alone lets one caller at a time do the slow work named what (a
@@ -113,7 +116,7 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 	name = firstNonEmpty(name, cfg.Provider)
 	key, _, ok := cfg.LookupProvider(name)
 	if !ok && unread != nil {
-		return nil, fmt.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
+		return nil, errs.Errorf("provider %q is not known, and the settings cannot be read: %w", name, unread)
 	}
 	if !ok {
 		return nil, errors.New(config.NotDefined(name))
@@ -135,7 +138,7 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 		if problem := cfg.ProviderProblem(key); problem != "" {
 			return nil, errors.New(problem + ifSetSince(cfg, key))
 		}
-		return nil, fmt.Errorf("provider %s: %w (to check the settings: onlybash config check)", key, err)
+		return nil, errs.Errorf("provider %s: %w (to check the settings: onlybash config check)", key, err)
 	}
 	p.providers[key] = builtProvider{prov, pc}
 	return prov, nil
@@ -144,13 +147,21 @@ func (p *providerSet) forAgent(name string) (model.Provider, error) {
 // Catalog lists every provider with its models: the live list when the
 // provider answers, else the registry's curated ids. Unconfigured hosted
 // providers are listed without a fetch so the picker can say what to set.
-func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
+// Servers on this computer that nobody set up are looked for on the side:
+// detect (api.DetectNow, api.DetectOff or "") says whether, and what is known
+// by then is in the answer.
+func (p *providerSet) Catalog(ctx context.Context, detect string) api.ModelCatalog {
 	cfg := p.config()
 	out := api.ModelCatalog{}
 	if cfg == nil {
 		return out
 	}
 	out.Provider, out.Model = cfg.Provider, cfg.Model
+	on := cfg.Settings().LocalModelDetection
+	look := detect != api.DetectOff && (on == nil || *on)
+	if look {
+		p.lookLocal(cfg, detect == api.DetectNow)
+	}
 	names := cfg.ProviderNames()
 	entries := make([]api.ProviderModels, len(names))
 	var wg sync.WaitGroup
@@ -162,6 +173,9 @@ func (p *providerSet) Catalog(ctx context.Context) api.ModelCatalog {
 		}(i, name)
 	}
 	wg.Wait()
+	if look {
+		out.Detecting = p.addLocal(cfg, entries)
+	}
 	out.Providers = entries
 	return out
 }
@@ -171,12 +185,13 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	e := api.ProviderModels{
 		Name: key, Title: firstNonEmpty(ps.Title, key), Active: key == cfg.Provider,
 		Local: ps.Local, DefaultModel: ps.Model, KeyEnv: ps.APIKeyEnv, Auth: ps.Auth,
-		Configured: cfg.Configured(key),
+		Configured: cfg.Configured(key), Start: ps.Start,
 	}
 	if e.Active && cfg.Model != "" {
 		e.DefaultModel = cfg.Model
 	}
-	if e.Configured && ps.Discover() {
+	found := !e.Active && ps.LooksFor() // by lookLocal
+	if e.Configured && ps.Discover() && !found {
 		pc, err := cfg.ProviderConfigFor(key, "")
 		if err == nil {
 			var models []string
@@ -198,6 +213,9 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 	if e.DefaultModel != "" && !contains(e.Models, e.DefaultModel) {
 		e.Models = append([]string{e.DefaultModel}, e.Models...)
 	}
+	if found {
+		e.Configured = len(e.Models) > 0 // named in the settings
+	}
 	if pc, err := cfg.ProviderConfigFor(key, ""); err == nil {
 		e.NoVision = model.RefusedImages(pc)
 		p.mu.Lock()
@@ -209,7 +227,7 @@ func (p *providerSet) entry(ctx context.Context, cfg *config.Config, name string
 			}
 		}
 	}
-	e.Models = allowedModels(cfg.Settings().AvailableModels, e.Models)
+	e.Models = cfg.Settings().AllowedModels(e.Models)
 	if e.Models == nil {
 		e.Models = []string{}
 	}
@@ -315,9 +333,9 @@ func (s *Server) noProvider() error {
 		}
 	}
 	if s.providerErr != nil {
-		return fmt.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
+		return errs.Errorf("no model provider configured: %v (run onlybash doctor; after changing settings, onlybash restart)", s.providerErr)
 	}
-	return fmt.Errorf("no model provider configured")
+	return errs.Errorf("no model provider configured")
 }
 
 // cannotRun says why this server cannot run a turn on its default provider,
@@ -354,6 +372,14 @@ func (p *providerSet) DefaultModel(ctx context.Context, provider string) string 
 
 // defaultModel is DefaultModel; the error says why there is none.
 func (p *providerSet) defaultModel(ctx context.Context, provider string) (string, error) {
+	if cfg := p.config(); cfg != nil {
+		return p.defaultModelIn(ctx, provider, cfg.Settings())
+	}
+	return "", nil
+}
+
+// defaultModelIn is defaultModel among the models st lets through.
+func (p *providerSet) defaultModelIn(ctx context.Context, provider string, st *config.Settings) (string, error) {
 	cfg := p.config()
 	if cfg == nil {
 		return "", nil
@@ -363,13 +389,13 @@ func (p *providerSet) defaultModel(ctx context.Context, provider string) (string
 	if !ok {
 		return "", errors.New(cfg.ProviderProblem(provider))
 	}
-	if key == cfg.Provider && cfg.Model != "" {
+	allowed := func(id string) bool { return id != "" && len(st.AllowedModels([]string{id})) > 0 }
+	if key == cfg.Provider && allowed(cfg.Model) {
 		return cfg.Model, nil
 	}
-	if ps.Model != "" {
+	if allowed(ps.Model) {
 		return ps.Model, nil
 	}
-	allow := cfg.Settings().AvailableModels
 	problem := cfg.ProviderProblem(key)
 	if problem != "" {
 		problem += ifSetSince(cfg, key)
@@ -381,11 +407,11 @@ func (p *providerSet) defaultModel(ctx context.Context, provider string) (string
 		}
 		if err != nil {
 			problem = err.Error()
-		} else if ids = allowedModels(allow, ids); len(ids) > 0 {
+		} else if ids = st.AllowedModels(ids); len(ids) > 0 {
 			return ids[0], nil
 		}
 	}
-	if ids := allowedModels(allow, ps.Models); len(ids) > 0 {
+	if ids := st.AllowedModels(ps.Models); len(ids) > 0 {
 		return ids[0], nil
 	}
 	if problem == "" {
@@ -435,9 +461,32 @@ func (s *Server) pricedCall(ctx context.Context, p model.Provider, provider, mod
 	}
 }
 
-// allowedModels keeps the models settings' availableModels allows (Claude
-// Code's key); an empty allow list keeps all. Entries match a model id
-// exactly or as a prefix ending in "*".
-func allowedModels(allow, models []string) []string {
-	return config.AllowedModels(allow, models)
+// allowedModel puts a model that the settings allow in the place of one they
+// do not (availableModels, deniedModels), as Claude Code does, and says so. The
+// conversation keeps it, so that it is said once.
+func (e *Executor) allowedModel(ctx context.Context, task *core.Task, session *core.Session, agent *core.Agent, depth int) (*core.Agent, error) {
+	st, err := config.ModelSettings(settingsDir(task), taskFlag(task))
+	if err != nil || agent.Model == "" || len(st.AllowedModels([]string{agent.Model})) > 0 {
+		return agent, nil // settings that cannot be read stop the turn elsewhere
+	}
+	to := ""
+	if e.srv.providers != nil {
+		to, _ = e.srv.providers.defaultModelIn(ctx, agent.Provider, st)
+	}
+	for _, id := range st.AllowedModels(st.AvailableModels) {
+		if to == "" && !strings.HasSuffix(id, "*") && strings.ContainsAny(id, "-./") { // a model, not a family
+			to = id
+		}
+	}
+	if to == "" {
+		return nil, errs.Errorf("the settings do not allow the model %s (availableModels, deniedModels), and name no other. Choose one with --model or /model", agent.Model)
+	}
+	e.recordEvent(ctx, task, session, core.Event{Type: "model.fallback", Data: map[string]any{"from": agent.Model, "to": to, "restricted": true}})
+	if depth == 0 && task.Metadata[metaPhaseModel] == "" { // a phase's model is not the conversation's
+		session.Model = to
+		e.changeSession(ctx, session.ID, func(s *core.Session) { s.Model = to })
+	}
+	a := *agent
+	a.Model = to
+	return &a, nil
 }

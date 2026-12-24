@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // ScheduleStatus is a schedule's state.
@@ -51,7 +53,7 @@ const (
 var ErrInvalidSchedule = errors.New("invalid schedule")
 
 func badSchedule(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalidSchedule, fmt.Sprintf(format, args...))
+	return errs.Errorf("%w: %s", ErrInvalidSchedule, fmt.Sprintf(format, args...))
 }
 
 // Schedule starts Prompt at a time or repeatedly, in a new session of

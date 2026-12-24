@@ -1,10 +1,10 @@
 package hooks
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/pin"
 )
 
@@ -30,7 +30,7 @@ func (h Handler) pin(p pin.Places) (map[string]string, error) {
 		}
 		sum, err := pin.HashFile(path)
 		if err != nil {
-			return nil, fmt.Errorf("hash %s: %w", w, err)
+			return nil, errs.Errorf("hash %s: %w", w, err)
 		}
 		out[w] = sum
 	}

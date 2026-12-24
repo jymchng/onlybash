@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // gitCall is one git command.
@@ -117,7 +119,7 @@ func (m *Manager) run(ctx context.Context, c gitCall) (string, string, error) {
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", stderr.String(), fmt.Errorf("git %s: %w", verb(c.args), ctx.Err())
+			return "", stderr.String(), errs.Errorf("git %s: %w", verb(c.args), ctx.Err())
 		}
 		code := -1
 		var ee *exec.ExitError
@@ -192,7 +194,7 @@ func (m *Manager) resolve(ctx context.Context, dir string) (*project, error) {
 	if tctx.Err() != nil && ctx.Err() == nil {
 		// Also when only the person's ignore file is not known: a snapshot
 		// must not take the files it leaves out.
-		return nil, fmt.Errorf("%w (%s)", errTooSlow, m.limits.Time)
+		return nil, errs.Errorf("%w (%s)", errTooSlow, m.limits.Time)
 	}
 	return p, err
 }
@@ -200,10 +202,10 @@ func (m *Manager) resolve(ctx context.Context, dir string) (*project, error) {
 func (m *Manager) lookUp(ctx context.Context, dir string) (*project, error) {
 	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return nil, fmt.Errorf("resolve project folder: %w", err)
+		return nil, errs.Errorf("resolve project folder: %w", err)
 	}
 	if real, err = filepath.Abs(real); err != nil {
-		return nil, fmt.Errorf("resolve project folder: %w", err)
+		return nil, errs.Errorf("resolve project folder: %w", err)
 	}
 	p := &project{Dir: real, Root: real, format: "sha1"}
 	ask := func(args ...string) (string, error) {

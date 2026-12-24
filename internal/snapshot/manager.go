@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // Manager takes and restores the snapshots of one data directory.
@@ -129,10 +130,10 @@ func (m *Manager) load(session string) (*recordFile, error) {
 		return f, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read snapshot records: %w", err)
+		return nil, errs.Errorf("read snapshot records: %w", err)
 	}
 	if err := json.Unmarshal(b, f); err != nil {
-		return nil, fmt.Errorf("read snapshot records: %w", err)
+		return nil, errs.Errorf("read snapshot records: %w", err)
 	}
 	f.Records = slices.DeleteFunc(f.Records, func(r *Record) bool { return r == nil })
 	return f, nil
@@ -144,7 +145,7 @@ func (m *Manager) save(session string, f *recordFile) error {
 		return err
 	}
 	if err := writeFile(m.recordsPath(session), append(b, '\n')); err != nil {
-		return fmt.Errorf("write snapshot records: %w", err)
+		return errs.Errorf("write snapshot records: %w", err)
 	}
 	return nil
 }
@@ -481,7 +482,7 @@ func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, sa
 	off := s.off
 	s.mu.Unlock()
 	if off != "" && !safety {
-		return nil, fmt.Errorf("%w%s", errOff, off)
+		return nil, errs.Errorf("%w%s", errOff, off)
 	}
 	if err := s.lock(ctx); err != nil {
 		return nil, err

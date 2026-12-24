@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -96,7 +97,7 @@ func (s *authStore) read() (authFile, error) {
 		return f, err
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, fmt.Errorf("%s: %w", s.path, err)
+		return f, errs.Errorf("%s: %w", s.path, err)
 	}
 	if f.Servers == nil {
 		f.Servers = map[string]OAuthToken{}
@@ -273,7 +274,7 @@ func getJSON(ctx context.Context, client *http.Client, u string, out any) error 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("GET %s: HTTP %d", u, resp.StatusCode)
+		return errs.Errorf("GET %s: HTTP %d", u, resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
@@ -315,7 +316,7 @@ func registerClient(ctx context.Context, client *http.Client, d discovery, redir
 	}
 	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out)
 	if resp.StatusCode >= 300 || out.ClientID == "" {
-		return "", fmt.Errorf("client registration: HTTP %d", resp.StatusCode)
+		return "", errs.Errorf("client registration: HTTP %d", resp.StatusCode)
 	}
 	return out.ClientID, nil
 }
@@ -392,7 +393,7 @@ func tokenRequest(ctx context.Context, client *http.Client, tokenURL string, for
 		if tr.Error == "invalid_grant" {
 			return OAuthToken{}, errInvalidGrant
 		}
-		return OAuthToken{}, fmt.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, tr.Error)
+		return OAuthToken{}, errs.Errorf("token endpoint: HTTP %d %s", resp.StatusCode, tr.Error)
 	}
 	t := OAuthToken{
 		AccessToken:  tr.AccessToken,
@@ -456,7 +457,7 @@ func oauthFlow(ctx context.Context, client *http.Client, serverName, serverURL s
 	}
 	ln, redirect, err := listenCallback(defaultCallbackPort)
 	if err != nil {
-		return OAuthToken{}, fmt.Errorf("callback listener: %w", err)
+		return OAuthToken{}, errs.Errorf("callback listener: %w", err)
 	}
 	defer ln.Close()
 	clientID, err := registerClient(ctx, client, d, redirect, cfg)
@@ -516,7 +517,7 @@ func serveCallback(ln net.Listener, state string) (*callback, error) {
 		case q.Get("state") != state:
 			res = callbackResult{err: errors.New("state mismatch; start the login again")}
 		case q.Get("error") != "":
-			res = callbackResult{err: fmt.Errorf("sign-in refused: %s", q.Get("error"))}
+			res = callbackResult{err: errs.Errorf("sign-in refused: %s", q.Get("error"))}
 		case res.code == "":
 			res = callbackResult{err: errors.New("callback without a code")}
 		}
@@ -671,14 +672,14 @@ func BeginHeadless(ctx context.Context, server, serverURL string, cfg OAuthConfi
 	p.finish = func(ctx context.Context, redirectURL string) (OAuthToken, error) {
 		u, err := url.Parse(strings.TrimSpace(redirectURL))
 		if err != nil {
-			return OAuthToken{}, fmt.Errorf("that is not a URL: %w", err)
+			return OAuthToken{}, errs.Errorf("that is not a URL: %w", err)
 		}
 		q := u.Query()
 		if q.Get("state") != state {
 			return OAuthToken{}, errors.New("the pasted URL is from a different sign-in; start again")
 		}
 		if e := q.Get("error"); e != "" {
-			return OAuthToken{}, fmt.Errorf("sign-in refused: %s", e)
+			return OAuthToken{}, errs.Errorf("sign-in refused: %s", e)
 		}
 		code := q.Get("code")
 		if code == "" {

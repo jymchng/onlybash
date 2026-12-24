@@ -250,8 +250,18 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	if cfg.Task != nil {
 		taskID = cfg.Task.ID
 	}
+	if ctx.Err() != nil {
+		return errorResult("command interrupted: %v", ctx.Err())
+	}
 	sh := cfg.Shells.startWatched(sessionID, taskID, toolCallIDFrom(ctx), desc, cfg.Executor, req, background, notify, spillDir, e.toolOutputBudget(cfg))
 	if background {
+		if ctx.Err() != nil {
+			// Stopped as it started: who stopped the turn may have looked for
+			// its background commands before this one was there to be seen.
+			cfg.Shells.markNotified(sh.info.ID)
+			cfg.Shells.Kill(sh.info.ID)
+			return errorResult("command interrupted: %v", ctx.Err())
+		}
 		return toolResult{Data: map[string]any{
 			"shell_id":   sh.info.ID,
 			"background": true,

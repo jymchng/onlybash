@@ -15,6 +15,7 @@ import (
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/ctlsock"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
 )
@@ -195,7 +196,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	d := &runtime.Delivery{To: r.Name, SessionID: mirror.ID}
 	tasks, err := c.ListTasks(ctx, map[string]string{"session_id": mirror.Remote.SessionID})
 	if err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	var running *core.Task
 	for _, t := range tasks {
@@ -205,14 +206,14 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	}
 	if running != nil {
 		if err := hub.asks(ctx, mirror.ID, m.session.ID, running.ID); err != nil {
-			return nil, fmt.Errorf("message %s: %w", r.Name, err)
+			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
 		queued, err := c.PostMessage(ctx, mirror.Remote.SessionID, running.ID, "", text)
 		if !queued && !unreachable(err) { // else it may have arrived
 			hub.unjoin(ctx, mirror.ID, m.session.ID, running.ID)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("message %s: %w", r.Name, err)
+			return nil, errs.Errorf("message %s: %w", r.Name, err)
 		}
 		if queued {
 			d.Status = "queued"
@@ -220,11 +221,11 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 			return d, nil
 		}
 	} else if err := hub.asks(ctx, mirror.ID, m.session.ID, ""); err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	rs, err := c.GetSession(ctx, mirror.Remote.SessionID)
 	if err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	meta := map[string]string{"message_from": machine + ":" + m.session.ID, InteractiveKey: "true", runtime.UnattendedKey: "true"}
 	if backTo != "" {
@@ -235,7 +236,7 @@ func (m *messenger) sendRemote(ctx context.Context, r *recipient, message string
 	}
 	ref, err := c.SubmitTask(ctx, rs.AgentID, client.TaskSubmit{Input: text, SessionID: rs.ID, Metadata: meta}, "msg:"+randomHex(8))
 	if err != nil {
-		return nil, fmt.Errorf("message %s: %w", r.Name, err)
+		return nil, errs.Errorf("message %s: %w", r.Name, err)
 	}
 	d.Status, d.TaskID = "started", host+":"+ref.TaskID
 	hub.follow(host)
@@ -271,9 +272,9 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 			back = ". To the session on another machine that asked for this turn, its final answer goes back by itself"
 		}
 		if len(names) == 0 {
-			return nil, fmt.Errorf("no agent called %q: there is no one to message yet%s", to, back)
+			return nil, errs.Errorf("no agent called %q: there is no one to message yet%s", to, back)
 		}
-		return nil, fmt.Errorf("no agent called %q; you can message: %s%s", to, strings.Join(names, ", "), back)
+		return nil, errs.Errorf("no agent called %q; you can message: %s%s", to, strings.Join(names, ", "), back)
 	}
 	if r.origin != nil {
 		return m.sendBack(ctx, r, message)
@@ -288,7 +289,7 @@ func (m *messenger) Send(ctx context.Context, to, message string) (*runtime.Deli
 	d := &runtime.Delivery{To: r.Name, SessionID: r.SessionID}
 	if r.State == "busy" {
 		if m.exec.srv.shells == nil {
-			return nil, fmt.Errorf("%s is busy and messages cannot be queued", r.Name)
+			return nil, errs.Errorf("%s is busy and messages cannot be queued", r.Name)
 		}
 		m.exec.srv.shells.Notify(r.SessionID, text, core.SessionNotice("message", m.senderName(ctx), "", message))
 		d.Status = "queued"
@@ -309,7 +310,7 @@ func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*
 	req := ctlsock.Request{Op: "send", Message: message, From: m.senderName(ctx)}
 	if own := m.exec.srv.ctl.ensure(m.session.ID); own != "" {
 		if own == path {
-			return nil, fmt.Errorf("%s is this session's own socket", to)
+			return nil, errs.Errorf("%s is this session's own socket", to)
 		}
 		req.ReplyTo = ctlsock.Address(own)
 	}
@@ -317,7 +318,7 @@ func (m *messenger) sendSocket(ctx context.Context, to, path, message string) (*
 	defer cancel()
 	resp, err := ctlsock.Call(cctx, path, req)
 	if err != nil {
-		return nil, fmt.Errorf("message %s: %w", to, err)
+		return nil, errs.Errorf("message %s: %w", to, err)
 	}
 	return &runtime.Delivery{To: to, SessionID: resp.SessionID, Status: resp.Status, TaskID: resp.TaskID}, nil
 }
@@ -401,11 +402,11 @@ type turnStart struct {
 func (e *Executor) startTurnWith(ctx context.Context, r *recipient, text, from string, how turnStart) (string, error) {
 	extra := how.extra
 	if r.agentID == "" {
-		return "", fmt.Errorf("%s has no agent to run the message", r.Name)
+		return "", errs.Errorf("%s has no agent to run the message", r.Name)
 	}
 	ag, err := e.srv.Store.GetAgent(ctx, r.agentID)
 	if err != nil {
-		return "", fmt.Errorf("load %s's agent: %w", r.Name, err)
+		return "", errs.Errorf("load %s's agent: %w", r.Name, err)
 	}
 	meta := map[string]string{"message_from": from}
 	exec := ag.Execution

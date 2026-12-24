@@ -19,6 +19,7 @@ import (
 	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/mcp"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // Settings files, modelled on Claude Code's settings.json hierarchy. From
@@ -76,6 +77,9 @@ type Settings struct {
 	Sandbox *SandboxSettings `json:"sandbox,omitempty"`
 	// WebTools offers web_fetch and web_search (default on).
 	WebTools *bool `json:"webTools,omitempty"`
+	// LocalModelDetection looks for the model servers on this computer when
+	// /model opens (default on). A project may only turn it off.
+	LocalModelDetection *bool `json:"localModelDetection,omitempty"`
 	// ProjectWorkspace runs agents in the client's folder (default on);
 	// off, each session works in its own folder under the data dir.
 	ProjectWorkspace *bool `json:"projectWorkspace,omitempty"`
@@ -255,6 +259,14 @@ type Settings struct {
 	// AvailableModels limits the models /model offers and agents may use
 	// (Claude Code's "availableModels"); empty allows all.
 	AvailableModels []string `json:"availableModels,omitempty"`
+	// DeniedModels are models nobody may use, also when AvailableModels has
+	// them. Managed settings only.
+	DeniedModels []string `json:"deniedModels,omitempty"`
+	// RequiredMinimumVersion is the oldest OnlyBash that may start a
+	// conversation. Managed settings only.
+	RequiredMinimumVersion string `json:"requiredMinimumVersion,omitempty"`
+	// DisableBundledSkills turns the skills that come with OnlyBash off.
+	DisableBundledSkills bool `json:"disableBundledSkills,omitempty"`
 	// FallbackModel lists models of the same provider to go on with, in
 	// order, when the model is not available (Claude Code's key).
 	FallbackModel []string `json:"fallbackModel,omitempty"`
@@ -277,6 +289,9 @@ type Settings struct {
 	// Ignored lists the Claude Code keys this file had that OnlyBash does
 	// not use (not written back).
 	Ignored []string `json:"-"`
+	// limits are the restrictions among them, and the managed ones that do
+	// not count in this file (Limits).
+	limits []string
 	// Dropped names what committed project files set and may not (see
 	// committed.go).
 	Dropped []Dropped     `json:"-"`
@@ -313,6 +328,10 @@ type PermissionSettings struct {
 	// DenyInsteadOfPrompting refuses a call that would wait for the
 	// person's answer. It counts in user and managed settings only.
 	DenyInsteadOfPrompting bool `json:"denyInsteadOfPrompting,omitempty"`
+	// BlockReads and BlockWrites are Claude Code's and do nothing here;
+	// Limits says so.
+	BlockReads  bool `json:"blockReadsOutsideWorkingDirectories,omitempty"`
+	BlockWrites bool `json:"blockWritesOutsideWorkingDirectories,omitempty"`
 }
 
 // ProviderSettings defines or overrides one provider.
@@ -358,6 +377,9 @@ type ProviderSettings struct {
 	Aliases []string `json:"aliases,omitempty"`
 	// Local marks servers that run on this machine.
 	Local bool `json:"local,omitempty"`
+	// Start is the command that starts a local server. OnlyBash looks for a
+	// server that has one by itself (LooksFor) and shows it when none runs.
+	Start string `json:"start,omitempty"`
 	// Hidden keeps the provider out of listings (it can still be selected).
 	Hidden bool `json:"hidden,omitempty"`
 	// Disabled removes a provider, e.g. a built-in an organisation forbids.
@@ -378,6 +400,13 @@ type ReasoningSettings struct {
 	// Off holds the request fields that turn thinking off for one request,
 	// used when an earlier reply has no reasoning to send back.
 	Off map[string]any `json:"off,omitempty"`
+}
+
+// LooksFor reports whether /model finds this server by looking, without a key:
+// one on this computer that the person has not set up with a key or headers.
+func (p ProviderSettings) LooksFor() bool {
+	return p.Local && p.Start != "" && p.API == "openai" && p.Discover() &&
+		p.APIKey == "" && p.APIKeyHelper == "" && len(p.Headers) == 0 && model.OnThisComputer(p.BaseURL)
 }
 
 // Discover reports whether the model list should be fetched live.
@@ -623,6 +652,9 @@ func loadSettings(read func(path string) (*Settings, error), flag ...*Settings) 
 		}
 		own := merged.Sandbox
 		merged.merge(s)
+		if p == ManagedSettingsPath() {
+			merged.DeniedModels = s.DeniedModels // no other file counts
+		}
 		if p == FlagPath && s.Sandbox != nil {
 			merged.Sandbox = own.tightened(s.Sandbox)
 		}
@@ -683,6 +715,9 @@ func (s *Settings) merge(o *Settings) {
 	str(&s.LogFormat, o.LogFormat)
 	if o.WebTools != nil {
 		s.WebTools = o.WebTools
+	}
+	if o.LocalModelDetection != nil {
+		s.LocalModelDetection = o.LocalModelDetection
 	}
 	if o.ProjectWorkspace != nil {
 		s.ProjectWorkspace = o.ProjectWorkspace
@@ -800,6 +835,7 @@ func (s *Settings) merge(o *Settings) {
 	if len(o.AvailableModels) > 0 {
 		s.AvailableModels = o.AvailableModels
 	}
+	s.DisableBundledSkills = s.DisableBundledSkills || o.DisableBundledSkills
 	if o.FallbackModel != nil {
 		s.FallbackModel = o.FallbackModel // the order counts: never mixed
 	}
@@ -816,6 +852,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&p.DisableBypassPermissionsMode, q.DisableBypassPermissionsMode)
 		str(&p.DisableAutoMode, q.DisableAutoMode)
 		p.DenyInsteadOfPrompting = p.DenyInsteadOfPrompting || q.DenyInsteadOfPrompting
+		p.BlockReads, p.BlockWrites = p.BlockReads || q.BlockReads, p.BlockWrites || q.BlockWrites
 	}
 	for k, v := range o.ModelPricing {
 		if s.ModelPricing == nil {
@@ -867,6 +904,7 @@ func (s *Settings) merge(o *Settings) {
 		str(&cur.Title, p.Title)
 		str(&cur.API, p.API)
 		str(&cur.BaseURL, p.BaseURL)
+		str(&cur.Start, p.Start)
 		str(&cur.Auth, p.Auth)
 		str(&cur.APIKey, p.APIKey)
 		str(&cur.APIKeyHelper, p.APIKeyHelper)
@@ -1306,6 +1344,9 @@ func taskPermissions(projectDir string, sources []string, read func(path string)
 		full(p)
 		if p != nil && p.DenyInsteadOfPrompting {
 			out.DenyInsteadOfPrompting = true
+		}
+		if p != nil {
+			out.BlockReads, out.BlockWrites = out.BlockReads || p.BlockReads, out.BlockWrites || p.BlockWrites
 		}
 	}
 	if use(SourceUser) {

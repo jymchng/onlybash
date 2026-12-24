@@ -2,8 +2,9 @@ package core
 
 import (
 	"encoding/json"
-	"fmt"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // WorkflowRunState is the lifecycle of a workflow run (PRD-018). A failed
@@ -42,14 +43,14 @@ func (s WorkflowRunState) Terminal() bool {
 // TransitionTo validates s → next; it is the only way a run's state changes.
 func (s WorkflowRunState) TransitionTo(next WorkflowRunState) (WorkflowRunState, error) {
 	if !next.Valid() {
-		return s, fmt.Errorf("%w: unknown workflow state %q", ErrInvalidTransition, next)
+		return s, errs.Errorf("%w: unknown workflow state %q", ErrInvalidTransition, next)
 	}
 	for _, to := range workflowEdges[s] {
 		if to == next {
 			return next, nil
 		}
 	}
-	return s, fmt.Errorf("%w: workflow %s -> %s", ErrInvalidTransition, s, next)
+	return s, errs.Errorf("%w: workflow %s -> %s", ErrInvalidTransition, s, next)
 }
 
 // WorkflowRun is one run of a workflow on a session: phases run as tasks on

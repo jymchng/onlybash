@@ -24,7 +24,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -32,6 +31,7 @@ import (
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -70,7 +70,7 @@ func ParseConfigArg(arg, dir string) (map[string]ServerConfig, error) {
 		}
 		b, err := os.ReadFile(path)
 		if err != nil {
-			return nil, fmt.Errorf("MCP config file not found: %s", path)
+			return nil, errs.Errorf("MCP config file not found: %s", path)
 		}
 		data = b
 	}
@@ -78,10 +78,10 @@ func ParseConfigArg(arg, dir string) (map[string]ServerConfig, error) {
 		MCPServers *map[string]ServerConfig `json:"mcpServers"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("mcpServers: %v", err)
+		return nil, errs.Errorf("mcpServers: %v", err)
 	}
 	if f.MCPServers == nil {
-		return nil, fmt.Errorf("mcpServers: expected an object of servers")
+		return nil, errs.Errorf("mcpServers: expected an object of servers")
 	}
 	return *f.MCPServers, nil
 }
@@ -142,7 +142,7 @@ func (c ServerConfig) Validate() error {
 	switch c.ToolLoading {
 	case "", LoadEager, LoadOnDemand:
 	default:
-		return fmt.Errorf("unknown toolLoading %q (want eager or on-demand)", c.ToolLoading)
+		return errs.Errorf("unknown toolLoading %q (want eager or on-demand)", c.ToolLoading)
 	}
 	switch c.Transport() {
 	case TypeStdio:
@@ -151,10 +151,10 @@ func (c ServerConfig) Validate() error {
 		}
 	case TypeHTTP, TypeSSE:
 		if c.URL == "" {
-			return fmt.Errorf("%s server needs a url", c.Transport())
+			return errs.Errorf("%s server needs a url", c.Transport())
 		}
 	default:
-		return fmt.Errorf("unknown transport %q (want stdio, http or sse)", c.Type)
+		return errs.Errorf("unknown transport %q (want stdio, http or sse)", c.Type)
 	}
 	return nil
 }
@@ -187,7 +187,7 @@ func (c ServerConfig) Expanded(lookup func(string) (string, bool)) (ServerConfig
 	out.Env = expandMap(c.Env, exp)
 	out.Headers = expandMap(c.Headers, exp)
 	if len(missing) > 0 {
-		return out, fmt.Errorf("unset environment variable(s): %s", strings.Join(dedupe(missing), ", "))
+		return out, errs.Errorf("unset environment variable(s): %s", strings.Join(dedupe(missing), ", "))
 	}
 	return out, nil
 }
@@ -243,7 +243,7 @@ func ReadProjectFile(dir string) (map[string]ServerConfig, error) {
 	}
 	var f File
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("%s: %w", filepath.Join(dir, ProjectFile), err)
+		return nil, errs.Errorf("%s: %w", filepath.Join(dir, ProjectFile), err)
 	}
 	return f.MCPServers, nil
 }
@@ -255,7 +255,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	doc := map[string]any{}
 	if data, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(data, &doc); err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return errs.Errorf("%s: %w", path, err)
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -266,7 +266,7 @@ func WriteProjectFile(dir, name string, cfg *ServerConfig) error {
 	}
 	if cfg == nil {
 		if _, ok := servers[name]; !ok {
-			return fmt.Errorf("no MCP server %q in %s", name, path)
+			return errs.Errorf("no MCP server %q in %s", name, path)
 		}
 		delete(servers, name)
 	} else {

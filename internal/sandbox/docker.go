@@ -3,7 +3,6 @@ package sandbox
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // DefaultDockerImage is used when the policy does not name an image.
@@ -40,14 +40,14 @@ var _ Executor = (*Docker)(nil)
 func NewDocker(p Policy) (*Docker, error) {
 	bin, err := exec.LookPath("docker")
 	if err != nil {
-		return nil, fmt.Errorf("docker executor unavailable: %w", err)
+		return nil, errs.Errorf("docker executor unavailable: %w", err)
 	}
 	if strings.TrimSpace(p.Workspace) == "" {
-		return nil, fmt.Errorf("docker executor: workspace is required")
+		return nil, errs.Errorf("docker executor: workspace is required")
 	}
 	root, err := filepath.Abs(p.Workspace)
 	if err != nil {
-		return nil, fmt.Errorf("docker executor: workspace: %w", err)
+		return nil, errs.Errorf("docker executor: workspace: %w", err)
 	}
 	image := p.Config.Image
 	if strings.TrimSpace(image) == "" {
@@ -68,28 +68,28 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 	d.mu.Lock()
 	if d.closed {
 		d.mu.Unlock()
-		return nil, fmt.Errorf("docker executor closed: %w", ErrDenied)
+		return nil, errs.Errorf("docker executor closed: %w", ErrDenied)
 	}
 	d.mu.Unlock()
 
 	if strings.TrimSpace(req.Command) == "" {
-		return nil, fmt.Errorf("empty command: %w", ErrDenied)
+		return nil, errs.Errorf("empty command: %w", ErrDenied)
 	}
 	workdir := "/workspace"
 	if req.Dir != "" {
 		if filepath.IsAbs(req.Dir) {
 			if !withinWorkspace(d.root, filepath.Clean(req.Dir)) {
-				return nil, fmt.Errorf("working directory %q outside workspace: %w", req.Dir, ErrDenied)
+				return nil, errs.Errorf("working directory %q outside workspace: %w", req.Dir, ErrDenied)
 			}
 			rel, err := filepath.Rel(d.root, req.Dir)
 			if err != nil {
-				return nil, fmt.Errorf("working directory: %w", err)
+				return nil, errs.Errorf("working directory: %w", err)
 			}
 			workdir = "/workspace/" + filepath.ToSlash(rel)
 		} else {
 			clean := filepath.Clean(req.Dir)
 			if clean == ".." || strings.HasPrefix(clean, ".."+string(os.PathSeparator)) {
-				return nil, fmt.Errorf("working directory %q escapes workspace: %w", req.Dir, ErrDenied)
+				return nil, errs.Errorf("working directory %q escapes workspace: %w", req.Dir, ErrDenied)
 			}
 			workdir = "/workspace/" + filepath.ToSlash(clean)
 		}
@@ -130,7 +130,7 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 	started := time.Now()
 	if req.Background {
 		if err := cmd.Start(); err != nil {
-			return nil, fmt.Errorf("start background container: %w", err)
+			return nil, errs.Errorf("start background container: %w", err)
 		}
 		pid := cmd.Process.Pid
 		d.track(pid, cmd)
@@ -160,11 +160,11 @@ func (d *Docker) Exec(ctx context.Context, req ExecRequest) (*ExecResult, error)
 			if msg, down := dockerDaemonUnreachable(result.ExitCode, result.Stdout, result.Stderr); down {
 				// The container never ran: report the daemon, not a
 				// command that "exited 1".
-				return result, fmt.Errorf("docker executor: %s: %w", msg, ErrUnavailable)
+				return result, errs.Errorf("docker executor: %s: %w", msg, ErrUnavailable)
 			}
 			return result, nil
 		}
-		return result, fmt.Errorf("run container: %w", err)
+		return result, errs.Errorf("run container: %w", err)
 	}
 	result.ExitCode = 0
 	return result, nil
@@ -219,10 +219,10 @@ func (d *Docker) WriteFile(ctx context.Context, relPath string, data []byte) err
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-		return fmt.Errorf("write file: mkdir: %w", err)
+		return errs.Errorf("write file: mkdir: %w", err)
 	}
 	if err := disk.Overwrite(target, data, 0o644); err != nil {
-		return fmt.Errorf("write file: %w", err)
+		return errs.Errorf("write file: %w", err)
 	}
 	return nil
 }
@@ -238,7 +238,7 @@ func (d *Docker) ReadFile(ctx context.Context, relPath string) ([]byte, error) {
 	}
 	data, err := os.ReadFile(target)
 	if err != nil {
-		return nil, fmt.Errorf("read file: %w", err)
+		return nil, errs.Errorf("read file: %w", err)
 	}
 	return data, nil
 }

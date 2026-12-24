@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 const supported = false
@@ -23,7 +25,7 @@ func probePlan(context.Context, []string, *Plan) error { return errUnsupported()
 func readNoLinks(string) ([]byte, error)               { return nil, errUnsupported() }
 func writeNoLinks(string, []byte) error                { return errUnsupported() }
 
-func errUnsupported() error { return fmt.Errorf("sandbox: not supported here: %w", ErrUnavailable) }
+func errUnsupported() error { return errs.Errorf("sandbox: not supported here: %w", ErrUnavailable) }
 
 // LandlockABI is the kernel's Landlock version, 0 without it.
 func LandlockABI() int { return 0 }

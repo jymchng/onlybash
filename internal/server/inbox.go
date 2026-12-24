@@ -12,7 +12,6 @@ package server
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -20,6 +19,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
 	"github.com/jymchng/onlybash/internal/store"
@@ -244,7 +244,7 @@ func (in *inbox) checkSource(ctx context.Context, m *core.Message) error {
 	if sid := m.Source.SessionID; sid != "" {
 		if s, err := in.srv.Store.GetSession(ctx, sid); err == nil {
 			if s.MachineID != "" && s.MachineID != mach {
-				return fmt.Errorf("source session %s lives on %s, not %s", sid, s.MachineID, mach)
+				return errs.Errorf("source session %s lives on %s, not %s", sid, s.MachineID, mach)
 			}
 			return nil
 		}
@@ -252,7 +252,7 @@ func (in *inbox) checkSource(ctx context.Context, m *core.Message) error {
 	if in.machineKnown(ctx, mach) {
 		return nil
 	}
-	return fmt.Errorf("source machine %q is not in the registry", mach)
+	return errs.Errorf("source machine %q is not in the registry", mach)
 }
 
 // machineKnown reports whether machine is this one, has a live session in
@@ -377,13 +377,13 @@ func (in *inbox) hostedSession(ctx context.Context, m *core.Message, hosted stri
 	}
 	s, err := in.srv.Store.GetSession(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("session %s: %w", id, err)
+		return nil, errs.Errorf("session %s: %w", id, err)
 	}
 	if s.MachineID != "" && s.MachineID != in.fab.MachineID() {
-		return nil, fmt.Errorf("session %s lives on %s", id, s.MachineID)
+		return nil, errs.Errorf("session %s lives on %s", id, s.MachineID)
 	}
 	if s.Remote != nil {
-		return nil, fmt.Errorf("session %s is a mirror of a session on %s", id, s.Remote.Host)
+		return nil, errs.Errorf("session %s is a mirror of a session on %s", id, s.Remote.Host)
 	}
 	return s, nil
 }

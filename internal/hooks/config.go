@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/envvar"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 )
 
@@ -195,7 +196,7 @@ func parse(doc []byte) []Handler {
 			var matcherErr error
 			if m, ok := fields["matcher"]; ok && string(m) != "null" {
 				if err := json.Unmarshal(m, &group.matcher); err != nil {
-					matcherErr = fmt.Errorf("matcher must be text")
+					matcherErr = errs.Errorf("matcher must be text")
 				}
 			}
 			if err := json.Unmarshal(fields["hooks"], &group.hooks); err != nil {
@@ -354,6 +355,25 @@ func (h Handler) matchesTool(tool string) bool {
 		return true
 	}
 	return h.match(tool) || slices.ContainsFunc(claudeNames[tool], h.match)
+}
+
+// FileHooks says which hooks wait for Claude Code's file tools: here the model
+// changes files with bash, so they do not see it.
+func FileHooks(set *Set) (out []string) {
+	last := ""
+	for _, src := range set.Sources {
+		for _, h := range src.Handlers {
+			if h.match == nil || !strings.HasSuffix(h.Event, "ToolUse") || h.matchesTool("bash") || !h.match("Edit") && !h.match("Write") {
+				continue
+			}
+			line := "The " + h.Event + " hook on " + h.Matcher + " in " + src.Path + " does not see file changes: OnlyBash makes them with bash. Use the matcher Bash"
+			if line != last {
+				out = append(out, line)
+			}
+			last = line
+		}
+	}
+	return out
 }
 
 // boolSetting reads a true/false setting kept as raw JSON. Any other value

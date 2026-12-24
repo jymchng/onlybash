@@ -10,7 +10,6 @@ package auth
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 )
 
 // FileName is the credential store inside the OnlyBash home.
@@ -70,7 +70,7 @@ func (s *Store) read() (fileShape, error) {
 		return f, err
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
-		return f, fmt.Errorf("%s: %w", s.path, err)
+		return f, errs.Errorf("%s: %w", s.path, err)
 	}
 	if f.Credentials == nil {
 		f.Credentials = map[string]Credential{}

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/disk"
+	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/model"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -141,7 +141,7 @@ func (t *Transcript) Load() error {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("read transcript: %w", err)
+		return errs.Errorf("read transcript: %w", err)
 	}
 	entries, err := decodeTranscript(data)
 	if err != nil {
@@ -563,11 +563,11 @@ func writeTranscriptFile(path string, payload []byte) error {
 	transcriptWrites.Add(1)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("create transcript dir: %w", err)
+		return errs.Errorf("create transcript dir: %w", err)
 	}
 	tmp, err := os.CreateTemp(dir, ".transcript-*.tmp")
 	if err != nil {
-		return fmt.Errorf("create transcript temp file: %w", err)
+		return errs.Errorf("create transcript temp file: %w", err)
 	}
 	tmpName := tmp.Name()
 	cleanup := func() {
@@ -576,23 +576,23 @@ func writeTranscriptFile(path string, payload []byte) error {
 	}
 	if _, err := tmp.Write(payload); err != nil {
 		cleanup()
-		return fmt.Errorf("write transcript: %w", err)
+		return errs.Errorf("write transcript: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
 		cleanup()
-		return fmt.Errorf("sync transcript: %w", err)
+		return errs.Errorf("sync transcript: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		_ = os.Remove(tmpName)
-		return fmt.Errorf("close transcript: %w", err)
+		return errs.Errorf("close transcript: %w", err)
 	}
 	if err := os.Chmod(tmpName, 0o600); err != nil {
 		_ = os.Remove(tmpName)
-		return fmt.Errorf("chmod transcript: %w", err)
+		return errs.Errorf("chmod transcript: %w", err)
 	}
 	if err := os.Rename(tmpName, path); err != nil {
 		_ = os.Remove(tmpName)
-		return fmt.Errorf("rename transcript: %w", err)
+		return errs.Errorf("rename transcript: %w", err)
 	}
 	return nil
 }

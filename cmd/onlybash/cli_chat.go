@@ -128,11 +128,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	provider := fs.String("provider", "", "model provider")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	var defMode, defPerm, statusLine, notifChannel, editorMode string
-	var noBypass, hideVim, axSetting, reduceMotion bool
+	var noBypass, noAuto, hideVim, axSetting, reduceMotion, noLocal bool
 	var vimRemaps map[string]string
 	// The settings files say these; --settings says them again, on top.
 	fromSettings := func() {
-		defMode, defPerm, noBypass = string(core.ModeAutonomous), "auto", false
+		defMode, defPerm, noBypass, noAuto = string(core.ModeAutonomous), "auto", false, false
 		if cfg := loadedConfig(); cfg != nil && cfg.Mode != "" {
 			defMode = cfg.Mode
 		}
@@ -144,6 +144,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			tui.SetTheme(st.Theme)
 		}
 		notifChannel = st.PreferredNotifChannel
+		noLocal = st.LocalModelDetection != nil && !*st.LocalModelDetection
 		axSetting = st.AxScreenReader != nil && *st.AxScreenReader
 		reduceMotion = st.PrefersReducedMotion != nil && *st.PrefersReducedMotion
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
@@ -156,6 +157,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				defPerm = string(m)
 			}
 			noBypass = st.Permissions.DisableBypassPermissionsMode == "disable"
+			noAuto = st.Permissions.DisableAutoMode == "disable"
 		}
 	}
 	fromSettings()
@@ -320,9 +322,6 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if err := config.FlagProblem(extra); err != nil {
 			return fail(stderr, err)
 		}
-		if len(extra.Ignored) > 0 {
-			say(stderr, "⚠ --settings: %s has no effect in OnlyBash\n", strings.Join(extra.Ignored, ", "))
-		}
 		if flagTask, err = extra.TaskFlag(); err != nil {
 			return fail(stderr, err)
 		}
@@ -379,6 +378,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if noBypass {
 		*skipPerms = false
+	}
+	if noAuto && perm == core.PermAuto {
+		perm = core.PermManual // what the server makes of it
 	}
 
 	ctx, cancel := signalContext()
@@ -687,6 +689,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				picked := resume && resumeID != sessionID && (resumeID == "" || !strings.EqualFold(resumeID, sess.Title))
 				was, launch := sess.PermissionMode, perm
 				perm = resumedMode(was, launch, live, picked || printResult, noBypass)
+				if noAuto && perm == core.PermAuto {
+					perm = core.PermManual
+				}
 				note := ""
 				switch {
 				case was == core.PermBypass && perm != was && !live:
@@ -768,7 +773,15 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	}
 	if command != "agents" {
 		from := tui.RuleSources{Dir: ws, Setting: settingSources, Bare: bare, Remote: cf.server != "", Deny: disallowedTools}
-		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
+		lines := tui.DeadRuleLines(tui.DeadRules(from))
+		if st, err := config.LoadSettings(); err == nil && !from.Remote && st.Sandbox.On() && st.Sandbox.FailIfUnavailable != nil && st.Executor != "docker" {
+			if err := trySandbox(ctx, st); err != nil && !st.Sandbox.MayBeMissing() {
+				return fail(stderr, err)
+			} else if err != nil {
+				lines = append(lines, "Commands run without the sandbox. To stop the start instead: sandbox.failIfUnavailable. Reason: "+err.Error())
+			}
+		}
+		for _, l := range lines {
 			switch {
 			case printResult || background:
 				say(stderr, "⚠ %s\n", l)
@@ -938,6 +951,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
 		NotifChannel:         notifChannel,
+		NoLocalModels:        noLocal,
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,
@@ -969,6 +983,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		// (permissions.disableBypassPermissionsMode).
 		Permission:  perm,
 		AllowBypass: !noBypass,
+		NoAuto:      noAuto,
 		Version:     version,
 		Warning:     warning,
 		Plain:       cf.json, // --json forces the plain renderer for scripting
