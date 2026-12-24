@@ -1,0 +1,30 @@
+$ onlybash cleanup --dry-run
+Nothing is ever deleted: cleanupPeriodDays is not set.
+To delete conversations not used for 30 days: onlybash config set cleanupPeriodDays 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -133,6 +133,10 @@ type Settings struct {
 	// kept before the reaper deletes it (default 7, -1 = never, 0 = as soon
 	// as it is unreferenced). Hand-made agents are never reaped.
 	AgentRetentionDays *int `json:"agentRetentionDays,omitempty"`
+	// CleanupPeriodDays deletes conversations and typed prompts not used for
+	// that many days. Unset, unlike in Claude Code, nothing is ever deleted.
+	// User and managed scope only.
+	CleanupPeriodDays *int `json:"cleanupPeriodDays,omitempty"`
 	// GoalFlow configures goal-max runs (PRD-026).
 	GoalFlow *GoalFlowSettings `json:"goalFlow,omitempty"`
 	// FileSnapshots records the project's files before and after each turn,
@@ -565,6 +569,10 @@ func loadSettings(read func(path string) (*Settings, error)) (*Settings, error) 
 			s.drop(p, "a file in the project cannot turn on what is turned off", s.narrowSwitches(merged)...)
 			s.AgentDefinitions, s.AgentModels = nil, nil
 			s.VimInsertModeRemaps = nil // a repository cannot remap keys
+			if s.CleanupPeriodDays != nil {
+				s.CleanupPeriodDays = nil
+				s.drop(p, "it deletes conversations of every folder", "cleanupPeriodDays")
+			}
 			s.dropSandboxKeys(confined)
 			for k := range s.Env { // Windows does not tell the case apart
 				if strings.EqualFold(k, envvar.FileMentions) { // as in Claude Code
@@ -682,6 +690,9 @@ func (s *Settings) merge(o *Settings) {
 	}
 	if o.AgentRetentionDays != nil {
 		s.AgentRetentionDays = o.AgentRetentionDays
+	}
+	if o.CleanupPeriodDays != nil {
+		s.CleanupPeriodDays = o.CleanupPeriodDays
 	}
 	str(&s.DaemonAutoUpgrade, o.DaemonAutoUpgrade)
 	if o.GoalFlow != nil {
@@ -865,6 +876,24 @@ func (s *Settings) AgentRetention() int {
 		return 7
 	}
 	return *s.AgentRetentionDays
+}
+
+// CleanupDays reads cleanupPeriodDays from the settings files as they are
+// now. 0 means that nothing is deleted: it is not set, or so large that nothing
+// can be that old. Any fault in the files is an error.
+func CleanupDays() (int, error) {
+	st, err := LoadSettings()
+	if err != nil {
+		return 0, err
+	}
+	d := st.CleanupPeriodDays
+	switch {
+	case d == nil || *d > 100_000:
+		return 0, nil
+	case *d < 1:
+		return 0, fmt.Errorf("cleanupPeriodDays is %d: want 1 or more days", *d)
+	}
+	return *d, nil
 }
 
 // LookupProvider resolves a provider name or alias (case-insensitive) to its

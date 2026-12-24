@@ -9,9 +9,9 @@ package tui
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,7 +29,7 @@ type historyEntry struct {
 }
 
 // HistoryPath is the input history file the CLI hands the TUI.
-func HistoryPath() string { return filepath.Join(config.Home(), "history.jsonl") }
+func HistoryPath() string { return config.HistoryPath() }
 
 // loadInputHistory returns the project's newest entries, oldest first,
 // without consecutive repeats. It reads the file from the end and stops
@@ -174,68 +174,25 @@ const (
 )
 
 // compactHistory rewrites the file with the newest historyKeepPerProject
-// entries of each project, at most historyKeepTotal in all, through a
-// temporary file and a rename. A lock file keeps two TUIs from compacting
-// at once; lines another TUI appends while it runs are carried over.
+// entries of each project, at most historyKeepTotal in all.
 func compactHistory(path string) error {
-	lock := path + ".lock"
-	lf, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if fi, serr := os.Stat(lock); serr == nil && time.Since(fi.ModTime()) > time.Minute {
-			_ = os.Remove(lock) // left by a crash
+	return config.RewriteHistory(path, func(lines [][]byte) [][]byte {
+		perProject := map[string]int{}
+		keep := [][]byte{}
+		for i := len(lines) - 1; i >= 0 && len(keep) < historyKeepTotal; i-- {
+			var e historyEntry
+			if json.Unmarshal(lines[i], &e) != nil || e.Display == "" {
+				continue
+			}
+			if perProject[e.Project] >= historyKeepPerProject {
+				continue
+			}
+			perProject[e.Project]++
+			keep = append(keep, lines[i])
 		}
-		return err
-	}
-	_ = lf.Close()
-	defer os.Remove(lock)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	read := int64(len(data))
-	lines := bytes.Split(bytes.TrimRight(data, "\n"), []byte("\n"))
-	perProject := map[string]int{}
-	var keep [][]byte
-	for i := len(lines) - 1; i >= 0 && len(keep) < historyKeepTotal; i-- {
-		var e historyEntry
-		if json.Unmarshal(lines[i], &e) != nil || e.Display == "" {
-			continue
-		}
-		if perProject[e.Project] >= historyKeepPerProject {
-			continue
-		}
-		perProject[e.Project]++
-		keep = append(keep, lines[i])
-	}
-	var b bytes.Buffer
-	for i := len(keep) - 1; i >= 0; i-- {
-		b.Write(keep[i])
-		b.WriteByte('\n')
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".history-*.jsonl")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b.Bytes()); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	// Lines appended since the read go after the kept ones.
-	if f, err := os.Open(path); err == nil {
-		if _, err := f.Seek(read, io.SeekStart); err == nil {
-			_, _ = io.Copy(tmp, f)
-		}
-		_ = f.Close()
-	}
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+		slices.Reverse(keep)
+		return keep
+	})
 }
 
 // appendInputHistory saves one entry; errors are ignored (history is a

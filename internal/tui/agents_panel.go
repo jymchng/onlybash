@@ -622,6 +622,7 @@ var agentActionFailed = map[string]string{
 	"delete":     "The session is not deleted. ",
 	"start":      "The session did not start. ",
 	"rename":     "The new name is not saved. ",
+	"pin":        "The pin is not saved. ",
 	"clear goal": "The goal is not cleared. ",
 }
 
@@ -629,6 +630,12 @@ var agentActionFailed = map[string]string{
 func (m *model) applyAgentAction(msg agentActionMsg) tea.Cmd {
 	if msg.err != nil {
 		delete(m.stopRequested, msg.key)
+		if msg.what == "pin" {
+			delete(m.hubPreferences.pinned, msg.key)
+			if m.overlay != nil {
+				delete(m.overlay.pinned, msg.key)
+			}
+		}
 		if msg.what == "delete" {
 			// The session is still there: show its hub row again.
 			delete(m.hubPreferences.removed, msg.key)

@@ -344,6 +344,14 @@ func (t *turnGates) idle(ctx context.Context, sessionID string) ([]*core.Task, b
 	return tasks, true, nil
 }
 
+// inTurn says whether a turn of the session is not through, although its task
+// may have ended already.
+func (t *turnGates) inTurn(sessionID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return len(t.gate(sessionID).running) > 0
+}
+
 // clientTask is the newest task a client submitted: not a wake, a schedule's
 // run, a message
 // from another agent, or a workflow's phase.

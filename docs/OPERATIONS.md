@@ -278,9 +278,15 @@ on timing. Before/after numbers: `evidence/158` (baseline) and `evidence/163`.
 
 ## Cleanup
 
-Closed sessions leave their workspace on disk for inspection. Reclaim space with
-a periodic job that removes `$ONLYBASH_DATA_DIR/sessions/<id>` for sessions that are
-`stopped` and older than your retention window.
+Conversations and their files stay until somebody deletes them. With the
+setting `cleanupPeriodDays`, a server and the per-user daemon delete those not
+used for that many days, as `DELETE /v1/sessions/{id}` does, two minutes after
+the start and every 24 h, one at a time. `onlybash cleanup --dry-run` or
+`GET /v1/cleanup` lists them. What is in use or unclear stays; see
+[Deleting old conversations](configuration.md#deleting-old-conversations). The
+log line is `cleanup conversations=N prompts=N kept=N`. The file
+`$ONLYBASH_DATA_DIR/cleanup.json` holds what was seen of the clock; without it,
+nothing is deleted for a day.
 
 **Agent records.** `onlybash run`, `chat`, `task submit`, the subagent
 delegator and `spawn_session` label the agents they create (`auto=true`,

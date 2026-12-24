@@ -227,6 +227,7 @@ onlybash trust --revoke             # forget the answer
     "limits": {"maxGoals": 1000, "maxGoalTextChars": 4096, "maxReasonChars": 2048, "maxReceipts": 128} // ceilings 10000, 65536, 16384, 1024
   },
   "agentRetentionDays": 7,           // delete unreferenced auto-created agents after this many days (-1 = never, 0 = as soon as unreferenced)
+  "cleanupPeriodDays": 30,            // delete conversations not used for this many days; without it nothing is ever deleted (see Deleting old conversations)
   "maxOutputTokens": 128000,          // cap on each model reply
   "promptCaching": true,              // send prompt-caching hints to providers
   "promptCacheTTL": "5m",             // 5m | 1h, where the provider lets the caller choose
@@ -922,6 +923,47 @@ schedules, file snapshots, settings and approvals stay, whether they are in
 files or in PostgreSQL: this was tried between v0.8.141 and v0.8.155 in both
 directions. To be safe, run `onlybash stop` and copy `~/.onlybash` first.
 `onlybash update` brings you forward again.
+
+## Deleting old conversations
+
+OnlyBash keeps every conversation until you delete it. This differs from
+Claude Code, which deletes them after 30 days by default. To have old ones
+deleted, say after how many days:
+
+```sh
+onlybash config set cleanupPeriodDays 30
+onlybash cleanup --dry-run     # lists what goes, and deletes nothing
+```
+
+The daemon then deletes, a few minutes after it starts and once a day, each
+conversation that was not used for that many days: its transcript, turns,
+events, artifacts, file snapshots and workspace, and those of its subagents.
+Prompts you typed that long ago leave the input history too. This cannot be
+undone. What was spent (`onlybash usage`) stays; it holds no text. Opening a
+conversation in a terminal counts as using it.
+
+These stay whatever their age: a conversation that is open in a terminal, that
+has a turn, a background command or a background agent running, a goal, a
+goal-max run that is not finished or a schedule, one that waits for a session it
+started or wrote to, here or on another host, one that is pinned in the
+agents hub (`ctrl+t`), one that runs on another host, and one whose files
+cannot be read.
+
+Nothing is deleted
+
+* in the first day after the setting gets a value, so that you can look at the
+  list and change your mind;
+* while a settings file cannot be read, holds a key that OnlyBash does not
+  know, or has a value other than a whole number from 1 on;
+* when the clock went back, or a conversation has a date in the future. After
+  more than a day without a running daemon, the days in between count only a
+  day later, because a clock that jumped ahead looks the same.
+
+The setting counts in your own `~/.onlybash/settings.json` and in the managed
+settings. In a project's files it is not used. A change counts without a
+restart. The daemon log says how many conversations went, and not which. With a
+shared PostgreSQL database each machine deletes only the conversations whose
+files it has.
 
 ## Project memory
 

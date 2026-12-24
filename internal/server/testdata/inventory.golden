@@ -11,6 +11,7 @@ GET /v1/agents
 GET /v1/agents/{agent_id}
 GET /v1/approvals
 GET /v1/artifacts/{artifact_id}
+GET /v1/cleanup
 GET /v1/events/stream
 GET /v1/fabric/sessions
 GET /v1/hooks

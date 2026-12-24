@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/crash"
 	"github.com/jymchng/onlybash/internal/fabric"
 	"github.com/jymchng/onlybash/internal/runtime"
@@ -75,6 +76,10 @@ type Server struct {
 	turns TurnGate
 	// rewinder serves the rewind routes (PRD-059). Optional.
 	rewinder Rewinder
+	// cleanup serves GET /v1/cleanup, and viewed hears which session a
+	// terminal opened. Optional.
+	cleanup func(context.Context) *core.CleanupPlan
+	viewed  func(sessionID string)
 	// daemon reports the build and activity and accepts a handover
 	// (PRD-052). Optional: a plain server has none.
 	daemon *DaemonControl
