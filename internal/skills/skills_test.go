@@ -234,3 +234,55 @@ func TestLinkOutOfTheProject(t *testing.T) {
 		t.Errorf("own: %+v %v", got, problems)
 	}
 }
+
+// Card #418: a restriction counts however it is written, and one that nobody
+// can read restricts too and is named. Skills, commands and plugins alike.
+func TestRestrictionsInTheHeader(t *testing.T) {
+	t.Parallel()
+	for front, c := range map[string]struct {
+		noModel, noPerson bool
+		denied            string
+		named             int
+	}{
+		"disable-model-invocation: true # why":           {noModel: true},
+		"disable-model-invocation: Yes":                  {noModel: true},
+		"disable-model-invocation: \"on\"":               {noModel: true},
+		"disable-model-invocation: 1 # why":              {noModel: true},
+		"\"disable-model-invocation\": true":             {noModel: true},
+		"disable-model-invocation:\n  true":              {noModel: true},
+		"disable-model-invocation: off # why":            {},
+		"disable-model-invocation: definitely":           {noModel: true, named: 1},
+		"disable-model-invocation:":                      {noModel: true, named: 1},
+		"user-invocable: no # why":                       {noPerson: true},
+		"user-invocable: 0":                              {noPerson: true},
+		"user-invocable: ON":                             {},
+		"user-invocable: perhaps":                        {noPerson: true, named: 1},
+		"disallowed-tools: Bash # why":                   {denied: "Bash"},
+		"disallowed-tools: Bash,\n  Write":               {denied: "Bash|Write"},
+		"disallowed-tools: [Bash, # why\n  Write\n]":     {denied: "Bash|Write"},
+		"disallowed-tools: # why\n  - Bash # b\n- Write": {denied: "Bash|Write"},
+		"disallowed-tools: [Bash, Write":                 {denied: "*", named: 1},
+		"disallowed-tools: Bash(rm # x) Write":           {denied: "*", named: 1},
+	} {
+		doc := "---\ndescription: d\n" + front + "\n---\nbody"
+		home := t.TempDir()
+		for _, f := range []string{"skills/a/SKILL.md", "commands/b.md"} {
+			f = filepath.Join(home, filepath.FromSlash(f))
+			if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(f, []byte(doc), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		found, problems := Discover(Roots(home, ""))
+		if len(found) != 2 || len(problems) != 2*c.named {
+			t.Errorf("%q: %d found, %v", front, len(found), problems)
+		}
+		for _, sk := range append(found, FromPlugin(PluginSkill{Plugin: "p", Name: "x", Doc: doc})) {
+			if sk.ModelInvocable == c.noModel || sk.UserInvocable == c.noPerson || strings.Join(sk.DisallowedTools, "|") != c.denied || len(sk.Misread) != c.named {
+				t.Errorf("%q in %s: %+v", front, sk.Name, sk)
+			}
+		}
+	}
+}

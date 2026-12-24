@@ -110,14 +110,15 @@ func TestMCPResourceTool(t *testing.T) {
 		reads int
 		gone  bool
 	}{
-		"list":          {call: `{}`, want: "doc://a · The A"},
-		"read":          {call: read, want: `alpha\nbeta`, reads: 1},
-		"other server":  {call: `{"server":"x","uri":"doc://a"}`, want: "must be one of: docs"},
-		"server denied": {call: read, rules: &runtime.PermissionRules{Deny: []string{"mcp__docs"}}, want: "unknown tool", gone: true},
-		"tool denied":   {call: read, rules: &runtime.PermissionRules{Deny: []string{"ReadMcpResourceTool"}}, want: "unknown tool", gone: true},
-		"nobody to ask": {call: read, rules: &runtime.PermissionRules{Ask: []string{"mcp__docs__*"}}, want: "permission"},
-		"manual":        {call: read, mode: core.PermManual, want: "permission"},
-		"allowed":       {call: read, mode: core.PermManual, rules: &runtime.PermissionRules{Allow: []string{"mcp__docs"}}, want: `alpha\nbeta`, reads: 1},
+		"list":           {call: `{}`, want: "doc://a · The A"},
+		"read":           {call: read, want: `alpha\nbeta`, reads: 1},
+		"other server":   {call: `{"server":"x","uri":"doc://a"}`, want: "must be one of: docs"},
+		"server denied":  {call: read, rules: &runtime.PermissionRules{Deny: []string{"mcp__docs"}}, want: "unknown tool", gone: true},
+		"tool denied":    {call: read, rules: &runtime.PermissionRules{Deny: []string{"ReadMcpResourceTool"}}, want: "unknown tool", gone: true},
+		"nobody to ask":  {call: read, rules: &runtime.PermissionRules{Ask: []string{"mcp__docs__*"}}, want: "permission"},
+		"asks in bypass": {call: read, mode: core.PermBypass, rules: &runtime.PermissionRules{Ask: []string{"mcp__docs"}}, want: "permission"},
+		"manual":         {call: read, mode: core.PermManual, want: "permission"},
+		"allowed":        {call: read, mode: core.PermManual, rules: &runtime.PermissionRules{Allow: []string{"mcp__docs"}}, want: `alpha\nbeta`, reads: 1},
 	} {
 		script, events, asked, err := runWithDocs(t, c.call, func(cfg *runtime.Config) {
 			cfg.Rules, cfg.Execution.PermissionMode = c.rules, c.mode

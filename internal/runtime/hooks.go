@@ -47,6 +47,7 @@ func stopHookRow() int {
 
 // hookedCall is the tool call in progress and what PreToolUse said about it.
 type hookedCall struct {
+	asked    string // the ask rule about the call as a whole, for a refusal
 	decision hooks.Decision
 	tool     string
 	id       string
