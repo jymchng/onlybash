@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -142,6 +143,9 @@ func TestProjectSkillHooksNeedTrust(t *testing.T) {
 // An agent file's hooks run in that agent only, and its Stop hook when the
 // subagent ends.
 func TestAgentFileHooks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the test hooks are shell scripts")
+	}
 	h := newDefsHarness(t, bashTurn("true"), model.FakeTurn{Text: "a"}, bashTurn("true"), model.FakeTurn{Text: "b"}, bashTurn("true"), model.FakeTurn{Text: "c"})
 	log := filepath.Join(t.TempDir(), "log")
 	hook := "hooks:\n" + fileHook("PreToolUse", "echo pre >> '"+log+"'", "") +
