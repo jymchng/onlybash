@@ -847,7 +847,8 @@ Measured in tmux with Claude Code 2.1.346:
   `Response interrupted`), cleared when the model answers. `onlybash run`
   prints the same as `↻ <reason> · retrying in 8s (3/10)` on stderr.
 * When another model takes over (`model.fallback`), the wait goes away and a
-  line says so: `⚠ Switched to B because A is not available. …`. It is there
+  line says so: `⚠ Switched to B because A is not available. …`, or `… A is
+  rate limited. …`. It is there
   again when the conversation is opened later.
 * When earlier replies have no reasoning to send back to a provider that needs
   it (`model.reasoning_off`), one dim line per run says so: `✻ Thinking is off:

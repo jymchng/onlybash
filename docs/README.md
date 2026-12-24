@@ -10,6 +10,7 @@
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
+| [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
 | [output-styles.md](output-styles.md) | You want shorter answers, explanations, or a role and tone of your own. |
 | [github-action.md](github-action.md) | You want reviews of pull requests, or notes on failed CI runs, from GitHub Actions. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |

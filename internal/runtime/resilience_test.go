@@ -57,6 +57,7 @@ func TestFallbackChain(t *testing.T) {
 	}{
 		"server error":    {down, "big,medium,small,small", ""},
 		"rate limit":      {fmt.Errorf("HTTP 429: %w", model.ErrRateLimited), "big,medium,small,small", ""},
+		"overloaded":      {fmt.Errorf("overloaded_error: %w (%w)", model.ErrRateLimited, model.ErrUnavailable), "big,medium,small,small", ""},
 		"invalid request": {fmt.Errorf("bad tool schema: %w", model.ErrInvalidRequest), "big", "bad tool schema"},
 		"no connection":   {errors.New("no connection to gw"), "big", "no connection"},
 	} {
@@ -100,8 +101,8 @@ func TestFallbackChain(t *testing.T) {
 				notices = append(notices, e.Notice)
 			}
 		}
-		if len(notices) != 1 || notices[0] != core.SwitchedModel("big", "small") {
-			t.Errorf("notices %q", notices)
+		if len(notices) != 1 || notices[0] != core.SwitchedModel("big", "small", name == "rate limit") {
+			t.Errorf("%s: notices %q", name, notices)
 		}
 	}
 }

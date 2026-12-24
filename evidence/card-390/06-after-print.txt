@@ -1,0 +1,5 @@
+$ onlybash -p hello
+# stdout
+Hello from the stand-in.
+# stderr
+⚠ Switched to small-1 because limited-1 is rate limited. Your next message tries limited-1 first.

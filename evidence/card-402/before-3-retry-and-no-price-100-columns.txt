@@ -1,0 +1,6 @@
+$ onlybash -p hello --model limited-1 --fallback-model small-1 --verbose --output-format stream-json
+ 2>/dev/null | jq -c 'select(.subtype=="api_retry" or .type=="result")'
+{"duration_ms":3214,"is_error":false,"num_turns":1,"result":"Hello from the stand-in.","session_id":
+"ses_my1p1b8ucf391346f179218a","stop_reason":"end_turn","subtype":"success","terminal_reason":"compl
+eted","total_cost_usd":0,"type":"result","usage":{"input_tokens":100,"output_tokens":20}}
+$

@@ -41,7 +41,7 @@ func TestRunGetsOnlyApprovedPlugins(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(project, ".onlybash"), 0o755)
 	_ = os.WriteFile(filepath.Join(project, ".onlybash", "settings.json"), []byte(`{"enabledPlugins":{"demo@local":true}}`), 0o644)
 	notBundled := func(s skills.Skill) bool { return s.Scope != skills.ScopeBundled }
-	if sk, tools := x.forRun(ctx, project, nil); slices.ContainsFunc(sk, notBundled) || len(tools) != 0 || len(x.MCP(ctx, project).Servers) != 0 {
+	if sk, tools, _ := x.forRun(ctx, project, nil); slices.ContainsFunc(sk, notBundled) || len(tools) != 0 || len(x.MCP(ctx, project).Servers) != 0 {
 		t.Fatalf("a repository's settings gave the run %v", sk)
 	}
 	if _, err := os.Stat(filepath.Join(config.Home(), "plugins")); err == nil {
@@ -54,7 +54,7 @@ func TestRunGetsOnlyApprovedPlugins(t *testing.T) {
 	if err := config.InstallPlugin(ctx, g, config.PluginScopeUser, ""); err != nil {
 		t.Fatal(err)
 	}
-	sk, _ := x.forRun(ctx, project, nil)
+	sk, _, _ := x.forRun(ctx, project, nil)
 	c, ok := skills.Find(sk, "demo:go")
 	if !ok {
 		t.Fatalf("skills %v", sk)
@@ -75,7 +75,7 @@ func TestPluginDirIsForTheLocalPersonOnly(t *testing.T) {
 	md := map[string]string{"plugin_dirs": src}
 	for _, local := range []bool{true, false} {
 		x := newExtensions("t", local)
-		sk, _ := x.forRun(context.Background(), project, md)
+		sk, _, _ := x.forRun(context.Background(), project, md)
 		if _, ok := skills.Find(sk, "demo:go"); ok != local {
 			t.Errorf("local=%v: skills %v", local, sk)
 		}
