@@ -315,7 +315,9 @@ the item's `activeForm`), `□` pending — with `… +N more` past six rows
 (keeping the in-progress item in view). The turn summary line gains
 `· 3/7 todos` when a list exists. The list is working memory, carried into
 the next turn's system prompt and the session's `todo.json`, never part of
-the transcript.
+the transcript. With [agent teams](agents.md#agent-teams) on, the list shared
+with the subagents stands here instead: `▸ 2. Test the parser (explorer-3f9a)`,
+`□ 3. Release · waits for 1, 2`. It stays between turns until all is completed.
 
 **Agent rows.** `● Agent(<description>)` is drawn from the session's
 `subagent.*` events, so it changes in place: `⎿  Initializing…`, then the
@@ -524,6 +526,7 @@ fallback, no box drawing).
 | `Tab` in a permission prompt | On `Yes` or `No`: open or close the comment field (see "Permission prompt"). |
 | `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. When nothing matches, `Enter` sends the prompt. A file goes along with the prompt: see [Files in a prompt](#files-in-a-prompt). Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
+| `Ctrl+T` | Hide or show the task list above the prompt. |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
 | `!` (empty prompt) | Shell mode: Enter runs the line in your shell and shares the output with the model. |

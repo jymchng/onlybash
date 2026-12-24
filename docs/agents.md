@@ -93,3 +93,27 @@ The file's `model`, else `ONLYBASH_SUBAGENT_MODEL`, else the parent's model.
   files, only the parent's provider.
 - Anything else, or a model `availableModels` leaves out: the next in that
   order, with a warning.
+
+## Agent teams
+
+Off by default, as Claude Code's. Turn them on with
+`ONLYBASH_EXPERIMENTAL_AGENT_TEAMS=1` in the environment or in `env` of
+`~/.onlybash/settings.json`, then `onlybash stop` so that the daemon starts
+with it.
+
+A conversation and the subagents it starts then share **one task list**
+instead of each writing its own (`todo_write`). A task is pending, in progress
+or completed, may have an owner, and may wait for other tasks.
+
+- An agent claims a task by setting it in progress. Only one can: the next one
+  is told who has it.
+- A task that waits for unfinished ones cannot be claimed. The main
+  conversation (`lead`) may still give it to an agent, and may change any task.
+- What a subagent had not finished when it failed or was stopped is free again.
+- The list stands above the prompt with the owners and what each task waits
+  for, also between turns while something is left. `Ctrl+T` hides and shows it.
+
+The list is kept in `~/.onlybash/tasks/<session id>/tasks.json` after the
+session, and is there again with `--continue`. Claude Code names the folder
+after the first eight characters of the id; OnlyBash uses the whole id, because
+its ids begin with the time.

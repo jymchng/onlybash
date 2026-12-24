@@ -214,7 +214,7 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ReportFindings` | missing | findings of a review are text |
 | `Skill` | same | also reads one of the skill's files |
 | `SubagentHandback` | missing | the last answer of a subagent is its report |
-| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | one tool `todo_write`, as Claude Code's older `TodoWrite`; no dependencies |
+| `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | partly | `task_create` and so on while [agent teams](agents.md#agent-teams) are on; else one tool `todo_write`, as Claude Code's older `TodoWrite` |
 | `TaskStop` | partly | tool `kill_shell`, for shells only |
 | `ToolSearch` | partly | servers marked on-demand share one tool `mcp` ([On-demand tools](skills-and-mcp.md#on-demand-tools)) |
 | `WebFetch` | same | [web-tools.md](web-tools.md) |
@@ -343,7 +343,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | worktree for each | on purpose | on by default in a git repository (`subagentWorktrees`) |
 | in the foreground | on purpose | always in the background (the owner's rule, `internal/runtime/tools_task.go`) |
 | with the conversation (`/subtask`) | missing | card 405 |
-| agent teams | missing | sessions can message each other; P21 |
+| agent teams | partly | off by default, too; a shared task list, but no named teammates that stay (card 416), no split panes, no plan approval by the lead |
 
 ## Skills and commands
 
