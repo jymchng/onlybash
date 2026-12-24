@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -117,5 +119,137 @@ func TestSubtaskRefused(t *testing.T) {
 	kids, err := w.srv.Store.ListTasks(context.Background(), store.TaskFilter{})
 	if err != nil || len(kids) != 1 {
 		t.Errorf("%d tasks, %v", len(kids), err)
+	}
+}
+
+// forkSkillHarness has the skill probe and an agent file for it. A model
+// request is answered by what it is: the conversation's or the subagent's.
+func forkSkillHarness(t *testing.T, head string, main func(req model.Request) *model.Response) (w *wakeHarness, asked func() (conversation, subagent []model.Request)) {
+	t.Helper()
+	var mu sync.Mutex
+	var ours, child []model.Request
+	w = newWakeHarness(t, func(_ context.Context, req model.Request) (*model.Response, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		req.Messages = append([]model.Message(nil), req.Messages...)
+		if strings.HasPrefix(req.Messages[0].Content, "Do what the") {
+			child = append(child, req)
+			return say("Found 3 of them.")
+		}
+		ours = append(ours, req)
+		if main != nil {
+			if r := main(req); r != nil {
+				return r, nil
+			}
+		}
+		return say("ok")
+	})
+	for path, text := range map[string]string{
+		".claude/skills/probe/SKILL.md": "---\ndescription: Probe\ncontext: fork\n" + head + "\n---\nCount every $ARGUMENTS.",
+		".claude/agents/looker.md":      "---\nname: looker\ndescription: Looks\n---\nYou only look.",
+	} {
+		path = filepath.Join(os.Getenv("HOME"), path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w, func() ([]model.Request, []model.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		return ours, child
+	}
+}
+
+// A person types a skill with context: fork: a subagent does it, without the
+// conversation, and the turn needs no model.
+func TestForkedSkillTyped(t *testing.T) {
+	w, asked := forkSkillHarness(t, "agent: looker\neffort: low\ndisallowed-tools: web_fetch", nil)
+	sid := w.session(interactive)
+	before, _ := asked()
+	turn := waitTask(t, w.srv, w.mustSubmit(sid, "/probe loop", interactive))
+	if turn.State != core.TaskCompleted || !strings.Contains(turn.Result, "/probe runs in a subagent (looker)") {
+		t.Errorf("turn %s %q %s", turn.State, turn.Result, turn.Error)
+	}
+	var wakes []*core.Task
+	for end := time.Now().Add(10 * time.Second); len(wakes) == 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		w.clock.Advance(wakeGather)
+		wakes = w.wakes(sid)
+	}
+	if len(wakes) != 1 {
+		t.Fatalf("%d wakes", len(wakes))
+	}
+	waitTask(t, w.srv, wakes[0].ID)
+	ours, child := asked()
+	if len(child) != 1 || len(child[0].Messages) != 1 {
+		t.Fatalf("subagent asked %d times: %+v", len(child), child)
+	}
+	req := child[0]
+	if m := req.Messages[0].Content; !strings.Contains(m, "Count every loop.") || !strings.HasPrefix(req.System, "You only look.") || req.Effort != "low" {
+		t.Errorf("effort %q, asked %q", req.Effort, m)
+	}
+	for _, tool := range req.Tools {
+		if tool.Name == "web_fetch" {
+			t.Error("the skill's disallowed tool is offered")
+		}
+	}
+	if len(ours) != len(before)+1 || !strings.Contains(lastMessage(ours[len(ours)-1]), "Found 3 of them.") || ours[len(ours)-1].Effort == "low" {
+		t.Errorf("the conversation was asked %d times, last %q", len(ours)-len(before), lastMessage(ours[len(ours)-1]))
+	}
+}
+
+func TestForkedSkillWaits(t *testing.T) {
+	w, _ := forkSkillHarness(t, "background: false", nil)
+	turn := waitTask(t, w.srv, w.mustSubmit("", "/probe loop", interactive))
+	if turn.Result != "Found 3 of them." {
+		t.Errorf("result %q %s", turn.Result, turn.Error)
+	}
+}
+
+// The model loads it: rules about the subagent count, and where a run may
+// start none it reads the skill itself.
+func TestForkedSkillRules(t *testing.T) {
+	for name, c := range map[string]struct {
+		denied, want string
+		started      int
+	}{
+		"allowed":        {"", "dispatched", 1},
+		"this agent":     {"Agent(looker)", "denied by the rule", 0},
+		"another":        {"Agent(other)", "dispatched", 1},
+		"no agent":       {"Agent", "Count every loop.", 0},
+		"not this skill": {"Skill(probe)", "denied by the rule", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, asked := forkSkillHarness(t, "agent: looker", func(req model.Request) *model.Response {
+				if len(req.Messages) == 1 {
+					return toolCall("c1", "skill", map[string]any{"name": "probe", "args": "loop"})
+				}
+				return nil
+			})
+			meta := map[string]string{InteractiveKey: "true"}
+			if c.denied != "" {
+				meta["disallowed_tools"] = c.denied
+			}
+			waitTask(t, w.srv, w.mustSubmit("", "go", meta))
+			ours, _ := asked()
+			if len(ours) < 2 {
+				t.Fatal("no second request")
+			}
+			if got := ours[1].Messages[2].Content; !strings.Contains(got, c.want) {
+				t.Errorf("told %q", got)
+			}
+			all, err := w.srv.Store.ListTasks(context.Background(), store.TaskFilter{})
+			started := 0
+			for _, k := range all {
+				if k.ParentTaskID != "" {
+					started++
+				}
+			}
+			if err != nil || started != c.started {
+				t.Errorf("%d subagents %v", started, err)
+			}
+		})
 	}
 }

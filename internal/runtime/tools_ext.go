@@ -120,6 +120,9 @@ func (e *EngineImpl) skillTool(cfg *Config, ws *Workspace, tools *toolRegistry) 
 				}
 				return res
 			}
+			if forksSkill(tools, sk) {
+				return e.skillInFork(ctx, cfg, ws, tools, sk, args.Args)
+			}
 			before := cfg.effort
 			cfg.skillEffort(sk)
 			text, err := e.skillText(ctx, cfg, ws, tools, sk, args.Args)
@@ -192,14 +195,17 @@ func (e *EngineImpl) userPrompt(ctx context.Context, cfg *Config, ws *Workspace,
 		return "", errs.Errorf("/%s: %w", sk.Name, err)
 	}
 	cfg.useSkill(sk)
-	var b strings.Builder
-	b.WriteString(skills.CommandMarks(sk.Name, args))
-	fmt.Fprintf(&b, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", sk.Name, sk.Dir)
-	b.WriteString(text)
+	return skills.CommandMarks(sk.Name, args) + skillPrompt(sk, "The user invoked the %q skill (directory: %s). Its instructions:\n\n", text), nil
+}
+
+// skillPrompt is a skill's text as a prompt, after intro, which takes its name
+// and directory.
+func skillPrompt(sk skills.Skill, intro, text string) string {
+	text = fmt.Sprintf(intro, sk.Name, sk.Dir) + text
 	if files := sk.Files(); len(files) > 0 {
-		fmt.Fprintf(&b, "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): %s", strings.Join(files, ", "))
+		text += "\n\nFiles in the skill's directory (read them with the skill tool's \"file\" argument): " + strings.Join(files, ", ")
 	}
-	return b.String(), nil
+	return text
 }
 
 // unknownCommandNote tells the model that a prompt written as "/name" ran

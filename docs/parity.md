@@ -361,7 +361,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `disallowed-tools` | missing | ignored in silence (run); card 393 |
 | `when_to_use`, `arguments`, `model`, `effort` | same | `internal/skills` |
 | `paths` | partly | shown to the model with the description, not matched ([Skills](skills-and-mcp.md#skills)) |
-| `context: fork`, `agent`, `background` | missing | card 405 |
+| `context: fork`, `agent`, `background` | partly | no built-in `Explore`; a second use of a skill that still works does not wait ([A skill in a subagent](skills-and-mcp.md#a-skill-in-a-subagent)) |
 | `hooks` | missing | card 410 |
 | `shell` | missing | P23 |
 | `$ARGUMENTS`, `$0`, `$ARGUMENTS[0]` | same | `internal/skills` |
