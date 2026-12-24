@@ -122,6 +122,8 @@ type Shells struct {
 	// those of notes that came from AgentEnded.
 	onNotice   func(sessionID string)
 	agentNotes map[string]int
+	// sessionNotes are the sessions with notes from NotifyWake.
+	sessionNotes map[string]bool
 }
 
 // SetOnNotice installs fn, called (without the registry's lock) when a
@@ -143,7 +145,8 @@ func (r *Shells) noticed(sessionID string) {
 }
 
 // PendingWake says what an idle session should be woken for (core.WakeShell,
-// core.WakeOutput or core.WakeAgent), "" when nothing worth a turn is waiting.
+// core.WakeOutput, core.WakeAgent or core.WakeSession), "" when nothing worth
+// a turn is waiting.
 func (r *Shells) PendingWake(sessionID string) string {
 	if r == nil || sessionID == "" {
 		return ""
@@ -164,6 +167,9 @@ func (r *Shells) PendingWake(sessionID string) string {
 	}
 	if kind == "" && r.agentNotes[sessionID] > 0 {
 		kind = core.WakeAgent
+	}
+	if kind == "" && r.sessionNotes[sessionID] {
+		kind = core.WakeSession
 	}
 	return kind
 }
@@ -586,6 +592,7 @@ func (r *Shells) takeNotices(sessionID string, matches bool) []string {
 	out = append(out, r.notes[sessionID]...)
 	delete(r.notes, sessionID)
 	delete(r.agentNotes, sessionID)
+	delete(r.sessionNotes, sessionID)
 	return out
 }
 
@@ -601,6 +608,22 @@ func (r *Shells) Notify(sessionID, notice string) {
 		r.notes = map[string][]string{}
 	}
 	r.notes[sessionID] = append(r.notes[sessionID], notice)
+}
+
+// NotifyWake is Notify for news worth a turn when the session is idle: another
+// session's end or message.
+func (r *Shells) NotifyWake(sessionID, notice string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.Notify(sessionID, notice)
+	r.mu.Lock()
+	if r.sessionNotes == nil {
+		r.sessionNotes = map[string]bool{}
+	}
+	r.sessionNotes[sessionID] = len(r.notes[sessionID]) > 0 // else a turn has read it
+	r.mu.Unlock()
+	r.noticed(sessionID)
 }
 
 // AgentStarted records a background agent working for a session.

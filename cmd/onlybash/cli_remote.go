@@ -11,8 +11,10 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	goruntime "runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jymchng/onlybash/internal/auth"
@@ -21,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/remote"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() {
@@ -351,16 +354,27 @@ func remoteTarget(ctx context.Context, c *client.Client, ref string) (*client.Cl
 	if !hostNameRE.MatchString(host) {
 		return nil, "", "", false
 	}
-	hosts, err := c.RemoteHosts(ctx)
+	hosts, err := c.RemoteHostNames(ctx)
 	if err != nil {
 		return nil, "", "", false
 	}
-	for _, h := range hosts {
-		if h.Name == host {
+	for _, name := range hosts {
+		if name == host {
 			return c.Rebase("/v1/remote/hosts/" + url.PathEscape(host)), host, ref[i+1:], true
 		}
 	}
 	return nil, "", "", false
+}
+
+// sayConnecting says on a terminal that ref's host is being reached, before
+// anything is asked: that can take seconds. done takes the line away again.
+func sayConnecting(out *os.File, ref string) (done func()) {
+	host, _, ok := strings.Cut(ref, ":")
+	if !ok || !hostNameRE.MatchString(host) {
+		return func() {}
+	}
+	fmt.Fprintf(out, "Connecting to %s… (ctrl+c to cancel)", host)
+	return sync.OnceFunc(func() { fmt.Fprint(out, "\r\x1b[K") })
 }
 
 // findMirror is the local mirror of <host>:<ref>.
@@ -370,6 +384,7 @@ func findMirror(ctx context.Context, c *client.Client, host, ref string) (*core.
 		return nil, err
 	}
 	var hits []*core.Session
+	var ids strings.Builder
 	for _, s := range sessions {
 		if s.Remote == nil || s.Remote.Host != host {
 			continue
@@ -379,6 +394,7 @@ func findMirror(ctx context.Context, c *client.Client, host, ref string) (*core.
 		}
 		if s.Title != "" && strings.Contains(strings.ToLower(s.Title), strings.ToLower(ref)) {
 			hits = append(hits, s)
+			ids.WriteString("  " + s.ID + "  " + termtext.Printable(s.Title) + "\n")
 		}
 	}
 	switch len(hits) {
@@ -387,5 +403,5 @@ func findMirror(ctx context.Context, c *client.Client, host, ref string) (*core.
 	case 0:
 		return nil, fmt.Errorf("no session %q on %s started from here", ref, host)
 	}
-	return nil, fmt.Errorf("%d sessions on %s match %q; use the id", len(hits), host, ref)
+	return nil, fmt.Errorf("%d sessions on %s match %q:\n%sUse the id.", len(hits), host, ref, ids.String())
 }

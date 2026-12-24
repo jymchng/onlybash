@@ -92,8 +92,9 @@ type Settings struct {
 	// SpawnSessions offers spawn_session and session_status (default on).
 	SpawnSessions *bool `json:"spawnSessions,omitempty"`
 	// NotifySpawner is how a spawned session's finished turn reaches the
-	// session that spawned it: "queue" (default: read at its next model
-	// call) or "turn" (an idle spawner starts a turn for it).
+	// session that spawned it, when that one is idle: "wake" (default: the
+	// daemon starts a turn, as BackgroundWake says), "queue" (it waits for
+	// the next prompt) or "turn" (a turn with the notice as its prompt).
 	NotifySpawner string `json:"notifySpawner,omitempty"`
 	// BackgroundWake lets the daemon start a turn in an idle interactive
 	// session when its background work ends (default on), at most
@@ -1070,11 +1071,19 @@ func setPath(m map[string]any, parts []string, val any, del bool) {
 	}
 }
 
-// NotifySpawnerMode is settings "notifySpawner": "turn", else "queue".
+// NotifySpawnerMode is settings "notifySpawner": "queue", "turn", else "wake"
+// (as Claude Code: an idle session hears of it in a turn). Settings that
+// cannot be read start nothing.
 func NotifySpawnerMode() string {
 	st, err := LoadSettings()
-	if err == nil && strings.EqualFold(strings.TrimSpace(st.NotifySpawner), "turn") {
-		return "turn"
+	if err != nil {
+		return "queue"
+	}
+	switch v := strings.ToLower(strings.TrimSpace(st.NotifySpawner)); v {
+	case "", "wake":
+		return "wake"
+	case "turn":
+		return v
 	}
 	return "queue"
 }

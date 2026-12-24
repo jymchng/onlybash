@@ -99,9 +99,17 @@ func (h *remoteHub) reapTunnels() {
 
 // --- hosts ---------------------------------------------------------------
 
-// Hosts implements api.RemoteHosts: every configured host with its status.
-func (h *remoteHub) Hosts(ctx context.Context) any {
+// Hosts implements api.RemoteHosts: every configured host, with its status
+// when check is set, which can take a while: each may have to be asked.
+func (h *remoteHub) Hosts(ctx context.Context, check bool) any {
 	names := h.reg.Names()
+	if !check {
+		out := make([]client.RemoteHost, len(names))
+		for i, name := range names {
+			out[i].Name = name
+		}
+		return out
+	}
 	out := make([]client.RemoteHost, len(names))
 	var wg sync.WaitGroup
 	for i, name := range names {
@@ -167,7 +175,7 @@ func (h *remoteHub) Proxy(w http.ResponseWriter, r *http.Request, host, path str
 		writeAPIError(w, http.StatusNotFound, "not_found", "proxy paths start with /v1/")
 		return
 	}
-	c, err := h.reg.Client(host)
+	c, err := h.reg.ClientContext(r.Context(), host) // ctrl+c ends the wait
 	if err != nil {
 		writeAPIError(w, http.StatusBadGateway, "remote_host", err.Error())
 		return
@@ -182,7 +190,7 @@ func (h *remoteHub) Proxy(w http.ResponseWriter, r *http.Request, host, path str
 		writeAPIError(w, http.StatusBadGateway, "remote_host", err.Error())
 		return
 	}
-	tr, err := h.reg.HTTPTransport(host)
+	tr, err := h.reg.HTTPTransport(r.Context(), host)
 	if err != nil {
 		writeAPIError(w, http.StatusBadGateway, "remote_host", err.Error())
 		return

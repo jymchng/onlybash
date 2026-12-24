@@ -7,6 +7,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/termtext"
 )
 
 func init() { subcommands["session"] = runSession }
@@ -130,9 +131,9 @@ func sessionList(args []string, stdout, stderr io.Writer) int {
 		} else if s.SpawnedBy != nil && s.SpawnedBy.Host != "" {
 			from = s.SpawnedBy.Host + ":" + s.SpawnedBy.SessionID
 		}
-		rows = append(rows, []string{s.ID, s.AgentID, status, machine, from, formatTime(s.CreatedAt)})
+		rows = append(rows, []string{s.ID, firstNonEmptyStr(termtext.Printable(s.Title), "-"), s.AgentID, status, machine, from, formatTime(s.CreatedAt)})
 	}
-	printTable(stdout, []string{"ID", "AGENT", "STATUS", "MACHINE", "SPAWNED BY", "CREATED"}, rows)
+	printTable(stdout, []string{"ID", "NAME", "AGENT", "STATUS", "MACHINE", "SPAWNED BY", "CREATED"}, rows)
 	return exitOK
 }
 

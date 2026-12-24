@@ -626,12 +626,14 @@ and specification live in `research/claude-code-agent-ux/`.
   `⎿  Started "<name>" (<id>) · onlybash attach <name>`; `session_status`
   renders `● SessionStatus(<action> <name>)` with one status line
   (`<name> · running · 3 turns · $0.12`). When a spawned session finishes a
-  turn while its spawner's turn is streaming, the transcript gets
+  turn, the transcript gets at once, also when the spawner is idle,
   `● Session "<name>" finished: completed` and the answer's first line
-  under `⎿` (from `session.notice_delivered`). In the hub a spawned
+  under `⎿` (from `session.notice_delivered`), and an idle spawner starts a turn to
+  react; when it does not, the line ends `· the agent will hear of it with
+  your next message`. In the hub a spawned
   session's row starts its brief with `↳ <spawner title> · ` (`↳ spawned · `
   when the spawner has no title).
-  `onlybash session list` has a `SPAWNED BY` column and `--spawned-by`.
+  `onlybash session list` has a `NAME` and a `SPAWNED BY` column and `--spawned-by`.
 * **Sessions on remote hosts** (`spawn_session {host: "box"}`): the tool
   row reads `● Session(<name> · @box)`; in the hub the row carries an
   `@box` badge after the name and the host's last state (`✔`, `?` needs
@@ -639,7 +641,8 @@ and specification live in `research/claude-code-agent-ux/`.
   answer (the session keeps running there; the row catches up when it is
   back). Enter on such a row prints `<name> runs on box: open it with
   onlybash attach box:<id>` (its transcript lives on the host; `attach`
-  goes through the daemon's proxy and the TUI frame reads `box:<name>`);
+  goes through the daemon's proxy, says `Connecting to box…` until it is
+  there, and the TUI frame reads `box:<name>`);
   ctrl+x stops its turn on the host, twice forgets the row here and leaves
   the session on the host (`onlybash rm --on-host` deletes it there). The
   footer adds the remote share: `← 3 agents · 1 on box` (`· 2 remote` across

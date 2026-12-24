@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os/signal"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -189,22 +191,42 @@ func (p *conversationPicker) View() string {
 // resolveAttachment searches across projects, using the same display names as
 // the hub. An exact ID wins even if other sessions have similar names.
 func resolveAttachment(ctx context.Context, c *client.Client, query string) (*core.Session, error) {
+	session, _, err := resolveWithAgent(ctx, c, query)
+	return session, err
+}
+
+// resolveWithAgent also returns the session's agent, nil when it is not
+// listed. Both lists are asked for at once: on another machine each question
+// takes a round trip.
+func resolveWithAgent(ctx context.Context, c *client.Client, query string) (*core.Session, *core.Agent, error) {
+	var agents []*core.Agent
+	var agentsErr error
+	listed := make(chan struct{})
+	go func() {
+		defer close(listed)
+		agents, agentsErr = c.ListAgents(ctx, client.AgentListFilter{})
+	}()
 	sessions, err := c.ListSessions(ctx, nil)
+	<-listed
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	names := make(map[string]string, len(agents))
+	byID := make(map[string]*core.Agent, len(agents))
+	for _, a := range agents {
+		names[a.ID], byID[a.ID] = a.Name, a
 	}
 	for _, session := range sessions {
 		if session.ID == query {
-			return session, nil
+			return session, byID[session.AgentID], nil
 		}
 	}
-	agents, err := c.ListAgents(ctx, client.AgentListFilter{})
-	if err != nil {
-		return nil, err
+	if agentsErr != nil {
+		return nil, nil, agentsErr
 	}
-	names := make(map[string]string, len(agents))
-	for _, a := range agents {
-		names[a.ID] = a.Name
+	at := ""
+	if host := c.RemoteHost(); host != "" {
+		at = host + ":" // as the person has to write it
 	}
 	sort.SliceStable(sessions, func(i, j int) bool { return sessions[i].CreatedAt.After(sessions[j].CreatedAt) })
 	var matches []*core.Session
@@ -213,17 +235,58 @@ func resolveAttachment(ctx context.Context, c *client.Client, query string) (*co
 		label := firstNonEmptyStr(s.Title, names[s.AgentID], s.AgentID)
 		if strings.HasPrefix(s.ID, query) || strings.Contains(strings.ToLower(label), strings.ToLower(query)) {
 			matches = append(matches, s)
-			labels = append(labels, "  "+s.ID+"  "+label)
+			labels = append(labels, "  "+at+s.ID+"  "+label)
 		}
 	}
 	switch len(matches) {
 	case 0:
-		return nil, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", query)
+		return nil, nil, fmt.Errorf("no session matching %q. Run 'onlybash agents' to list sessions", at+query)
 	case 1:
-		return matches[0], nil
+		return matches[0], byID[matches[0].AgentID], nil
 	default:
-		return nil, fmt.Errorf("%d sessions match %q:\n%s\nUse more of the name, or the id.", len(matches), query, strings.Join(labels, "\n"))
+		return nil, nil, fmt.Errorf("%d sessions match %q:\n%s\nUse more of the name, or the id.", len(matches), at+query, strings.Join(labels, "\n"))
 	}
+}
+
+// attachment is what attach shows of a session.
+type attachment struct {
+	session *core.Session
+	agent   *core.Agent
+	tasks   []*core.Task
+	entries []map[string]any
+	earlier int // entries before these (PRD-049)
+}
+
+// readAttachment reads what the lists did not say, all at once. ag is the
+// session's agent when it is known.
+func readAttachment(ctx context.Context, c *client.Client, s *core.Session, ag *core.Agent) (*attachment, error) {
+	a := &attachment{session: s, agent: ag}
+	reads := []func() error{
+		func() (err error) {
+			a.tasks, err = c.ListTasks(ctx, map[string]string{"session_id": s.ID})
+			return err
+		},
+		func() (err error) {
+			a.entries, a.earlier, err = tui.ResumeEntries(ctx, c, s.ID)
+			if client.IsNotFound(err) {
+				return nil // an idle session has no transcript until its first turn
+			}
+			return err
+		},
+	}
+	if ag == nil {
+		reads = append(reads, func() (err error) {
+			a.agent, err = c.GetAgent(ctx, s.AgentID)
+			return err
+		})
+	}
+	errs := make([]error, len(reads))
+	var wg sync.WaitGroup
+	for i, read := range reads {
+		wg.Go(func() { errs[i] = read() })
+	}
+	wg.Wait()
+	return a, errors.Join(errs...)
 }
 
 func attachmentLabel(id, name string) string {
