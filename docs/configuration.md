@@ -1451,7 +1451,8 @@ options it does not know, loops and `$(…)`. An `Edit(path)` allow rule opens a
 modes, not a protected one.
 
 Seen are redirections, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `sed -i` and the others in
-the [table below](#what-path-rules-see-in-a-command), and `sort -o`, `git … --output`. Not seen are the
+the [table below](#what-path-rules-see-in-a-command), `sort -o`, `git … --output`, and commands that
+change your own settings: `git config --global`, `npm config set`, `go env -w`, `pip config set`. Not seen are the
 files a program or a script writes by itself, `sed` scripts with `w`, and what is inside
 a folder that is copied or removed. For that there is the [command
 sandbox](#command-sandbox); with `sandbox.autoAllow` it takes the place of this check.
@@ -1466,14 +1467,14 @@ command when one of these names the file:
 | read | `< file`; `cat` `head` `tail` `less` `more` `nl` `tac` `wc` `sort` `uniq` `cut` `paste` `column` `fold` `rev` `od` `xxd` `hexdump` `strings` `base64` `diff` `cmp` `comm` `md5sum` `sha1sum` `sha256sum` `source` `.`; `grep` `egrep` `fgrep` `rg` `sed` `awk` `jq` after the pattern or script; the sources of `cp`, `mv`, `install`, `ln`; `dd if=` |
 | changed | `>` `>>` `2>` `&>` and the like; `tee`, `sed -i`, `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `truncate`, `shred`, `mv`, `chmod`, `chown`; the target of `cp`, `install`, `ln`; `dd of=` |
 
-Quotes, `~`, a `cd` earlier in the line and links are followed: a rule applies to
+Quotes, `~`, `$HOME`, a `cd` earlier in the line and links are followed: a rule applies to
 the path as written and to the file it leads to. A bare `Read` or `Edit` is about
 the tool only.
 
 **This is not a wall.** It stops the commands a model usually writes. It does
 not see:
 
-* names the shell makes up: variables (`$HOME/.env`), globs (`cat .e*`), braces,
+* names the shell makes up: variables other than `$HOME` (`$DIR/.env`), globs (`cat .e*`), braces,
   `$'…'`, the output of another command;
 * a command that reaches the file without naming it: `grep -r KEY .`, `cat *`,
   `tar c .`, `git show HEAD:.env`, `git add -A`;
@@ -1558,7 +1559,7 @@ executor writes and reaches (PRD-060). It is off by default.
 | Path | `read-only` | `workspace-write` |
 | --- | --- | --- |
 | Workspace, `--add-dir`, `additionalDirectories`, `allowWrite` | read | write |
-| `/tmp`, `$TMPDIR` if the agent passes it on, `/dev/null` and similar | write | write |
+| `/tmp`, `$TMPDIR` (not if your home folder is in it), `/dev/null` and similar | write | write |
 | `.git/hooks`, `.git/config`, `.onlybash` (not its `worktrees`), `denyWrite` | read | read |
 | `denyRead`, OnlyBash's keys and tokens | hidden | hidden |
 | Everything else | read | read |
@@ -1807,6 +1808,38 @@ the same (`ANTHROPIC_BASE_URL`, `API_TIMEOUT_MS`, `BASH_MAX_TIMEOUT_MS`,
 (`ONLYBASH_MAX_RETRIES`, `ONLYBASH_SHELL_PREFIX`, `ONLYBASH_CONFIG_DIR` …).
 The `CLAUDE_CODE_*` names themselves are not read, because Claude Code
 exports some of them to the commands it runs.
+
+### What commands see of your environment
+
+As in Claude Code, the agent's commands inherit the environment: your home
+folder (`~`), name, language, `GOPATH`, proxies, ssh agent and so on. So `git
+commit` finds `~/.gitconfig` and `go build` its cache. Always taken out is what
+Claude Code takes out when `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` is set:
+
+* what OnlyBash was given: the variables in `apiKeyEnv` and `tokenEnv`, all of
+  `ONLYBASH_*` and `CLAUDE_CODE_*`, and another variable with the same value;
+* names that look like a credential (`…_KEY`, `…_TOKEN`, `…SECRET`,
+  `…PASSWORD`, `…AUTH`, `…CREDENTIALS`, `…HEADERS`) and values that do
+  (`postgres://me:pw@db`, `sk-…`, a private key). `PIP_INDEX_URL` and
+  `NPM_CONFIG_REGISTRY` lose only the password. **`GITHUB_TOKEN`, `GH_TOKEN` and
+  the proxies' passwords stay**, as in Claude Code, unless `apiKeyEnv` names them;
+* `OTEL_*`; what changes how a shell reads a command (`CDPATH`, `BASH_ENV`,
+  `SHELLOPTS`, exported functions); `GIT_DIR` and the like.
+
+A secret that looks like none stays. An agent's `allowed_env` (API) hands
+over a variable by name.
+
+| What runs | Environment |
+| --- | --- |
+| `bash` tool, in the background too, in subagents and for skills | as above |
+| the same in the [sandbox](#command-sandbox) | as above; `~` can be read, not written |
+| `docker` executor | the image's own; of yours only what `allowed_env` names and the call sets |
+| [hooks](#hooks) | the short list there |
+| MCP servers | all of the environment, **with keys**, and the server's `env` |
+| `!` commands you type | your terminal's, whole |
+
+The environment is that of the terminal which started the background service;
+`onlybash restart` takes over the current one.
 
 [env-vars.md](env-vars.md) lists every variable OnlyBash reads and maps
 each of Claude Code's to its counterpart or says why there is none; it is

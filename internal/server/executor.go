@@ -1046,6 +1046,7 @@ func (e *Executor) executorFor(ctx context.Context, agent *core.Agent, workdir s
 	sb := agent.Sandbox
 	policy := sandboxPolicyFor(agent, workdir, mode)
 	policy.Network = policy.Network || e.srv.Config.SandboxNet
+	policy.SecretEnv = e.srv.Config.SecretEnv()
 	policy.CPULimit = firstNonEmpty(sb.CPULimit, e.srv.Config.SandboxCPUs)
 	policy.MemoryLimit = firstNonEmpty(sb.MemoryLimit, e.srv.Config.SandboxMemory)
 	name := firstNonEmpty(sb.Executor, e.srv.Config.Executor)

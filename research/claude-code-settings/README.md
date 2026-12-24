@@ -11,7 +11,8 @@ mapping of each one (implemented, renamed, or not applicable and why) is in
 `docs/configuration.md` and `onlybash config env`.
 
 [workspace-trust.md](workspace-trust.md) has the question about trusting a folder,
-[network.md](network.md) proxies and certificates.
+[network.md](network.md) proxies and certificates,
+[command-environment.md](command-environment.md) what commands inherit, and what is taken out.
 
 ## Files and precedence (highest first)
 
