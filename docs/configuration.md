@@ -1737,7 +1737,8 @@ to start OnlyBash instead.
 
 ## Claude Code parity
 
-Every key of Claude Code's `settings.json` is accepted. These work:
+The whole comparison, commands, flags, tools and hooks included, is in
+[parity.md](parity.md). Every key of Claude Code's `settings.json` is accepted. These work:
 
 | Claude Code key | In OnlyBash |
 | --- | --- |

@@ -10,6 +10,7 @@
 | [plugins.md](plugins.md) | You want to install a plugin or a marketplace, or write one. |
 | [agents.md](agents.md) | You want to describe a subagent in a file. |
 | [skills-and-mcp.md](skills-and-mcp.md) | You want to load a skill or connect an MCP server. |
+| [parity.md](parity.md) | You come from Claude Code and want to know what is the same, different or missing. |
 | [prompts.md](prompts.md) | You want to read or change what OnlyBash tells the model: system prompt, tool and parameter descriptions. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | You need the layer model, invariants or the task state machine. |
 | [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md) | You want one task traced end to end through the code. |
