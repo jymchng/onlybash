@@ -334,6 +334,8 @@ type model struct {
 	outChars     int                // model output this turn, for the working line's ↓ tokens
 	keymap       map[string]string  // keybindings.json: key → key it stands for, or "none"
 	backgrounded *BackgroundedError // set by /background; Run returns it
+	moved        *MovedError        // set by /cd; Run returns it
+	moving       bool               // /cd asks, or is about to leave: nothing is sent
 	skillList    []skills.Skill     // this project's skills (extensions.go)
 	toldReplaced map[string]bool    // builtins whose replacement by the project was said (runSkill)
 	skillCmds    []slashCommand     // their slash-menu rows
@@ -476,6 +478,9 @@ func newModel(o Options) model {
 	}
 	if o.AgentHub {
 		m.overlay = &overlayState{hubPreferences: m.hubPreferences}
+	}
+	if o.CameFrom != nil {
+		m.arrive(o.CameFrom)
 	}
 	m.animScheduled = m.animationVisible()
 	m.clientID = newClientID()
@@ -1412,6 +1417,8 @@ func (m *model) update(msg tea.Msg) (*model, tea.Cmd) {
 	case stoppedMsg:
 		return m, m.applyStopped(&msg)
 
+	case *cdAnswerMsg:
+		return m, m.applyCd(msg)
 	case sandboxReadyMsg:
 		m.applySandboxReady(msg)
 		return m, nil
@@ -3144,6 +3151,10 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	if ok && err == nil && fm.backgrounded != nil {
 		return fm.backgrounded
+	}
+	if ok && err == nil && fm.moved != nil {
+		fm.moved.from = &fm
+		return fm.moved
 	}
 	if hungUp.Load() {
 		return nil // nobody is left to tell

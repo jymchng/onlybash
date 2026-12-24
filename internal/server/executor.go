@@ -384,6 +384,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 
 	if depth == 0 {
 		s.turns.began(session.ID, task) // a first turn had no session yet
+		s.modes.In(session.ID, settingsDir(task))
 		if task.Metadata[SessionStartKey] != "" {
 			e.sessionContinues(session.ID)
 		}

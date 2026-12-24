@@ -52,6 +52,7 @@ type Modes struct {
 	mu       sync.Mutex
 	modes    map[string]core.PermissionMode
 	rules    map[string]map[string]bool
+	dirs     map[string]string // the folder rules are about
 	override map[string]bool
 	auto     map[string]*autoState // what auto mode blocked (auto_blocks.go)
 	held     map[string]bool       // questions whose time limit was lifted
@@ -60,7 +61,7 @@ type Modes struct {
 
 // NewModes returns an empty registry.
 func NewModes() *Modes {
-	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, override: map[string]bool{}, unsaved: map[string]bool{}}
+	return &Modes{modes: map[string]core.PermissionMode{}, rules: map[string]map[string]bool{}, dirs: map[string]string{}, override: map[string]bool{}, unsaved: map[string]bool{}}
 }
 
 // Get returns a session's mode, if one was set, by this process or before.
@@ -153,6 +154,21 @@ func (r *Modes) allowed(sessionID, key string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.rules[sessionID][key]
+}
+
+// In says which folder a session's turn runs in. What the person allowed for
+// the rest of the session was about the folder it was in, so it ends when
+// the conversation goes on in another one (/cd).
+func (r *Modes) In(sessionID, dir string) {
+	if r == nil || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if was, ok := r.dirs[sessionID]; ok && was != dir {
+		delete(r.rules, sessionID)
+	}
+	r.dirs[sessionID] = dir
 }
 
 func (r *Modes) allow(sessionID, key string) {

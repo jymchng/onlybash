@@ -195,7 +195,7 @@ func endOnExit(ctx context.Context, m model, signalled, hungUp bool) {
 		waitEnded(ectx, m.ending)
 		cancel()
 	}
-	if !m.used || m.opts.Attached || m.backgrounded != nil {
+	if !m.used || m.opts.Attached || m.backgrounded != nil || m.moved != nil {
 		return
 	}
 	reason := "prompt_input_exit"

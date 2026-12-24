@@ -1582,6 +1582,25 @@ The `permissions` block is Claude Code's:
   `Read(//srv/scans/**)`, `Read(~/Pictures/**)`; a rule without such a start is
   about the project.
 
+### Where `/cd` may go
+
+`Cd(path)` rules say to which folders your own `/cd` may move the conversation.
+They are not about a `cd` in a command.
+
+| Rule | Effect |
+| --- | --- |
+| `Cd` in `deny` | `/cd` is refused |
+| `Cd(~/secret/**)` in `deny` | not to that folder or below it, nor through a link that leads there |
+| `Cd(~/code/*)` in `allow` | **only** to the folders directly in `~/code`; one allow rule for `Cd` makes the allow rules the list of all that is allowed |
+
+The pattern is compared with the whole path of the folder: `*` stays within a
+segment, `**` crosses them, and a `/**` at the end is also the folder itself.
+Paths start as in `Read` rules (`//` the root, `~/` your home, else the folder
+you are in). A deny rule sees each link on the way; for an allow rule the folder
+it really is counts. Deny wins. An allow rule in a repository's committed settings
+does not count, and an `ask` rule does nothing. The rules of the folder you leave
+decide; after that, those of the new one.
+
 ### What auto mode blocks
 
 Auto mode refuses a command that its fixed rules find risky, and tells you
@@ -1813,6 +1832,14 @@ executor writes and reaches (PRD-060). It is off by default.
   does not start. `false`, and with `enabled` also when it is not set, as in Claude
   Code: commands run without one, and the start says so. With `mode` and without the
   key, commands are refused.
+* **`/sandbox`** turns it on for one project, from the next turn on: with
+  auto-allow, or with the usual questions. The choice is kept in
+  `~/.onlybash/folder-trust.json`, not in the project, where a command could change
+  it; a repository's worktrees and subfolders share it. It only adds to the settings:
+  what they turn on or refuse stays, and "No sandbox" removes the choice, nothing
+  else. It counts for every run in the project (`-p`, the background, subagents), for
+  the sessions the agent starts from there in other folders, and it stays with a
+  conversation that goes on elsewhere with `/cd`.
 * Changes apply to the next turn; run `onlybash restart` after changing
   `sandboxNetwork`.
 * `"backend": "landlock"` is for systems without unprivileged user namespaces.

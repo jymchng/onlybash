@@ -30,6 +30,14 @@ func sandboxDirs(task *core.Task) []string {
 	return out
 }
 
+// sandboxedDirs are those of dirs a sandbox is chosen for, or may be.
+func sandboxedDirs(dirs []string) []string {
+	return slices.DeleteFunc(dirs, func(d string) bool {
+		c, err := config.SandboxChoice(d)
+		return err == nil && c == ""
+	})
+}
+
 // keepSandboxDirs notes on a task the folders its conversation was in and
 // has a sandbox chosen for, whatever the client says: moving on to another
 // folder does not lift it.
@@ -42,23 +50,15 @@ func (e *Executor) keepSandboxDirs(ctx context.Context, task *core.Task) error {
 		return errs.Errorf("cannot tell whether commands must be sandboxed: %w", err)
 	}
 	own := sandboxDirs(task)
-	var checked, more []string
+	var others []string
 	for _, t := range tasks {
 		for _, d := range sandboxDirs(t) {
-			if slices.Contains(own, d) || slices.Contains(checked, d) {
-				continue
-			}
-			checked = append(checked, d)
-			c, err := config.SandboxChoice(d)
-			if err != nil {
-				return err
-			}
-			if c != "" {
-				more = append(more, d)
+			if !slices.Contains(own, d) && !slices.Contains(others, d) {
+				others = append(others, d)
 			}
 		}
 	}
-	if len(more) > 0 {
+	if more := sandboxedDirs(others); len(more) > 0 {
 		if had := task.Metadata[sandboxDirsKey]; had != "" {
 			more = append([]string{had}, more...)
 		}

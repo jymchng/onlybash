@@ -167,7 +167,7 @@ func (sp *spawner) spawnHere(ctx context.Context, req runtime.SpawnRequest, how 
 		meta[flagKey] = sp.task.Metadata[flagKey] // what the person typed holds here too
 	}
 	if sp.task != nil {
-		if d := strings.Join(sandboxDirs(sp.task), "\n"); d != "" {
+		if d := strings.Join(sandboxedDirs(sandboxDirs(sp.task)), "\n"); d != "" {
 			meta[sandboxDirsKey] = d // another folder is no way out of the sandbox
 		}
 	}

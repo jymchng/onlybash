@@ -79,6 +79,7 @@ var slashCommands = []slashCommand{
 	{Name: "/diff", Description: "Show the Uncommitted Changes"},
 	{Name: "/init", Description: "Write an AGENTS.md That Describes This Project"},
 	{Name: "/permissions", Description: "Show the Permission Rules in Effect (also /allowed-tools)", Hint: "[allow|ask|deny <rule>]", Aliases: []string{"/allowed-tools"}},
+	{Name: "/cd", Description: "Go On With This Conversation in Another Folder", Hint: "<path>"},
 	{Name: "/sandbox", Description: "Choose Whether This Project's Commands Run in the Sandbox", Hint: "[auto-allow|regular|off]"},
 	{Name: "/add-dir", Description: "Add a Working Directory", Hint: "<path>"},
 	{Name: "/copy", Description: "Copy the Last Response to the Clipboard (/copy 2 for the One Before)", Hint: "[n]"},
