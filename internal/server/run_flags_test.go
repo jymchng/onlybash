@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
 )
 
 // Setup hooks run before SessionStart, only when asked, and decide nothing;
@@ -75,8 +77,9 @@ func TestSafeMode(t *testing.T) {
 	h.approve()
 	h.run(h.project, nil)
 	plain := h.fake.Requests()[0]
-	if !fileExists(h.mark) || !strings.Contains(plain.System, "BLUE") || !strings.Contains(plain.System, "GREEN") {
-		t.Fatal("the test sets nothing up")
+	whole := func(req model.Request) string { return fmt.Sprint(req.System, req.Tools) }
+	if got := whole(plain); !fileExists(h.mark) || !strings.Contains(got, "BLUE") || !strings.Contains(got, "GREEN") {
+		t.Fatalf("the test sets nothing up: hook %v\n%s", fileExists(h.mark), got)
 	}
 	managed := filepath.Join(t.TempDir(), "managed-ran")
 	h.settings(config.ManagedSettingsPath(), "touch "+managed, `,"enableHooks":true`)
@@ -85,7 +88,7 @@ func TestSafeMode(t *testing.T) {
 	safe := map[string]string{safeModeKey: "true", agentsKey: `{"flag":{"description":"d","prompt":"p"}}`}
 	task := h.run(h.project, safe)
 	req := h.fake.Requests()[1]
-	if strings.Contains(req.System, "BLUE") || strings.Contains(req.System, "GREEN") || !strings.Contains(strings.Join(offered(req), " "), "web_fetch") {
+	if got := whole(req); strings.Contains(got, "BLUE") || strings.Contains(got, "GREEN") || !strings.Contains(strings.Join(offered(req), " "), "web_fetch") {
 		t.Errorf("tools %v, system:\n%s", offered(req), req.System)
 	}
 	if n := len(h.srv.executor.agentDefs(task).Definitions); n != 0 {
@@ -127,6 +130,7 @@ func TestAppendSubagentPrompt(t *testing.T) {
 	h.parent.Metadata["append_subagent_system_prompt"] = "Cite PATHS."
 	child, _, _ := h.run(h.parent, "helper")
 	h.run(child, "helper")
+	h.parent.SessionID = child.SessionID // a conversation to copy
 	d := &delegator{exec: h.srv.executor, parent: h.parent, fork: true}
 	if _, err := d.Delegate(context.Background(), forkName, "work"); err != nil {
 		t.Fatal(err)

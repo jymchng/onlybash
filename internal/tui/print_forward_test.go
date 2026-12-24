@@ -57,7 +57,7 @@ func TestForwardSubagents(t *testing.T) {
 				continue
 			}
 			block := m["content"].([]any)[0].(map[string]any)
-			said := fmt.Sprint(l["type"], " ", block["type"], " ", block["text"], block["name"], block["content"])
+			said := fmt.Sprintf("%v %v %v%v%v", l["type"], block["type"], block["text"], block["name"], block["content"])
 			switch l["parent_tool_use_id"] {
 			case "c1":
 				a = append(a, said)
