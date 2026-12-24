@@ -1,0 +1,472 @@
+package tui
+
+// The transcript view (ctrl+o), as in Claude Code: the conversation with each
+// call's whole input and output, and the time and model of each answer. It is
+// drawn from the session's stored transcript, which has what the screen
+// shortens; until that is read, the screen's own rows stand unfolded.
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/jymchng/onlybash/internal/termtext"
+)
+
+type transcriptView struct {
+	entries []map[string]any
+	loaded  bool
+	loading bool
+	problem string
+	next    time.Time // when a running conversation is read again
+	scroll  int       // the conversation's own, for the way back
+	find    *searchState
+	help    bool
+	printed bool // [ wrote it to the terminal's scrollback
+
+	// The layout, and what it was made for.
+	lines   []string
+	prompts []int // lines on which a prompt starts
+	width   int
+	errs    int
+}
+
+type transcriptMsg struct {
+	view    *transcriptView
+	entries []map[string]any
+	took    time.Duration
+	err     error
+}
+
+func (m *model) openTranscript() tea.Cmd {
+	m.transcript = &transcriptView{scroll: m.scroll, find: m.find}
+	m.find, m.scroll, m.panelFocus, m.bgFocus = nil, 0, false, false
+	return m.loadTranscript()
+}
+
+// transcriptSession is the session of the conversation on screen.
+func (m *model) transcriptSession() string {
+	if m.viewKey != "" {
+		return m.viewedSessionID()
+	}
+	return m.sessionID
+}
+
+func (m *model) loadTranscript() tea.Cmd {
+	t, c, id := m.transcript, m.opts.Client, m.transcriptSession()
+	if c == nil || id == "" {
+		return nil
+	}
+	t.loading = true
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		start := time.Now()
+		msg := transcriptMsg{view: t}
+		msg.err = c.EachTranscriptEntry(ctx, id, func(d *json.Decoder) error {
+			var en map[string]any
+			err := d.Decode(&en)
+			msg.entries = append(msg.entries, en)
+			return err
+		})
+		msg.took = time.Since(start)
+		return msg
+	}
+}
+
+func (m *model) applyTranscript(msg transcriptMsg) {
+	t := m.transcript
+	if t == nil || t != msg.view {
+		return
+	}
+	t.loading, t.next = false, time.Now().Add(max(time.Second, 20*msg.took))
+	if msg.err != nil {
+		t.problem = m.errText(msg.err, "")
+		return
+	}
+	t.entries, t.loaded, t.lines, t.problem = msg.entries, true, nil, ""
+}
+
+// followTranscript reads the open view's conversation again while it goes on.
+func (m *model) followTranscript(wasRunning bool) tea.Cmd {
+	t := m.transcript
+	if t == nil || t.loading {
+		return nil
+	}
+	e := m.viewedEntry()
+	if wasRunning && !m.running || (m.running || e != nil && e.live()) && time.Now().After(t.next) {
+		return m.loadTranscript()
+	}
+	return nil
+}
+
+// transcriptLines are the body's lines while the view is open.
+func (m *model) transcriptLines() []string {
+	t := m.transcript
+	full := *m // draws every error whole
+	full.transcript, full.rc = nil, nil
+	full.expandTools, full.expandedErrs = true, map[int]bool{}
+	for id := range m.errTexts {
+		full.expandedErrs[id] = true
+	}
+	if !t.loaded {
+		return full.displayLines()
+	}
+	width := m.contentWidth()
+	if t.lines == nil || t.width != width || t.errs != m.errNext {
+		t.width, t.errs = width, m.errNext
+		t.lay(&full)
+	}
+	tail := ""
+	if m.viewKey == "" {
+		tail = m.appendTail("")
+	} else {
+		tail = full.viewTail()
+	}
+	if tail = strings.Trim(spaceBlocks(tail), "\n"); tail == "" {
+		return t.lines
+	}
+	return append(append(t.lines[:len(t.lines):len(t.lines)], ""), strings.Split(tail, "\n")...)
+}
+
+// lay draws the entries, and among them the errors that only this terminal
+// has, by their time.
+func (t *transcriptView) lay(m *model) {
+	t.lines, t.prompts = []string{}, nil
+	blank := true
+	add := func(text string, prompt bool) {
+		ce := newCachedEntry(text, false, t.width)
+		if len(ce.lines) == 0 {
+			return
+		}
+		if !blank && (ce.startsOpener || prompt) {
+			t.lines = append(t.lines, "")
+		}
+		if prompt {
+			t.prompts = append(t.prompts, len(t.lines))
+		}
+		t.lines, blank = append(t.lines, ce.lines...), !ce.lastNonblank
+	}
+	from := *m // whose errors: a viewed agent's come from its replay, at the end
+	if m.viewKey != "" {
+		from.errTexts = nil
+		if m.view != nil && m.view.replay != nil {
+			from = m.view.replay.m
+			from.width, from.expandedErrs = m.width, map[int]bool{}
+			for id := range from.errTexts {
+				from.expandedErrs[id] = true
+			}
+		}
+	}
+	errs := slices.Sorted(maps.Keys(from.errTexts))
+	errorsBefore := func(at time.Time) {
+		for len(errs) > 0 && (at.IsZero() || m.viewKey == "" && from.errTimes[errs[0]].Before(at)) {
+			add(from.renderError(errs[0], from.errTexts[errs[0]]), false)
+			errs = errs[1:]
+		}
+	}
+	o := &m.opts
+	st := stylesFor(o)
+	results, done := map[string]map[string]any{}, map[string]bool{}
+	(&transcriptPart{entries: t.entries}).addResults(results)
+	for _, en := range t.entries {
+		at, _ := time.Parse(time.RFC3339, str(en["timestamp"]))
+		if !at.IsZero() {
+			errorsBefore(at)
+		}
+		content := str(en["content"])
+		switch str(en["role"]) {
+		case "system":
+		case "user":
+			if strings.TrimSpace(content) == "" {
+				break
+			}
+			shown := shownOf(en)
+			for _, n := range shown.Notices {
+				add(noticeRow(o, n), false)
+			}
+			if s := renderShellTurn(o, shown.Text, flowWidth); s != "" {
+				add(s, true)
+			} else if shown.Text != "" {
+				add(RenderUserTurn(o, wrapPrompt(shown.Text, flowWidth)), true)
+			}
+			add(promptFiles(o, shown.Files, flowWidth), false)
+		case "tool":
+			if id := str(en["tool_call_id"]); !done[id] {
+				add(fullResult(o, str(en["name"]), content), false)
+			}
+		default:
+			if n := str(en["notice"]); n != "" {
+				add(st.yellow.Render(wrapPrompt(noticeMark+stripANSI(n), flowWidth))+"\n", false)
+			}
+			if s := answerStamp(at, str(en["model"]), t.width); s != "" {
+				if !blank {
+					add("\n", false)
+					blank = true
+				}
+				add(st.dim.Render(s)+"\n", false)
+				blank = true
+			}
+			if r, _ := en["reasoning"].(map[string]any); strings.TrimSpace(str(r["text"])) != "" {
+				add(renderLines(st.dim, "  ", strings.TrimSpace(str(r["text"]))), false)
+			}
+			if strings.TrimSpace(content) != "" {
+				add(RenderAssistant(o, content, flowWidth), false)
+			}
+			calls, _ := en["tool_calls"].([]any)
+			for _, c := range calls {
+				call, _ := c.(map[string]any)
+				name, id := str(call["name"]), str(call["id"])
+				text := fullCall(o, name, str(call["arguments"]))
+				if r := results[id]; r != nil && id != "" && !done[id] {
+					text += fullResult(o, name, str(r["content"]))
+					done[id] = true
+				}
+				add(text, false)
+			}
+		}
+		if en["stopped"] == true {
+			add(stoppedMark(o), false)
+		}
+	}
+	errorsBefore(time.Time{})
+	t.lines = trimTrailingBlank(t.lines)
+}
+
+// answerStamp is when an answer came and from which model, flush right.
+func answerStamp(at time.Time, model string, width int) string {
+	var parts []string
+	if at.Year() > 1 {
+		at = at.Local()
+		layout := "15:04"
+		if at.Format(time.DateOnly) != time.Now().Format(time.DateOnly) {
+			layout = "2 Jan 15:04"
+		}
+		parts = append(parts, at.Format(layout))
+	}
+	if model != "" {
+		parts = append(parts, termtext.Printable(model))
+	}
+	s := fitWidth(strings.Join(parts, " · "), width)
+	if s == "" {
+		return ""
+	}
+	return strings.Repeat(" ", max(0, width-lipgloss.Width(s))) + s
+}
+
+// renderLines styles text line by line, each behind indent.
+func renderLines(st style, indent, text string) string {
+	var b textBuilder
+	for _, l := range strings.Split(text, "\n") {
+		b.WriteString(indent + st.Render(strings.TrimSuffix(l, "\r")) + "\n")
+	}
+	return b.String()
+}
+
+// fullCall is a call with all it was given: a command as it was written, the
+// arguments of another tool one by one.
+func fullCall(o *Options, name, raw string) string {
+	var args map[string]any
+	if json.Unmarshal([]byte(raw), &args) != nil {
+		return RenderTool(o, name, raw)
+	}
+	if command := str(args["command"]); name == "bash" && command != "" {
+		first, rest, more := strings.Cut(strings.TrimRight(command, "\n"), "\n")
+		if !more {
+			return RenderTool(o, name, first)
+		}
+		return RenderTool(o, name, previewOneLine(first)+" …") + renderLines(stylesFor(o).dim, "     ", first+"\n"+rest)
+	}
+	return RenderTool(o, name, toolPreviewN(name, argsPreviewData(name, raw), previewCells)) + fields(o, args)
+}
+
+// fields are an object's values, one under the other.
+func fields(o *Options, obj map[string]any) string {
+	var b textBuilder
+	for _, k := range slices.Sorted(maps.Keys(obj)) {
+		v, isText := obj[k].(string)
+		if !isText {
+			j, _ := json.Marshal(obj[k])
+			v = string(j)
+		}
+		if v = strings.TrimRight(v, "\n"); strings.Contains(v, "\n") {
+			v = "\n" + v
+		} else {
+			v = " " + v
+		}
+		b.WriteString(renderLines(stylesFor(o).dim, "     ", k+":"+v))
+	}
+	return b.String()
+}
+
+// fullResult is all that a call gave back.
+func fullResult(o *Options, name, content string) string {
+	summary, _, _, _, failed := transcriptToolResult(name, content)
+	comment, declined := transcriptComment(content)
+	var obj map[string]any
+	_ = json.Unmarshal([]byte(content), &obj)
+	split := func(s string) []string {
+		if s = strings.TrimRight(s, "\n"); s == "" {
+			return nil
+		}
+		return strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	}
+	out, errOut := split(str(obj["stdout"])), split(str(obj["stderr"]))
+	rest := ""
+	switch {
+	case declined:
+		summary = "Declined"
+	case name == "bash" && obj != nil:
+		if !failed && len(out) > 0 {
+			summary, out = out[0], out[1:]
+		} else if !failed && len(errOut) > 0 {
+			summary, errOut = errOut[0], errOut[1:]
+		}
+		if msg := split(str(obj["error"])); failed && len(msg) > 1 {
+			errOut = append(msg, errOut...)
+		}
+	case obj != nil:
+		rest = fields(o, obj)
+	default:
+		if out = split(content); len(out) > 0 {
+			summary, out = out[0], out[1:]
+		}
+	}
+	text := ""
+	if summary != "" {
+		text = RenderToolBlock(o, summary, out, errOut, 0, failed) + rest
+	}
+	if comment != "" {
+		text += commentLine(o, comment)
+	}
+	return text
+}
+
+func (m *model) closeTranscript() tea.Cmd {
+	t := m.transcript
+	m.transcript, m.find = nil, t.find
+	m.scroll = max(0, min(t.scroll, m.maxScroll()))
+	if t.printed {
+		return tea.Batch(tea.EnterAltScreen, tea.EnableMouseCellMotion)
+	}
+	return nil
+}
+
+func (m *model) handleTranscriptKey(msg tea.KeyMsg) tea.Cmd {
+	t, key := m.transcript, msg.String()
+	if t.printed {
+		if key == "esc" || key == "q" || key == "ctrl+c" || key == "ctrl+o" {
+			return m.closeTranscript()
+		}
+		return nil
+	}
+	if m.find != nil && m.find.active && key != "ctrl+c" {
+		cmd, _ := m.handleSearchKey(msg)
+		return cmd
+	}
+	page := m.page()
+	switch key {
+	case "esc", "q", "ctrl+c", "ctrl+o":
+		return m.closeTranscript()
+	case "?":
+		t.help = !t.help
+	case "/":
+		if m.find == nil {
+			m.find = &searchState{}
+		}
+		m.find.active, m.find.saved = true, m.scroll
+		return m.searchChanged()
+	case "n":
+		m.moveMatch(1)
+	case "N":
+		m.moveMatch(-1)
+	case "k", "up":
+		m.scrollBy(1)
+	case "j", "down":
+		m.scrollBy(-1)
+	case "g", "home":
+		m.scroll = m.maxScroll()
+	case "G", "end":
+		m.scroll = 0
+	case "ctrl+u":
+		m.scrollBy(max(1, page/2))
+	case "ctrl+d":
+		m.scrollBy(-max(1, page/2))
+	case "b", "ctrl+b", "pgup":
+		m.scrollBy(page)
+	case " ", "ctrl+f", "pgdown":
+		m.scrollBy(-page)
+	case "{", "}":
+		m.jumpToPrompt(key == "}")
+	case "v":
+		return editFile("onlybash-transcript-*.md", m.transcriptText(), func(_ string, err error) tea.Msg {
+			return externalEditorMsg{err: err}
+		})
+	case "[":
+		if m.opts.ScreenReader == "" {
+			text := m.transcriptText()
+			t.printed = true
+			return tea.Sequence(tea.DisableMouse, tea.ExitAltScreen, tea.Println(text))
+		}
+	}
+	return nil
+}
+
+func (m *model) transcriptText() string {
+	return termtext.Filter(stripANSI(strings.Join(m.displayLines(), "\n"))) + "\n"
+}
+
+// jumpToPrompt puts the next or previous prompt on the screen's first line.
+func (m *model) jumpToPrompt(next bool) {
+	t, total := m.transcript, m.bodyLines()
+	if !t.loaded {
+		return
+	}
+	avail := m.viewportHeight()
+	top := max(0, total-m.scroll-avail)
+	i := sort.SearchInts(t.prompts, top)
+	if next {
+		if i < len(t.prompts) && t.prompts[i] == top {
+			i++
+		}
+	} else {
+		i--
+	}
+	if i >= 0 && i < len(t.prompts) {
+		m.scroll = max(0, min(total-t.prompts[i]-avail, m.maxScroll()))
+	}
+}
+
+func (m *model) renderTranscriptBar(width int) string {
+	t, st := m.transcript, m.styles
+	if t.printed {
+		return st.dim.Render(fitWidth("  The conversation is above · esc to return", width)) + "\n"
+	}
+	rule := st.dim.Render(strings.Repeat("▔", width)) + "\n"
+	if m.find != nil && m.find.active {
+		return rule + m.renderSearchPrompt(width) + "\n"
+	}
+	text := "Transcript · ctrl+o to close · ? for keys"
+	if m.find != nil {
+		text = fmt.Sprintf("Transcript · %s · n/N for the next/previous match · ctrl+o to close", m.find.counter())
+	}
+	switch {
+	case t.problem != "":
+		text = "Could not read the whole transcript. " + t.problem
+	case t.loading && !t.loaded:
+		text = "Reading the transcript… · ctrl+o to close"
+	}
+	out := rule + st.dim.Render(layoutText("  "+text, width)) + "\n"
+	if t.help {
+		out += m.keyGrid(width, []string{"/ to search", "n/N for next/previous match", "j/k or ↑/↓ by a line", "ctrl+u/ctrl+d by half a page", "space/b by a page", "g/G to the top/bottom", "{/} for previous/next prompt", "[ to print to the terminal", "v to open in $EDITOR", "ctrl+o, q or esc to close"})
+	}
+	return out
+}

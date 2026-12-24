@@ -428,7 +428,7 @@ func (m *model) handlePanelKey(key string) (tea.Cmd, bool) {
 		m.panelFocus = false
 		return nil, true
 	case "ctrl+x":
-		m.chordX = true
+		m.startChord()
 		return nil, true
 	case "x":
 		e := m.rowEntry(rows[m.panelSel])

@@ -278,7 +278,7 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `agent`, `plansDirectory`, `defaultShell`, `respectGitignore`, `fileSuggestion`, `askUserQuestionTimeout`, `companyAnnouncements`, `minimumVersion`, `autoUpdatesChannel` | missing | P18 |
 | `bashOutputMaxChars`, `taskOutputMaxChars` | missing | the first as `BASH_MAX_OUTPUT_LENGTH`; P18 |
 | `autoMode`, `useAutoModeDuringPlan` | missing | auto mode has fixed rules; card 415 |
-| `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider |
+| `showThinkingSummaries`, `alwaysThinkingEnabled` | missing | reasoning is set by effort and provider; `Alt+T` turns it off for a session |
 | spinner, voice, wheel, time and title settings, `viewMode`, `tui`, `copyOnSelect`, `diffTool`, `autoScrollEnabled`, `syntaxHighlightingDisabled` and other matters of the screen | missing | P16 |
 | `enableWorkflows` and other workflow keys, `worktree`, `teammateMode` | missing | card 416, P21, P22 |
 | account, claude.ai, desktop, Chrome, artifacts, AWS, Google and OpenTelemetry keys | not for OnlyBash | [settings-keys.txt](../research/claude-code-settings/settings-keys.txt) lists the keys |
@@ -400,11 +400,10 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | Key or part | Status | Difference, and proof |
 | --- | --- | --- |
 | `Enter`, `Ctrl+J`, `Esc`, `Ctrl+C`, `Ctrl+D`, `Ctrl+L`, `Ctrl+R`, `Ctrl+G`, `Ctrl+S`, `Ctrl+V`, `Ctrl+B`, `Ctrl+Z`, `Ctrl+X Ctrl+K`, `Ctrl+X Ctrl+S`, `Shift+Tab`, `Tab`, `↑`, `↓`, `?`, `!`, `/`, `@` | same | [Interaction](tui.md#interaction), `internal/tui/app.go` |
-| `Ctrl+O` | partly | the latest subagent, not the transcript; card 407 |
-| `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Esc Esc`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Alt+Y` | missing | card 407 |
+| `Ctrl+O`, `Ctrl+T`, `Alt+P`, `Alt+T`, `Shift+↑` and `Shift+↓`, `Esc Esc`, `Ctrl+X Ctrl+E`, `Ctrl+_`, `Ctrl+Y`, `Alt+Y`, `Alt+D` | same | `internal/tui/prompt_keys_test.go`; `Esc Esc` runs `/rewind`, which is a list here |
 | `Alt+O` | not for OnlyBash | fast mode |
 | `:name:` for emoji | missing | P16 |
-| transcript view with its keys | missing | `Ctrl+F` and `/search` search the conversation; card 407 |
+| transcript view with its keys | same | [Transcript view](tui.md#transcript-view), `internal/tui/prompt_keys_test.go` |
 | vim keys | same | [Vim keys](tui.md#vim-keys) |
 | `keybindings.json` | partly | 14 actions in a form of its own; a file of Claude Code is an error; card 407 |
 | status line: session, folder, model, version, cost, vim mode | partly | `internal/tui/statusline.go`; missing are `session_name`, `transcript_path`, `prompt_id`, `output_style`, `effort`, `agent`, `pr`, `worktree`, `prompt_cache`, `rate_limits`, and most documented names in `context_window` and `cost`; P16 |
@@ -439,7 +438,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
 | 406 | MCP resources, prompts, elicitation, `headersHelper` |
-| 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
+| 407 | Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |
 | 410 | hooks in skills and agent files |

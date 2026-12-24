@@ -33,6 +33,8 @@ type TranscriptEntry struct {
 	// not here (PRD-073).
 	Images    []ImageRef `json:"images,omitempty"`
 	Timestamp time.Time  `json:"timestamp"`
+	// Model wrote an assistant entry. It is not sent to providers.
+	Model string `json:"model,omitempty"`
 	// TaskID ties a prompt to the turn it started, and so to that turn's
 	// file snapshots (PRD-059). It is not sent to providers.
 	TaskID string `json:"task_id,omitempty"`
