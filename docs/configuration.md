@@ -1612,7 +1612,7 @@ the judge, that reads the call before it runs. It works as Claude Code's classif
    starts, and each call of a subagent. The judge lets it run or blocks it.
 
 To keep something from the judge, so that it is always refused, use deny rules: `Bash(curl *)`, `Bash(wget *)`, `Bash(npm install *)`
-for programs, `Edit(//srv/**)` or `Edit(~/**)` for files that a command writes there. No rule says "everything outside the project".
+for programs, `Edit(//srv/**)` or `Edit(~/Documents/**)` for files that a command writes there. No rule says "everything outside the project".
 
 The judge comes last. **It cannot let through what a rule, the sandbox or the fixed rules stop**, whatever `autoMode.allow` says.
 
