@@ -72,5 +72,10 @@ func TestAutoCompactFlag(t *testing.T) {
 		if (err != nil) != (want == 0) || s.AutoCompactTokens != want || want > 0 && !*s.AutoCompact {
 			t.Errorf("%q: %d %v", value, s.AutoCompactTokens, err)
 		}
+		// A run reads it from its task, like --settings.
+		task, err := s.TaskFlag()
+		if back, perr := config.ParseTaskFlag(task, false); want > 0 && (err != nil || perr != nil || back.AutoCompactTokens != want) {
+			t.Errorf("%q in the task: %s %v %v", value, task, err, perr)
+		}
 	}
 }
