@@ -32,8 +32,9 @@ import (
 
 // shellsMsg carries a poll of the session's shells.
 type shellsMsg struct {
-	shells []client.Shell
-	err    error
+	session string
+	shells  []client.Shell
+	err     error
 	// killErr: the command the person stopped is still running.
 	killErr error
 }
@@ -64,7 +65,7 @@ type bgSheet struct {
 const shellPollEvery = time.Second
 
 // backgroundShells is the running background shells of the last poll.
-func (m model) backgroundShells() []client.Shell {
+func (m *model) backgroundShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
 		if s.Background && s.State == "running" {
@@ -75,7 +76,7 @@ func (m model) backgroundShells() []client.Shell {
 }
 
 // earlierShells is the ended background shells.
-func (m model) earlierShells() []client.Shell {
+func (m *model) earlierShells() []client.Shell {
 	var out []client.Shell
 	for _, s := range m.shells {
 		if s.Background && s.State != "running" {
@@ -100,7 +101,7 @@ type serverWakesMsg struct{ on bool }
 
 // checkServerWakes asks once per connection. Until the answer is there the
 // TUI wakes as with an older server, which a newer one folds into its own.
-func (m model) checkServerWakes() tea.Cmd {
+func (m *model) checkServerWakes() tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -122,7 +123,7 @@ func (m model) checkServerWakes() tea.Cmd {
 }
 
 // pollShells fetches the session's shells.
-func (m model) pollShells() tea.Cmd {
+func (m *model) pollShells() tea.Cmd {
 	c, sid := m.opts.Client, m.sessionID
 	if c == nil || sid == "" {
 		return nil
@@ -131,7 +132,7 @@ func (m model) pollShells() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		list, err := c.ListShells(ctx, sid)
-		return shellsMsg{shells: list, err: err}
+		return shellsMsg{session: sid, shells: list, err: err}
 	}
 }
 
@@ -147,6 +148,9 @@ func (m *model) scheduleShellPoll() tea.Cmd {
 // applyShells folds a poll in: announces ended shells, starts the turn
 // that tells the agent, and keeps polling while any run.
 func (m *model) applyShells(msg shellsMsg) tea.Cmd {
+	if msg.session != "" && msg.session != m.sessionID {
+		return nil // /clear or /resume left that conversation
+	}
 	if msg.killErr != nil {
 		m.history = append(m.history, m.errorLine("Could not stop the command. "+m.errText(msg.killErr, "")))
 	}
@@ -253,7 +257,7 @@ func (m *model) openBackground() tea.Cmd {
 // loadShellDetail fetches the open shell page. Once the page holds output
 // read from an offset, later polls ask only for what came after it
 // (PRD-048), instead of the whole log every second.
-func (m model) loadShellDetail(id string) tea.Cmd {
+func (m *model) loadShellDetail(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
@@ -298,11 +302,12 @@ func mergeShellOutput(prev, next *client.Shell) *client.Shell {
 	return &merged
 }
 
-func (m model) killShell(id string) tea.Cmd {
+func (m *model) killShell(id string) tea.Cmd {
 	c := m.opts.Client
 	if c == nil {
 		return nil
 	}
+	session := m.sessionID
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -310,13 +315,13 @@ func (m model) killShell(id string) tea.Cmd {
 		if client.IsNotFound(killErr) || client.IsConflict(killErr) {
 			killErr = nil // it ended by itself
 		}
-		list, err := c.ListShells(ctx, m.sessionID)
+		list, err := c.ListShells(ctx, session)
 		return shellsMsg{shells: list, err: err, killErr: killErr}
 	}
 }
 
 // bgRows is the list's rows: running shells, then the "Earlier" row.
-func (m model) bgRows() []client.Shell { return m.backgroundShells() }
+func (m *model) bgRows() []client.Shell { return m.backgroundShells() }
 
 func (m *model) handleBackgroundKey(msg tea.KeyMsg) tea.Cmd {
 	b := m.bg
@@ -373,7 +378,7 @@ func outsideNote(outside bool, before string) string {
 	return before + "outside sandbox"
 }
 
-func (m model) renderBackgroundSheet(width int) string {
+func (m *model) renderBackgroundSheet(width int) string {
 	b, st := m.bg, m.styles
 	var out strings.Builder
 	out.WriteString(st.dim.Render(strings.Repeat("─", max(1, width))) + "\n")

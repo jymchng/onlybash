@@ -19,6 +19,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -77,6 +78,10 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 		return m.loadSpending(days)
 	}
 	switch msg.String() {
+	case "enter":
+		if s.tabs[s.tab] == "Config" {
+			return m.toggleEditorMode()
+		}
 	case "q":
 		if !s.help {
 			m.info = nil
@@ -106,7 +111,7 @@ func (m *model) handleInfoKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-func (m model) renderInfoSheet(width int) string {
+func (m *model) renderInfoSheet(width int) string {
 	s, st := m.info, m.styles
 	if s.help {
 		return m.renderHelpSheet(width)
@@ -149,6 +154,7 @@ func (m model) renderInfoSheet(width int) string {
 	case "Changelog":
 		lines = m.changelogTab(width)
 	}
+	lines = strings.Split(layoutText(strings.Join(lines, "\n"), max(10, width-4)), "\n")
 	room := max(5, m.height-10)
 	if s.scroll > max(0, len(lines)-room) {
 		s.scroll = max(0, len(lines)-room)
@@ -161,12 +167,15 @@ func (m model) renderInfoSheet(width int) string {
 		lines = lines[s.scroll:]
 	}
 	for _, l := range lines {
-		b.WriteString("  " + truncate(l, max(10, width-4)) + "\n")
+		b.WriteString("  " + l + "\n")
 	}
 	if more > 0 {
 		b.WriteString("  " + st.dim.Render(fmt.Sprintf("↓ %d more", more)) + "\n")
 	}
 	hint := "←/→ to switch · esc to close"
+	if s.tabs[s.tab] == "Config" {
+		hint = "enter to change Editor mode · " + hint
+	}
 	if len(s.tabs) == 1 {
 		hint = "esc to close"
 		if s.tabs[0] == "Goals" && m.flow != nil && m.flow.goals != nil {
@@ -184,7 +193,7 @@ func (m model) renderInfoSheet(width int) string {
 }
 
 // kv renders aligned "Label:  value" rows.
-func (m model) kv(rows [][2]string) []string {
+func (m *model) kv(rows [][2]string) []string {
 	w := 0
 	for _, r := range rows {
 		w = max(w, lipgloss.Width(r[0])+1)
@@ -201,7 +210,39 @@ func (m model) kv(rows [][2]string) []string {
 	return out
 }
 
-func (m model) statusTab() []string {
+// kvRows is kv for the window's width: a long value goes on below its start,
+// or below its label where the window leaves it too little room.
+func (m *model) kvRows(rows [][2]string) []string {
+	width := m.contentWidth() - 4
+	label := 0
+	for _, r := range rows {
+		label = max(label, lipgloss.Width(r[0])+3)
+	}
+	var out []string
+	for i, line := range m.kv(rows) {
+		name, value := rows[i][0], rows[i][1]
+		if width <= 0 || name == "" || lipgloss.Width(line) <= width {
+			out = append(out, line)
+			continue
+		}
+		indent, room := label, width-label
+		if room < 16 {
+			indent, room = 2, max(1, width-2)
+			out = append(out, m.styles.bold.Render(name+":"))
+		} else {
+			line = m.styles.bold.Render(name+":") + strings.Repeat(" ", label-lipgloss.Width(name)-1)
+		}
+		for j, l := range strings.Split(ansi.Wrap(value, room, "/"), "\n") {
+			if j > 0 || indent == 2 {
+				line = strings.Repeat(" ", indent)
+			}
+			out = append(out, line+l)
+		}
+	}
+	return out
+}
+
+func (m *model) statusTab() []string {
 	o := m.opts
 	cwd := projectDir(o)
 	if cwd == "" {
@@ -243,8 +284,10 @@ func (m model) statusTab() []string {
 	// The model the conversation on screen runs on: a viewed session keeps
 	// its own /model choice, which is not the launch default.
 	shownModel := o.Model
+	shownProvider := m.provider
 	if e := m.viewedEntry(); e != nil && e.Model != "" {
 		shownModel = e.Model
+		shownProvider = firstNonEmptyStr(e.Provider, shownProvider)
 	}
 	rows := [][2]string{
 		{"Version", versionLabel(o.Version)},
@@ -255,9 +298,10 @@ func (m model) statusTab() []string {
 		{"Control socket", m.controlSocketLabel(session)},
 		{"Agent", agentID},
 		{"Model", shownModel},
+		{"Effort", m.effortFor(shownProvider, shownModel).String()},
 		{"Mode", mode},
 		{"MCP servers", mcpSummary(m.mcpStatus)},
-		{"Skills", fmt.Sprintf("%d · /skills", len(m.skillList))},
+		{"Skills", fmt.Sprintf("%d · /skills", len(ownSkills(m.skillList)))},
 		{"Setting sources", strings.Join(sources, ", ")},
 	}
 	if g, remote := m.shownGoal(); g != nil {
@@ -265,7 +309,16 @@ func (m model) statusTab() []string {
 	} else if remote != nil {
 		rows = append(rows, [2]string{"Goal", remote.Condition})
 	}
-	return m.kv(rows)
+	return m.kvRows(rows)
+}
+
+// infoError is a tab that could not be read.
+func (m *model) infoError(text string) []string {
+	rows := wrapText(text, max(20, m.contentWidth()-4))
+	for i := range rows {
+		rows[i] = m.styles.red.Render(rows[i])
+	}
+	return rows
 }
 
 func settingsSourceName(p string) string {
@@ -304,10 +357,10 @@ func mcpSummary(st []mcp.Status) string {
 	return strings.Join(parts, ", ") + " · /mcp"
 }
 
-func (m model) configTab() []string {
+func (m *model) configTab() []string {
 	s, err := config.LoadSettings()
 	if err != nil {
-		return []string{m.styles.red.Render("settings: " + err.Error())}
+		return m.infoError(m.errText(err, "/config"))
 	}
 	onOff := func(b *bool, def bool) string {
 		v := def
@@ -337,6 +390,7 @@ func (m model) configTab() []string {
 	}
 	confined, network := sandbox.Describe(s.Executor, s.Sandbox.ModeName(), s.SandboxNetworkOn())
 	rows := [][2]string{
+		{"Editor mode", m.editorMode()},
 		{"Provider", orDefault(s.Provider, "auto")},
 		{"Model", orDefault(s.Model, "provider default")},
 		{"Default permission mode", orDefault(perm, "auto")},
@@ -355,11 +409,11 @@ func (m model) configTab() []string {
 		{"MCP servers (user)", fmt.Sprint(len(s.MCPServers))},
 		{"Skill overrides", fmt.Sprint(len(s.SkillOverrides))},
 	}
-	out := m.kv(rows)
+	out := m.kvRows(rows)
 	return append(out, "", m.styles.dim.Render("Change with: onlybash config set <key> <value>"))
 }
 
-func (m model) usageTab(width int) []string {
+func (m *model) usageTab(width int) []string {
 	st := m.styles
 	barW := min(50, max(10, width-30))
 	fill := m.ctxPercent * barW / 100
@@ -375,7 +429,7 @@ func (m model) usageTab(width int) []string {
 	if !m.launched.IsZero() {
 		wall = time.Since(m.launched).Round(time.Second)
 	}
-	out = append(out, m.kv([][2]string{
+	out = append(out, m.kvRows([][2]string{
 		{"Estimated cost", costText(m.sessCost)},
 		{"Total duration (API)", shortDuration(m.sessAPI.Round(time.Second))},
 		{"Total duration (wall)", shortDuration(wall)},
@@ -389,7 +443,7 @@ func (m model) usageTab(width int) []string {
 	return out
 }
 
-func (m model) statsTab() []string {
+func (m *model) statsTab() []string {
 	if len(m.sessTools) == 0 {
 		return []string{m.styles.dim.Render("No tool calls yet in this session.")}
 	}
@@ -407,7 +461,7 @@ func (m model) statsTab() []string {
 	for _, n := range names {
 		rows = append(rows, [2]string{toolDisplayName(n), fmt.Sprint(m.sessTools[n])})
 	}
-	return m.kv(rows)
+	return m.kvRows(rows)
 }
 
 // costText is a session's spend, or why there is none: prices come from
@@ -423,7 +477,7 @@ func costText(c float64) string {
 type sessionSocketMsg struct{ session, addr string }
 
 // statusSession is the session /status describes: the one on screen.
-func (m model) statusSession() string {
+func (m *model) statusSession() string {
 	if e := m.viewedEntry(); e != nil && e.SessionID != "" {
 		return e.SessionID
 	}
@@ -432,7 +486,7 @@ func (m model) statusSession() string {
 
 // fetchControlSocket asks the daemon for the shown session's control-socket
 // address (GET /v1/sessions/{id} → control_socket).
-func (m model) fetchControlSocket() tea.Cmd {
+func (m *model) fetchControlSocket() tea.Cmd {
 	id, c := m.statusSession(), m.opts.Client
 	if id == "" || c == nil {
 		return nil
@@ -442,7 +496,7 @@ func (m model) fetchControlSocket() tea.Cmd {
 		defer cancel()
 		sess, err := c.GetSession(ctx, id)
 		if err != nil {
-			return sessionSocketMsg{session: id}
+			return sessionSocketMsg{session: id, addr: "not known: the server did not answer"}
 		}
 		if sess.ControlSocket == "" && sess.ControlSocketError != "" {
 			return sessionSocketMsg{session: id, addr: "unavailable: " + sess.ControlSocketError}
@@ -453,7 +507,7 @@ func (m model) fetchControlSocket() tea.Cmd {
 
 // controlSocketLabel is the /status row: the uds: address other agents
 // (onlybash msg, Codex, Claude Code) use to reach this session.
-func (m model) controlSocketLabel(session string) string {
+func (m *model) controlSocketLabel(session string) string {
 	if session == "" || session == "(starts with the first message)" {
 		return "(opens with the session)"
 	}

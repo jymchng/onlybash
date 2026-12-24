@@ -1,6 +1,6 @@
 # PRD-073: Images the model can see
 
-Status: implemented, except section 2 (a path the person named) · Wave: — · Depends on: — · Enables: —
+Status: implemented · Wave: — · Depends on: — · Enables: —
 
 Research: [054, update of 2026-12-23](054-other-harnesses-study.md#update-2026-12-23);
 Claude Code [work with images](https://code.claude.com/docs/en/common-workflows) and
@@ -29,7 +29,8 @@ file on the terminal, which types its path, is then enough to show it.
 
 ## Non-goals
 
-- Pasting an image from the clipboard, images in the API's task input, images
+- Pasting an image from the clipboard (added later by card #235, see the
+  implementation notes), images in the API's task input, images
   returned by MCP servers, PDFs, creating images, or showing them in the TUI.
 - Making images smaller. The error says what to do.
 
@@ -179,12 +180,32 @@ Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
 - **It counts as Claude Code's `Read`.** `Read` and `Read(path)` rules apply to
   it (a bare `Read` in deny takes it away), an agent file or `--tools` that
   lists `Read` gets it, and hooks see it as `Read` with `file_path`.
-- **Left out: section 2 and S73-3.** Whether a person wrote a prompt depends on
-  where the task came from (subagent, spawned session, goal-max, schedule, wake,
-  message to a running turn), and a mistake there opens files. It gets a change
-  of its own, as Rollout allows. Until then a picture outside the project has to
-  be copied in, or its folder added to `permissions.additionalDirectories`; the
-  tool's description says so.
+- **Section 2 followed in card #162.** The mark is positive: the TUI lists the
+  paths the person typed or dropped in the task metadata `named_files`, and no
+  other code sets it, so a new kind of task has no exception until someone gives
+  it one. The daemon also ignores the mark on a task that is a subagent's, a
+  message's, a wake's, a schedule's or a workflow phase's.
+  - The TUI finds the paths, not the runtime: only it knows typed text from
+    pasted text. A path inside a paste that holds anything else does not count,
+    since such text often comes from a page or a log. A paste that is only a path
+    is a dropped file.
+  - Not covered: `-p`, `run`, the prompt on the command line, messages into a
+    running turn, prompts typed for another session or a subagent. A script or
+    a page may have written the first three. Claude Code asks before reading
+    outside the working directory ("File reads: No [approval required], within
+    the working directory and additional directories",
+    [permissions](https://code.claude.com/docs/en/permissions)), and `-p` has
+    nobody to ask.
+  - As in Claude Code, a deny rule is matched against "either the named path or
+    the file it resolves to" (same page, "Attachments through a symlink"), and it
+    covers "an image whose path you paste or drag into the prompt". Stricter
+    than there: a named file that is itself a link is refused, and so is a path
+    on the network (`\\server\…`, `/net/…`), for which Claude Code asks.
+  - Windows and some terminals do not mark a paste: it comes as single keys.
+    Eight or more keys less than 20 ms apart are taken for one. On a very slow
+    connection such a paste can still look like typing.
+  - Limit: a prompt recalled from an earlier run's history counts as typed, with
+    a short paste that was in it.
 - **A limit on bytes as well.** Twenty images of the largest size are 100 MB in
   base64, more than a request may have. The images of one request are held to
   15,000,000 bytes (20 MB in base64) too. When a limit is passed, the oldest go
@@ -203,3 +224,25 @@ Card #142 ships sections 1 and 3 to 6: `internal/runtime/image.go` and
   `images_from` when the transcript is stored, and the server copies the images.
 - Copies are removed with the session, not when compaction or `/rewind` drops
   the entry.
+- **Pasting from the clipboard: card #235** (`internal/tui/clipboard_image.go`,
+  `internal/server/pasted_images.go`). The keys and the token are Claude Code's:
+  "`Ctrl+V` or `Cmd+V` (iTerm2) or `Alt+V` (Windows and WSL)" "inserts an
+  `[Image #N]` chip at the cursor"
+  ([interactive mode](https://code.claude.com/docs/en/interactive-mode)).
+  - The system's own tools read the clipboard; nothing is linked in. Plain text
+    in the clipboard wins over a picture beside it (a spreadsheet offers both).
+  - The TUI keeps the bytes in memory, the last 20 pictures. On Enter it writes
+    those whose tokens are still in the prompt to `~/.onlybash/pasted/` and names
+    them in `pasted_images`: a request to the API may have 4 MiB, less than one
+    picture in base64. The daemon moves them to the session's `images/` and puts
+    the references on the prompt's entry. So it needs the daemon on the same
+    computer. Files nobody took go after a day.
+  - The daemon takes only names of 32 hex digits, no links, and nothing for a
+    task that a person did not write, so the mark opens no other file.
+  - Before sending, the TUI asks `GET /v1/models` (`no_vision`) whether the model
+    is known to take no images: a refusal remembered under section 5, or the
+    provider's list (OpenRouter's `architecture.input_modalities`, Mistral's
+    `capabilities.vision`, Anthropic's `capabilities.image_input`). If nothing is
+    known, the prompt goes out and section 5 applies.
+  - A message to a running turn is text, so a prompt with a picture waits for
+    the turn's end.

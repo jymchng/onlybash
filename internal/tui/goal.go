@@ -72,10 +72,10 @@ func (m *model) goalCommand(args string) tea.Cmd {
 	args = strings.TrimSpace(args)
 	reply := func(text string) string {
 		const indent = "     "
-		wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "")
+		wrapped := ansi.Wrap(text, flowWidth, "")
 		return m.styles.dim.Render("  ⎿  ") + strings.ReplaceAll(wrapped, "\n", "\n"+indent) + "\n\n"
 	}
-	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, m.contentWidth())), "\n")
+	command := strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt("/goal "+args, flowWidth)), "\n")
 	switch {
 	case args == "":
 		// The sheet shows the goal stored on the session too, which
@@ -181,13 +181,13 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 	}
 	g.checking = false
 	if msg.cleared {
-		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, m.contentWidth()))+"\n\n")
+		m.history = append(m.history, m.styles.dim.Render(wrapPrompt("◎ Goal cleared from another terminal: "+g.cond, flowWidth))+"\n\n")
 		m.forgetGoal(false)
 		return nil
 	}
 	if msg.err != nil {
 		g.paused = true
-		m.history = append(m.history, m.errorLine("goal check: "+msg.err.Error()))
+		m.history = append(m.history, m.errorLine("The goal is paused: it could not be checked. "+m.errText(msg.err, "send a message.")))
 		return nil
 	}
 	g.tokens += msg.res.Tokens
@@ -206,7 +206,7 @@ func (m *model) applyGoalCheck(msg goalCheckedMsg) tea.Cmd {
 }
 
 // goalIndicator is "◎ /goal active (5s)", or nil text with no goal.
-func (m model) goalIndicator() string {
+func (m *model) goalIndicator() string {
 	if f := m.flowIndicator(); f != "" {
 		return f
 	}
@@ -236,7 +236,7 @@ func (g goalState) status() string {
 	return "active"
 }
 
-func (m model) goalTab(width int) []string {
+func (m *model) goalTab(width int) []string {
 	st := m.styles
 	g, remote := m.shownGoal()
 	if g == nil && remote != nil {
@@ -303,12 +303,12 @@ func (m *model) pauseGoalAfterFailure(message string) {
 	default:
 		return
 	}
-	m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt(prefix+hint, m.contentWidth()))+"\n\n")
+	m.history = append(m.history, m.styles.dim.Render("∷ "+wrapPrompt(prefix+hint, flowWidth))+"\n\n")
 }
 
 // backgroundAgentsWorking reports whether one of this conversation's
 // background agents is still running.
-func (m model) backgroundAgentsWorking() bool {
+func (m *model) backgroundAgentsWorking() bool {
 	for _, e := range m.subagents {
 		if e.Background && e.TaskID != "" && e.live() {
 			return true

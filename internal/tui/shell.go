@@ -124,7 +124,7 @@ func (m *model) finishShell(msg shellDoneMsg) tea.Cmd {
 	if interrupted {
 		return nil
 	}
-	m.history = append(m.history, RenderShellOutput(m.opts, msg, m.contentWidth()))
+	m.history = append(m.history, RenderShellOutput(m.opts, msg, flowWidth))
 	if m.running || m.opts.Client == nil {
 		return nil
 	}
@@ -187,7 +187,7 @@ func RenderShellOutput(o Options, d shellDoneMsg, width int) string {
 		more = len(lines) - shellBlockLines
 		lines = lines[:shellBlockLines]
 	}
-	room := max(10, width-5)
+	room := max(10, min(width-5, previewCells))
 	var b strings.Builder
 	for i, l := range lines {
 		prefix := "     "
@@ -264,7 +264,7 @@ func (m *model) handleShellKey(key string) (tea.Cmd, bool) {
 // shellLine reports whether an entered line is a shell-mode command and
 // returns the command: the whole line in shell mode, or the rest of a line
 // that begins with "!" (pasted in one piece).
-func (m model) shellLine(text string) (string, bool) {
+func (m *model) shellLine(text string) (string, bool) {
 	if m.shellMode {
 		return strings.TrimSpace(text), true
 	}

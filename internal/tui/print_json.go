@@ -94,7 +94,7 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 	result := func(isError bool, subtype, res string, data map[string]any) error {
 		flush()
 		num := func(k string) float64 { f, _ := data[k].(float64); return f }
-		durationMS := time.Since(start).Milliseconds()
+		durationMS := max(0, time.Since(start).Milliseconds())
 		if ms := num("elapsed_ms"); ms > 0 {
 			durationMS = int64(ms)
 		}
@@ -169,8 +169,12 @@ func printJSONEvents(ctx context.Context, opts Options, taskID string, stream *c
 		case "model.restart":
 			// A broken stream was sent again: its text is streamed afresh.
 			text.Reset()
-		case "budget.unpriced":
+		case "budget.unpriced", "storage.failed":
 			fmt.Fprint(termtext.Terminal(os.Stderr), RenderEvent(opts, ev))
+		case "review.scope":
+			if cut := ReviewCut(ev.Data); cut != "" {
+				fmt.Fprintln(termtext.Terminal(os.Stderr), "⚠ "+cut)
+			}
 		case "tool.start":
 			flush()
 			id, _ := ev.Data["tool_call_id"].(string)

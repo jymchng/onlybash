@@ -163,7 +163,11 @@ func OpenMemoryFileWithSessionLogs(path, sessionsRoot string, deltaBytes int) (*
 		}
 		return m, err
 	}
-	return m, errors.Join(openErr, m.openSpending())
+	err := m.openSpending() // may add up the events of finished runs
+	m.mu.Lock()
+	m.unloadFinishedLocked()
+	m.mu.Unlock()
+	return m, errors.Join(openErr, err)
 }
 
 // hydrateSessionLogs merges the snapshot's events into the per-session logs
@@ -191,6 +195,7 @@ func (m *Memory) hydrateSessionLogs() error {
 		migrate[sid] = append(migrate[sid], e)
 	}
 	if len(migrate) > 0 {
+		m.migrating = true // until Flush has written them all
 		for sid, evs := range migrate {
 			if err := m.logs.AppendAll(sid, evs); err != nil {
 				return err
@@ -355,6 +360,18 @@ func (m *Memory) Save() error {
 	}
 	m.save.Lock()
 	defer m.save.Unlock()
+	var logErr error
+	if m.logs != nil {
+		if logErr = m.logs.Flush(); logErr != nil && m.migrating {
+			return logErr // the state file still has the only copy of the events
+		}
+		m.migrating = false
+	}
+	return errors.Join(m.saveState(), logErr)
+}
+
+// saveState writes the state file if it changed. Hold save.
+func (m *Memory) saveState() error {
 	m.mu.RLock()
 	print := m.fingerprintLocked()
 	if print == m.saved {
@@ -551,26 +568,14 @@ func (m *Memory) Save() error {
 	}
 	m.mu.Lock()
 	m.saved = print
-	if m.logs != nil && len(m.pruned) > 0 {
-		kept := m.events[:0]
-		for _, e := range m.events {
-			if !m.pruned[e.ID] {
-				kept = append(kept, e)
-			}
-		}
-		for i := len(kept); i < len(m.events); i++ {
-			m.events[i] = nil
-		}
-		m.events = kept
-		m.pruned = make(map[string]bool)
-		m.saved = m.fingerprintLocked()
-	}
+	m.unloadFinishedLocked()
 	m.mu.Unlock()
 	return nil
 }
 
 // StartAutosave saves the store every interval while it changes, until ctx
-// ends. Errors go to report (nil ignores them).
+// ends. report, unless nil, hears how each save went: nil when nothing is
+// left to save.
 func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, report func(error)) {
 	if m.path == "" {
 		return
@@ -590,12 +595,12 @@ func (m *Memory) StartAutosave(ctx context.Context, interval time.Duration, repo
 			case <-wake:
 				// A crash must not lose a prompt that was just sent, nor,
 				// a moment later, the task's first changes.
-				if err := m.Save(); err != nil && report != nil {
+				if err := m.Save(); report != nil {
 					report(err)
 				}
 				time.Sleep(200 * time.Millisecond)
 			}
-			if err := m.Save(); err != nil && report != nil {
+			if err := m.Save(); report != nil {
 				report(err)
 			}
 		}

@@ -196,7 +196,8 @@ func TestPermissionsWorkspaceAndBlocked(t *testing.T) {
 	}
 	m = update(t, m, keyMsg("left")) // wraps to Workspace
 	v := stripANSI(m.View())
-	if !strings.Contains(v, "Started in:  "+proj) || !strings.Contains(v, "Add directory…") {
+	// A long folder, as on a Mac, goes on the next line.
+	if !strings.Contains(strings.Join(strings.Fields(v), " "), "Started in: "+proj) || !strings.Contains(v, "Add directory…") {
 		t.Fatalf("workspace:\n%s", v)
 	}
 	m = update(t, m, keyMsg("down"), keyMsg("enter"))

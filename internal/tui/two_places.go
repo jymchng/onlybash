@@ -29,7 +29,7 @@ type notifyRetryMsg struct{}
 
 // shownSession is the conversation on screen: the one opened from the agents
 // hub, or the main one.
-func (m model) shownSession() string {
+func (m *model) shownSession() string {
 	if e := m.viewedEntry(); e != nil && e.HubSession {
 		return e.SessionID
 	}
@@ -83,7 +83,7 @@ func (m *model) applyViewersGone(msg viewersGoneMsg) {
 
 // othersNotice is the line's text, "" when no other terminal has the
 // conversation open.
-func (m model) othersNotice(width int) string {
+func (m *model) othersNotice(width int) string {
 	if m.others == 0 {
 		return ""
 	}

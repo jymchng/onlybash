@@ -26,7 +26,7 @@ func splitLines(s string) []string {
 
 // composedInput returns the full prompt: the completed pasted lines followed by
 // the text currently in the input field.
-func (m model) composedInput() string {
+func (m *model) composedInput() string {
 	var parts []string
 	for _, line := range m.pasteHead {
 		if strings.TrimSpace(line) != "" {
@@ -46,7 +46,7 @@ func (m model) composedInput() string {
 
 // inputLines returns the visible input rows for the frame: the stacked paste
 // lines plus the live input line.
-func (m model) inputLines() []string {
+func (m *model) inputLines() []string {
 	lines := append([]string{}, m.pasteHead...)
 	lines = append(lines, m.input.Value())
 	return append(lines, m.pasteTail...)
@@ -184,20 +184,27 @@ func (m *model) expandPaste(text string) bool {
 }
 
 // hasPasteToken reports whether the prompt holds a paste token.
-func (m model) hasPasteToken() bool {
+func (m *model) hasPasteToken() bool { return len(m.pasteIDs()) > 0 }
+
+// pasteIDs are the pastes whose tokens are in the prompt.
+func (m *model) pasteIDs() map[int]bool {
+	var ids map[int]bool
 	for _, row := range m.inputLines() {
 		for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(row, -1) {
 			if id, _ := strconv.Atoi(row[loc[2]:loc[3]]); m.pastes[id] != "" {
-				return true
+				if ids == nil {
+					ids = map[int]bool{}
+				}
+				ids[id] = true
 			}
 		}
 	}
-	return false
+	return ids
 }
 
 // expandPastes swaps each paste token for its text: what is sent. A token
 // typed by hand, with no paste behind it, stays as typed.
-func (m model) expandPastes(s string) string {
+func (m *model) expandPastes(s string) string {
 	return pasteTokenRE.ReplaceAllStringFunc(s, func(tok string) string {
 		sub := pasteTokenRE.FindStringSubmatch(tok)
 		id, _ := strconv.Atoi(sub[1])
@@ -208,7 +215,7 @@ func (m model) expandPastes(s string) string {
 	})
 }
 
-// pasteTokenKey makes a paste token act as one character, as in Claude
+// pasteTokenKey makes a paste or image token act as one character, as in Claude
 // Code: backspace just after it deletes it whole, and ← / → step over it.
 func (m *model) pasteTokenKey(key string) bool {
 	if key != "backspace" && key != "left" && key != "right" {
@@ -218,9 +225,15 @@ func (m *model) pasteTokenKey(key string) bool {
 	rs := []rune(v)
 	cur := min(m.input.Position(), len(rs))
 	before, after := string(rs[:cur]), string(rs[cur:])
-	for _, loc := range pasteTokenRE.FindAllStringSubmatchIndex(v, -1) {
+	locs := imageTokenRE.FindAllStringSubmatchIndex(v, -1)
+	images := len(locs)
+	for i, loc := range append(locs, pasteTokenRE.FindAllStringSubmatchIndex(v, -1)...) {
 		id, _ := strconv.Atoi(v[loc[2]:loc[3]])
-		if _, ok := m.pastes[id]; !ok {
+		_, ok := m.pastes[id]
+		if i < images {
+			_, ok = m.pictures[id]
+		}
+		if !ok {
 			continue
 		}
 		tok := v[loc[0]:loc[1]]

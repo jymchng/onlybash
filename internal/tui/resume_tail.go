@@ -47,8 +47,7 @@ type earlierState struct {
 	parts []*earlierPart // from the newest to the oldest
 	// results are the drawn tool results by call id.
 	results map[string]map[string]any
-	// width and styles are what the parts were drawn with.
-	width  int
+	// styles are what the parts were drawn with.
 	styles *styles
 	busy   bool
 	// search is set while a ctrl+f search waits for the rest to load.
@@ -84,14 +83,14 @@ func (m *model) startEarlier(entries []map[string]any, earlier int) {
 	}
 	places := earlierPlaces(earlier)
 	m.history = slices.Insert(m.history, at+1, make([]string, places)...)
-	e := &earlierState{left: earlier, row: m.history[at], results: map[string]map[string]any{}, width: m.contentWidth(), styles: m.styles}
+	e := &earlierState{left: earlier, row: m.history[at], results: map[string]map[string]any{}, styles: m.styles}
 	e.parts = []*earlierPart{{transcriptPart{entries: entries}, at + 1 + places}}
 	m.earlier = e
 }
 
 // loadEarlier fetches the window before the drawn entries; all of them
 // when all is set (ctrl+f searches the whole conversation).
-func (m model) loadEarlier(all bool) tea.Cmd {
+func (m *model) loadEarlier(all bool) tea.Cmd {
 	c, id, e := m.opts.Client, m.sessionID, m.earlier
 	if m.earlierAt == 0 || e == nil || e.busy || e.left == 0 || c == nil || id == "" {
 		return nil
@@ -114,12 +113,12 @@ func (m model) loadEarlier(all bool) tea.Cmd {
 }
 
 // nearTop reports a view within a page of the conversation's top.
-func (m model) nearTop() bool {
+func (m *model) nearTop() bool {
 	return m.height > 0 && m.scroll >= m.maxScroll()-m.page()
 }
 
 // maybeLoadEarlier loads the next window when the view nears the top.
-func (m model) maybeLoadEarlier() tea.Cmd {
+func (m *model) maybeLoadEarlier() tea.Cmd {
 	if m.earlier == nil || !m.nearTop() {
 		return nil
 	}
@@ -147,27 +146,27 @@ func (m *model) applyEarlier(msg earlierLoadedMsg) tea.Cmd {
 	}
 	anchor := -1
 	first := e.parts[len(e.parts)-1].at
-	redraw := e.width != m.contentWidth() || e.styles != m.styles
+	redraw := e.styles != m.styles
 	if redraw {
 		anchor = m.anchor(first)
-		e.width, e.styles = m.contentWidth(), m.styles
+		e.styles = m.styles
 	}
 	if msg.full {
 		clear(m.history[at+1 : tail.at])
 		e.left, e.parts, e.results = 0, []*earlierPart{{transcriptPart{entries: msg.entries}, tail.at}}, map[string]map[string]any{}
 		e.parts[0].addResults(e.results)
-		m.history[tail.at] = e.parts[0].render(m.opts, e.results, e.width)
+		m.history[tail.at] = e.parts[0].render(m.opts, e.results, flowWidth)
 	} else {
 		if tail.calls == nil { // drawn by who opened the conversation
 			tail.addResults(e.results)
-			tail.render(m.opts, e.results, e.width)
+			tail.render(m.opts, e.results, flowWidth)
 		}
 		p := &earlierPart{transcriptPart{entries: msg.entries}, at + earlierPlaces(e.left)}
 		p.addResults(e.results)
-		m.history[p.at] = p.render(m.opts, e.results, e.width)
+		m.history[p.at] = p.render(m.opts, e.results, flowWidth)
 		for _, q := range e.parts {
 			if q.follow(p.calls, e.results) || redraw {
-				m.history[q.at] = q.render(m.opts, e.results, e.width)
+				m.history[q.at] = q.render(m.opts, e.results, flowWidth)
 			}
 		}
 		e.parts = append(e.parts, p)

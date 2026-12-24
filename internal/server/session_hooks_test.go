@@ -1,0 +1,310 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/hooks"
+	"github.com/jymchng/onlybash/internal/model"
+)
+
+// turn runs a prompt of a session as a client would; session "" makes one.
+func (h *hookHarness) turn(session, input string, meta map[string]string) *core.Task {
+	h.t.Helper()
+	id := h.submit(session, input, meta)
+	return waitTask(h.t, h.srv, id)
+}
+
+func (h *hookHarness) submit(session, input string, meta map[string]string) string {
+	h.t.Helper()
+	h.n++
+	md := map[string]string{ProjectDirKey: h.project}
+	for k, v := range meta {
+		md[k] = v
+	}
+	task := &core.Task{ID: fmt.Sprintf("tsk_turn%d", h.n), AgentID: "agt_spawner", SessionID: session, State: core.TaskAccepted, Input: input,
+		Execution: core.DefaultExecutionConfig(), Metadata: md, CreatedAt: core.Now(), Version: 1}
+	if err := h.srv.Store.CreateTask(context.Background(), task); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := h.srv.executor.Run(context.Background(), task.ID); err != nil {
+		h.t.Fatal(err)
+	}
+	return task.ID
+}
+
+// post is a client's request about a session; it returns the status and body.
+func (h *hookHarness) post(session, path, body string) (int, string) {
+	h.t.Helper()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/sessions/"+session+"/"+path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	h.srv.Handler().ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
+func (h *hookHarness) end(session, reason string) string {
+	h.t.Helper()
+	code, body := h.post(session, "hooks", `{"event":"SessionEnd","kind":"`+reason+`"}`)
+	if code != http.StatusOK {
+		h.t.Fatalf("SessionEnd: %d %s", code, body)
+	}
+	return body
+}
+
+// between does everything that can run a hook outside a run.
+func (h *hookHarness) between(session string) {
+	h.t.Helper()
+	h.end(session, "other")
+	if code, body := h.post(session, "hooks", `{"event":"Notification","kind":"idle_prompt","message":"m"}`); code != http.StatusOK {
+		h.t.Fatalf("Notification: %d %s", code, body)
+	}
+	h.post(session, "compact", `{}`)
+}
+
+// logging is settings whose hooks for events write "event kind" lines to
+// h.mark and print out.
+func (h *hookHarness) logging(out string, events ...string) {
+	var groups []string
+	for _, ev := range events {
+		cmd, _ := json.Marshal(fmt.Sprintf(`grep -oE '"(source|reason|trigger|notification_type)":"[a-z_]+"' | sed 's/^/%s /' >> %s; %s`, ev, h.mark, out))
+		groups = append(groups, fmt.Sprintf(`"%s":[{"hooks":[{"type":"command","command":%s}]}]`, ev, cmd))
+	}
+	h.write(h.shared(), `{"hooks":{`+strings.Join(groups, ",")+`}}`)
+	h.approve()
+}
+
+func (h *hookHarness) logged() string {
+	data, _ := os.ReadFile(h.mark)
+	return regexp.MustCompile(`"[a-z_]+":"([a-z_]+)"`).ReplaceAllString(strings.TrimSpace(string(data)), "$1")
+}
+
+func texts(n int) (out []model.FakeTurn) {
+	for range n {
+		out = append(out, model.FakeTurn{Text: "ok"})
+	}
+	return out
+}
+
+// lastPrompt is the newest user message of the last request to the model.
+func (h *hookHarness) lastPrompt() string {
+	reqs := h.fake.Requests()
+	msgs := reqs[len(reqs)-1].Messages
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == model.RoleUser {
+			return msgs[i].Content
+		}
+	}
+	return ""
+}
+
+// What SessionStart prints reaches the model with the first prompt, once for
+// each start.
+func TestSessionStartContextReachesTheModel(t *testing.T) {
+	h := newHookHarness(t, texts(6))
+	h.logging("echo on call: Ann", hooks.SessionStart)
+	const ctxText = "Output of a SessionStart hook the user configured:\non call: Ann"
+	first := h.turn("", "one", nil)
+	if p := h.lastPrompt(); !strings.HasPrefix(p, "one") || !strings.Contains(p, ctxText) {
+		t.Fatalf("first prompt %q", p)
+	}
+	for _, c := range []struct {
+		start string
+		again bool
+	}{{"", false}, {"resume", true}, {"clear", true}, {"fork", true}, {"nonsense", false}} {
+		meta := map[string]string{}
+		if c.start != "" {
+			meta[SessionStartKey] = c.start
+		}
+		h.turn(first.SessionID, "two", meta)
+		if got := strings.Contains(h.lastPrompt(), ctxText); got != c.again {
+			t.Errorf("start %q: context %v", c.start, got)
+		}
+	}
+	if got, want := h.logged(), "SessionStart startup\nSessionStart resume\nSessionStart clear\nSessionStart fork"; got != want {
+		t.Errorf("ran\n%s", got)
+	}
+}
+
+func TestSessionStartNamesTheSessionAndFailsOpen(t *testing.T) {
+	h := newHookHarness(t, texts(2))
+	h.write(h.shared(), `{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"sessionTitle\":\"Payments\"}}'"},
+		{"type":"command","command":"echo no vpn >&2; exit 1"},{"type":"command","command":"sleep 20","timeout":0.2}]}]}}`)
+	h.approve()
+	task := h.turn("", "one", nil)
+	if task.State != core.TaskCompleted {
+		t.Fatalf("%s %s", task.State, task.Error)
+	}
+	sess, err := h.srv.Store.GetSession(context.Background(), task.SessionID)
+	if err != nil || sess.Title != "Payments" || len(parentEvents(t, h.srv, task.ID, "session.titled")) != 1 {
+		t.Fatalf("title %q %v", sess.Title, err)
+	}
+	said := ""
+	for _, ev := range parentEvents(t, h.srv, task.ID, "hook.finished") {
+		m, _ := ev.Data["message"].(string)
+		said += m + "\n"
+	}
+	if !strings.Contains(said, "failed (exit code 1): no vpn") || !strings.Contains(said, "its time limit") {
+		t.Errorf("said %q", said)
+	}
+}
+
+// SessionEnd runs once for each time a session is used.
+func TestSessionEndNeverTwice(t *testing.T) {
+	h := newHookHarness(t, texts(3))
+	h.logging("echo cannot save >&2; exit 1", hooks.SessionEnd)
+	id := h.turn("", "one", nil).SessionID
+	if body := h.end(id, "prompt_input_exit"); !strings.Contains(body, "SessionEnd hook: failed (exit code 1): cannot save") {
+		t.Errorf("said %s", body)
+	}
+	h.end(id, "other")
+	h.turn(id, "two", map[string]string{SessionStartKey: "resume"})
+	h.end(id, "clear")
+	if got := h.logged(); got != "SessionEnd prompt_input_exit\nSessionEnd clear" {
+		t.Errorf("ran\n%s", got)
+	}
+	for _, bad := range []string{`{"event":"PreToolUse","kind":"other"}`, `{"event":"SessionEnd","kind":"x"}`, `{"event":"SessionEnd"}`} {
+		if code, _ := h.post(id, "hooks", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, code)
+		}
+	}
+	if code, _ := h.post("ses_none", "hooks", `{"event":"SessionEnd","kind":"other"}`); code != http.StatusNotFound {
+		t.Errorf("no such session: %d", code)
+	}
+}
+
+// A terminal closed while a turn works: the hooks come after the turn.
+func TestSessionEndWaitsForTheTurn(t *testing.T) {
+	files := filepath.Join(t.TempDir(), "files")
+	h := newHookHarness(t, bashTurns("while [ ! -e go ]; do sleep 0.05; done; touch turn-over"))
+	h.logging("ls > "+files, hooks.SessionEnd)
+	now := core.Now()
+	if err := h.srv.Store.CreateSession(context.Background(), &core.Session{ID: "ses_long", AgentID: "agt_spawner",
+		Status: core.SessionRunning, CreatedAt: now, UpdatedAt: now, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	id := h.submit("ses_long", "one", nil)
+	if body := h.end("ses_long", "other"); !strings.Contains(body, `"later":true`) || fileExists(files) {
+		t.Fatalf("said %s", body)
+	}
+	h.write(filepath.Join(h.project, "go"), "")
+	waitTask(t, h.srv, id)
+	var got string
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && got == ""; time.Sleep(20 * time.Millisecond) {
+		data, _ := os.ReadFile(files)
+		got = string(data)
+	}
+	if !strings.Contains(got, "turn-over") {
+		t.Errorf("ran before the turn was over; it saw %q", got)
+	}
+	h.end("ses_long", "other")
+	if got := h.logged(); got != "SessionEnd other" {
+		t.Errorf("ran\n%s", got)
+	}
+}
+
+func TestSessionEndHangIsCut(t *testing.T) {
+	t.Setenv("ONLYBASH_SESSIONEND_HOOKS_TIMEOUT_MS", "200")
+	h := newHookHarness(t, texts(1))
+	h.logging("sleep 20", hooks.SessionEnd)
+	id := h.turn("", "one", nil).SessionID
+	began := time.Now()
+	if body := h.end(id, "other"); !strings.Contains(body, "stopped after 200ms") {
+		t.Errorf("said %s", body)
+	}
+	if d := time.Since(began); d > 10*time.Second {
+		t.Errorf("took %s", d)
+	}
+}
+
+func TestNoPersistenceEndsBeforeItIsForgotten(t *testing.T) {
+	h := newHookHarness(t, texts(1))
+	h.logging("true", hooks.SessionEnd)
+	task := h.turn("", "one", map[string]string{"no_session_persistence": "true"})
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err := h.srv.Store.GetSession(context.Background(), task.SessionID); err != nil {
+			break
+		}
+	}
+	if got := h.logged(); got != "SessionEnd other" {
+		t.Errorf("ran %q", got)
+	}
+}
+
+func TestCompactHooks(t *testing.T) {
+	long := strings.Repeat("do it ", 400)
+	summary := model.FakeTurn{Text: "<summary>so far</summary>"}
+	t.Run("instructions and context", func(t *testing.T) {
+		h := newHookHarness(t, []model.FakeTurn{{Text: "ok"}, summary, {Text: "ok"}})
+		h.logging("echo keep the ids", hooks.PreCompact, hooks.SessionStart)
+		id := h.turn("", long, nil).SessionID
+		if code, body := h.post(id, "compact", `{"instructions":"be brief"}`); code != http.StatusOK {
+			t.Fatalf("%d %s", code, body)
+		}
+		if p := h.lastPrompt(); !strings.Contains(p, "be brief") || !strings.Contains(p, "from a PreCompact hook the user configured:\nkeep the ids") {
+			t.Errorf("summary asked with %q", p[max(0, len(p)-400):])
+		}
+		h.turn(id, "next", nil)
+		reqs := h.fake.Requests()
+		if got := reqs[len(reqs)-1].Messages[0].Content; !strings.Contains(got, "so far") || !strings.Contains(got, "Output of a SessionStart hook") {
+			t.Errorf("after: %q", got)
+		}
+		if got := h.logged(); got != "SessionStart startup\nPreCompact manual\nSessionStart compact" {
+			t.Errorf("ran\n%s", got)
+		}
+	})
+	t.Run("blocked", func(t *testing.T) {
+		h := newHookHarness(t, []model.FakeTurn{{Text: "ok"}, summary})
+		h.logging("echo not in a release >&2; exit 2", hooks.PreCompact)
+		id := h.turn("", long, nil).SessionID
+		calls := h.fake.Calls()
+		code, body := h.post(id, "compact", `{}`)
+		if code != http.StatusConflict || !strings.Contains(body, "a PreCompact hook stopped the compaction: not in a release") || h.fake.Calls() != calls {
+			t.Errorf("%d %s", code, body)
+		}
+	})
+}
+
+func TestNotificationHook(t *testing.T) {
+	h := newHookHarness(t, texts(1))
+	h.logging("exit 2", hooks.Notification)
+	id := h.turn("", "one", nil).SessionID
+	for _, kind := range []string{"permission_prompt", "idle_prompt"} {
+		if code, body := h.post(id, "hooks", `{"event":"Notification","kind":"`+kind+`","message":"m"}`); code != http.StatusOK || strings.TrimSpace(body) != "{}" {
+			t.Fatalf("%d %s", code, body)
+		}
+	}
+	if got := h.logged(); got != "Notification permission_prompt\nNotification idle_prompt" {
+		t.Errorf("ran\n%s", got)
+	}
+}
+
+// The project's folder and what applies there come from the session's own
+// turn: neither --bare nor a changed file is a way around the approval.
+func TestSessionHooksKeepTheRunsRules(t *testing.T) {
+	h := newHookHarness(t, texts(3))
+	h.logging("true", hooks.SessionStart, hooks.SessionEnd, hooks.Notification, hooks.PreCompact)
+	h.between(h.turn("", strings.Repeat("do it ", 400), map[string]string{"bare": "true"}).SessionID)
+	h.between(h.turn("", strings.Repeat("do it ", 400), map[string]string{"setting_sources": config.SourceUser}).SessionID)
+	id := h.turn("", "one", nil).SessionID
+	if got := h.logged(); got != "SessionStart startup" {
+		t.Fatalf("ran\n%s", got)
+	}
+	data, _ := os.ReadFile(h.shared())
+	h.write(h.shared(), strings.Replace(string(data), "true", "true;true", 1))
+	h.between(id)
+	if got := h.logged(); got != "SessionStart startup" {
+		t.Errorf("after an edit nobody approved, ran\n%s", got)
+	}
+}

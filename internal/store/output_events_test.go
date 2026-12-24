@@ -249,3 +249,39 @@ func TestTrimWhileCallRuns(t *testing.T) {
 		t.Fatalf("%d deltas, %s, want %s", deltas, describe(got), want)
 	}
 }
+
+// The events of a finished task are read from its log (card #236): what calls
+// that ran side by side left there of their output does not come back.
+func TestFinishedTasksOutputStaysAway(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := t.TempDir()
+	m := openLogged(t, dir)
+	task := &core.Task{ID: "tsk_1", AgentID: "agt_a", SessionID: "ses_o", State: core.TaskRunning, CreatedAt: core.Now()}
+	if err := m.CreateTask(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+	// The end of b leaves a1 inside the log, where a2 cannot replace it.
+	if err := m.AppendEvents(ctx, []*core.Event{
+		taskEvent("tsk_1", "tool.start", "a"), outputEvent("tsk_1", "a", "a1"), taskEvent("tsk_1", "tool.end", "b"),
+		outputEvent("tsk_1", "a", "a2"), taskEvent("tsk_1", "tool.end", "a"), taskEvent("tsk_1", "task.completed", ""),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	task.State, task.Version = core.TaskCompleted, task.Version+1
+	if err := m.UpdateTask(ctx, task, task.Version-1); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Save(); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []*Memory{m, openLogged(t, dir)} {
+		if _, ok := m.unloaded["tsk_1"]; !ok {
+			t.Fatal("the finished task's events are still in memory")
+		}
+		events, err := m.ListEvents(ctx, "tsk_1", 0, 0)
+		if got, want := describe(events), "1:start:a 3:end:b 5:end:a 6:task.completed"; err != nil || got != want {
+			t.Errorf("%s (%v), want %s", got, err, want)
+		}
+	}
+}

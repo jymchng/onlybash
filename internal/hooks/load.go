@@ -58,8 +58,25 @@ type Source struct {
 
 // Pending reports whether a person still has to decide.
 // A plugin's hooks are decided with the plugin.
-func (s Source) Pending() bool {
-	return s.Scope != ScopePlugin && (s.Status == StatusUnapproved || s.Status == StatusChanged)
+func (s Source) Pending() bool { return s.PendingHooks() > 0 }
+
+// PendingHooks counts the hooks a person still has to decide about.
+func (s Source) PendingHooks() int {
+	switch {
+	case s.Scope == ScopePlugin:
+		return 0
+	case s.Status == StatusUnapproved || s.Status == StatusChanged:
+		return len(s.Handlers)
+	case s.Status != StatusApproved:
+		return 0
+	}
+	n := 0
+	for _, h := range s.Handlers {
+		if h.State == StateUnapproved {
+			n++
+		}
+	}
+	return n
 }
 
 // Label names the source's file for a person.
@@ -83,9 +100,7 @@ type Set struct {
 func (s *Set) PendingCount() int {
 	n := 0
 	for _, src := range s.Sources {
-		if src.Pending() {
-			n += len(src.Handlers)
-		}
+		n += src.PendingHooks()
 	}
 	return n
 }
@@ -208,7 +223,12 @@ func (set *Set) add(src Source, s config.HookSettings, err error, off bool, stor
 
 // judge pins the source's content and compares it with the last decision.
 func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
-	s.Hash, s.Files = contentHash(s.File, canon), map[string]string{}
+	newer := slices.ContainsFunc(s.Handlers, func(h Handler) bool { return sessionEvent(h.Event) })
+	version := 1
+	if newer {
+		version = 2
+	}
+	s.Hash, s.Files = contentHash(version, s.File, canon), map[string]string{}
 	for _, h := range s.Handlers {
 		files, err := h.pin(pl)
 		if err != nil {
@@ -226,6 +246,10 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 	}
 	s.ApprovalHash = approvalHash(s.Hash, s.Files)
 	prev, known := store.find(s.Project, s.File)
+	before := known && newer && prev.Hash == contentHash(1, s.File, canon)
+	if before {
+		prev.Hash = s.Hash // the same text; its session events still wait
+	}
 	changes := prev.changes(*s)
 	switch {
 	case !known:
@@ -234,6 +258,11 @@ func (s *Source) judge(canon []byte, store approvals, pl pin.Places) {
 		s.Status, s.Changes = StatusChanged, changes
 	case prev.Decision == Approved:
 		s.Status = StatusApproved
+		for i := range s.Handlers {
+			if h := &s.Handlers[i]; before && sessionEvent(h.Event) && h.State == "" {
+				h.State, h.Problem = StateUnapproved, "this file was approved before OnlyBash ran "+h.Event+" hooks; approve it again"
+			}
+		}
 	case prev.Decision == Denied:
 		s.Status = StatusDenied
 	default:

@@ -81,7 +81,7 @@ func TestResumePickerSearchesMessages(t *testing.T) {
 		send(core.SearchLine{SessionID: "ses_x", Role: "user", Text: "gateway: never asked for"})
 		send(core.SearchLine{Done: true, Searched: 2})
 	})
-	p := newResumePicker(c, "/work/app", pickerRows(), plainStyles)
+	p := newResumePicker(c, "/work/app", pickerRows(), plainStyles, new(model).errText)
 	wantView(t, pickerView(p, 100), "this project (/work/app)", "Search: ▏", "❯ Release notes · 3 hours ago · ses_a", "Parser", "Colours", "esc cancel")
 	cmd := typeQuery(p, "gateway")
 	wantView(t, pickerView(p, 100), "Search: gateway▏", "❯ Gateway fix", "Release notes", "you: after the gateway fix", "Searching messages… 0 of 2", "esc stop searching")
@@ -106,14 +106,14 @@ func TestResumePickerStates(t *testing.T) {
 		"nothing":    {[]core.SearchLine{{Done: true}}, "No conversation has “zebra” in its title or messages."},
 		"unreadable": {[]core.SearchLine{{SessionID: "ses_a", Problem: core.SearchUnreadable}, {Done: true}}, "1 conversation could not be read."},
 		"missing":    {[]core.SearchLine{{SessionID: "ses_a", Problem: core.SearchMissing}, {SessionID: "ses_b", Problem: core.SearchMissing}, {Done: true}}, "2 conversations have no messages on this server."},
-		"cut off":    {nil, "The search failed: the answer was cut off"},
+		"cut off":    {nil, "The search failed. The OnlyBash daemon stopped in the middle of its answer. Try again: ctrl+r"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newResumePicker(searchServer(t, func(_ []string, send func(core.SearchLine), _ <-chan struct{}) {
 				for _, l := range c.lines {
 					send(l)
 				}
-			}), "/w", pickerRows(), plainStyles)
+			}), "/w", pickerRows(), plainStyles, new(model).errText)
 			settle(p, typeQuery(p, "zebra"))
 			wantView(t, pickerView(p, 100), c.want)
 			if _, action := p.Update(tea.KeyMsg{Type: tea.KeyEnter}); action != ResumeStay {
@@ -126,7 +126,7 @@ func TestResumePickerStates(t *testing.T) {
 	}
 	old := httptest.NewServer(http.NotFoundHandler())
 	defer old.Close()
-	p := newResumePicker(client.New(old.URL), "/w", pickerRows(), plainStyles)
+	p := newResumePicker(client.New(old.URL), "/w", pickerRows(), plainStyles, new(model).errText)
 	settle(p, typeQuery(p, "gateway"))
 	wantView(t, pickerView(p, 100), "Gateway fix", "This server is too old to search messages")
 }
@@ -149,7 +149,7 @@ func TestResumePickerStops(t *testing.T) {
 			t.Fatal("the request goes on")
 		}
 	}
-	p := newResumePicker(c, "/w", pickerRows(), plainStyles)
+	p := newResumePicker(c, "/w", pickerRows(), plainStyles, new(model).errText)
 	begin := func(cmd tea.Cmd) tea.Cmd {
 		cmd, _ = p.Update(cmd()) // the delay is over
 		for p.searched == 0 {
@@ -187,7 +187,7 @@ func TestResumePickerNarrowAndSafe(t *testing.T) {
 		rows = append(rows, resumeRow{id: fmt.Sprint("ses_", i), title: "Plain", prompt: "zebra"})
 	}
 	for _, width := range []int{12, 30, 60, 120} {
-		p := newResumePicker(nil, "/a/very/long/path/"+evil, rows, plainStyles)
+		p := newResumePicker(nil, "/a/very/long/path/"+evil, rows, plainStyles, new(model).errText)
 		for _, query := range []string{"", "zebra", "nothing like this"} {
 			p.SetQuery(query)
 			view := p.View(width, 20)

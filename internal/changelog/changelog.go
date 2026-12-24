@@ -3,7 +3,11 @@
 package changelog
 
 import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
 	"fmt"
+	"io"
 	"strings"
 	"unicode"
 
@@ -12,6 +16,26 @@ import (
 	"github.com/jymchng/onlybash/internal/lazyregexp"
 	"github.com/jymchng/onlybash/internal/update"
 )
+
+// packed is CHANGELOG.md from its first release on, written by
+// scripts/changelog-cut.sh: plain, it takes three times the room and grows with every release.
+//
+//go:embed releases.md.gz
+var packed []byte
+
+// Releases is this build's releases, newest first.
+func Releases() []Release {
+	return Parse(unpack())
+}
+
+func unpack() string {
+	r, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return ""
+	}
+	text, _ := io.ReadAll(r)
+	return string(text)
+}
 
 // Release is one version's section.
 type Release struct {

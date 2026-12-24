@@ -274,10 +274,17 @@ func (m *model) recordInput(text string) {
 		return
 	}
 	m.inputHistory = append(m.inputHistory, text)
-	appendInputHistory(m.opts.HistoryFile, m.historyProject(), text)
+	// The file outlives the pictures: in another session the token would mean
+	// another picture.
+	for _, id := range m.picturesIn(text) {
+		text = strings.ReplaceAll(text, imageToken(id), "")
+	}
+	if strings.TrimSpace(text) != "" {
+		appendInputHistory(m.opts.HistoryFile, m.historyProject(), text)
+	}
 }
 
-func (m model) historyProject() string {
+func (m *model) historyProject() string {
 	if m.opts.Workspace != "" {
 		return m.opts.Workspace
 	}

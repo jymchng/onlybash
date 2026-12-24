@@ -1,0 +1,24 @@
+[38;5;241m/data/workspace/wt/tmp-263/tm/proj[39m
+
+[38;5;241m  4 user hooks need approval · /hooks[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mHooks in ~/.onlybash/settings.json[0m
+
+  /data/workspace/wt/tmp-263/tm/home/.onlybash/settings.json
+  Status: needs approval
+
+  1. Notification
+     runs: "$HOME"/hook.sh Notification
+
+  2. PreCompact
+     runs: "$HOME"/hook.sh PreCompact
+
+  3. SessionEnd
+  [38;5;241mlines 1-10 of 21 · pgup/pgdn[39m
+
+    Approve
+    Deny
+  [38;5;37m❯ Back[39m
+
+  [38;5;241m↑/↓ to navigate · enter to select · esc to go back[39m
+

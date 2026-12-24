@@ -1,0 +1,30 @@
+     [38;5;241m  light             Light mode[39m
+     [38;5;241m  dark-daltonized   Dark mode (colorblind-friendly)[39m
+     [38;5;241m  light-daltonized  Light mode (colorblind-friendly)[39m
+     [38;5;241m  dark-ansi         Dark mode (ANSI colors only)[39m
+     [38;5;241m  light-ansi        Light mode (ANSI colors only)[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mChangelog[0m
+
+  ⌕ [38;5;241mtype to search[39m
+
+  [38;5;205m❯ 0.8.164  [39m [38;5;241m2 fixes, 2 security fixes, 1 other change[39m
+    0.8.163   [38;5;241m11 features, 11 fixes, 3 security fixes, 4 other changes[39m
+    0.8.162   [38;5;241m1 feature, 2 fixes, 1 security fix, 4 other changes[39m
+    0.8.161   [38;5;241m2 features, 2 fixes, 2 security fixes, 4 other changes[39m
+    0.8.160   [38;5;241m1 fix[39m
+    0.8.159   [38;5;241m1 fix[39m
+    0.8.158   [38;5;241m1 feature, 1 fix[39m
+    0.8.157   [38;5;241m1 fix[39m
+    0.8.156   [38;5;241m1 fix[39m
+    0.8.155   [38;5;241m1 security fix[39m
+    0.8.154   [38;5;241m1 security fix[39m
+    0.8.153   [38;5;241m5 fixes[39m
+    0.8.152   [38;5;241m1 fix[39m
+    0.8.151   [38;5;241m1 security fix[39m
+    0.8.150   [38;5;241m1 feature[39m
+    0.8.149   [38;5;241m1 feature[39m
+  [38;5;241m  ↓ 109 more[39m
+
+  [38;5;241m↑/↓ to select · enter to read · esc to close[39m
+

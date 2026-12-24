@@ -192,7 +192,7 @@ func (e *EngineImpl) permitUnsandboxed(ctx context.Context, cfg *Config, command
 // says that the command must run in a read-only sandbox without network,
 // which is what makes any command fit for plan mode.
 func (e *EngineImpl) permitCommand(ctx context.Context, cfg *Config, command string, network bool, ws *Workspace) (readOnly bool, refused *toolResult) {
-	sensitive := commandSensitive(command, network, ws.Workspace)
+	sensitive := commandSensitive(cfg, command, network, ws.Workspace)
 	if cfg.Sandbox != nil && cfg.Sandbox.AutoAllow && criticalRemoval(cfg, command) == "" {
 		mode := effectiveMode(cfg)
 		readOnly = mode == core.PermPlan

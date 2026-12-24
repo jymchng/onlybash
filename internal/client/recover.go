@@ -19,6 +19,14 @@ func WithRecover(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *Client) { c.recover = fn }
 }
 
+type noRecovery struct{}
+
+// WithoutRecovery is ctx for a request that must not start a server that is
+// gone: the client itself is being ended, perhaps together with the daemon.
+func WithoutRecovery(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRecovery{}, true)
+}
+
 // GoneError says, for the person, why the server is gone.
 type GoneError struct{ Err error }
 
@@ -26,6 +34,8 @@ func (e *GoneError) Error() string { return e.Err.Error() }
 func (e *GoneError) Unwrap() error { return e.Err }
 
 var errCutOff = errors.New("the OnlyBash daemon ended before it answered. What you sent may have arrived: look at the conversation before you send it again")
+
+var errStopped = errors.New("the OnlyBash daemon is not running")
 
 var errLost = errors.New("the OnlyBash daemon does not know this turn: it ended before it could save it, or the conversation was deleted. Send it again; `onlybash doctor` names the log of a crash")
 
@@ -63,6 +73,9 @@ func (t *recovering) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	if !dialled(err) {
 		return nil, err
+	}
+	if req.Context().Value(noRecovery{}) != nil {
+		return nil, &GoneError{errStopped}
 	}
 	u, rerr := t.find(req.Context(), req.URL.Scheme+"://"+req.URL.Host)
 	if rerr != nil {

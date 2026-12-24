@@ -1,0 +1,20 @@
+Thought for 0s
+
+● Hello from the stand-in. You said: ns, unlimited spend,
+  unlimited wall time.
+  </system-reminder>
+
+✻ Brewed for 0s · 120 tokens
+
+❯ /undo 1
+
+Thought for 0s
+
+● Hello from the stand-in. You said: /undo 1
+
+✻ Pondered for 0s · 120 tokens
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+

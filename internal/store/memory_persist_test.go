@@ -202,11 +202,16 @@ func TestMemoryFileKeepsEventsItCannotMove(t *testing.T) {
  "events":[{"event_id":"evt_1","task_id":"tsk_a","seq":1,"type":"task.completed"}],"event_seq":{"tsk_a":1}}`), 0o600))
 	must(t, os.WriteFile(sessions, nil, 0o600)) // no folder can be made here
 	m, err := OpenMemoryFileWithSessionLogs(path, sessions, 0)
-	if err == nil {
+	// Windows takes the file for a folder that is not there yet. Then the
+	// events wait in memory, and closing says that they could not be moved.
+	waits := err == nil && runtime.GOOS == "windows"
+	if err == nil && !waits {
 		t.Fatal("no error")
 	}
 	must(t, m.CreateAgent(ctx, testAgent("agt_b"))) // something to save
-	must(t, m.Close())
+	if err := m.Close(); (err != nil) != waits {
+		t.Fatalf("close: %v", err)
+	}
 	must(t, os.Remove(sessions))
 	if m, err = OpenMemoryFileWithSessionLogs(path, sessions, 0); err != nil {
 		t.Fatal(err)

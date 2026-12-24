@@ -62,7 +62,7 @@ func (m *model) openMCPSheet() tea.Cmd {
 }
 
 // mcpRows is the servers in display order.
-func (m model) mcpRows() []mcp.Status {
+func (m *model) mcpRows() []mcp.Status {
 	var out []mcp.Status
 	for _, g := range mcpGroups {
 		for _, s := range m.mcpStatus {
@@ -83,7 +83,7 @@ func (m model) mcpRows() []mcp.Status {
 	return out
 }
 
-func (m model) mcpPageServer() (mcp.Status, bool) {
+func (m *model) mcpPageServer() (mcp.Status, bool) {
 	for _, s := range m.mcpStatus {
 		if s.Name == m.mcpPanel.page {
 			return s, true
@@ -167,7 +167,7 @@ func (m *model) handleMCPKey(msg tea.KeyMsg) tea.Cmd {
 					return nil
 				}
 				if err := config.ApproveProjectMCP(dir, s.Name, approve, s.ApprovalHash); err != nil {
-					p.err = err.Error()
+					p.err = "Not saved. " + m.errText(err, "")
 					return nil
 				}
 				p.loading, p.action = true, 0
@@ -218,7 +218,7 @@ func mcpStateCell(st *styles, s mcp.Status) (glyph, text string) {
 	return st.red.Render("✘"), "failed"
 }
 
-func (m model) renderMCPSheet(width int) string {
+func (m *model) renderMCPSheet(width int) string {
 	p, st := m.mcpPanel, m.styles
 	var b strings.Builder
 	b.WriteString(st.dim.Render(strings.Repeat("▔", max(1, width))) + "\n")
@@ -230,7 +230,7 @@ func (m model) renderMCPSheet(width int) string {
 	}
 	b.WriteString("  " + st.bold.Render("MCP servers") + "\n")
 	switch {
-	case p.loading && len(m.mcpStatus) == 0:
+	case p.loading:
 		b.WriteString("  " + st.dim.Render("Checking servers…") + "\n")
 	case p.err != "":
 		b.WriteString(errorRows(st, p.err, width))
@@ -272,11 +272,15 @@ func (m model) renderMCPSheet(width int) string {
 		b.WriteString(prefix + glyph + " " + name + "   " + st.dim.Render(text) + "\n")
 	}
 	b.WriteString("\n  " + st.dim.Render("Learn more: docs/skills-and-mcp.md") + "\n")
-	b.WriteString("\n  " + st.dim.Render("↑/↓ to navigate · enter to view · esc to close") + "\n")
+	hint := "↑/↓ to navigate · enter to view · esc to close"
+	if p.err != "" {
+		hint = retryHint
+	}
+	b.WriteString("\n  " + st.dim.Render(hint) + "\n")
 	return b.String()
 }
 
-func (m model) renderMCPPage(s mcp.Status, width int) string {
+func (m *model) renderMCPPage(s mcp.Status, width int) string {
 	p, st := m.mcpPanel, m.styles
 	var b strings.Builder
 	b.WriteString("  " + st.bold.Render(s.Name) + "\n")

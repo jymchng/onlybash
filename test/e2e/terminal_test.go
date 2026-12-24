@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -74,6 +77,7 @@ func TestTerminalResize(t *testing.T) {
 	p.waitGone("██╔═══██╗") // the wide header: the new size is drawn
 	p.wholeWords()
 	p.resize(100, prose, ready)
+	p.wait("██╔═══██╗") // the wide header again: the narrow screen had all the texts too
 	if after := p.settled(); after != before {
 		p.fail("after 100, 60 and 100 columns the screen is not what it was:\n"+before, after)
 	}
@@ -87,7 +91,6 @@ func TestTerminalResize(t *testing.T) {
 
 // What is on the screen already wraps again in a narrower window.
 func TestTerminalRewrap(t *testing.T) {
-	t.Skip("lines drawn at 100 columns are cut at 60: card #252 mends that and takes this line out")
 	p := newWalk(t).open(100)
 	p.learn(prose)
 	p.wait(ready)
@@ -114,7 +117,7 @@ func TestTerminalCommandQuestion(t *testing.T) {
 	const second = "2. Yes, and don't ask again for `touch` commands this session" // longer than 60 columns
 	p.learn(second)
 	for _, width := range []int{100, 60, 100} {
-		p.resize(width, second, "3. No, and tell OnlyBash what to do differently (esc)")
+		p.resize(width, second, "4. No, and tell OnlyBash what to do differently (esc)")
 		p.wholeWords()
 	}
 	time.Sleep(time.Second) // a new question takes no key but esc for 0.7 s (card #276)
@@ -206,6 +209,38 @@ func TestBrokenWords(t *testing.T) {
 	} {
 		if got := strings.Join(brokenWords(screen, words), " "); got != want {
 			t.Errorf("%q: got %q, want %q", screen, got, want)
+		}
+	}
+}
+
+// A closed terminal (SIGHUP) and a SIGTERM right with it, as at a logout, end
+// the program at once, and it does not start the daemon again (card #263).
+func TestTerminalEnds(t *testing.T) {
+	t.Parallel()
+	for range 6 {
+		w := newWalk(t)
+		p := w.open(100)
+		p.wait(ready)
+		p.say("tell a story")
+		p.wait(prose, ready)
+		for _, line := range w.processes() {
+			pid, name, _ := strings.Cut(line, " ")
+			if n, err := strconv.Atoi(pid); err == nil && strings.HasPrefix(name, w.exe) {
+				_ = syscall.Kill(n, syscall.SIGTERM)
+				if !strings.Contains(name, " server ") {
+					_ = syscall.Kill(n, syscall.SIGHUP)
+				}
+			}
+		}
+		p.wait("[exit ")
+		for end := time.Now().Add(5 * time.Second); ; time.Sleep(pollEvery) {
+			left := slices.DeleteFunc(w.processes(), func(s string) bool { return !strings.Contains(s, " "+w.exe+" ") || strings.Contains(s, "sh -c") })
+			if len(left) == 0 {
+				break
+			}
+			if time.Now().After(end) {
+				t.Fatalf("still running: %q", left)
+			}
 		}
 	}
 }

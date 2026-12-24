@@ -20,13 +20,13 @@ type statusLineMsg struct{ text string }
 // refreshStatusLine runs the statusLine command, as Claude Code does: the
 // session as JSON on stdin, the first line of stdout (colours kept) shown
 // under the footer. It is given two seconds.
-func (m model) refreshStatusLine() tea.Cmd {
+func (m *model) refreshStatusLine() tea.Cmd {
 	command := m.opts.StatusLineCommand
 	if command == "" {
 		return nil
 	}
 	cwd, _ := os.Getwd()
-	input, _ := json.Marshal(map[string]any{
+	session := map[string]any{
 		"session_id": m.sessionID,
 		"cwd":        cwd,
 		"model":      map[string]any{"id": m.opts.Model, "display_name": m.opts.Model},
@@ -37,7 +37,11 @@ func (m model) refreshStatusLine() tea.Cmd {
 			"used_tokens": m.ctxUsed, "autocompact_tokens": m.ctxLimit, "used_percentage": m.ctxPercent,
 		},
 		"permission_mode": string(m.opts.Permission),
-	})
+	}
+	if m.vim != nil {
+		session["vim"] = map[string]any{"mode": m.vim.mode.String()}
+	}
+	input, _ := json.Marshal(session)
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
@@ -68,7 +72,7 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 	case "off", "none", "remove":
 		m.opts.StatusLineCommand, m.statusText = "", ""
 		if err := saveStatusLine(""); err != nil {
-			m.sessionReply(command, "Status line off, but not saved: "+err.Error(), true)
+			m.sessionReply(command, "Status line off for now, but not saved. "+m.errText(err, command), true)
 		} else {
 			m.sessionReply(command, "Status line removed.", false)
 		}
@@ -77,7 +81,7 @@ func (m *model) statusLineCommand(args string) tea.Cmd {
 	m.opts.StatusLineCommand = arg
 	text := "Status line set. It runs after each turn."
 	if err := saveStatusLine(arg); err != nil {
-		text += " Not saved: " + err.Error()
+		text += " Not saved. " + m.errText(err, "/statusline …")
 	}
 	m.sessionReply(command, text, false)
 	return m.refreshStatusLine()
@@ -88,7 +92,11 @@ var saveStatusLine = func(command string) error {
 	if command == "" {
 		return config.SetSetting("statusLine", "")
 	}
-	b, _ := json.Marshal(config.StatusLine{Type: "command", Command: command})
+	line := config.StatusLine{Type: "command", Command: command}
+	if st, err := config.LoadSettings(); err == nil && st.StatusLine != nil {
+		line.HideVimModeIndicator = st.StatusLine.HideVimModeIndicator
+	}
+	b, _ := json.Marshal(line)
 	return config.SetSetting("statusLine", string(b))
 }
 

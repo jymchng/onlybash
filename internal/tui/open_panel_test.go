@@ -53,6 +53,9 @@ func TestQuestionWaitsForWhateverTakesKeys(t *testing.T) {
 	taking := map[string]bool{}
 	for i, typ := 0, reflect.TypeOf(model{}); i < typ.NumField(); i++ {
 		name := typ.Field(i).Name
+		if name == "vim" {
+			continue // its keys go to the prompt line, whose text is a draft
+		}
 		took := false
 		for _, k := range []struct {
 			key  tea.KeyMsg

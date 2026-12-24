@@ -44,7 +44,9 @@ Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. See "File snapshots" in
+undo` brings back what the last restore replaced. When a restore stops half way
+(a full disk), the answer names the files that are back and those that are not;
+the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
 `/resume` opens a picker of the project's other conversations; `/resume <n>`
 (1 is the newest), an ID or an exact title switches at once, and other text
@@ -73,7 +75,11 @@ saves a rule to the project's `settings.local.json` (`--user` for user
 settings) and `remove` deletes one.
 `/context` draws the context in use against the autocompact threshold, by
 category (estimated from sizes, scaled to the provider's total).
-`/effort [level]` sets the reasoning effort of the next turns (`--effort`),
+`/effort LEVEL` sets the reasoning effort of the next turns and saves it for the
+model in use, so new sessions start with it. `/effort LEVEL --session` and
+`/effort max` are for this session only, `/effort auto` removes the saved level,
+and `/effort` says the level and where it comes from
+([the order](configuration.md#reasoning-effort)).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
 clipboard tool and OSC 52.
@@ -227,15 +233,36 @@ them in a panel:
 | Failure | Text |
 | --- | --- |
 | no connection | `The OnlyBash daemon is not answering (connection refused). /restart-daemon starts it again.` In the hub: `In a shell, onlybash restart starts it again.` With `--server`: `The OnlyBash server at <url> …. Check that it runs.` |
-| no answer in time | `… took too long to answer. Try again: /hooks` |
-| server error | `… failed: <its message>. Try again: /hooks` |
+| no answer in time | `… took too long to answer. Try again: /resume` |
+| an answer that breaks off | `… stopped in the middle of its answer. Try again: /resume` |
+| server error | `… failed: <its message>. Try again: /resume` |
 | refused request | the server's own message |
 | unknown route | `… is too old for this. …` |
+| a settings file that is not valid | `The file <path> cannot be read: <why>. Correct it. onlybash config check shows where.` |
+| a file it may not use | `Could not use <path> (permission denied). Check who may read and write it.` |
+
+What did not happen comes first where it is not plain (`Your message was not
+sent.`, `Not saved.`). The request, the status and the raw error are in the
+debug log: `onlybash --debug`.
+
+**Trying again and leaving.** A panel that could not be read ends in `ctrl+r to
+try again · esc to close`: `ctrl+r` reads it again in place, and an answer that
+comes after `esc` does not open it again. A command whose answer comes under it
+(`/resume`, `/rewind`, `/schedule`, `/reload-skills`, `/restart-daemon`) says
+above the prompt what it waits for once that takes 0.4 s, such as `Reading the
+conversations… esc to cancel`. `/branch`, `/background`, `/goal-max` and
+`/rewind undo` change something, so they say what they do but cannot be left
+halfway.
 
 | Panel | Empty | Loading | Failed |
 | --- | --- | --- | --- |
 | Hub | the three sections explained | `Loading sessions…` | the error, without the empty sections |
 | Background | `Nothing is running. ctrl+b moves a running command here.`; a page: `No output yet`, `No output` once it ended | `Loading…` | the error on the list or page; polling goes on, and a stop that failed is an error row |
+| `/model` | `No provider or model matches` | `Loading models from every provider…` | the error; a switch that failed keeps the list, so `enter` tries again |
+| `/skills` | `No skills. Add .claude/commands/<name>.md …` | `Loading…` | the error |
+| `/memory` | the two ONLYBASH.md files that can be made | read at once | the file or setting that cannot be read, with what could be; a missing editor is named |
+| `/resume` | `No other conversations in this project.` | `Reading the conversations…`, also for the one chosen; in the picker `Searching messages… n of N` | the error under the command; in the picker `The search failed. …`, `ctrl+r` searches again |
+| Agent view | the origin line alone | `Loading transcript…` | `Could not read this conversation. …`; it is read again by itself, `esc` leaves. A message or stop that failed is said in the view, and in the hub at its top |
 | `/mcp` | `No MCP servers. Add one: …` | `Checking servers…`, `Connecting again…`, `Waiting for you to sign in in the browser…` | the error; a server's row reads `✘ name   failed · enter shows why`, its page the whole reason and the next step. A failed sign-in stays on the page |
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
@@ -355,7 +382,8 @@ and spend. Keep it quiet: one line, low contrast.
 upper rule separates history from input; the lower rule separates input from the
 status footer. A prompt wider than the window wraps onto as many rows as it
 needs (word-wrapped, continuation rows indented under the text) with the cursor
-on the row and column it occupies.
+on the row and column it occupies; so does every line of a prompt of several
+lines. A prompt taller than the window shows the part around the cursor.
 
 **Footer.** Dim, one line:
 `⏵⏵ auto mode on (shift+tab to cycle)` plus live facts — context usage, spend,
@@ -377,7 +405,10 @@ it, and a change made in another terminal shows here too.
 ``2. Yes, and don't ask again for `touch` commands this session``,
 `3. No, and tell OnlyBash what to do differently (esc)`. Esc is "No": the
 call's row reads `⎿ Interrupted · What should OnlyBash do instead?` and the
-turn ends. A [dangerous removal](configuration.md#dangerous-removals) has the title
+turn ends. Where a rule can be saved ([when](configuration.md#permissions)),
+`Yes, and don't ask again in this project` comes before "No", with the rule and its
+file on the next line; afterwards the transcript says that it was saved, or why
+not. A [dangerous removal](configuration.md#dangerous-removals) has the title
 `Dangerous removal`, says why it is asked and offers only `Yes, this once` and
 `No`. Plan approval (`exit_plan_mode`) uses the same box, titled
 `Plan`, and switches the footer to accept edits or manual. The first ctrl+c on an idle prompt replaces it with
@@ -432,10 +463,12 @@ fallback, no box drawing).
 | `Enter` | Submit input. On the slash menu Enter never runs the command: it fills `/<command> ` (with a space, and the argument hint) and a second Enter runs it, e.g. `/expo` Enter → `/export `. |
 | `Shift+Tab` | Cycle autonomy mode guided → adaptive → autonomous. |
 | `Ctrl+C` | Interrupt the running turn (a draft in the prompt is kept); on an idle prompt, clear the text (`↑` restores it); press again to exit. |
-| Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
+| Paste | As in Claude Code 2.1.353, a paste stays in the prompt and nothing is sent until Enter. Short text (up to 2 line breaks and 800 characters) goes in at the cursor as typed, with `❯` on the first row and later rows indented. Longer text becomes one `[Pasted text #N +K lines]` token (`[Pasted text #N]` for a single long line; `N` counts up for the session, `K` counts line breaks), and the footer says `paste again to expand`. Pasting the same text again swaps the token for the text. The token acts as one character: Backspace just after it deletes it, and `←`/`→` step over it. Enter sends the pasted text in the token's place. A dropped file is a paste of its path: a picture then opens from anywhere; a path inside other pasted text does not have that effect. `↑` history recalls the prompt with the token. A newline inside an unbracketed burst of keys is still taken as Enter. |
+| `Ctrl+V` | Paste a picture from the clipboard, as in Claude Code (on Windows and WSL also `Alt+V`, for terminals that keep `Ctrl+V`). It shows as `[Image #N]` at the cursor, acts as one character, and is sent with the prompt if the token is still there on Enter. A clipboard that has plain text pastes the text, as before. Needs `wl-clipboard` (Wayland) or `xclip` (X11) on Linux and nothing on macOS (`pngpaste` is used when installed), Windows and WSL; a missing tool is named with the command that installs it. Over SSH the clipboard is on the other computer: copy the file over and paste its path. Not with a server on another computer, in shell mode or in a subagent's view; while a turn runs, the prompt waits for its end. [Limits](guides/questions-answered.md#how-do-i-show-the-agent-a-picture). |
+| Invisible characters | As in Claude Code, Enter removes characters that a terminal draws as nothing (tag characters, bidirectional controls, zero-width spaces, control characters) from the prompt and from the pastes in it, so what you send is what you saw. It says `Removed 3 invisible characters from your prompt`, and history keeps the cleaned text. A command or `!` line is not run at once: it goes back into the prompt with `Removed 3 invisible characters · review · enter to send`, and a second Enter runs it. The joiners of Persian and Indic scripts, emoji sequences and the variants of Chinese characters stay. The same holds for the agents hub's task and reply lines and for `onlybash "prompt"`. `-p`, `--bg` and a piped prompt are sent as given: a script says exactly what it means. |
 | Prompt of several lines | Edited as in Claude Code 2.1.353. `Ctrl+J` breaks the line at the cursor. Backspace at the start of a line joins it to the line above, and Delete at its end joins the line below. `←` at a line's start goes to the end of the line above, and `→` at its end goes to the start of the next. `↑`/`↓` move between lines and keep the column; `↑` on the first line recalls history, and `↓` comes back to the whole draft. Home/End go to the start or end of the current line. Enter sends every line. |
 | `Ctrl+D` | Exit when input is empty. |
-| `Ctrl+L` | Clear the visible transcript (keeps server history). |
+| `Ctrl+L` | Draw the screen again, when something garbled it; the conversation and your input stay. |
 | `Esc` | Close the slash menu or help; interrupt the running turn (the task is cancelled on the daemon too, so every terminal sees it stopped); while viewing a live agent, stop it (otherwise return to main). |
 | `↑` / `↓` | Input history, as Claude Code's: `↑` shows what you typed before in this project (prompts, slash commands, `!` lines; this and earlier sessions, newest first, from `~/.onlybash/history.jsonl`), `↓` steps forward and back to your draft. With queued input and an empty prompt, `↑` edits the last queued item first. Navigate the slash menu while it is open. With no history, `↑` scrolls; the wheel and PgUp/PgDn always do. |
 | Mouse wheel, `PgUp` / `PgDn` | Scroll the conversation (3 lines a notch, a screen less two lines a page). The TUI owns the screen, so the terminal's own scrollback does not move it. Scrolling stops at the first line and at the bottom; while scrolled up, output arriving below does not move the lines on screen. |
@@ -445,7 +478,7 @@ fallback, no box drawing).
 | `Ctrl+O` | View the most recently spawned subagent. |
 | `Ctrl+X Ctrl+K` | Stop all live agents. |
 | `Tab` | Complete the highlighted slash command or accept the highlighted `@` mention (inserting `@token `). |
-| `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. |
+| `/` | Open the slash-command menu (filters as you type). A `/` that opens a word anywhere in the prompt completes a command under the caret, as Claude Code: `/goal /st` picks `/status`, `hi /st` picks `/status` and keeps `hi `; a slash inside a path or URL never opens it. Accepting replaces only the `/token` (`Tab` or `Enter`); Enter fills `/<command> ` and never runs it. When nothing in the menu matches, Enter submits: a name nobody knows answers `Unknown command: /name`, with the closest one, and starts no turn. |
 | `@` | Open the mention picker: agents (by name/id), git repositories (the workspace's repository, repositories nested in the workspace, and each `--add-dir` working directory's repository, matched by name), MCP servers from `/v1/mcp` (connected/failed/needs approval, by name, with tool count), and workspace files and folders by path (every file `git ls-files -co --exclude-standard` lists in a git work tree, else a walk that honours `.gitignore`; up to `ONLYBASH_MENTION_MAX_FILES`, default 100,000), matched fuzzily so `@app.go` finds `internal/tui/app.go` (base-name matches, word starts and runs rank first; at most 50 file rows). Works after a command too — `/goal @repo`, `/compact @main.go` — and inside a sentence; nothing opens inside an email (`a@b`). Type to filter, `↑`/`↓` select, `Enter` or `Tab` inserts `@token ` with a trailing space. Repositories with the same name are shown disambiguated (`@one/same`, `@two/same`). |
 | `Ctrl+B` | While a foreground Bash call runs: move it to the background (`ctrl+b twice` inside tmux, whose prefix it is). |
 | `↓` (empty prompt, shells running) | Focus the footer's `N shells` count; Enter opens the Background dialog. |
@@ -453,11 +486,61 @@ fallback, no box drawing).
 | `/<skill> [$ARGUMENTS]` | Run a skill; every user-invocable skill is in the `/` menu (`(project)` / `(user)` after its description). A space after the name closes the menu, so Enter submits. Once a command name or skill is complete and a space is typed, its argument hint shows dim after the prompt — a skill's `argument-hint` frontmatter (`/deploy  [env]`) or a builtin's syntax (`/goal  [<condition> | clear]`, `/effort  [low|medium|high|xhigh|max|auto]`) — and disappears as soon as an argument is typed. |
 | `?` | Toggle the shortcut guide below the composer. Typing closes it and keeps the text as your draft. |
 
+## Notifications
+
+When you are in another window, your terminal tells you once that OnlyBash
+finished, stopped with an error, or needs an answer (a permission prompt, a
+question or a plan). The text names the project folder and nothing of the
+conversation. A goal or goal-max counts as finished when all of it is done or
+paused, not after each turn.
+
+`preferredNotifChannel` in `settings.json` says how:
+
+| Value | What happens |
+| --- | --- |
+| `auto` (default) | a desktop notification in iTerm2, Ghostty and Kitty, nothing in other terminals |
+| `terminal_bell` | the terminal's bell, anywhere |
+| `iterm2`, `iterm2_with_bell`, `ghostty`, `kitty` | that terminal's notification, even if it was not recognised |
+| `notifications_disabled` | nothing |
+
+The terminal reports whether its window has the focus. One that does not (tmux
+needs `set -g focus-events on`) counts as left after 30 seconds without a key.
+
+**tmux** drops desktop notifications unless `set -g allow-passthrough on` is
+set. `terminal_bell` needs no setting there: tmux marks the window. GNU screen
+only knows the bell.
+
+A setting changed while the client runs counts from its next start.
+
+## Vim keys
+
+`/config`, then Enter, switches **Editor mode** between `normal` and `vim` (setting `editorMode`, `normal` by default),
+as in Claude Code. Your draft stays. The prompt starts in INSERT mode, shown as `-- INSERT --` in the footer, and
+works as always; `Esc` goes to NORMAL mode, and `Esc` there interrupts a running turn. Enter sends in every mode.
+
+| NORMAL mode | Keys |
+| --- | --- |
+| Insert | `i` `I` `a` `A` `o` `O` |
+| Move | `h` `j` `k` `l` `Space` `w` `W` `e` `E` `b` `B` `0` `^` `$` `gg` `G` `f` `F` `t` `T` `;` `,` `%`, the arrow keys |
+| Change | `x` `r` `~` `s` `S` `D` `C` `J` `>>` `<<`; `d`, `c` or `y` with a motion, a text object or doubled; `Y` `p` `P` |
+| Text objects | `i` or `a` with `w` `W` `"` `'` `(` `[` `{` |
+| Again, back | `.` repeats the last change, `u` undoes; a number before a command repeats it |
+| Select | `v` characters, `V` lines; then motions, text objects, `o`, and `d` `x` `y` `c` `s` `p` `P` `r` `~` `u` `U` `>` `<` `J` |
+
+At the first or last line `k` and `j` go through your earlier prompts. `/` searches them, as `ctrl+r` does; to open the
+command menu press `Esc`, `i`, `/`. `?` shows the shortcuts. A `[Pasted text #1]` placeholder counts as one character.
+Keys with Ctrl and `keybindings.json` work as before; vim keys cannot be rebound there. To leave INSERT mode with two
+keys, set `"vimInsertModeRemaps": {"jj": "<Esc>"}` in your user settings. In the free-text row of a question the first
+`Esc` goes to NORMAL mode and the next one cancels. The status line command gets `vim.mode`;
+`statusLine.hideVimModeIndicator` hides the footer's text.
+
 ## Searching the transcript
 
 `ctrl+r` searches what you typed before, as in a shell: `(reverse-i-search)'query': match` above the prompt, newest match first, case ignored. Typing narrows, `ctrl+r` (or `↑`) steps to an older match, `enter` puts the match in the input without sending it, `esc` or `ctrl+g` restores your draft, `tab` switches between this project's history and every project's. `ctrl+g` (outside a search) opens the prompt in `$VISUAL`, else `$EDITOR`, else `vi`; the saved text replaces the input, and an editor that fails or a file left empty keeps it. Both keys can be remapped in `keybindings.json` as `history-search` and `external-editor`. The history file (`~/.onlybash/history.jsonl`) is read from its end, so start-up does not slow down as it grows, and is compacted once it passes `ONLYBASH_HISTORY_MAX_BYTES` (default 4 MiB) to the newest 1,000 entries of each project and 10,000 overall.
 
 Resuming a long conversation (`--resume`, `--continue`, `/resume`) draws its newest 200 entries straight away under a dim `… N earlier messages (scroll up to load)` row. Scrolling within a page of the top (PgUp, ↑, the wheel) loads the 200 before them, in place, keeping the lines in view where they are, until the row goes; `ctrl+f` loads all the rest in one request first, so it searches the whole conversation (PRD-049). A saved agent transcript is rendered once per width rather than on every redraw.
+
+**Resizing the window.** The conversation is laid out again for the new width, narrower or wider: answers, prompts, output, errors, notices and replies wrap between words, and a one-line preview (the row of a tool call, an agent's activity) is cut at the edge with "…" and shows more in a wider window. Panels, questions and the notes above the prompt wrap as well. A long value in the Settings sheet goes on below its start, and the texts of `/context` go under its picture where they do not fit beside it. What is printed on a terminal without the TUI (messages, the trust question) breaks between words too; to a file or a pipe it goes unchanged. An answer printed by `-p` never gets line ends of its own, so it can be copied whole. The line at the top of the view stays there. What is on the screen is laid out at once and the rest of a long conversation in small pieces after it. In the code, a history entry is written with unbroken lines (`flowWidth`), a preview is marked with `clipLine`, and `layoutText` (`internal/tui/reflow.go`) breaks both for the window: nothing that goes into `m.history` is wrapped or cut to the width before.
 
 `ctrl+f` searches the conversation on screen (the main one, or a viewed agent's transcript). The prompt line becomes `⌕ query` with the match counter on the right (`3/17`, `0/0` when nothing matches); the composer keeps its draft. Typing filters as you type and ignores case, for ASCII and non-ASCII letters alike. Matching reads what the transcript draws, so styled text is found as it reads (colour codes are ignored), wrapped lines included.
 
@@ -536,12 +619,13 @@ Commands manage the active session, client settings or local project files:
 | `/compact [instructions]` | Summarise the conversation so the next turn starts from the summary (`POST /v1/sessions/{id}/compact`); text after the command steers the summary. Refused while a turn runs. |
 | `/autocompact [on\|off\|<tokens>]` | With no argument, opens the **Auto-compact window** slider (as in Claude Code): `←/→` move the `▲` along `auto · 100k … 1m`, Enter saves it (and turns auto-compaction on), Esc prints `⎿ … unchanged`. `auto` removes the saved threshold (default 400k). With an argument it sets the state directly: `on`, `off`, or a threshold (`300k`). Writes `autoCompact` / `autoCompactTokens` to the user settings file; the daemon reads it before each run. `/usage` shows the share of that threshold in use; the footer warns only past 80% (`Context left until auto-compact: N%`). |
 | `/goal [condition\|clear]` | Set, inspect or clear a goal. See [Working with a goal](#working-with-a-goal) for status and retry behavior. |
-| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
+| `/status` | The **Settings** sheet (`Settings  Status  Config  Usage  Stats`, `←/→` to switch, esc to close) on Status: version, session id and kind, cwd, server, control socket (the session's `uds:` address other agents reach it at: `onlybash msg`, Codex, Claude Code; `unavailable: <why>` when the daemon could not open it, `(opens with the session)` before the first message, `none` on a server without sockets), agent, model, effort and where it comes from, mode, MCP servers (`2 connected, 1 failed · /mcp`), skills, setting sources, goal. When a session is on screen (opened from the agents hub, or `onlybash agents`), the id, agent, directory and goal are that session's, and the kind reads `background job · attached`. |
 | `/config` | The Settings sheet on Config: the effective settings (provider, model, mode, auto-compact, max output tokens, prompt caching, executor…); change them with `onlybash config set`. |
 | `/usage` (`/cost`) | The Settings sheet on Usage: a context-window bar, then the session's estimated cost, API and wall durations, turns and tokens, then what all conversations spent per day, project and model (`d` today, `w` 7 days, `m` 30 days, `r` reload; [details](configuration.md#what-was-spent)). Stats lists the session's tool calls by tool. |
 | `/hooks` | The **Hooks** panel: settings files with hooks and their state (`✔` approved, `⚠` needs approval, `✘` cannot be checked, `◯` denied or off). Enter shows one file in full: event, matcher, whole command, pinned scripts, what changed since the last decision, with Approve, Deny and Back (selected first). Approve works once every line was on screen, and approves what is shown. Against another machine the panel only reads. |
 | `/mcp` | The **MCP servers** panel: servers grouped as Local / Project (`.mcp.json`) / User, `✔ name  N tools`, `⚠ needs approval`, `✘ failed`; Enter opens a server's page (Status, Scope, Config, Command or URL, Capabilities, Error) with View tools, Approve / Deny / Disable in this project, Reconnect, Back. `/mcp approve\|deny NAME` still works. |
-| `/clear` | Clear the visible transcript and restore the header. |
+| `/code-review`, `/review`, `/security-review` | Review a change and report the findings; see [skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review). A line `✻ Reviewing <what> · N files` says what is looked at; `⚠ The diff is too large…` names the files left out of the prompt. As with every command, the first Enter in the menu fills the name in and the second runs it. |
+| `/clear [name]` (also `/reset`, `/new`) | Start a new conversation with an empty context; the one before stays in `/resume`. See [Starting a new conversation](#starting-a-new-conversation). |
 | `/search [text]` | Search the conversation, as `ctrl+f`: the query can be given at once, and the prompt stays open for editing. |
 | `/rename [name]` | Rename the conversation; the name shows on the input rule, in the agents hub and the terminal title. Without a name, one is made from the first prompt. |
 | `/export [--all] [file]` | Save the conversation to a file, or without a name choose the clipboard or a file. See [Exporting a conversation](#exporting-a-conversation). |
@@ -550,10 +634,38 @@ Commands manage the active session, client settings or local project files:
 | `/restart-daemon` | Restart the per-user daemon on this build (PRD-052). When tasks or background shells run, it lists them and asks `Restart the daemon? (y/n)` first; then the session reconnects to the new daemon (`↻ daemon restarted · <url>`). A session on a named `--server` is told to restart that server itself. A handover started by a newer client is followed the same way: `↻ the daemon is switching to the newer build…`, then `↻ daemon switched to the newer build`. |
 | `/exit`, `/quit` | Exit OnlyBash. |
 
+### Starting a new conversation
+
+`/clear` (also `/reset` and `/new`) starts a new conversation, as in Claude
+Code: the next prompt reaches the model without anything said before. To go on
+in the same conversation with less context, use `/compact`.
+
+* The earlier conversation is kept whole. The reply names the command that goes
+  back to it (`/resume ses_…`); `/rewind` shows it too, until you exit or
+  resume another one. `/clear release-prep` gives it that name, and the new one
+  starts unnamed. Without a name, one you gave with `--name` or `/rename` stays
+  for the new conversation as well.
+* The session is made with its first prompt, so clearing twice leaves no empty
+  conversations.
+* During a turn, `/clear` waits in the queue for its end. What you queue behind
+  it opens the new conversation; it is not given to the running turn.
+* Background commands, agents and a goal-max keep running in the earlier
+  conversation and report there. The reply counts them; `/resume` shows them
+  again. Schedules are not touched, also those with `--session`.
+* A `/goal` set in this terminal is removed, and the reply repeats it. One that
+  another terminal follows stays with its conversation, and so does everything
+  a second terminal shows.
+* Cost, tokens and times in `/usage` start at zero. The model, the effort and
+  the permission mode stay as they are.
+
+There is no command that only empties the screen. `Ctrl+L` draws it again.
+`/clear` runs the `SessionEnd` [hooks](configuration.md#hooks) with reason
+`clear`, and `SessionStart` with source `clear` before the next prompt.
+
 ### Exporting a conversation
 
 `/export notes.md` writes the whole stored conversation, also the part not
-loaded on screen or taken off it by `/clear`: prompts, answers, and each tool call with its result, in
+loaded on screen: prompts, answers, and each tool call with its result, in
 order. A name ending in `.md` gives Markdown, any other plain text; a name
 without an extension gets `.txt`. Relative names start in the current folder,
 and `~` and quoted names work. A file that is already there is kept.
@@ -595,6 +707,14 @@ Measured in tmux with Claude Code 2.1.346:
 * A dollar budget on a model without a price (`budget.unpriced`) gives one
   yellow line per run: `⚠ the $5.00 budget cannot be enforced: no price for
   MODEL (set modelPricing)`. `onlybash run` and `-p` print it on stderr.
+* When the disk is full, read-only or over quota (`storage.failed`), one yellow
+  line per conversation says what is not saved and what to do: `⚠ this
+  conversation cannot be saved: the disk is full. It goes on in memory. …`.
+  `onlybash run` and `-p` print it on stderr.
+* A turn that waits more than 2 s for a file snapshot (`snapshot.waiting`)
+  shows `✻ Saving the project's files for /rewind…`; one that could not be
+  taken (`snapshot.failed`) shows `⚠ /rewind cannot put this turn's files
+  back: REASON` once per project and reason.
 * A running foreground Bash row shows the command's newest output (up to 5
   dimmed lines under a `⎿` connector, from `tool.output`), replaced in place
   and removed when the result row is drawn. The Background dialog's shell page

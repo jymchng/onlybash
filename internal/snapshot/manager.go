@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 // Manager takes and restores the snapshots of one data directory.
@@ -24,6 +26,7 @@ type Manager struct {
 	limits Limits
 	log    *slog.Logger
 	onGit  func(args []string) // tests: every git command started
+	swap   swapFunc            // disk.Swap; tests make it fail
 
 	mu        sync.Mutex
 	stores    map[string]*store
@@ -31,6 +34,11 @@ type Manager struct {
 	restoring map[string]bool        // store keys being restored
 	changed   chan struct{}          // closed when active or restoring shrinks
 	sessions  map[string]*sync.Mutex // guards one session's records
+	told      map[string]bool        // problems a person was told about
+
+	bg     context.Context // of work outside a turn
+	stopBG context.CancelFunc
+	bgDone sync.WaitGroup
 }
 
 // New builds a manager over the data directory dir. Nothing is created and
@@ -40,14 +48,23 @@ func New(dir string, limits Limits, log *slog.Logger) *Manager {
 		log = slog.Default()
 	}
 	m := &Manager{
-		dir: dir, limits: limits, log: log,
+		dir: dir, limits: limits, log: log, swap: disk.Swap,
 		stores: map[string]*store{}, active: map[*Turn]struct{}{}, restoring: map[string]bool{},
-		changed: make(chan struct{}), sessions: map[string]*sync.Mutex{},
+		changed: make(chan struct{}), sessions: map[string]*sync.Mutex{}, told: map[string]bool{},
 	}
+	m.bg, m.stopBG = context.WithCancel(context.Background())
 	if m.git, m.noGit = exec.LookPath("git"); m.noGit != nil {
 		m.noGit = errors.New("git is not installed")
 	}
 	return m
+}
+
+// Close stops the work outside turns and waits for it.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	m.stopBG()
+	m.mu.Unlock()
+	m.bgDone.Wait()
 }
 
 // Record kinds.
@@ -75,6 +92,8 @@ type Record struct {
 	SharedWith []string  `json:"shared_with,omitempty"`
 	// Error is why Before or After is missing.
 	Error string `json:"error,omitempty"`
+	// Gone: there was a snapshot, and Error says why it was removed.
+	Gone bool `json:"gone,omitempty"`
 }
 
 type recordFile struct {
@@ -174,11 +193,40 @@ type Turn struct {
 	shared   map[string]bool
 	recorded bool
 	ended    bool
+	problem  error // why a snapshot of this turn failed
 }
 
 func (m *Manager) broadcastLocked() {
 	close(m.changed)
 	m.changed = make(chan struct{})
+}
+
+// Problem says why this turn's files cannot be put back, once for each
+// project and reason; otherwise it is "".
+func (m *Manager) Problem(t *Turn) string {
+	if t == nil || t.problem == nil {
+		return ""
+	}
+	err := t.problem
+	t.problem = nil
+	// A project that is off was reported when it went off.
+	if errors.Is(err, errOff) || errors.Is(err, context.Canceled) {
+		return ""
+	}
+	kind := err.Error()
+	var ge *gitError
+	var pe *fs.PathError
+	if errors.As(err, &ge) || errors.As(err, &pe) {
+		kind = "" // a full disk names another file every time
+	}
+	key := t.dir + "\x00" + kind
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.told[key] {
+		return ""
+	}
+	m.told[key] = true
+	return err.Error()
 }
 
 // dyingWait bounds the wait for a stopped turn to let go of the files.
@@ -214,10 +262,13 @@ func (m *Manager) Begin(ctx context.Context, session, id, dir string, top bool) 
 		}
 	}
 	if err != nil {
-		rec.Error = err.Error()
+		rec.Error, t.problem = err.Error(), err
 		m.log.Warn("snapshot before turn", "task_id", id, "err", err)
 	}
 	if err := m.append(context.WithoutCancel(ctx), session, rec, false); err != nil {
+		if t.problem == nil {
+			t.problem = err
+		}
 		m.log.Warn("snapshot before turn", "task_id", id, "err", err)
 		if rec.Before != "" {
 			m.dropRefs(context.WithoutCancel(ctx), rec.Store, session+"/"+id)
@@ -347,7 +398,7 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 			return nil
 		})
 		if err != nil {
-			rec.Error = err.Error()
+			rec.Error, t.problem = err.Error(), err
 			m.log.Warn("snapshot after turn", "task_id", t.id, "err", err)
 		} else {
 			rec.After, rec.Files = st.Tree, len(files)
@@ -364,6 +415,7 @@ func (m *Manager) End(ctx context.Context, t *Turn) {
 		return // deleted meanwhile; Forget drops the refs
 	}
 	if err := m.save(t.session, f); err != nil {
+		t.problem = err
 		m.log.Warn("snapshot after turn", "task_id", t.id, "err", err)
 	}
 }
@@ -386,6 +438,56 @@ func mergeNames(a, b []string) []string {
 	return a
 }
 
+// errOff is wrapped by the errors of a project whose snapshots are off.
+var errOff = errors.New("snapshots of this project are off")
+
+// maxSlow is how often a project's snapshots may take too long before they
+// stay off until the daemon restarts.
+const maxSlow = 3
+
+// tooSlow turns a project's snapshots off after one took too long, and takes
+// one in the background, where no turn waits for it. The first snapshot of a
+// large project reads every file; those after it are quick. When one within
+// the usual time works then, they are on again. err is what happened.
+func (m *Manager) tooSlow(s *store, p *project, err error) {
+	why := func(until string) string { return until + ": " + err.Error() }
+	const restart = " until the daemon restarts"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.slow++
+	if s.slow > maxSlow {
+		s.off = why(restart)
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.bg.Err() != nil {
+		s.off = why(restart)
+		return
+	}
+	s.off = why(" while one is taken in the background")
+	m.bgDone.Add(1)
+	go func() {
+		defer m.bgDone.Done()
+		off := why(restart)
+		if err := s.lock(m.bg); err == nil {
+			for _, budget := range []time.Duration{m.limits.Prepare, m.limits.Time} {
+				if _, err = s.snapshot(m.bg, p, budget, false); err != nil {
+					break
+				}
+			}
+			s.unlock()
+			// Any other reason is for the next turn to find and report.
+			if !errors.Is(err, errTooSlow) {
+				off = ""
+			}
+		}
+		s.mu.Lock()
+		s.off = off
+		s.mu.Unlock()
+	}()
+}
+
 // snap takes a snapshot and, still holding the store, hands it to use.
 func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, safety bool, use func(*store, *state) error) (*state, error) {
 	s := m.store(p.Key)
@@ -393,7 +495,7 @@ func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, sa
 	off := s.off
 	s.mu.Unlock()
 	if off != "" && !safety {
-		return nil, errors.New(off)
+		return nil, fmt.Errorf("%w%s", errOff, off)
 	}
 	if err := s.lock(ctx); err != nil {
 		return nil, err
@@ -401,9 +503,7 @@ func (m *Manager) snap(ctx context.Context, p *project, budget time.Duration, sa
 	defer s.unlock()
 	st, err := s.snapshot(ctx, p, budget, safety)
 	if errors.Is(err, errTooSlow) && !safety {
-		s.mu.Lock()
-		s.off = "snapshots of this project are off until the daemon restarts: " + err.Error()
-		s.mu.Unlock()
+		m.tooSlow(s, p, err)
 	}
 	if err != nil {
 		return nil, err
@@ -533,6 +633,7 @@ func (m *Manager) Records(session string) ([]*Record, string, error) {
 // Turns answers questions about a session's recorded turns.
 type Turns struct {
 	recs []*Record
+	full bool // older records may have been dropped
 	// CanUndo: the last restore can be taken back.
 	CanUndo bool
 }
@@ -543,7 +644,7 @@ func (m *Manager) Turns(session string) (*Turns, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Turns{recs: recs, CanUndo: undo != ""}, nil
+	return &Turns{recs: recs, full: len(recs) >= m.limits.Turns, CanUndo: undo != ""}, nil
 }
 
 // Project is the folder of the latest recorded turn, or "".
@@ -569,7 +670,16 @@ func (t *Turns) Changes(task string) (files, insertions, deletions int, err erro
 		}
 	}
 	if first < 0 {
-		return 0, 0, 0, unavailable("no snapshot was taken for this prompt")
+		return 0, 0, 0, noRecord(t.full, len(t.recs))
 	}
 	return files, insertions, deletions, usable(t.recs[first:])
+}
+
+// noRecord says that a prompt has no snapshot, and when older ones were
+// dropped, that it may be gone.
+func noRecord(full bool, kept int) error {
+	if full {
+		return unavailable("no snapshot of this prompt is left: only the newest %d of a conversation are kept", kept)
+	}
+	return unavailable("no snapshot was taken for this prompt")
 }

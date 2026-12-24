@@ -1,0 +1,30 @@
+❯ /effort
+  ⎿  Effort level: high (user settings, for this model). Usage: /effort LEVEL [--session]. LEVEL is
+     low, medium, high, xhigh, max or auto.
+
+❯ hello again
+
+Thought for 0s
+
+● Hello. This request carried reasoning_effort: high
+
+✻ Brewed for 0s · 120 tokens
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Settings   Status   Config   Usage   Stats
+
+  Version:          v0.1.0-dev
+  Session ID:       ses_my068x7rf4a0df21a528026a
+  Session kind:     interactive
+  cwd:              /data/workspace/wt/tmp-280/run/proj
+  Server:           http://127.0.0.1:39041
+  Control socket:   uds:/tmp/onlybash-socks-1000/ses_my068x7rf4a0df21a528026a.sock
+  Agent:            agt_my068k5v266a34e204b5f8aa
+  Model:            standin-1
+  Effort:           high (user settings, for this model)
+  Mode:             autonomous
+  MCP servers:      none · /mcp
+  Skills:           0 · /skills
+  Setting sources:  User settings
+
+  ←/→ to switch · esc to close
+

@@ -1,0 +1,24 @@
+       light-ansi        Light mode (ANSI colors only)
+
+❯ /rewind
+  ⎿  Rewind the conversation to before a prompt with /rewind
+     <n>; /rewind <n> files puts back the files changed
+     since, /rewind <n> both does both:
+      1. run: echo one
+      2. long please
+
+❯ /resume
+  ⎿  No other conversations in this project.
+
+❯ /effort
+  ⎿  Effort level: auto (the provider's default). Usage:
+     /effort LEVEL [--session]. LEVEL is low, medium, high,
+     xhigh, max or auto.
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny
+  Workspace
+  OnlyBash won't ask for these.
+  ⌕ type to search
+  ❯ Add a new rule…
+  ↓ to navigate · ←/→ to switch · / to search · esc to close
+

@@ -26,7 +26,8 @@ type modelPicker struct {
 	loading bool
 	sel     int
 	filter  string
-	status  string // last action's result, e.g. an error
+	status  string // what the chosen provider still needs
+	failed  string // why the last choice was not applied
 	// targetSession is the conversation /model acts on (the viewed session,
 	// or the launch session); empty before the first turn. targetAgent is the
 	// launch agent that backs a conversation with no session row yet.
@@ -75,7 +76,7 @@ type modelSetMsg struct {
 // currentModelName is the model of the conversation on screen: a viewed
 // agent's, else this terminal's launch model. It names the model in /model's
 // menu description.
-func (m model) currentModelName() string {
+func (m *model) currentModelName() string {
 	if e := m.viewedEntry(); e != nil && e.Model != "" {
 		return e.Model
 	}
@@ -112,28 +113,22 @@ func (m *model) openModelPicker() tea.Cmd {
 		return nil
 	}
 	targetSession, targetAgent := p.targetSession, p.targetAgent
+	if targetSession == "" {
+		targetSession = m.modelFrom // after /clear: what the next prompt will use
+	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		cat, err := c.ListModels(ctx)
 		msg := modelCatalogMsg{catalog: cat, err: err}
-		if targetSession != "" {
-			if s, serr := c.GetSession(ctx, targetSession); serr == nil {
-				msg.currentProvider, msg.currentModel = s.Provider, s.Model
-			}
-		}
-		if msg.currentModel == "" && targetAgent != "" {
-			if ag, aerr := c.GetAgent(ctx, targetAgent); aerr == nil {
-				msg.currentProvider, msg.currentModel = ag.Provider, ag.Model
-			}
-		}
+		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
 		return msg
 	}
 }
 
 // pickerRows flattens the catalog under the current filter. Configured
 // providers come first; the active one leads.
-func (m model) pickerRows() []pickerRow {
+func (m *model) pickerRows() []pickerRow {
 	if m.picker == nil || m.picker.catalog == nil {
 		return nil
 	}
@@ -175,7 +170,7 @@ func (m model) pickerRows() []pickerRow {
 }
 
 // selectableRows are the model rows (headers are not selectable).
-func (m model) selectableRows() []pickerRow {
+func (m *model) selectableRows() []pickerRow {
 	var out []pickerRow
 	for _, r := range m.pickerRows() {
 		if r.model != "" {
@@ -251,6 +246,7 @@ func (m *model) applyPickerRow(rows []pickerRow, scope string) tea.Cmd {
 		return nil
 	}
 	r := rows[p.sel]
+	p.status, p.failed = "", ""
 	if !r.provider.Configured {
 		p.status = providerHint(r.provider)
 		return nil
@@ -339,7 +335,7 @@ func (m *model) setModel(provider, modelID, scope string) tea.Cmd {
 }
 
 // renderModelPicker draws the sheet in place of the prompt box.
-func (m model) renderModelPicker(width, height int) string {
+func (m *model) renderModelPicker(width, height int) string {
 	st := m.styles
 	if width <= 0 {
 		width = 80
@@ -357,7 +353,7 @@ func (m model) renderModelPicker(width, height int) string {
 		}
 	}
 	b.WriteString("  " + st.bold.Render("Select model") + "  " +
-		st.dim.Render("current: "+curProvider+" · "+curModel) + "\n")
+		st.dim.Render(fitWidth("current: "+curProvider+" · "+curModel, max(10, width-16))) + "\n")
 	filter := p.filter
 	if filter == "" {
 		filter = st.dim.Render("type to filter providers and models")
@@ -368,7 +364,7 @@ func (m model) renderModelPicker(width, height int) string {
 	case p.loading:
 		b.WriteString("  " + st.dim.Render("Loading models from every provider…") + "\n")
 	case p.err != nil:
-		b.WriteString("  " + st.red.Render("Could not load models: "+p.err.Error()) + "\n")
+		b.WriteString(errorRows(st, "Could not load the models. "+m.errText(p.err, ""), width))
 	default:
 		rows := m.pickerRows()
 		sel := m.selectableRows()
@@ -420,6 +416,17 @@ func (m model) renderModelPicker(width, height int) string {
 	if p.status != "" {
 		b.WriteString("  " + st.yellow.Render(p.status) + "\n")
 	}
+	if p.failed != "" {
+		b.WriteString(errorRows(st, p.failed, width))
+	}
+	if p.loading || p.err != nil { // nothing to choose from
+		hint := "esc to close"
+		if p.err != nil {
+			hint = retryHint
+		}
+		b.WriteString("\n  " + st.dim.Render(hint) + "\n")
+		return b.String()
+	}
 	scope := "default for new sessions"
 	if p.sessionOnly {
 		scope = "this session only"
@@ -429,7 +436,7 @@ func (m model) renderModelPicker(width, height int) string {
 	return b.String()
 }
 
-func (m model) pickerHeader(p *client.ProviderModels, width int) string {
+func (m *model) pickerHeader(p *client.ProviderModels, width int) string {
 	st := m.styles
 	state := ""
 	switch {

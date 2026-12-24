@@ -4,6 +4,7 @@
 // Filter is for everything that is about to be drawn: only colours survive.
 // Printable is for a name or a command the person should judge: what is
 // hidden in it is written out.
+// Visible is for a prompt about to be sent: what is hidden in it is removed.
 package termtext
 
 import (
@@ -15,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -22,37 +24,33 @@ import (
 // formatting characters, which could hide part of it, are written as escapes.
 // Letters of every script, combining marks and emoji stay.
 func Printable(s string) string {
-	if !strings.ContainsFunc(s, func(r rune) bool { return r == utf8.RuneError || !unicode.IsGraphic(r) }) {
+	if !strings.ContainsFunc(s, func(r rune) bool { return r == utf8.RuneError || !unicode.IsGraphic(r) || invisible(r) }) {
 		return s
 	}
 	var b strings.Builder
 	prev := rune(0)
-	for i, r := range s {
+	for len(s) > 0 {
+		r, size, hidden := next(s, prev)
 		switch {
 		case r == '\n':
 			b.WriteString(`\n`)
 		case r == '\t':
 			b.WriteString(`\t`)
-		case unicode.IsGraphic(r), joins(r, prev, s[i:]):
+		case r == utf8.RuneError:
 			b.WriteRune(r)
+		case !hidden && (unicode.IsGraphic(r) || invisible(r)):
+			b.WriteString(s[:size])
 		case r > 0xffff:
 			fmt.Fprintf(&b, `\U%08x`, r)
 		default:
 			fmt.Fprintf(&b, `\u%04x`, r)
 		}
-		prev = r
+		if !hidden {
+			prev = r
+		}
+		s = s[size:]
 	}
 	return b.String()
-}
-
-// joins reports whether r is a joiner between two characters that are not
-// ASCII, as emoji and some scripts need. rest starts with r.
-func joins(r, prev rune, rest string) bool {
-	if r != '\u200c' && r != '\u200d' || prev < 0x80 {
-		return false
-	}
-	next, _ := utf8.DecodeRuneInString(rest[utf8.RuneLen(r):])
-	return next >= 0x80 && unicode.IsGraphic(next)
 }
 
 // Filter drops from text what could move the cursor, set the clipboard or the
@@ -203,6 +201,28 @@ func File(w io.Writer) (*os.File, bool) {
 	}
 	f, ok := w.(*os.File)
 	return f, ok
+}
+
+// Width is the width of the terminal under w, 0 when there is none.
+func Width(w io.Writer) int {
+	if f, ok := File(w); ok {
+		if width, _, err := term.GetSize(f.Fd()); err == nil {
+			return max(0, width)
+		}
+	}
+	return 0
+}
+
+// Fold breaks text between words for the terminal under w, which would break
+// it anywhere. For a file or a pipe the text stays as it is, and so does a
+// word longer than the terminal is wide, such as an address to copy.
+func Fold(w io.Writer, text string) string { return foldTo(text, Width(w)) }
+
+func foldTo(text string, width int) string {
+	if width <= 0 {
+		return text
+	}
+	return ansi.Wordwrap(text, width, "")
 }
 
 func (t *Writer) Write(p []byte) (int, error) {

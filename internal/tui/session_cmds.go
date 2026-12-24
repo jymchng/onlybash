@@ -28,13 +28,13 @@ func (e *BackgroundedError) Error() string {
 // reference prints command results.
 func (m *model) sessionReply(command, text string, failed bool) {
 	// The result sits directly under the command, as /goal's does.
-	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, m.contentWidth())), "\n"))
+	m.history = append(m.history, strings.TrimSuffix(RenderUserTurn(m.opts, wrapPrompt(command, flowWidth)), "\n"))
 	style := m.styles.dim
 	if failed {
 		style = m.styles.red
 	}
 	const indent = "     "
-	wrapped := ansi.Wrap(text, max(1, m.contentWidth()-len(indent)), "/")
+	wrapped := ansi.Wrap(text, flowWidth, "/")
 	lines := strings.Split(wrapped, "\n")
 	for i, l := range lines {
 		lines[i] = style.Render(l)
@@ -55,7 +55,7 @@ func (m *model) renameCommand(args string) tea.Cmd {
 		m.sessionReply(command, "Couldn't generate a name: no conversation yet. Usage: /rename <name>", true)
 		return nil
 	}
-	m.opts.SessionTitle = name
+	m.opts.SessionTitle, m.titleAuto = name, false
 	m.sessionReply(command, "Session renamed to: "+name, false)
 	setTitle := tea.SetWindowTitle(termtext.Printable(name))
 	if m.sessionID == "" || m.opts.Client == nil {

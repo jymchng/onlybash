@@ -263,6 +263,18 @@ func (e *EngineImpl) now(cfg *Config) time.Time {
 	return time.Now().UTC()
 }
 
+// stopwatch measures from now on. The times of now() have no monotonic
+// reading (UTC drops it), so their difference is wrong, even below 0, when
+// the computer's clock is set in between, as a virtual machine's often is.
+func (e *EngineImpl) stopwatch(cfg *Config) func() time.Duration {
+	if cfg != nil && cfg.Clock != nil {
+		start := cfg.Clock()
+		return func() time.Duration { return max(0, cfg.Clock().Sub(start)) }
+	}
+	start := time.Now()
+	return func() time.Duration { return max(0, time.Since(start)) }
+}
+
 // transcriptRef returns a file:// URI for the transcript.
 func transcriptRef(path string) string {
 	if path == "" {
@@ -271,39 +283,40 @@ func transcriptRef(path string) string {
 	return "file://" + path
 }
 
-// loadOrCreateTranscript loads the transcript at path, tolerating corruption.
-func loadOrCreateTranscript(path string) (*Transcript, error) {
-	tr := NewTranscript(path)
-	if err := tr.Load(); err != nil {
-		return nil, err
-	}
-	return tr, nil
-}
-
 // ensureTranscriptFile creates an empty transcript so external readers always
 // find the file. It does not wait for the disk: there is nothing in it to
-// lose, and the prompt is saved with Save just after.
+// lose, and the prompt is saved with Save just after. When the file cannot be
+// made, Save says so, or keeps the transcript until it can be.
 func ensureTranscriptFile(tr *Transcript) error {
 	path := tr.Path()
-	if path == "" {
+	if path == "" || tr.unsaved.exists(path) {
 		return nil
 	}
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		return nil
+	if createTranscriptFile(path) != nil {
+		return tr.Save()
 	}
+	return nil
+}
+
+// createTranscriptFile makes the file of an empty transcript, unless another
+// turn of the conversation was first.
+func createTranscriptFile(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	defer lockTranscript(path)()
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, os.ErrExist) {
-		return nil // another turn of the conversation was first
+		return nil
 	}
 	if err != nil {
 		return err
 	}
 	_, err = f.WriteString(transcriptHead + transcriptEmpty)
-	return errors.Join(err, f.Close())
+	if err = errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(path) // a full disk took only a part of it
+	}
+	return err
 }
 
 // agentNotice tells the parent that a background agent finished, with its

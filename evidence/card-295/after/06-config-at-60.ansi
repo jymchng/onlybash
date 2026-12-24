@@ -1,0 +1,40 @@
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+     [38;5;241m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶[39m
+
+     standin-1
+     120/400k tokens (0%)
+
+     Estimated tokens by category
+     [38;5;241m⛁[39m System prompt: 39 (<0.1%)
+     [38;5;37m⛁[39m System tools: 80 (<0.1%)
+     ⛶ Free space: 399.9k (100.0%)
+     [38;5;241mAuto-compact at 400k tokens · /autocompact to change[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status  [1;7m Config [0m  Usage   Stats
+
+  [1mProvider:[0m                 standin
+  [1mModel:[0m                    provider default (default)
+  [1mDefault permission mode:[0m  autonomous (default)
+  [1mAuto-compact:[0m             on
+  [1mAuto-compact at tokens:[0m   auto (default)
+  [1mMax output tokens:[0m        128000 (default)
+  [1mPrompt caching:[0m           on
+  [1mPrompt cache TTL:[0m         5m (default)
+  [1mExecutor:[0m                 local (default)
+  [1mSandbox:[0m                  off
+  [1mNetwork:[0m                  not restricted (local
+                            executor)
+  [1mTransport:[0m                memory (default)
+  [1mDaemon idle minutes:[0m      30 (default)
+  [1mLog level:[0m                info (default)
+  [1mMCP servers (user):[0m       0
+  [1mSkill overrides:[0m          0
+
+  [38;5;241mChange with: onlybash config set <key> <value>[39m
+
+  [38;5;241m←/→ to switch · esc to close[39m
+

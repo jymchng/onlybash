@@ -114,6 +114,26 @@ func TestTerminalLeavesPipesAlone(t *testing.T) {
 	}
 }
 
+// A text printed on a terminal breaks between words; elsewhere it is as it was.
+func TestFold(t *testing.T) {
+	const text = "A repository's own git configuration can start programs. See https://example.com/a/very/long/address/that/is/wider/than/forty/columns now."
+	for _, width := range []int{40, 60, 100, 200} {
+		got := foldTo(text, width)
+		if strings.Join(strings.Fields(got), " ") != text {
+			t.Errorf("width %d: a word is broken or lost in %q", width, got)
+		}
+		for _, l := range strings.Split(got, "\n") {
+			if len(l) > width && strings.Contains(l, " ") {
+				t.Errorf("width %d: %q is too wide", width, l)
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if got := Fold(&buf, text); got != text {
+		t.Errorf("not a terminal: %q", got)
+	}
+}
+
 func BenchmarkFilter(b *testing.B) {
 	s := strings.Repeat("\x1b[31mline of output\x1b[0m ünï\n", 200)
 	b.SetBytes(int64(len(s)))

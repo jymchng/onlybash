@@ -25,14 +25,21 @@ func TestReadOnlyCommand(t *testing.T) {
 		"npm install":                   false,
 		"FOO=1 ls":                      false,
 		"LANG=C ls":                     true,
+		"sort -o out in":                false,
+		"sort -k2 -u in":                true,
+		"git diff --output=x":           false,
+		"uniq in out":                   false,
+		"uniq -c in":                    true,
+		"xxd -l 16 in":                  true,
 	} {
 		if got := readOnlyCommand(cmd, "/proj"); got != want {
 			t.Errorf("readOnlyCommand(%q) = %v, want %v", cmd, got, want)
 		}
 	}
-	for cmd, want := range map[string]bool{"mkdir -p a/b && touch a/b/c": true, "cp a b": true, "rm a": false, "mkdir x > log": false} {
-		if got := simpleFileCommand(cmd, "/proj"); got != want {
-			t.Errorf("simpleFileCommand(%q) = %v, want %v", cmd, got, want)
+	own := &Config{Workspace: t.TempDir()}
+	for cmd, want := range map[string]bool{"mkdir -p a/b && touch a/b/c": true, "cp a b": true, "rm a": true, "rm ../a": false, "mkdir x > log": true, "mkdir x > ../log": false} {
+		if got := changesOwnFiles(own, cmd); got != want {
+			t.Errorf("changesOwnFiles(%q) = %v, want %v", cmd, got, want)
 		}
 	}
 	if p := commandPrefix("GOFLAGS=-x git status -s"); p != "GOFLAGS=-x git status" {

@@ -93,6 +93,13 @@ in `main` when `os.Args[1]` is `sandbox.HelperArg`, and pass
 a run whose settings ask for the sandbox fails. An executor whose policy should
 also bind the `read`, `write` and `edit` tools implements `sandbox.FileGuard`.
 
+Code that writes a file of the person's uses `disk.Overwrite` (or `disk.Swap`
+for a finished temporary file), never `os.WriteFile`: a full disk or a crash
+then does not cost them what the file held. Links, permissions, owner and
+attributes stay. Where a new file cannot take the old one's place, it is
+written in place after a copy beside it (`.onlybash-….tmp`); that copy is only
+left behind by a crash or when the file could not be put back.
+
 ## Where the philosophy lives
 
 If you are tempted to add any of the following, you are probably fighting the

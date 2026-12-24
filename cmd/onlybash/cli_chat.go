@@ -23,6 +23,7 @@ import (
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/envvar"
 	"github.com/jymchng/onlybash/internal/runtime"
+	"github.com/jymchng/onlybash/internal/server"
 	"github.com/jymchng/onlybash/internal/termtext"
 	"github.com/jymchng/onlybash/internal/tui"
 )
@@ -89,7 +90,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&debugFile, "debug-file", "", "write the debug log to this file (turns --debug on)")
 		fs.StringVar(&promptTool, "permission-prompt-tool", "", "with --print: an MCP tool (mcp__server__tool) that answers permission prompts")
 		fs.StringVar(&settingSources, "setting-sources", "", "comma-separated settings files to use for permissions: user, project, local (managed settings always apply)")
-		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation: model, provider and permissions (allow, deny, defaultMode, additionalDirectories)")
+		fs.StringVar(&settingsArg, "settings", "", "a settings file or JSON string for this conversation: model, provider, effortLevel, modelSettings and permissions (allow, deny, defaultMode, additionalDirectories)")
 		fs.Var(&worktree, "worktree", "work in a new git worktree (.onlybash/worktrees/NAME, branch worktree-NAME); NAME is optional")
 		fs.Var(&worktree, "w", "short for --worktree")
 		fs.Var(&mcpConfigs, "mcp-config", "MCP servers for this conversation: a JSON string or file with {\"mcpServers\": …} (repeatable)")
@@ -126,14 +127,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	mode := fs.String("mode", defMode, "initial autonomy mode: guided|adaptive|autonomous")
 	workspace := fs.String("workspace", "", "workspace path shown in the header")
 	defPerm, noBypass := "auto", false
-	statusLine := ""
+	statusLine, hideVim, notifChannel := "", false, ""
+	editorMode, vimRemaps := "", map[string]string(nil)
 	if st, err := config.LoadSettings(); err == nil {
 		if st.Theme != "" {
 			tui.SetTheme(st.Theme)
 		}
+		notifChannel = st.PreferredNotifChannel
 		if st.StatusLine != nil && (st.StatusLine.Type == "" || st.StatusLine.Type == "command") {
-			statusLine = st.StatusLine.Command
+			statusLine, hideVim = st.StatusLine.Command, st.StatusLine.HideVimModeIndicator
 		}
+		editorMode, vimRemaps = st.EditorMode, st.VimInsertModeRemaps
 		if st.Permissions != nil {
 			// permissions.defaultMode and disableBypassPermissionsMode, as Claude Code.
 			if m, ok := core.ParsePermissionMode(st.Permissions.DefaultMode); ok && m != "" {
@@ -221,6 +225,11 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		b, _ := json.Marshal(merged)
 		mcpConfig = string(b)
 	}
+	switch strings.ToLower(envvar.Get(envvar.EffortLevel)) {
+	case "", "auto", "unset", "low", "medium", "high", "xhigh", "max":
+	default:
+		return usageError(stderr, "%s must be low, medium, high, xhigh or max, or auto to send no level", envvar.EffortLevel)
+	}
 	switch effort {
 	case "", "low", "medium", "high", "xhigh", "max":
 	default:
@@ -284,11 +293,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	var flagSettings *config.Settings
 	if settingsArg != "" {
 		extra, err := config.ParseSettingsArg(settingsArg)
 		if err != nil {
 			return fail(stderr, err)
 		}
+		flagSettings = extra
 		// Flags win over --settings, as in Claude Code.
 		explicit := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
@@ -399,7 +410,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if d, ok := config.UntrustedSettings(ws); ok {
-			fmt.Fprintf(stderr, "⚠ %s\n", d)
+			say(stderr, "⚠ %s\n", d)
 			if !printResult {
 				warning = strings.TrimPrefix(warning+"\n\n⚠ "+d.String(), "\n\n⚠ ")
 			}
@@ -467,6 +478,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		return usageError(stderr, "%s --all requires --json", command)
 	}
 	var sessionID, activeTask, attachedName, attachedHost string
+	titleAuto := false // attachedName is not a name the person gave
 	resumedBackground := false
 	var entries []map[string]any
 	earlier := 0 // entries before the fetched ones (PRD-049)
@@ -487,7 +499,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			resumeID = session.ID
 			attachedName = session.Title
 			if attachedHost != "" {
-				attachedName = attachedHost + ":" + firstNonEmptyStr(session.Title, session.ID)
+				attachedName, titleAuto = attachedHost+":"+firstNonEmptyStr(session.Title, session.ID), true
 			}
 			if session.Workspace != "" {
 				ws = session.Workspace
@@ -563,7 +575,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 	if ag, err := c.GetAgent(ctx, agentID); err == nil {
 		execution = ag.Execution
 		if command == "attach" && attachedName == "" {
-			attachedName = ag.Name
+			attachedName, titleAuto = ag.Name, true
 		}
 		effectiveModel = firstNonEmptyStr(ag.Model, effectiveModel)
 		effectiveProvider = firstNonEmptyStr(ag.Provider, effectiveProvider)
@@ -614,6 +626,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 		sessionID = newSessionID
 	}
+	// How the conversation starts, for the SessionStart hooks.
+	startSource := ""
+	if sessionID != "" && newSessionID == "" && command != "attach" {
+		if startSource = "resume"; forkSession {
+			startSource = "fork"
+		}
+	}
 	// --no-session-persistence deletes the run's session: a conversation that
 	// was there before is copied, and only the copy goes.
 	copied := printResult && noPersistence && sessionID != "" && newSessionID == ""
@@ -658,7 +677,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		for _, l := range tui.DeadRuleLines(tui.DeadRules(from)) {
 			switch {
 			case printResult || background:
-				fmt.Fprintln(stderr, "⚠ "+l)
+				say(stderr, "⚠ %s\n", l)
 			case warning != "":
 				warning += "\n\n⚠ " + l
 			default:
@@ -666,10 +685,17 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	savedEffort, err := config.LoadEffort(flagSettings)
+	if err != nil {
+		return fail(stderr, err)
+	}
 	if name != "" || background {
 		originalID := sessionID
 		copyActive := background && activeTask != ""
 		if sessionID == "" || copyActive {
+			if copyActive {
+				startSource = "fork"
+			}
 			created, createErr := c.CreateProjectSession(ctx, agentID, ws)
 			if createErr != nil {
 				return fail(stderr, createErr)
@@ -696,10 +722,14 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if err := c.RenameSession(ctx, sessionID, name); err != nil {
 				return fail(stderr, fmt.Errorf("name session %s: %w", sessionID, err))
 			}
-			attachedName = name
+			attachedName, titleAuto = name, false
 		}
 		if background {
 			var taskID string
+			md := backgroundMetadata(ws)
+			if level := (tui.Options{Effort: effort, SavedEffort: savedEffort, Model: effectiveModel}).EffortLevel(); level != "" {
+				md["effort"] = level
+			}
 			execution.Mode, execution.PermissionMode = autonomy, perm
 			if goalStart != nil {
 				// --bg --goal-max: the daemon drives the run (PRD-026).
@@ -708,7 +738,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 						return fail(stderr, fmt.Errorf("set permission mode: %w", err))
 					}
 				}
-				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, backgroundMetadata(ws)))
+				run, err := c.StartWorkflow(ctx, sessionID, startRequest(goalStart, startedFrom(md, startSource)))
 				if err != nil {
 					return fail(stderr, fmt.Errorf("start goal-max on %s: %w", sessionID, err))
 				}
@@ -720,7 +750,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: backgroundMetadata(ws)}, "")
+				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")
 				if err != nil {
 					return fail(stderr, fmt.Errorf("submit to %s: %w", sessionID, err))
 				}
@@ -772,6 +802,8 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		ResumeTask:           activeTask,
 		Attached:             command == "attach" || resumedBackground,
 		SessionTitle:         attachedName,
+		SessionStart:         startSource,
+		TitleAuto:            titleAuto,
 		InitialPrompt:        prompt,
 		PrintResult:          printResult,
 		OutputFormat:         outputFormat,
@@ -786,6 +818,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		PluginDirs:           pluginDirs,
 		Tools:                toolsFlag.metadata(),
 		Effort:               effort,
+		SavedEffort:          savedEffort,
 		DisableSlashCommands: noSlash,
 		MCPConfig:            mcpConfig,
 		Bare:                 bare,
@@ -795,6 +828,10 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		SkipCriticalRm:       envvar.Truthy(envvar.SkipCriticalRm),
 		SkipMountedRm:        envvar.Truthy(envvar.SkipMountedRm),
 		StatusLineCommand:    statusLine,
+		NotifChannel:         notifChannel,
+		EditorMode:           editorMode,
+		VimRemaps:            vimRemaps,
+		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,
 		NoPersistence:        noPersistence && printResult,
 		PartialMessages:      partialMessages,
@@ -862,6 +899,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 			if md == nil {
 				md = map[string]string{}
 			}
+			md = startedFrom(md, startSource)
 			md["goal_flow_headless"] = "true" // nobody to ask (PRD-026)
 			return runGoalFlowPrint(ctx, c, sid, newSessionID == "", startRequest(goalStart, md), outputFormat, verbose, stdout, stderr)
 		}
@@ -894,6 +932,14 @@ func backgroundMetadata(dir string) map[string]string {
 	md := map[string]string{"project_dir": dir, "interactive": "true", runtime.UnattendedKey: "true"}
 	if envvar.Truthy(envvar.SkipMountedRm) {
 		md[runtime.SkipMountedRmKey] = "true"
+	}
+	return md
+}
+
+// startedFrom adds the SessionStart source to a first prompt's metadata.
+func startedFrom(md map[string]string, source string) map[string]string {
+	if source != "" {
+		md[server.SessionStartKey] = source
 	}
 	return md
 }

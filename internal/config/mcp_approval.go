@@ -14,6 +14,7 @@ import (
 
 	"github.com/rogpeppe/go-internal/lockedfile"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/pin"
 )
@@ -123,11 +124,11 @@ func changeMCPApprovals(edit func(*mcpApprovals)) error {
 // what edit returns. edit reads the file, under its lock.
 func updateStore(path string, edit func() (any, error)) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+		return disk.Explain(err)
 	}
 	unlock, err := lockedfile.MutexAt(path + ".lock").Lock()
 	if err != nil {
-		return err
+		return disk.Explain(err)
 	}
 	defer unlock()
 	v, err := edit()
@@ -138,16 +139,7 @@ func updateStore(path string, edit func() (any, error)) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp") // mode 0600
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	_, werr := tmp.Write(append(data, '\n'))
-	if err := errors.Join(werr, tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return disk.Replace(path, append(data, '\n'), 0o600)
 }
 
 func approvalProject(projectDir string) string { return pin.MainCheckout(pin.Resolved(projectDir)) }

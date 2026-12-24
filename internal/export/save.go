@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/jymchng/onlybash/internal/client"
+	"github.com/jymchng/onlybash/internal/disk"
 )
 
 var (
@@ -101,9 +102,23 @@ func Save(path string, replace bool, write func(io.Writer) error) (size int64, e
 		return 0, err
 	}
 	if f.Name() != path {
-		err = os.Rename(f.Name(), target)
+		err = swapIn(f.Name(), target)
 	}
 	return fi.Size(), err
+}
+
+// swapIn puts the finished file tmp in the place of target, which keeps its
+// owner and hard links, or stays as it was after an error.
+func swapIn(tmp, target string) error {
+	dir, err := os.OpenRoot(filepath.Dir(target))
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	mode := fs.FileMode(0o600)
+	err = disk.Swap(dir, filepath.Base(tmp), filepath.Base(target), &mode)
+	_ = os.Remove(tmp) // left when target was written in place
+	return err
 }
 
 // inWords says what is wrong with the file at path. Other errors, such as the

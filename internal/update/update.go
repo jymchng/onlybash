@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/disk"
 	"github.com/jymchng/onlybash/internal/netenv"
 )
 
@@ -213,7 +214,7 @@ func replace(exe string, bin []byte) error {
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
-		return fmt.Errorf("%w; %s is unchanged", err, exe)
+		return fmt.Errorf("%w; %s is unchanged", disk.Explain(err), exe)
 	}
 	return nil
 }

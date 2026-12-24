@@ -93,7 +93,7 @@ func DeadRuleLines(dead []DeadRule) []string {
 }
 
 // deadRules are this conversation's dead rules of one list.
-func (m model) deadRules(list string) []DeadRule {
+func (m *model) deadRules(list string) []DeadRule {
 	dir, _ := os.Getwd()
 	all := DeadRules(RuleSources{Dir: dir, Setting: m.opts.SettingSources, Bare: m.opts.Bare, Remote: m.opts.RemoteServer, Deny: m.opts.DisallowedTools})
 	return slices.DeleteFunc(all, func(d DeadRule) bool { return list != "" && d.List != list })

@@ -36,9 +36,9 @@ func (m *model) planCommand(args string) tea.Cmd {
 	if args == "" || m.running {
 		return push
 	}
-	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, m.contentWidth())))
+	m.history = append(m.history, RenderUserTurn(m.opts, wrapPrompt(args, flowWidth)))
 	m.startTurn()
-	return tea.Batch(push, m.submit(args))
+	return tea.Batch(push, m.submitTyped(args))
 }
 
 // promptColors are /color's choices: the prompt bar's ANSI colour.
@@ -111,7 +111,7 @@ type skillsReloadedMsg struct {
 // applySkillsReloaded records /reload-skills' fetch and reports it.
 func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	if msg.err != nil {
-		m.sessionReply("/reload-skills", "skills: "+msg.err.Error(), true)
+		m.sessionReply("/reload-skills", m.errText(msg.err, "/reload-skills"), true)
 		return
 	}
 	m.applySkills(skillsLoadedMsg{list: msg.list})
@@ -130,7 +130,7 @@ func (m *model) applySkillsReloaded(msg skillsReloadedMsg) {
 	}
 	sort.Strings(added)
 	sort.Strings(removed)
-	text := "Reloaded skills: " + plural(len(msg.list.Skills), "skill", "skills") + " available"
+	text := "Reloaded skills: " + plural(len(ownSkills(msg.list.Skills)), "skill", "skills") + " available"
 	switch {
 	case len(added) == 0 && len(removed) == 0:
 		text += " (none added or removed)."

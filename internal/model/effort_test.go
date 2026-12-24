@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -99,5 +100,41 @@ func TestRefusedEffort(t *testing.T) {
 			}
 			srv.Close()
 		}
+	}
+}
+
+// A provider that takes no level is said to run at none, whatever a person
+// saved; a refusal of one model leaves the levels of the others alone.
+func TestNoEffortBesideLevels(t *testing.T) {
+	for _, wire := range []Wire{WireAnthropic, WireOpenAI, WireCodex} {
+		if got := TakenEffort(wire, []string{}, "claude-opus-4-8", "high"); got != "" {
+			t.Errorf("%s: %q for a provider without levels", wire, got)
+		}
+		if got := TakenEffort(wire, nil, "claude-opus-4-8", "high"); got != "high" {
+			t.Errorf("%s: %q", wire, got)
+		}
+	}
+	cfg := ProviderConfig{Name: "beside", BaseURL: "http://beside"}
+	var sent []string
+	ask := func(name string) *Response {
+		t.Helper()
+		resp, err := withoutRefusedEffort(cfg, Request{Model: name, Effort: "high"}, func(r Request) (*Response, error) {
+			sent = append(sent, name+":"+r.Effort)
+			if name == "a" && r.Effort != "" {
+				return nil, fmt.Errorf("reasoning_effort is unknown: %w", ErrInvalidRequest)
+			}
+			return &Response{}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	if ask("a").EffortRefused == nil || ask("b").EffortRefused != nil {
+		t.Error("the refusal is not about model a only")
+	}
+	ask("a")
+	if got := strings.Join(sent, " "); got != "a:high a: b:high a:" {
+		t.Errorf("sent %s", got)
 	}
 }

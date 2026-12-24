@@ -42,3 +42,29 @@ is decided per key.
 * Auto mode asks after 3 blocks in a row (two minutes to answer, ↑/↓ to keep
   waiting) or 20 in total; there is no setting for either (read 2026-12-23,
   PRD-076).
+
+"Yes, and don't ask again" ([permissions page](https://code.claude.com/docs/en/permissions.md), read
+2026-12-23): a Bash, WebFetch or WebSearch approval is kept for good in `.claude/settings.local.json` at the
+root of the git repository (the main checkout for a worktree); an edit approval lasts until the session ends.
+A compound command saves one rule for each part that needs approval, at most five; a `cd` inside the working
+folder needs none, except with `git`. The dialog writes `Bash(npm test *)`. When the prompt cannot show all
+that a lasting answer would allow, it offers only the one-time approval. Compared in
+[PRD-074](../../docs/prds/074-keep-an-approval-for-the-project.md#as-built).
+
+Redirections (same page, read 2026-12-23): "for `> file`, `>> file`, or `2> file`, the check covers your `Edit`
+allow and deny rules, protected paths, and the working directories. A rule such as `Bash(git commit *)` allows
+the command, not the target. A target that starts with `~` or contains a glob character needs your approval."
+`/dev/null`, `2>&1` and here-documents are not checked; the files of `tee` are, "including in a pipeline". Protected
+paths are listed on the permission modes page; settings rules do not pre-approve them. OnlyBash differs (card
+#194): `~/x` is looked up like any path, a rule for exactly the line or a bare `Bash` covers the target, and input
+redirections (`< file`) are checked against deny and ask rules only.
+
+`acceptEdits` ([permission modes](https://code.claude.com/docs/en/permission-modes.md), read 2026-12-23): it
+"auto-approves common filesystem Bash commands: `mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, and `sed`", with
+`LANG=C`, `NO_COLOR=1`, `timeout`, `nice` or `nohup` in front too, except `touch`, "only to paths inside your working
+directory or `additionalDirectories`". Still asked: other paths, protected paths, `touch` with an option, a glob or a
+prefix, and "all other Bash commands except the built-in read-only set", so `tee` too. A redirection after a
+read-only command "adds a check on the target". In auto mode file edits in the working directory are approved,
+"except writes to protected paths"; the classifier judges the rest. OnlyBash has no classifier and blocks a write
+outside the project or to a protected file (card #232); it reads files outside freely, except the source of `cp` in
+`acceptEdits`.

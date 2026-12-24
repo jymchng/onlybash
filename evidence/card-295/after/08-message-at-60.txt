@@ -1,0 +1,24 @@
+onlybash: chat: --permission-mode must be auto, manual,
+acceptEdits, plan, dontAsk or bypassPermissions
+bash-5.2$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

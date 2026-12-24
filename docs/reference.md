@@ -170,7 +170,7 @@ Accepted by `onlybash` and `onlybash chat`:
 | `--bare` | Minimal mode: no skills, project instruction files, auto-memory, configured MCP servers (only `--mcp-config`), hooks, permission rules from settings files except the managed one, or web tools unless `--tools` names them |
 | `--require-hooks` | Fail before the first model call if a configured hook would not run |
 | `--disable-slash-commands` | No command menu or slash commands (text starting with `/` goes to the model) and no skills |
-| `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one |
+| `--effort LEVEL` | Reasoning effort for each turn: `low`, `medium`, `high`, `xhigh`, `max`. Anthropic gets `output_config.effort`; OpenAI-compatible `reasoning_effort` and ChatGPT `reasoning.effort` get low/medium/high (xhigh and max send high, unless the provider's `reasoning.efforts` lists them: DeepSeek takes max). A provider that refuses it is asked again without; `reasoning.efforts` `[]` never sends one. For this run only; without it the saved level applies ([order](configuration.md#reasoning-effort)) |
 | `--tools LIST` | Built-in tools to offer: `""` for none, `default` for all, or names (`Bash,Edit,Read`); MCP tools stay |
 | `--include-partial-messages` | With `-p --output-format stream-json`: also print text as `stream_event` objects (`message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_stop`) |
 | `--replay-user-messages` | With stream-json input and output: echo each user line back with `isReplay: true` |
@@ -188,7 +188,12 @@ Accepted by `onlybash` and `onlybash chat`:
 
 Type `/` in the TUI to filter them; skills and your own commands
 (`.claude/commands/`) appear in the same menu as `/<name> [args]`, and replace a
-built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)).
+built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)). A name
+that is none of these is not sent to the model:
+`Unknown command: /hepl. Did you mean /help?` (`↑` brings the line
+back). A path such as `/var/log/syslog` at the start is ordinary text. With `-p`,
+stream-json input and background sessions the text goes to the model with a
+note that nothing was run for it.
 
 | Command | What it does |
 |---|---|
@@ -197,24 +202,26 @@ built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)).
 | `/compact [instructions]` | Summarise the conversation to free context |
 | `/autocompact [on\|off\|<tokens>]` | Automatic compaction; with no argument a slider |
 | `/goal [condition\|clear]` | Keep working until a condition holds; with no argument the goal sheet |
+| `/goal-max <request>` | Clarify the request, plan goals, then implement and verify each |
 | `/status` | Version, session, model and connections |
 | `/usage` (`/cost`) | Context and session usage, and spending per day, project and model |
 | `/config` | The effective settings |
 | `/hooks` | Command hooks: read, approve, deny |
 | `/mcp` | MCP servers: status, tools, approve, reconnect |
 | `/memory` | View and edit project and user memory; toggle auto memory |
-| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
+| `/plugin [install SOURCE\|enable\|disable\|update\|uninstall NAME]` (`/plugins`) | Plugins: list, switch on or off, install after a review ([plugins.md](plugins.md)) |
 | `/skills` | The skills available here |
 | `/rename [name]` | Rename the conversation; without a name, one from the first prompt |
 | `/export [--all] [file]` | Save the conversation to a file (Markdown for `.md`, else plain text); without a name, choose the clipboard or a file |
 | `/background` (`/bg`) | Keep the session in the agents hub and free the terminal |
-| `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
+| `/permissions [list\|allow\|ask\|deny\|remove <rule> [--user]]` (`/allowed-tools`) | The permissions dialog (Recently blocked, Allow, Ask, Deny, Workspace: add, search and delete rules); `list` prints the mode and the rules in effect; with a verb, add or remove a rule in `.onlybash/settings.local.json` (`--user`: user settings) |
 | `/btw <question>` | Ask aside: answered from a copy of the conversation without tools, and not added to it |
 | `/recap` | A one- or two-sentence recap of where the conversation stands (not added to it) |
 | `/plan [prompt]` | Turn on plan mode (and send the prompt in it), or show the agent's latest plan |
 | `/tasks` | This session's background shells and subagents, running and earlier |
 | `/reload-skills` | Fetch the skills again and say which were added or removed |
 | `/doctor` | Run `onlybash doctor` and show its report |
+| `/restart-daemon` | Restart the background daemon on this build |
 | `/color [name\|default]` | The prompt bar's colour for this session (red, blue, green, yellow, purple, orange, pink, cyan; none: random) |
 | `/changelog`, `/release-notes` | Releases with what each brought, and where your last update started; Enter reads one, typing searches |
 | `/keybindings` | Create `~/.onlybash/keybindings.json` if missing, reload it and list the bindings and actions |
@@ -223,16 +230,19 @@ built-in one of the same name ([skills-and-mcp.md](skills-and-mcp.md)).
 | `/rewind [n]` (`/checkpoint`, `/undo`) | List the prompts with the files their turns changed, or drop prompt n and everything after it from the conversation and put it back in the input (files are left as they are) |
 | `/rewind n files`, `/rewind n both` | Put the files back that the turns since prompt n changed, or the conversation too; shows what it would do first |
 | `/rewind undo` | Bring back the files the last restore replaced |
-| `/resume [n\|id\|title]` | List this project's other conversations, or switch to one and show its transcript |
-| `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays |
+| `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
+| `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
+| `/search [text]` | Search the conversation |
+| `/code-review [level] [--fix] [target]` (`/review`) | Review the branch's changes, a branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
+| `/security-review [target]` | The same for security holes ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |
 | `/init` | Ask the agent to write or improve the project's AGENTS.md |
 | `/context` | A grid of the context in use against the autocompact threshold, split into system prompt, tools, MCP tools and messages, and the files that instruction files imported |
 | `/schedule`, `/schedule add …` | List the scheduled prompts, or add one with the arguments of `onlybash schedule add`; it is saved only after `y` |
-| `/effort [level]` | Set the reasoning effort for the next turns: low, medium, high, xhigh, max (`reset` for the provider default) |
+| `/effort [LEVEL] [--session]` | Set the reasoning effort for the next turns and save it for the model in use: low, medium, high, xhigh. `max`, and any level with `--session`, is for this session only. `auto` removes the saved level; without a level, or with `status`, it says the level and where it comes from |
 | `/add-dir <path>` | Let the file tools use another folder from the next turn |
 | `/copy [n]` | Copy the latest answer (or the nth latest) to the clipboard |
-| `/clear` | Clear the visible transcript |
+| `/clear [name]`, `/reset`, `/new` | Start a new conversation with an empty context; the earlier one stays in `/resume` |
 | `/exit`, `/quit` | Exit OnlyBash |
 
 Keyboard shortcuts (shift+tab permission modes, ← agents hub, ctrl+b
@@ -264,7 +274,7 @@ and listed in [prompts.md](prompts.md); `*` marks a required parameter.
 | `mcp` | `server*`, `tool`, `arguments` | List, describe and run the tools of on-demand MCP servers ([skills-and-mcp.md](skills-and-mcp.md#on-demand-tools)); only with such a server |
 | `mcp__<server>__<tool>` | as the server declares | Tools of connected MCP servers ([skills-and-mcp.md](skills-and-mcp.md)) |
 
-`view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
+`view_image` (`path*`) shows the model a PNG, JPEG, GIF or WebP file of the project, or one elsewhere whose full path you typed or dropped in this turn's prompt (at most 3,750,000 bytes and 8,000 pixels a side). The agent has no `read`, `write` or `edit` tool: it reads, creates and changes files with `bash`. (The tools' code is kept behind `runtime.Options.FileTools`, off in the daemon.)
 
 Which tools a run gets depends on the session: `ask_user_question` and
 `exit_plan_mode` only when someone is watching, `skill` only when skills

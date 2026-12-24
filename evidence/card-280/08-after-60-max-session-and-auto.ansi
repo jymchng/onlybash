@@ -1,0 +1,30 @@
+[38;5;205m┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   [1m[39mOnlyBash v0.1.0-dev[0m
+[38;5;205m│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  [38;5;241mstandin-1[39m
+[38;5;205m└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   [38;5;241m/data/workspace/wt/tmp-280/run/p…
+
+[38;5;205m[48;5;236m❯ [39m/effort max [49m
+[38;5;241m  ⎿  Set effort level to max for this session only (max is[39m
+     [38;5;241mnever saved): the hardest problems, when cost matters[39m
+     [38;5;241mleast. In force now: max (chosen in this session),[39m
+     [38;5;241mwhich runs as high on this model.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort low --session [49m
+[38;5;241m  ⎿  Set effort level to low for this session only: quick[39m
+     [38;5;241manswers and simple edits; fewest tokens.[39m
+
+[38;5;205m[48;5;236m❯ [39m/effort auto
+[38;5;241m[49m  ⎿  Cleared the effort level of this session and the one[39m
+     [38;5;241msaved for standin-1. Effort level: auto (the provider's
+[39m     [38;5;241mdefault).[39m
+
+
+
+
+
+
+
+[38;5;241m────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+
