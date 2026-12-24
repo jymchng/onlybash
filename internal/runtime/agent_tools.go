@@ -56,7 +56,7 @@ func agentExternalTools(cfg *Config) []ExternalTool {
 // agentExternalTools kept.
 func keepAgentTools(r *toolRegistry, cfg *Config) {
 	for _, name := range append([]string(nil), r.order...) {
-		if name != "finish" && name != structuredToolName && name != "mcp" && !agentToolAllowed(cfg, name) {
+		if name != "finish" && name != structuredToolName && name != mcpToolName && name != resourcesName && !agentToolAllowed(cfg, name) {
 			r.remove(name)
 		}
 	}

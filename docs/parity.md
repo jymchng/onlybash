@@ -205,7 +205,9 @@ close to a known command is questioned first ([CLI](reference.md#cli)).
 | `ExitPlanMode` | same | tool `exit_plan_mode` |
 | `EnterWorktree`, `ExitWorktree` | missing | `--worktree` and subagents have them; P21 |
 | `ListAgents`, `SendMessage` | partly | `send_message` and `session_status` |
-| `ListMcpResourcesTool`, `ReadMcpResourceTool`, `McpEvents`, `WaitForMcpServers` | missing | card 406 |
+| `ListMcpResourcesTool`, `ReadMcpResourceTool` | same | one tool, `mcp_resources` ([Resources and prompts](skills-and-mcp.md#resources-and-prompts)) |
+| `McpEvents` | missing | P24 |
+| `WaitForMcpServers` | missing | a turn waits until its servers are connected |
 | `LSP` | missing | P23 |
 | `Monitor` | partly | `bash` with `notify_on` wakes the model at a line that matches |
 | `PowerShell` | missing | Windows uses Git Bash; P23 |
@@ -326,7 +328,8 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | OAuth, also without a browser | same | [Signing in](skills-and-mcp.md#signing-in-with-oauth); it needs `"auth": "oauth"` |
 | `headersHelper`, `cwd` | missing | card 406 |
 | tools | same | names, output limit |
-| resources, prompts, elicitation, roots | missing | `internal/mcp/client.go`; card 406 |
+| resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
+| elicitation, roots | missing | `internal/mcp/client.go`; card 406 |
 | `list_changed` | missing | the notice is dropped (`internal/mcp/client.go`); card 406 |
 | reconnecting | partly | with the next run, after 30 seconds |
 | channels, events, tasks on the server | missing | P24 |
@@ -439,7 +442,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 403 | the frontmatter of skills |
 | 404 | more hook events, `updatedToolOutput` |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | MCP resources, prompts, elicitation, `headersHelper` |
+| 406 | MCP elicitation, `headersHelper`, changed lists |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 408 | `env` and `hooks` for one conversation |
 | 409 | the fields of agent files |

@@ -905,7 +905,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 				return exitOK
 			}
 			if prompt != "" {
-				if words := tui.ArgumentMentions(argument, ws, addDirs); words != "" {
+				if words := tui.ArgumentMentions(argument, ws, addDirs, false); words != "" {
 					md[core.MetaFileMentions] = words
 				}
 				ref, err := c.SubmitTask(ctx, agentID, client.TaskSubmit{SessionID: sessionID, Input: prompt, Execution: &execution, Metadata: startedFrom(md, startSource)}, "")

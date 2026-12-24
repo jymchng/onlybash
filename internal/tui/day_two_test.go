@@ -117,7 +117,7 @@ func TestStoppedRunLeavesASilentDaemon(t *testing.T) {
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("it took %s", took)
 	}
-	for _, want := range []string{"not all work was stopped", "the daemon does not answer", "was not deleted"} {
+	for _, want := range []string{"not all work was stopped", "the daemon does not answer", "may not be deleted"} {
 		if !strings.Contains(errb.String(), want) {
 			t.Errorf("no %q in %s", want, errb.String())
 		}
