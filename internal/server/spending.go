@@ -206,7 +206,7 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 }
 
 // budgetExceeded runs the person's budgetExceededCommand for a turn that a
-// budget ended, with the turn as JSON on stdin. Nothing waits for it.
+// budget ended, with the with the turn as JSON on stdin. Only a server that stops waits for it.
 func (s *Server) budgetExceeded(task *core.Task, agent *core.Agent) {
 	st, err := config.LoadSettings() // without what a project's files say
 	if err != nil || st.BudgetExceededCommand == "" {
@@ -220,15 +220,53 @@ func (s *Server) budgetExceeded(task *core.Task, agent *core.Agent) {
 	if err != nil {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	s.budgetCommands.start(func(ctx context.Context) {
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		cmd := shell.Command(ctx, shell.Path(), st.BudgetExceededCommand)
 		cmd.Stdin, cmd.WaitDelay = bytes.NewReader(doc), time.Second
 		if err := cmd.Run(); err != nil {
 			slog.Warn("budgetExceededCommand", "err", err)
 		}
-	}()
+	})
+}
+
+// commandRuns are the person's own commands that run beside the turns.
+type commandRuns struct {
+	mu   sync.Mutex
+	ctx  context.Context // of all of them
+	stop context.CancelFunc
+	wg   sync.WaitGroup
+	shut bool
+}
+
+func (c *commandRuns) start(run func(context.Context)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.shut {
+		return
+	}
+	if c.ctx == nil {
+		c.ctx, c.stop = context.WithCancel(context.Background())
+	}
+	c.wg.Go(func() { run(c.ctx) })
+}
+
+// commandPatience is how long a server that stops lets them finish.
+const commandPatience = 5 * time.Second
+
+func (c *commandRuns) close() {
+	c.mu.Lock()
+	c.shut = true
+	stop := c.stop
+	c.mu.Unlock()
+	if stop == nil {
+		return
+	}
+	late := time.AfterFunc(commandPatience, stop)
+	c.wg.Wait()
+	late.Stop()
+	stop()
 }
 
 // latestTask is a session's newest task, or nil.
