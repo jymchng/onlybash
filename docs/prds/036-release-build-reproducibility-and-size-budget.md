@@ -259,10 +259,10 @@ back.
 | the writes of `strings.Builder`, with the growing of its buffer, at every use in the TUI (card #396) | inlining | `textBuilder` in `internal/tui`; what collects a streamed answer, and the packages on the way of a request, keep `strings.Builder` | 139,264 B |
 | `errBadRequest`, `errNotFound`, `NewError` (API), `fail` (goal-max), `problem` (plugins) at every error (card #396) | inlining | `//go:noinline` | 28,672 B |
 | `indentedLines`, `newStyles`, `stylesFor`, `goalViewNote` at every use in the TUI (card #396) | inlining | `//go:noinline` | 8,192 B |
-| a function that compares two values, for each struct type that can be compared and is in the file (card #421) | the type's descriptor | a first field `_ [0]func()`, of size 0, in 65 large structs that nobody compares | @1@ |
-| 180 more cold helpers, each at 3 to 34 places (card #421) | inlining | `//go:noinline` | @2@ |
-| the schemas of the tools, written out as maps: some 130 B of code for each entry (card #421) | a map literal is code | `stringSchema`, `typeSchema`, `enumSchema`, `objectSchema` as calls | @3@ |
-| `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | @4@ |
+| a function that compares two values, for each struct type that can be compared and is in the file (card #421) | the type's descriptor | a first field `_ [0]func()`, of size 0, in 65 large structs that nobody compares | 36,864 B |
+| 180 more cold helpers, each at 3 to 34 places (card #421) | inlining | `//go:noinline` | 204,800 B |
+| the schemas of the tools, written out as maps: some 130 B of code for each entry (card #421) | a map literal is code | `stringSchema`, `typeSchema`, `enumSchema`, `objectSchema` as calls | 8,192 B |
+| `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | 53,248 B |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
