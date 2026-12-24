@@ -47,7 +47,8 @@ func TestSkillCommandsInARun(t *testing.T) {
 				read = req.Messages[len(req.Messages)-1].Content
 				return say("ok")
 			})
-			home, _ := os.UserHomeDir()
+			home := os.Getenv("HOME") // the harness's
+			t.Setenv("USERPROFILE", home)
 			project, plugin := t.TempDir(), t.TempDir()
 			root := map[string]string{"user": filepath.Join(home, ".claude"), "project": filepath.Join(project, ".claude"), "plugin": plugin}[c.where]
 			file, typed := filepath.Join(root, "skills", "probe", "SKILL.md"), "/probe"

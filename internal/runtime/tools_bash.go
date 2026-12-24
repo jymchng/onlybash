@@ -254,7 +254,7 @@ func (e *EngineImpl) runWatchedShell(ctx context.Context, cfg *Config, req sandb
 	var sentTail string
 	sendTail := func() {
 		total := sh.log.Total()
-		if total == sent || toolCallIDFrom(ctx) == "" { // a skill's own command
+		if total == sent {
 			return
 		}
 		data, _, _ := sh.log.ReadFrom(max(0, total-liveTailBytes), 0)

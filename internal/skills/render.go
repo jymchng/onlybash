@@ -174,9 +174,6 @@ func (f *filler) text(s string) string {
 	return b.String()
 }
 
-// interpreter is a shell or another program that takes a program.
-const interpreter = `(?:(?:ba|da|z|k|fi|a)?sh|python[0-9.]*|perl|ruby|node|bun|deno|php|lua|osascript|pwsh|powershell)(?:\.exe)?`
-
 var (
 	// plainRE is what no shell reads as more than a word.
 	plainRE = lazyregexp.New(`^[\pL\pN_./:@%+,-]*$`)
@@ -187,11 +184,12 @@ var (
 	// even a quoted word: here-documents, backquotes, $'…', arithmetic,
 	// [[ … ]], ${…} with more than a name, array indexes.
 	unclearRE = lazyregexp.New("<<|`|\\(\\(|\\[\\[|\\$\\[|\\$['\"]|\\$\\{[A-Za-z0-9_]*[^A-Za-z0-9_}]|[A-Za-z0-9_]\\[")
-	// evaluatesRE is a program that runs its arguments, or its input, as a
-	// program.
-	evaluatesRE = lazyregexp.New(`(?:^|[\s/;&|("'=])(?:(?:eval|ssh|su|parallel|trap|watch|let|declare|typeset)(?:$|[\s"';)])|` +
-		interpreter + `\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:-[A-Za-z]*[ceEpr]|--(?:eval|print|command)|-[cC]ommand|eval)(?:$|[\s"'=]))|` +
-		`\|\s*(?:\S+\s+)?(?:\S*/)?` + interpreter + `\s*(?:-s?\s*)?(?:$|[;|&)\n])`)
+	// evaluatesRE is a program that runs its arguments as a program; codeRE an
+	// interpreter with an option for that; inputRE one that reads its program
+	// from a pipe.
+	evaluatesRE = lazyregexp.New(`(?:^|[\s/;&|("'=])(?:eval|ssh|su|parallel|trap|watch|let|declare|typeset)(?:$|[\s"';)])`)
+	codeRE      = lazyregexp.New(`(?:^|[\s/;&|("'=])(?:(?:ba|da|z|k|fi|a)?sh|python[0-9.]*|perl|ruby|node|bun|deno|php|lua|osascript|pwsh|powershell)(?:\.exe)?\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*(?:-[A-Za-z]*[ceEpr]|--(?:eval|print|command)|-[cC]ommand|eval)(?:$|[\s"'=])`)
+	inputRE     = lazyregexp.New(`\|\s*(?:\S+\s+)?(?:\S*/)?(?:(?:ba|da|z|k|fi|a)?sh|python[0-9.]*|perl|ruby|node|bun|deno|php|lua|osascript|pwsh|powershell)(?:\.exe)?\s*(?:-s?\s*)?(?:$|[;|&)\n])`)
 	// languageRE is one whose first argument is a program: what is put
 	// inside that program is read as part of it.
 	languageRE = lazyregexp.New(`(?:^|[\s/;&|("'=])(?:[gmn]?awk|g?sed|perl|jq|yq|sqlite3|psql|mysql)(?:$|[\s"';)])`)
@@ -216,7 +214,8 @@ func (f *filler) command(s string) (_ string, hasArgs bool, err error) {
 			return
 		}
 		switch {
-		case comment, inner, from > 0 && s[from-1] == '$', unclearRE.MatchString(s), evaluatesRE.MatchString(s), languageRE.MatchString(s) && !wholeWord(s, from, to, quote):
+		case comment, inner, from > 0 && s[from-1] == '$', unclearRE.MatchString(s), evaluatesRE.MatchString(s), codeRE.MatchString(s), inputRE.MatchString(s),
+			languageRE.MatchString(s) && !wholeWord(s, from, to, quote):
 			err = errors.New("an argument with blanks or special characters cannot be put into this command safely; " +
 				"use one plain word, or change the command so that the argument is a word of its own, such as: program \"$ARGUMENTS\"")
 			return
