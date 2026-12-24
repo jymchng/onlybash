@@ -23,6 +23,8 @@ type Unsaved struct {
 }
 
 // Open is NewTranscript and Load, of the unsaved state when there is one.
+//
+//go:noinline
 func (u *Unsaved) Open(path string) (*Transcript, error) {
 	t := NewTranscript(path)
 	t.unsaved = u

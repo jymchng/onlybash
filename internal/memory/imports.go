@@ -51,6 +51,7 @@ type Imports struct {
 
 // Loaded is an instruction file with its text, or one left out.
 type Loaded struct {
+	_         [0]func()
 	File      File
 	Text      string
 	Truncated bool   // Text is only the start

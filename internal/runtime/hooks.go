@@ -100,6 +100,7 @@ func scratchpad(transcript string) string {
 
 func isSubagent(cfg *Config) bool { return cfg.Task != nil && cfg.Task.ParentTaskID != "" }
 
+//go:noinline
 func (e *EngineImpl) runHooks(ctx context.Context, cfg *Config, req hooks.Request) hooks.Outcome {
 	return cfg.Hooks.Run(ctx, req, func(kind string, data map[string]any) { e.emit(cfg, kind, data) })
 }
@@ -119,6 +120,7 @@ func hookConcerns(cfg *Config, call model.ToolCall) bool {
 	return false
 }
 
+//go:noinline
 func callInput(call model.ToolCall) json.RawMessage {
 	if s := strings.TrimSpace(call.Arguments); s != "" {
 		return json.RawMessage(s)

@@ -49,6 +49,8 @@ func (l *ledger) add(s core.Spending) {
 }
 
 // addSpending adds s to the row of its day, project and model.
+//
+//go:noinline
 func addSpending(rows []core.Spending, s core.Spending) []core.Spending {
 	for i := range rows {
 		if r := &rows[i]; r.Model == s.Model && r.Project == s.Project && r.Day == s.Day {
@@ -206,7 +208,8 @@ func (s *Server) sessionBudget(ctx context.Context, task *core.Task, agent *core
 }
 
 // budgetExceeded runs the person's budgetExceededCommand for a turn that a
-// budget ended, with the with the turn as JSON on stdin. Only a server that stops waits for it.
+// budget ended, with the turn as JSON on stdin. Only a server that stops waits
+// for it.
 func (s *Server) budgetExceeded(task *core.Task, agent *core.Agent) {
 	st, err := config.LoadSettings() // without what a project's files say
 	if err != nil || st.BudgetExceededCommand == "" {

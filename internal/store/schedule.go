@@ -28,6 +28,7 @@ func Interrupted(t *core.Task) bool {
 	return t.State == core.TaskFailed && strings.Contains(t.Error, core.InterruptedNext)
 }
 
+//go:noinline
 func checkSchedule(s *core.Schedule) error {
 	if s == nil || s.ID == "" {
 		return errs.Errorf("schedule: id is required: %w", ErrInvalidArgument)

@@ -77,7 +77,7 @@ Cards and the names P11 to P24 are explained under
 | `/list-agents`, `/peers` | missing | the agent panel (`↓`) and the hub show them; P15 |
 | `/login`, `/logout` | missing | `onlybash auth login` and `logout` in a shell |
 | `/loop` | missing | `/schedule add` starts a new session each time instead; P13 |
-| `/mcp` | partly | panel with approval, tools and sign-in; no `reconnect`, `enable`, `disable` as arguments (`internal/tui/mcp_panel.go`); card 406 |
+| `/mcp` | same | `enable` does not approve a project's server: `/mcp approve` does |
 | `/memory` | same | also shows imports, sizes and what was left out |
 | `/model` | partly | saves for new sessions, Tab for this one; no effort slider in it |
 | `/notifications` | missing | P24 |
@@ -332,8 +332,9 @@ listed by `onlybash config` under "Ignored Claude Code keys".
 | `headersHelper`, `cwd` | missing | card 406 |
 | tools | same | names, output limit |
 | resources, prompts | same | [Resources and prompts](skills-and-mcp.md#resources-and-prompts) |
-| elicitation, roots | missing | `internal/mcp/client.go`; card 406 |
-| `list_changed` | missing | the notice is dropped (`internal/mcp/client.go`); card 406 |
+| elicitation | partly | forms; no links to open and no fields that are lists ([Questions of a server](skills-and-mcp.md#questions-of-a-server)) |
+| roots | missing | `internal/mcp/client.go` |
+| `list_changed` | partly | over HTTP only while a call runs: no stream is held open |
 | reconnecting | partly | with the next run, after 30 seconds |
 | channels, events, tasks on the server | missing | P24 |
 | claude.ai connectors | not for OnlyBash | |
@@ -447,7 +448,7 @@ Numbers are cards on the board; P11 to P24 have no number yet.
 | 401 | the system prompt and subagents from a file or a flag |
 | 403 | the frontmatter of skills |
 | 405 | `/fork`, `/subtask` and `context: fork` |
-| 406 | MCP elicitation, `headersHelper`, changed lists |
+| 406 | the rest of MCP: `headersHelper`, `cwd`, importing servers, `mcp serve`, WebSocket, skills from servers |
 | 407 | missing keys, the transcript view, Claude Code's `keybindings.json` |
 | 409 | the fields of agent files |
 | 410 | hooks in skills and agent files |

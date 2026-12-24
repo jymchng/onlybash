@@ -1,0 +1,40 @@
+┌─┐┌┐┌┬  ┬ ┬╔╗ ┌─┐┌─┐┬ ┬   OnlyBash v0.1.0-dev
+│ ││││││  └┬┘╠╩╗├─┤└─┐├─┤  standin-1
+└─┘┘└┘┴─┘ ┴ ╚═╝┴ ┴└─┘┴ ┴   /data/workspace/wt/tmp-406/r60/p…
+
+  1 project MCP server needs approval · /mcp
+
+  MCP Servers
+  api  project  needs approval · /mcp approve api
+  git  user     disabled
+
+✗ api comes with the project: look at it in /mcp, then /mcp
+  approve api
+
+  MCP Servers
+  api  project  needs approval · /mcp approve api
+  git  user     ✔ connected · 1 tool
+
+✗ No MCP server is called nothing.
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  git
+  MCP server
+
+  Status:        ✔ connected
+  Scope:         user
+  Command:       python3 -I /data/workspace/wt/tmp…
+  Server:        git 1.0
+  Capabilities:  1 tool
+
+  ❯ View tools
+    Reconnect
+    Disable
+    Back
+
+  ↑/↓ to navigate · enter to select · esc to go back
+

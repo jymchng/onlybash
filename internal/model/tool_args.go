@@ -18,6 +18,8 @@ func IsObject(s string) bool {
 // string when it is a JSON object, else {}. A server that parses the history
 // would refuse every later request over one malformed call; the transcript
 // keeps what the model wrote.
+//
+//go:noinline
 func objectArguments(s string) string {
 	if IsObject(s) {
 		return s

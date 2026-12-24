@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jymchng/onlybash/internal/mcp"
 	"github.com/jymchng/onlybash/internal/memory"
 )
 
@@ -28,7 +29,7 @@ var flagSamples = map[string]string{
 	"autoCompact": `false`, "autoCompactTokens": `50000`, "compactMethod": `"warm"`, "compactKeepTokens": `9000`,
 	"autoMemoryEnabled": `false`, "autoMemoryDirectory": `"/tmp/mem"`, "instructionIndex": `false`,
 	"maxOutputTokens": `1234`, "promptCaching": `false`, "promptCacheTTL": `"1h"`, "repeatCallNotice": `[7,9]`,
-	"enableAllProjectMcpServers": `true`, "enabledMcpjsonServers": `["pj"]`, "disabledMcpjsonServers": `["pj"]`,
+	"enableAllProjectMcpServers": `true`, "enabledMcpjsonServers": `["pj"]`, "disabledMcpjsonServers": `["pj"]`, "disabledMcpServers": `["mine"]`,
 	"skillOverrides": `{"deploy":"off"}`, "availableModels": `["small-*"]`, "fallbackModel": `["small-1"]`, "disableAllHooks": `true`,
 	"defaultSessionBudgetUsd": `2.5`, "outputStyle": `"Concise"`,
 
@@ -52,7 +53,7 @@ var flagSamples = map[string]string{
 // flagBase is what the user's file says before, where a key only changes
 // something else than the default.
 var flagBase = map[string]string{
-	"sandboxNetwork": `{"sandboxNetwork":true}`, "disabledMcpjsonServers": `{"enableAllProjectMcpServers":true}`,
+	"sandboxNetwork": `{"sandboxNetwork":true}`, "disabledMcpjsonServers": `{"enableAllProjectMcpServers":true}`, "disabledMcpServers": `{"mcpServers":{"mine":{"command":"m"}}}`,
 }
 
 // readFor is what a run gets from the settings for a key, by the functions
@@ -93,6 +94,7 @@ var readFor = map[string]func(dir string, f *Settings) any{
 	"enableAllProjectMcpServers": serverState,
 	"enabledMcpjsonServers":      serverState,
 	"disabledMcpjsonServers":     serverState,
+	"disabledMcpServers":         serverState,
 	"skillOverrides":             func(dir string, f *Settings) any { o, _ := SkillOverrides(dir, f); return o["deploy"] },
 	"disableBundledSkills":       func(dir string, f *Settings) any { return BundledSkillsOff(dir, f) },
 	"disableAllHooks":            nil,               // hooks.Load reads it: TestSettingsFlagInASession
@@ -118,6 +120,9 @@ func flagBudget(dir string, f *Settings) any {
 
 func serverState(dir string, f *Settings) any {
 	list, _ := MCPEntries(dir, f)
+	if i := slices.IndexFunc(list, func(e mcp.Entry) bool { return e.Name == "mine" }); i >= 0 {
+		return list[i]
+	}
 	for _, e := range list {
 		if e.Name == "pj" {
 			return e

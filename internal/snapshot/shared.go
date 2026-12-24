@@ -23,6 +23,7 @@ type batch struct {
 
 // turnShot is what one turn wants of a snapshot, and what it got.
 type turnShot struct {
+	_           [0]func()
 	session, id string
 	what        string // the ref: "before" or "after"
 	before      string // the tree to compare with, for "after"

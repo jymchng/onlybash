@@ -102,6 +102,7 @@ type manifest struct {
 	} `json:"extensions"`
 }
 
+//go:noinline
 func set(raw json.RawMessage) bool { return len(raw) > 0 && string(raw) != "null" }
 
 // Options for Load.
@@ -518,6 +519,7 @@ func (l *loader) each(key, where string, raw json.RawMessage, fn func(file strin
 	}
 }
 
+//go:noinline
 func (l *loader) hooks(where string, raw json.RawMessage) {
 	l.each("hooks", where, raw, func(file string, obj json.RawMessage) {
 		if file != where { // a hooks file wraps the event map

@@ -44,6 +44,7 @@ var httpClient = &http.Client{Transport: netenv.Default(), Timeout: 30 * time.Se
 
 // DeviceCode is a pending device-code sign-in.
 type DeviceCode struct {
+	_         [0]func()
 	ID        string
 	UserCode  string
 	VerifyURL string
@@ -192,6 +193,7 @@ func BrowserLogin(ctx context.Context, open func(string)) (Credential, error) {
 
 // tokenResponse is the token endpoint's answer.
 type tokenResponse struct {
+	_            [0]func()
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
 	IDToken      string `json:"id_token"`

@@ -40,15 +40,11 @@ func (e *EngineImpl) readTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        "read",
 			Description: readDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"path":   stringSchema("The file to read, relative to the workspace root."),
-					"offset": map[string]any{"type": "integer", "description": "The line to start at, counting from 1. Only for files too large to read whole."},
-					"limit":  map[string]any{"type": "integer", "description": "How many lines to return. Only for files too large to read whole."},
-				},
-				"required": []string{"path"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"path":   stringSchema("The file to read, relative to the workspace root."),
+				"offset": typeSchema("integer", "The line to start at, counting from 1. Only for files too large to read whole."),
+				"limit":  typeSchema("integer", "How many lines to return. Only for files too large to read whole."),
+			}, "path"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args readArgs
@@ -177,14 +173,10 @@ func (e *EngineImpl) writeTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        "write",
 			Description: writeDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"path":    stringSchema("The file to write, relative to the workspace root; missing parent folders are created."),
-					"content": stringSchema("The complete content of the file."),
-				},
-				"required": []string{"path", "content"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"path":    stringSchema("The file to write, relative to the workspace root; missing parent folders are created."),
+				"content": stringSchema("The complete content of the file."),
+			}, "path", "content"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args writeArgs
@@ -221,16 +213,12 @@ func (e *EngineImpl) editTool(cfg *Config, ws *Workspace) tool {
 		schema: model.ToolSchema{
 			Name:        "edit",
 			Description: editDescription,
-			Parameters: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"path":        stringSchema("The file to change, relative to the workspace root."),
-					"old_string":  stringSchema("The exact text to replace, indentation included; it must occur once unless replace_all is set."),
-					"new_string":  stringSchema("The text to put in its place; it must differ from old_string."),
-					"replace_all": map[string]any{"type": "boolean", "description": "Replace every occurrence of old_string (default false), e.g. to rename a variable."},
-				},
-				"required": []string{"path", "old_string", "new_string"},
-			},
+			Parameters: objectSchema(map[string]any{
+				"path":        stringSchema("The file to change, relative to the workspace root."),
+				"old_string":  stringSchema("The exact text to replace, indentation included; it must occur once unless replace_all is set."),
+				"new_string":  stringSchema("The text to put in its place; it must differ from old_string."),
+				"replace_all": typeSchema("boolean", "Replace every occurrence of old_string (default false), e.g. to rename a variable."),
+			}, "path", "old_string", "new_string"),
 		},
 		exec: func(ctx context.Context, raw json.RawMessage) toolResult {
 			var args editArgs

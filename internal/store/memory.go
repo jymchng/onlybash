@@ -210,6 +210,7 @@ func (m *Memory) indexTaskLocked(t *core.Task) {
 	}
 }
 
+//go:noinline
 func (m *Memory) unindexTaskLocked(t *core.Task) {
 	if t == nil {
 		return
