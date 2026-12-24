@@ -120,6 +120,9 @@ type Config struct {
 	AutoMemory *memory.Notes
 	// ExternalTools are offered beside the built-in tools (MCP servers').
 	ExternalTools []ExternalTool
+	// About, when set, goes out with task.started, and the names of the run's
+	// tools in it: what the turn has, for a client that asked (MetaDescribe).
+	About map[string]any
 	// ModeCeiling, when set, narrows the run's permission mode to at most
 	// this one (a workflow phase that must stay read-only runs with plan,
 	// PRD-018), unless the person changed the session's mode during the

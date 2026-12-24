@@ -140,17 +140,69 @@ func (r *PermissionRules) asks(ctx context.Context, d ruleDecision, rule string)
 	return "The rule " + strconv.Quote(rule) + " in " + r.source(rule) + " asks the user first. "
 }
 
+// asksToRead reports whether an ask rule names a command that only reads.
+// byPath is a Read rule: it is about the file, so no answer about the program
+// covers it.
+func (r *PermissionRules) asksToRead(part, root string) (ask, byPath bool) {
+	if d, _ := r.decide("bash", part, root); d != ruleAsk || !readOnlyCommand(part, root) {
+		return false, false
+	}
+	files := &PermissionRules{}
+	for _, rule := range r.Ask {
+		if strings.HasPrefix(rule, "Read") {
+			files.Ask = append(files.Ask, rule)
+		}
+	}
+	d, _ := files.decide("bash", part, root)
+	return true, d == ruleAsk
+}
+
 // answered reports whether "don't ask again" covers what the ask rules name in
 // a line. That it only reads is no answer.
 func (r *PermissionRules) answered(m *Modes, session, line, root string) (yes bool) {
 	for _, s := range splitCommand(line) {
-		if p, _ := sessionPrefix(s.text); p != "" && m.allowed(session, "bash:"+p) {
+		ask, byPath := r.asksToRead(s.text, root)
+		if p, _ := sessionPrefix(s.text); p != "" && !byPath && m.allowed(session, "bash:"+p) {
 			yes = true
-		} else if d, _ := r.decide("bash", s.text, root); d == ruleAsk {
+		} else if ask {
 			return false
 		}
 	}
 	return yes
+}
+
+// askedKeys are what "don't ask again" covers in a line that an ask rule
+// names: keys and scope, which leave out what only reads, unless the rule is
+// about just that.
+func (r *PermissionRules) askedKeys(line, root string, keys []string, scope string) ([]string, string) {
+	var prefixes []string
+	reads, exact := true, false
+	for _, s := range splitCommand(line) {
+		ask, byPath := r.asksToRead(s.text, root)
+		if !ask && (readOnlyCommand(s.text, root) || strings.HasPrefix(s.text, "cd ")) {
+			continue
+		}
+		p, only := sessionPrefix(s.text)
+		exact = exact || only || byPath || p == ""
+		if !ask {
+			reads = false
+		} else if !slices.Contains(prefixes, p) {
+			prefixes = append(prefixes, p)
+		}
+	}
+	switch {
+	case len(prefixes) == 0 && !reads:
+		return keys, scope
+	case hasSubstitution(line):
+		return nil, "" // it may read something else tomorrow
+	case exact || !reads || len(prefixes) == 0:
+		return []string{exactLine + line}, scopeExact
+	}
+	keys = nil
+	for _, p := range prefixes {
+		keys = append(keys, "bash:"+p)
+	}
+	return keys, joinWords(prefixes)
 }
 
 // asksAboutCall reports whether a call has to wait for the person because of

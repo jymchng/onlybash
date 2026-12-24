@@ -340,8 +340,9 @@ func (e *EngineImpl) ask(ctx context.Context, cfg *Config, class permClass, tool
 	why := "" // an allowed command is asked about
 	if class == permExec {
 		allowed := commandAllowedBySession(cfg.Modes, sessionID, detail, cfg.Workspace)
-		if effectiveMode(cfg) == core.PermBypass { // only an ask rule leads here
+		if asked != "" {
 			allowed = allowed && cfg.Rules.answered(cfg.Modes, sessionID, detail, cfg.Workspace)
+			keys, scope = cfg.Rules.askedKeys(detail, cfg.Workspace, keys, scope)
 		}
 		writes := blockedWrites(cfg, detail)
 		if effectiveMode(cfg) == core.PermAcceptEdits {

@@ -1,0 +1,6 @@
+$ onlybash -p hello --verbose --output-format stream-json --
+mcp-config ../mcp.json | jq -c 'select(.subtype=="init")'
+{"cwd":"/data/workspace/wt/tmp-402/shot3017549/proj","model"
+:"big-1","permissionMode":"auto","session_id":"ses_my1p1ec62
+d6d349b40fafc27","subtype":"init","type":"system"}
+$

@@ -1,0 +1,10 @@
+$ onlybash -p hello --verbose --output-format stream-json --mcp-config ../mcp.json | jq -c 'select(.
+subtype=="init")'
+{"agents":[],"cwd":"/data/workspace/wt/tmp-402/shot3020504/proj","mcp_server_errors":[{"message":"un
+known transport \"carrier-pigeon\" (want stdio, http or sse)","name":"old","type":"invalid_config"}]
+,"mcp_servers":[{"name":"gone","status":"failed"}],"model":"big-1","permissionMode":"auto","plugins"
+:[],"session_id":"ses_my1p22he82bd87ebca85cf1c","slash_commands":["code-review","review","security-r
+eview"],"subtype":"init","tools":["bash","view_image","transcript","todo_write","auto_memory","task"
+,"send_message","spawn_session","session_status","web_fetch","web_search","shell_output","kill_shell
+"],"type":"system","uuid":"64052d50-6961-48ed-a40c-383eedd74876"}
+$

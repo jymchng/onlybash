@@ -158,9 +158,11 @@ func (e *EngineImpl) waitIfPaused(ctx context.Context) error {
 type runState struct {
 	// endedByTool names the turn tool whose success ended the run.
 	endedByTool string
-	startedAt   time.Time            // when the run began
-	watch       func() time.Duration // since then, for the completion's elapsed_ms
-	clock       func() time.Time
+	// stopReason is why the model's last reply ended.
+	stopReason string
+	startedAt  time.Time            // when the run began
+	watch      func() time.Duration // since then, for the completion's elapsed_ms
+	clock      func() time.Time
 	// style is the output style in the system prompt, and styleMark names
 	// the one this run's prompt changes to (output_style.go).
 	style     core.OutputStyle
@@ -287,7 +289,12 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		}
 	}
 	e.transitionTask(&cfg, core.TaskRunning, "", "")
-	e.emit(&cfg, "task.started", map[string]any{"mode": string(exec.Mode)})
+	started := map[string]any{"mode": string(exec.Mode)}
+	if cfg.About != nil {
+		cfg.About["tools"] = append([]string{}, st.tools.order...)
+		started["about"] = cfg.About
+	}
+	e.emit(&cfg, "task.started", started)
 	e.reportImports(&cfg, instructions)
 
 	hookAdd := ""
@@ -509,6 +516,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		if resp == nil {
 			resp = &model.Response{}
 		}
+		st.stopReason = resp.StopReason
 		replied := req.Model
 		if resp.ReasoningOff > 0 && !st.reasoningOff {
 			st.reasoningOff = true
@@ -1016,12 +1024,16 @@ func (e *EngineImpl) checkpoint(ctx context.Context, st *runState, state string)
 func endPayload(st *runState, key, text string) map[string]any {
 	used := st.meter.Usage()
 	return map[string]any{
-		key:             text,
-		"turn":          st.turn,
-		"tokens":        used.Total(),
-		"input_tokens":  used.InputTokens,
-		"output_tokens": used.OutputTokens,
-		"cost_usd":      st.meter.Cost(),
+		key:                  text,
+		"turn":               st.turn,
+		"tokens":             used.Total(),
+		"input_tokens":       used.InputTokens,
+		"output_tokens":      used.OutputTokens,
+		"cache_read_tokens":  used.CacheRead,
+		"cache_write_tokens": used.CacheWrite,
+		"cost_usd":           st.meter.Cost(),
+		"api_ms":             st.spending.waited().Milliseconds(),
+		"stop_reason":        st.stopReason,
 	}
 }
 
@@ -1049,7 +1061,27 @@ func (e *EngineImpl) interruption(ctx context.Context, st *runState) error {
 func (e *EngineImpl) failRun(st *runState, err error, state string) {
 	_ = e.checkpoint(context.WithoutCancel(context.Background()), st, state)
 	e.transitionTask(st.cfg, core.TaskFailed, "", err.Error())
-	e.emit(st.cfg, "task.failed", endPayload(st, "error", err.Error()))
+	data := endPayload(st, "error", err.Error())
+	data["reason"] = failReason(st, err)
+	e.emit(st.cfg, "task.failed", data)
+}
+
+// failReason is why a turn failed, in the words of Claude Code's
+// terminal_reason.
+func failReason(st *runState, err error) string {
+	switch {
+	case errors.Is(err, ErrBudgetExceeded):
+		return "budget_exhausted"
+	case errors.Is(err, ErrMaxTurns):
+		return "max_turns"
+	case errors.Is(err, errPromptBlocked):
+		return "hook_stopped"
+	case st.turn == 0:
+		return "turn_setup_failed"
+	case model.IsContextOverflow(err):
+		return "prompt_too_long"
+	}
+	return "api_error"
 }
 
 // answerAlone completes a run with an answer that needed no model.
@@ -1618,13 +1650,15 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	watch := e.stopwatch(cfg)
 	var out toolResult
 	ctx, comments := withComments(ctx)
-	if refused == nil {
+	byHook := refused != nil
+	if !byHook {
 		if refused = cfg.Rules.refusesCall(call.Name); refused == nil {
 			ctx, refused = e.permitCall(ctx, cfg, call)
 		}
 	}
 	if refused != nil {
 		out = *refused
+		out.refused = true
 	} else {
 		out = safeDispatch(ctx, cfg, st, call)
 	}
@@ -1663,6 +1697,13 @@ func (e *EngineImpl) runToolCall(ctx context.Context, cfg *Config, st *runState,
 	}
 	for k, v := range shellPreview(call.Name, out) {
 		endData[k] = v
+	}
+	if out.refused {
+		// What the model was told, whole, for a client that reports refusals.
+		endData["refused"], _ = out.Data["error"].(string)
+		if byHook {
+			endData["refused_by_hook"] = true
+		}
 	}
 	if out.Data["unsandboxed"] == true {
 		endData["unsandboxed"] = true

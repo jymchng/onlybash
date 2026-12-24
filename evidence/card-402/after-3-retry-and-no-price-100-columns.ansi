@@ -1,0 +1,15 @@
+$ onlybash -p hello --model limited-1 --fallback-model small-1 --verbose --output-format stream-json
+ 2>/dev/null | jq -c 'select(.subtype=="api_retry" or .type=="result")'
+[1m{[34m"attempt"[39m:[0m1[1m,[34m"error"[39m:[0m[32m"rate_limit"[1m[39m,[34m"error_status"[39m:[0m429[1m,[34m"max_retries"[39m:[0m2[1m,[34m"retry_delay_ms"[39m:[0m1729[1m,[34m"session_
+id"[39m:[0m[32m"ses_my1p24n60a91745f68bc6a60"[1m[39m,[34m"subtype"[39m:[0m[32m"api_retry"[1m[39m,[34m"type"[39m:[0m[32m"system"[1m[39m,[34m"uuid"[39m:[0m[32m"22f40fe4-7863-4893-
+98b7-5e379e939753"[1m[39m}[0m
+[1m{[34m"attempt"[39m:[0m2[1m,[34m"error"[39m:[0m[32m"rate_limit"[1m[39m,[34m"error_status"[39m:[0m429[1m,[34m"max_retries"[39m:[0m2[1m,[34m"retry_delay_ms"[39m:[0m1955[1m,[34m"session_
+id"[39m:[0m[32m"ses_my1p24n60a91745f68bc6a60"[1m[39m,[34m"subtype"[39m:[0m[32m"api_retry"[1m[39m,[34m"type"[39m:[0m[32m"system"[1m[39m,[34m"uuid"[39m:[0m[32m"ab4656e9-3b7f-4df8-
+b555-cce8c500dc58"[1m[39m}[0m
+[1m{[34m"duration_api_ms"[39m:[0m0[1m,[34m"duration_ms"[39m:[0m3884[1m,[34m"is_error"[39m:[0mfalse[1m,[34m"modelUsage"[39m:{[34m"small-1"[39m:{[34m"cacheCreationInpu
+tTokens"[39m:[0m0[1m,[34m"cacheReadInputTokens"[39m:[0m0[1m,[34m"costUSD"[39m:[0m[90mnull[1m[39m,[34m"inputTokens"[39m:[0m100[1m,[34m"outputTokens"[39m:[0m20[1m,[34m"webSearchReq
+uests"[39m:[0m0[1m}},[34m"num_turns"[39m:[0m1[1m,[34m"permission_denials"[39m:[],[34m"result"[39m:[0m[32m"Hello from the stand-in."[1m[39m,[34m"session_id"[39m:[0m[32m"s
+es_my1p24n60a91745f68bc6a60"[1m[39m,[34m"stop_reason"[39m:[0m[32m"end_turn"[1m[39m,[34m"subtype"[39m:[0m[32m"success"[1m[39m,[34m"terminal_reason"[39m:[0m[32m"complet
+ed"[1m[39m,[34m"total_cost_usd"[39m:[0m[90mnull[1m[39m,[34m"type"[39m:[0m[32m"result"[1m[39m,[34m"usage"[39m:{[34m"cache_creation_input_tokens"[39m:[0m0[1m,[34m"cache_read_input
+_tokens"[39m:[0m0[1m,[34m"input_tokens"[39m:[0m100[1m,[34m"output_tokens"[39m:[0m20[1m},[34m"uuid"[39m:[0m[32m"117eb708-3abe-4fd0-8ea5-2b85272309d6"[1m[39m}[0m
+$
