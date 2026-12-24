@@ -187,7 +187,7 @@ disabled` and starts nothing (PRD-026).
 
 ## Reference captures
 
-The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. Compatibility work is tracked in the project requirements. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/) · [Requirements](../REQUIREMENTS.md)
+The terminal layout and key bindings draw on live Claude Code sessions. The working pulse and goal controls were compared in tmux against version 2.1.346. The CLI help inventory records the reference commands and options. [Terminal captures](../research/claude-code-agent-ux/screenshots/) · [CLI inventory](../research/claude-code-cli/)
 
 ## Layout
 

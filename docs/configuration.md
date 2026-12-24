@@ -1519,7 +1519,6 @@ The `permissions` block is Claude Code's:
   (`*`, `$(…)`, several lines), for destructive commands, commands outside the
   sandbox and file edits, and when git tracks `settings.local.json`. Edits can be
   allowed for the session only. `/permissions` lists and removes saved rules.
-  out. "Don't ask again" answers work the same way.
   **Read-only commands** (`ls`, `cat`, `git status` …) run unasked in every
   mode, but only as the program of that name outside the project. `./ls`, a
   path other than the one the plain name leads to, or a name that your `PATH`
