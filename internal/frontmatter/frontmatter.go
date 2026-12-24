@@ -1,9 +1,10 @@
 // Package frontmatter reads the YAML header of Markdown instruction files
-// (skills, rules) without a YAML dependency.
+// (skills, agents, rules, output styles) without a YAML dependency.
 package frontmatter
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"strings"
 )
@@ -14,7 +15,8 @@ var ErrMissing = errors.New("missing YAML frontmatter (the file must start with 
 // Split separates YAML frontmatter from the body. It understands the subset
 // SKILL.md files use: "key: value" lines, quoted values, folded (>) and
 // literal (|) block scalars, and "- item" lists (joined with ", "). An
-// inline [a, b] list is returned as written: see List.
+// inline [a, b] list is returned as written: see List. Values may go on in
+// indented lines, and comments are no part of them.
 func Split(doc string) (map[string]string, string, error) {
 	doc = strings.TrimPrefix(doc, "\ufeff")
 	doc = strings.ReplaceAll(doc, "\r\n", "\n")
@@ -33,7 +35,9 @@ func Split(doc string) (map[string]string, string, error) {
 		body = ""
 	}
 	meta := map[string]string{}
-	var key, block string // block is ">" or "|" while reading a block scalar
+	// block is how the lines of a value belong together: ">" or "|" for a
+	// block scalar, "-" for a list, "+" for text or a [list] that may go on.
+	var key, block string
 	var lines []string
 	flush := func() {
 		if key == "" {
@@ -42,12 +46,16 @@ func Split(doc string) (map[string]string, string, error) {
 		switch block {
 		case "|":
 			meta[key] = strings.Join(lines, "\n")
-		case ">", "-":
-			sep := " "
-			if block == "-" {
-				sep = ", "
+		case ">":
+			meta[key] = strings.Join(lines, " ")
+		default:
+			var items []string
+			for _, l := range lines {
+				if l = unquote(Clean(l)); l != "" {
+					items = append(items, l)
+				}
 			}
-			meta[key] = strings.Join(lines, sep)
+			meta[key] = strings.Join(items, ", ")
 		}
 		key, block, lines = "", "", nil
 	}
@@ -56,42 +64,89 @@ func Split(doc string) (map[string]string, string, error) {
 	for sc.Scan() {
 		line := sc.Text()
 		trimmed := strings.TrimSpace(line)
-		if v, ok := strings.CutPrefix(line, "- "); ok && block == "-" {
-			lines = append(lines, unquote(strings.TrimSpace(v))) // a list need not be indented
+		item, isItem := strings.CutPrefix(trimmed, "- ")
+		indented := strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") || trimmed == ""
+		switch {
+		case block == "-" && isItem: // a list need not be indented
+			lines = append(lines, item)
+			continue
+		case indented && (block == "|" || block == ">"):
+			lines = append(lines, trimmed)
+			continue
+		case block != "" && (indented || block == "+" && lines[0][0] == '[' && trimmed[0] == ']'):
+			if len(lines) == 0 {
+				lines = append(lines, trimmed)
+			} else {
+				lines[len(lines)-1] += "\n" + trimmed
+			}
 			continue
 		}
-		if block != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") || trimmed == "") {
-			if block == "-" {
-				if v, ok := strings.CutPrefix(trimmed, "- "); ok {
-					lines = append(lines, unquote(v))
-				}
-				continue
-			}
-			lines = append(lines, trimmed)
+		if indented || trimmed[0] == '#' {
 			continue
 		}
 		flush()
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") || strings.HasPrefix(line, " ") {
-			continue
-		}
 		k, v, ok := strings.Cut(line, ":")
 		if !ok {
 			continue
 		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		switch {
-		case v == "|" || v == "|-" || v == "|+":
-			key, block = k, "|"
-		case v == ">" || v == ">-" || v == ">+":
-			key, block = k, ">"
-		case v == "":
-			key, block = k, "-" // a list may follow
+		key, v = unquote(strings.TrimSpace(k)), strings.TrimSpace(v)
+		switch head := Clean(v); {
+		case head == "":
+			block = "-" // a list may follow
+		case (head[0] == '|' || head[0] == '>') && strings.Trim(head[1:], "+-123456789") == "":
+			block = head[:1]
 		default:
-			meta[k] = unquote(v)
+			block, lines = "+", []string{v}
 		}
 	}
 	flush()
 	return meta, body, sc.Err()
+}
+
+// Clean is a value as YAML reads it: on one line and without comments. A #
+// begins one at the start or after a blank, but not in quotes.
+func Clean(v string) string {
+	list := strings.HasPrefix(v, "[")
+	var b []byte
+	var quote byte
+	for i := 0; i < len(v); i++ {
+		c, first := v[i], i == 0
+		blank := first || strings.IndexByte(" \t\n", v[i-1]) >= 0
+		switch {
+		case quote == '"' && c == '\\' && i+1 < len(v), quote == '\'' && c == quote && strings.HasPrefix(v[i+1:], "'"):
+			b = append(b, c)
+			i++
+			c = v[i]
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '#' && blank:
+			for i+1 < len(v) && v[i+1] != '\n' {
+				i++
+			}
+			b = bytes.TrimRight(b, " \t")
+			continue
+		case (c == '"' || c == '\'') && (first || list && (blank || v[i-1] == '[' || v[i-1] == ',')):
+			quote = c
+		}
+		if c == '\n' {
+			c = ' '
+		}
+		b = append(b, c)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// Bool reads a yes or no as Claude Code does; ok is false for anything else.
+func Bool(v string) (value, ok bool) {
+	switch strings.ToLower(v) {
+	case "true", "yes", "on", "1":
+		return true, true
+	case "false", "no", "off", "0":
+		return false, true
+	}
+	return false, false
 }
 
 func unquote(v string) string {

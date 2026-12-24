@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -571,6 +572,42 @@ func TestWorkflowPermissionPatchSurvivesPhases(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Card #413: an ask rule holds in the phases of a workflow in bypass mode.
+func TestWorkflowAskRuleInBypass(t *testing.T) {
+	script := model.NewScript(
+		step("implement_goal", tc("bash", map[string]any{"command": "touch phase.txt"})),
+		implemented("first"),
+		verified(true),
+		step("summarize", tc("complete_workflow", map[string]any{"summary": "done", "files": []string{}})),
+	)
+	f := newFlowServer(t, script, true)
+	writeSettings(t, os.Getenv("ONLYBASH_HOME"), `{"permissions":{"ask":["Bash(touch *)"]}}`)
+	c := f.client(t)
+	if err := c.SetPermissionMode(t.Context(), f.sess.ID, string(core.PermBypass)); err != nil {
+		t.Fatal(err)
+	}
+	run, err := c.StartWorkflow(t.Context(), f.sess.ID, client.StartWorkflowRequest{Intent: "one goal", Goals: []string{"first"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		pending, err := f.st.ListApprovals(t.Context(), "", core.ApprovalPending)
+		if err != nil || time.Now().After(deadline) {
+			t.Fatal("nothing asked", err)
+		}
+		if len(pending) > 0 {
+			if !strings.HasPrefix(pending[0].Detail, "touch phase.txt\n") {
+				t.Fatalf("asked about %q", pending[0].Detail)
+			}
+			if err := f.st.AnswerApproval(t.Context(), pending[0].ID, map[string]string{pending[0].Detail: "Yes"}, "test", core.Now()); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	f.wait(t, run.ID, core.WorkflowCompleted)
 }
 
 // S64-10 and the acceptance cases over HTTP, with the real executor: string

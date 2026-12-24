@@ -148,7 +148,7 @@ func (e *EngineImpl) permitNamed(ctx context.Context, cfg *Config, name string, 
 		r := errorResult("denied by the rule %q", rule)
 		return &r
 	case ruleAsk:
-		return e.ask(ctx, cfg, permExternal, name, string(raw), true)
+		return e.ask(ctx, cfg, permExternal, name, string(raw), true, cfg.Rules.asks(ctx, d, rule))
 	}
 	return nil
 }

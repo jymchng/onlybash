@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mrun: ls && cat main.go
+
+[38;5;205m[49m● [39mBash[38;5;245m(ls && cat main.go)
+[39m  [38;5;245m⎿ [39m [38;5;245mmain.go[39m
+     [38;5;245mpackage main[39m
+[38;5;245mThought for 4s, listed 1 directory[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":85,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\n
+  package main\n","timed_out":false}
+
+[38;5;245m✻ Pondered for 4s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: ls && cat main.go
+
+[38;5;205m[49m● [39mBash[38;5;245m(ls && cat main.go)
+[39m  [38;5;245m⎿ [39m [38;5;245mmain.go[39m
+     [38;5;245mpackage main[39m
+[38;5;245mThought for 0s, listed 1 directory[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":223,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"main.go\
+  npackage main\n","timed_out":false}
+
+[38;5;245m✻ Noodled for 0s · 240 tokens[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;214m⏵⏵ auto mode on[38;5;245m (shift+tab to cycle) · ← for agents[39m
+

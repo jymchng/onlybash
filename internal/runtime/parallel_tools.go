@@ -86,10 +86,10 @@ func (e *EngineImpl) wouldAsk(cfg *Config, class permClass, tool, detail string,
 		return false
 	case class == permExec && criticalRemoval(cfg, detail) != "":
 		return true
-	case mode == core.PermBypass:
-		return false
 	case decision == ruleAsk:
 		return true
+	case mode == core.PermBypass:
+		return false
 	case decision == ruleAllow && (mode != core.PermPlan || (class != permEdit && class != permExec)):
 		return false
 	}

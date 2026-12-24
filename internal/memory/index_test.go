@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jymchng/onlybash/internal/frontmatter"
 )
 
 func writeFiles(t testing.TB, root string, files map[string]string) {
@@ -339,6 +341,21 @@ func BenchmarkInstructionIndex(b *testing.B) {
 	for b.Loop() {
 		if got := x.Index(b.Context(), dirs); len(got.Entries) != 50 {
 			b.Fatal(len(got.Entries))
+		}
+	}
+}
+
+// Card #418: comments, and lists over several lines, in the header of a rule.
+func TestRulePathsAsYAML(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"paths: a/** # why":               "a/**",
+		"paths: [\"a/**\", # why\n  b/*]": "a/**|b/*",
+		"globs: [a, b] # why":             "a|b",
+	} {
+		meta, _, err := frontmatter.Split("---\n" + in + "\n---\n")
+		if got := strings.Join(rulePaths(meta), "|"); err != nil || got != want {
+			t.Errorf("%q: %q %v", in, got, err)
 		}
 	}
 }
