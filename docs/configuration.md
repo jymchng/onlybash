@@ -496,6 +496,14 @@ use, in your user settings. The level of a turn is the first of:
 
 `/effort` and `/status` say the level and where it comes from.
 
+Another level can make the provider read the whole conversation again without
+its cache; `/effort` [asks first](tui.md#a-change-that-costs) when that costs
+something. It is so for Claude models (Anthropic's prompt-caching page: a new
+`output_config.effort` can invalidate the cached messages, on some models all of
+it) and for OpenAI's, also on Azure, with a ChatGPT subscription and through a
+gateway (OpenAI's prompt-caching page: changing `reasoning.effort` can rewrite
+the hidden instructions). Other vendors' models are not asked about.
+
 ```json
 {"effortLevel": "medium", "modelSettings": {"claude-opus-4-8": {"effortLevel": "xhigh"}}}
 ```
@@ -1107,7 +1115,8 @@ overrides that choice, e.g. for a custom gateway. `DISABLE_PROMPT_CACHING=1`
 (Claude Code's variable) or `"promptCaching": false` turns caching off;
 `promptCacheTTL: "1h"` (or `ONLYBASH_PROMPT_CACHE_TTL`) requests the longer
 cache; `"24h"` asks OpenAI and the Responses API for extended retention
-(Anthropic uses its own 1h maximum). `ENABLE_PROMPT_CACHING_1H` and
+(Anthropic uses its own 1h maximum). While the cache lasts, `/model` and
+`/effort` [ask before they lose it](tui.md#a-change-that-costs). `ENABLE_PROMPT_CACHING_1H` and
 `FORCE_PROMPT_CACHING_5M` (Claude Code's variables) choose it from the
 environment. Cache reads and writes are reported in usage and priced with
 the model's `cacheRead` / `cacheWrite` prices.

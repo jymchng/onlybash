@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/envvar"
 )
@@ -79,15 +81,12 @@ func (e effortInForce) String() string {
 	return e.level + " (" + e.from + ")"
 }
 
-// effortCommand runs /effort: a level is for this session's next turns and,
-// except max and with --session, kept in the settings for the model in use.
-func (m *model) effortCommand(args string) {
-	command := strings.TrimSpace("/effort " + args)
-	id, provider := m.currentModelName(), m.provider
-	if e := m.viewedEntry(); e != nil && e.Provider != "" {
-		provider = e.Provider
-	}
-	level, session := "", false
+// effortReset reports a word for no level of one's own.
+func effortReset(level string) bool {
+	return level == "auto" || level == "default" || level == "reset"
+}
+
+func parseEffort(args string) (level string, session bool) {
 	for _, w := range strings.Fields(strings.ToLower(args)) {
 		switch {
 		case w == "--session":
@@ -98,6 +97,37 @@ func (m *model) effortCommand(args string) {
 			level += " " + w
 		}
 	}
+	return level, session
+}
+
+// effortCommand runs /effort, after a question when the change makes the
+// provider read a long conversation again.
+func (m *model) effortCommand(args string) {
+	level, session := parseEffort(args)
+	text := m.effortSwitchCost(level, session)
+	if text == "" {
+		m.setEffort(args)
+		return
+	}
+	now := m.effortFor(m.provider, m.opts.Model)
+	keep := firstNonEmptyStr(now.level, "auto")
+	m.askSwitch(&switchAsk{title: "Change the effort to " + level + "?", text: text, keep: keep,
+		yes: func(m *model) tea.Cmd { m.setEffort(args); return nil },
+		no: func(m *model) tea.Cmd {
+			m.sessionReply(strings.TrimSpace("/effort "+args), "Not changed. Effort level: "+now.String()+".", false)
+			return nil
+		}})
+}
+
+// setEffort applies /effort: a level is for this session's next turns and,
+// except max and with --session, kept in the settings for the model in use.
+func (m *model) setEffort(args string) {
+	command := strings.TrimSpace("/effort " + args)
+	id, provider := m.currentModelName(), m.provider
+	if e := m.viewedEntry(); e != nil && e.Provider != "" {
+		provider = e.Provider
+	}
+	level, session := parseEffort(args)
 	usage := "/effort LEVEL [--session]. LEVEL is " + strings.Join(config.EffortLevels, ", ") + " or auto."
 	var said []string
 	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
@@ -134,7 +164,7 @@ func (m *model) effortCommand(args string) {
 		if e := m.effortFor(provider, id); e.from == envvar.EffortLevel || e.taken != level {
 			say("In force now: %s.", e)
 		}
-	case level == "auto" || level == "default" || level == "reset":
+	case effortReset(level):
 		m.opts.Effort, m.opts.EffortPicked = "", false
 		if session {
 			say("Cleared this session's effort level.")

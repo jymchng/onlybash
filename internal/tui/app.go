@@ -320,6 +320,8 @@ type model struct {
 	parked       map[string]parkedAgents
 	answers      []string           // each turn's final answer, for /copy
 	ctxUsed      int                // context tokens of the last model call, for /context
+	answered     *lastAnswer        // what /model and /effort would cost (switch_cost.go)
+	switchAsk    *switchAsk         // the question about it
 	ctxLimit     int                // the autocompact threshold it is measured against
 	ctxParts     map[string]int     // estimated tokens by category, for /context
 	imports      []importRow        // what the last run's instruction files imported, for /context
@@ -1827,6 +1829,7 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.sessionID = ""
 			}
 			m.answers, m.ctxUsed, m.ctxPercent = nil, 0, 0
+			m.answered = nil // how much of the cache the shorter one keeps is not known
 			m.history, m.scroll = []string{headerMarker}, 0
 			if len(msg.entries) > 0 {
 				m.history = append(m.history, renderTranscriptEntries(m.opts, m.styles, msg.entries, flowWidth))
@@ -1906,6 +1909,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.history = append(m.history, m.errorLine(commandFailed[msg.label]+m.errText(msg.err, "/"+msg.label)))
 			return m, nil
+		}
+		if msg.label == "compact" {
+			m.answered = nil
 		}
 		elapsed := time.Since(m.commandStart).Round(time.Second)
 		// RenderAssistant emits no trailing blank line because in a turn the
@@ -2538,7 +2544,11 @@ func (m *model) readContext(ev *core.Event) {
 	if limit > 0 {
 		m.ctxLimit = int(limit)
 	}
-	if ev.Type == "context.usage" {
+	switch ev.Type {
+	case "context.compacted":
+		m.answered = nil // the summary is a new, short prompt
+	case "context.usage":
+		m.noteAnswer(ev)
 		// Prompt-cache accounting per request, summed for /usage (PRD-044).
 		in, _ := ev.Data["input_tokens"].(float64)
 		read, _ := ev.Data["cache_read_tokens"].(float64)

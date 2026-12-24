@@ -514,7 +514,7 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 		toolBytes, mcpBytes := st.tools.schemaBytes()
 		// The runtime's breakdown is the request as sent: system prompt,
 		// messages and tools. Providers report the actual billed total.
-		e.emit(&cfg, "context.usage", map[string]any{
+		usage := map[string]any{
 			"context_tokens":     st.contextTokens,
 			"autocompact_tokens": cfg.AutoCompactTokens,
 			"breakdown":          contextBreakdown(len(req.System), tr.MessageBytes()+tr.ImageBytes(), toolBytes, mcpBytes),
@@ -523,7 +523,16 @@ func (e *EngineImpl) Run(ctx context.Context, cfg Config) (*Result, error) {
 			"input_tokens":       resp.Usage.InputTokens,
 			"cache_read_tokens":  resp.Usage.CacheRead,
 			"cache_write_tokens": resp.Usage.CacheWrite,
-		})
+			// Whose cache that is: another model, or for some another
+			// effort, does not read it.
+			"provider": agentProvider(&cfg),
+			"model":    replied,
+			"effort":   taskEffort(&cfg),
+		}
+		if resp.EffortRefused != nil {
+			usage["effort_refused"] = true
+		}
+		e.emit(&cfg, "context.usage", usage)
 
 		text := resp.Message.Content
 		// Streamed text was emitted as it arrived; finish sends what is
@@ -1386,6 +1395,13 @@ func effectiveMaxInputBytes(exec core.ExecutionConfig) int {
 		return 0
 	}
 	return budget
+}
+
+func agentProvider(cfg *Config) string {
+	if cfg.Agent == nil {
+		return ""
+	}
+	return cfg.Agent.Provider
 }
 
 // agentModel is the model the run's agent asked for, or "" for the

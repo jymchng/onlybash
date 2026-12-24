@@ -11,7 +11,7 @@ onlybash --resume
 git diff --cached | onlybash -p "Write a one-line summary"
 ```
 
-Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
+Use `/model` to change the model of the conversation on screen. Enter saves the choice as the default for new sessions and applies it here; Tab (or ctrl+s) applies it to this session only, leaving the default alone. In a long conversation it may first ask, as [below](#a-change-that-costs). The session keeps its choice across renders, reads and restarts. Resuming a conversation reuses its existing agent and the session's model.
 
 With `-p`, the prompt argument comes first and piped text follows on a new line. The final assistant text goes to stdout. A failed turn returns a nonzero exit status. Use `--max-budget-usd` with a positive amount to cap the cost of a print-mode task.
 
@@ -79,13 +79,45 @@ category (estimated from sizes, scaled to the provider's total).
 model in use, so new sessions start with it. `/effort LEVEL --session` and
 `/effort max` are for this session only, `/effort auto` removes the saved level,
 and `/effort` says the level and where it comes from
-([the order](configuration.md#reasoning-effort)).
+([the order](configuration.md#reasoning-effort)); it may
+[ask first](#a-change-that-costs).
 `/add-dir <path>` adds a working directory (`--add-dir`), and `/copy [n]`
 copies the latest (or nth latest) answer to the clipboard through the system
 clipboard tool and OSC 52.
 
 `onlybash --disable-slash-commands` turns the command menu, slash commands
 and skills off: text starting with `/` is sent to the model as typed.
+
+### A change that costs
+
+A provider keeps a long conversation in its cache, and reading it from there is
+much cheaper. Another model does not have it, and with many models another
+effort does not either: the next request reads all of it again. So `/model` and
+`/effort` ask first, as Claude Code does:
+
+```
+  Change the model to claude-opus-5-6?
+
+  The provider has 182.3k tokens of this conversation in its cache. Each model
+  has a cache of its own, so the next request reads them again without it:
+  about $1.14 instead of $0.02.
+
+  enter to change · esc to keep gpt-5.6
+```
+
+The tokens are what the provider reported for the last answer. The amounts need
+both models' prices in [`modelPricing`](configuration.md#prices-and-costs) and are
+left out without them. After esc nothing has changed. There is no question
+
+* below 50,000 cached tokens, or when the provider reports none;
+* once the cache has expired: five minutes after the last answer, or as long as
+  [`promptCacheTTL`](configuration.md) says;
+* for the model that gave the last answer, or a level that this model runs at
+  anyway or does not take;
+* for the effort of models whose cache is not known to depend on it
+  ([which do](configuration.md#reasoning-effort));
+* in a conversation that has had no answer in this terminal yet (just resumed,
+  or opened from the agents hub), and after `/clear`, `/compact` or `/rewind`.
 
 ## Working with a goal
 
