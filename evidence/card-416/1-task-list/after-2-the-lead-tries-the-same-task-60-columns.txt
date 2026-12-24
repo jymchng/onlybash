@@ -1,0 +1,29 @@
+  ⎿  TaskCreate
+
+● Agent(Design it)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to view)
+Thought for 0s, ran 1 agent, used 3 tools · 0/3 todos
+
+● Started.
+
+✻ Brewed for 0s · 1.7k tokens
+
+❯ Take task 1 yourself.
+
+● TaskUpdate
+  ⎿  Error: task 1 is in progress with explorer-a868; name
+     another owner to move it
+Thought for 0s, used 1 tool · 1 failed · 0/3 todos
+
+● The agent has task 1.
+
+✻ Pondered for 0s · 2.2k tokens
+▸ 1. Design the parser (explorer-a868)
+□ 2. Test the parser · waits for 1
+□ 3. Release · waits for 1, 2
+────────────────────────────────────────────────────────────
+❯ Try "how does <filepath> work?"
+────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on · ← for agents · ↓ to manage
+  ● main
+  ◯ explorer  Bash(sleep 40)                             7s
