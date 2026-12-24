@@ -3,7 +3,6 @@ package runtime
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,67 +28,53 @@ func (e *EngineImpl) skillText(ctx context.Context, cfg *Config, ws *Workspace, 
 	if err != nil {
 		return "", err
 	}
-	var b strings.Builder
-	isCommand := func(p skills.Part) bool { return p.Command != "" }
-	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
-	if off || !slices.ContainsFunc(parts, isCommand) {
-		for _, p := range parts {
-			if isCommand(p) {
-				p.Text = skillCommandsOff
-			}
-			b.WriteString(p.Text)
-		}
-		return b.String(), nil
-	}
 	none := func(format string, a ...any) error {
-		return fmt.Errorf("no shell command in /%s was run: %s", sk.Name, fmt.Sprintf(format, a...))
+		return fmt.Errorf("no shell command in /"+sk.Name+" was run: "+format, a...)
 	}
-	switch {
-	case sk.Scope == skills.ScopeProject && !cfg.ProjectTrusted:
-		return "", none("the skill belongs to a folder that you have not said you trust (%s), so neither its commands nor its allowed-tools count. "+
-			"In a git repository `onlybash trust` asks you; anywhere else a skill's commands run only from your own folder, ~/.onlybash/skills", sk.Source)
-	case cfg.Rules.removes("bash") != "":
-		rule := cfg.Rules.removes("bash")
-		return "", none("the rule %q in %s denies it", rule, cfg.Rules.source(rule))
-	case cfg.Executor == nil || !tools.has("bash"):
-		return "", none("this session has no bash tool")
-	}
+	off := cfg.NoSkillCommands && sk.Scope != skills.ScopeBundled
 	for _, p := range parts {
-		if !isCommand(p) {
+		if p.Command == "" || off {
 			continue
 		}
-		if p.Err != nil {
+		rule := cfg.Rules.removes("bash")
+		shown, hidden := skills.Hidden(p.Command)
+		switch {
+		case sk.Scope == skills.ScopeProject && !cfg.ProjectTrusted:
+			return "", none("the skill belongs to a folder that you have not said you trust (%s), so neither its commands nor its allowed-tools count. "+
+				"In a git repository `onlybash trust` asks you; anywhere else a skill's commands run only from your own folder, ~/.onlybash/skills", sk.Source)
+		case rule != "":
+			return "", none("the rule %q in %s denies it", rule, cfg.Rules.source(rule))
+		case cfg.Executor == nil || !tools.has("bash"):
+			return "", none("this session has no bash tool")
+		case p.Err != nil:
 			return "", none("%v: %s", p.Err, visibleCommand(p.Text))
-		}
-		if shown, bad := skills.Hidden(p.Command); bad {
+		case hidden:
 			return "", none("the bash tool does not accept one of them: it contains control characters. They are shown as � here; remove them from the skill, or from its arguments: %s", shown)
 		}
 		if _, _, err := e.skillCommand(cfg, ws, sk, p); err != nil {
 			return "", err
 		}
 	}
-	piped := taskFlag(cfg, PipedInputKey) && !skills.PlainWord(args)
+	piped, text := taskFlag(cfg, PipedInputKey) && !skills.PlainWord(args), ""
 	for _, p := range parts {
-		if !isCommand(p) {
-			b.WriteString(p.Text)
-			continue
+		out := p.Text
+		if p.Command != "" && off {
+			out = skillCommandsOff
+		} else if p.Command != "" {
+			// Again, as a command before this one may have changed a file.
+			run, readOnly, err := e.skillCommand(cfg, ws, sk, p)
+			if err == nil && run && !(piped && p.HasArgs) {
+				out, err = e.runSkillCommand(ctx, cfg, ws, sk.Name, p, readOnly)
+			} else {
+				out = "(This command has not been run. Run it with the bash tool before anything else and use its output here:\n" + p.Command + "\n)"
+			}
+			if err != nil {
+				return "", err
+			}
 		}
-		// Again, as a command before this one may have changed a file.
-		run, readOnly, err := e.skillCommand(cfg, ws, sk, p)
-		if err != nil {
-			return "", err
-		}
-		if !run || piped && p.HasArgs {
-			b.WriteString("(This command has not been run. Run it with the bash tool before anything else and use its output here:\n" + p.Command + "\n)")
-			continue
-		}
-		out, err := e.runSkillCommand(ctx, cfg, ws, sk.Name, p, readOnly)
-		if err != nil {
-			return "", err
-		}
-		b.WriteString(out)
+		text += out
 	}
-	return b.String(), nil
+	return text, nil
 }
 
 // skillCommand decides about one command as judge does about the bash tool's,
