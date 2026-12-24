@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -281,11 +282,11 @@ func (o *OpenAI) send(ctx context.Context, req Request, body openAIRequest, url 
 		if err != nil {
 			return nil, errs.Errorf("openai: build request: %w", err)
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		o.cfg.setAuth(httpReq, "Authorization", true)
 		if key := req.Cache.Key; key != "" && !req.Cache.Disabled && o.cfg.PromptCache != CacheOff && strings.Contains(url, "api.x.ai") {
 			// xAI routes a conversation to its cache by this header.
-			httpReq.Header.Set("x-grok-conv-id", key)
+			calls.SetHeader(httpReq.Header, "x-grok-conv-id", key)
 		}
 		return httpReq, nil
 	})

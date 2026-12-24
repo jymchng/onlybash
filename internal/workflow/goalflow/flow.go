@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
 	"github.com/jymchng/onlybash/internal/workflow"
@@ -345,7 +346,7 @@ func (f *Flow) opening(s State) string {
 		return fmt.Sprintf("Verify goal %d of %d: %s%s\n\nImplementation summary:\n%s\n\nFiles claimed: %s\n\n%s",
 			l.position(g.ID), l.Live(), g.Text, checkLine(g), g.ImplementationSummary, files, l.Render(false))
 	case Summarize:
-		var b strings.Builder
+		var b calls.Builder
 		b.WriteString("Summarize the run.\n\n")
 		for i := range l.Goals {
 			g := &l.Goals[i]

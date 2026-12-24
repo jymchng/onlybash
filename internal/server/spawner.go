@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/api"
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/errs"
@@ -734,7 +735,7 @@ func (e *Executor) tellTurnEnded(ctx context.Context, to, fallback, taskID strin
 	if name == "" {
 		name = session.ID
 	}
-	var b strings.Builder
+	var b calls.Builder
 	fmt.Fprintf(&b, "Session %q (%s) finished its turn: %s.\n", name, session.ID, outcome)
 	if text = strings.TrimSpace(text); text != "" {
 		b.WriteString(capText(text, noticeAnswerMax))

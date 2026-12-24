@@ -259,6 +259,10 @@ back.
 | the writes of `strings.Builder`, with the growing of its buffer, at every use in the TUI (card #396) | inlining | `textBuilder` in `internal/tui`; what collects a streamed answer, and the packages on the way of a request, keep `strings.Builder` | 139,264 B |
 | `errBadRequest`, `errNotFound`, `NewError` (API), `fail` (goal-max), `problem` (plugins) at every error (card #396) | inlining | `//go:noinline` | 28,672 B |
 | `indentedLines`, `newStyles`, `stylesFor`, `goalViewNote` at every use in the TUI (card #396) | inlining | `//go:noinline` | 8,192 B |
+| a function that compares two values, for each struct type that can be compared and is in the file (card #421) | the type's descriptor | a first field `_ [0]func()`, of size 0, in 67 large structs that nobody compares | @1@ |
+| 180 more cold helpers, each at 3 to 34 places (card #421) | inlining | `//go:noinline` | @2@ |
+| the schemas of the tools, written out as maps: some 130 B of code for each entry (card #421) | a map literal is code | `stringSchema`, `typeSchema`, `enumSchema`, `objectSchema` as calls | @3@ |
+| `http.Header.Set` and the writes of `strings.Builder` outside the TUI (card #421) | inlining | `calls.SetHeader` (`TestSetHeaderIsUsed` names a use of the other) and `calls.Builder` | @4@ |
 
 The second and third row were measured on the branch with all queued changes; the
 others with Go 1.26.12, one after the other.
@@ -266,7 +270,8 @@ others with Go 1.26.12, one after the other.
 `//go:noinline` is for errors, usage texts and drawing. A function that runs for
 each token, event or request stays as the compiler wants it. To find the next
 one, build with `-gcflags='github.com/jymchng/onlybash/...=-m=2'` and count
-"inlining call to" by function: calls times cost. With nothing inlined in our own
+"inlining call to" by function: calls times cost. For the standard library's
+functions, add up the bytes of `go tool objdump` by source line: that found the last row. With nothing inlined in our own
 packages (`=-l`) the file was 1,433,600 B smaller; that is the most this can give.
 
 ### What a build is made of (card #396)

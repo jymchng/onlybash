@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jymchng/onlybash/internal/agentdefs"
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/mcp"
@@ -194,7 +195,7 @@ func (c *Client) SubmitTask(ctx context.Context, agentID string, in TaskSubmit, 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Idempotency-Key", idempotencyKey)
+	calls.SetHeader(req.Header, "Idempotency-Key", idempotencyKey)
 	if err := c.send(req, &out); err != nil {
 		return nil, err
 	}

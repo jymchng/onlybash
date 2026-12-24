@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/errs"
 )
 
@@ -184,9 +185,9 @@ func (a *Anthropic) send(ctx context.Context, modelName, url string, payload []b
 		if err != nil {
 			return nil, errs.Errorf("anthropic: build request: %w", err)
 		}
-		httpReq.Header.Set("Content-Type", "application/json")
+		calls.SetHeader(httpReq.Header, "Content-Type", "application/json")
 		a.cfg.setAuth(httpReq, "x-api-key", false)
-		httpReq.Header.Set("anthropic-version", "2023-06-01")
+		calls.SetHeader(httpReq.Header, "anthropic-version", "2023-06-01")
 		return httpReq, nil
 	})
 	if err != nil {
