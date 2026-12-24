@@ -1,0 +1,52 @@
+package tui
+
+import (
+	"strings"
+
+	"github.com/jymchng/onlybash/internal/config"
+	"github.com/jymchng/onlybash/internal/termtext"
+)
+
+// styleDir is the folder of the conversation on screen. here is false when
+// it runs on another computer, whose settings are not these.
+func (m *model) styleDir() (dir string, here bool) {
+	if e := m.viewedEntry(); e != nil && e.Directory != "" {
+		return e.Directory, !strings.Contains(e.TaskID, ":") // host:task
+	}
+	return projectDir(&m.opts), !m.opts.RemoteServer
+}
+
+const styleElsewhere = "set on the computer the session runs on"
+
+// styleRow is "Output style" in /status and /config.
+func (m *model) styleRow() [2]string {
+	text := styleElsewhere
+	if dir, here := m.styleDir(); here {
+		sources := strings.Split(m.opts.SettingSources, ",")
+		if m.opts.Bare {
+			sources = []string{"none"}
+		} else if m.opts.SettingSources == "" {
+			sources = nil
+		}
+		s, problem := config.ActiveOutputStyle(dir, sources, m.opts.OutputStyle)
+		text = strings.TrimSpace(s.Name + " " + termtext.Printable(problem))
+	}
+	return [2]string{"Output style", text}
+}
+
+// outputStyleCommand is /output-style [name] (docs/output-styles.md).
+func (m *model) outputStyleCommand(args string) {
+	command := strings.TrimSpace("/output-style " + args)
+	dir, here := m.styleDir()
+	if !here {
+		m.sessionReply(command, "The output style is "+styleElsewhere+".", true)
+		return
+	}
+	text, err := config.OutputStyleCommand(dir, strings.TrimSpace(args))
+	if err != nil {
+		text = m.errText(err, command)
+	} else if args != "" {
+		m.opts.OutputStyle = "" // this choice is newer than --settings
+	}
+	m.sessionReply(command, text, err != nil)
+}

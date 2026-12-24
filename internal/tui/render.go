@@ -75,6 +75,7 @@ type Options struct {
 	NotifChannel                  string // preferredNotifChannel setting (PRD-072)
 	ScreenReader                  string // screen reader mode, by what it was turned on: flag, env or settings
 	ReduceMotion                  bool   // prefersReducedMotion setting
+	OutputStyle                   string // --settings outputStyle, until /output-style chooses one
 	EditorMode                    string // editorMode setting: "vim" for vim keys in the prompt
 	VimRemaps                     map[string]string
 	HideVimIndicator              bool   // statusLine.hideVimModeIndicator

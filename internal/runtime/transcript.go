@@ -42,6 +42,8 @@ type TranscriptEntry struct {
 	// Shown is what a person sees of a user entry with more in its Content.
 	// Read it with skills.ShownOf.
 	Shown *core.Shown `json:"shown,omitempty"`
+	// Style marks the entry that told the model of another output style.
+	Style string `json:"style,omitempty"`
 	// MentionBytes is how much at the end of Content was added for mentioned
 	// files, CommandBytes how much at its start names a command. Only read:
 	// entries written before there was Shown may have them.

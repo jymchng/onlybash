@@ -296,9 +296,10 @@ type model struct {
 	ctrlOErr      bool           // ctrl+o expands errors when one is newer than any tool group or agent
 	todos         []todoItem     // the agent's todo list (todo.updated), drawn above the composer
 	commandStart  time.Time
-	agents        int    // live session count for the footer badge
-	remoteAgents  int    // of those, sessions on other hosts
-	remoteHost    string // their host, when they share one
+	agents        int       // live session count for the footer badge
+	remoteAgents  int       // of those, sessions on other hosts
+	remoteHost    string    // their host, when they share one
+	styleShown    [2]string // the row "Output style" of the open sheet
 	stashedShell  bool
 	stashedDraft  []string
 	stashCursor   int

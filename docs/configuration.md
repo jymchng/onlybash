@@ -131,6 +131,7 @@ your user settings instead.
 | `webTools`, `spawnSessions`, `acceptRemoteSpawn`, `projectWorkspace`, `sandboxNetwork`, `autoMemoryEnabled` | Only `false`. The first four, and `subagentWorktrees`, then hold for the runs in this project; `settings.local.json` cannot turn one on either when your user or the managed settings turn it off. |
 | `disableSkillShellExecution` | Only `true`. |
 | `mode`, `availableModels`, `skillOverrides` | Only what is narrower than your own setting. |
+| `outputStyle` | Only in a repository you trust. |
 | `mcpServers`, `hooks` | Wait for your approval. |
 | `theme`, `logLevel`, `logFormat`, `fileSnapshots`, `subagentWorktrees`, `autoCompact`, `autoCompactTokens`, `instructionIndex`, `maxOutputTokens`, `promptCaching`, `promptCacheTTL`, `repeatCallNotice`, `effortLevel`, `modelSettings`, `disabledMcpjsonServers` | Applies. |
 
@@ -243,6 +244,7 @@ onlybash trust --revoke             # forget the answer
   "prefersReducedMotion": false,       // true: nothing in the TUI moves
   "editorMode": "normal",              // keys in the TUI's prompt: normal or vim (/config; docs/tui.md, Vim keys)
   "vimInsertModeRemaps": {"jj": "<Esc>"}, // two keys that leave vim's INSERT mode; user settings only
+  "outputStyle": "default",           // how the model answers: default, Proactive, Concise, Explanatory, Learning or your own (docs/output-styles.md)
   "theme": "dark",                     // TUI colours: dark, light, dark-daltonized, light-daltonized, dark-ansi, light-ansi (/theme)
   "preferredNotifChannel": "auto",    // how the terminal tells you that OnlyBash finished or asks (docs/tui.md, Notifications)
   "skillOverrides": { "pdf": "off" }, // name-only | user-invocable-only | off (see /skills)

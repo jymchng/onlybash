@@ -233,6 +233,7 @@ note that nothing was run for it.
 | `/rewind undo` | Bring back the files the last restore replaced |
 | `/resume [n\|id\|title]` (`/continue`) | List this project's other conversations, or switch to one and show its transcript |
 | `/branch [name]` (`/fork`) | Copy the conversation to a new session and continue there; the original stays. Claude Code's `/fork` copies into a background session instead |
+| `/output-style [style]` | List the [output styles](output-styles.md), or switch to one from the next message on; saved as `outputStyle` in the project's `settings.local.json`. Also with `-p` |
 | `/diff` | The uncommitted changes (`git diff HEAD`, untracked files) |
 | `/search [text]` | Search the conversation |
 | `/code-review [level] [--fix] [target]` (`/review`) | Review the branch's changes, a branch, commit, range or path for bugs ([skills-and-mcp.md](skills-and-mcp.md#bundled-code-review-and-security-review)) |

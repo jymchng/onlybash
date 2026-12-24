@@ -1041,7 +1041,8 @@ long do not switch.
 
 Task metadata `system_prompt` replaces the run's built system prompt and
 `append_system_prompt` is added to its end (`onlybash --system-prompt`,
-`--append-system-prompt`).
+`--append-system-prompt`). `output_style` names an [output style](output-styles.md)
+(from `--settings`).
 
 Workflow phase tasks (goal-max, PRD-018) carry the read-only
 labels `workflow_run_id` (`wfr_…`), `workflow_phase` (e.g. `implement_goal`)

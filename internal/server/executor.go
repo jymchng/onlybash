@@ -599,6 +599,7 @@ func (e *Executor) executeTracked(ctx context.Context, task *core.Task, agent *c
 	cfg.TaskAgents = agentdefs.List(defs)
 	cfg.FileMentions = s.ext.fileMentions(task, defs, runTools)
 	applyPermissionSettings(&cfg, perms)
+	e.outputStyle(ctx, task, session, &cfg)
 	if cfg.RuleStore != nil && cfg.Rules == nil {
 		cfg.Rules = &runtime.PermissionRules{}
 	}
@@ -1520,13 +1521,18 @@ func taskSwitches(task *core.Task) (config.Switches, error) {
 // reportSwitches says once in a session that the switches are off because a
 // settings file cannot be read.
 func (e *Executor) reportSwitches(ctx context.Context, task *core.Task, session *core.Session) {
-	problem := config.SwitchProblem()
+	e.reportSettings(ctx, task, session, session.ID, config.SwitchProblem())
+}
+
+// reportSettings says a problem with the settings, once while it lasts; key
+// names the kind of problem in this session.
+func (e *Executor) reportSettings(ctx context.Context, task *core.Task, session *core.Session, key, problem string) {
 	e.mu.Lock()
-	news := problem != e.toldSwitches[session.ID]
+	news := problem != e.toldSwitches[key]
 	if problem == "" {
-		delete(e.toldSwitches, session.ID)
+		delete(e.toldSwitches, key)
 	} else {
-		e.toldSwitches[session.ID] = problem
+		e.toldSwitches[key] = problem
 	}
 	e.mu.Unlock()
 	if problem != "" && news {

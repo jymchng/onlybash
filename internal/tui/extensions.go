@@ -70,6 +70,9 @@ func taskMetadata(o *Options) map[string]string {
 	if o.AppendSystemPrompt != "" {
 		md["append_system_prompt"] = o.AppendSystemPrompt
 	}
+	if o.OutputStyle != "" {
+		md[core.MetaOutputStyle] = o.OutputStyle
+	}
 	if o.JSONSchema != "" {
 		md["json_schema"] = o.JSONSchema
 	}

@@ -302,12 +302,13 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	var flagSettings *config.Settings
+	flagStyle := ""
 	if settingsArg != "" {
 		extra, err := config.ParseSettingsArg(settingsArg)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		flagSettings = extra
+		flagSettings, flagStyle = extra, extra.OutputStyle
 		if extra.AxScreenReader != nil {
 			axSetting = *extra.AxScreenReader
 		}
@@ -776,6 +777,9 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		if background {
 			var taskID string
 			md := backgroundMetadata(ws)
+			if flagStyle != "" {
+				md[core.MetaOutputStyle] = flagStyle
+			}
 			if piped {
 				md["piped_input"] = "true"
 			}
@@ -890,6 +894,7 @@ func launchChat(command string, args []string, stdout, stderr io.Writer) int {
 		EditorMode:           editorMode,
 		ScreenReader:         screenReader(axFlag, axSetting),
 		ReduceMotion:         reduceMotion,
+		OutputStyle:          flagStyle,
 		VimRemaps:            vimRemaps,
 		HideVimIndicator:     hideVim,
 		StrictMCPConfig:      strictMCP,

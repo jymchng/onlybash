@@ -1,0 +1,36 @@
+
+[38;5;241m✻ Pondered for 0s · 120 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39m/output-style nope [49m
+[38;5;241m  ⎿  [38;5;203mThere is no output style nope. There are: default,[39m
+     [38;5;203mProactive, Concise, Explanatory, Learning, Team,[39m
+     [38;5;203mPirate.[39m
+[38;5;241m▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+[39m  [1mSettings[0m   Status  [1;7m Config [0m  Usage   Stats
+
+  [1mEditor mode:[0m              normal
+  [1mOutput style:[0m             Pirate
+  [1mProvider:[0m                 standin
+  [1mModel:[0m                    provider default (default)
+  [1mDefault permission mode:[0m  auto (default)
+  [1mAutonomy mode:[0m            autonomous (default)
+  [1mAuto-compact:[0m             on
+  [1mAuto-compact at tokens:[0m   auto (default)
+  [1mMax output tokens:[0m        128000 (default)
+  [1mPrompt caching:[0m           on
+  [1mPrompt cache TTL:[0m         5m (default)
+  [1mExecutor:[0m                 local (default)
+  [1mSandbox:[0m                  off
+  [1mNetwork:[0m                  not restricted (local
+                            executor)
+  [1mTransport:[0m                memory (default)
+  [1mDaemon idle minutes:[0m      30 (default)
+  [1mLog level:[0m                info (default)
+  [1mMCP servers (user):[0m       0
+  [1mSkill overrides:[0m          0
+
+  [38;5;241mChange with: onlybash config set <key> <value>[39m
+
+  [38;5;241menter to change Editor mode · o for Output style · ←/→ to[39m
+  [38;5;241mswitch · esc to close[39m
+
