@@ -1,0 +1,22 @@
+$ onlybash -p hello
+I was told to use the style: default (told in: nowhere; Doing tasks in the system prompt: True; tools: 13)
+
+$ onlybash -p hello --settings \{\"outputStyle\":\"Pirate\"\}
+I was told to use the style: Pirate (told in: system prompt; Doing tasks in the system prompt: False; tools: 13)
+
+$ onlybash -p /output-style\ concise
+Output style set to Concise. It counts from your next message.
+
+$ onlybash -p hello
+I was told to use the style: Concise (told in: system prompt; Doing tasks in the system prompt: True; tools: 13)
+
+$ onlybash -c -p the\ same\ conversation\,\ other\ style --settings \{\"outputStyle\":\"Learning\"\}
+I was told to use the style: Learning (told in: message 3; Doing tasks in the system prompt: True; tools: 13)
+
+$ onlybash -p hello --settings \{\"outputStyle\":\"Team\"\}
+onlybash: outputStyle in --settings: There is no output style Team. There are: default, Proactive, Concise, Explanatory, Learning, Pirate. The project's own styles are not used: that takes a git repository you trust (onlybash trust). The default style is used.
+I was told to use the style: default (told in: nowhere; Doing tasks in the system prompt: True; tools: 13)
+
+$ onlybash -p hello --bare
+I was told to use the style: default (told in: nowhere; Doing tasks in the system prompt: True; tools: 10)
+

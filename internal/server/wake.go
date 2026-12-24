@@ -371,7 +371,7 @@ func (t *turnGates) allowance(last *core.Task) (on bool, limit int) {
 	if last != nil && t.srv.ext != nil && t.srv.ext.localProjects {
 		dir = last.Metadata[ProjectDirKey]
 	}
-	return config.BackgroundWake(dir)
+	return config.BackgroundWake(dir, taskFlag(last))
 }
 
 // try starts a wake if the session is idle, eligible and has a notice worth a

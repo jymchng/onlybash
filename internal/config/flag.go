@@ -1,0 +1,302 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
+)
+
+// --settings is a settings layer for one conversation: over the settings
+// files, under the managed one. The terminal reads it as its own (UseFlag).
+// The daemon serves many conversations, so each task carries its layer
+// (TaskFlag, ParseTaskFlag) and the functions here that read settings for a
+// run take it as their last argument.
+
+// FlagPath stands for the file name of the --settings layer.
+const FlagPath = "--settings"
+
+type flagUse int
+
+const (
+	flagTask   flagUse = iota + 1 // the daemon reads it for each run
+	flagClient                    // the terminal reads it, or sends it another way
+	flagDaemon                    // shared by all conversations: refused, not ignored
+	flagNote                      // says nothing to OnlyBash
+)
+
+// flagUses says for every key of Settings who reads it from --settings.
+// TestEveryKeyOfTheSettingsFlag fails for a key that is missing here.
+var flagUses = map[string]flagUse{
+	"permissions": flagTask, "sandbox": flagTask, "sandboxNetwork": flagTask,
+	"webTools": flagTask, "projectWorkspace": flagTask, "subagentWorktrees": flagTask, "spawnSessions": flagTask,
+	"disableSkillShellExecution": flagTask, "agentDefinitions": flagTask, "agentModels": flagTask,
+	"notifySpawner": flagTask, "backgroundWake": flagTask, "backgroundWakeLimit": flagTask, "fileSnapshots": flagTask,
+	"autoCompact": flagTask, "autoCompactTokens": flagTask, "compactMethod": flagTask, "compactKeepTokens": flagTask,
+	"autoMemoryEnabled": flagTask, "autoMemoryDirectory": flagTask, "instructionIndex": flagTask,
+	"maxOutputTokens": flagTask, "promptCaching": flagTask, "promptCacheTTL": flagTask, "repeatCallNotice": flagTask,
+	"enableAllProjectMcpServers": flagTask, "enabledMcpjsonServers": flagTask, "disabledMcpjsonServers": flagTask,
+	"skillOverrides": flagTask, "availableModels": flagTask, "fallbackModel": flagTask, "disableAllHooks": flagTask,
+	"defaultSessionBudgetUsd": flagTask, "outputStyle": flagTask,
+
+	"provider": flagClient, "model": flagClient, "mode": flagClient, "effortLevel": flagClient, "modelSettings": flagClient,
+	"theme": flagClient, "statusLine": flagClient, "preferredNotifChannel": flagClient, "editorMode": flagClient,
+	"vimInsertModeRemaps": flagClient, "mcpServers": flagClient, "axScreenReader": flagClient, "prefersReducedMotion": flagClient,
+
+	"server": flagDaemon, "apiToken": flagDaemon, "env": flagDaemon, "providers": flagDaemon, "apiAddr": flagDaemon,
+	"dataDir": flagDaemon, "executor": flagDaemon, "sandboxImage": flagDaemon, "remoteHosts": flagDaemon,
+	"acceptRemoteSpawn": flagDaemon, "fabric": flagDaemon, "transport": flagDaemon, "natsUrl": flagDaemon, "dbUrl": flagDaemon,
+	"logLevel": flagDaemon, "logFormat": flagDaemon, "daemonIdleMinutes": flagDaemon, "daemonAutoUpgrade": flagDaemon,
+	"agentRetentionDays": flagDaemon, "cleanupPeriodDays": flagDaemon, "goalFlow": flagDaemon, "modelPricing": flagDaemon,
+	"apiKeyHelper": flagDaemon, "enabledPlugins": flagDaemon, "extraKnownMarketplaces": flagDaemon,
+	"hooks": flagDaemon, "allowManagedHooksOnly": flagDaemon, "enableHooks": flagDaemon, "budgetExceededCommand": flagDaemon,
+
+	"$comment": flagNote, "$schema": flagNote,
+}
+
+var ownFlag atomic.Pointer[Settings]
+
+// UseFlag makes s the --settings layer of this process.
+func UseFlag(s *Settings) { ownFlag.Store(s) }
+
+func flagLayer(flag []*Settings) *Settings {
+	if len(flag) > 0 && flag[0] != nil {
+		return flag[0]
+	}
+	return ownFlag.Load()
+}
+
+// withFlag puts the flag's layer under the managed file, the last of paths.
+func withFlag(paths []string, flag []*Settings) []string {
+	if flagLayer(flag) == nil {
+		return paths
+	}
+	return slices.Insert(slices.Clone(paths), len(paths)-1, FlagPath)
+}
+
+func readLayerOr(path string, flag []*Settings, read func(string) (*Settings, error)) (*Settings, error) {
+	if path == FlagPath {
+		return flagLayer(flag), nil
+	}
+	return read(path)
+}
+
+// eachKey calls f with every key of Settings and its field in s.
+func (s *Settings) eachKey(f func(key string, v reflect.Value)) {
+	v := reflect.ValueOf(s).Elem()
+	for i := range v.NumField() {
+		if key, _, _ := strings.Cut(v.Type().Field(i).Tag.Get("json"), ","); key != "" && key != "-" {
+			f(key, v.Field(i))
+		}
+	}
+}
+
+// FlagProblem says why flag cannot be used as --settings: a key that all
+// conversations share and that says something else than the files, or a
+// sandbox looser than the person's own. flag must not be in use yet.
+func FlagProblem(flag *Settings) error {
+	now, err := LoadSettings()
+	if err != nil {
+		return err
+	}
+	next, err := LoadSettings(flag)
+	if err != nil {
+		return err
+	}
+	same := map[string]bool{}
+	note := func(a, b *Settings) {
+		theirs := map[string]any{}
+		b.eachKey(func(key string, v reflect.Value) { theirs[key] = v.Interface() })
+		a.eachKey(func(key string, v reflect.Value) {
+			same[key] = same[key] || reflect.DeepEqual(v.Interface(), theirs[key])
+		})
+	}
+	for _, p := range SettingsPaths() { // a copy of a settings file is fine
+		if s, err := readKnown(p); err == nil {
+			note(flag, s)
+		}
+	}
+	merged := map[string]bool{}
+	theirs := map[string]any{}
+	now.eachKey(func(key string, v reflect.Value) { theirs[key] = v.Interface() })
+	next.eachKey(func(key string, v reflect.Value) { merged[key] = reflect.DeepEqual(v.Interface(), theirs[key]) })
+
+	var shared []string
+	flag.eachKey(func(key string, v reflect.Value) {
+		if flagUses[key] != flagDaemon || v.IsZero() || same[key] {
+			return
+		}
+		// Hook keys are kept per file, so merged says nothing about them.
+		if merged[key] && !slices.Contains([]string{"hooks", "enableHooks", "allowManagedHooksOnly"}, key) {
+			return
+		}
+		shared = append(shared, key)
+	})
+	if len(shared) > 0 {
+		return fmt.Errorf("--settings cannot change %s for one conversation: put it in %s", strings.Join(shared, ", "), SettingsPath())
+	}
+	if flag.SandboxNetwork != nil && *flag.SandboxNetwork && !now.SandboxNetworkOn() {
+		return fmt.Errorf("--settings cannot turn sandboxNetwork on, only off: put it in %s", SettingsPath())
+	}
+	if flag.Sandbox != nil {
+		if errs := flag.Sandbox.check(); len(errs) > 0 {
+			return fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		}
+		own, err := SandboxSetting()
+		if err != nil {
+			return err
+		}
+		if own.looserThan(flag.Sandbox) {
+			return fmt.Errorf("--settings can make the sandbox stricter, not looser: your own settings have sandbox.mode %s", own.ModeName())
+		}
+	}
+	return nil
+}
+
+// TaskFlag is the part of a --settings layer that a run reads, as JSON for
+// the task; "" when there is none.
+func (s *Settings) TaskFlag() (string, error) {
+	out := map[string]any{}
+	s.eachKey(func(key string, v reflect.Value) {
+		if flagUses[key] == flagTask && !v.IsZero() {
+			out[key] = v.Interface()
+		}
+	})
+	if len(out) == 0 {
+		return "", nil
+	}
+	data, err := json.Marshal(out)
+	if err != nil {
+		return "", fmt.Errorf("--settings: %w", err)
+	}
+	return string(data), nil
+}
+
+// ParseTaskFlag reads what TaskFlag wrote; nil for "". shared is a server
+// whose callers are not its owner: there only permissions count.
+func ParseTaskFlag(raw string, shared bool) (*Settings, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var s Settings
+	if err := decodeSettings([]byte(raw), &s); err != nil {
+		return nil, fmt.Errorf("invalid --settings: %w", err)
+	}
+	var not []string
+	s.eachKey(func(key string, v reflect.Value) {
+		if !v.IsZero() && (flagUses[key] != flagTask || shared && key != "permissions") {
+			not = append(not, key)
+		}
+	})
+	if len(not) > 0 {
+		return nil, fmt.Errorf("--settings: this server does not take %s from a conversation", strings.Join(not, ", "))
+	}
+	if s.Sandbox != nil {
+		if errs := s.Sandbox.check(); len(errs) > 0 {
+			return nil, fmt.Errorf("invalid --settings: %w", errors.Join(errs...))
+		}
+	}
+	return &s, nil
+}
+
+// looserThan reports whether want asks for something s, the person's
+// sandbox, does not allow.
+func (s *SandboxSettings) looserThan(want *SandboxSettings) bool {
+	if !s.On() {
+		return false
+	}
+	off := func(p *bool) bool { return p != nil && !*p }
+	return want.Mode != "" && modeRank(want.Mode) < modeRank(s.Mode) ||
+		want.Backend != "" && want.Backend != "auto" && want.Backend != s.Backend ||
+		s.ProtectGit == "all" && want.ProtectGit == "hooks" ||
+		off(s.AllowUnsandboxed) && want.AllowUnsandboxed != nil && *want.AllowUnsandboxed ||
+		!s.AutoAllowed() && want.AutoAllow != nil && *want.AutoAllow ||
+		slices.ContainsFunc(want.Filesystem.AllowWrite, func(p string) bool { return !slices.Contains(s.Filesystem.AllowWrite, p) })
+}
+
+// tightened is the person's sandbox s with the flag's f: whatever is
+// stricter in either.
+func (s *SandboxSettings) tightened(f *SandboxSettings) *SandboxSettings {
+	if !s.On() {
+		return f
+	}
+	out := *s
+	if modeRank(f.Mode) > modeRank(out.Mode) {
+		out.Mode = f.Mode
+	}
+	if f.ProtectGit == "all" {
+		out.ProtectGit = f.ProtectGit
+	}
+	no := false
+	if f.AllowUnsandboxed != nil && !*f.AllowUnsandboxed {
+		out.AllowUnsandboxed = &no
+	}
+	if f.AutoAllow != nil && !*f.AutoAllow {
+		out.AutoAllow = &no
+	}
+	out.Filesystem.DenyWrite = appendNew(slices.Clone(s.Filesystem.DenyWrite), f.Filesystem.DenyWrite...)
+	out.Filesystem.DenyRead = appendNew(slices.Clone(s.Filesystem.DenyRead), f.Filesystem.DenyRead...)
+	return &out
+}
+
+// readFlagArg is the text of a --settings value: JSON, or a file's content.
+func readFlagArg(arg string) ([]byte, error) {
+	data := []byte(strings.TrimSpace(arg))
+	if len(data) > 0 && data[0] == '{' {
+		return data, nil
+	}
+	b, err := os.ReadFile(arg)
+	if err != nil {
+		return nil, fmt.Errorf("settings file not found: %s", arg)
+	}
+	return b, nil
+}
+
+// AllowedModels are the models that allow (settings availableModels) lets
+// through: an exact id, or a prefix ending in "*". Empty allows all.
+func AllowedModels(allow, models []string) []string {
+	if len(allow) == 0 {
+		return models
+	}
+	out := []string{}
+	for _, m := range models {
+		if slices.ContainsFunc(allow, func(a string) bool {
+			prefix, glob := strings.CutSuffix(a, "*")
+			return a == m || glob && strings.HasPrefix(m, prefix)
+		}) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// FlagModels are the models /model may offer under this process's own
+// --settings; the server has applied the files' availableModels.
+func FlagModels(models []string) []string {
+	if f := ownFlag.Load(); f != nil {
+		return AllowedModels(f.AvailableModels, models)
+	}
+	return models
+}
+
+// DropFlagStyle takes outputStyle out of this process's own --settings, for
+// a style chosen since, and returns what tasks carry from then on.
+func DropFlagStyle() (string, error) {
+	f := ownFlag.Load()
+	if f == nil {
+		return "", nil
+	}
+	next := *f
+	next.OutputStyle = ""
+	ownFlag.Store(&next)
+	return next.TaskFlag()
+}
+
+// FlagRules are the permission rules of this process's own --settings.
+func FlagRules() []PermissionRule {
+	return slices.DeleteFunc(PermissionRules("", []string{"none"}), func(r PermissionRule) bool { return r.Scope != ScopeFlag })
+}

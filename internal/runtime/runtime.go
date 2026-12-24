@@ -199,6 +199,10 @@ type Config struct {
 	// people who write them may read this computer's files.
 	FileMentions           []string
 	MentionsOff, TypedHere bool
+	// OutputStyle is the style in force; nil leaves the conversation's alone.
+	OutputStyle *core.OutputStyle
+	// Reply, when set, is the whole answer: the model is not asked.
+	Reply string
 	// Images are the pictures pasted into the prompt, kept in StateDir
 	// (KeepImage).
 	Images []ImageRef

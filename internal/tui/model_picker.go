@@ -120,6 +120,11 @@ func (m *model) openModelPicker() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		cat, err := c.ListModels(ctx)
+		if cat != nil {
+			for i := range cat.Providers {
+				cat.Providers[i].Models = config.FlagModels(cat.Providers[i].Models)
+			}
+		}
 		msg := modelCatalogMsg{catalog: cat, err: err}
 		msg.currentProvider, msg.currentModel = conversationModel(ctx, c, targetSession, targetAgent)
 		return msg

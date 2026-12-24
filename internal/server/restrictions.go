@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/jymchng/onlybash/internal/config"
 	"github.com/jymchng/onlybash/internal/core"
 	"github.com/jymchng/onlybash/internal/runtime"
 )
@@ -14,7 +15,24 @@ const disallowedFromKey = "disallowed_tools_from"
 // which settings files, MCP servers and skills a run may use. What a run was
 // granted (allowed_tools, add_dirs, …) is not among them.
 var restrictionKeys = []string{"disallowed_tools", disallowedFromKey, "tools", "bare", "disable_skills",
-	"setting_sources", "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey, NoSpendingKey}
+	"setting_sources", flagKey, "mcp_config", "strict_mcp_config", runtime.AgentToolsKey, agentDefinitionKey, RequireHooksKey, NoSpendingKey}
+
+// flagKey is task metadata: the --settings layer of the conversation, as
+// config.TaskFlag writes it. A subagent has it like the settings files.
+const flagKey = "settings"
+
+// taskFlag is a task's --settings layer, nil for none. A run whose layer
+// cannot be read does not start (taskPermissionSettings).
+func taskFlag(task *core.Task) *config.Settings {
+	if task == nil {
+		return nil
+	}
+	s, err := config.ParseTaskFlag(task.Metadata[flagKey], false)
+	if err != nil {
+		return nil
+	}
+	return s
+}
 
 // NoSpendingKey is the task metadata of a --no-session-persistence run: what
 // it, its subagents and the calls made for its session cost is recorded

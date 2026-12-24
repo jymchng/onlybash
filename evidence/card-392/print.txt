@@ -1,0 +1,57 @@
+--- --settings {} 
+RESULT: {"duration_ms":0,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ran\n","timed_out":false}
+   made a file
+--- --settings {"permissions":{"ask":["Bash"]}} 
+RESULT: {"error":"This action needs the user's permission (auto mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+--- --settings {"permissions":{"deny":["Bash(echo *)"]}} 
+RESULT: {"error":"Permission to use bash has been denied by the rule \"Bash(echo *)\" in --settings. Do not try to get the same effect another way; tell the user what you needed.","ok":false}
+--- --settings {"permissions":{"disableAutoMode":"disable"}} 
+RESULT: {"error":"This action needs the user's permission (manual mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+--- --settings {"sandbox":{"mode":"read-only","allowUnsandboxed":false}} 
+RESULT: {"duration_ms":103,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"/bin/sh: 1: cannot create made: Read-only file system\n","stdout":"ran\n","timed_out":false}
+--- --settings {"env":{"A":"b"}} 
+onlybash: --settings cannot change env for one conversation: put it in /tmp/demo/home/.onlybash/settings.json
+--- --settings {"hooks":{"Stop":[]}} 
+onlybash: --settings cannot change hooks for one conversation: put it in /tmp/demo/home/.onlybash/settings.json
+--- --settings {"nosuch":1} 
+onlybash: invalid --settings: unknown field nosuch
+--- --settings {"permissions":{"deny":["Bash(run_in_background:true)","Edit","Agent(model:x)","Bahs"]},"disableBundledSkills":true} 
+⚠ --settings: disableBundledSkills has no effect in OnlyBash
+⚠ Deny rule Edit in --settings names a tool that OnlyBash does not have: commands do its work, so it refuses nothing there. For the files that commands name, use Edit(**).
+⚠ Deny rule Agent(model:x) in --settings names a parameter that rules do not match, so it refuses nothing.
+⚠ Deny rule Bahs in --settings matches no tool, so it refuses nothing. Did you mean Bash?
+RESULT: {"duration_ms":63,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ran\n","timed_out":false}
+   made a file
+--- --settings {"model":"small-1","webTools":false} 
+RESULT: {"duration_ms":88,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ran\n","timed_out":false}
+   made a file
+   offered: bash view_image transcript todo_write auto_memory task send_message spawn_session session_status shell_output kill_shell skill model small-1 effort None
+--- --settings {"permissions":{"deny":["Skill(deploy)"]}} 
+RESULT: {"error":"Permission to use skill has been denied by the rule \"Skill(deploy)\" in --settings. Do not try to get the same effect another way; tell the user what you needed.","ok":false}
+--- --settings {"permissions":{"ask":["Skill"]}} 
+RESULT: {"error":"This action needs the user's permission (auto mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+--- --settings {} 
+RESULT: {"dir":"/tmp/demo/home/.claude/skills/deploy","instructions":"DEPLOY-BODY","name":"deploy","ok":true}
+--- --settings {"permissions":{"ask":["Bash"]}} --continue
+RESULT: {"error":"This action needs the user's permission (auto mode), and nobody can be asked here. Report what you need to do instead of doing it.","ok":false}
+--- --settings {"sandbox":{"mode":"off"}} 
+onlybash: --settings can make the sandbox stricter, not looser: your own settings have sandbox.mode workspace-write
+--- file as flag
+--- --settings /tmp/demo/x.json 
+RESULT: {"duration_ms":48,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"ran\n","timed_out":false}
+   made a file
+--- config check
+✓ /tmp/demo/home/.onlybash/settings.json
+⚠ Deny rule Edit in /tmp/demo/home/.onlybash/settings.json names a tool that OnlyBash does not have: commands do its work, so it refuses nothing there. For the files that commands name, use Edit(**).
+⚠ Deny rule Bash(command:rm) in /tmp/demo/home/.onlybash/settings.json names a parameter that rules do not match, so it refuses nothing. Use a rule like Bash(rm *).
+✓ provider standin (api openai, http://127.0.0.1:23665/v1) ready
+To test the provider itself: onlybash doctor
+--- --bg, a deny rule for echo, then none
+backgrounded · ses_my1knk0qcda494e7a79b571a
+  onlybash attach ses_my1knk0qcda494e7a79b571a    open in this terminal
+  onlybash agents             list sessions
+   no file
+backgrounded · ses_my1knnbuab2913d8ce5fd4f5
+  onlybash attach ses_my1knnbuab2913d8ce5fd4f5    open in this terminal
+  onlybash agents             list sessions
+   made a file
