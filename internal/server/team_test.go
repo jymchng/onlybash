@@ -29,7 +29,7 @@ func TestTeamTasksOfASubagent(t *testing.T) {
 	if _, err := list.Create("Test the parser", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	var seen []teamtask.Task
+	var seen []*teamtask.Task
 	change := srv.executor.onChange
 	srv.executor.onChange = func(n api.Notification) {
 		if n.Type == "team.tasks" && n.SessionID == lead {

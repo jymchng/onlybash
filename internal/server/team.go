@@ -23,7 +23,7 @@ func newTeamTasks() *teamtask.Lists { return teamtask.New(filepath.Join(config.H
 
 // TeamTasks implements api.TeamTasks: the list of a conversation, with only
 // the unfinished tasks that each waits for.
-func (s *Server) TeamTasks(session string) ([]teamtask.Task, error) {
+func (s *Server) TeamTasks(session string) ([]*teamtask.Task, error) {
 	if !s.teamsOn() {
 		return nil, nil
 	}

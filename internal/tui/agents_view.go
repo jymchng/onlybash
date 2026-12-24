@@ -16,6 +16,7 @@ import (
 
 	"github.com/jymchng/onlybash/internal/client"
 	"github.com/jymchng/onlybash/internal/core"
+	"github.com/jymchng/onlybash/internal/runtime"
 )
 
 // Agent view
@@ -525,6 +526,9 @@ func toolContentPreview(s string) string {
 			if v, ok := obj[k].(string); ok && strings.TrimSpace(v) != "" {
 				return strings.TrimSpace(v)
 			}
+		}
+		if t, ok := obj["task"].(map[string]any); ok {
+			return runtime.TaskSummary(str(t["id"]), str(t["subject"]), str(t["status"]), str(t["owner"]))
 		}
 	}
 	return strings.TrimSpace(s)

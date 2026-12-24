@@ -85,10 +85,11 @@ type List struct {
 	kept
 }
 
-// kept is a list's file.
+// kept is a list's file. Once it is a list's, neither it nor its tasks change:
+// who has read them can go on using them.
 type kept struct {
-	Last  int    `json:"last"` // the newest number given; none is used twice
-	Tasks []Task `json:"tasks"`
+	Last  int     `json:"last"` // the newest number given; none is used twice
+	Tasks []*Task `json:"tasks"`
 }
 
 // load reads the file once. One that cannot be read is an error each time, so
@@ -101,6 +102,9 @@ func (l *List) load() error {
 	if err == nil {
 		err = json.Unmarshal(data, &l.kept)
 	}
+	if err == nil && slices.Contains(l.Tasks, nil) {
+		err = errors.New("a task is null")
+	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		l.kept = kept{}
 		return errs.Errorf("read the task list: %w", err)
@@ -109,38 +113,25 @@ func (l *List) load() error {
 	return nil
 }
 
-// All returns the tasks in the order they were made.
-func (l *List) All() ([]Task, error) {
+// All returns the tasks in the order they were made. They are not to be
+// changed.
+func (l *List) All() ([]*Task, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if err := l.load(); err != nil {
-		return nil, err
-	}
-	return l.copy(), nil
-}
-
-func (l *List) copy() []Task {
-	out := slices.Clone(l.Tasks)
-	for i := range out {
-		out[i].BlockedBy = slices.Clone(out[i].BlockedBy)
-	}
-	return out
+	err := l.load()
+	return l.Tasks, err
 }
 
 // Create adds a pending task.
-func (l *List) Create(subject, description string, blockedBy []string) (Task, error) {
-	var made Task
-	err := l.edit(func(k *kept) error {
-		if strings.TrimSpace(subject) == "" {
-			return errors.New("subject is required")
-		}
+func (l *List) Create(subject, description string, blockedBy []string) (made *Task, err error) {
+	if strings.TrimSpace(subject) == "" {
+		return nil, errors.New("subject is required")
+	}
+	err = l.edit(func(k *kept) error {
 		k.Last++
-		made = Task{ID: strconv.Itoa(k.Last), Subject: subject, Description: description, Status: Pending}
+		made = &Task{ID: strconv.Itoa(k.Last), Subject: subject, Description: description, Status: Pending}
 		k.Tasks = append(k.Tasks, made)
-		t := &k.Tasks[len(k.Tasks)-1]
-		err := k.block(t, blockedBy)
-		made = *t
-		return err
+		return k.block(made, blockedBy)
 	})
 	return made, err
 }
@@ -148,10 +139,9 @@ func (l *List) Create(subject, description string, blockedBy []string) (Task, er
 // Update changes a task for the agent called by. Setting a task in progress
 // claims it: without an owner it becomes by's, and one that another agent
 // has, or that waits for an open task, is refused. The lead may do both.
-func (l *List) Update(id, by string, c Change) (Task, error) {
-	var now Task
-	err := l.edit(func(k *kept) error {
-		t := k.find(id)
+func (l *List) Update(id, by string, c Change) (t *Task, err error) {
+	err = l.edit(func(k *kept) error {
+		t = k.find(id)
 		if t == nil {
 			return errs.Errorf("there is no task %q", id)
 		}
@@ -176,7 +166,7 @@ func (l *List) Update(id, by string, c Change) (Task, error) {
 		switch c.Status {
 		case "":
 		case InProgress:
-			if open := k.open(*t); len(open) != 0 && by != Lead {
+			if open := k.open(t); len(open) != 0 && by != Lead {
 				return errs.Errorf("task %s waits for %s", id, strings.Join(open, ", "))
 			}
 			if t.Status == InProgress && t.Owner != by && by == Lead && c.Owner == nil {
@@ -189,24 +179,17 @@ func (l *List) Update(id, by string, c Change) (Task, error) {
 		case Pending, Completed:
 			t.Status = c.Status
 		case Deleted:
-			now = *t
-			now.Status = Deleted
-			left := k.Tasks[:0]
-			for i := range k.Tasks {
-				if k.Tasks[i].ID != id {
-					k.Tasks[i].unblock(id)
-					left = append(left, k.Tasks[i])
-				}
+			t.Status = Deleted
+			k.Tasks = slices.Delete(k.Tasks, slices.Index(k.Tasks, t), slices.Index(k.Tasks, t)+1)
+			for _, x := range k.Tasks {
+				x.unblock(id)
 			}
-			k.Tasks = left
-			return nil
 		default:
 			return errors.New("status must be pending, in_progress, completed or deleted")
 		}
-		now = *t
 		return nil
 	})
-	return now, err
+	return t, err
 }
 
 // Release gives back what an agent that is gone had not finished, and reports
@@ -215,8 +198,8 @@ func (l *List) Release(owner string) (bool, error) {
 	nothing := errors.New("nothing to give back")
 	err := l.edit(func(k *kept) error {
 		none := nothing
-		for i := range k.Tasks {
-			if t := &k.Tasks[i]; t.Owner == owner && t.Status != Completed {
+		for _, t := range k.Tasks {
+			if t.Owner == owner && t.Status != Completed {
 				t.Owner, t.Status, none = "", Pending, nil
 			}
 		}
@@ -236,7 +219,12 @@ func (l *List) edit(do func(*kept) error) error {
 	if err := l.load(); err != nil {
 		return err
 	}
-	next := kept{Last: l.Last, Tasks: l.copy()}
+	next := kept{Last: l.Last}
+	for _, t := range l.Tasks {
+		c := *t
+		c.BlockedBy = slices.Clone(t.BlockedBy)
+		next.Tasks = append(next.Tasks, &c)
+	}
 	if err := do(&next); err != nil {
 		return err
 	}
@@ -259,38 +247,36 @@ func (k *kept) write(path string) error {
 }
 
 func (k *kept) find(id string) *Task {
-	for i := range k.Tasks {
-		if k.Tasks[i].ID == id {
-			return &k.Tasks[i]
+	for _, t := range k.Tasks {
+		if t.ID == id {
+			return t
 		}
 	}
 	return nil
 }
 
 // Get returns one task.
-func (l *List) Get(id string) (Task, error) {
+func (l *List) Get(id string) (*Task, error) {
 	tasks, err := l.All()
 	k := kept{Tasks: tasks}
-	if t := k.find(id); t != nil {
-		return *t, nil
-	}
-	if err == nil {
+	t := k.find(id)
+	if t == nil && err == nil {
 		err = errs.Errorf("there is no task %q", id)
 	}
-	return Task{}, err
+	return t, err
 }
 
-// Waiting leaves in each BlockedBy only what is not finished.
-func Waiting(tasks []Task) []Task {
-	k := kept{Tasks: slices.Clone(tasks)}
-	for i := range tasks {
-		tasks[i].BlockedBy = k.open(tasks[i])
+// Waiting is an overview of tasks: without descriptions, and with only what is
+// not finished in each BlockedBy.
+func Waiting(tasks []*Task) (out []*Task) {
+	k := kept{Tasks: tasks}
+	for _, t := range tasks {
+		out = append(out, &Task{ID: t.ID, Subject: t.Subject, Status: t.Status, Owner: t.Owner, BlockedBy: k.open(t)})
 	}
-	return tasks
+	return out
 }
 
-func (k *kept) open(t Task) []string {
-	var out []string
+func (k *kept) open(t *Task) (out []string) {
 	for _, id := range t.BlockedBy {
 		if b := k.find(id); b != nil && b.Status != Completed {
 			out = append(out, id)
