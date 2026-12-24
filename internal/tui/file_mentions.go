@@ -136,7 +136,11 @@ func shownOf(entry map[string]any) core.Shown {
 	content, _ := entry["content"].(string)
 	if entry["task_id"] == nil && entry["shown"] == nil && runtime.IsSummary(content) {
 		_, summary, _ := strings.Cut(content, "Summary:\n")
-		return core.Shown{Notices: []core.Notice{{Text: "Summary of earlier messages (they were compacted)", Detail: summary}}}
+		title := "Summary of earlier messages (they were compacted)"
+		if runtime.IsPartSummary(content) {
+			title = "Summarized conversation"
+		}
+		return core.Shown{Notices: []core.Notice{{Text: title, Detail: summary}}}
 	}
 	var e struct {
 		Shown    *core.Shown `json:"shown"`

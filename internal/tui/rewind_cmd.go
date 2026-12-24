@@ -17,16 +17,18 @@ import (
 
 // rewoundMsg reports /rewind: the conversation now ends before prompt.
 type rewoundMsg struct {
-	command string
-	list    []string         // /rewind with no argument: the prompts, oldest first
-	entries []map[string]any // what is left
-	prompt  string           // the prompt rewound to, put back in the input
-	files   []string         // what came of its @file mentions
-	fresh   bool             // rewound past the first prompt: start a new session
-	note    string           // said instead of the usual line
-	filesNo string           // with list: why files cannot be restored
-	target  rewindTarget     // what was rewound to
-	err     error
+	command   string
+	list      []string              // /rewind with no argument: the prompts, oldest first
+	entries   []map[string]any      // what is left
+	prompt    string                // the prompt rewound to, put back in the input
+	files     []string              // what came of its @file mentions
+	fresh     bool                  // rewound past the first prompt: start a new session
+	note      string                // said instead of the usual line
+	filesNo   string                // with list: why files cannot be restored
+	target    rewindTarget          // what was rewound to
+	keepInput bool                  // what is typed stays
+	summary   *client.CompactResult // of a part (rewind_menu.go)
+	err       error
 }
 
 // rewindTarget is a prompt /rewind went back to. It stays known after its
@@ -46,16 +48,17 @@ type rewindFilesMsg struct {
 	err     error // nothing was restored
 }
 
-const rewindUsage = "usage: /rewind [n] · /rewind n files · /rewind n both · /rewind undo"
+const rewindUsage = "usage: /rewind [n] · /rewind n conversation, files or both · /rewind undo"
 
 // rewindTimeout bounds the restoring commands; the server gives the
 // snapshot it takes first up to 30 seconds.
 const rewindTimeout = 55 * time.Second
 
 // rewindCommand runs /rewind. With no argument it lists the prompts of this
-// conversation; /rewind n drops prompt n and everything after it from the
+// conversation; /rewind n opens a menu of what can be done with prompt n.
+// "/rewind n conversation" drops it and everything after it from the
 // conversation (what the model remembers) and puts the prompt back in the
-// input to edit or resend. "/rewind n files" puts the files back that the
+// input to edit or resend, "/rewind n files" puts the files back that the
 // turns since changed, "/rewind n both" does both, each after a preview, and
 // "/rewind undo" takes the last restore of files back (PRD-059).
 func (m *model) rewindCommand(args string) tea.Cmd {
@@ -98,6 +101,9 @@ func (m *model) rewindCommand(args string) tea.Cmd {
 	}
 	if scope != "conversation" {
 		return m.previewRewind(command, sel, scope)
+	}
+	if len(fields) == 1 {
+		return m.openRewindMenu(command, sel)
 	}
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -205,7 +211,7 @@ func rewindListText(list []string) string {
 		return "No prompts to rewind to. Send one first."
 	}
 	var b textBuilder
-	b.WriteString("Rewind the conversation to before a prompt with /rewind <n>; /rewind <n> files puts back the files changed since, /rewind <n> both does both:")
+	b.WriteString("Choose a prompt with /rewind <n>: go back to before it, with or without the files, or have the messages from it on, or before it, summarized:")
 	for i, p := range list {
 		fmt.Fprintf(&b, "\n%2d. %s", i+1, p)
 	}
@@ -279,6 +285,16 @@ func undoRestore(c *client.Client, command, id, restored string) tea.Cmd {
 		defer cancel()
 		fail := func(err error) tea.Msg {
 			return rewindFilesMsg{command: command, err: err}
+		}
+		if id != "" {
+			if info, err := c.RewindInfo(ctx, id); err == nil && info.UndoSummary {
+				if _, err := c.Rewind(ctx, id, client.RewindRequest{Undo: true, Scope: "summary"}); err != nil {
+					return fail(err)
+				}
+				msg := rewoundMsg{command: command, keepInput: true, note: "The summarized messages are back in the conversation."}
+				msg.reload(c, id)
+				return msg
+			}
 		}
 		if restored != "" && restored != id {
 			// The restore may have been in the conversation before this one.

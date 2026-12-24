@@ -37,14 +37,22 @@ key, or to `none` to disable it. Plain characters cannot be bound, so
 typing is never lost. The file is read at start and on `/keybindings`.
 `/theme` lists the colour themes and `/theme <name>` switches and saves it.
 `/rewind` lists the prompts, with what each turn changed (`3 files +42 -17`),
-and `/rewind <n>` cuts the conversation back to before prompt n, putting it
-back in the input; files are left as they are. `/rewind <n> files` puts back
+and `/rewind <n>` opens a menu for prompt n: restore files and conversation,
+the conversation or the files, or summarize the conversation from there or up
+to there. A summary takes the place of those messages and leaves the rest word
+for word, like a `/compact` of one part; on its row you can type what it should
+mind before you press Enter, a number chooses a row at once, and Esc ends a
+summary that is being made. From there, the prompt is back in the input. What it
+costs is in `/usage`. `/rewind <n> conversation` cuts the conversation back to
+before prompt n without the menu, putting it back in the input; files are left
+as they are. `/rewind <n> files` puts back
 the files the turns since prompt n changed, and `/rewind <n> both` does both.
 Either opens a sheet in place of the prompt box that lists the files it would
 restore and delete; Enter applies, Esc leaves. Files that changed since (your
 own edits, or another conversation's) are listed with the reason, and the
 sheet asks whether to leave them (the default) or replace them too. `/rewind
-undo` brings back what the last restore replaced. When a restore stops half way
+undo` brings back what the last restore replaced, or the messages of the last
+summary, whichever came later; what you said since stays. When a restore stops half way
 (a full disk), the answer names the files that are back and those that are not;
 the same command again restores the rest. See "File snapshots" in
 [configuration.md](configuration.md#file-snapshots) for what is covered.
@@ -296,7 +304,7 @@ halfway.
 | `/hooks` | `No hooks. They go under "hooks" in …` | `Loading…` | the error |
 | `/plugin` | `No plugins. /plugin install …` | `Reading…`, `Fetching …` | the error; no "No plugins" when the list could not be read |
 | `/permissions` | `Add a new rule…` alone | read at once | names each settings file that cannot be read, since its rules are missing from the lists; warns of deny and ask rules that can never match |
-| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…` | the error under the command |
+| `/rewind` | `No prompts to rewind to. Send one first.` | a notice above the prompt: `Reading the prompts…`, `Comparing the files…`; the sheet: `Restoring…`, `Summarizing… esc to cancel` | the error under the command |
 | `/goal-max` (workflows) | `No goals yet · they are decided after clarify` | `Loading the goal list…` | `Could not read the goal list. …`; when the session's run cannot be looked up, that error and not `No goal-max on this session` |
 | `/schedule` | `No schedules. Add one with …` | none, the answer follows the command | the error; `Not saved. …` after a `y` |
 
