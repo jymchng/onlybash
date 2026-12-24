@@ -70,7 +70,7 @@ func debugTurn(input string) (line string, ok bool) {
 // debugPrompt is what the model gets. The logs' files are not named to it:
 // they have in full what is hidden here.
 func (m *model) debugPrompt(problem string) string {
-	var b strings.Builder
+	var b textBuilder
 	b.WriteString(debugTurnHead)
 	if problem != "" {
 		b.WriteString(debugTurnSays + problem)
