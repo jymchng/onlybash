@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jymchng/onlybash/internal/auth"
@@ -45,8 +46,8 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 			filepath.Join(home, mcp.MCPAuthFileName),
 		},
 	}
-	for _, name := range policy.AllowedEnv {
-		if d := os.Getenv("TMPDIR"); strings.TrimSpace(name) == "TMPDIR" && filepath.IsAbs(d) {
+	if policy.Inherit || slices.ContainsFunc(policy.AllowedEnv, func(n string) bool { return strings.TrimSpace(n) == "TMPDIR" }) {
+		if d := os.Getenv("TMPDIR"); filepath.IsAbs(d) && !holdsHome(d) {
 			c.TempDirs = append(c.TempDirs, d)
 		}
 	}
@@ -72,6 +73,28 @@ func ConfinedExecutor(ctx context.Context, st *config.SandboxSettings, policy sa
 		}
 	}
 	return sandbox.NewConfined(ctx, policy, c, prober)
+}
+
+// holdsHome reports that the home folder is dir or in it: as a temporary
+// folder it would be writable.
+func holdsHome(dir string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return false
+	}
+	inside := func(dir, p string) bool {
+		rel, err := filepath.Rel(dir, p)
+		return err == nil && filepath.IsLocal(rel)
+	}
+	if inside(dir, home) {
+		return true
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return false
+	}
+	realHome, err := filepath.EvalSymlinks(home)
+	return err == nil && inside(realDir, realHome)
 }
 
 // SandboxInfo tells a run about the sandbox ex confines its commands with;

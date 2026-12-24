@@ -246,7 +246,7 @@ var notApplicable = map[string]string{
 	"CLAUDE_CODE_DEBUG":                  "see ONLYBASH_LOG_LEVEL and `onlybash logs`",
 	"CLAUDE_CODE_PROCESS_WRAPPER":        "see ONLYBASH_SHELL_PREFIX",
 	"CLAUDE_CODE_TMPDIR":                 "Go uses TMPDIR",
-	"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":   "agents run with the user's environment",
+	"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":   "always on for the agent's commands (docs/configuration.md, What commands see of your environment)",
 	"CLAUDE_CODE_SKIP_PROMPT_HISTORY":    "transcripts are always kept",
 	"CLAUDE_CODE_GOAL_CHECKIN":           "/goal checks after every turn",
 	"CLAUDE_CODE_AUTO_MODE":              "auto mode uses OnlyBash's own risk checks",

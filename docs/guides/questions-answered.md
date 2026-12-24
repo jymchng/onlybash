@@ -348,6 +348,10 @@ asks you. For a command you always want, add an allow rule on the Allow tab. A
 deny rule is never offered: change the rule. See
 [What auto mode blocks](../configuration.md#what-auto-mode-blocks).
 
+## Which of my environment variables does a command see?
+
+All but the credentials, as in Claude Code with its environment scrub on. `~`, `git commit` with your name, build caches and the ssh agent work as in your terminal. API keys, tokens and passwords are taken out, except `GITHUB_TOKEN` and `GH_TOKEN`, which `gh` needs. To see it, ask the agent to run `env`. A variable you set after the background service started counts after `onlybash restart`. The table for hooks, MCP servers and docker is in [configuration.md](../configuration.md#what-commands-see-of-your-environment).
+
 ## How do I undo the files a turn changed?
 
 `/rewind` lists your prompts and what each turn changed. `/rewind 3 files` puts

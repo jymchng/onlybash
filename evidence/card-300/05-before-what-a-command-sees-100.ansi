@@ -1,0 +1,30 @@
+[38;5;205m[48;5;236m❯ [39mrun: echo ~; go env GOCACHE [49m
+
+[38;5;205m● [39mBash[38;5;241m(echo ~; go env GOCACHE)[39m
+  [38;5;241m⎿ [39m [38;5;241m~[39m
+     [38;5;241moff[39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":170,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"~\noff\n
+  ","timed_out":false}
+
+[38;5;241m✻ Pondered for 0s · 240 tokens[39m
+
+[38;5;205m[48;5;236m❯ [39mrun: echo keys: $OPENAI_API_KEY $NPM_TOKEN; env | cut -d= -f1 | sort | tr '\n' ' ' [49m
+
+[38;5;205m● [39mBash[38;5;241m(echo keys: $OPENAI_API_KEY $NPM_TOKEN; env | cut -d= -f1 | sort | tr '\n' ' ')[39m
+  [38;5;241m⎿ [39m [38;5;241mkeys:[39m
+     [38;5;241mPATH PWD [39m
+[38;5;241mThought for 0s, ran 1 shell command[39m
+
+[38;5;205m● [39mThe command said:
+  {"duration_ms":19,"exit_code":0,"ok":true,"output_truncated":false,"stderr":"","stdout":"keys:\nPA
+  TH PWD ","timed_out":false}
+
+[38;5;241m✻ Noodled for 0s · 240 tokens[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7mT[0m[38;5;240mry "how does <filepath> work?"[39m
+[38;5;241m────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [93m⏵⏵ auto mode on[38;5;241m (shift+tab to cycle) · ← for agents[39m
+
