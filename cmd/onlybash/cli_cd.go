@@ -113,24 +113,27 @@ type movedFlags struct {
 	pluginDirs                       []string
 }
 
+// notMoved are the flags that say how the conversation began, those it has its
+// own value for, and those movedArgs adds with the value they have now.
+var notMoved = strings.Fields("c continue r resume fork-session session-id n name w worktree workspace cwd all server token model provider agent permission-mode dangerously-skip-permissions effort add-dir plugin-dir allowed-tools allowedTools disallowed-tools disallowedTools settings mcp-config agents system-prompt system-prompt-file append-system-prompt append-system-prompt-file debug-file")
+
+//go:noinline
+func addFlag(args []string, name, value string) []string {
+	if value == "" {
+		return args
+	}
+	return append(args, "--"+name+"="+value)
+}
+
 // movedArgs are the arguments for the start in the folder e names. Flags that
 // are not known here go along as they are.
 func movedArgs(fs *flag.FlagSet, e *tui.MovedError, v movedFlags) []string {
 	goal := flag.NewFlagSet("", flag.ContinueOnError)
 	(&goalFlowFlags{}).register(goal)
 	args := []string{"--server="} // the conversation is in the per-user daemon, whatever the folder's settings say
-	add := func(name, value string) {
-		if value != "" {
-			args = append(args, "--"+name+"="+value)
-		}
-	}
+	add := func(name, value string) { args = addFlag(args, name, value) }
 	fs.Visit(func(f *flag.Flag) {
-		switch f.Name {
-		case "c", "continue", "r", "resume", "fork-session", "session-id", "n", "name", "w", "worktree", // how it began
-			"workspace", "cwd", "all", "server", "token", "model", "provider", "agent", // the conversation has its own
-			"permission-mode", "dangerously-skip-permissions", "effort", // as they are now
-			"add-dir", "plugin-dir", "allowed-tools", "allowedTools", "disallowed-tools", "disallowedTools", "settings", "mcp-config",
-			"agents", "system-prompt", "system-prompt-file", "append-system-prompt", "append-system-prompt-file", "debug-file":
+		if slices.Contains(notMoved, f.Name) {
 			return
 		}
 		if goal.Lookup(f.Name) == nil {

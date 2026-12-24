@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -102,9 +103,7 @@ func (m *model) cdCommand(args string) tea.Cmd {
 	if err != nil {
 		return say("Not moved: the rules for Cd cannot be read. " + m.errText(err, command))
 	}
-	allow := append(append([]string{}, rules.Allow...), m.opts.AllowedTools...)
-	deny := append(append([]string{}, rules.Deny...), m.opts.DisallowedTools...)
-	if why := runtime.RefusesCd(allow, deny, dir, cwd); why != "" {
+	if why := runtime.RefusesCd(slices.Concat(rules.Allow, m.opts.AllowedTools), slices.Concat(rules.Deny, m.opts.DisallowedTools), dir, cwd); why != "" {
 		return say("Not moved to " + termtext.Printable(dir) + ": " + termtext.Printable(why) + ".")
 	}
 	m.moving = true // what is queued waits for the new folder, or for a no

@@ -11,11 +11,12 @@ import (
 // A managed file that restricts the sandbox without turning it on also binds
 // one that --settings or /sandbox turns on.
 func TestManagedRestrictsAnotherSandbox(t *testing.T) {
-	sandboxFiles(t, "", "", `{"sandbox":{"mode":"off","autoAllow":false,"allowUnsandboxed":false,"filesystem":{"denyRead":["/secret"]}}}`)
+	secret := filepath.ToSlash(filepath.Join(t.TempDir(), "secret"))
+	sandboxFiles(t, "", "", `{"sandbox":{"mode":"off","autoAllow":false,"allowUnsandboxed":false,"filesystem":{"denyRead":["`+secret+`"]}}}`)
 	yes := true
 	check := func(what string, s *SandboxSettings, err error) {
 		t.Helper()
-		if err != nil || !s.On() || s.AutoAllowed() || s.UnsandboxedAllowed() || !slices.Contains(s.Filesystem.DenyRead, "/secret") {
+		if err != nil || !s.On() || s.AutoAllowed() || s.UnsandboxedAllowed() || !slices.Contains(s.Filesystem.DenyRead, secret) {
 			t.Errorf("%s: %+v %v", what, s, err)
 		}
 	}

@@ -36,6 +36,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/jymchng/onlybash/internal/calls"
 	"github.com/jymchng/onlybash/internal/hooks"
 	"github.com/jymchng/onlybash/internal/skills"
 )
@@ -523,7 +524,7 @@ func pathGlob(pattern, rel string) bool {
 
 // globAll reports whether pattern and then the expression more are all of rel.
 func globAll(pattern, more, rel string) bool {
-	var b strings.Builder
+	var b calls.Builder
 	if goruntime.GOOS == "windows" || goruntime.GOOS == "darwin" {
 		b.WriteString("(?i)") // .ENV opens .env there
 	}
