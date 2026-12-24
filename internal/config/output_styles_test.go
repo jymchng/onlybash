@@ -59,7 +59,7 @@ func TestOutputStyleFiles(t *testing.T) {
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	h.write("---\nname: Pirate\ndescription: \"Talks\x1b[31m so\"\nkeep-coding-instructions: true\n---\n\nSay arr.\n", h.home, ".claude", "output-styles", "p.md")
+	h.write("---\nname: Pirate\ndescription: \"Talks\x1b[31m so\"\nkeep-coding-instructions: Yes # mine\n---\n\nSay arr.\n", h.home, ".claude", "output-styles", "p.md")
 	h.write("mine", h.home, ".onlybash", "output-styles", "plain.md")
 	h.write("---\nname: x\nno end", h.home, ".claude", "output-styles", "broken.md")
 	h.write("not mine", h.home, ".claude", "output-styles", "Default.md")
